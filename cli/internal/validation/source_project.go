@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -57,6 +58,10 @@ var supportedLanguages = []LanguageMarkers{
 			"gradlew",
 			"gradlew.bat",
 		},
+	},
+	{
+		Name:    "Go",
+		Markers: []string{"go.mod"},
 	},
 }
 
@@ -157,4 +162,24 @@ func ValidateSourceProject(absProjectRoot string) error {
 		return nil
 	}
 	return fmt.Errorf("no build file in `%s`: %w", absProjectRoot, errors.New("expected one of: "+allMarkerNames()))
+}
+
+// DetectLanguages returns the human-readable names of the supported languages
+// detected under absProjectRoot (e.g. "Go", "Java/Kotlin"), found by searching for
+// the registered build-system markers up to maxMarkerSearchDepth. It is the
+// exported wrapper over the unexported detectLanguages, so callers (e.g. the scan
+// wiring) can distinguish Go-only from polyglot projects without duplicating the
+// detection logic. Returns an empty slice when the directory does not exist or
+// cannot be walked.
+func DetectLanguages(absProjectRoot string) []string {
+	return detectLanguages(absProjectRoot)
+}
+
+// IsGoProject reports whether absProjectRoot is detected as a Go project, i.e. a
+// go.mod marker is found within the marker search depth. It reuses the same
+// (unexported) detection logic as source validation, so it stays in sync with
+// the supportedLanguages registry. Returns false when the directory does not
+// exist or cannot be walked.
+func IsGoProject(absProjectRoot string) bool {
+	return slices.Contains(detectLanguages(absProjectRoot), "Go")
 }
