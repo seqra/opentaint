@@ -15,11 +15,12 @@ func requireAnalyzer() string {
 	return path
 }
 
-func requireAnalyzerJava() java.JavaRunner {
+func requireAnalyzerJava(env map[string]string) java.JavaRunner {
 	javaRunner := java.NewJavaRunner().
 		WithSkipVerify(globals.Config.SkipVerify).
 		WithDebugOutput(out.DebugStream("Analyzer")).
 		WithImageType(java.AdoptiumImageJRE).
+		WithExtraEnv(env).
 		TrySpecificVersion(globals.DefaultJavaVersion)
 	if _, err := javaRunner.EnsureJava(); err != nil {
 		fail("Failed to find Java for the analyzer", err)
