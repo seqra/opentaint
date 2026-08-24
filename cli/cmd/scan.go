@@ -751,7 +751,7 @@ func goServerRequired(sourceRoot string) bool {
 	}
 	if _, lookErr := exec.LookPath("go"); lookErr != nil {
 		if len(langs) == 1 {
-			out.Fatal("A Go project needs the Go toolchain, but `go` was not found on your PATH.\n" +
+			out.Fatal("A Go project needs the Go toolchain, but `go` was not found on your PATH.\n"+
 				"Install Go (https://go.dev/dl/), make sure `go` is on your PATH, and run the command again.", nil)
 		}
 		out.Warnf("A Go module (go.mod) was found, but `go` is not on your PATH. " +
