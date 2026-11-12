@@ -334,7 +334,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 
 	analyzerJarPath := requireAnalyzer()
 	// The models compile in less time than the project, so an error in them comes first.
-	dataflowClassDirs := compileDataflowModels(cfg.DataflowModels, analyzerJarPath)
+	dataflowModels := compileDataflowModels(cfg.DataflowModels, analyzerJarPath)
 
 	if plan.needsCompilation {
 		autobuilderJarPath, compileJavaRunner := requireAutobuilder()
@@ -426,9 +426,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 
 	nativeBuilder.SetJarPath(analyzerJarPath)
-	for _, classDir := range dataflowClassDirs {
-		nativeBuilder.AddDataflowApproximations(classDir)
-	}
+	addDataflowModels(nativeBuilder, dataflowModels)
 
 	// Go projects: get the go-ssa-server binary (a download, or the
 	// --go-server-binary override) and give its absolute path to the analyzer

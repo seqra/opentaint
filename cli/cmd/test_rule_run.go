@@ -172,9 +172,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	analyzerJarPath := requireAnalyzer()
 	builder.SetJarPath(analyzerJarPath)
 
-	for _, classDir := range compileDataflowModels(opts.dataflowModels, analyzerJarPath) {
-		builder.AddDataflowApproximations(classDir)
-	}
+	addDataflowModels(builder, compileDataflowModels(opts.dataflowModels, analyzerJarPath))
 	var passthroughReportPath string
 	if len(opts.passthroughModels) > 0 {
 		passthroughReportPath = filepath.Join(outputDir, "passthrough-load-report.json")
