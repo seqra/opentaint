@@ -117,8 +117,8 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		out.Fatal(fmt.Sprintf("Failed to read the project model `%s`", projectModelArg), err)
 	}
 
-	needGoServer := goServerRequiredForModel(projectPath)
-	if needGoServer {
+	if len(config.GoProjects) > 0 {
+		requireGoToolchain()
 		buildGoSamples(projectPath, config)
 	}
 
@@ -190,11 +190,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		addPassthroughModels(builder, opts.passthroughModels, passthroughReportPath)
 	}
 
-	var goServerEnv map[string]string
-	if needGoServer {
-		goServerEnv = resolveGoServerEnv()
-	}
-	javaRunner := requireAnalyzerJava(goServerEnv)
+	javaRunner := requireAnalyzerJava(goServerEnv(config))
 
 	// Results left by an earlier run would pass for the results of this one.
 	resultPath := filepath.Join(outputDir, testResultFile)
