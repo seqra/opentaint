@@ -90,9 +90,6 @@ var scanCmd = &cobra.Command{
   # Scan a large project with more memory and time
   opentaint scan . --max-memory 16G --timeout 20m
 
-  # Exit with code 2 when the scan finds an error
-  opentaint scan . --error-on-findings --error-on-severity error
-
   # Add your own rules and dataflow models to the built-in ones
   opentaint scan . --ruleset builtin --ruleset .opentaint/rules \
     --dataflow-models .opentaint/dataflow`,
@@ -131,6 +128,7 @@ func init() {
 	rootCmd.AddCommand(scanCmd)
 	addScanFlags(scanCmd)
 	addRuleIDFlag(scanCmd)
+	addGateFlags(scanCmd)
 	addEntryPointsFlag(scanCmd)
 }
 
@@ -144,11 +142,10 @@ func addEntryPointsFlag(cmd *cobra.Command) {
 
 func addRuleIDFlag(cmd *cobra.Command) {
 	cmd.Flags().StringArrayVar(&scanFlags.RuleID, "rule-id", nil, "Run only the rule with this ID (repeatable)")
-	cmd.Flags().StringArrayVar(&scanFlags.ExcludeRuleID, "exclude-rule-id", nil, "Never run rules matching this ID: full id, bare name, or glob over the full id (repeatable, overrides rules.exclude from the config)")
+	cmd.Flags().StringArrayVar(&scanFlags.ExcludeRuleID, "exclude-rule-id", nil, "Skip the rule with this ID: full ID, leaf name, or glob (repeatable)")
 }
 
 func addScanFlags(cmd *cobra.Command) {
-	addGateFlags(cmd, &scanFlags.ErrorOnFindings, &scanFlags.ErrorOnSeverity)
 	cmd.Flags().DurationVarP(&globals.Config.Scan.Timeout, "timeout", "t", 900*time.Second, "Analysis timeout (e.g. 30m, 1h)")
 
 	cmd.Flags().StringArrayVar(&scanFlags.Ruleset, "ruleset", []string{"builtin"}, "Rules file or directory, or builtin for the built-in ruleset (repeatable)")
@@ -196,24 +193,16 @@ func currentScanBuilder(cfg ScanConfig, sourcePath string) *utils.OpentaintComma
 	return b
 }
 
-// resolveRuleIDs determines which rules the analyzer should run, as exact
-// inclusion and exclusion ids (patterns never reach the analyzer).
-//
-// --rule-id wins over the config lists, as flags do everywhere else. Honoring
-// a flag and rules.only together would silently intersect two selections the
-// user never asked to combine. --exclude-rule-id overrides rules.exclude the
-// same way, and composes with --rule-id since both were asked for explicitly.
-// Returns the zero value when nothing restricts the rules, which runs the
-// whole ruleset.
+// resolveRuleIDs turns the rule selection into exact rule IDs for the analyzer. --rule-id replaces
+// rules.only, and --exclude-rule-id replaces rules.exclude. The zero value runs every rule.
 func resolveRuleIDs(cfg ScanConfig, rulesetRoots []string) rules.Resolved {
 	if len(cfg.RuleID) > 0 {
-		// The explicit list is small, so exclusions are subtracted right here
-		// and the analyzer sees only the survivors.
 		ids, err := rules.ApplyExclusions(cfg.RuleID, cfg.ExcludeRuleID)
 		if err != nil {
-			out.Fatalf("%s", err)
+			out.Blank()
+			out.Fatal("No rules to run", err)
 		}
-		warnUnmatchedRulePatterns(rules.Selection{Exclude: cfg.ExcludeRuleID}, cfg.RuleID)
+		warnUnmatchedRulePatterns(rules.Selection{Exclude: cfg.ExcludeRuleID}, cfg.RuleID, "no --rule-id value matches it")
 		if cfg.ExpandRuleRefs {
 			ids = rules.ExpandRuleIDs(ids, rulesetRoots)
 		}
@@ -223,33 +212,31 @@ func resolveRuleIDs(cfg ScanConfig, rulesetRoots []string) rules.Resolved {
 	selection := configuredRuleSelection(cfg)
 	selected, err := rules.Select(selection, rulesetRoots)
 	if err != nil {
-		out.Fatalf("%s", err)
+		out.Blank()
+		out.Fatal("No rules to run", err)
 	}
 	if selection.Active() {
-		warnUnmatchedRulePatterns(selection, rules.ListRuleIDs(rulesetRoots))
+		warnUnmatchedRulePatterns(selection, rules.ListRuleIDs(rulesetRoots), "no rule in the ruleset matches it")
 	}
 	return selected
 }
 
-// warnUnmatchedRulePatterns surfaces selection patterns that matched no rule.
-// A pattern matching nothing is usually a typo, and staying silent would make
-// an exclusion look effective when it never was.
-func warnUnmatchedRulePatterns(selection rules.Selection, all []string) {
+// warnUnmatchedRulePatterns warns about the rule IDs that match none of all, usually typos. cause
+// says what they were matched against.
+func warnUnmatchedRulePatterns(selection rules.Selection, all []string, cause string) {
 	for _, pattern := range selection.Unmatched(all) {
-		out.Warnf("Rule pattern %q matches no rule in the active ruleset", pattern)
+		out.Blank()
+		out.Warn(fmt.Sprintf("Ignored the rule ID `%s`", pattern), cause)
 	}
 }
 
-// configuredRuleSelection merges the rules.only / rules.exclude lists from the
-// configuration file with the --exclude-rule-id flag, which overrides the
-// configured exclude list when set.
-// ruleSelectionActive reports whether any rule allow/deny input is in play —
-// the flags or the config lists. Only then does rule resolution read the
-// ruleset from disk.
+// ruleSelectionActive reports whether the flags or the config select rules.
 func ruleSelectionActive(cfg ScanConfig) bool {
 	return len(cfg.RuleID) > 0 || len(cfg.ExcludeRuleID) > 0 || configuredRuleSelection(cfg).Active()
 }
 
+// configuredRuleSelection returns rules.only and rules.exclude from the config, with
+// --exclude-rule-id in place of rules.exclude when set.
 func configuredRuleSelection(cfg ScanConfig) rules.Selection {
 	selection := rules.Selection{
 		Only:    globals.Config.Rules.Only,
@@ -277,8 +264,9 @@ func scanSteps(cfg ScanConfig, steps ...output.Suggestion) []output.Suggestion {
 func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	gateSeverities, err := triage.ParseGateSeverities(cfg.ErrorOnSeverity)
 	if err != nil {
-		out.Fatalf("%s", err)
+		out.FatalErr(err)
 	}
+	gate := triage.Gate{Enabled: cfg.ErrorOnFindings || len(gateSeverities) > 0, Severities: gateSeverities}
 	userProjectPath := filepath.Clean(cfg.UserProjectPath)
 	absUserProjectRoot := log.AbsPathOrExit(userProjectPath, "project path")
 
@@ -388,7 +376,8 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	hasBuiltin := slices.Contains(cfg.Ruleset, "builtin")
 	if hasBuiltin && ruleSelectionActive(cfg) {
 		if _, err := utils.EnsureRulesPath(out); err != nil {
-			out.Fatal("Failed to prepare the built-in rules", err)
+			out.Blank()
+			out.Fatal("Failed to prepare the built-in ruleset", err)
 		}
 	}
 	resolvedRules := resolveRuleIDs(cfg, rulesetPaths)
@@ -554,6 +543,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 
 	var suggestions []output.Suggestion
+	gateFailed := false
 	if analyzerFail != nil {
 		suggestions = analyzerFailureSuggestions(analyzerFail, nativeBuilder.LogsFile(), globals.Config.Scan.Timeout, globals.Config.Scan.MaxMemory)
 	}
@@ -579,7 +569,12 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			case cfg.DebugFactReachabilitySarif:
 				out.Successf("Reachability analysis completed")
 			case summary.TotalFindings > 0:
-				out.Successf("Scan completed")
+				if count, tripped := gate.Evaluate(report); tripped {
+					gateFailed = true
+					out.Errorf("%s", gateMessage(count, gateSeverities))
+				} else {
+					out.Successf("Scan completed")
+				}
 			default:
 				out.Successf("Scan completed with no %s findings", strings.Join(cfg.Severity, " or "))
 			}
@@ -603,8 +598,8 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if analyzerFail != nil {
 		os.Exit(analyzerFail.ExitCode)
 	}
-	if report != nil {
-		exitOnGate(triage.Gate{Enabled: cfg.ErrorOnFindings, Severities: gateSeverities}, report)
+	if gateFailed {
+		os.Exit(ExitFindings)
 	}
 }
 
@@ -816,23 +811,19 @@ func runAnalyzer(phase string, builder *AnalyzerBuilder, javaRunner java.JavaRun
 	return analyzerFail
 }
 
+// ExitFindings is the exit code of a scan that --error-on-findings or --error-on-severity fails.
 const ExitFindings = 2
 
-func addGateFlags(cmd *cobra.Command, errorOnFindings *bool, severities *[]string) {
-	cmd.Flags().BoolVar(errorOnFindings, "error-on-findings", false, "Exit with code 2 when findings remain")
-	cmd.Flags().StringArrayVar(severities, "error-on-severity", nil, "Restrict --error-on-findings to these levels: note, warning, error, none (repeatable or comma-separated, defaults to all)")
+func addGateFlags(cmd *cobra.Command) {
+	cmd.Flags().BoolVar(&scanFlags.ErrorOnFindings, "error-on-findings", false, "Fail when the scan has findings")
+	cmd.Flags().StringArrayVar(&scanFlags.ErrorOnSeverity, "error-on-severity", nil, "Fail on findings of this severity: note, warning, error, or none (repeatable)")
 }
 
-func exitOnGate(gate triage.Gate, report *sarif.Report) {
-	count, tripped := gate.Evaluate(report)
-	if !tripped {
-		return
+// gateMessage says how many findings failed the scan: "Found 2 findings of severity error".
+func gateMessage(count int, severities []string) string {
+	message := "Found " + output.Plural(count, "finding")
+	if len(severities) > 0 {
+		message += " of severity " + strings.Join(severities, " or ")
 	}
-	out.Blank()
-	scope := "finding"
-	if count != 1 {
-		scope = "findings"
-	}
-	out.Errorf("%d %s reported (--error-on-findings)", count, scope)
-	os.Exit(ExitFindings)
+	return message
 }
