@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/seqra/opentaint/internal/models"
@@ -73,7 +74,13 @@ func init() {
 func checkModelProject(path, absPath string) {
 	const message = "Failed to compile the model project"
 	if err := models.Check(path); err != nil {
-		fail(message, err, modelProjectSuggestions(err)...)
+		// Only Java models compile, so the model project to create is a Java one.
+		suggestions := modelProjectSuggestions(err)
+		var needed *models.ProjectNeededError
+		if errors.As(err, &needed) && needed.Reason != models.PlainClasses {
+			suggestions = []output.Suggestion{javaModelInitStep(utils.ShellQuote(needed.Path))}
+		}
+		fail(message, err, suggestions...)
 	}
 	if models.IsProject(absPath) || models.IsGoProject(absPath) {
 		return

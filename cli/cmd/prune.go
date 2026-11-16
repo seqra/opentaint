@@ -26,7 +26,7 @@ var pruneCategories = []struct {
 	title    string
 	selected bool
 }{
-	{utils.PruneCategoryArtifacts, "artifacts", "Prune old analyzer and autobuilder versions", "Analyzer and autobuilder", false},
+	{utils.PruneCategoryArtifacts, "artifacts", "Prune old analyzer, autobuilder, and Go server versions", "Analyzer, autobuilder, and Go server", false},
 	{utils.PruneCategoryRules, "rules", "Prune old built-in ruleset versions", globals.BuiltinRulesetLabel, false},
 	{utils.PruneCategoryJDK, "jdk", "Prune old JDK and JRE versions", "JDK and JRE", false},
 	{utils.PruneCategoryModels, "models", "Prune cached project models", "Cached project models", false},
