@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync/atomic"
 
 	"github.com/charmbracelet/colorprofile"
 	"golang.org/x/term"
@@ -30,19 +31,20 @@ type Printer struct {
 	quiet    bool
 	profile  colorprofile.Profile
 	// started reports that the output has begun on any of the writers. A blank line separates
-	// parts of the output, so none is printed before the first part.
-	started bool
+	// parts of the output, so none is printed before the first part. The spinner writes from its
+	// own goroutine.
+	started atomic.Bool
 }
 
 // startTracker forwards to its writer and records that the output has begun.
 type startTracker struct {
 	io.Writer
-	started *bool
+	started *atomic.Bool
 }
 
 func (t startTracker) Write(b []byte) (int, error) {
 	if len(b) > 0 {
-		*t.started = true
+		t.started.Store(true)
 	}
 	return t.Writer.Write(b)
 }
@@ -198,7 +200,7 @@ func (p *Printer) Printf(format string, a ...any) {
 
 // Blank prints an empty line.
 func (p *Printer) Blank() {
-	if !p.started {
+	if !p.started.Load() {
 		return
 	}
 	fmt.Fprintln(p.w) //nolint:errcheck
