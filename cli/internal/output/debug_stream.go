@@ -29,7 +29,7 @@ func (d *DebugStreamWriter) WriteLine(text string) {
 	defer d.mu.Unlock()
 
 	if !d.headerDone {
-		if d.printer.started {
+		if d.printer.started.Load() {
 			fmt.Fprintln(d.printer.debugW) //nolint:errcheck
 		}
 		header := d.printer.theme.Debug.Bold(true).Render(d.label)
