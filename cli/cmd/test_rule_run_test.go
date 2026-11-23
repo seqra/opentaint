@@ -37,7 +37,7 @@ func TestSkippedByRule(t *testing.T) {
 		got = append(got, fmt.Sprint(group))
 	}
 	text := strings.Join(got, "\n")
-	for _, want := range []string{"java/security/xss.yaml:xss", "com.example.Xss#echo", "com.example.Xss#escaped", "java/security/sqli.yaml:sql-injection"} {
+	for _, want := range []string{"java/security/xss.yaml#xss", "com.example.Xss#echo", "com.example.Xss#escaped", "java/security/sqli.yaml#sql-injection"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("skippedByRule() has no %q:\n%s", want, text)
 		}

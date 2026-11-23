@@ -18,13 +18,12 @@ type TestRuleInfo struct {
 	RuleID   string `json:"ruleId"`
 }
 
-// ID returns the rule ID in the form that --rule-id takes: <rule-path>:<rule-id>, or the rule path
-// alone when the test names no rule in the file.
-func (r TestRuleInfo) ID() string {
+// Name returns the rule as rule-test.yaml names it: <rule-path>#<rule-id>, or the rule path alone.
+func (r TestRuleInfo) Name() string {
 	if r.RuleID == "" {
 		return r.RulePath
 	}
-	return r.RulePath + ":" + r.RuleID
+	return r.RulePath + "#" + r.RuleID
 }
 
 // Name returns the sample as class#method, or as the class alone when the sample names no method.

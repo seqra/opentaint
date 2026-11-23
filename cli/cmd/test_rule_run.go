@@ -276,14 +276,13 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 	out.Printf("%s failed: %d of %d", opts.label, tr.Failed(), tr.Failed()+len(tr.Success))
 }
 
-// skippedByRule groups the skipped samples under the ID of their rule, in the order in which the
-// rules first appear. A sample is skipped when the analyzer loaded no rule or several rules with
-// that ID.
+// skippedByRule groups the skipped samples under their rule, in the order in which the rules first
+// appear. A sample is skipped when the analyzer loaded no rule or several rules with that ID.
 func skippedByRule(samples []analyzer.TestSampleInfo) []any {
 	var ruleIDs []string
 	byRule := map[string][]any{}
 	for _, sample := range samples {
-		id := sample.Rule.ID()
+		id := sample.Rule.Name()
 		if _, ok := byRule[id]; !ok {
 			ruleIDs = append(ruleIDs, id)
 		}
