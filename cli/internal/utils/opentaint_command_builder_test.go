@@ -206,6 +206,18 @@ func TestNewSummaryCommand(t *testing.T) {
 	}
 }
 
+func TestScanCommandKeepsAnalyzerLimits(t *testing.T) {
+	cmd := NewScanCommand(".").WithMaxMemory("16G").WithCodeFlowLimit(3).Build()
+	expected := "opentaint scan . --code-flow-limit 3 --max-memory 16G"
+	if cmd != expected {
+		t.Errorf("Build() = %q, want %q", cmd, expected)
+	}
+	defaults := NewScanCommand(".").WithMaxMemory("8G").WithCodeFlowLimit(0).Build()
+	if defaults != "opentaint scan ." {
+		t.Errorf("Build() with default limits = %q, want %q", defaults, "opentaint scan .")
+	}
+}
+
 func TestScanCommandWithoutArgument(t *testing.T) {
 	cmd := NewScanCommand("").WithProjectModel("/path/to/model").Build()
 	expected := "opentaint scan --project-model /path/to/model"
