@@ -70,14 +70,11 @@ type testProjectOptions struct {
 	dataflowModels      []string
 	passthroughModels   []string
 	includeBuiltinRules bool
-	// harnessRule loads the harness rule of the model tests. It is written to
-	// <test-project-model>/test-rules on every run: a ruleset is a directory, because the tests
-	// name the rule by its path in the ruleset, and a fresh copy keeps the tests on the rule of
-	// this CLI version.
+	// harnessRule loads the harness rule of the model tests. Each run writes it into its output
+	// directory as a ruleset of its own: the tests name the rule by its path in the ruleset.
 	harnessRule bool
 }
 
-// harnessRuleDir is the directory of the harness rule in a model test project model.
 const harnessRuleDir = "test-rules"
 
 func runTestProject(projectModelArg string, opts testProjectOptions) {
@@ -148,7 +145,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	}
 
 	if opts.harnessRule {
-		ruleDir := filepath.Join(projectPath, harnessRuleDir)
+		ruleDir := filepath.Join(outputDir, harnessRuleDir)
 		if err := os.MkdirAll(ruleDir, 0o755); err != nil {
 			out.Fatal("Failed to write the harness rule", err)
 		}
