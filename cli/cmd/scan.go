@@ -167,6 +167,8 @@ func currentScanBuilder(cfg ScanConfig, sourcePath string) *utils.OpentaintComma
 	b := utils.NewScanCommand(sourcePath).
 		WithOutput(cfg.SarifReportPath).
 		WithTimeout(globals.Config.Scan.Timeout).
+		WithMaxMemory(globals.Config.Scan.MaxMemory).
+		WithCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
 		WithRuleset(cfg.Ruleset).
 		WithSemgrepCompatibility(cfg.SemgrepCompatibilitySarif).
 		WithRuleID(cfg.RuleID).

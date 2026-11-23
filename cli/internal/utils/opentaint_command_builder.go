@@ -14,6 +14,7 @@ const (
 	defaultCompileType = "native"
 	defaultScanType    = "native"
 	defaultTimeout     = 900 * time.Second
+	defaultMaxMemory   = "8G"
 )
 
 // OpentaintCommandBuilder provides a fluent API for building opentaint CLI commands.
@@ -202,6 +203,20 @@ func (cb *OpentaintCommandBuilder) WithDataflowModels(paths []string) *Opentaint
 func (cb *OpentaintCommandBuilder) WithTrackExternalMethods(enabled bool) *OpentaintCommandBuilder {
 	if enabled {
 		cb.boolFlags["track-external-methods"] = true
+	}
+	return cb
+}
+
+func (cb *OpentaintCommandBuilder) WithMaxMemory(maxMemory string) *OpentaintCommandBuilder {
+	if maxMemory != "" && maxMemory != defaultMaxMemory {
+		cb.flags["max-memory"] = maxMemory
+	}
+	return cb
+}
+
+func (cb *OpentaintCommandBuilder) WithCodeFlowLimit(limit int64) *OpentaintCommandBuilder {
+	if limit > 0 {
+		cb.flags["code-flow-limit"] = strconv.FormatInt(limit, 10)
 	}
 	return cb
 }
