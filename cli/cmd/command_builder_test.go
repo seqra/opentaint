@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -45,6 +46,20 @@ func TestAnalyzerBuildNativeCommandRoutesGoModels(t *testing.T) {
 
 	if !containsFlagPair(cmd, "--go-models", "/models/stdlib") {
 		t.Fatalf("Go model path not passed to analyzer; command was %v", cmd)
+	}
+}
+
+// The analyzer reads the path of the Go server as a JVM property, so it goes before -jar.
+func TestAnalyzerBuildNativeCommandPassesGoServer(t *testing.T) {
+	cmd := NewAnalyzerBuilder().
+		SetProject("/project/project.yaml").
+		SetOutputDir("/output").
+		SetGoServerBinary("/bin/go-ssa-server").
+		BuildNativeCommand()
+
+	property := slices.Index(cmd, "-Dgoir.server.binary=/bin/go-ssa-server")
+	if property < 0 || property > slices.Index(cmd, "-jar") {
+		t.Fatalf("Go server not passed as a JVM property; command was %v", cmd)
 	}
 }
 
