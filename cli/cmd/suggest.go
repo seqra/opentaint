@@ -32,6 +32,19 @@ func withFlag(command, flag string) string {
 	return command + " " + flag
 }
 
+// analyzerFailureSuggestions returns the next steps after a failed analyzer run: the log of the
+// run, the analyzer log, and a retry with more memory or time, each when it helps.
+func analyzerFailureSuggestions(failure *analyzer.Error, analyzerLog string, timeout time.Duration, maxMemory string) []output.Suggestion {
+	var suggestions []output.Suggestion
+	if logFile, ok := analyzerLogSuggestion(failure, analyzerLog); ok {
+		suggestions = append(suggestions, logFile)
+	}
+	if retry, ok := retrySuggestion(failure.ExitCode, timeout, maxMemory); ok {
+		suggestions = append(suggestions, retry)
+	}
+	return withLogSuggestion(suggestions...)
+}
+
 func retrySuggestion(exitCode int, timeout time.Duration, maxMemory string) (output.Suggestion, bool) {
 	switch exitCode {
 	case analyzer.ExitOOM:

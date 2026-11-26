@@ -96,15 +96,7 @@ var compileCmd = &cobra.Command{
 			return
 		}
 
-		autobuilderJarPath, err := ensureAutobuilderAvailable()
-		if err != nil {
-			fail("Failed to get the autobuilder", err)
-		}
-
-		compileJavaRunner := newAutobuilderJavaRunner()
-		if _, err := compileJavaRunner.EnsureJava(); err != nil {
-			fail("Failed to find Java for the autobuilder", err)
-		}
+		autobuilderJarPath, compileJavaRunner := requireAutobuilder()
 
 		if err := out.RunWithSpinner("Compiling project model", func() error {
 			return compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath, compileJavaRunner)

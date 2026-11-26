@@ -30,13 +30,10 @@ var compileModelsCmd = &cobra.Command{
 			outputPath = log.AbsPathOrExit(outputPath, "output")
 		}
 
-		analyzerJarPath, err := ensureAnalyzerAvailable()
-		if err != nil {
-			out.Fatal("Failed to get the analyzer", err)
-		}
+		analyzerJarPath := requireAnalyzer()
 
 		builder := newModelBuilder(analyzerJarPath, "Compiling model project")
-		err = models.Build(projectPath, outputPath, builder)
+		err := models.Build(projectPath, outputPath, builder)
 		builder.step.Finish(err)
 		if err != nil {
 			fail("Failed to compile the model project", err, modelBuildLogSuggestions(err)...)

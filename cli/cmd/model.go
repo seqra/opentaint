@@ -27,10 +27,7 @@ var modelInitCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		projectPath := log.AbsPathOrExit(args[0], "model-project")
 
-		analyzerJarPath, err := ensureAnalyzerAvailable()
-		if err != nil {
-			out.Fatal("Failed to get the analyzer", err)
-		}
+		analyzerJarPath := requireAnalyzer()
 
 		existing := models.IsProject(projectPath)
 		if err := models.Scaffold(projectPath, initModelDeps, analyzerJarPath); err != nil {
