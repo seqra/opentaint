@@ -122,9 +122,14 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		out.Fatal(fmt.Sprintf("Failed to run the %s tests", opts.kind), err)
 	}
 
-	if lang == language.Go {
+	switch lang {
+	case language.Java:
+		// `opentaint compile` built the Java samples into the project model.
+	case language.Go:
 		requireGoToolchain()
 		buildGoSamples(projectPath, config)
+	default:
+		failUnsupportedLanguage(lang)
 	}
 
 	outputDir := opts.outputDir

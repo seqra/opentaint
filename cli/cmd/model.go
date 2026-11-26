@@ -35,8 +35,15 @@ var modelInitCmd = &cobra.Command{
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		lang := parseLanguage(initModelLanguage)
-		if lang == language.Go {
+		var initModel func(projectPath string)
+		switch lang {
+		case language.Java:
+			initModel = initJavaModel
+		case language.Go:
 			checkGoDependencies(initModelDeps)
+			initModel = initGoModel
+		default:
+			failUnsupportedLanguage(lang)
 		}
 		projectPath := log.AbsPathOrExit(args[0], "model-project")
 		existing, err := existingProject(args[0], lang, "model project")
@@ -44,11 +51,7 @@ var modelInitCmd = &cobra.Command{
 			out.Fatal("Failed to create the model project", err)
 		}
 
-		if lang == language.Go {
-			initGoModel(projectPath)
-		} else {
-			initJavaModel(projectPath)
-		}
+		initModel(projectPath)
 
 		printInitResult(existing, "the model project", args[0])
 		out.Suggestions(

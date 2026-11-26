@@ -21,38 +21,44 @@ var compileModelsCmd = &cobra.Command{
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		projectPath := log.AbsPathOrExit(args[0], "model-project")
-		if checkModelProject(args[0], projectPath) == language.Go {
+		switch lang := checkModelProject(args[0], projectPath); lang {
+		case language.Java:
+			compileJavaModels(projectPath)
+		case language.Go:
 			out.Printf("Nothing to compile: the analyzer reads the Go models in `%s` from source", args[0])
-			suggestScanWithModels(args[0])
-			return
+		default:
+			failUnsupportedLanguage(lang)
 		}
-
-		outputPath := compileModelsOutput
-		if outputPath == "" {
-			outputPath = models.BuildDir(projectPath)
-		} else {
-			if err := models.CheckOutputDir(outputPath); err != nil {
-				out.Fatal("Failed to compile the model project", err)
-			}
-			outputPath = log.AbsPathOrExit(outputPath, "output")
-		}
-
-		analyzerJarPath := requireAnalyzer()
-
-		builder := newModelBuilder(analyzerJarPath, "Compiling model project")
-		err := models.Build(projectPath, outputPath, builder)
-		builder.step.Finish(err)
-		if err != nil {
-			fail("Failed to compile the model project", err, modelBuildLogSuggestions(err)...)
-		}
-
-		out.Blank()
-		out.Section("Model Compile Summary").
-			Field("Model project", projectPath).
-			Field("Compiled models", outputPath).
-			Render()
 		suggestScanWithModels(args[0])
 	},
+}
+
+// compileJavaModels compiles the Java model project at projectPath.
+func compileJavaModels(projectPath string) {
+	outputPath := compileModelsOutput
+	if outputPath == "" {
+		outputPath = models.BuildDir(projectPath)
+	} else {
+		if err := models.CheckOutputDir(outputPath); err != nil {
+			out.Fatal("Failed to compile the model project", err)
+		}
+		outputPath = log.AbsPathOrExit(outputPath, "output")
+	}
+
+	analyzerJarPath := requireAnalyzer()
+
+	builder := newModelBuilder(analyzerJarPath, "Compiling model project")
+	err := models.Build(projectPath, outputPath, builder)
+	builder.step.Finish(err)
+	if err != nil {
+		fail("Failed to compile the model project", err, modelBuildLogSuggestions(err)...)
+	}
+
+	out.Blank()
+	out.Section("Model Compile Summary").
+		Field("Model project", projectPath).
+		Field("Compiled models", outputPath).
+		Render()
 }
 
 // suggestScanWithModels suggests the scan that uses the models at projectArg.

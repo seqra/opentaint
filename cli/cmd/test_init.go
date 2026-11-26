@@ -41,8 +41,22 @@ var testRuleInitCmd = &cobra.Command{
 			out.Fatalf("Cannot use --sinks-only with --sources-only")
 		}
 		lang := parseLanguage(initRuleLanguage)
-		if lang == language.Go {
+		var bootstrap func(dir, kind string) error
+		var scaffold func(dir string) error
+		switch lang {
+		case language.Java:
+			bootstrap = func(dir, kind string) error {
+				return testproject.Bootstrap(dir, "opentaint-rule-test-"+kind, initRuleProjectDeps)
+			}
+			scaffold = testrule.Scaffold
+		case language.Go:
 			checkGoDependencies(initRuleProjectDeps)
+			bootstrap = func(dir, _ string) error {
+				return testproject.BootstrapGo(dir, goTestModulePath, initRuleProjectDeps)
+			}
+			scaffold = testrule.ScaffoldGo
+		default:
+			failUnsupportedLanguage(lang)
 		}
 		kinds := []string{"sinks", "sources"}
 		if initRuleSinksOnly {
@@ -53,21 +67,10 @@ var testRuleInitCmd = &cobra.Command{
 		for _, kind := range kinds {
 			dir := joinUserPath(args[0], kind)
 			existing := checkTestProjectLanguage(dir, lang)
-			var err error
-			if lang == language.Go {
-				err = testproject.BootstrapGo(dir, goTestModulePath, initRuleProjectDeps)
-			} else {
-				err = testproject.Bootstrap(dir, "opentaint-rule-test-"+kind, initRuleProjectDeps)
-			}
-			if err != nil {
+			if err := bootstrap(dir, kind); err != nil {
 				out.Fatal("Failed to create the test project", err)
 			}
-			if lang == language.Go {
-				err = testrule.ScaffoldGo(dir)
-			} else {
-				err = testrule.Scaffold(dir)
-			}
-			if err != nil {
+			if err := scaffold(dir); err != nil {
 				out.Fatal("Failed to create the test samples", err)
 			}
 			printInitResult(existing, "the "+kind+" test project", dir)
@@ -105,26 +108,24 @@ var testModelInitCmd = &cobra.Command{
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		lang := parseLanguage(initModelTestLanguage)
-		if lang == language.Go {
+		var bootstrap func(dir, name string, dependencies []string) error
+		var name string
+		var scaffold func(dir string) error
+		switch lang {
+		case language.Java:
+			bootstrap, name, scaffold = testproject.Bootstrap, "model-test-project", testmodel.Scaffold
+		case language.Go:
 			checkGoDependencies(initModelProjectDeps)
+			bootstrap, name, scaffold = testproject.BootstrapGo, goTestModulePath, testmodel.ScaffoldGo
+		default:
+			failUnsupportedLanguage(lang)
 		}
 		dir := args[0]
 		existing := checkTestProjectLanguage(dir, lang)
-		var err error
-		if lang == language.Go {
-			err = testproject.BootstrapGo(dir, goTestModulePath, initModelProjectDeps)
-		} else {
-			err = testproject.Bootstrap(dir, "model-test-project", initModelProjectDeps)
-		}
-		if err != nil {
+		if err := bootstrap(dir, name, initModelProjectDeps); err != nil {
 			out.Fatal("Failed to create the test project", err)
 		}
-		if lang == language.Go {
-			err = testmodel.ScaffoldGo(dir)
-		} else {
-			err = testmodel.Scaffold(dir)
-		}
-		if err != nil {
+		if err := scaffold(dir); err != nil {
 			out.Fatal("Failed to create the test samples", err)
 		}
 		printInitResult(existing, "the model test project", dir)
