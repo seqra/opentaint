@@ -4,9 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
+	"github.com/seqra/opentaint/internal/load_trace"
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils/log"
@@ -25,9 +24,10 @@ func addPassthroughModelsFlag(cmd *cobra.Command, paths *[]string) {
 	addDeprecatedFlagAlias(cmd.Flags(), "passthrough-models", "passthrough-approximations")
 }
 
-// checkModelInputs stops the command when a model path holds no models. It builds nothing, so
-// it runs with the other input checks, before the long steps.
-func checkModelInputs(dataflow, passthrough []string) {
+// checkModelInputs stops the command when a dataflow model path holds no models. It builds
+// nothing, so it runs with the other input checks, before the long steps. The analyzer reports
+// the pass-through models it could not load.
+func checkModelInputs(dataflow []string) {
 	for _, path := range dataflow {
 		if err := models.Check(path); err != nil {
 			out.Blank()
@@ -36,68 +36,6 @@ func checkModelInputs(dataflow, passthrough []string) {
 			os.Exit(1)
 		}
 	}
-	for _, path := range passthrough {
-		if err := checkPassthroughPath(path); err != nil {
-			out.Blank()
-			out.Fatal("Failed to load the pass-through models", err)
-		}
-	}
-}
-
-// checkPassthroughPath rejects a pass-through path that the analyzer would read nothing from
-// although it holds something: the analyzer reads only the YAML files in the tree of the path.
-// A directory with no files holds no models and is accepted, as for the dataflow models.
-func checkPassthroughPath(path string) error {
-	info, err := os.Stat(path)
-	if os.IsNotExist(err) {
-		return fmt.Errorf("`%s` does not exist", path)
-	}
-	if err != nil {
-		return fmt.Errorf("failed to access `%s`: %w", path, err)
-	}
-	if !info.IsDir() {
-		if !isYAMLFile(path) {
-			return fmt.Errorf("`%s` is not a pass-through model", path)
-		}
-		return nil
-	}
-
-	var yamlFiles, otherFiles bool
-	err = filepath.WalkDir(path, func(file string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if file == path {
-			return nil
-		}
-		if strings.HasPrefix(entry.Name(), ".") {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		if isYAMLFile(file) {
-			yamlFiles = true
-			return filepath.SkipAll
-		}
-		otherFiles = true
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("failed to read `%s`: %w", path, err)
-	}
-	if otherFiles && !yamlFiles {
-		return fmt.Errorf("`%s` contains no pass-through models", path)
-	}
-	return nil
-}
-
-func isYAMLFile(path string) bool {
-	ext := strings.ToLower(filepath.Ext(path))
-	return ext == ".yaml" || ext == ".yml"
 }
 
 // compileDataflowModels returns the class directories of the dataflow models. It compiles a
@@ -142,8 +80,29 @@ func modelProjectSuggestions(err error) []output.Suggestion {
 	}}
 }
 
-func addPassthroughModels(b *AnalyzerBuilder, paths []string) {
+// addPassthroughModels adds the pass-through models, and the analyzer writes how it loaded them
+// to reportPath. It returns reportPath, or "" when there are no models.
+func addPassthroughModels(b *AnalyzerBuilder, paths []string, reportPath string) string {
+	if len(paths) == 0 {
+		return ""
+	}
 	for _, passthrough := range paths {
 		b.AddPassthroughApproximations(log.AbsPathOrExit(passthrough, "passthrough-models"))
 	}
+	b.SetPassthroughLoadReportPath(reportPath)
+	return reportPath
+}
+
+// readPassthroughLoadReport returns the report that the analyzer wrote about the pass-through
+// models, or nil when there is none: no models were given, or the analyzer failed before it.
+func readPassthroughLoadReport(path string) *load_trace.PassThroughLoadReport {
+	if path == "" {
+		return nil
+	}
+	report, err := load_trace.ReadPassThroughLoadReport(path)
+	if err != nil {
+		output.LogInfof("No pass-through model load report: %v", err)
+		return nil
+	}
+	return report
 }
