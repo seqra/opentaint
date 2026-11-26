@@ -53,7 +53,7 @@ sealed interface SemgrepTraceLogger {
         val location = logMessagePrefix
         val enrichedMessage = format(message)
 
-        addEntry(SemgrepErrorEntry(step, enrichedMessage, message.category, message.severity))
+        addEntry(SemgrepErrorEntry(step, message.message, message.category, message.severity))
 
         when {
             message.category == SemgrepErrorEntry.Category.INTERNAL_WARNING -> logger.warn { "$location | $enrichedMessage" }
