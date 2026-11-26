@@ -98,20 +98,8 @@ func (r *PassThroughLoadReport) total() string {
 	return strings.Join(parts, ", ")
 }
 
-// text keeps the sentences of the message without the source excerpts and the positions that a
-// YAML parser message repeats, and puts the place of the error after them.
+// text puts the place of the error after the message.
 func (e *PassThroughModelError) text() string {
-	var sentences []string
-	for _, line := range strings.Split(e.Message, "\n") {
-		line = strings.TrimRight(line, " \t")
-		// The excerpts, the carets under them and the positions are indented.
-		if line == "" || strings.TrimLeft(line, " \t") != line {
-			continue
-		}
-		sentences = append(sentences, line)
-	}
-	text := strings.Join(sentences, ": ")
-
 	var place []string
 	if e.Path != "" {
 		place = append(place, e.Path)
@@ -119,8 +107,8 @@ func (e *PassThroughModelError) text() string {
 	if e.Line > 0 {
 		place = append(place, fmt.Sprintf("line %d, column %d", e.Line, e.Column))
 	}
-	if len(place) > 0 {
-		text += " (" + strings.Join(place, ", ") + ")"
+	if len(place) == 0 {
+		return e.Message
 	}
-	return text
+	return e.Message + " (" + strings.Join(place, ", ") + ")"
 }

@@ -120,7 +120,7 @@ func issuesIn(entries []TraceEntry) []ruleLoadIssue {
 		if !ok {
 			continue
 		}
-		issues = append(issues, ruleLoadIssue{kind: kind, message: issueDetails(entry.Message)})
+		issues = append(issues, ruleLoadIssue{kind: kind, message: entry.Message})
 	}
 	return issues
 }
@@ -146,21 +146,6 @@ func kindOf(entry TraceEntry) (issueKind, bool) {
 		}
 	}
 	return 0, false
-}
-
-// issueDetails keeps the cause from an analyzer message. The analyzer writes every message as
-// "<action> Impact: <impact> Details: <cause>.", and the action and the impact follow from the
-// category and the severity, which the output already shows. The cause is shown as the
-// analyzer wrote it.
-func issueDetails(message string) string {
-	if _, details, found := strings.Cut(message, " Details: "); found {
-		message = strings.TrimSuffix(details, ".")
-	}
-	lines := strings.Split(message, "\n")
-	for i, line := range lines {
-		lines[i] = strings.TrimRight(line, " \t")
-	}
-	return strings.Join(lines, "\n")
 }
 
 // Print prints the problems in one block, or says that there are none.
