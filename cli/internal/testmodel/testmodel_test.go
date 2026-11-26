@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/seqra/opentaint/internal/language"
 	"gopkg.in/yaml.v2"
 )
 
@@ -86,8 +87,8 @@ func TestScaffoldGoWritesHarness(t *testing.T) {
 }
 
 func TestWriteFixedRuleSelectsLanguage(t *testing.T) {
-	for language, want := range map[string]string{"java": "test.Taint.source()", "go": "taint.Source()"} {
-		path, err := WriteFixedRule(t.TempDir(), language)
+	for lang, want := range map[language.Language]string{language.Java: "test.Taint.source()", language.Go: "taint.Source()"} {
+		path, err := WriteFixedRule(t.TempDir(), lang)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,7 +97,7 @@ func TestWriteFixedRuleSelectsLanguage(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !strings.Contains(string(rule), want) {
-			t.Errorf("%s rule does not match %s:\n%s", language, want, rule)
+			t.Errorf("%s rule does not match %s:\n%s", lang, want, rule)
 		}
 	}
 }
