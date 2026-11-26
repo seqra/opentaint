@@ -43,14 +43,18 @@ func UpdateHint(latestVersion string) string {
 }
 
 func updateHint(latestVersion string, method InstallMethod) string {
-	command := "opentaint update"
+	return fmt.Sprintf("A new version is available: v%s. To update, run `%s`", latestVersion, UpdateCommand(method))
+}
+
+// UpdateCommand returns the command that updates opentaint installed by method.
+func UpdateCommand(method InstallMethod) string {
 	switch method {
 	case InstallMethodHomebrew:
-		command = "brew upgrade --cask opentaint"
+		return "brew upgrade --cask opentaint"
 	case InstallMethodNpm:
-		command = "npm install -g @seqra/opentaint@latest"
+		return "npm install -g @seqra/opentaint@latest"
 	}
-	return fmt.Sprintf("A new version is available: v%s. To update, run `%s`", latestVersion, command)
+	return "opentaint update"
 }
 
 func classifyExePath(exePath string) InstallMethod {

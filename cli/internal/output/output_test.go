@@ -4,10 +4,34 @@ import (
 	"bytes"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestTruncated(t *testing.T) {
+	items := func(n int) []any {
+		var list []any
+		for i := range n {
+			list = append(list, i)
+		}
+		return list
+	}
+	for _, tc := range []struct {
+		items, limit int
+		want         []any
+	}{
+		{3, 0, []any{0, 1, 2}},
+		{3, 3, []any{0, 1, 2}},
+		{3, 2, []any{0, 1, 2}},
+		{4, 2, []any{0, 1, "... and 2 more"}},
+	} {
+		if got := Truncated(items(tc.items), tc.limit); !slices.Equal(got, tc.want) {
+			t.Errorf("Truncated(%d items, %d) = %v, want %v", tc.items, tc.limit, got, tc.want)
+		}
+	}
+}
 
 func TestPrinterPrint(t *testing.T) {
 	var buf bytes.Buffer

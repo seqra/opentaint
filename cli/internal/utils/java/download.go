@@ -64,7 +64,7 @@ func ensureLocalRuntimeAt(requiredJavaVersion int, imageType AdoptiumImageType,
 	}
 
 	javaPath := filepath.Join(targetDir, "bin", javaBinary)
-	if fileExists(javaPath) {
+	if utils.IsFile(javaPath) {
 		output.LogDebugf("Using installed Java: %s", javaPath)
 		return javaPath, nil
 	}
@@ -171,7 +171,7 @@ func withTmpDir(path string, fn func(string) (string, error)) (result string, er
 // ensureDownloaded downloads a file if it doesn't already exist.
 func ensureDownloaded(url, dest string, printer *output.Printer) error {
 	output.LogDebugf("trying to tap into %s...", dest)
-	if fileExists(dest) {
+	if utils.IsFile(dest) {
 		output.LogDebugf("Reusing downloaded Java archive: %s", dest)
 		return nil
 	}
@@ -332,11 +332,6 @@ func validateJavaStructure(root, javaExecutable string, javaVersion int) error {
 	}
 
 	return nil
-}
-
-func fileExists(p string) bool {
-	st, err := os.Stat(p)
-	return err == nil && !st.IsDir()
 }
 
 // downloadFile downloads url to dest path, showing a progress bar if printer is non-nil and interactive.

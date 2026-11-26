@@ -11,10 +11,8 @@ import (
 
 // Default values for command flags
 const (
-	defaultCompileType = "native"
-	defaultScanType    = "native"
-	defaultTimeout     = 900 * time.Second
-	defaultMaxMemory   = "8G"
+	defaultTimeout   = 900 * time.Second
+	defaultMaxMemory = "8G"
 )
 
 // OpentaintCommandBuilder provides a fluent API for building opentaint CLI commands.
@@ -83,22 +81,6 @@ func (cb *OpentaintCommandBuilder) WithOutput(path string) *OpentaintCommandBuil
 	return cb
 }
 
-// WithCompileType sets the compile-type flag.
-func (cb *OpentaintCommandBuilder) WithCompileType(compileType string) *OpentaintCommandBuilder {
-	if compileType != "" && compileType != defaultCompileType {
-		cb.flags["compile-type"] = compileType
-	}
-	return cb
-}
-
-// WithScanType sets the scan-type flag if it differs from the default.
-func (cb *OpentaintCommandBuilder) WithScanType(scanType string) *OpentaintCommandBuilder {
-	if scanType != "" && scanType != defaultScanType {
-		cb.flags["scan-type"] = scanType
-	}
-	return cb
-}
-
 // WithTimeout sets the timeout flag if it differs from the default.
 func (cb *OpentaintCommandBuilder) WithTimeout(timeout time.Duration) *OpentaintCommandBuilder {
 	if timeout != defaultTimeout {
@@ -115,14 +97,6 @@ func (cb *OpentaintCommandBuilder) WithRuleset(rulesets []string) *OpentaintComm
 		return cb
 	}
 	cb.arrayFlags["ruleset"] = append([]string(nil), rulesets...)
-	return cb
-}
-
-// WithRulesetLoadErrors sets the ruleset-load-errors path flag.
-func (cb *OpentaintCommandBuilder) WithRulesetLoadErrors(path string) *OpentaintCommandBuilder {
-	if path != "" {
-		cb.flags["ruleset-load-errors"] = path
-	}
 	return cb
 }
 

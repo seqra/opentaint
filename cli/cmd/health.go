@@ -107,7 +107,7 @@ func componentItems(c healthComponent, markMissing bool) []any {
 	case c.present:
 		items = append(items, out.FieldItem("Path", c.path))
 	case markMissing:
-		missing := out.Theme().Error.Render("missing")
+		missing := out.ErrorLabel("missing")
 		if c.path != "" {
 			missing = c.path + " (" + missing + ")"
 		}
@@ -137,7 +137,7 @@ func resolveJarComponent(kind string) healthComponent {
 }
 
 func resolveRulesComponent() healthComponent {
-	c := healthComponent{name: "Built-in ruleset", version: utils.ArtifactVersion(globals.ArtifactByKind("rules"))}
+	c := healthComponent{name: globals.BuiltinRulesetLabel, version: utils.ArtifactVersion(globals.ArtifactByKind("rules"))}
 	path, err := utils.EnsureRulesPath(out)
 	c.path = path
 	if err != nil {

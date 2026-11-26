@@ -26,11 +26,14 @@ func (a ArtifactDef) Kind() string {
 	return strings.ToLower(a.Name)
 }
 
+// BuiltinRulesetLabel names the built-in ruleset in the output.
+const BuiltinRulesetLabel = "Built-in ruleset"
+
 // Label is the name of the artifact in the output. Name is not used there because Kind and the
 // cache paths derive from it.
 func (a ArtifactDef) Label() string {
 	if a.Kind() == "rules" {
-		return "Built-in ruleset"
+		return BuiltinRulesetLabel
 	}
 	return a.Name
 }

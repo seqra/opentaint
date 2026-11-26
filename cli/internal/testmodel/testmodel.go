@@ -31,8 +31,7 @@ func WriteFixedRule(dir string) (string, error) {
 
 // IsTestProject reports whether dir is a model test project: it holds the fixed rule.
 func IsTestProject(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, fixedRuleFileName))
-	return err == nil && !info.IsDir()
+	return utils.IsFile(filepath.Join(dir, fixedRuleFileName))
 }
 
 func Scaffold(projectDir string) error {

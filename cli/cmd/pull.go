@@ -23,7 +23,7 @@ var pullCmd = &cobra.Command{
 		out.Section("OpenTaint Pull").
 			Field("Autobuilder", globals.Config.Autobuilder.Version).
 			Field("Analyzer", globals.Config.Analyzer.Version).
-			Field("Built-in ruleset", globals.Config.Rules.Version).
+			Field(globals.BuiltinRulesetLabel, globals.Config.Rules.Version).
 			Field("Java", globals.Config.Java.Version).
 			Render()
 

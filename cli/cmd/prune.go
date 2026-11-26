@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/seqra/opentaint/internal/globals"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
 	"github.com/spf13/cobra"
@@ -26,7 +27,7 @@ var pruneCategories = []struct {
 	selected bool
 }{
 	{utils.PruneCategoryArtifacts, "artifacts", "Prune old analyzer and autobuilder versions", "Analyzer and autobuilder", false},
-	{utils.PruneCategoryRules, "rules", "Prune old built-in ruleset versions", "Built-in ruleset", false},
+	{utils.PruneCategoryRules, "rules", "Prune old built-in ruleset versions", globals.BuiltinRulesetLabel, false},
 	{utils.PruneCategoryJDK, "jdk", "Prune old JDK and JRE versions", "JDK and JRE", false},
 	{utils.PruneCategoryModels, "models", "Prune cached project models", "Cached project models", false},
 	{utils.PruneCategoryLogs, "logs", "Prune project log files", "Project logs", false},
@@ -123,7 +124,7 @@ var pruneCmd = &cobra.Command{
 			fail("Failed to delete the artifacts", err)
 		}
 
-		out.Successf("Pruned %s, freed %s", itemCount(result.TotalCount), output.FormatSize(result.TotalSize))
+		out.Successf("Pruned %s, freed %s", output.Plural(result.TotalCount, "item"), output.FormatSize(result.TotalSize))
 		if categories&utils.PruneCategoryInstall != 0 {
 			out.Suggest("To restore the removed components, run:", "opentaint pull")
 		}
@@ -138,10 +139,6 @@ func warnSkipped(skipped []utils.SkippedProject) {
 	if len(skipped) == 0 {
 		return
 	}
-	models := "cached project models"
-	if len(skipped) == 1 {
-		models = "cached project model"
-	}
 	paths := make([]string, len(skipped))
 	for i, s := range skipped {
 		paths[i] = s.Path
@@ -149,7 +146,7 @@ func warnSkipped(skipped []utils.SkippedProject) {
 			paths[i] += fmt.Sprintf(" (PID %d)", s.Meta.PID)
 		}
 	}
-	out.Warn(fmt.Sprintf("Skipped %d %s that another process is using", len(skipped), models), paths...)
+	out.Warn("Skipped "+output.Plural(len(skipped), "cached project model")+" that another process is using", paths...)
 	out.Blank()
 }
 
@@ -169,18 +166,15 @@ func printStaleArtifacts(result *utils.PruneResult) {
 		if len(artifacts) == 0 {
 			continue
 		}
-		shown := artifacts
-		if !pruneListAll && len(shown) > pruneListLimit {
-			shown = shown[:pruneListLimit]
-		}
 		var lines []any
-		for _, artifact := range shown {
+		for _, artifact := range artifacts {
 			lines = append(lines, fmt.Sprintf("%s - %s", artifact.Path, output.FormatSize(artifact.Size)))
 		}
-		if hidden := len(artifacts) - len(shown); hidden > 0 {
-			lines = append(lines, fmt.Sprintf("... and %d more", hidden))
+		limit := pruneListLimit
+		if pruneListAll {
+			limit = 0
 		}
-		sb.Child(out.GroupItem(out.FieldItem(group.title, itemsAndSize(len(artifacts), size)), lines...))
+		sb.Child(out.GroupItem(out.FieldItem(group.title, itemsAndSize(len(artifacts), size)), output.Truncated(lines, limit)...))
 	}
 	sb.Line().
 		Field("Total", itemsAndSize(result.TotalCount, result.TotalSize)).
@@ -189,14 +183,7 @@ func printStaleArtifacts(result *utils.PruneResult) {
 
 // itemsAndSize formats a number of artifacts and their size: "17 items, 5.6 GB".
 func itemsAndSize(count int, size int64) string {
-	return itemCount(count) + ", " + output.FormatSize(size)
-}
-
-func itemCount(count int) string {
-	if count == 1 {
-		return "1 item"
-	}
-	return fmt.Sprintf("%d items", count)
+	return output.Plural(count, "item") + ", " + output.FormatSize(size)
 }
 
 func init() {

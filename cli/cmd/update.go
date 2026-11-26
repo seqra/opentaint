@@ -23,17 +23,16 @@ var updateCmd = &cobra.Command{
 	Long:  "Update opentaint to the latest version or to <version>.\n\nArguments:\n  [<version>]  Release to update to, such as 1.2.3 (default: the latest release)",
 	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		// Check installation method first
 		method, exePath := utils.DetectInstallMethod()
 
 		switch method {
 		case utils.InstallMethodHomebrew:
 			out.Print("opentaint was installed via Homebrew")
-			out.Suggest("To update, run:", "brew upgrade --cask opentaint")
+			out.Suggest("To update, run:", utils.UpdateCommand(method))
 			return
 		case utils.InstallMethodNpm:
 			out.Print("opentaint was installed via npm")
-			out.Suggest("To update, run:", "npm install -g @seqra/opentaint@latest")
+			out.Suggest("To update, run:", utils.UpdateCommand(method))
 			return
 		}
 

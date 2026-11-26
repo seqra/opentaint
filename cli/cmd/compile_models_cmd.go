@@ -69,7 +69,7 @@ func checkModelProject(path, absPath string) {
 		return
 	}
 	var suggestions []output.Suggestion
-	if models.IsEmpty(absPath) {
+	if !models.HasFiles(absPath) {
 		suggestions = append(suggestions, output.Suggestion{
 			Description: "To create a model project, run:",
 			Command:     fmt.Sprintf("opentaint model init %s --dependency <group:artifact:version>", utils.ShellQuote(path)),

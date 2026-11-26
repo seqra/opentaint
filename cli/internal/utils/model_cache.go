@@ -21,18 +21,6 @@ func GetModelCacheDirPath() (string, error) {
 	return filepath.Join(opentaintHome, modelsCacheDir), nil
 }
 
-// GetModelCacheDir returns ~/.opentaint/cache/, creating it if needed.
-func GetModelCacheDir() (string, error) {
-	modelsDir, err := GetModelCacheDirPath()
-	if err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(modelsDir, 0o755); err != nil {
-		return "", fmt.Errorf("failed to create cache directory: %w", err)
-	}
-	return modelsDir, nil
-}
-
 // canonicalProjectPath resolves a project path to an absolute, symlink-resolved form.
 func canonicalProjectPath(projectPath string) (string, error) {
 	absPath, err := filepath.Abs(projectPath)
