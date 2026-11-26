@@ -20,13 +20,12 @@ var pullCmd = &cobra.Command{
 	Short: "Download the analysis components and the Java runtime",
 	Long:  "Download the analyzer, autobuilder, built-in ruleset, Go server, and Java runtime.",
 	Run: func(cmd *cobra.Command, args []string) {
-		out.Section("OpenTaint Pull").
-			Field("Autobuilder", globals.Config.Autobuilder.Version).
-			Field("Analyzer", globals.Config.Analyzer.Version).
-			Field(globals.BuiltinRulesetLabel, globals.Config.Rules.Version).
-			Field("Go server", globals.Config.GoServer.Version).
-			Field("Java", globals.Config.Java.Version).
-			Render()
+		artifacts := globals.Artifacts()
+		header := out.Section("OpenTaint Pull")
+		for _, def := range artifacts {
+			header.Field(def.Label(), def.Version)
+		}
+		header.Field("Java", globals.Config.Java.Version).Render()
 
 		installNextToBinary := true
 
@@ -38,13 +37,11 @@ var pullCmd = &cobra.Command{
 			}
 		}
 
-		artifacts := globals.Artifacts()
-
 		var summaryNodes []any
 		for _, spec := range artifacts {
-			node, err := downloadArtifact(spec, installNextToBinary, installCurrent)
+			node, err := pullArtifact(spec, installNextToBinary, installCurrent)
 			if err != nil {
-				fail("Failed to download the "+spec.Noun(), err)
+				fail("Failed to download the "+spec.Name, err)
 			}
 			summaryNodes = append(summaryNodes, node)
 		}
@@ -69,7 +66,7 @@ var pullCmd = &cobra.Command{
 	},
 }
 
-func downloadArtifact(spec globals.ArtifactDef, installNextToBinary, installCurrent bool) (*tree.Tree, error) {
+func pullArtifact(spec globals.ArtifactDef, installNextToBinary, installCurrent bool) (*tree.Tree, error) {
 	node := out.GroupItem(fmt.Sprintf("%s %s", spec.Label(), spec.Version))
 
 	if spec.Override != "" {
@@ -90,13 +87,6 @@ func downloadArtifact(spec globals.ArtifactDef, installNextToBinary, installCurr
 		return node, nil
 	}
 
-	download := func(targetPath string) error {
-		if spec.Unpack {
-			return utils.DownloadAndUnpackGithubReleaseAsset(globals.Config.Owner, spec.RepoName, spec.Version, spec.AssetName, targetPath, globals.Config.Github.Token, globals.Config.SkipVerify, out)
-		}
-		return utils.DownloadGithubReleaseAsset(globals.Config.Owner, spec.RepoName, spec.Version, spec.AssetName, targetPath, globals.Config.Github.Token, globals.Config.SkipVerify, out)
-	}
-
 	for _, t := range tiers {
 		if t.Name == utils.TierBundled && !installNextToBinary {
 			continue
@@ -107,19 +97,17 @@ func downloadArtifact(spec globals.ArtifactDef, installNextToBinary, installCurr
 				continue
 			}
 		}
-		if err := download(t.Path); err != nil {
+		if err := downloadArtifact(spec, t.Path); err != nil {
 			return node, err
 		}
-		if spec.Kind() == "goserver" {
-			if err := ensureExecutable(t.Path); err != nil {
-				return node, err
-			}
+		if err := ensureExecutable(spec, t.Path); err != nil {
+			return node, err
 		}
 		node.Child(fmt.Sprintf("Downloaded to %s", t.Path))
 		return node, nil
 	}
 
-	return node, fmt.Errorf("no writable location found for the %s", spec.Noun())
+	return node, fmt.Errorf("no writable location found for the %s", spec.Name)
 }
 
 func downloadJava(installNextToBinary, installCurrent bool) (*tree.Tree, error) {

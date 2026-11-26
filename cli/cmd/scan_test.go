@@ -13,7 +13,7 @@ import (
 	"github.com/seqra/opentaint/internal/utils/project"
 )
 
-// These tests cover only the --go-server-binary branch of EnsureGoServerAvailable, which
+// These tests cover only the --go-server-binary branch of ensureGoServerAvailable, which
 // downloads nothing.
 
 func TestEnsureGoServerAvailable_BinaryOverrideReturnsAbsPath(t *testing.T) {
@@ -27,16 +27,16 @@ func TestEnsureGoServerAvailable_BinaryOverrideReturnsAbsPath(t *testing.T) {
 	}
 	globals.Config.GoServer.Binary = bin
 
-	got, err := EnsureGoServerAvailable()
+	got, err := ensureGoServerAvailable()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if !filepath.IsAbs(got) {
-		t.Errorf("EnsureGoServerAvailable() = %q, want an absolute path", got)
+		t.Errorf("ensureGoServerAvailable() = %q, want an absolute path", got)
 	}
 	want, _ := filepath.Abs(bin)
 	if got != want {
-		t.Errorf("EnsureGoServerAvailable() = %q, want %q", got, want)
+		t.Errorf("ensureGoServerAvailable() = %q, want %q", got, want)
 	}
 }
 
@@ -52,15 +52,15 @@ func TestEnsureGoServerAvailable_BinaryOverrideRelativePathResolvedToAbs(t *test
 
 	globals.Config.GoServer.Binary = "go-ssa-server" // relative to cwd
 
-	got, err := EnsureGoServerAvailable()
+	got, err := ensureGoServerAvailable()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if !filepath.IsAbs(got) {
-		t.Errorf("EnsureGoServerAvailable() = %q, want absolute path from relative override", got)
+		t.Errorf("ensureGoServerAvailable() = %q, want absolute path from relative override", got)
 	}
 	if filepath.Base(got) != "go-ssa-server" {
-		t.Errorf("EnsureGoServerAvailable() basename = %q, want %q", filepath.Base(got), "go-ssa-server")
+		t.Errorf("ensureGoServerAvailable() basename = %q, want %q", filepath.Base(got), "go-ssa-server")
 	}
 }
 
@@ -70,7 +70,7 @@ func TestEnsureGoServerAvailable_BinaryOverrideMissingReturnsError(t *testing.T)
 
 	globals.Config.GoServer.Binary = filepath.Join(t.TempDir(), "does-not-exist")
 
-	got, err := EnsureGoServerAvailable()
+	got, err := ensureGoServerAvailable()
 	if err == nil {
 		t.Fatalf("expected error for non-existent override binary, got path %q", got)
 	}
@@ -86,7 +86,7 @@ func TestEnsureGoServerAvailable_BinaryOverrideDirectoryReturnsError(t *testing.
 	// Point the override at a directory instead of an executable file.
 	globals.Config.GoServer.Binary = t.TempDir()
 
-	got, err := EnsureGoServerAvailable()
+	got, err := ensureGoServerAvailable()
 	if err == nil {
 		t.Fatalf("expected error when override points at a directory, got path %q", got)
 	}
@@ -108,7 +108,7 @@ func TestEnsureGoServerAvailable_BinaryOverrideNotExecutable(t *testing.T) {
 	}
 	globals.Config.GoServer.Binary = binary
 
-	_, err := EnsureGoServerAvailable()
+	_, err := ensureGoServerAvailable()
 	var notExecutable notExecutableError
 	if !errors.As(err, &notExecutable) || notExecutable.path != binary {
 		t.Fatalf("error = %v, want notExecutableError for %s", err, binary)
