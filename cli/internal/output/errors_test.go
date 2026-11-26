@@ -30,7 +30,7 @@ func TestCausesKeepsAWrapperWithTextAfterTheCause(t *testing.T) {
 func TestPrinterErrorPrintsTheCausesUnderTheMessage(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Error("Failed to load the SARIF report", fmt.Errorf("read: %w", errors.New("line 1\nline 2")))
 
@@ -43,7 +43,7 @@ func TestPrinterErrorPrintsTheCausesUnderTheMessage(t *testing.T) {
 func TestPrinterErrorErrUsesTheFirstCauseAsTheMessage(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.ErrorErr(fmt.Errorf("invalid filter: %w", errors.New("unknown level")))
 
@@ -55,11 +55,19 @@ func TestPrinterErrorErrUsesTheFirstCauseAsTheMessage(t *testing.T) {
 func TestPrinterWarnAddsThePrefix(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Warnf("Replacing %s", "x")
 
 	if want := "Warning: Replacing x\n"; buf.String() != want {
 		t.Fatalf("output = %q, want %q", buf.String(), want)
+	}
+}
+
+func TestConfigureRejectsAnUnknownColorMode(t *testing.T) {
+	p := NewWithWriter(&bytes.Buffer{})
+	err := p.Configure("sometimes", false)
+	if want := "invalid --color value `sometimes`, use auto, always, or never"; err == nil || err.Error() != want {
+		t.Fatalf("Configure = %v, want %q", err, want)
 	}
 }

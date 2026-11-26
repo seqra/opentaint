@@ -34,7 +34,7 @@ func TestPrinterPrintf(t *testing.T) {
 func TestPrinterQuietDoesNotSuppressTextOutput(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
 	p.Print("hello")
 	p.Printf("value %d", 42)
@@ -55,7 +55,7 @@ func TestPrinterQuietDoesNotSuppressTextOutput(t *testing.T) {
 func TestPrinterErrorNotSuppressedByQuiet(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
 	p.Error("fatal problem", nil)
 
@@ -68,7 +68,7 @@ func TestPrinterErrorNotSuppressedByQuiet(t *testing.T) {
 func TestSectionRender(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Section("Test Section").
 		Field("Key1", "Value1").
@@ -90,12 +90,12 @@ func TestSectionRender(t *testing.T) {
 func TestSectionWithGroup(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Section("Grouped").
 		Group("Items",
-			p.Item("Alpha"),
-			p.Item("Beta"),
+			"Alpha",
+			"Beta",
 		).
 		Render()
 
@@ -111,7 +111,7 @@ func TestSectionWithGroup(t *testing.T) {
 func TestSectionFieldNodeRendersValueAsLeaf(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Section("Paths").
 		FieldNode("Project", "/home/me/projects/hertzbeat").
@@ -143,7 +143,7 @@ func TestSectionMirroredToLogWriter(t *testing.T) {
 	var buf bytes.Buffer
 	var logBuf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("always", false)
+	_ = p.Configure("always", false)
 	p.SetLogWriter(&logBuf)
 
 	p.Section("Mirrored Section").
@@ -166,7 +166,7 @@ func TestSectionMirroredToLogWriter(t *testing.T) {
 func TestSectionQuietStillRenders(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
 	p.Section("Should Appear").
 		Field("Key", "Value").
@@ -191,9 +191,9 @@ func TestFormatDuration(t *testing.T) {
 
 	for _, tt := range tests {
 		d := time.Duration(tt.seconds) * time.Second
-		got := FormatDuration(d)
+		got := formatDuration(d)
 		if got != tt.expected {
-			t.Errorf("FormatDuration(%ds) = %q, want %q", tt.seconds, got, tt.expected)
+			t.Errorf("formatDuration(%ds) = %q, want %q", tt.seconds, got, tt.expected)
 		}
 	}
 }
@@ -222,7 +222,7 @@ func TestFormatSize(t *testing.T) {
 func TestSuggest(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggest("Try this approach", "opentaint scan --output result.sarif /project")
 
@@ -241,7 +241,7 @@ func TestSuggest(t *testing.T) {
 func TestSuggestQuietSeparatesWithBlankLine(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
 	p.Print("Scan completed")
 	p.Suggest("Try this approach", "opentaint scan --output result.sarif /project")
@@ -255,7 +255,7 @@ func TestSuggestQuietSeparatesWithBlankLine(t *testing.T) {
 func TestBlankBeforeAnyOutputIsSkipped(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Blank()
 	p.Print("first")
@@ -268,7 +268,7 @@ func TestBlankBeforeAnyOutputIsSkipped(t *testing.T) {
 func TestSuggestionsRendersMultipleItemsInOneSection(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggestions(
 		Suggestion{Description: "First hint", Command: "opentaint scan ."},
@@ -289,7 +289,7 @@ func TestSuggestionsRendersMultipleItemsInOneSection(t *testing.T) {
 func TestSuggestionsDescriptionOnly(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggestions(Suggestion{Description: "Just a note"})
 
@@ -302,7 +302,7 @@ func TestSuggestionsDescriptionOnly(t *testing.T) {
 func TestSuggestionsEmptyRendersNothing(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggestions()
 
@@ -314,7 +314,7 @@ func TestSuggestionsEmptyRendersNothing(t *testing.T) {
 func TestInteractiveBlank(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.InteractiveBlank()
 	if buf.String() != "" {
@@ -341,7 +341,7 @@ func TestFileLinkNonTTY(t *testing.T) {
 func TestIsInteractiveUIDisabledOnDebug(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 	p.isTTY = true
 	p.SetDebug(true)
 
@@ -353,7 +353,7 @@ func TestIsInteractiveUIDisabledOnDebug(t *testing.T) {
 func TestIsInteractiveUIEnabledByDefault(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 	p.isTTY = true
 	p.SetDebug(false)
 
@@ -365,7 +365,7 @@ func TestIsInteractiveUIEnabledByDefault(t *testing.T) {
 func TestStepWithoutTerminal(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 	p.Print("header")
 
 	step := p.NewStep("Compiling model projects")

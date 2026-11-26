@@ -119,7 +119,7 @@ func testCompileCommand(outputDir, side string) string {
 // repeat are gone. Init keeps the files of the user, such as the models, the samples, and rule-test.yaml.
 func printInitResult(existing bool, project, dir string) {
 	if existing {
-		out.WarnDetails(fmt.Sprintf("Replaced the build file of `%s`", dir),
+		out.Warn(fmt.Sprintf("Replaced the build file of `%s`", dir),
 			"the new build file has only the libraries from --dependency")
 		out.Successf("Updated %s at `%s`", project, dir)
 		return

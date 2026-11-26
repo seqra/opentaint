@@ -6,6 +6,8 @@ import (
 	"os"
 	"reflect"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // causeIndent indents the causes under the message of an error.
@@ -49,13 +51,8 @@ func (p *Printer) FatalErr(err error) {
 	os.Exit(1)
 }
 
-// Warn prints `Warning: <message>`.
-func (p *Printer) Warn(message string) {
-	fmt.Fprintln(p.errW, p.theme.Warning.Render("Warning: "+message)) //nolint:errcheck
-}
-
-// WarnDetails prints `Warning: <message>` and, under it, the details, one on each line.
-func (p *Printer) WarnDetails(message string, details ...string) {
+// Warn prints `Warning: <message>` and, under it, the details, one on each line.
+func (p *Printer) Warn(message string, details ...string) {
 	p.problem(p.theme.Warning.Render("Warning: "+message), details)
 }
 
@@ -120,5 +117,9 @@ func isFmtWrapper(err error) bool {
 }
 
 func capitalize(text string) string {
-	return Humanize(errors.New(text))
+	r, size := utf8.DecodeRuneInString(text)
+	if size == 0 || r == utf8.RuneError {
+		return text
+	}
+	return string(unicode.ToUpper(r)) + text[size:]
 }

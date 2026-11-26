@@ -49,14 +49,9 @@ var rootCmd = &cobra.Command{
 			return fmt.Errorf("failed to set up logging: %w", err)
 		}
 
-		switch strings.ToLower(strings.TrimSpace(globals.Config.Output.Color)) {
-		case "", "auto", "always", "never":
-		default:
-			return fmt.Errorf("invalid --color value `%s`, use auto, always, or never", globals.Config.Output.Color)
+		if err := out.Configure(globals.Config.Output.Color, globals.Config.Output.Quiet); err != nil {
+			return err
 		}
-
-		// Configure the output printer.
-		out.Configure(globals.Config.Output.Color, globals.Config.Output.Quiet)
 		out.SetDebug(globals.Config.Output.Debug)
 		warnRenamedCommand(cmd)
 		warnRenamedFlags(cmd)

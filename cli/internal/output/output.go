@@ -62,26 +62,17 @@ func (p *Printer) tracked(w io.Writer) io.Writer {
 
 var ansiEscapePattern = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 
-// New creates a Printer that writes to os.Stdout with the default theme.
-// Color support is auto-detected based on the terminal.
+// New creates a Printer that writes the output to os.Stdout and the errors to os.Stderr.
 func New() *Printer {
-	w := os.Stdout
-	tty := term.IsTerminal(int(w.Fd()))
-	cw := colorprofile.NewWriter(w, os.Environ())
-	p := &Printer{
-		baseW:    w,
-		baseErrW: os.Stderr,
-		theme:    DefaultTheme(cw.Profile),
-		isTTY:    tty,
-		profile:  cw.Profile,
-	}
-	p.debugW = p.tracked(colorprofile.NewWriter(os.Stderr, os.Environ()))
-	p.setWriters(cw, colorprofile.NewWriter(os.Stderr, os.Environ()))
-	return p
+	return newPrinter(os.Stdout, os.Stderr)
 }
 
 // NewWithWriter creates a Printer that writes all of its output, the errors too, to w.
 func NewWithWriter(w io.Writer) *Printer {
+	return newPrinter(w, w)
+}
+
+func newPrinter(w, errW io.Writer) *Printer {
 	tty := false
 	if f, ok := w.(*os.File); ok {
 		tty = term.IsTerminal(int(f.Fd()))
@@ -89,56 +80,63 @@ func NewWithWriter(w io.Writer) *Printer {
 	cw := colorprofile.NewWriter(w, os.Environ())
 	p := &Printer{
 		baseW:    w,
-		baseErrW: w,
+		baseErrW: errW,
 		theme:    DefaultTheme(cw.Profile),
 		isTTY:    tty,
 		profile:  cw.Profile,
 	}
 	p.debugW = p.tracked(colorprofile.NewWriter(os.Stderr, os.Environ()))
-	p.setWriters(cw, cw)
+	p.setWriters(cw, colorprofile.NewWriter(errW, os.Environ()))
 	return p
 }
 
-// NewConfigured creates a Printer and applies color/quiet configuration.
-func NewConfigured(colorMode string, quiet bool) *Printer {
-	p := New()
-	p.Configure(colorMode, quiet)
-	return p
-}
-
-// Configure applies the given options to the Printer.
-func (p *Printer) Configure(colorMode string, quiet bool) {
-	p.quiet = quiet
-	mode := strings.ToLower(strings.TrimSpace(colorMode))
-	if mode == "" {
-		mode = "auto"
-	}
-
-	switch mode {
-	case "never":
-		p.profile = colorprofile.NoTTY
-		p.setWriters(&colorprofile.Writer{Forward: p.baseW, Profile: p.profile},
-			&colorprofile.Writer{Forward: p.baseErrW, Profile: p.profile})
-		p.theme = PlainTheme()
-		return
-	case "always":
-		p.profile = colorprofile.TrueColor
-		p.setWriters(&colorprofile.Writer{Forward: p.baseW, Profile: p.profile},
-			&colorprofile.Writer{Forward: p.baseErrW, Profile: p.profile})
-		p.theme = DefaultTheme(p.profile)
-		return
-	default:
+// Configure sets the color mode, auto, always, or never, and the quiet mode.
+func (p *Printer) Configure(colorMode string, quiet bool) error {
+	switch strings.ToLower(strings.TrimSpace(colorMode)) {
+	case "", "auto":
 		cw := colorprofile.NewWriter(p.baseW, os.Environ())
 		p.profile = cw.Profile
 		p.setWriters(cw, colorprofile.NewWriter(p.baseErrW, os.Environ()))
-	}
-
-	colored := p.resolveColor(colorMode)
-	if !colored {
 		p.theme = PlainTheme()
-		return
+		if p.autoColor() {
+			p.theme = DefaultTheme(p.profile)
+		}
+	case "always":
+		p.setProfile(colorprofile.TrueColor)
+		p.theme = DefaultTheme(p.profile)
+	case "never":
+		p.setProfile(colorprofile.NoTTY)
+		p.theme = PlainTheme()
+	default:
+		return fmt.Errorf("invalid --color value `%s`, use auto, always, or never", colorMode)
 	}
-	p.theme = DefaultTheme(p.profile)
+	p.quiet = quiet
+	return nil
+}
+
+func (p *Printer) setProfile(profile colorprofile.Profile) {
+	p.profile = profile
+	p.setWriters(&colorprofile.Writer{Forward: p.baseW, Profile: profile},
+		&colorprofile.Writer{Forward: p.baseErrW, Profile: profile})
+}
+
+// autoColor reports whether the auto color mode colors the output.
+func (p *Printer) autoColor() bool {
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	if os.Getenv("FORCE_COLOR") != "" {
+		return true
+	}
+	if !p.isTTY {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		if os.Getenv("TERM") == "" && os.Getenv("WT_SESSION") == "" && os.Getenv("ANSICON") == "" {
+			return false
+		}
+	}
+	return true
 }
 
 // Theme returns the active theme.
@@ -218,41 +216,6 @@ func (p *Printer) InteractiveBlank() {
 func (p *Printer) Successf(format string, a ...any) {
 	text := fmt.Sprintf(format, a...)
 	fmt.Fprintln(p.w, p.theme.Success.Render(text)) //nolint:errcheck
-}
-
-// resolveColor determines whether colors should be enabled.
-func (p *Printer) resolveColor(mode string) bool {
-	mode = strings.ToLower(strings.TrimSpace(mode))
-	if mode == "" {
-		mode = "auto"
-	}
-
-	switch mode {
-	case "always":
-		return true
-	case "never":
-		return false
-	case "auto":
-		// continue
-	default:
-		return false
-	}
-
-	if os.Getenv("NO_COLOR") != "" {
-		return false
-	}
-	if os.Getenv("FORCE_COLOR") != "" {
-		return true
-	}
-	if !p.isTTY {
-		return false
-	}
-	if runtime.GOOS == "windows" {
-		if os.Getenv("TERM") == "" && os.Getenv("WT_SESSION") == "" && os.Getenv("ANSICON") == "" {
-			return false
-		}
-	}
-	return true
 }
 
 // WrapText wraps text to fit within the given column width, preserving
