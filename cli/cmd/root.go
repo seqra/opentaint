@@ -189,6 +189,10 @@ func initConfig(cmd *cobra.Command) {
 	viper.SetEnvPrefix("opentaint")
 	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	viper.AutomaticEnv() // read in environment variables that match
+	// AutomaticEnv reads only the keys that a flag or the config file names. rules.only and
+	// rules.exclude apply also to the commands without --rule-id and --exclude-rule-id.
+	_ = viper.BindEnv("rules.only")
+	_ = viper.BindEnv("rules.exclude")
 
 	// Without --config there is no file to read, and ReadInConfig fails on that alone.
 	if err := viper.ReadInConfig(); err != nil && globals.ConfigFile != "" {
@@ -205,12 +209,28 @@ func bindScanFlags(cmd *cobra.Command) {
 		"scan.ruleset":         "ruleset",
 		"scan.max_memory":      "max-memory",
 		"scan.code_flow_limit": "code-flow-limit",
+		"rules.only":           "rule-id",
+		"rules.exclude":        "exclude-rule-id",
 	} {
-		if f := cmd.Flags().Lookup(name); f != nil {
+		f := cmd.Flags().Lookup(name)
+		switch {
+		case f == nil:
+		case f.Value.Type() == "stringArray":
+			_ = viper.BindFlagValue(key, stringArrayFlag{f})
+		default:
 			_ = viper.BindPFlag(key, f)
 		}
 	}
 }
+
+// stringArrayFlag binds a repeatable flag to viper, which reads a list only from a flag of the
+// stringSlice type. A stringArray flag writes its values in the same form.
+type stringArrayFlag struct{ flag *pflag.Flag }
+
+func (f stringArrayFlag) HasChanged() bool    { return f.flag.Changed }
+func (f stringArrayFlag) Name() string        { return f.flag.Name }
+func (f stringArrayFlag) ValueString() string { return f.flag.Value.String() }
+func (f stringArrayFlag) ValueType() string   { return "stringSlice" }
 
 // addConfigFields appends config fields to a SectionBuilder if PrintConfig annotation is set.
 func addConfigFields(cmd *cobra.Command, sb *output.SectionBuilder) {

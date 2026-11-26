@@ -37,8 +37,6 @@ type ScanConfig struct {
 	DryRun                    bool
 	Recompile                 bool
 	LogFile                   string
-	RuleID                    []string
-	ExcludeRuleID             []string
 	ErrorOnFindings           bool
 	ErrorOnSeverity           []string
 	PassthroughModels         []string
@@ -139,8 +137,8 @@ func addEntryPointsFlag(cmd *cobra.Command) {
 }
 
 func addRuleIDFlag(cmd *cobra.Command) {
-	cmd.Flags().StringArrayVar(&scanFlags.RuleID, "rule-id", nil, "Run only the rule with this ID: full ID or dotted ID (repeatable)")
-	cmd.Flags().StringArrayVar(&scanFlags.ExcludeRuleID, "exclude-rule-id", nil, "Skip the rule with this ID: full ID or dotted ID (repeatable)")
+	cmd.Flags().StringArrayVar(&globals.Config.Rules.Only, "rule-id", nil, "Run only the rule with this ID: full ID or dotted ID (repeatable)")
+	cmd.Flags().StringArrayVar(&globals.Config.Rules.Exclude, "exclude-rule-id", nil, "Skip the rule with this ID: full ID or dotted ID (repeatable)")
 }
 
 func addScanFlags(cmd *cobra.Command) {
@@ -177,8 +175,8 @@ func currentScanBuilder(cfg ScanConfig, sourcePath string) *utils.OpentaintComma
 		WithCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
 		WithRuleset(cfg.Ruleset).
 		WithSemgrepCompatibility(cfg.SemgrepCompatibilitySarif).
-		WithRuleID(cfg.RuleID).
-		WithExcludeRuleID(cfg.ExcludeRuleID).
+		WithRuleID(globals.Config.Rules.Only).
+		WithExcludeRuleID(globals.Config.Rules.Exclude).
 		WithErrorOnFindings(cfg.ErrorOnFindings).
 		WithErrorOnSeverity(cfg.ErrorOnSeverity).
 		WithPassthroughModels(cfg.PassthroughModels).
@@ -189,19 +187,6 @@ func currentScanBuilder(cfg ScanConfig, sourcePath string) *utils.OpentaintComma
 		b.WithSeverity(cfg.Severity)
 	}
 	return b
-}
-
-// ruleSelection returns the rule IDs that the analyzer runs and skips: --rule-id in place of
-// rules.only and rules.exclude, and --exclude-rule-id in place of rules.exclude.
-func ruleSelection(cfg ScanConfig) (only, exclude []string) {
-	if len(cfg.RuleID) > 0 {
-		return cfg.RuleID, cfg.ExcludeRuleID
-	}
-	only, exclude = globals.Config.Rules.Only, globals.Config.Rules.Exclude
-	if len(cfg.ExcludeRuleID) > 0 {
-		exclude = cfg.ExcludeRuleID
-	}
-	return only, exclude
 }
 
 func isDefaultSeverity(sev []string) bool {
@@ -411,11 +396,10 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if maxMemory != "" {
 		nativeBuilder.SetMaxMemory(maxMemory)
 	}
-	only, exclude := ruleSelection(cfg)
-	for _, ruleID := range only {
+	for _, ruleID := range globals.Config.Rules.Only {
 		nativeBuilder.AddRuleID(ruleID)
 	}
-	for _, ruleID := range exclude {
+	for _, ruleID := range globals.Config.Rules.Exclude {
 		nativeBuilder.AddRuleIDExclude(ruleID)
 	}
 	var passthroughReportPath string
