@@ -106,7 +106,11 @@ var pruneCmd = &cobra.Command{
 		if pruneDryRun {
 			out.Blank()
 			out.Print("Dry run complete. No files were deleted.")
-			suggest("To delete these artifacts, run:", withFlag(rerunWithoutDryRun(), "--yes"))
+			command := rerun("dry-run")
+			if !pruneYes {
+				command += " --yes"
+			}
+			out.Suggest("To delete these artifacts, run:", command)
 			return
 		}
 
@@ -123,7 +127,7 @@ var pruneCmd = &cobra.Command{
 
 		out.Successf("Pruned %s, freed %s", itemCount(result.TotalCount), output.FormatSize(result.TotalSize))
 		if pruneInstall || pruneAll {
-			suggest("To restore the removed components, run:", "opentaint pull")
+			out.Suggest("To restore the removed components, run:", "opentaint pull")
 		}
 	},
 }

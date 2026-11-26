@@ -8,6 +8,7 @@ import (
 	"github.com/seqra/opentaint/internal/testmodel"
 	"github.com/seqra/opentaint/internal/testproject"
 	"github.com/seqra/opentaint/internal/testrule"
+	"github.com/seqra/opentaint/internal/utils"
 	"github.com/spf13/cobra"
 )
 
@@ -94,11 +95,11 @@ var testModelInitCmd = &cobra.Command{
 // A test project in <root>/test-projects/<name> compiles to <root>/test-compiled/<name>, where
 // the skills keep it. A test project elsewhere compiles to the default of compile.
 func testCompileCommand(outputDir, side string) string {
-	project := shellQuote(joinUserPath(outputDir))
+	project := utils.ShellQuote(joinUserPath(outputDir))
 	var compiled string
 	clean := filepath.Clean(outputDir)
 	if filepath.Base(filepath.Dir(clean)) == "test-projects" {
-		compiled = shellQuote(joinUserPath(outputDir, "..", "..", "test-compiled", filepath.Base(clean)))
+		compiled = utils.ShellQuote(joinUserPath(outputDir, "..", "..", "test-compiled", filepath.Base(clean)))
 	}
 	if side != "" {
 		// The side is joined after quoting, so that a placeholder stays as it is.
