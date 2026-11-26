@@ -32,6 +32,7 @@ const (
 // SemgrepLoadTrace represents the complete trace of rule loading
 type SemgrepLoadTrace struct {
 	FileTraces []SemgrepFileLoadTrace `json:"fileTraces"`
+	Entries    []TraceEntry           `json:"entries"`
 }
 
 // SemgrepFileLoadTrace represents trace information for a single file

@@ -27,18 +27,33 @@ type fileIssues struct {
 	rules  []ruleIssues
 }
 
-// RuleLoadIssues is what the analyzer reported while it loaded the rules, by rules file and rule.
+// RuleLoadIssues is what the analyzer reported while it loaded the rules: about the whole ruleset,
+// such as a rule ID filter that matches no rule, and by rules file and rule.
 type RuleLoadIssues struct {
-	files []fileIssues
+	issues []ruleLoadIssue
+	files  []fileIssues
 }
 
-// HasProblems reports whether the analyzer reported a problem with a rules file or a rule.
-func (r RuleLoadIssues) HasProblems() bool { return len(r.files) > 0 }
+// HasProblems reports whether the block of Print has a problem to show. The errors of RunErrors
+// are not in the block.
+func (r RuleLoadIssues) HasProblems() bool { return len(r.files) > 0 || countWarnings(r.issues) > 0 }
+
+// RunErrors returns the messages of the errors about the whole ruleset, such as rule ID filters
+// that leave no rule. Such an error stops the run: the analyzer skips the analysis.
+func (r RuleLoadIssues) RunErrors() []string {
+	var messages []string
+	for _, issue := range r.issues {
+		if issue.blocking {
+			messages = append(messages, issue.message)
+		}
+	}
+	return messages
+}
 
 // CollectRuleLoadIssues picks the problems out of a rule load trace. The trace names a rules
 // file relative to the ruleset that holds it, and rulesetPaths turn that name back into a path.
 func CollectRuleLoadIssues(trace *SemgrepLoadTrace, rulesetPaths []string) RuleLoadIssues {
-	var result RuleLoadIssues
+	result := RuleLoadIssues{issues: issuesIn(trace.Entries)}
 	for _, fileTrace := range trace.FileTraces {
 		file := fileIssues{
 			path:   rulesFilePath(fileTrace.Path, rulesetPaths),
@@ -123,17 +138,23 @@ func isProblem(entry TraceEntry) bool {
 	return false
 }
 
-// Print prints the problems in one block, or says that there are none.
+// Print prints the problems in one block, or says that there are none. The errors of RunErrors
+// are not in the block.
 func (r RuleLoadIssues) Print(out *output.Printer) {
-	var files []any
-	for _, file := range r.files {
-		items := issueItems(out, file.issues)
-		for _, rule := range file.rules {
-			items = append(items, out.GroupItem(rule.id, issueItems(out, rule.issues)...))
+	var items []any
+	for _, issue := range r.issues {
+		if !issue.blocking {
+			items = append(items, out.ProblemItem(false, issue.message))
 		}
-		files = append(files, out.GroupItem(file.path, items...))
 	}
-	printLoadBlock(out, "Rule Loading", files, r.total())
+	for _, file := range r.files {
+		fileItems := issueItems(out, file.issues)
+		for _, rule := range file.rules {
+			fileItems = append(fileItems, out.GroupItem(rule.id, issueItems(out, rule.issues)...))
+		}
+		items = append(items, out.GroupItem(file.path, fileItems...))
+	}
+	printLoadBlock(out, "Rule Loading", items, r.total())
 }
 
 func issueItems(out *output.Printer, issues []ruleLoadIssue) []any {
@@ -146,7 +167,8 @@ func issueItems(out *output.Printer, issues []ruleLoadIssue) []any {
 
 // total counts the rules files and the rules that the problems stopped, and the warnings.
 func (r RuleLoadIssues) total() string {
-	var skippedFiles, skippedRules, warnings int
+	warnings := countWarnings(r.issues)
+	var skippedFiles, skippedRules int
 	for _, file := range r.files {
 		if anyBlocking(file.issues) {
 			skippedFiles++

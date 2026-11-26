@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/seqra/opentaint/internal/output"
@@ -109,5 +110,35 @@ func TestRuleLoadIssuesPrint(t *testing.T) {
 	}
 	if CollectRuleLoadIssues(&SemgrepLoadTrace{}, nil).HasProblems() {
 		t.Error("an empty trace should have no issues")
+	}
+}
+
+func TestCollectRuleLoadIssuesOfTheRuleset(t *testing.T) {
+	unknownID := TraceEntry{Type: "Error", Message: "Rule ID 'typo' given to a rule filter matches no rule", Category: CategoryRuleIssue, Severity: SeverityNonBlocking}
+	noRules := TraceEntry{Type: "Error", Message: "The rule filters leave no rule to run; the analysis is skipped", Category: CategoryRuleIssue, Severity: SeverityBlocking}
+
+	issues := CollectRuleLoadIssues(&SemgrepLoadTrace{Entries: []TraceEntry{unknownID}}, nil)
+	if !issues.HasProblems() || len(issues.RunErrors()) > 0 {
+		t.Errorf("an unknown rule ID: HasProblems() = %v, RunErrors() = %q, want a warning", issues.HasProblems(), issues.RunErrors())
+	}
+	if CollectRuleLoadIssues(&SemgrepLoadTrace{Entries: []TraceEntry{noRules}}, nil).HasProblems() {
+		t.Error("no rule left: HasProblems() = true, want false for a run error alone")
+	}
+
+	issues = CollectRuleLoadIssues(&SemgrepLoadTrace{Entries: []TraceEntry{unknownID, noRules}}, nil)
+	if got := issues.RunErrors(); !slices.Equal(got, []string{noRules.Message}) {
+		t.Errorf("no rule left: RunErrors() = %q, want %q", got, noRules.Message)
+	}
+	var buf bytes.Buffer
+	out := output.NewWithWriter(&buf)
+	_ = out.Configure("never", false)
+	issues.Print(out)
+	want := `╭─Rule Loading─╮
+╰─┬────────────╯
+  ├─ Warning: Rule ID 'typo' given to a rule filter matches no rule
+  └─ Total: 1 warning
+`
+	if buf.String() != want {
+		t.Errorf("Print() =\n%s\nwant\n%s", buf.String(), want)
 	}
 }
