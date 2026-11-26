@@ -108,24 +108,24 @@ var updateCmd = &cobra.Command{
 			}
 		}
 
-		// Download the release archive
 		tmpDir, err := os.MkdirTemp("", "opentaint-update-*")
 		if err != nil {
 			out.Fatal("Failed to create a temporary directory", err)
 		}
-		defer func() { _ = os.RemoveAll(tmpDir) }()
-
 		// The download shows its own progress bar.
 		archivePath, err := utils.DownloadReleaseArchive(globals.Config.Owner, globals.Config.Repo, targetTag, globals.Config.Github.Token, tmpDir, globals.Config.SkipVerify, out)
 		if err != nil {
+			// out.Fatal exits past the deferred calls, so the directory goes before it.
+			_ = os.RemoveAll(tmpDir)
 			out.Fatal("Failed to download the release", err)
 		}
 
-		// Perform self-update
 		installDir := filepath.Dir(exePath)
-		if err := out.RunWithSpinner("Installing v"+targetVersion, func() error {
+		err = out.RunWithSpinner("Installing v"+targetVersion, func() error {
 			return utils.SelfUpdate(archivePath, installDir)
-		}); err != nil {
+		})
+		_ = os.RemoveAll(tmpDir)
+		if err != nil {
 			out.Fatal("Failed to install the update", err)
 		}
 

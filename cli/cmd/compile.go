@@ -150,6 +150,7 @@ func compileProject(absOutputProjectModelPath, absProjectRoot, autobuilderJarPat
 	if err != nil {
 		return fmt.Errorf("failed to create temporary directory: %w", err)
 	}
+	defer func() { _ = os.RemoveAll(tempLogsDir) }()
 	return compileProjectWithLogs(absOutputProjectModelPath, absProjectRoot, autobuilderJarPath,
 		filepath.Join(tempLogsDir, "autobuild.log"), false, javaRunner)
 }
