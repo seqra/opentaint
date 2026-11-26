@@ -25,12 +25,11 @@ func TestPassedLine(t *testing.T) {
 }
 
 func TestSkippedByRule(t *testing.T) {
-	sqli := analyzer.TestRuleInfo{RulePath: "java/security/sqli.yaml", RuleID: "sql-injection"}
-	xss := analyzer.TestRuleInfo{RulePath: "java/security/xss.yaml", RuleID: "xss"}
+	const sqli, xss = "java/security/sqli.yaml#sql-injection", "java/security/xss.yaml#xss"
 	groups := skippedByRule([]analyzer.TestSampleInfo{
-		{ClassName: "com.example.Xss", MethodName: "echo", Rule: xss},
-		{ClassName: "com.example.Sqli", MethodName: "concat", Rule: sqli},
-		{ClassName: "com.example.Xss", MethodName: "escaped", Rule: xss},
+		{Name: "com.example.Xss#echo", RuleID: xss},
+		{Name: "com.example.Sqli#concat", RuleID: sqli},
+		{Name: "com.example.Xss#escaped", RuleID: xss},
 	})
 	var got []string
 	for _, group := range groups {

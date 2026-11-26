@@ -3,6 +3,7 @@ package analyzer
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -10,10 +11,10 @@ func TestLoadTestResult(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "test-result.json")
 	content := `{
-  "success": [{"className": "test.Ok", "methodName": "m", "rule": {"ruleId": "r1"}}],
-  "falseNegative": [{"className": "test.Missed", "methodName": null, "rule": {"ruleId": "r2"}}],
+  "success": [{"className": "test.Ok", "methodName": "m", "rule": {"rulePath": "java/ok.yaml", "ruleId": "r1"}, "language": "java", "testSetName": "default"}],
+  "falseNegative": [{"className": "test.Missed", "methodName": null, "rule": {"rulePath": "java/missed.yaml", "ruleId": null}, "language": "java", "testSetName": "default"}],
   "falsePositive": [],
-  "skipped": [{"className": "test.NoRule", "methodName": "x", "rule": {"ruleId": "gone"}}],
+  "skipped": [{"className": "test.NoRule", "methodName": "x", "rule": {"rulePath": "java/gone.yaml", "ruleId": "gone"}, "language": "java", "testSetName": "default"}],
   "disabled": []
 }`
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
@@ -24,8 +25,11 @@ func TestLoadTestResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadTestResult: %v", err)
 	}
-	if len(tr.Success) != 1 || tr.Success[0].ClassName != "test.Ok" {
-		t.Errorf("Success = %+v, want one test.Ok entry", tr.Success)
+	if want := (TestSampleInfo{Name: "test.Ok#m", RuleID: "java/ok.yaml#r1"}); len(tr.Success) != 1 || tr.Success[0] != want {
+		t.Errorf("Success = %+v, want %+v", tr.Success, want)
+	}
+	if want := (TestSampleInfo{Name: "test.Missed", RuleID: "java/missed.yaml"}); tr.FalseNegative[0] != want {
+		t.Errorf("FalseNegative = %+v, want %+v", tr.FalseNegative, want)
 	}
 	if got := tr.Failed(); got != 2 {
 		t.Errorf("Failed() = %d, want 2 (1 falseNegative + 1 skipped)", got)
@@ -47,19 +51,22 @@ func TestLoadGoTestResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadTestResult: %v", err)
 	}
-	sample := tr.FalseNegative[0]
-	if got := sample.Name(); got != "test/security/cmdi.PositiveExec" {
-		t.Errorf("Name() = %q, want the function", got)
-	}
-	if got := sample.RuleID(); got != "go/security/cmdi.yaml#command-injection" {
-		t.Errorf("RuleID() = %q, want the rule-test.yaml form", got)
+	want := TestSampleInfo{Name: "test/security/cmdi.PositiveExec", RuleID: "go/security/cmdi.yaml#command-injection"}
+	if got := tr.FalseNegative[0]; got != want {
+		t.Errorf("FalseNegative[0] = %+v, want %+v", got, want)
 	}
 }
 
-func TestJavaSampleRuleID(t *testing.T) {
-	sample := TestSampleInfo{ClassName: "test.Sqli", Rule: TestRuleInfo{RulePath: "java/security/sqli.yaml", RuleID: "sql-injection"}}
-	if got := sample.RuleID(); got != "java/security/sqli.yaml#sql-injection" {
-		t.Errorf("RuleID() = %q, want java/security/sqli.yaml#sql-injection", got)
+// A sample is read by its language, and a language that the CLI does not know is an error.
+func TestLoadTestResultUnknownLanguage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test-result.json")
+	content := `{"success": [{"function": "test.F", "ruleId": "r.yaml#r", "language": "kotlin"}]}`
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := LoadTestResult(path)
+	if err == nil || !strings.Contains(err.Error(), "unknown language `kotlin`") {
+		t.Fatalf("error = %v, want the unknown language", err)
 	}
 }
 

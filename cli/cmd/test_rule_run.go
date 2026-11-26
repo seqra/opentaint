@@ -290,7 +290,7 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 		}
 		names := make([]any, len(category.samples))
 		for i, sample := range category.samples {
-			names[i] = sample.Name()
+			names[i] = sample.Name
 		}
 		sb.Child(out.GroupItem(out.FieldItem(category.name, len(category.samples)), names...))
 	}
@@ -312,11 +312,11 @@ func skippedByRule(samples []analyzer.TestSampleInfo) []any {
 	var ruleIDs []string
 	byRule := map[string][]any{}
 	for _, sample := range samples {
-		id := sample.RuleID()
+		id := sample.RuleID
 		if _, ok := byRule[id]; !ok {
 			ruleIDs = append(ruleIDs, id)
 		}
-		byRule[id] = append(byRule[id], sample.Name())
+		byRule[id] = append(byRule[id], sample.Name)
 	}
 	groups := make([]any, len(ruleIDs))
 	for i, id := range ruleIDs {
