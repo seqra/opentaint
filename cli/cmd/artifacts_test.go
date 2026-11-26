@@ -5,7 +5,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/seqra/opentaint/internal/globals"
 )
+
+var goServerDef = globals.ArtifactDef{Name: "Go server", Executable: true}
 
 func TestEnsureExecutableSetsMissingBits(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -15,7 +19,7 @@ func TestEnsureExecutableSetsMissingBits(t *testing.T) {
 	if err := os.WriteFile(path, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := ensureExecutable(path); err != nil {
+	if err := ensureExecutable(goServerDef, path); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -43,7 +47,7 @@ func TestEnsureExecutableLeavesExecutableBinary(t *testing.T) {
 	if err := os.Symlink("/bin/sh", link); err != nil {
 		t.Fatal(err)
 	}
-	if err := ensureExecutable(link); err != nil {
+	if err := ensureExecutable(goServerDef, link); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -52,7 +56,7 @@ func TestEnsureExecutableReportsMissingBinary(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("windows has no executable bits")
 	}
-	if err := ensureExecutable(filepath.Join(t.TempDir(), "missing")); err == nil {
+	if err := ensureExecutable(goServerDef, filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Fatal("got no error for a missing binary")
 	}
 }

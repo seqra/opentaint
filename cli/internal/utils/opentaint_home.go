@@ -206,7 +206,8 @@ func resolveArtifactPath(def globals.ArtifactDef) (string, error) {
 	return path, err
 }
 
-func ResolveJarPath(def globals.ArtifactDef) (string, error) {
+// ArtifactPath returns the override of the artifact or its path in the tiers.
+func ArtifactPath(def globals.ArtifactDef) (string, error) {
 	if def.Override != "" {
 		return def.Override, nil
 	}
@@ -215,10 +216,4 @@ func ResolveJarPath(def globals.ArtifactDef) (string, error) {
 
 func GetRulesPath(version string) (string, error) {
 	return resolveArtifactPath(globals.ArtifactByKind("rules").WithVersion(version))
-}
-
-// GetGoServerPath returns the go-ssa-server path of version in the artifact tiers. The binary
-// may not be downloaded yet.
-func GetGoServerPath(version string) (string, error) {
-	return resolveArtifactPath(globals.ArtifactByKind("goserver").WithVersion(version))
 }

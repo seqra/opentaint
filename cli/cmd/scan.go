@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -293,8 +292,8 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		out.FatalErr(err)
 	}
 	checkModelInputs(cfg.DataflowModels)
-	if globals.Config.GoServer.Binary != "" {
-		if _, err := checkGoServerBinary(globals.Config.GoServer.Binary); err != nil {
+	if goServer := globals.ArtifactByKind("go-server"); goServer.Override != "" {
+		if _, err := checkOverride(goServer); err != nil {
 			failGoServer(err)
 		}
 	}
@@ -662,80 +661,6 @@ func printScanInfo(cmd *cobra.Command, plan scanPlan, absSemgrepRuleLoadTracePat
 	sb.Render()
 }
 
-// EnsureGoServerAvailable returns the absolute path of the Go server and downloads it when absent.
-// A --go-server-binary path is checked, never changed.
-func EnsureGoServerAvailable() (string, error) {
-	if globals.Config.GoServer.Binary != "" {
-		return checkGoServerBinary(globals.Config.GoServer.Binary)
-	}
-
-	version := globals.Config.GoServer.Version
-	if version == "" {
-		version = globals.GoServerBindVersion
-	}
-
-	goServerPath, err := utils.GetGoServerPath(version)
-	if err != nil {
-		return "", fmt.Errorf("failed to construct path to the Go server: %w", err)
-	}
-
-	if err := ensureArtifactAvailable("Go server", version, goServerPath, func() error {
-		return utils.DownloadGithubReleaseAsset(globals.Config.Owner, globals.Config.Repo, version, globals.GoServerAssetName(), goServerPath, globals.Config.Github.Token, globals.Config.SkipVerify, out)
-	}); err != nil {
-		return "", err
-	}
-
-	if err := ensureExecutable(goServerPath); err != nil {
-		return "", err
-	}
-	return filepath.Abs(goServerPath)
-}
-
-// notExecutableError is the error of a file that has no executable bit.
-type notExecutableError struct{ path string }
-
-func (e notExecutableError) Error() string {
-	return fmt.Sprintf("`%s` is not executable", e.path)
-}
-
-// checkGoServerBinary returns the absolute path of a --go-server-binary file. It fails when the
-// file does not exist, is a directory, or is not executable.
-func checkGoServerBinary(path string) (string, error) {
-	info, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("`%s` does not exist", path)
-	}
-	if err != nil {
-		return "", err
-	}
-	if info.IsDir() {
-		return "", fmt.Errorf("`%s` is a directory", path)
-	}
-	if runtime.GOOS != "windows" && info.Mode()&0o111 == 0 {
-		return "", notExecutableError{path}
-	}
-	return filepath.Abs(path)
-}
-
-// ensureExecutable sets the executable bits of the Go server only when none is set: a binary
-// that root installed is executable, and the user cannot chmod it.
-func ensureExecutable(path string) error {
-	if runtime.GOOS == "windows" {
-		return nil
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return err
-	}
-	if info.Mode()&0o111 != 0 {
-		return nil
-	}
-	if err := os.Chmod(path, info.Mode().Perm()|0o755); err != nil {
-		return fmt.Errorf("failed to make the Go server executable: %w", err)
-	}
-	return nil
-}
-
 // failGoServer prints the error of getting the Go server and exits with code 1. A file that is
 // not executable gets the chmod step.
 func failGoServer(err error) {
@@ -766,7 +691,7 @@ func goServerBinary(config *project.Config) string {
 		return ""
 	}
 	requireGoToolchain()
-	goServerPath, err := EnsureGoServerAvailable()
+	goServerPath, err := ensureGoServerAvailable()
 	if err != nil {
 		failGoServer(err)
 	}
