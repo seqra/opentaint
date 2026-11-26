@@ -28,10 +28,7 @@ var testModelRunCmd = &cobra.Command{
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		runTestProject(args[0], testProjectOptions{
-			label:             "Model tests",
-			kind:              "model",
-			tempDir:           "opentaint-test-models-*",
-			harnessRule:       true,
+			kind:              modelTests,
 			outputDir:         testModelOutputDir,
 			timeout:           testModelTimeout,
 			maxMemory:         testModelMaxMemory,
