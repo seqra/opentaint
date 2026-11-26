@@ -71,9 +71,9 @@ func joinUserPath(base string, elems ...string) string {
 }
 
 // rerun returns the command line of this run for a next step: without the flag drop and its
-// value, and with add at the end.
+// value, and with add at the end. A renamed command is named by its new path.
 func rerun(drop string, add ...string) string {
-	cmd, _, _ := rootCmd.Find(os.Args[1:])
+	cmd, rest, _ := rootCmd.Find(os.Args[1:])
 	names := []string{"--" + drop}
 	takesValue := false
 	if flag := cmd.Flags().Lookup(drop); flag != nil {
@@ -84,6 +84,10 @@ func rerun(drop string, add ...string) string {
 	}
 	words := []string{"opentaint"}
 	args := os.Args[1:]
+	if newPath := cmd.Annotations[renamedTo]; newPath != "" {
+		words = strings.Fields(newPath)
+		args = rest
+	}
 	for i := 0; i < len(args); i++ {
 		name, _, hasValue := strings.Cut(args[i], "=")
 		if slices.Contains(names, name) {
