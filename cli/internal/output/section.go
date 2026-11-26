@@ -249,7 +249,6 @@ func (p *Printer) ErrorLabel(label string) string {
 	return p.theme.Error.Render(label)
 }
 
-// WarningLabel returns label in the color of a warning, for a problem inside a block.
 func (p *Printer) WarningLabel(label string) string {
 	return p.theme.Warning.Render(label)
 }

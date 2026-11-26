@@ -71,7 +71,6 @@ var pruneCmd = &cobra.Command{
 			out.FatalErr(err)
 		}
 
-		// Acquire global prune lock
 		pruneLockPath, err := utils.PruneLockPath()
 		if err != nil {
 			fail("Failed to find the prune lock", err)

@@ -285,7 +285,6 @@ func skippedByRule(samples []analyzer.TestSampleInfo) []any {
 	return groups
 }
 
-// passedLine says that all the tests of kind passed, with their number.
 func passedLine(kind testKind, passed, disabled int) string {
 	line := fmt.Sprintf("All %d %s tests passed", passed, kind)
 	if passed == 1 {

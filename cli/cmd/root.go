@@ -32,7 +32,6 @@ var out = output.New()
 // updateHintCh receives an update hint message if a new version is available.
 var updateHintCh = make(chan string, 1)
 
-// rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
 	Use:           "opentaint",
 	Short:         "Find vulnerabilities in Java and Kotlin projects",
@@ -67,7 +66,6 @@ var rootCmd = &cobra.Command{
 		}
 	},
 	PersistentPostRun: func(cmd *cobra.Command, args []string) {
-		// Print update hint if available
 		select {
 		case hint := <-updateHintCh:
 			out.Blank()
@@ -84,8 +82,6 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
 	requireKnownSubcommands(rootCmd)
 	cmd, err := rootCmd.ExecuteC()
@@ -119,10 +115,6 @@ const helpFlagUsage = "Show help message"
 func init() {
 	configureExperimentalFlagVisibility()
 	configureHelpWrap()
-
-	// Here you will define your flags and configuration settings.
-	// Cobra supports persistent flags, which, if defined here,
-	// will be global for your application.
 
 	rootCmd.PersistentFlags().StringVar(&globals.ConfigFile, "config", "", "Path to a config file")
 	rootCmd.PersistentFlags().BoolVar(&experimentalMode, experimentalFlagName, false, "Show experimental and hidden flags")
@@ -183,7 +175,6 @@ func initConfig(cmd *cobra.Command) {
 	bindScanFlags(cmd)
 
 	if globals.ConfigFile != "" {
-		// Use config file from the flag.
 		viper.SetConfigFile(globals.ConfigFile)
 	}
 
@@ -286,10 +277,8 @@ func checkForUpdateAsync() {
 
 	cacheFile := filepath.Join(opentaintHome, ".last-update-check")
 
-	// Check if we've already checked today
 	if info, err := os.Stat(cacheFile); err == nil {
 		if time.Since(info.ModTime()) < 24*time.Hour {
-			// Read cached version
 			data, err := os.ReadFile(cacheFile)
 			if err == nil {
 				latestVersion := strings.TrimSpace(string(data))
@@ -304,13 +293,11 @@ func checkForUpdateAsync() {
 		}
 	}
 
-	// Fetch latest release
 	latestVersion, _, err := utils.GetLatestRelease(globals.Config.Owner, globals.Config.Repo, globals.Config.Github.Token)
 	if err != nil {
 		return
 	}
 
-	// Cache the result
 	_ = os.WriteFile(cacheFile, []byte(latestVersion), 0o644)
 
 	cmp, err := version.CompareVersions(currentVersion, latestVersion)

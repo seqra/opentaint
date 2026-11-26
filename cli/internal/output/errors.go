@@ -19,7 +19,6 @@ func (p *Printer) Error(message string, err error) {
 	p.problem(p.theme.Error.Render("Error: "+message), Causes(err))
 }
 
-// Errorf prints `Error: <message>` with a formatted message and no causes.
 func (p *Printer) Errorf(format string, a ...any) {
 	p.Error(fmt.Sprintf(format, a...), nil)
 }
@@ -33,19 +32,18 @@ func (p *Printer) ErrorErr(err error) {
 	p.problem(p.theme.Error.Render("Error: "+capitalize(causes[0])), causes[1:])
 }
 
-// Fatal prints the error as Error does and exits with code 1.
+// Fatal, Fatalf, and FatalErr print the error as Error, Errorf, and ErrorErr do, and exit with
+// code 1.
 func (p *Printer) Fatal(message string, err error) {
 	p.Error(message, err)
 	os.Exit(1)
 }
 
-// Fatalf prints the error as Errorf does and exits with code 1.
 func (p *Printer) Fatalf(format string, a ...any) {
 	p.Errorf(format, a...)
 	os.Exit(1)
 }
 
-// FatalErr prints err as ErrorErr does and exits with code 1.
 func (p *Printer) FatalErr(err error) {
 	p.ErrorErr(err)
 	os.Exit(1)
@@ -56,12 +54,10 @@ func (p *Printer) Warn(message string, details ...string) {
 	p.problem(p.theme.Warning.Render("Warning: "+message), details)
 }
 
-// Warnf prints `Warning: <message>` with a formatted message.
 func (p *Printer) Warnf(format string, a ...any) {
 	p.Warn(fmt.Sprintf(format, a...))
 }
 
-// problem prints an error or a warning to the error writer.
 func (p *Printer) problem(header string, causes []string) {
 	fmt.Fprintln(p.errW, header)             //nolint:errcheck
 	fmt.Fprint(p.errW, formatCauses(causes)) //nolint:errcheck

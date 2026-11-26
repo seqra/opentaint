@@ -42,7 +42,6 @@ var updateCmd = &cobra.Command{
 			return
 		}
 
-		// Determine target version
 		var targetVersion, targetTag string
 		var err error
 
@@ -66,7 +65,6 @@ var updateCmd = &cobra.Command{
 			out.Blank()
 		}
 
-		// Compare versions
 		cmp, err := version.CompareVersions(currentVersion, targetVersion)
 		if err != nil {
 			out.Warnf("Cannot compare version %s with %s", currentVersion, targetVersion)
