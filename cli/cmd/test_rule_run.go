@@ -42,39 +42,50 @@ var testRuleRunCmd = &cobra.Command{
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		runTestProject(args[0], testProjectOptions{
-			label:               "Rule tests",
-			kind:                "rule",
-			tempDir:             "opentaint-test-rules-*",
-			rulesets:            testRulesRuleset,
-			outputDir:           testRulesOutputDir,
-			timeout:             testRulesTimeout,
-			maxMemory:           testRulesMaxMemory,
-			ruleIDs:             testRulesRuleID,
-			dataflowModels:      testRulesDataflow,
-			passthroughModels:   testRulesPassthrough,
-			includeBuiltinRules: true,
+			kind:              ruleTests,
+			rulesets:          testRulesRuleset,
+			outputDir:         testRulesOutputDir,
+			timeout:           testRulesTimeout,
+			maxMemory:         testRulesMaxMemory,
+			ruleIDs:           testRulesRuleID,
+			dataflowModels:    testRulesDataflow,
+			passthroughModels: testRulesPassthrough,
 		})
 	},
 }
 
-type testProjectOptions struct {
-	label               string
-	kind                string
-	tempDir             string
-	rulesets            []string
-	outputDir           string
-	timeout             time.Duration
-	maxMemory           string
-	ruleIDs             []string
-	dataflowModels      []string
-	passthroughModels   []string
-	includeBuiltinRules bool
-	// harnessRule loads the harness rule of the model tests. Each run writes it into its output
-	// directory as a ruleset of its own: the tests name the rule by its path in the ruleset.
-	harnessRule bool
+// testKind is what a test run tests: the rules, with the built-in ruleset, or the dataflow
+// models, with the harness rule.
+type testKind string
+
+const (
+	ruleTests  testKind = "rule"
+	modelTests testKind = "model"
+)
+
+// title is the kind as the first word of a title or a sentence: Rule or Model.
+func (k testKind) title() string {
+	return strings.ToUpper(string(k[:1])) + string(k[1:])
 }
 
-const harnessRuleDir = "test-rules"
+type testProjectOptions struct {
+	kind              testKind
+	rulesets          []string
+	outputDir         string
+	timeout           time.Duration
+	maxMemory         string
+	ruleIDs           []string
+	dataflowModels    []string
+	passthroughModels []string
+}
+
+const (
+	testResultFile = "test-result.json"
+	testSarifFile  = "test-results.sarif"
+	// harnessRuleDir holds the harness rule of the model tests in the output directory, as a
+	// ruleset of its own: the tests name the rule by its path in the ruleset.
+	harnessRuleDir = "test-rules"
+)
 
 func runTestProject(projectModelArg string, opts testProjectOptions) {
 	projectPath := log.AbsPathOrExit(projectModelArg, "project-model")
@@ -102,7 +113,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 
 	outputDir := opts.outputDir
 	if outputDir == "" {
-		tmpDir, err := os.MkdirTemp("", opts.tempDir)
+		tmpDir, err := os.MkdirTemp("", "opentaint-test-"+string(opts.kind)+"s-*")
 		if err != nil {
 			out.Fatal("Failed to create a temporary directory", err)
 		}
@@ -122,11 +133,11 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	builder := NewAnalyzerBuilder().
 		SetProject(nativeProjectPath).
 		SetOutputDir(outputDir).
-		SetSarifFileName("test-results.sarif").
+		SetSarifFileName(testSarifFile).
 		SetIfdsAnalysisTimeout(timeoutSeconds).
 		EnableRunRuleTests()
 
-	if opts.includeBuiltinRules {
+	if opts.kind == ruleTests {
 		rulesPath, err := utils.EnsureRulesPath(out)
 		if err != nil {
 			fail("Failed to prepare the built-in ruleset", err)
@@ -143,7 +154,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		builder.AddRuleSet(absPath)
 	}
 
-	if opts.harnessRule {
+	if opts.kind == modelTests {
 		ruleDir := filepath.Join(outputDir, harnessRuleDir)
 		if err := os.MkdirAll(ruleDir, 0o755); err != nil {
 			out.Fatal("Failed to write the harness rule", err)
@@ -173,15 +184,15 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	javaRunner := requireAnalyzerJava()
 
 	// Results left by an earlier run would pass for the results of this one.
-	resultPath := filepath.Join(outputDir, "test-result.json")
-	sarifPath := filepath.Join(outputDir, "test-results.sarif")
+	resultPath := filepath.Join(outputDir, testResultFile)
+	sarifPath := filepath.Join(outputDir, testSarifFile)
 	for _, path := range []string{resultPath, sarifPath, passthroughReportPath} {
 		if err := utils.RemoveIfExists(path); err != nil {
 			fail("Failed to remove the old test results", err)
 		}
 	}
 
-	if analyzerFail := runAnalyzer("Running "+opts.kind+" tests", builder, javaRunner); analyzerFail != nil {
+	if analyzerFail := runAnalyzer("Running "+string(opts.kind)+" tests", builder, javaRunner); analyzerFail != nil {
 		out.Suggestions(analyzerFailureSuggestions(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir), opts.timeout, opts.maxMemory)...)
 		os.Exit(analyzerFail.ExitCode)
 	}
@@ -212,7 +223,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if utils.PathExists(sarifPath) {
 		userSarifPath := sarifPath
 		if opts.outputDir != "" {
-			userSarifPath = joinUserPath(opts.outputDir, "test-results.sarif")
+			userSarifPath = joinUserPath(opts.outputDir, testSarifFile)
 		}
 		suggestions = append(suggestions, output.Suggestion{
 			Description: "To inspect the failing samples, run:",
@@ -225,7 +236,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 
 // printFailedTests prints the number of passed tests and the failed samples by category.
 func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPath string) {
-	sb := out.Section(strings.ToUpper(opts.kind[:1])+opts.kind[1:]+" Test Results").
+	sb := out.Section(opts.kind.title()+" Test Results").
 		Field("Passed", len(tr.Success))
 	for _, category := range []struct {
 		name    string
@@ -252,7 +263,7 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 	sb.Field("Results", resultPath).Render()
 
 	out.Blank()
-	out.Printf("%s failed: %d of %d", opts.label, tr.Failed(), tr.Failed()+len(tr.Success))
+	out.Printf("%s tests failed: %d of %d", opts.kind.title(), tr.Failed(), tr.Failed()+len(tr.Success))
 }
 
 // skippedByRule groups the skipped samples under their rule, in the order in which the rules first
@@ -274,8 +285,8 @@ func skippedByRule(samples []analyzer.TestSampleInfo) []any {
 	return groups
 }
 
-// passedLine says that all the tests of kind ("rule" or "model") passed, with their number.
-func passedLine(kind string, passed, disabled int) string {
+// passedLine says that all the tests of kind passed, with their number.
+func passedLine(kind testKind, passed, disabled int) string {
 	line := fmt.Sprintf("All %d %s tests passed", passed, kind)
 	if passed == 1 {
 		line = fmt.Sprintf("1 %s test passed", kind)

@@ -25,9 +25,10 @@ const (
 
 // StaleArtifact represents an artifact that can be pruned.
 type StaleArtifact struct {
-	Path string
-	Size int64
-	Kind string
+	Path     string
+	Size     int64
+	Kind     string
+	Category PruneCategory
 }
 
 // SkippedProject represents a project cache that was skipped because its cache lock was held.
@@ -99,7 +100,11 @@ func checkStale(def globals.ArtifactDef, name, fullPath string) *StaleArtifact {
 	} else {
 		size = fileSize(fullPath)
 	}
-	return &StaleArtifact{Path: fullPath, Size: size, Kind: def.Kind()}
+	category := PruneCategoryArtifacts
+	if def.Kind() == StaleKindRules {
+		category = PruneCategoryRules
+	}
+	return &StaleArtifact{Path: fullPath, Size: size, Kind: def.Kind(), Category: category}
 }
 
 // ScanForStaleArtifacts scans ~/.opentaint/ for artifacts that are not current and returns them.
@@ -171,7 +176,7 @@ func ScanForStaleArtifacts(categories PruneCategory) (*PruneResult, error) {
 						}
 						subPath := filepath.Join(fullPath, subEntry.Name())
 						size, _ := dirSize(subPath)
-						result.Add(StaleArtifact{Path: subPath, Size: size, Kind: name})
+						result.Add(StaleArtifact{Path: subPath, Size: size, Kind: name, Category: PruneCategoryJDK})
 					}
 				}
 			}
@@ -194,7 +199,7 @@ func ScanForStaleArtifacts(categories PruneCategory) (*PruneResult, error) {
 				continue
 			}
 			size, _ := dirSize(check.path)
-			result.Add(StaleArtifact{Path: check.path, Size: size, Kind: check.kind})
+			result.Add(StaleArtifact{Path: check.path, Size: size, Kind: check.kind, Category: PruneCategoryInstall})
 		}
 	}
 
@@ -243,7 +248,7 @@ func ScanForStaleArtifacts(categories PruneCategory) (*PruneResult, error) {
 					}
 					projectLogPath := filepath.Join(logsDir, logEntry.Name())
 					size, _ := dirSize(projectLogPath)
-					result.Add(StaleArtifact{Path: projectLogPath, Size: size, Kind: StaleKindLog})
+					result.Add(StaleArtifact{Path: projectLogPath, Size: size, Kind: StaleKindLog, Category: PruneCategoryLogs})
 				}
 			}
 		}
@@ -262,7 +267,7 @@ func scanProjectCacheSubdirs(projectCachePath string, result *PruneResult) {
 	}
 	size, _ := dirSize(pmPath)
 	if size > 0 {
-		result.Add(StaleArtifact{Path: pmPath, Size: size, Kind: StaleKindModel})
+		result.Add(StaleArtifact{Path: pmPath, Size: size, Kind: StaleKindModel, Category: PruneCategoryModels})
 	}
 }
 

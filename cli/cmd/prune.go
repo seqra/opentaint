@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"slices"
 
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
@@ -11,50 +10,49 @@ import (
 )
 
 var (
-	pruneDryRun    bool
-	pruneYes       bool
-	pruneAll       bool
-	pruneArtifacts bool
-	pruneRules     bool
-	pruneJDK       bool
-	pruneModels    bool
-	pruneLogs      bool
-	pruneInstall   bool
-	pruneListAll   bool
+	pruneDryRun  bool
+	pruneYes     bool
+	pruneAll     bool
+	pruneListAll bool
 )
 
-// resolveCategories maps CLI flags to a PruneCategory bitmask.
-// Returns an error if --all is combined with specific flags.
-func resolveCategories() (utils.PruneCategory, error) {
-	specific := pruneArtifacts || pruneRules || pruneJDK || pruneModels || pruneLogs || pruneInstall
-	if pruneAll && specific {
-		return 0, fmt.Errorf("cannot use --all with --artifacts, --rules, --jdk, --models, --logs, or --install")
-	}
-	if pruneAll {
-		return utils.PruneCategoriesAll, nil
-	}
-	if !specific {
-		return utils.PruneCategoriesDefault, nil
-	}
+// pruneCategories are the categories of stale artifacts, each with its flag and its title in the
+// output, in the order of the output.
+var pruneCategories = []struct {
+	category utils.PruneCategory
+	flag     string
+	usage    string
+	title    string
+	selected bool
+}{
+	{utils.PruneCategoryArtifacts, "artifacts", "Prune old analyzer and autobuilder versions", "Analyzer and autobuilder", false},
+	{utils.PruneCategoryRules, "rules", "Prune old built-in ruleset versions", "Built-in ruleset", false},
+	{utils.PruneCategoryJDK, "jdk", "Prune old JDK and JRE versions", "JDK and JRE", false},
+	{utils.PruneCategoryModels, "models", "Prune cached project models", "Cached project models", false},
+	{utils.PruneCategoryLogs, "logs", "Prune project log files", "Project logs", false},
+	{utils.PruneCategoryInstall, "install", "Prune the components in ~/.opentaint/install", "Installed components", false},
+}
 
-	flagMap := []struct {
-		flag *bool
-		cat  utils.PruneCategory
-	}{
-		{&pruneArtifacts, utils.PruneCategoryArtifacts},
-		{&pruneRules, utils.PruneCategoryRules},
-		{&pruneJDK, utils.PruneCategoryJDK},
-		{&pruneModels, utils.PruneCategoryModels},
-		{&pruneLogs, utils.PruneCategoryLogs},
-		{&pruneInstall, utils.PruneCategoryInstall},
-	}
-	var cats utils.PruneCategory
-	for _, f := range flagMap {
-		if *f.flag {
-			cats |= f.cat
+// resolveCategories returns the categories that the flags select. --all can not go with a flag
+// of a category.
+func resolveCategories() (utils.PruneCategory, error) {
+	var selected utils.PruneCategory
+	var flags []string
+	for _, c := range pruneCategories {
+		flags = append(flags, "--"+c.flag)
+		if c.selected {
+			selected |= c.category
 		}
 	}
-	return cats, nil
+	switch {
+	case pruneAll && selected != 0:
+		return 0, fmt.Errorf("cannot use --all with %s", joinOr(flags))
+	case pruneAll:
+		return utils.PruneCategoriesAll, nil
+	case selected == 0:
+		return utils.PruneCategoriesDefault, nil
+	}
+	return selected, nil
 }
 
 var pruneCmd = &cobra.Command{
@@ -126,27 +124,13 @@ var pruneCmd = &cobra.Command{
 		}
 
 		out.Successf("Pruned %s, freed %s", itemCount(result.TotalCount), output.FormatSize(result.TotalSize))
-		if pruneInstall || pruneAll {
+		if categories&utils.PruneCategoryInstall != 0 {
 			out.Suggest("To restore the removed components, run:", "opentaint pull")
 		}
 	},
 }
 
-// pruneListLimit is the number of paths listed in each category without --list-all.
 const pruneListLimit = 20
-
-// pruneGroups are the categories of stale artifacts in the output, with the kinds in each.
-var pruneGroups = []struct {
-	title string
-	kinds []string
-}{
-	{"Analyzer and autobuilder", []string{utils.StaleKindAnalyzer, utils.StaleKindAutobuilder}},
-	{"Built-in ruleset", []string{utils.StaleKindRules}},
-	{"JDK and JRE", []string{utils.StaleKindJDK, utils.StaleKindJRE}},
-	{"Cached project models", []string{utils.StaleKindModel}},
-	{"Project logs", []string{utils.StaleKindLog}},
-	{"Installed components", []string{utils.StaleKindInstallLib, utils.StaleKindInstallJRE}},
-}
 
 // warnSkipped names the cached project models that prune left alone because another command
 // holds their lock: a compile, which records its PID, or a scan.
@@ -173,11 +157,11 @@ func warnSkipped(skipped []utils.SkippedProject) {
 // paths of each category, or all of them with --list-all.
 func printStaleArtifacts(result *utils.PruneResult) {
 	sb := out.Section("Stale Artifacts")
-	for _, group := range pruneGroups {
+	for _, group := range pruneCategories {
 		var artifacts []utils.StaleArtifact
 		var size int64
 		for _, artifact := range result.Stale {
-			if slices.Contains(group.kinds, artifact.Kind) {
+			if artifact.Category == group.category {
 				artifacts = append(artifacts, artifact)
 				size += artifact.Size
 			}
@@ -221,11 +205,9 @@ func init() {
 	pruneCmd.Flags().BoolVar(&pruneDryRun, "dry-run", false, "Show what would be deleted without deleting")
 	pruneCmd.Flags().BoolVar(&pruneYes, "yes", false, "Skip the confirmation prompt")
 	pruneCmd.Flags().BoolVar(&pruneAll, "all", false, "Prune all categories")
-	pruneCmd.Flags().BoolVar(&pruneArtifacts, "artifacts", false, "Prune old analyzer and autobuilder versions")
-	pruneCmd.Flags().BoolVar(&pruneRules, "rules", false, "Prune old built-in ruleset versions")
-	pruneCmd.Flags().BoolVar(&pruneJDK, "jdk", false, "Prune old JDK and JRE versions")
-	pruneCmd.Flags().BoolVar(&pruneModels, "models", false, "Prune cached project models")
-	pruneCmd.Flags().BoolVar(&pruneLogs, "logs", false, "Prune project log files")
-	pruneCmd.Flags().BoolVar(&pruneInstall, "install", false, "Prune the components in ~/.opentaint/install")
+	for i := range pruneCategories {
+		c := &pruneCategories[i]
+		pruneCmd.Flags().BoolVar(&c.selected, c.flag, false, c.usage)
+	}
 	pruneCmd.Flags().BoolVar(&pruneListAll, "list-all", false, "List every path, not only the first 20 of each category")
 }
