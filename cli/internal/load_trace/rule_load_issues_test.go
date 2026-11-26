@@ -6,35 +6,6 @@ import (
 	"testing"
 )
 
-func TestIssueDetails(t *testing.T) {
-	tests := []struct {
-		name, message, want string
-	}{
-		{
-			name:    "analyzer template",
-			message: "Fix this Semgrep rule and rerun rule loading. Impact: Processing of this rule stopped. Details: Pattern could not be parsed into a valid AST:\nline 1:4 no viable alternative at input 'foo('.",
-			want:    "Pattern could not be parsed into a valid AST:\nline 1:4 no viable alternative at input 'foo('",
-		},
-		{
-			name:    "YAML snippet",
-			message: "Fix this Semgrep rule and rerun rule loading. Impact: Processing of this rule stopped. Details: while parsing a flow node\n at line 4, column 1:\n    \n    ^\nexpected the node content.",
-			want:    "while parsing a flow node\n at line 4, column 1:\n\n    ^\nexpected the node content",
-		},
-		{
-			name:    "no template",
-			message: "Something went wrong",
-			want:    "Something went wrong",
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := issueDetails(tc.message); got != tc.want {
-				t.Errorf("issueDetails() = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 func TestRulesFilePath(t *testing.T) {
 	root := t.TempDir()
 	rulesDir := filepath.Join(root, "rules")

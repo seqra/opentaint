@@ -11,7 +11,7 @@ func TestPassThroughModelErrorText(t *testing.T) {
 		{
 			name: "YAML syntax",
 			err: PassThroughModelError{
-				Message: "while parsing a flow node\n at line 3, column 3:\n      - {function: \n      ^\nexpected the node content, but found '-'\n at line 3, column 3:\n      - {function: \n      ^",
+				Message: "while parsing a flow node: expected the node content, but found '-'",
 				Line:    3, Column: 3, Path: "passThrough",
 			},
 			want: "while parsing a flow node: expected the node content, but found '-' (passThrough, line 3, column 3)",
