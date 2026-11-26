@@ -233,7 +233,7 @@ var projectCmd = &cobra.Command{
 			WithClasspath(Classpaths).
 			Build()
 
-		// Activate logging — derive cache slug from --output path
+		// The log of the run goes with the project model, as the log of a scan goes with the project.
 		if !DryRunProject {
 			outputAbs := log.AbsPathOrExit(filepath.Clean(OutputDir), "output")
 			activateLoggingForProject(ProjectLogFile, outputAbs)

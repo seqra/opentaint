@@ -120,7 +120,6 @@ func (p *Printer) setProfile(profile colorprofile.Profile) {
 		&colorprofile.Writer{Forward: p.baseErrW, Profile: profile})
 }
 
-// autoColor reports whether the auto color mode colors the output.
 func (p *Printer) autoColor() bool {
 	if os.Getenv("NO_COLOR") != "" {
 		return false

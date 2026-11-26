@@ -15,7 +15,6 @@ func requireAnalyzer() string {
 	return path
 }
 
-// requireAnalyzerJava returns the Java that runs the analyzer, or stops the command.
 func requireAnalyzerJava() java.JavaRunner {
 	javaRunner := java.NewJavaRunner().
 		WithSkipVerify(globals.Config.SkipVerify).

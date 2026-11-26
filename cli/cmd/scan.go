@@ -74,7 +74,6 @@ func (p scanPlan) title() string {
 	return "OpenTaint Scan"
 }
 
-// scanCmd represents the scan command
 var scanCmd = &cobra.Command{
 	Use:   "scan [<source-path>]",
 	Short: "Scan a Java or Kotlin project for vulnerabilities",

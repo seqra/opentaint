@@ -93,12 +93,10 @@ func helpColumn(cmd *cobra.Command) int {
 	return width + columnGap
 }
 
-// commandRow returns the start of the row of a command: the name, padded to column.
 func commandRow(name string, column int) string {
 	return padRight(commandIndent+name, column)
 }
 
-// flagRows returns the rows of the flags, with the descriptions at column.
 func flagRows(flags *pflag.FlagSet, column int) string {
 	var rows []string
 	flags.VisitAll(func(flag *pflag.Flag) {

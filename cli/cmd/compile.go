@@ -33,7 +33,6 @@ func currentCompileBuilder(projectPath string) *utils.OpentaintCommandBuilder {
 		WithOutput(OutputProjectModelPath)
 }
 
-// compileCmd represents the compile command
 var compileCmd = &cobra.Command{
 	Use:   "compile <source-path>",
 	Short: "Compile a Java or Kotlin project into a project model",
@@ -44,7 +43,7 @@ var compileCmd = &cobra.Command{
   # Compile a rule test project
   opentaint compile .opentaint/test-projects/my-rule/sinks \
     -o .opentaint/test-compiled/my-rule/sinks`,
-	Args:        cobra.ExactArgs(1), // require exactly one argument
+	Args:        cobra.ExactArgs(1),
 	Annotations: map[string]string{"PrintConfig": "true"},
 	Run: func(cmd *cobra.Command, args []string) {
 		ProjectPath = args[0]
@@ -58,7 +57,6 @@ var compileCmd = &cobra.Command{
 			out.FatalErr(err)
 		}
 
-		// Activate logging
 		if !DryRunCompile {
 			activateLoggingForProject(CompileLogFile, absProjectRoot)
 		}
@@ -181,7 +179,6 @@ func compileProjectWithLogs(absOutputProjectModelPath, absProjectRoot, autobuild
 		}
 		return true
 	}
-	// Execute the command using JavaRunner
 	cmdErr, err := javaRunner.ExecuteJavaCommand(autobuilderCommand, commandSucceeded)
 	if err != nil {
 		output.LogInfof("Native compilation has failed: %s", err)

@@ -7,7 +7,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// summaryCmd represents the summary command
 var summaryCmd = &cobra.Command{
 	Use:   "summary <sarif-report>",
 	Short: "Show a summary of a SARIF report",
@@ -22,7 +21,7 @@ var summaryCmd = &cobra.Command{
   # Show the path traversal findings with full code flows and code
   opentaint summary .opentaint/results/report.sarif --show-findings \
     --rule-id path-traversal --verbose-flow --show-code-snippets`,
-	Args: cobra.ExactArgs(1), // require exactly one argument
+	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		for _, s := range summarySeverities {
 			if err := sarif.ValidateSeverity(s); err != nil {
@@ -123,9 +122,6 @@ func currentSummaryBuilder(sarifPath string) *utils.OpentaintCommandBuilder {
 	return builder
 }
 
-// summaryFilters builds the sarif filter set from the user's summary flag globals.
-// Returns the zero Filters value (no filtering) when called from scan, where the
-// flag globals are at their defaults.
 func summaryFilters() sarif.Filters {
 	return sarif.Filters{
 		Paths:          summaryPaths,
@@ -136,10 +132,8 @@ func summaryFilters() sarif.Filters {
 	}
 }
 
-// summaryListingOptions builds the listing options from the user's flag globals
-// plus the pre-parsed group dimension and code-flow selection. Keeping the
-// parses at the Run call site means we validate-once and never silently re-parse
-// downstream.
+// summaryListingOptions builds the listing options from the summary flags, with the group
+// dimension and the code-flow selection that Run has parsed.
 func summaryListingOptions(dim sarif.GroupDimension, codeFlowSel sarif.CodeFlowSelection) sarif.ListingOptions {
 	return sarif.ListingOptions{
 		ShowCodeSnippets: showCodeSnippets,
