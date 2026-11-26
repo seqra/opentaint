@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/seqra/opentaint/internal/language"
 	"golang.org/x/mod/modfile"
 )
 
@@ -20,7 +21,7 @@ func isGoModelModulePath(modulePath string) bool {
 
 // goModulePath returns the module path declared by the go.mod in dir.
 func goModulePath(dir string) (string, error) {
-	goMod := filepath.Join(dir, goModuleFile)
+	goMod := filepath.Join(dir, language.GoModuleFile)
 	content, err := os.ReadFile(goMod)
 	if err != nil {
 		return "", fmt.Errorf("failed to read `%s`: %w", goMod, err)

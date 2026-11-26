@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/seqra/opentaint/internal/language"
 	"golang.org/x/mod/modfile"
 )
 
@@ -128,7 +129,8 @@ func writeGoFile(t *testing.T, path, content string) {
 	}
 }
 
-func TestLanguage(t *testing.T) {
+// The detector reads the build file that Bootstrap writes.
+func TestBootstrapLanguage(t *testing.T) {
 	java := t.TempDir()
 	if err := Bootstrap(java, "p", nil); err != nil {
 		t.Fatal(err)
@@ -137,9 +139,9 @@ func TestLanguage(t *testing.T) {
 	if err := BootstrapGo(goDir, "test", nil); err != nil {
 		t.Fatal(err)
 	}
-	for dir, want := range map[string]string{java: "java", goDir: "go", t.TempDir(): ""} {
-		if got := Language(dir); got != want {
-			t.Errorf("Language(%s) = %q, want %q", dir, got, want)
+	for dir, want := range map[string]language.Language{java: language.Java, goDir: language.Go} {
+		if got, err := language.DetectProject(dir); got != want || err != nil {
+			t.Errorf("DetectProject(%s) = %q, %v, want %q", dir, got, err, want)
 		}
 	}
 }

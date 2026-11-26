@@ -31,6 +31,17 @@ func TestResolveRejectsExplicitForeignGoModule(t *testing.T) {
 	}
 }
 
+// A directory with both build files is neither a Java nor a Go model project.
+func TestResolveRejectsBothBuildFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "go.mod"), "module opentaint\n")
+	writeFile(t, filepath.Join(dir, "build.gradle.kts"), "")
+	_, err := Resolve(dir, newFakeBuilder(t))
+	if err == nil || !strings.Contains(err.Error(), "holds both `build.gradle.kts` and `go.mod`") {
+		t.Fatalf("error = %v, want both build files named", err)
+	}
+}
+
 // Found below a model path, a Go module that is not a model project is a mistake too, as
 // compiled classes there are.
 func TestResolveRejectsNestedForeignGoModule(t *testing.T) {

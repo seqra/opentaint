@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/testproject"
 	"golang.org/x/mod/modfile"
 )
@@ -23,11 +24,11 @@ func TestScaffoldGoCreatesModelModule(t *testing.T) {
 		t.Fatalf("ScaffoldGo: %v", err)
 	}
 
-	content, err := os.ReadFile(filepath.Join(projectDir, goModuleFile))
+	content, err := os.ReadFile(filepath.Join(projectDir, language.GoModuleFile))
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := modfile.Parse(goModuleFile, content, nil)
+	file, err := modfile.Parse(language.GoModuleFile, content, nil)
 	if err != nil {
 		t.Fatalf("generated go.mod is invalid: %v\n%s", err, content)
 	}
@@ -48,8 +49,8 @@ func TestScaffoldGoCreatesModelModule(t *testing.T) {
 	if strings.Join(gotDependencies, "\n") != wantDependencies {
 		t.Fatalf("dependencies = %v, want %v", gotDependencies, dependencies)
 	}
-	if !IsGoProject(projectDir) {
-		t.Fatal("generated directory is not recognized as a Go model project")
+	if lang, err := language.DetectProject(projectDir); lang != language.Go || err != nil {
+		t.Fatalf("DetectProject() = %q, %v, want go", lang, err)
 	}
 }
 
@@ -72,8 +73,8 @@ func TestScaffoldCreatesGradleModelProject(t *testing.T) {
 	if apiJar, err := os.ReadFile(apiJarPath(projectDir)); err != nil || string(apiJar) != "api" {
 		t.Errorf("API jar = %q, %v, want the bundled jar", apiJar, err)
 	}
-	if !IsProject(projectDir) {
-		t.Fatal("generated directory is not recognized as a Java model project")
+	if lang, err := language.DetectProject(projectDir); lang != language.Java || err != nil {
+		t.Fatalf("DetectProject() = %q, %v, want java", lang, err)
 	}
 }
 
@@ -105,7 +106,7 @@ func TestGoModuleDoesNotWritePartialProject(t *testing.T) {
 	if err == nil {
 		t.Fatal("ScaffoldGo accepted an unpinned dependency")
 	}
-	if _, statErr := os.Stat(filepath.Join(projectDir, goModuleFile)); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(projectDir, language.GoModuleFile)); !os.IsNotExist(statErr) {
 		t.Fatalf("invalid scaffold wrote go.mod: %v", statErr)
 	}
 }
@@ -135,7 +136,7 @@ func TestScaffoldGoKeepsGoModAfterInvalidUpdate(t *testing.T) {
 	if err := ScaffoldGo(projectDir, []string{"golang.org/x/text@v0.26.0"}); err != nil {
 		t.Fatalf("first ScaffoldGo: %v", err)
 	}
-	goModPath := filepath.Join(projectDir, goModuleFile)
+	goModPath := filepath.Join(projectDir, language.GoModuleFile)
 	before, err := os.ReadFile(goModPath)
 	if err != nil {
 		t.Fatal(err)

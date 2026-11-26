@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/testmodel"
 	"github.com/seqra/opentaint/internal/testproject"
@@ -39,8 +40,8 @@ var testRuleInitCmd = &cobra.Command{
 		if initRuleSinksOnly && initRuleSourcesOnly {
 			out.Fatalf("Cannot use --sinks-only with --sources-only")
 		}
-		language := parseLanguage(initRuleLanguage)
-		if language == "go" {
+		lang := parseLanguage(initRuleLanguage)
+		if lang == language.Go {
 			checkGoDependencies(initRuleProjectDeps)
 		}
 		kinds := []string{"sinks", "sources"}
@@ -51,9 +52,9 @@ var testRuleInitCmd = &cobra.Command{
 		}
 		for _, kind := range kinds {
 			dir := joinUserPath(args[0], kind)
-			existing := checkTestProjectLanguage(dir, language)
+			existing := checkTestProjectLanguage(dir, lang)
 			var err error
-			if language == "go" {
+			if lang == language.Go {
 				err = testproject.BootstrapGo(dir, goTestModulePath, initRuleProjectDeps)
 			} else {
 				err = testproject.Bootstrap(dir, "opentaint-rule-test-"+kind, initRuleProjectDeps)
@@ -61,7 +62,7 @@ var testRuleInitCmd = &cobra.Command{
 			if err != nil {
 				out.Fatal("Failed to create the test project", err)
 			}
-			if language == "go" {
+			if lang == language.Go {
 				err = testrule.ScaffoldGo(dir)
 			} else {
 				err = testrule.Scaffold(dir)
@@ -103,14 +104,14 @@ var testModelInitCmd = &cobra.Command{
     --dependency github.com/gin-gonic/gin@v1.10.0`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		language := parseLanguage(initModelTestLanguage)
-		if language == "go" {
+		lang := parseLanguage(initModelTestLanguage)
+		if lang == language.Go {
 			checkGoDependencies(initModelProjectDeps)
 		}
 		dir := args[0]
-		existing := checkTestProjectLanguage(dir, language)
+		existing := checkTestProjectLanguage(dir, lang)
 		var err error
-		if language == "go" {
+		if lang == language.Go {
 			err = testproject.BootstrapGo(dir, goTestModulePath, initModelProjectDeps)
 		} else {
 			err = testproject.Bootstrap(dir, "model-test-project", initModelProjectDeps)
@@ -118,7 +119,7 @@ var testModelInitCmd = &cobra.Command{
 		if err != nil {
 			out.Fatal("Failed to create the test project", err)
 		}
-		if language == "go" {
+		if lang == language.Go {
 			err = testmodel.ScaffoldGo(dir)
 		} else {
 			err = testmodel.Scaffold(dir)
@@ -159,25 +160,14 @@ func testCompileCommand(outputDir, side string) string {
 	return command
 }
 
-// checkTestProjectLanguage reports whether dir holds a test project in language. It stops the
-// command when dir holds a test project in the other language: init would mix the two.
-func checkTestProjectLanguage(dir, language string) bool {
-	existing, err := existingTestProject(dir, language)
+// checkTestProjectLanguage reports whether dir holds a test project in lang. It stops the command
+// when dir holds a test project in another language: init would mix the two.
+func checkTestProjectLanguage(dir string, lang language.Language) bool {
+	existing, err := existingProject(dir, lang, "test project")
 	if err != nil {
 		out.Fatal("Failed to create the test project", err)
 	}
 	return existing
-}
-
-func existingTestProject(dir, language string) (bool, error) {
-	switch other := testproject.Language(dir); other {
-	case "":
-		return false, nil
-	case language:
-		return true, nil
-	default:
-		return false, fmt.Errorf("`%s` is a %s test project", dir, languageName(other))
-	}
 }
 
 // printInitResult prints what init did with the project at dir. For an existing project, it warns

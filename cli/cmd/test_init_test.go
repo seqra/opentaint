@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/spf13/cobra"
 )
 
@@ -45,25 +46,31 @@ func TestTestInitCommandsRequireLanguage(t *testing.T) {
 	}
 }
 
-// Init updates a test project in the same language and refuses to mix the languages.
-func TestExistingTestProject(t *testing.T) {
+// Init updates a project in the same language and refuses to mix the languages.
+func TestExistingProject(t *testing.T) {
 	goDir := t.TempDir()
 	writeTestFile(t, filepath.Join(goDir, "go.mod"), "module test\n")
 	javaDir := t.TempDir()
 	writeTestFile(t, filepath.Join(javaDir, "build.gradle.kts"), "")
+	bothDir := t.TempDir()
+	writeTestFile(t, filepath.Join(bothDir, "go.mod"), "module test\n")
+	writeTestFile(t, filepath.Join(bothDir, "build.gradle.kts"), "")
 
 	for _, tc := range []struct {
-		name, dir, language string
-		want                bool
-		wantErr             string
+		name    string
+		dir     string
+		lang    language.Language
+		want    bool
+		wantErr string
 	}{
-		{"new", t.TempDir(), "go", false, ""},
-		{"same language", goDir, "go", true, ""},
-		{"go project for java", goDir, "java", false, "`" + goDir + "` is a Go test project"},
-		{"java project for go", javaDir, "go", false, "`" + javaDir + "` is a Java test project"},
+		{"new", t.TempDir(), language.Go, false, ""},
+		{"same language", goDir, language.Go, true, ""},
+		{"go project for java", goDir, language.Java, false, "`" + goDir + "` is a Go test project"},
+		{"java project for go", javaDir, language.Go, false, "`" + javaDir + "` is a Java test project"},
+		{"both build files", bothDir, language.Go, false, "`" + bothDir + "` holds both `build.gradle.kts` and `go.mod`"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := existingTestProject(tc.dir, tc.language)
+			got, err := existingProject(tc.dir, tc.lang, "test project")
 			if got != tc.want {
 				t.Errorf("existing = %v, want %v", got, tc.want)
 			}
