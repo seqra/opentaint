@@ -694,11 +694,9 @@ func printScanInfo(cmd *cobra.Command, plan scanPlan, absSemgrepRuleLoadTracePat
 		if plan.projectCachePath != "" {
 			sb.FieldNode("Project model", plan.absProjectModel)
 		}
-		sb.FieldGroup("Autobuilder", componentItems(resolveJarComponent("autobuilder"), false)...)
 	} else {
 		sb.FieldNode("Project model", plan.absProjectModel)
 	}
-	sb.FieldGroup("Analyzer", componentItems(resolveJarComponent("analyzer"), false)...)
 	for _, r := range absRuleSetPaths {
 		if r.Builtin {
 			rules := healthComponent{
