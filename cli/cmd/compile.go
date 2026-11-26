@@ -16,6 +16,7 @@ import (
 	"github.com/seqra/opentaint/internal/utils"
 	"github.com/seqra/opentaint/internal/utils/java"
 	"github.com/seqra/opentaint/internal/utils/log"
+	"github.com/seqra/opentaint/internal/utils/project"
 
 	"github.com/seqra/opentaint/internal/output"
 )
@@ -53,7 +54,7 @@ var compileCmd = &cobra.Command{
 
 		// The checks name the paths as the user wrote them. They resolve them against the
 		// current directory, as the absolute paths are.
-		if err := validation.ValidateSourceProject(projectRoot); err != nil {
+		if err := validation.ValidateSourceDir(projectRoot); err != nil {
 			out.FatalErr(err)
 		}
 
@@ -88,18 +89,23 @@ var compileCmd = &cobra.Command{
 
 		autobuilderJarPath, compileJavaRunner := requireAutobuilder()
 
-		if err := out.RunWithSpinner("Compiling project model", func() error {
-			return compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath, compileJavaRunner)
-		}); err == nil {
-			out.Blank()
-			out.Successf("Created the project model at `%s`", outputProjectModelPath)
-			out.Suggest(compileNextStep(absProjectRoot, projectRoot, outputProjectModelPath))
-		} else {
-			fail("Failed to compile the project", err, output.Suggestion{
+		var status *project.BuildStatus
+		err := out.RunWithSpinner("Compiling project model", func() (err error) {
+			status, err = compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath, compileJavaRunner)
+			return err
+		})
+		if err != nil {
+			// The output did not exist before the compile, and a rerun needs it not to exist.
+			_ = os.RemoveAll(absOutputProjectModelPath)
+			failCompile(err, status, projectRoot, output.Suggestion{
 				Description: "If the required Java is missing, set JAVA_HOME or compile in a container instead:",
 				Command:     utils.BuildCompileCommandWithDocker(currentCompileBuilder(""), ProjectPath, OutputProjectModelPath),
 			})
 		}
+		warnSkippedProjects(status, projectRoot)
+		out.Blank()
+		out.Successf("Created the project model at `%s`", outputProjectModelPath)
+		out.Suggest(compileNextStep(absProjectRoot, projectRoot, outputProjectModelPath))
 	},
 }
 
@@ -111,21 +117,37 @@ func init() {
 	compileCmd.Flags().StringVar(&CompileLogFile, "log-file", "", logFileUsage)
 }
 
-func compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath string, javaRunner java.JavaRunner) error {
+// compile builds the project model. It returns the build status of the model, if the autobuilder
+// wrote one, also when the build fails.
+func compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath string, javaRunner java.JavaRunner) (*project.BuildStatus, error) {
 	if err := utils.EnsureParentDir(absOutputProjectModelPath); err != nil {
-		return err
+		return nil, err
 	}
 
-	if err := compileProject(absOutputProjectModelPath, absProjectRoot, autobuilderJarPath, javaRunner); err != nil {
-		return err
+	err := compileProject(absOutputProjectModelPath, absProjectRoot, autobuilderJarPath, javaRunner)
+	status := loadBuildStatus(absOutputProjectModelPath)
+	if status != nil && !status.HasBuiltProject() {
+		return status, errNoBuiltProject
+	}
+	if err != nil {
+		return status, err
 	}
 
 	if _, err := validation.ValidateProjectModelOutput(absOutputProjectModelPath); err != nil {
 		output.LogInfo(fmt.Errorf("output validation failed after compile: %w", err))
-		return invalidProjectModel(err)
+		return status, invalidProjectModel(err)
 	}
 
-	return nil
+	return status, nil
+}
+
+// failCompile prints why the compile failed and exits with code 1. A build with no project to
+// analyze tells why from its status.
+func failCompile(err error, status *project.BuildStatus, projectRoot string, suggestions ...output.Suggestion) {
+	if errors.Is(err, errNoBuiltProject) {
+		failBuildStatus(status, projectRoot)
+	}
+	fail("Failed to compile the project", err, suggestions...)
 }
 
 func compileProject(absOutputProjectModelPath, absProjectRoot, autobuilderJarPath string, javaRunner java.JavaRunner) error {
@@ -172,8 +194,8 @@ func compileProjectWithLogs(absOutputProjectModelPath, absProjectRoot, autobuild
 	autobuilderCommand := builder.BuildNativeCommand()
 
 	commandSucceeded := func(_ error) bool {
-		if _, err = os.Stat(absOutputProjectModelPath); err != nil {
-			output.LogInfof("Output project model path does not exist after autobuilder execution: %s", absOutputProjectModelPath)
+		if _, err = os.Stat(filepath.Join(absOutputProjectModelPath, "project.yaml")); err != nil {
+			output.LogInfof("No project model at %s after autobuilder execution", absOutputProjectModelPath)
 			output.LogInfo("Autobuilder failed to compile the project")
 			return false
 		}

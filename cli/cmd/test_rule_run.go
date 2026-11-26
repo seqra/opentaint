@@ -117,6 +117,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if err != nil {
 		out.Fatal(fmt.Sprintf("Failed to read the project model `%s`", projectModelArg), err)
 	}
+	checkBuildStatus(loadBuildStatus(projectPath), "")
 	lang, err := samplesLanguage(config, projectModelArg)
 	if err != nil {
 		out.Fatal(fmt.Sprintf("Failed to run the %s tests", opts.kind), err)

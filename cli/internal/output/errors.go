@@ -19,6 +19,11 @@ func (p *Printer) Error(message string, err error) {
 	p.problem(p.theme.Error.Render("Error: "+message), Causes(err))
 }
 
+// ErrorDetails prints `Error: <message>` and, under it, the details, one on each line.
+func (p *Printer) ErrorDetails(message string, details ...string) {
+	p.problem(p.theme.Error.Render("Error: "+message), details)
+}
+
 func (p *Printer) Errorf(format string, a ...any) {
 	p.Error(fmt.Sprintf(format, a...), nil)
 }

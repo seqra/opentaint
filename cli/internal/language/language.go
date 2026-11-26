@@ -5,6 +5,7 @@ package language
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/seqra/opentaint/internal/utils"
 )
@@ -17,15 +18,13 @@ const (
 	Go   Language = "go"
 )
 
-// Name returns the name of the language in a sentence: Java or Go.
+// Name returns the name of the language in a sentence: Java for java. A language that the
+// autobuilder knows and the CLI does not gets a capital too.
 func (l Language) Name() string {
-	switch l {
-	case Java:
-		return "Java"
-	case Go:
-		return "Go"
+	if l == "" {
+		return ""
 	}
-	return string(l)
+	return strings.ToUpper(string(l[:1])) + string(l[1:])
 }
 
 // The build files that the CLI writes at the root of a project.
