@@ -1,6 +1,9 @@
 package triage
 
 import (
+	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/seqra/opentaint/internal/sarif"
@@ -35,15 +38,21 @@ func (g Gate) inScope(r *sarif.Result) bool {
 	return len(g.Severities) == 0 || sarif.MatchesSeverity(r, g.Severities)
 }
 
-// ParseGateSeverities validates the --error-on-severity values and returns them in lowercase.
-func ParseGateSeverities(values []string) ([]string, error) {
+var errNotScanned = errors.New("--severity does not include it")
+
+// ParseGateSeverities validates the --error-on-severity values and returns them in lowercase. A
+// level must be one of the levels of the rules that the scan runs, scanSeverities.
+func ParseGateSeverities(values, scanSeverities []string) ([]string, error) {
 	var severities []string
 	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if err := sarif.ValidateSeverityFor("--error-on-severity", value); err != nil {
-			return nil, err
+		level := strings.ToLower(strings.TrimSpace(value))
+		switch {
+		case level != "error" && level != "warning" && level != "note":
+			return nil, fmt.Errorf("invalid --error-on-severity value `%s`, use note, warning, or error", value)
+		case !slices.Contains(scanSeverities, level):
+			return nil, fmt.Errorf("invalid --error-on-severity value `%s`: %w", value, errNotScanned)
 		}
-		severities = append(severities, strings.ToLower(value))
+		severities = append(severities, level)
 	}
 	return severities, nil
 }

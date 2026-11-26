@@ -170,12 +170,8 @@ var validSeverities = map[string]bool{"error": true, "warning": true, "note": tr
 
 // ValidateSeverity returns an error if level is not a recognized SARIF level.
 func ValidateSeverity(level string) error {
-	return ValidateSeverityFor("--severity", level)
-}
-
-func ValidateSeverityFor(flag, level string) error {
 	if validSeverities[strings.ToLower(strings.TrimSpace(level))] {
 		return nil
 	}
-	return fmt.Errorf("invalid %s value `%s`, use note, warning, error, or none", flag, level)
+	return fmt.Errorf("invalid --severity value `%s`, use note, warning, error, or none", level)
 }
