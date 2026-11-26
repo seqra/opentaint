@@ -5,24 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/utils"
 )
-
-// Language returns the language of the test project in dir, java or go, or "" when dir holds
-// no test project.
-func Language(dir string) string {
-	switch {
-	case utils.IsFile(filepath.Join(dir, buildFileName)):
-		return "java"
-	case utils.IsFile(filepath.Join(dir, goModuleFileName)):
-		return "go"
-	}
-	return ""
-}
-
-const goModuleFileName = "go.mod"
-
-const buildFileName = "build.gradle.kts"
 
 func Bootstrap(outputDir, projectName string, dependencies []string) error {
 	return BootstrapWithLocalJars(outputDir, projectName, dependencies, nil)
@@ -31,8 +16,8 @@ func Bootstrap(outputDir, projectName string, dependencies []string) error {
 // BootstrapWithLocalJars adds project-relative jars to the compile-only classpath.
 func BootstrapWithLocalJars(outputDir, projectName string, dependencies, localJars []string) error {
 	return utils.WriteFiles(map[string][]byte{
-		filepath.Join(outputDir, buildFileName):         buildGradle(dependencies, localJars),
-		filepath.Join(outputDir, "settings.gradle.kts"): settingsGradle(projectName),
+		filepath.Join(outputDir, language.GradleBuildFile): buildGradle(dependencies, localJars),
+		filepath.Join(outputDir, "settings.gradle.kts"):    settingsGradle(projectName),
 	})
 }
 

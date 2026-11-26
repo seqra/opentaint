@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/seqra/opentaint/internal/language"
 )
 
 // Models are the dataflow models in the model paths, grouped by the way the analyzer loads them.
@@ -159,7 +161,12 @@ func HasFiles(dir string) bool {
 }
 
 func resolveDir(dir string, builder Builder, found *Models) error {
-	if IsProject(dir) {
+	lang, err := language.DetectProject(dir)
+	if err != nil {
+		return err
+	}
+	switch lang {
+	case language.Java:
 		if builder == nil {
 			found.JavaClassDirs = append(found.JavaClassDirs, ClassesDir(BuildDir(dir)))
 			return nil
@@ -170,18 +177,16 @@ func resolveDir(dir string, builder Builder, found *Models) error {
 		}
 		found.JavaClassDirs = append(found.JavaClassDirs, classes)
 		return nil
-	}
-
-	if isBuiltOutput(dir) {
-		found.JavaClassDirs = append(found.JavaClassDirs, ClassesDir(dir))
-		return nil
-	}
-
-	if IsGoProject(dir) {
+	case language.Go:
 		if err := checkGoModelModule(dir); err != nil {
 			return err
 		}
 		found.GoModelDirs = append(found.GoModelDirs, dir)
+		return nil
+	}
+
+	if isBuiltOutput(dir) {
+		found.JavaClassDirs = append(found.JavaClassDirs, ClassesDir(dir))
 		return nil
 	}
 

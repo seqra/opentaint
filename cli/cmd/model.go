@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
@@ -33,17 +34,20 @@ var modelInitCmd = &cobra.Command{
     --dependency github.com/gin-gonic/gin@v1.10.0`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		language := parseLanguage(initModelLanguage)
-		if language == "go" {
+		lang := parseLanguage(initModelLanguage)
+		if lang == language.Go {
 			checkGoDependencies(initModelDeps)
 		}
 		projectPath := log.AbsPathOrExit(args[0], "model-project")
+		existing, err := existingProject(args[0], lang, "model project")
+		if err != nil {
+			out.Fatal("Failed to create the model project", err)
+		}
 
-		var existing bool
-		if language == "go" {
-			existing = initGoModel(projectPath, args[0])
+		if lang == language.Go {
+			initGoModel(projectPath)
 		} else {
-			existing = initJavaModel(projectPath, args[0])
+			initJavaModel(projectPath)
 		}
 
 		printInitResult(existing, "the model project", args[0])
@@ -54,32 +58,19 @@ var modelInitCmd = &cobra.Command{
 	},
 }
 
-// initJavaModel creates or updates a Java model project and reports whether it existed.
-func initJavaModel(projectPath, projectArg string) bool {
-	if models.IsGoProject(projectPath) {
-		out.Fatal("Failed to create the model project", fmt.Errorf("`%s` is a Go model project", projectArg))
-	}
-
+// initJavaModel creates or updates a Java model project.
+func initJavaModel(projectPath string) {
 	analyzerJarPath := requireAnalyzer()
-
-	existing := models.IsProject(projectPath)
 	if err := models.Scaffold(projectPath, initModelDeps, analyzerJarPath); err != nil {
 		out.Fatal("Failed to create the model project", err)
 	}
-	return existing
 }
 
-// initGoModel creates or updates a Go model project and reports whether it existed.
-func initGoModel(projectPath, projectArg string) bool {
-	if models.IsProject(projectPath) {
-		out.Fatal("Failed to create the model project", fmt.Errorf("`%s` is a Java model project", projectArg))
-	}
-
-	existing := models.IsGoProject(projectPath)
+// initGoModel creates or updates a Go model project.
+func initGoModel(projectPath string) {
 	if err := models.ScaffoldGo(projectPath, initModelDeps); err != nil {
 		out.Fatal("Failed to create the model project", err)
 	}
-	return existing
 }
 
 func init() {

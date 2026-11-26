@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/utils"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -22,7 +23,7 @@ func BootstrapGo(outputDir, modulePath string, dependencies []string) error {
 		return err
 	}
 	return utils.WriteFiles(map[string][]byte{
-		filepath.Join(outputDir, goModuleFileName): content,
+		filepath.Join(outputDir, language.GoModuleFile): content,
 	})
 }
 
