@@ -203,7 +203,7 @@ func scanSteps(cfg ScanConfig, steps ...output.Suggestion) []output.Suggestion {
 }
 
 func runScan(cmd *cobra.Command, cfg ScanConfig) {
-	gateSeverities, err := triage.ParseGateSeverities(cfg.ErrorOnSeverity)
+	gateSeverities, err := triage.ParseGateSeverities(cfg.ErrorOnSeverity, cfg.Severity)
 	if err != nil {
 		out.FatalErr(err)
 	}
@@ -769,7 +769,7 @@ const ExitFindings = 2
 
 func addGateFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&scanFlags.ErrorOnFindings, "error-on-findings", false, "Fail when the scan has findings")
-	cmd.Flags().StringArrayVar(&scanFlags.ErrorOnSeverity, "error-on-severity", nil, "Fail on findings of this severity: note, warning, error, or none (repeatable)")
+	cmd.Flags().StringArrayVar(&scanFlags.ErrorOnSeverity, "error-on-severity", nil, "Fail on findings of this severity: note, warning, or error (repeatable)")
 }
 
 // gateMessage says how many findings failed the scan: "Found 2 findings of severity error".
