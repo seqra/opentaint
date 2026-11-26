@@ -208,26 +208,6 @@ func bindScanFlags(cmd *cobra.Command) {
 	}
 }
 
-// hasNestedKey reports whether a dotted key path is present in a viper settings map.
-// Each path segment must resolve to a non-nil value; intermediate segments must be maps.
-func hasNestedKey(m map[string]any, parts []string) bool {
-	if len(parts) == 0 {
-		return false
-	}
-	v, ok := m[parts[0]]
-	if !ok {
-		return false
-	}
-	if len(parts) == 1 {
-		return true
-	}
-	nested, ok := v.(map[string]any)
-	if !ok {
-		return false
-	}
-	return hasNestedKey(nested, parts[1:])
-}
-
 // addConfigFields appends config fields to a SectionBuilder if PrintConfig annotation is set.
 func addConfigFields(cmd *cobra.Command, sb *output.SectionBuilder) {
 	if cmd.Annotations != nil && cmd.Annotations["PrintConfig"] == "true" {

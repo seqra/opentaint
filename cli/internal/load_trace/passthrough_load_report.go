@@ -59,31 +59,23 @@ func (r *PassThroughLoadReport) HasIssues() bool {
 
 // Print prints the files with problems and the number of loaded models.
 func (r *PassThroughLoadReport) Print(out *output.Printer) {
-	th := out.Theme()
-	sb := out.Section("Pass-Through Models")
-	var shown, hidden int
+	var files []any
 	for _, file := range r.Files {
 		var items []any
 		if file.Error != nil {
-			items = append(items, th.Error.Render("Error:")+" "+file.Error.text())
+			items = append(items, out.ErrorLabel("Error:")+" "+file.Error.text())
 		}
 		for _, warning := range file.Warnings {
-			items = append(items, th.Warning.Render("Warning:")+" "+warning)
+			items = append(items, out.WarningLabel("Warning:")+" "+warning)
 		}
-		switch {
-		case len(items) == 0:
-		case shown < passThroughFilesShown:
-			sb.Group(file.Path, items...)
-			shown++
-		default:
-			hidden++
+		if len(items) > 0 {
+			files = append(files, out.GroupItem(file.Path, items...))
 		}
 	}
-	if hidden > 0 {
-		sb.Text(fmt.Sprintf("... and %d more", hidden))
-	}
-	sb.Field("Total", r.total())
-	sb.Render()
+	out.Section("Pass-Through Models").
+		Child(output.Truncated(files, passThroughFilesShown)...).
+		Field("Total", r.total()).
+		Render()
 }
 
 // total counts the loaded models, the files that the errors stopped, and the warnings.
@@ -96,12 +88,12 @@ func (r *PassThroughLoadReport) total() string {
 			skipped++
 		}
 	}
-	parts := []string{plural(models, "model") + " loaded"}
+	parts := []string{output.Plural(models, "model") + " loaded"}
 	if skipped > 0 {
-		parts = append(parts, plural(skipped, "file")+" skipped")
+		parts = append(parts, output.Plural(skipped, "file")+" skipped")
 	}
 	if warnings > 0 {
-		parts = append(parts, plural(warnings, "warning"))
+		parts = append(parts, output.Plural(warnings, "warning"))
 	}
 	return strings.Join(parts, ", ")
 }

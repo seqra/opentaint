@@ -226,6 +226,34 @@ func (p *Printer) FieldItem(key string, value any) string {
 	return th.FieldKey.Render(key+":") + " " + th.FieldValue.Render(fmt.Sprint(value))
 }
 
+// Plural returns n with noun, with an s after a number other than 1: "1 file", "3 files".
+func Plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// Truncated returns the first limit items and, for the rest, the item `... and N more`. A limit of
+// 0 keeps every item, and so does one item past the limit: `... and 1 more` would take its line.
+func Truncated(items []any, limit int) []any {
+	if limit <= 0 || len(items) <= limit+1 {
+		return items
+	}
+	return append(items[:limit:limit], fmt.Sprintf("... and %d more", len(items)-limit))
+}
+
+// ErrorLabel returns label, such as `Error:`, in the color of an error, for a problem inside a
+// block.
+func (p *Printer) ErrorLabel(label string) string {
+	return p.theme.Error.Render(label)
+}
+
+// WarningLabel returns label in the color of a warning, for a problem inside a block.
+func (p *Printer) WarningLabel(label string) string {
+	return p.theme.Warning.Render(label)
+}
+
 // ── Suggestion ───────────────────────────────────────────────────────
 
 // Suggestion is one entry in a Suggestions block: a description and an

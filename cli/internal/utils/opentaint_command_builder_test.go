@@ -11,21 +11,12 @@ func TestNewCompileCommand(t *testing.T) {
 		name        string
 		projectPath string
 		outputPath  string
-		compileType string
 		expected    string
 	}{
 		{
 			name:        "basic compile command",
 			projectPath: "/path/to/project",
 			outputPath:  "/path/to/output",
-			compileType: "native",
-			expected:    "opentaint compile /path/to/project --output /path/to/output",
-		},
-		{
-			name:        "native compile command",
-			projectPath: "/path/to/project",
-			outputPath:  "/path/to/output",
-			compileType: "native",
 			expected:    "opentaint compile /path/to/project --output /path/to/output",
 		},
 	}
@@ -34,7 +25,6 @@ func TestNewCompileCommand(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cmd := NewCompileCommand(tt.projectPath).
 				WithOutput(tt.outputPath).
-				WithCompileType(tt.compileType).
 				Build()
 
 			if !contains(cmd, tt.expected) {
@@ -52,12 +42,8 @@ func TestNewScanCommand(t *testing.T) {
 		outputPath           string
 		timeout              time.Duration
 		rulesetPath          []string
-		rulesetLoadErrors    string
 		semgrepCompatibility bool
-		scanType             string
-		compileType          string
 		expectTimeout        bool
-		expectScanType       bool
 		expectSemgrep        bool
 		expectProjectModel   bool
 	}{
@@ -67,10 +53,7 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              defaultTimeout,
 			semgrepCompatibility: true,
-			scanType:             "native",
-			compileType:          "native",
 			expectTimeout:        false,
-			expectScanType:       false,
 			expectSemgrep:        false,
 		},
 		{
@@ -79,8 +62,6 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              defaultTimeout,
 			semgrepCompatibility: true,
-			scanType:             "native",
-			compileType:          "native",
 			expectProjectModel:   true,
 		},
 		{
@@ -89,10 +70,7 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              1200 * time.Second,
 			semgrepCompatibility: true,
-			scanType:             "native",
-			compileType:          "native",
 			expectTimeout:        true,
-			expectScanType:       false,
 			expectSemgrep:        false,
 		},
 		{
@@ -101,12 +79,8 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              defaultTimeout,
 			rulesetPath:          []string{"/path/to/ruleset"},
-			rulesetLoadErrors:    "/path/to/errors.json",
 			semgrepCompatibility: false,
-			scanType:             "docker",
-			compileType:          "docker",
 			expectTimeout:        false,
-			expectScanType:       true,
 			expectSemgrep:        true,
 		},
 	}
@@ -118,10 +92,7 @@ func TestNewScanCommand(t *testing.T) {
 				WithOutput(tt.outputPath).
 				WithTimeout(tt.timeout).
 				WithRuleset(tt.rulesetPath).
-				WithRulesetLoadErrors(tt.rulesetLoadErrors).
 				WithSemgrepCompatibility(tt.semgrepCompatibility).
-				WithScanType(tt.scanType).
-				WithCompileType(tt.compileType).
 				Build()
 
 			// Check required parts
@@ -138,9 +109,6 @@ func TestNewScanCommand(t *testing.T) {
 			// Check conditional parts
 			if tt.expectTimeout && !contains(cmd, "--timeout") {
 				t.Errorf("Command should contain --timeout flag")
-			}
-			if tt.expectScanType && !contains(cmd, "--scan-type") {
-				t.Errorf("Command should contain --scan-type flag")
 			}
 			if tt.expectSemgrep && !contains(cmd, "--semgrep-compatibility-sarif=false") {
 				t.Errorf("Command should contain --semgrep-compatibility-sarif=false")

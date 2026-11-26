@@ -196,14 +196,6 @@ func scanSteps(cfg ScanConfig, steps ...output.Suggestion) []output.Suggestion {
 	return steps
 }
 
-// dockerScanSuggestion builds the "try Docker-based scan" fallback hint.
-func dockerScanSuggestion(cfg ScanConfig, projectRoot, sarifReportPath string) output.Suggestion {
-	return output.Suggestion{
-		Description: "If the required Java is missing, set JAVA_HOME or scan in a container instead:",
-		Command:     utils.BuildScanCommandWithDocker(currentScanBuilder(cfg, ""), projectRoot, sarifReportPath, cfg.Ruleset),
-	}
-}
-
 func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	userProjectPath := filepath.Clean(cfg.UserProjectPath)
 	absUserProjectRoot := log.AbsPathOrExit(userProjectPath, "project path")
@@ -338,7 +330,10 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			if plan.projectCachePath != "" {
 				_ = os.RemoveAll(plan.absProjectModel)
 			}
-			fail("Failed to compile the project", err, scanSteps(cfg, dockerScanSuggestion(cfg, absUserProjectRoot, absSarifReportPath))...)
+			fail("Failed to compile the project", err, scanSteps(cfg, output.Suggestion{
+				Description: "If the required Java is missing, set JAVA_HOME or scan in a container instead:",
+				Command:     utils.BuildScanCommandWithDocker(currentScanBuilder(cfg, ""), absUserProjectRoot, absSarifReportPath, cfg.Ruleset),
+			})...)
 		}
 
 		// Mark the cache as valid, then downgrade to a reader so other scans
@@ -625,7 +620,7 @@ func printScanInfo(cmd *cobra.Command, plan scanPlan, absSemgrepRuleLoadTracePat
 				path:    r.Path,
 				present: utils.PathExists(r.Path),
 			}
-			sb.FieldGroup("Built-in ruleset", componentItems(rules, false)...)
+			sb.FieldGroup(globals.BuiltinRulesetLabel, componentItems(rules, false)...)
 		} else {
 			sb.FieldNode("Custom ruleset", r.Path)
 		}

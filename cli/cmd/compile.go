@@ -33,14 +33,6 @@ func currentCompileBuilder(projectPath string) *utils.OpentaintCommandBuilder {
 		WithOutput(OutputProjectModelPath)
 }
 
-// dockerCompileSuggestion builds the "try Docker-based compilation" fallback hint.
-func dockerCompileSuggestion() output.Suggestion {
-	return output.Suggestion{
-		Description: "If the required Java is missing, set JAVA_HOME or compile in a container instead:",
-		Command:     utils.BuildCompileCommandWithDocker(currentCompileBuilder(""), ProjectPath, OutputProjectModelPath),
-	}
-}
-
 // compileCmd represents the compile command
 var compileCmd = &cobra.Command{
 	Use:   "compile <source-path>",
@@ -102,10 +94,13 @@ var compileCmd = &cobra.Command{
 			return compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath, compileJavaRunner)
 		}); err == nil {
 			out.Blank()
-			printCompileResult(outputProjectModelPath)
+			out.Successf("Created the project model at `%s`", outputProjectModelPath)
 			out.Suggest(compileNextStep(absProjectRoot, projectRoot, outputProjectModelPath))
 		} else {
-			fail("Failed to compile the project", err, dockerCompileSuggestion())
+			fail("Failed to compile the project", err, output.Suggestion{
+				Description: "If the required Java is missing, set JAVA_HOME or compile in a container instead:",
+				Command:     utils.BuildCompileCommandWithDocker(currentCompileBuilder(""), ProjectPath, OutputProjectModelPath),
+			})
 		}
 	},
 }
@@ -133,12 +128,6 @@ func compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath strin
 	}
 
 	return nil
-}
-
-// printCompileResult prints the line that ends a successful compile. projectModelPath is as the
-// user wrote it.
-func printCompileResult(projectModelPath string) {
-	out.Successf("Created the project model at `%s`", projectModelPath)
 }
 
 func compileProject(absOutputProjectModelPath, absProjectRoot, autobuilderJarPath string, javaRunner java.JavaRunner) error {

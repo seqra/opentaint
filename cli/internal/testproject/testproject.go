@@ -2,7 +2,6 @@ package testproject
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -11,8 +10,7 @@ import (
 
 // Exists reports whether dir already holds a test project.
 func Exists(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, buildFileName))
-	return err == nil && !info.IsDir()
+	return utils.IsFile(filepath.Join(dir, buildFileName))
 }
 
 const buildFileName = "build.gradle.kts"

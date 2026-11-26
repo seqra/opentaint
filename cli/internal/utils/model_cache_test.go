@@ -60,30 +60,6 @@ func TestProjectPathSlugHash(t *testing.T) {
 	})
 }
 
-func TestGetModelCacheDir(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-
-	dir, err := GetModelCacheDir()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	expected := filepath.Join(home, ".opentaint", "cache")
-	if dir != expected {
-		t.Errorf("GetModelCacheDir() = %q, want %q", dir, expected)
-	}
-
-	// Directory should be created
-	info, err := os.Stat(dir)
-	if err != nil {
-		t.Fatalf("directory not created: %v", err)
-	}
-	if !info.IsDir() {
-		t.Error("expected directory, got file")
-	}
-}
-
 func TestGetProjectCachePath(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

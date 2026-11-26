@@ -1,12 +1,12 @@
 package load_trace
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/seqra/opentaint/internal/output"
+	"github.com/seqra/opentaint/internal/utils"
 )
 
 // issueKind is what a rule load problem means for the rules.
@@ -46,19 +46,6 @@ type RuleLoadIssues struct {
 
 // Empty reports whether the analyzer loaded every rule without a problem.
 func (r RuleLoadIssues) Empty() bool { return len(r.files) == 0 }
-
-func (r RuleLoadIssues) each(visit func(ruleLoadIssue)) {
-	for _, file := range r.files {
-		for _, issue := range file.issues {
-			visit(issue)
-		}
-		for _, rule := range file.rules {
-			for _, issue := range rule.issues {
-				visit(issue)
-			}
-		}
-	}
-}
 
 // CollectRuleLoadIssues picks the problems out of a rule load trace. The trace names a rules
 // file relative to the ruleset that holds it, and rulesetPaths turn that name back into a path.
@@ -112,7 +99,7 @@ func rulesFilePath(name string, rulesetPaths []string) string {
 		if name == "" {
 			continue
 		}
-		if candidate := filepath.Join(root, filepath.FromSlash(name)); fileExists(candidate) {
+		if candidate := filepath.Join(root, filepath.FromSlash(name)); utils.IsFile(candidate) {
 			candidates = append(candidates, candidate)
 		}
 	}
@@ -124,11 +111,6 @@ func rulesFilePath(name string, rulesetPaths []string) string {
 	default:
 		return name
 	}
-}
-
-func fileExists(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
 }
 
 func issuesIn(entries []TraceEntry) []ruleLoadIssue {
@@ -201,19 +183,18 @@ func (r RuleLoadIssues) Print(out *output.Printer) {
 }
 
 func issueItems(out *output.Printer, issues []ruleLoadIssue) []any {
-	th := out.Theme()
 	items := make([]any, 0, len(issues))
 	for _, issue := range issues {
 		var label string
 		switch issue.kind {
 		case issueError:
-			label = th.Error.Render("Error:")
+			label = out.ErrorLabel("Error:")
 		case issueUnsupported:
-			label = th.Error.Render("Unsupported:")
+			label = out.ErrorLabel("Unsupported:")
 		case issueInternal:
-			label = th.Error.Render("Internal error:")
+			label = out.ErrorLabel("Internal error:")
 		default:
-			label = th.Warning.Render("Warning:")
+			label = out.WarningLabel("Warning:")
 		}
 		items = append(items, label+" "+issue.message)
 	}
@@ -227,33 +208,40 @@ func (r RuleLoadIssues) total() string {
 		if anyBlocking(file.issues) {
 			skippedFiles++
 		}
+		warnings += countWarnings(file.issues)
 		for _, rule := range file.rules {
 			if anyBlocking(rule.issues) {
 				skippedRules++
 			}
+			warnings += countWarnings(rule.issues)
 		}
 	}
-	r.each(func(issue ruleLoadIssue) {
-		if issue.kind == issueWarning {
-			warnings++
-		}
-	})
 
 	var skipped []string
 	if skippedFiles > 0 {
-		skipped = append(skipped, plural(skippedFiles, "file"))
+		skipped = append(skipped, output.Plural(skippedFiles, "file"))
 	}
 	if skippedRules > 0 {
-		skipped = append(skipped, plural(skippedRules, "rule"))
+		skipped = append(skipped, output.Plural(skippedRules, "rule"))
 	}
 	var parts []string
 	if len(skipped) > 0 {
 		parts = append(parts, strings.Join(skipped, " and ")+" skipped")
 	}
 	if warnings > 0 {
-		parts = append(parts, plural(warnings, "warning"))
+		parts = append(parts, output.Plural(warnings, "warning"))
 	}
 	return strings.Join(parts, ", ")
+}
+
+func countWarnings(issues []ruleLoadIssue) int {
+	n := 0
+	for _, issue := range issues {
+		if issue.kind == issueWarning {
+			n++
+		}
+	}
+	return n
 }
 
 func anyBlocking(issues []ruleLoadIssue) bool {
@@ -263,11 +251,4 @@ func anyBlocking(issues []ruleLoadIssue) bool {
 		}
 	}
 	return false
-}
-
-func plural(n int, noun string) string {
-	if n == 1 {
-		return fmt.Sprintf("1 %s", noun)
-	}
-	return fmt.Sprintf("%d %ss", n, noun)
 }

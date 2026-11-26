@@ -75,22 +75,10 @@ func checkClasspathAgrees(classDirs []string) error {
 // that the models come from, and plain classes do not. A directory with no files holds no
 // models, and Resolve returns none for it, so that a directory kept for models can be passed
 // before it has any. A directory with files and no models is rejected.
+//
+// Without a builder Resolve builds nothing, and a model project stands for the classes that its
+// build would give.
 func Resolve(path string, builder Builder) ([]string, error) {
-	return resolve(path, builder)
-}
-
-// Check reports what Resolve would reject in a model path without building anything: a path
-// that does not exist or that holds no models in a form Resolve takes. A model project counts
-// as models here, and whether it compiles is for Resolve to find out. Check names the paths
-// below path as joined to it, so a relative path gives relative names.
-func Check(path string) error {
-	_, err := resolve(path, nil)
-	return err
-}
-
-// resolve does the work of Resolve. Without a builder it builds nothing, and a model project
-// stands for the classes that its build would give.
-func resolve(path string, builder Builder) ([]string, error) {
 	info, err := os.Stat(path)
 	if os.IsNotExist(err) {
 		return nil, fmt.Errorf("`%s` does not exist", path)
@@ -106,21 +94,24 @@ func resolve(path string, builder Builder) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(classDirs) == 0 && hasFiles(path) {
+	if len(classDirs) == 0 && HasFiles(path) {
 		return nil, &ProjectNeededError{Path: path, Reason: NoModels}
 	}
 	return classDirs, nil
 }
 
-// IsEmpty reports whether dir holds no file other than a hidden one or one in a generated
-// directory, as a directory kept for models does before it has any.
-func IsEmpty(dir string) bool {
-	return !hasFiles(dir)
+// Check reports what Resolve would reject in a model path without building anything: a path
+// that does not exist or that holds no models in a form Resolve takes. A model project counts
+// as models here, and whether it compiles is for Resolve to find out. Check names the paths
+// below path as joined to it, so a relative path gives relative names.
+func Check(path string) error {
+	_, err := Resolve(path, nil)
+	return err
 }
 
-// hasFiles reports whether the tree of dir holds a file other than a hidden one, such as
+// HasFiles reports whether the tree of dir holds a file other than a hidden one, such as
 // .gitkeep, or one in a generated directory.
-func hasFiles(dir string) bool {
+func HasFiles(dir string) bool {
 	found := false
 	_ = filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {

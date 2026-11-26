@@ -30,10 +30,10 @@ type Error struct {
 	Message  string
 }
 
-// ExitMessage returns the error message for a known analyzer exit code, or an empty string
+// exitMessage returns the error message for a known analyzer exit code, or an empty string
 // if the code is not known. Classify adds the code to it. The suggestions after the error say
 // what to do.
-func ExitMessage(code int) string {
+func exitMessage(code int) string {
 	switch code {
 	case ExitConfigError:
 		return "Analysis failed because of a project configuration error"
@@ -57,7 +57,7 @@ func Classify(cmdErr *java.JavaCommandError) *Error {
 	}
 
 	code := cmdErr.ExitCode
-	if msg := ExitMessage(code); msg != "" {
+	if msg := exitMessage(code); msg != "" {
 		return &Error{ExitCode: code, Message: fmt.Sprintf("%s (exit code %d)", msg, code)}
 	}
 	return &Error{

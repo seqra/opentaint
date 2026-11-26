@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/seqra/opentaint/internal/utils"
 )
 
 const (
@@ -40,12 +42,12 @@ var skippedDirs = map[string]bool{
 
 // IsProject reports whether dir is a model project root.
 func IsProject(dir string) bool {
-	return isFile(filepath.Join(dir, gradleBuildFile))
+	return utils.IsFile(filepath.Join(dir, gradleBuildFile))
 }
 
 // isBuiltOutput reports whether dir contains a model build.
 func isBuiltOutput(dir string) bool {
-	return isFile(filepath.Join(dir, descriptorName)) && isDir(filepath.Join(dir, classesDirName))
+	return utils.IsFile(filepath.Join(dir, descriptorName)) && isDir(filepath.Join(dir, classesDirName))
 }
 
 // BuildDir returns the path of the local build output.
@@ -202,11 +204,6 @@ func firstJavaSource(dir string) (string, bool) {
 		return nil
 	})
 	return found, found != ""
-}
-
-func isFile(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
 }
 
 func isDir(path string) bool {
