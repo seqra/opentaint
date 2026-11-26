@@ -161,7 +161,7 @@ func warnSkipped(skipped []utils.SkippedProject) {
 			paths[i] += fmt.Sprintf(" (PID %d)", s.Meta.PID)
 		}
 	}
-	out.WarnDetails(fmt.Sprintf("Skipped %d %s that another process is using", len(skipped), models), paths...)
+	out.Warn(fmt.Sprintf("Skipped %d %s that another process is using", len(skipped), models), paths...)
 	out.Blank()
 }
 

@@ -117,36 +117,22 @@ func (h *SpinnerHandle) StopError(finalMessage string) {
 	fmt.Fprintf(h.printer.w, "%s%s %s in %s\n", clearLine, fail, finalMessage, th.Muted.Render(elapsed)) //nolint:errcheck
 }
 
-// RunWithSpinner wraps a function with a spinner animation.
-// If the terminal is non-interactive, the function runs without visual feedback.
+// RunWithSpinner runs run as one step named phase.
 func (p *Printer) RunWithSpinner(phase string, run func() error) error {
-	if !p.IsInteractiveUI() {
-		err := run()
-		if err != nil {
-			// No spinner line separates the error from the output above, so a blank line does.
-			p.Blank()
-		}
-		return err
-	}
-
-	p.InteractiveBlank()
-	spinner := p.StartSpinner(phase)
+	step := p.NewStep(phase)
+	step.Start()
 	err := run()
-	if err != nil {
-		spinner.StopError(phase)
-		return err
-	}
-	spinner.Stop(phase)
-	return nil
+	step.Finish(err)
+	return err
 }
 
 // Step is a spinner that starts only when there is work, so that a step with nothing to do
-// prints nothing. It shows one spinner however many times the work starts.
+// prints nothing. It shows one spinner however many times the work starts. Without interactive
+// UI it shows nothing.
 type Step struct {
 	printer *Printer
 	phase   string
 	spinner *SpinnerHandle
-	started bool
 }
 
 // NewStep returns a step that shows phase once it starts.
@@ -156,18 +142,15 @@ func (p *Printer) NewStep(phase string) *Step {
 
 // Start shows the spinner, unless it already shows.
 func (s *Step) Start() {
-	if s.started {
+	if s.spinner != nil || !s.printer.IsInteractiveUI() {
 		return
 	}
-	s.started = true
-	if s.printer.IsInteractiveUI() {
-		s.printer.InteractiveBlank()
-		s.spinner = s.printer.StartSpinner(s.phase)
-	}
+	s.printer.InteractiveBlank()
+	s.spinner = s.printer.StartSpinner(s.phase)
 }
 
-// Finish ends the step as RunWithSpinner ends it. A step that did not start shows nothing, and
-// an error after it is set apart from the output above by a blank line.
+// Finish ends the spinner with ✓, or with ✗ on an error. Without a spinner, a blank line sets
+// the error that follows apart from the output above.
 func (s *Step) Finish(err error) {
 	if s.spinner == nil {
 		if err != nil {
@@ -297,11 +280,6 @@ func (p *Printer) Confirm(prompt string, defaultYes bool) bool {
 }
 
 // ── Duration formatting ──────────────────────────────────────────────
-
-// FormatDuration returns a human-readable duration string.
-func FormatDuration(d time.Duration) string {
-	return formatDuration(d)
-}
 
 func formatDuration(d time.Duration) string {
 	d = d.Round(time.Second)

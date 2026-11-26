@@ -19,17 +19,13 @@ import (
 //	out.Section("OpenTaint Scan").
 //	    Field("Project", projectPath).
 //	    Field("Output", outputPath).
-//	    Group("Rules",
-//	        out.Item("builtin"),
-//	        out.Item("custom.yaml"),
-//	    ).
+//	    Group("Rules", "builtin", "custom.yaml").
 //	    Render()
 
 // SectionBuilder builds and renders a titled tree section.
 type SectionBuilder struct {
 	printer *Printer
 	title   string
-	style   lipgloss.Style
 	items   []any // tree children: strings, *tree.Tree, or TreeItem
 }
 
@@ -38,25 +34,12 @@ func (p *Printer) Section(title string) *SectionBuilder {
 	return &SectionBuilder{
 		printer: p,
 		title:   title,
-		style:   lipgloss.NewStyle(),
 	}
-}
-
-// WithStyle sets a lipgloss style for the section title.
-func (sb *SectionBuilder) WithStyle(s lipgloss.Style) *SectionBuilder {
-	sb.style = s
-	return sb
 }
 
 // Field adds a "Key: Value" node to the section.
 func (sb *SectionBuilder) Field(key string, value any) *SectionBuilder {
 	sb.items = append(sb.items, sb.printer.FieldItem(key, value))
-	return sb
-}
-
-// StyledField adds a "Key: Value" node with a custom style for the value.
-func (sb *SectionBuilder) StyledField(key string, value any, valueStyle lipgloss.Style) *SectionBuilder {
-	sb.items = append(sb.items, sb.printer.StyledFieldItem(key, value, valueStyle))
 	return sb
 }
 
@@ -126,7 +109,7 @@ func (sb *SectionBuilder) Render() {
 	th := p.theme
 
 	// Render header
-	header := renderHeader(sb.title, sb.style, th)
+	header := renderHeader(sb.title, th)
 	fmt.Fprintln(p.w, header) //nolint:errcheck
 	p.writeMirroredLine(header)
 
@@ -144,7 +127,7 @@ func (sb *SectionBuilder) String() string {
 
 	var buf strings.Builder
 
-	header := renderHeader(sb.title, sb.style, th)
+	header := renderHeader(sb.title, th)
 	buf.WriteString(header)
 	buf.WriteString("\n")
 
@@ -223,12 +206,11 @@ func trimTrailingSpaces(line string) string {
 
 // ── Header rendering ─────────────────────────────────────────────────
 
-func renderHeader(title string, titleStyle lipgloss.Style, th *Theme) string {
-	styledTitle := titleStyle.Render(title)
+func renderHeader(title string, th *Theme) string {
 	titleLen := lipgloss.Width(title)
 	boxWidth := titleLen + 4
 	topLine := th.HeaderBorder.Render("╭─") +
-		th.HeaderTitle.Render(styledTitle) +
+		th.HeaderTitle.Render(title) +
 		th.HeaderBorder.Render(strings.Repeat("─", max(boxWidth-titleLen-4, 0))+"─╮")
 
 	bottomLine := th.HeaderBorder.Render("╰─┬" + strings.Repeat("─", max(boxWidth-4, 0)) + "╯")
@@ -238,21 +220,10 @@ func renderHeader(title string, titleStyle lipgloss.Style, th *Theme) string {
 
 // ── Convenience helpers ──────────────────────────────────────────────
 
-// Item wraps a value as a plain tree child. Useful inside Group() calls.
-func (p *Printer) Item(value any) string {
-	return fmt.Sprint(value)
-}
-
 // FieldItem creates a "Key: Value" string for use inside Group() calls.
 func (p *Printer) FieldItem(key string, value any) string {
 	th := p.theme
 	return th.FieldKey.Render(key+":") + " " + th.FieldValue.Render(fmt.Sprint(value))
-}
-
-// StyledFieldItem creates a "Key: Value" string with custom value style.
-func (p *Printer) StyledFieldItem(key string, value any, valueStyle lipgloss.Style) string {
-	th := p.theme
-	return th.FieldKey.Render(key+":") + " " + valueStyle.Render(fmt.Sprint(value))
 }
 
 // ── Suggestion ───────────────────────────────────────────────────────
