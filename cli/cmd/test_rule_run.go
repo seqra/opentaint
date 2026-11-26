@@ -190,7 +190,8 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		addPassthroughModels(builder, opts.passthroughModels, passthroughReportPath)
 	}
 
-	javaRunner := requireAnalyzerJava(goServerEnv(config))
+	builder.SetGoServerBinary(goServerBinary(config))
+	javaRunner := requireAnalyzerJava()
 
 	// Results left by an earlier run would pass for the results of this one.
 	resultPath := filepath.Join(outputDir, testResultFile)

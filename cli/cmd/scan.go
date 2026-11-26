@@ -421,7 +421,8 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if err != nil {
 		fail("Failed to read the project model", err)
 	}
-	analyzerJavaRunner := requireAnalyzerJava(goServerEnv(config))
+	nativeBuilder.SetGoServerBinary(goServerBinary(config))
+	analyzerJavaRunner := requireAnalyzerJava()
 
 	// A report left by an earlier scan would pass for the result of this one when the analyzer
 	// fails before it writes a report.
@@ -758,18 +759,18 @@ func requireGoToolchain() {
 		output.Suggestion{Description: "To install Go, see:", Command: "https://go.dev/dl/"})
 }
 
-// goServerEnv returns the analyzer environment for the Go projects of a project model:
-// GOIR_SERVER_BINARY with the path of the Go server. A model without Go projects needs none.
-func goServerEnv(config *project.Config) map[string]string {
+// goServerBinary returns the path of the Go server for the Go projects of a project model, or ""
+// for a model without Go projects.
+func goServerBinary(config *project.Config) string {
 	if len(config.GoProjects) == 0 {
-		return nil
+		return ""
 	}
 	requireGoToolchain()
 	goServerPath, err := EnsureGoServerAvailable()
 	if err != nil {
 		failGoServer(err)
 	}
-	return map[string]string{"GOIR_SERVER_BINARY": goServerPath}
+	return goServerPath
 }
 
 // runAnalyzer runs the analyzer under a spinner named phase, and prints the error of a failed run.

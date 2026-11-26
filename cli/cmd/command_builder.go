@@ -61,6 +61,7 @@ type AnalyzerBuilder struct {
 	ruleSetPaths                          []string
 	ruleLoadTracePath                     string
 	jarPath                               string
+	goServerBinary                        string
 	maxMemory                             string
 	ruleIDs                               []string
 	passthroughApproximations             []string
@@ -155,6 +156,11 @@ func (a *AnalyzerBuilder) SetJarPath(jarPath string) *AnalyzerBuilder {
 	return a
 }
 
+func (a *AnalyzerBuilder) SetGoServerBinary(path string) *AnalyzerBuilder {
+	a.goServerBinary = path
+	return a
+}
+
 func (a *AnalyzerBuilder) SetMaxMemory(maxMemory string) *AnalyzerBuilder {
 	a.maxMemory = maxMemory
 	return a
@@ -218,8 +224,11 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 		a.maxMemory,
 		"-Dorg.opentaint.ir.impl.storage.defaultBatchSize=2000",
 		"-Djdk.util.jar.enableMultiRelease=false",
-		"-jar",
 	}
+	if a.goServerBinary != "" {
+		command = append(command, "-Dgoir.server.binary="+a.goServerBinary)
+	}
+	command = append(command, "-jar")
 
 	// Add jar path if it's set
 	if a.jarPath != "" {

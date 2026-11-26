@@ -119,18 +119,18 @@ func TestEnsureGoServerAvailable_BinaryOverrideNotExecutable(t *testing.T) {
 }
 
 // The project model decides whether the analyzer needs go-ssa-server, whatever is on disk.
-func TestGoServerEnvWithoutGoProjects(t *testing.T) {
+func TestGoServerBinaryWithoutGoProjects(t *testing.T) {
 	orig := globals.Config.GoServer.Binary
 	t.Cleanup(func() { globals.Config.GoServer.Binary = orig })
 	globals.Config.GoServer.Binary = filepath.Join(t.TempDir(), "does-not-exist")
 
 	config := &project.Config{JavaProjects: []project.JavaProject{{SourceRoot: "java_0/sources"}}}
-	if env := goServerEnv(config); env != nil {
-		t.Errorf("goServerEnv() = %v, want none for a model without Go projects", env)
+	if got := goServerBinary(config); got != "" {
+		t.Errorf("goServerBinary() = %q, want none for a model without Go projects", got)
 	}
 }
 
-func TestGoServerEnvPointsAtTheGoServer(t *testing.T) {
+func TestGoServerBinaryPointsAtTheGoServer(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("no Go toolchain")
 	}
@@ -143,8 +143,8 @@ func TestGoServerEnvPointsAtTheGoServer(t *testing.T) {
 	globals.Config.GoServer.Binary = bin
 
 	config := &project.Config{GoProjects: []project.GoProject{{ProjectDir: "go_0"}}}
-	if got := goServerEnv(config)["GOIR_SERVER_BINARY"]; got != bin {
-		t.Errorf("GOIR_SERVER_BINARY = %q, want %q", got, bin)
+	if got := goServerBinary(config); got != bin {
+		t.Errorf("goServerBinary() = %q, want %q", got, bin)
 	}
 }
 
