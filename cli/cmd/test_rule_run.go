@@ -333,7 +333,7 @@ func sampleItems(kind testKind, samples []analyzer.TestSampleInfo) []any {
 	}
 	names := make([]any, len(samples))
 	for i, sample := range samples {
-		names[i] = sample.Name()
+		names[i] = sample.Name
 	}
 	return names
 }
@@ -344,11 +344,11 @@ func samplesByRule(samples []analyzer.TestSampleInfo) []any {
 	var ruleIDs []string
 	byRule := map[string][]any{}
 	for _, sample := range samples {
-		id := sample.RuleID()
+		id := sample.RuleID
 		if _, ok := byRule[id]; !ok {
 			ruleIDs = append(ruleIDs, id)
 		}
-		byRule[id] = append(byRule[id], sample.Name())
+		byRule[id] = append(byRule[id], sample.Name)
 	}
 	groups := make([]any, len(ruleIDs))
 	for i, id := range ruleIDs {

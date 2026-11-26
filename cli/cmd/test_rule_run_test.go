@@ -26,12 +26,11 @@ func TestPassedLine(t *testing.T) {
 }
 
 func TestSamplesByRule(t *testing.T) {
-	sqli := analyzer.TestRuleInfo{RulePath: "java/security/sqli.yaml", RuleID: "sql-injection"}
-	xss := analyzer.TestRuleInfo{RulePath: "java/security/xss.yaml", RuleID: "xss"}
+	const sqli, xss = "java/security/sqli.yaml#sql-injection", "java/security/xss.yaml#xss"
 	groups := samplesByRule([]analyzer.TestSampleInfo{
-		{ClassName: "com.example.Xss", MethodName: "echo", Rule: xss},
-		{ClassName: "com.example.Sqli", MethodName: "concat", Rule: sqli},
-		{ClassName: "com.example.Xss", MethodName: "escaped", Rule: xss},
+		{Name: "com.example.Xss#echo", RuleID: xss},
+		{Name: "com.example.Sqli#concat", RuleID: sqli},
+		{Name: "com.example.Xss#escaped", RuleID: xss},
 	})
 	var got []string
 	for _, group := range groups {
@@ -49,10 +48,7 @@ func TestSamplesByRule(t *testing.T) {
 }
 
 func TestSampleItemsNameTheRuleOnlyInRuleTests(t *testing.T) {
-	samples := []analyzer.TestSampleInfo{{
-		ClassName: "com.example.Sqli", MethodName: "concat",
-		Rule: analyzer.TestRuleInfo{RulePath: "java/security/sqli.yaml", RuleID: "sql-injection"},
-	}}
+	samples := []analyzer.TestSampleInfo{{Name: "com.example.Sqli#concat", RuleID: "java/security/sqli.yaml#sql-injection"}}
 	if got := fmt.Sprint(sampleItems(ruleTests, samples)...); !strings.Contains(got, "java/security/sqli.yaml#sql-injection") {
 		t.Errorf("rule tests: %q does not name the rule", got)
 	}
