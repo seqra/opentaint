@@ -79,3 +79,9 @@ func (pb *PathBuilder) Build() (string, error) {
 func RuleLoadTracePathIn(dir string) (string, error) {
 	return NewPathBuilder().BaseDir(dir).FilePrefix("rule-load-trace-").Build()
 }
+
+// PassthroughLoadReportPathIn builds a pass-through model load report path inside dir, e.g.
+// <dir>/passthrough-load-report-2006-01-02_15-04-05.json, creating dir if needed.
+func PassthroughLoadReportPathIn(dir string) (string, error) {
+	return NewPathBuilder().BaseDir(dir).FilePrefix("passthrough-load-report-").Build()
+}

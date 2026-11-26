@@ -87,7 +87,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		}
 		out.Fatal(fmt.Sprintf("Failed to access the project model `%s`", projectModelArg), err)
 	}
-	checkModelInputs(opts.dataflowModels, opts.passthroughModels)
+	checkModelInputs(opts.dataflowModels)
 	for _, ruleset := range opts.rulesets {
 		if _, err := os.Stat(ruleset); os.IsNotExist(err) {
 			out.Fatalf("Ruleset `%s` does not exist", ruleset)
@@ -168,7 +168,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	for _, classDir := range compileDataflowModels(opts.dataflowModels, analyzerJarPath) {
 		builder.AddDataflowApproximations(classDir)
 	}
-	addPassthroughModels(builder, opts.passthroughModels)
+	passthroughReportPath := addPassthroughModels(builder, opts.passthroughModels, filepath.Join(outputDir, "passthrough-load-report.json"))
 
 	javaRunner := newAnalyzerJavaRunner()
 	if _, err := javaRunner.EnsureJava(); err != nil {
@@ -178,7 +178,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	// Results left by an earlier run would pass for the results of this one.
 	resultPath := filepath.Join(outputDir, "test-result.json")
 	sarifPath := filepath.Join(outputDir, "test-results.sarif")
-	for _, path := range []string{resultPath, sarifPath} {
+	for _, path := range []string{resultPath, sarifPath, passthroughReportPath} {
 		if err := utils.RemoveIfExists(path); err != nil {
 			fail("Failed to remove the old test results", err)
 		}
@@ -216,6 +216,10 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		fail("Failed to read the test results", err)
 	}
 	out.Blank()
+	if report := readPassthroughLoadReport(passthroughReportPath); report != nil {
+		report.Print(out)
+		out.Blank()
+	}
 
 	if tr.Failed() == 0 && len(tr.Success) == 0 {
 		out.Warnf("No %s tests ran", opts.kind)

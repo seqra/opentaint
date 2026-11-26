@@ -64,6 +64,7 @@ type AnalyzerBuilder struct {
 	maxMemory                             string
 	ruleIDs                               []string
 	passthroughApproximations             []string
+	passthroughLoadReportPath             string
 	dataflowApproximations                []string
 	trackExternalMethods                  bool
 	debugFactReachabilitySarif            bool
@@ -165,6 +166,11 @@ func (a *AnalyzerBuilder) AddRuleID(ruleID string) *AnalyzerBuilder {
 
 func (a *AnalyzerBuilder) AddPassthroughApproximations(path string) *AnalyzerBuilder {
 	a.passthroughApproximations = append(a.passthroughApproximations, path)
+	return a
+}
+
+func (a *AnalyzerBuilder) SetPassthroughLoadReportPath(reportPath string) *AnalyzerBuilder {
+	a.passthroughLoadReportPath = reportPath
 	return a
 }
 
@@ -273,6 +279,10 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 
 	for _, passthrough := range a.passthroughApproximations {
 		flags = append(flags, "--passthrough-approximations", passthrough)
+	}
+
+	if a.passthroughLoadReportPath != "" {
+		flags = append(flags, "--passthrough-approximation-load-report", a.passthroughLoadReportPath)
 	}
 
 	for _, approxPath := range a.dataflowApproximations {

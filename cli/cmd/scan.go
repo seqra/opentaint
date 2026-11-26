@@ -307,7 +307,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		out.Blank()
 		out.FatalErr(err)
 	}
-	checkModelInputs(cfg.DataflowModels, cfg.PassthroughModels)
+	checkModelInputs(cfg.DataflowModels)
 
 	if cfg.DryRun {
 		out.Blank()
@@ -422,7 +422,13 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	for _, ruleID := range ruleIDs {
 		nativeBuilder.AddRuleID(ruleID)
 	}
-	addPassthroughModels(nativeBuilder, cfg.PassthroughModels)
+	var passthroughReportPath string
+	if len(cfg.PassthroughModels) > 0 {
+		if passthroughReportPath, err = load_trace.PassthroughLoadReportPathIn(ruleLoadTraceDir); err != nil {
+			fail("Failed to prepare the pass-through model load report", err)
+		}
+	}
+	addPassthroughModels(nativeBuilder, cfg.PassthroughModels, passthroughReportPath)
 	if cfg.TrackExternalMethods {
 		nativeBuilder.SetTrackExternalMethods(true)
 	}
@@ -480,7 +486,8 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 
 	el, err := validation.ValidateRuleLoadTraceOutput(absSemgrepRuleLoadTracePath)
-	if report != nil || el != nil {
+	passthroughReport := readPassthroughLoadReport(passthroughReportPath)
+	if report != nil || el != nil || passthroughReport != nil {
 		out.Blank()
 	}
 	if err != nil {
@@ -499,6 +506,12 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 		ruleLoadIssues = load_trace.CollectRuleLoadIssues(el, rulesetPaths)
 		ruleLoadIssues.Print(out)
+	}
+	if passthroughReport != nil {
+		if el != nil {
+			out.Blank()
+		}
+		passthroughReport.Print(out)
 	}
 
 	var suggestions []output.Suggestion
@@ -522,8 +535,11 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		if el != nil && (!ruleLoadIssues.Empty() || globals.Config.Output.Debug) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Rule load trace", absSemgrepRuleLoadTracePath))
 		}
-		if el != nil {
-			// The Rule Loading block is above.
+		if passthroughReport != nil && (passthroughReport.HasIssues() || globals.Config.Output.Debug) {
+			extraOutputs = append(extraOutputs, out.FieldItem("Pass-through model load report", passthroughReportPath))
+		}
+		if el != nil || passthroughReport != nil {
+			// The Rule Loading or the Pass-Through Models block is above.
 			out.Blank()
 		}
 		printSarifSummary(report, absSarifReportPath, sarif.Filters{}, sarif.ListingOptions{MaxNestingLevel: -1}, extraOutputs...)
