@@ -92,9 +92,8 @@ func runHealth() {
 	sb.Render()
 	if len(missing) > 0 {
 		out.Blank()
-		out.Errorf("Missing components: %s", strings.Join(missing, ", "))
-		out.Suggest("To download the missing components, run:", "opentaint pull")
-		os.Exit(1)
+		fail("Missing components: "+strings.Join(missing, ", "), nil,
+			output.Suggestion{Description: "To download the missing components, run:", Command: "opentaint pull"})
 	}
 }
 

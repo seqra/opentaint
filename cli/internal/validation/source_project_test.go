@@ -171,7 +171,7 @@ func TestValidateSourceProject_NotADirectory(t *testing.T) {
 
 func TestValidateSourceProject_ValidProject(t *testing.T) {
 	dir := t.TempDir()
-	createFile(t, filepath.Join(dir, "build.gradle.kts"))
+	createFile(t, filepath.Join(dir, "pom.xml"))
 
 	if err := ValidateSourceProject(dir); err != nil {
 		t.Errorf("unexpected error: %v", err)
@@ -180,26 +180,10 @@ func TestValidateSourceProject_ValidProject(t *testing.T) {
 
 func TestValidateSourceProject_NestedMarker(t *testing.T) {
 	dir := t.TempDir()
-	createFile(t, filepath.Join(dir, "services", "api", "pom.xml"))
+	createFile(t, filepath.Join(dir, "module-a", "build.gradle"))
 
 	if err := ValidateSourceProject(dir); err != nil {
 		t.Errorf("unexpected error for nested marker: %v", err)
-	}
-}
-
-func TestValidateSourceProject_ProjectModel(t *testing.T) {
-	dir := t.TempDir()
-	createFile(t, filepath.Join(dir, "project.yaml"))
-
-	err := ValidateSourceProject(dir)
-	if err == nil {
-		t.Fatal("expected error for project model directory")
-	}
-	if strings.Contains(err.Error(), "--project-model") {
-		t.Errorf("error should not contain --project-model suggestion, got: %v", err)
-	}
-	if !strings.Contains(err.Error(), "is a project model") {
-		t.Errorf("error should mention compiled project model, got: %v", err)
 	}
 }
 
@@ -214,89 +198,16 @@ func TestValidateSourceProject_NoMarkers(t *testing.T) {
 		t.Errorf("error should mention missing build files, got: %v", err)
 	}
 	if strings.Contains(err.Error(), "--project-model") {
-		t.Errorf("error should not suggest --project-model for missing build files, got: %v", err)
-	}
-}
-
-func TestValidateSourceProject_ProjectModelTakesPrecedence(t *testing.T) {
-	dir := t.TempDir()
-	createFile(t, filepath.Join(dir, "project.yaml"))
-	createFile(t, filepath.Join(dir, "pom.xml"))
-
-	err := ValidateSourceProject(dir)
-	if err == nil {
-		t.Fatal("expected error when project.yaml is present, even with pom.xml")
-	}
-	if !strings.Contains(err.Error(), "is a project model") {
-		t.Errorf("error should mention compiled project model, got: %v", err)
-	}
-}
-
-// --- ValidateSourceProjectForCompile ---
-
-func TestValidateSourceProjectForCompile_NonExistentDir(t *testing.T) {
-	err := ValidateSourceProjectForCompile("/nonexistent/path/to/project")
-	if err == nil {
-		t.Fatal("expected error for non-existent directory")
-	}
-	if !strings.Contains(err.Error(), "does not exist") {
-		t.Errorf("error should mention directory does not exist, got: %v", err)
-	}
-}
-
-func TestValidateSourceProjectForCompile_NotADirectory(t *testing.T) {
-	dir := t.TempDir()
-	filePath := filepath.Join(dir, "somefile.txt")
-	createFile(t, filePath)
-
-	err := ValidateSourceProjectForCompile(filePath)
-	if err == nil {
-		t.Fatal("expected error for file path")
-	}
-	if !strings.Contains(err.Error(), "not a directory") {
-		t.Errorf("error should mention not a directory, got: %v", err)
-	}
-}
-
-func TestValidateSourceProjectForCompile_ValidProject(t *testing.T) {
-	dir := t.TempDir()
-	createFile(t, filepath.Join(dir, "pom.xml"))
-
-	if err := ValidateSourceProjectForCompile(dir); err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-}
-
-func TestValidateSourceProjectForCompile_NestedMarker(t *testing.T) {
-	dir := t.TempDir()
-	createFile(t, filepath.Join(dir, "module-a", "build.gradle"))
-
-	if err := ValidateSourceProjectForCompile(dir); err != nil {
-		t.Errorf("unexpected error for nested marker: %v", err)
-	}
-}
-
-func TestValidateSourceProjectForCompile_NoMarkers(t *testing.T) {
-	dir := t.TempDir()
-
-	err := ValidateSourceProjectForCompile(dir)
-	if err == nil {
-		t.Fatal("expected error for directory without build markers")
-	}
-	if !strings.Contains(err.Error(), "no build file in") {
-		t.Errorf("error should mention missing build files, got: %v", err)
-	}
-	if strings.Contains(err.Error(), "--project-model") {
 		t.Errorf("compile error should not suggest --project-model, got: %v", err)
 	}
 }
 
-func TestValidateSourceProjectForCompile_IgnoresProjectYaml(t *testing.T) {
+func TestValidateSourceProject_IgnoresProjectYaml(t *testing.T) {
 	dir := t.TempDir()
 	createFile(t, filepath.Join(dir, "project.yaml"))
 	createFile(t, filepath.Join(dir, "build.gradle.kts"))
 
-	if err := ValidateSourceProjectForCompile(dir); err != nil {
+	if err := ValidateSourceProject(dir); err != nil {
 		t.Errorf("unexpected error when build marker exists alongside project.yaml, got: %v", err)
 	}
 }
