@@ -3,7 +3,6 @@ package cmd
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/seqra/opentaint/internal/load_trace"
 	"github.com/seqra/opentaint/internal/models"
@@ -31,9 +30,7 @@ func checkModelInputs(dataflow []string) {
 	for _, path := range dataflow {
 		if err := models.Check(path); err != nil {
 			out.Blank()
-			out.Error("Failed to load the dataflow models", err)
-			out.Suggestions(modelProjectSuggestions(err)...)
-			os.Exit(1)
+			fail("Failed to load the dataflow models", err, modelProjectSuggestions(err)...)
 		}
 	}
 }
@@ -54,9 +51,7 @@ func compileDataflowModels(paths []string, analyzerJarPath string) []string {
 	classDirs, err := models.ResolveAll(absPaths, builder)
 	builder.step.Finish(err)
 	if err != nil {
-		out.Error("Failed to load the dataflow models", err)
-		out.Suggestions(modelBuildLogSuggestions(err)...)
-		os.Exit(1)
+		fail("Failed to load the dataflow models", err, modelBuildLogSuggestions(err)...)
 	}
 	return classDirs
 }

@@ -200,7 +200,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 
 	if analyzerFail != nil {
 		out.Errorf("%s", analyzerFail.Message)
-		suggestions := appendLogSuggestion(nil)
+		suggestions := withLogSuggestion()
 		if analyzerLog, ok := analyzerLogSuggestion(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir)); ok {
 			suggestions = append(suggestions, analyzerLog)
 		}
@@ -231,7 +231,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	}
 
 	printFailedTests(opts, tr, resultPath)
-	suggestions := appendLogSuggestion(nil)
+	suggestions := withLogSuggestion()
 	// The analyzer writes no SARIF report when no sample ran, for example when every sample is
 	// skipped.
 	if utils.PathExists(sarifPath) {

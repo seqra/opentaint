@@ -62,7 +62,7 @@ var compileCmd = &cobra.Command{
 
 		// The checks name the paths as the user wrote them. They resolve them against the
 		// current directory, as the absolute paths are.
-		if err := validation.ValidateSourceProjectForCompile(projectRoot); err != nil {
+		if err := validation.ValidateSourceProject(projectRoot); err != nil {
 			out.FatalErr(err)
 		}
 
@@ -113,7 +113,7 @@ var compileCmd = &cobra.Command{
 			printCompileResult(outputProjectModelPath)
 			suggest(compileNextStep(absProjectRoot, projectRoot, outputProjectModelPath))
 		} else {
-			failWith(1, "Failed to compile the project", err, dockerCompileSuggestion())
+			fail("Failed to compile the project", err, dockerCompileSuggestion())
 		}
 	},
 }

@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
@@ -40,9 +39,7 @@ var compileModelsCmd = &cobra.Command{
 		err = models.Build(projectPath, outputPath, builder)
 		builder.step.Finish(err)
 		if err != nil {
-			out.Error("Failed to compile the model project", err)
-			out.Suggestions(modelBuildLogSuggestions(err)...)
-			os.Exit(1)
+			fail("Failed to compile the model project", err, modelBuildLogSuggestions(err)...)
 		}
 
 		out.Blank()
@@ -68,9 +65,7 @@ func init() {
 func checkModelProject(path, absPath string) {
 	const message = "Failed to compile the model project"
 	if err := models.Check(path); err != nil {
-		out.Error(message, err)
-		out.Suggestions(modelProjectSuggestions(err)...)
-		os.Exit(1)
+		fail(message, err, modelProjectSuggestions(err)...)
 	}
 	if models.IsProject(absPath) {
 		return
@@ -82,5 +77,5 @@ func checkModelProject(path, absPath string) {
 			Command:     fmt.Sprintf("opentaint model init %s --dependency <group:artifact:version>", shellQuote(path)),
 		})
 	}
-	failWith(1, message, fmt.Errorf("`%s` is not a model project", path), suggestions...)
+	fail(message, fmt.Errorf("`%s` is not a model project", path), suggestions...)
 }

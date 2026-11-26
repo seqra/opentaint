@@ -145,16 +145,6 @@ func memoryGib(value string) int {
 	}
 }
 
-func logSuggestion() (output.Suggestion, bool) {
-	if globals.LogPath == "" {
-		return output.Suggestion{}, false
-	}
-	return output.Suggestion{
-		Description: "To see the full details, open the log:",
-		Command:     globals.LogPath,
-	}, true
-}
-
 // analyzerLogSuggestion points at the analyzer log after an unhandled analyzer exception
 // (exit code 252), whose details are only in that log. The second result is false for other
 // outcomes, and when the run has its own log file, which already holds the analyzer output.
@@ -168,26 +158,21 @@ func analyzerLogSuggestion(fail *analyzer.Error, logsFile string) (output.Sugges
 	}, true
 }
 
-func appendLogSuggestion(s []output.Suggestion) []output.Suggestion {
-	if logSug, ok := logSuggestion(); ok {
-		return append(s, logSug)
+// withLogSuggestion puts the log file of the run before suggestions. A failure points at the log
+// file whenever the run wrote one: fail and the failed analyzer runs add it here. out.Fatal adds
+// none, for the errors that a log does not explain, such as a wrong flag value.
+func withLogSuggestion(suggestions ...output.Suggestion) []output.Suggestion {
+	if globals.LogPath == "" {
+		return suggestions
 	}
-	return s
+	logFile := output.Suggestion{Description: "To see the full details, open the log:", Command: globals.LogPath}
+	return append([]output.Suggestion{logFile}, suggestions...)
 }
 
-func buildFailSuggestions(contextual []output.Suggestion) []output.Suggestion {
-	return append(appendLogSuggestion(nil), contextual...)
-}
-
-// failWith prints the error with its causes from err, which may be nil, and the next steps, and
-// exits with code.
-func failWith(code int, message string, err error, contextual ...output.Suggestion) {
+// fail prints the error with its causes from err, which may be nil, and the next steps, and exits
+// with code 1.
+func fail(message string, err error, suggestions ...output.Suggestion) {
 	out.Error(message, err)
-	out.Suggestions(buildFailSuggestions(contextual)...)
-	os.Exit(code)
-}
-
-// fail prints the error with its causes from err and the log file, and exits with code 1.
-func fail(message string, err error) {
-	failWith(1, message, err)
+	out.Suggestions(withLogSuggestion(suggestions...)...)
+	os.Exit(1)
 }

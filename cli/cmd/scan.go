@@ -97,15 +97,13 @@ var scanCmd = &cobra.Command{
 
 func prepareScanConfig(cfg ScanConfig, args []string) ScanConfig {
 	if len(args) > 0 && cfg.ProjectModelPath != "" {
-		out.Errorf("Cannot use both <source-path> and --project-model")
-		out.Suggestions(
+		fail("Cannot use both <source-path> and --project-model", nil,
 			output.Suggestion{Description: "To scan the sources, run:", Command: currentScanBuilder(cfg, args[0]).Build()},
 			output.Suggestion{
 				Description: "To scan the project model, run:",
 				Command:     currentScanBuilder(cfg, "").WithProjectModel(cfg.ProjectModelPath).Build(),
 			},
 		)
-		os.Exit(1)
 	}
 	if cfg.Recompile && cfg.ProjectModelPath != "" {
 		out.Fatalf("Cannot use --recompile with --project-model")
@@ -202,16 +200,16 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		out.Fatalf("Unsupported architecture `%s`, OpenTaint runs on amd64 and arm64", utils.GetArch())
 	}
 
-	// When compiling from sources, validate the source folder looks like a Java/Kotlin project
 	if cfg.ProjectModelPath == "" {
-		// The checks name the paths as the user wrote them. They resolve them against the current
-		// directory, as the absolute paths are.
+		if validation.IsProjectModel(absUserProjectRoot) {
+			fail(fmt.Sprintf("`%s` is a project model, not a source project", userProjectPath), nil, output.Suggestion{
+				Description: "To scan the project model, run:",
+				Command:     currentScanBuilder(cfg, "").WithProjectModel(cfg.UserProjectPath).Build(),
+			})
+		}
+		// The check names the path as the user wrote it. It resolves it against the current
+		// directory, as the absolute path is.
 		if err := validation.ValidateSourceProject(userProjectPath); err != nil {
-			if validation.IsProjectModel(absUserProjectRoot) {
-				out.ErrorErr(err)
-				suggest("To scan the project model, run:", currentScanBuilder(cfg, "").WithProjectModel(cfg.UserProjectPath).Build())
-				os.Exit(1)
-			}
 			out.FatalErr(err)
 		}
 	}
@@ -242,7 +240,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		case "builtin":
 			rulesPath, err := utils.GetRulesPath(globals.Config.Rules.Version)
 			if err != nil {
-				out.Fatal("Failed to find the built-in ruleset", err)
+				fail("Failed to find the built-in ruleset", err)
 			}
 
 			absRuleSetPaths = append(absRuleSetPaths, RulesetType{Path: rulesPath, Builtin: true})
@@ -270,7 +268,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	var sourceRoot string
 	if !plan.needsCompilation {
 		if parsedSourceRoot, err := project.GetSourceRoot(absProjectModelPath); err != nil {
-			out.Fatal("Failed to read the source root of the project model", err)
+			fail("Failed to read the source root of the project model", err)
 		} else {
 			sourceRoot = parsedSourceRoot
 		}
@@ -282,7 +280,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 
 	ruleLoadTraceDir, err := utils.GetProjectLogPath(absUserProjectRoot)
 	if err != nil {
-		out.Fatal("Failed to prepare the rule load trace", err)
+		fail("Failed to prepare the rule load trace", err)
 	}
 
 	var absSemgrepRuleLoadTracePath string
@@ -363,7 +361,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			if plan.projectCachePath != "" {
 				_ = os.RemoveAll(plan.absProjectModel)
 			}
-			failWith(1, "Failed to compile the project", err, dockerScanSuggestion(cfg, absUserProjectRoot, absSarifReportPath))
+			fail("Failed to compile the project", err, dockerScanSuggestion(cfg, absUserProjectRoot, absSarifReportPath))
 		}
 
 		// Mark the cache as valid, then downgrade to a reader so other scans
@@ -516,7 +514,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 
 	var suggestions []output.Suggestion
 	if analyzerFail != nil {
-		suggestions = appendLogSuggestion(suggestions)
+		suggestions = withLogSuggestion(suggestions...)
 		if analyzerLog, ok := analyzerLogSuggestion(analyzerFail, nativeBuilder.LogsFile()); ok {
 			suggestions = append(suggestions, analyzerLog)
 		}
@@ -715,11 +713,11 @@ func printScanInfo(cmd *cobra.Command, plan scanPlan, absSemgrepRuleLoadTracePat
 func setupSemgrepRuleLoadTrace(traceDir string) string {
 	absSemgrepRuleLoadTracePath, err := load_trace.RuleLoadTracePathIn(traceDir)
 	if err != nil {
-		out.Fatal("Failed to prepare the rule load trace", err)
+		fail("Failed to prepare the rule load trace", err)
 	}
 
 	if err = utils.RemoveIfExists(absSemgrepRuleLoadTracePath); err != nil {
-		out.Fatal(fmt.Sprintf("Failed to remove the old rule load trace `%s`", absSemgrepRuleLoadTracePath), err)
+		fail(fmt.Sprintf("Failed to remove the old rule load trace `%s`", absSemgrepRuleLoadTracePath), err)
 	}
 
 	// Rule load trace path is now displayed in the tree format
