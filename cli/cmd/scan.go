@@ -330,23 +330,12 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
-	analyzerJarPath, err := ensureAnalyzerAvailable()
-	if err != nil {
-		fail("Failed to get the analyzer", err)
-	}
+	analyzerJarPath := requireAnalyzer()
 	// The models compile in less time than the project, so an error in them comes first.
 	dataflowClassDirs := compileDataflowModels(cfg.DataflowModels, analyzerJarPath)
 
 	if plan.needsCompilation {
-		autobuilderJarPath, err := ensureAutobuilderAvailable()
-		if err != nil {
-			fail("Failed to get the autobuilder", err)
-		}
-
-		compileJavaRunner := newAutobuilderJavaRunner()
-		if _, err := compileJavaRunner.EnsureJava(); err != nil {
-			fail("Failed to find Java for the autobuilder", err)
-		}
+		autobuilderJarPath, compileJavaRunner := requireAutobuilder()
 
 		// Wipe any residue from a prior crashed compile before writing new output.
 		if plan.projectCachePath != "" {
@@ -445,10 +434,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		nativeBuilder.AddDataflowApproximations(classDir)
 	}
 
-	analyzerJavaRunner := newAnalyzerJavaRunner()
-	if _, err := analyzerJavaRunner.EnsureJava(); err != nil {
-		fail("Failed to find Java for the analyzer", err)
-	}
+	analyzerJavaRunner := requireAnalyzerJava()
 
 	// A report left by an earlier scan would pass for the result of this one when the analyzer
 	// fails before it writes a report.
@@ -456,22 +442,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		fail("Failed to remove the old SARIF report", err)
 	}
 
-	var analyzerFail *analyzer.Error
-	var scanCmdErr *java.JavaCommandError
-	// The spinner shows a failed analyzer run as failed, and the error is printed below.
-	if err := out.RunWithSpinner("Analyzing project", func() error {
-		var scanErr error
-		scanCmdErr, scanErr = scanProject(nativeBuilder, analyzerJavaRunner)
-		if scanErr == nil && scanCmdErr != nil {
-			return scanCmdErr
-		}
-		return scanErr
-	}); err != nil && scanCmdErr == nil {
-		fail("Failed to run the analyzer", err)
-	}
-	if analyzerFail = analyzer.Classify(scanCmdErr); analyzerFail != nil {
-		out.Errorf("%s", analyzerFail.Message)
-	}
+	analyzerFail := runAnalyzer("Analyzing project", nativeBuilder, analyzerJavaRunner)
 
 	report, err := validation.ValidateSarifOutput(absSarifReportPath)
 	if err != nil {
@@ -514,13 +485,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 
 	var suggestions []output.Suggestion
 	if analyzerFail != nil {
-		suggestions = withLogSuggestion(suggestions...)
-		if analyzerLog, ok := analyzerLogSuggestion(analyzerFail, nativeBuilder.LogsFile()); ok {
-			suggestions = append(suggestions, analyzerLog)
-		}
-		if retry, ok := retrySuggestion(analyzerFail.ExitCode, globals.Config.Scan.Timeout, globals.Config.Scan.MaxMemory); ok {
-			suggestions = append(suggestions, retry)
-		}
+		suggestions = analyzerFailureSuggestions(analyzerFail, nativeBuilder.LogsFile(), globals.Config.Scan.Timeout, globals.Config.Scan.MaxMemory)
 	}
 	if report != nil {
 		// Scan does not expose summary's filter/group flags, so pass zero values:
@@ -724,16 +689,30 @@ func setupSemgrepRuleLoadTrace(traceDir string) string {
 	return absSemgrepRuleLoadTracePath
 }
 
-func scanProject(analyzerBuilder *AnalyzerBuilder, javaRunner java.JavaRunner) (*java.JavaCommandError, error) {
-	analyzerCommand := analyzerBuilder.BuildNativeCommand()
-
-	commandSucceeded := func(err error) bool {
-		if err != nil {
-			output.LogDebugf("Analyzer failed: %v", err)
-			return false
+// runAnalyzer runs the analyzer under a spinner named phase, and prints the error of a failed run.
+// An analyzer that does not start stops the command.
+func runAnalyzer(phase string, builder *AnalyzerBuilder, javaRunner java.JavaRunner) *analyzer.Error {
+	var cmdErr *java.JavaCommandError
+	// The spinner shows a failed analyzer run as failed, and the error is printed below.
+	if err := out.RunWithSpinner(phase, func() error {
+		var runErr error
+		cmdErr, runErr = javaRunner.ExecuteJavaCommand(builder.BuildNativeCommand(), func(err error) bool {
+			if err != nil {
+				output.LogDebugf("Analyzer failed: %v", err)
+				return false
+			}
+			return true
+		})
+		if runErr == nil && cmdErr != nil {
+			return cmdErr
 		}
-		return true
+		return runErr
+	}); err != nil && cmdErr == nil {
+		fail("Failed to run the analyzer", err)
 	}
-
-	return javaRunner.ExecuteJavaCommand(analyzerCommand, commandSucceeded)
+	analyzerFail := analyzer.Classify(cmdErr)
+	if analyzerFail != nil {
+		out.Errorf("%s", analyzerFail.Message)
+	}
+	return analyzerFail
 }

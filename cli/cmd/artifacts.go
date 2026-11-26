@@ -26,10 +26,6 @@ func ensureArtifactJar(def globals.ArtifactDef) (string, error) {
 	return path, nil
 }
 
-func ensureAnalyzerAvailable() (string, error) {
-	return ensureArtifactJar(globals.ArtifactByKind("analyzer"))
-}
-
 func ensureAutobuilderAvailable() (string, error) {
 	return ensureArtifactJar(globals.ArtifactByKind("autobuilder"))
 }

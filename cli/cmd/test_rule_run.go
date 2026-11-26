@@ -11,7 +11,6 @@ import (
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/testmodel"
 	"github.com/seqra/opentaint/internal/utils"
-	"github.com/seqra/opentaint/internal/utils/java"
 	"github.com/seqra/opentaint/internal/utils/log"
 	"github.com/spf13/cobra"
 )
@@ -159,10 +158,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		builder.AddRuleID(ruleID)
 	}
 
-	analyzerJarPath, err := ensureAnalyzerAvailable()
-	if err != nil {
-		fail("Failed to get the analyzer", err)
-	}
+	analyzerJarPath := requireAnalyzer()
 	builder.SetJarPath(analyzerJarPath)
 
 	for _, classDir := range compileDataflowModels(opts.dataflowModels, analyzerJarPath) {
@@ -170,10 +166,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	}
 	passthroughReportPath := addPassthroughModels(builder, opts.passthroughModels, filepath.Join(outputDir, "passthrough-load-report.json"))
 
-	javaRunner := newAnalyzerJavaRunner()
-	if _, err := javaRunner.EnsureJava(); err != nil {
-		fail("Failed to find Java for the analyzer", err)
-	}
+	javaRunner := requireAnalyzerJava()
 
 	// Results left by an earlier run would pass for the results of this one.
 	resultPath := filepath.Join(outputDir, "test-result.json")
@@ -184,30 +177,8 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		}
 	}
 
-	var cmdErr *java.JavaCommandError
-	// The spinner shows a failed analyzer run as failed, and the error is printed below.
-	if err := out.RunWithSpinner("Running "+opts.kind+" tests", func() error {
-		var runErr error
-		cmdErr, runErr = scanProject(builder, javaRunner)
-		if runErr == nil && cmdErr != nil {
-			return cmdErr
-		}
-		return runErr
-	}); err != nil && cmdErr == nil {
-		fail("Failed to run the analyzer", err)
-	}
-	analyzerFail := analyzer.Classify(cmdErr)
-
-	if analyzerFail != nil {
-		out.Errorf("%s", analyzerFail.Message)
-		suggestions := withLogSuggestion()
-		if analyzerLog, ok := analyzerLogSuggestion(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir)); ok {
-			suggestions = append(suggestions, analyzerLog)
-		}
-		if retry, ok := retrySuggestion(analyzerFail.ExitCode, opts.timeout, opts.maxMemory); ok {
-			suggestions = append(suggestions, retry)
-		}
-		out.Suggestions(suggestions...)
+	if analyzerFail := runAnalyzer("Running "+opts.kind+" tests", builder, javaRunner); analyzerFail != nil {
+		out.Suggestions(analyzerFailureSuggestions(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir), opts.timeout, opts.maxMemory)...)
 		os.Exit(analyzerFail.ExitCode)
 	}
 
