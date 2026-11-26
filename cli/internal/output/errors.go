@@ -67,15 +67,6 @@ func (p *Printer) problem(header string, causes []string) {
 	fmt.Fprint(p.errW, formatCauses(causes)) //nolint:errcheck
 }
 
-// FormatError returns err as ErrorErr prints it, without colors.
-func FormatError(err error) string {
-	causes := Causes(err)
-	if len(causes) == 0 {
-		return ""
-	}
-	return "Error: " + capitalize(causes[0]) + "\n" + formatCauses(causes[1:])
-}
-
 func formatCauses(causes []string) string {
 	var b strings.Builder
 	for _, cause := range causes {

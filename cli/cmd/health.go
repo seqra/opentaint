@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
@@ -142,7 +141,7 @@ func resolveRulesComponent() healthComponent {
 	path, err := utils.EnsureRulesPath(out)
 	c.path = path
 	if err != nil {
-		fmt.Fprint(os.Stderr, output.FormatError(fmt.Errorf("failed to prepare the built-in ruleset: %w", err)))
+		out.Error("Failed to prepare the built-in ruleset", err)
 		return c
 	}
 	c.present = utils.PathExists(path)

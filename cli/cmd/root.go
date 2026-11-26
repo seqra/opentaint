@@ -26,7 +26,7 @@ var (
 )
 
 // out is the global output printer used by all commands for user-facing output.
-// It is configured in PersistentPreRunE after logging is set up.
+// It is configured in PersistentPreRun after logging is set up.
 var out = output.New()
 
 // updateHintCh receives an update hint message if a new version is available.
@@ -40,17 +40,16 @@ var rootCmd = &cobra.Command{
 	SilenceErrors: true,
 	SilenceUsage:  true,
 
-	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		initConfig(cmd)
 
 		applyExperimentalFlagVisibility(cmd.Root(), experimentalMode)
 
 		if err := log.SetUpLogs(); err != nil {
-			return fmt.Errorf("failed to set up logging: %w", err)
+			out.Fatal("Failed to set up logging", err)
 		}
-
 		if err := out.Configure(globals.Config.Output.Color, globals.Config.Output.Quiet); err != nil {
-			return err
+			out.FatalErr(err)
 		}
 		out.SetDebug(globals.Config.Output.Debug)
 		warnRenamedCommand(cmd)
@@ -66,8 +65,6 @@ var rootCmd = &cobra.Command{
 		if !globals.Config.Output.Quiet && cmd.Name() != "update" {
 			go checkForUpdateAsync()
 		}
-
-		return nil
 	},
 	PersistentPostRun: func(cmd *cobra.Command, args []string) {
 		// Print update hint if available
@@ -93,7 +90,7 @@ func Execute() {
 	requireKnownSubcommands(rootCmd)
 	cmd, err := rootCmd.ExecuteC()
 	if err != nil {
-		fmt.Fprint(os.Stderr, output.FormatError(err))
+		out.ErrorErr(err)
 		var unknown *unknownCommandError
 		if errors.As(err, &unknown) {
 			if commands := unknown.suggestions(); len(commands) > 0 {
@@ -106,8 +103,8 @@ func Execute() {
 }
 
 // usageCommandPath is the command whose help explains a usage error of cmd: the new command for
-// an alias of a renamed command. The commands report the errors of a run themselves, so the
-// errors that reach Execute are errors of usage.
+// an alias of a renamed command. The commands and their hooks report the errors of a run
+// themselves, so the errors that reach Execute are errors of usage.
 func usageCommandPath(cmd *cobra.Command) string {
 	if newPath := cmd.Annotations[renamedTo]; newPath != "" {
 		return newPath
