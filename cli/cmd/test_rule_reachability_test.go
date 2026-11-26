@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/seqra/opentaint/internal/globals"
+	"github.com/seqra/opentaint/internal/output"
 	"github.com/spf13/viper"
 )
 
@@ -99,5 +100,15 @@ func TestScanConfigFileAppliesWhenFlagUnset(t *testing.T) {
 
 	if got := globals.Config.Scan.Timeout; got != 123*time.Second {
 		t.Errorf("Timeout = %v, want config-file 123s when flag not passed", got)
+	}
+}
+
+func TestReachabilitySuggestsNoScan(t *testing.T) {
+	step := output.Suggestion{Description: "To scan the sources, run:", Command: "opentaint scan p1"}
+	if got := scanSteps(reachabilityScanConfig(ScanConfig{}, "r", ""), step); len(got) != 0 {
+		t.Errorf("reachability steps = %+v, want none", got)
+	}
+	if got := scanSteps(ScanConfig{}, step); len(got) != 1 {
+		t.Errorf("scan steps = %+v, want the step", got)
 	}
 }

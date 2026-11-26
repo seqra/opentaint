@@ -97,13 +97,13 @@ var scanCmd = &cobra.Command{
 
 func prepareScanConfig(cfg ScanConfig, args []string) ScanConfig {
 	if len(args) > 0 && cfg.ProjectModelPath != "" {
-		fail("Cannot use both <source-path> and --project-model", nil,
+		fail("Cannot use both <source-path> and --project-model", nil, scanSteps(cfg,
 			output.Suggestion{Description: "To scan the sources, run:", Command: currentScanBuilder(cfg, args[0]).Build()},
 			output.Suggestion{
 				Description: "To scan the project model, run:",
 				Command:     currentScanBuilder(cfg, "").WithProjectModel(cfg.ProjectModelPath).Build(),
 			},
-		)
+		)...)
 	}
 	if cfg.Recompile && cfg.ProjectModelPath != "" {
 		out.Fatalf("Cannot use --recompile with --project-model")
@@ -184,6 +184,15 @@ func isDefaultSeverity(sev []string) bool {
 	return len(sev) == 2 && sev[0] == "warning" && sev[1] == "error"
 }
 
+// scanSteps returns steps, the next steps that run scan, for a scan. Test rule reachability runs
+// a scan too, and there such a step would run another command.
+func scanSteps(cfg ScanConfig, steps ...output.Suggestion) []output.Suggestion {
+	if cfg.DebugFactReachabilitySarif {
+		return nil
+	}
+	return steps
+}
+
 // dockerScanSuggestion builds the "try Docker-based scan" fallback hint.
 func dockerScanSuggestion(cfg ScanConfig, projectRoot, sarifReportPath string) output.Suggestion {
 	return output.Suggestion{
@@ -202,10 +211,10 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 
 	if cfg.ProjectModelPath == "" {
 		if validation.IsProjectModel(absUserProjectRoot) {
-			fail(fmt.Sprintf("`%s` is a project model, not a source project", userProjectPath), nil, output.Suggestion{
+			fail(fmt.Sprintf("`%s` is a project model, not a source project", userProjectPath), nil, scanSteps(cfg, output.Suggestion{
 				Description: "To scan the project model, run:",
 				Command:     currentScanBuilder(cfg, "").WithProjectModel(cfg.UserProjectPath).Build(),
-			})
+			})...)
 		}
 		// The check names the path as the user wrote it. It resolves it against the current
 		// directory, as the absolute path is.
@@ -350,7 +359,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			if plan.projectCachePath != "" {
 				_ = os.RemoveAll(plan.absProjectModel)
 			}
-			fail("Failed to compile the project", err, dockerScanSuggestion(cfg, absUserProjectRoot, absSarifReportPath))
+			fail("Failed to compile the project", err, scanSteps(cfg, dockerScanSuggestion(cfg, absUserProjectRoot, absSarifReportPath))...)
 		}
 
 		// Mark the cache as valid, then downgrade to a reader so other scans
