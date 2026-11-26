@@ -19,6 +19,11 @@ func parseLanguage(value string) language.Language {
 	return ""
 }
 
+// failUnsupportedLanguage stops the command on a language that it has no case for.
+func failUnsupportedLanguage(lang language.Language) {
+	out.Fatalf("Unsupported language `%s`", lang)
+}
+
 // existingProject reports whether dir holds a project in lang, so that init updates it. It fails
 // when dir holds a project in another language: init would mix the two. The kind names the
 // project in the error.
