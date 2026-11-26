@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/seqra/opentaint/internal/analyzer"
+	"github.com/seqra/opentaint/internal/language"
+	"github.com/seqra/opentaint/internal/utils/project"
 )
 
 func TestPassedLine(t *testing.T) {
@@ -43,5 +45,32 @@ func TestSkippedByRule(t *testing.T) {
 	}
 	if len(groups) != 2 || strings.Index(text, "xss.yaml") > strings.Index(text, "sqli.yaml") {
 		t.Errorf("skippedByRule() = %d groups in the wrong order:\n%s", len(groups), text)
+	}
+}
+
+// The samples of a test project are in one language, and the harness rule is the one of that language.
+func TestSamplesLanguage(t *testing.T) {
+	java := []project.JavaProject{{SourceRoot: "java_0/sources"}}
+	goProjects := []project.GoProject{{ProjectDir: "go_0"}}
+	for _, tc := range []struct {
+		name    string
+		config  project.Config
+		want    language.Language
+		wantErr string
+	}{
+		{"java", project.Config{JavaProjects: java}, language.Java, ""},
+		{"go", project.Config{GoProjects: goProjects}, language.Go, ""},
+		{"both", project.Config{JavaProjects: java, GoProjects: goProjects}, "", "`model` has both Java and Go samples"},
+		{"none", project.Config{}, "", "`model` has no samples"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := samplesLanguage(&tc.config, "model")
+			if got != tc.want {
+				t.Errorf("language = %q, want %q", got, tc.want)
+			}
+			if gotErr := errorText(err); gotErr != tc.wantErr {
+				t.Errorf("error = %q, want %q", gotErr, tc.wantErr)
+			}
+		})
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/testproject"
 	"github.com/seqra/opentaint/internal/utils"
 )
@@ -30,11 +31,16 @@ var taintGo []byte
 //go:embed example/go/rule-test.yaml
 var goRuleTestTemplate []byte
 
-// WriteFixedRule writes the fixed rule for the samples in language, java or go, to dir.
-func WriteFixedRule(dir, language string) (string, error) {
-	rule := fixedRule
-	if language == "go" {
+// WriteFixedRule writes the fixed rule for the samples in lang to dir.
+func WriteFixedRule(dir string, lang language.Language) (string, error) {
+	var rule []byte
+	switch lang {
+	case language.Java:
+		rule = fixedRule
+	case language.Go:
 		rule = fixedGoRule
+	default:
+		return "", fmt.Errorf("no fixed model rule for the language `%s`", lang)
 	}
 	path := filepath.Join(dir, fixedRuleFileName)
 	if err := os.WriteFile(path, rule, 0o644); err != nil {

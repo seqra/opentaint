@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/seqra/opentaint/internal/analyzer"
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/testmodel"
 	"github.com/seqra/opentaint/internal/testproject"
@@ -116,8 +117,12 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if err != nil {
 		out.Fatal(fmt.Sprintf("Failed to read the project model `%s`", projectModelArg), err)
 	}
+	lang, err := samplesLanguage(config, projectModelArg)
+	if err != nil {
+		out.Fatal(fmt.Sprintf("Failed to run the %s tests", opts.kind), err)
+	}
 
-	if len(config.GoProjects) > 0 {
+	if lang == language.Go {
 		requireGoToolchain()
 		buildGoSamples(projectPath, config)
 	}
@@ -170,7 +175,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		if err := os.MkdirAll(ruleDir, 0o755); err != nil {
 			out.Fatal("Failed to write the harness rule", err)
 		}
-		if _, err := testmodel.WriteFixedRule(ruleDir, samplesLanguage(config)); err != nil {
+		if _, err := testmodel.WriteFixedRule(ruleDir, lang); err != nil {
 			out.Fatal("Failed to write the harness rule", err)
 		}
 		builder.AddRuleSet(ruleDir)
@@ -267,12 +272,19 @@ func buildGoSamples(projectModelPath string, config *project.Config) {
 	}
 }
 
-// samplesLanguage is the language of the samples in a test project model, java or go.
-func samplesLanguage(config *project.Config) string {
-	if len(config.GoProjects) > 0 && len(config.JavaProjects) == 0 {
-		return "go"
+// samplesLanguage returns the language of the samples in the test project model at
+// projectModelArg. The samples of a test project are in one language.
+func samplesLanguage(config *project.Config, projectModelArg string) (language.Language, error) {
+	hasJava, hasGo := len(config.JavaProjects) > 0, len(config.GoProjects) > 0
+	switch {
+	case hasJava && hasGo:
+		return "", fmt.Errorf("`%s` has both Java and Go samples", projectModelArg)
+	case hasJava:
+		return language.Java, nil
+	case hasGo:
+		return language.Go, nil
 	}
-	return "java"
+	return "", fmt.Errorf("`%s` has no samples", projectModelArg)
 }
 
 // printFailedTests prints the number of passed tests and the failed samples by category.
