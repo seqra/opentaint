@@ -6,11 +6,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/seqra/opentaint/internal/globals"
 	"github.com/seqra/opentaint/internal/utils/project"
+	"github.com/spf13/viper"
 )
 
 // These tests cover only the --go-server-binary branch of ensureGoServerAvailable, which
@@ -165,4 +167,38 @@ func TestSarifSourceRoot(t *testing.T) {
 	if err != nil || got != filepath.Join(model, "go_0") {
 		t.Errorf("model scan: sarifSourceRoot() = %q, %v, want %q", got, err, filepath.Join(model, "go_0"))
 	}
+}
+
+func TestRuleSelectionReadsFlagsEnvAndConfig(t *testing.T) {
+	origRules := globals.Config.Rules
+	t.Cleanup(func() {
+		globals.Config.Rules = origRules
+		globals.ConfigFile = ""
+		viper.Reset()
+		scanCmd.Flags().Lookup("rule-id").Changed = false
+	})
+
+	cfgFile := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(cfgFile, []byte("rules:\n  only: [a.yaml:a]\n  exclude: [a.yaml:b]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	globals.ConfigFile = cfgFile
+	check := func(name string, only, exclude []string) {
+		t.Helper()
+		viper.Reset()
+		initConfig(scanCmd)
+		if !slices.Equal(globals.Config.Rules.Only, only) || !slices.Equal(globals.Config.Rules.Exclude, exclude) {
+			t.Errorf("%s: only %v, exclude %v, want only %v, exclude %v", name, globals.Config.Rules.Only, globals.Config.Rules.Exclude, only, exclude)
+		}
+	}
+
+	check("config", []string{"a.yaml:a"}, []string{"a.yaml:b"})
+
+	t.Setenv("OPENTAINT_RULES_EXCLUDE", "java.c,java.d")
+	check("env over config", []string{"a.yaml:a"}, []string{"java.c", "java.d"})
+
+	if err := scanCmd.Flags().Set("rule-id", "x.yaml:x"); err != nil {
+		t.Fatal(err)
+	}
+	check("--rule-id over config, the exclude kept", []string{"x.yaml:x"}, []string{"java.c", "java.d"})
 }
