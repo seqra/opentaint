@@ -70,6 +70,15 @@ func TestRerunReplacingFlagAppendsWhenAbsent(t *testing.T) {
 	}
 }
 
+func TestRerunNamesARenamedCommandByItsNewPath(t *testing.T) {
+	withOSArgs(t, []string{"opentaint", "test", "approximation", "run", "./model", "--max-memory", "8G"})
+	got := rerun("max-memory", "--max-memory", "16G")
+	want := "opentaint test model run ./model --max-memory 16G"
+	if got != want {
+		t.Fatalf("rerun() = %q, want %q", got, want)
+	}
+}
+
 func TestDoubledMemory(t *testing.T) {
 	cases := map[string]string{
 		"8G":    "16G",
