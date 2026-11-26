@@ -77,16 +77,12 @@ func modelProjectSuggestions(err error) []output.Suggestion {
 }
 
 // addPassthroughModels adds the pass-through models, and the analyzer writes how it loaded them
-// to reportPath. It returns reportPath, or "" when there are no models.
-func addPassthroughModels(b *AnalyzerBuilder, paths []string, reportPath string) string {
-	if len(paths) == 0 {
-		return ""
-	}
+// to reportPath.
+func addPassthroughModels(b *AnalyzerBuilder, paths []string, reportPath string) {
 	for _, passthrough := range paths {
 		b.AddPassthroughApproximations(log.AbsPathOrExit(passthrough, "passthrough-models"))
 	}
 	b.SetPassthroughLoadReportPath(reportPath)
-	return reportPath
 }
 
 // readPassthroughLoadReport returns the report that the analyzer wrote about the pass-through

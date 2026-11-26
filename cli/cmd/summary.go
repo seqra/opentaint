@@ -50,7 +50,7 @@ var summaryCmd = &cobra.Command{
 			out.Print("No findings match the filters")
 			return
 		}
-		hasOmittedFlow := printSarifSummary(report, absSarifPath, filters, summaryListingOptions(dim, codeFlowSel))
+		_, hasOmittedFlow := printSarifSummary(report, absSarifPath, filters, summaryListingOptions(dim, codeFlowSel))
 
 		if showFindings && hasOmittedFlow && !verboseFlow {
 			out.Suggest(
@@ -152,8 +152,8 @@ func summaryListingOptions(dim sarif.GroupDimension, codeFlowSel sarif.CodeFlowS
 }
 
 // printSarifSummary prints the findings when --show-findings is set and the summary block. It
-// reports whether the listing omitted a part of some code flow.
-func printSarifSummary(report *sarif.Report, absSarifPath string, filters sarif.Filters, opts sarif.ListingOptions, extraOutputs ...any) bool {
+// returns the summary, and whether the listing omitted a part of some code flow.
+func printSarifSummary(report *sarif.Report, absSarifPath string, filters sarif.Filters, opts sarif.ListingOptions, extraOutputs ...any) (sarif.Summary, bool) {
 	filtered := report.Filter(filters)
 
 	hasOmittedFlow := false
@@ -162,6 +162,5 @@ func printSarifSummary(report *sarif.Report, absSarifPath string, filters sarif.
 		out.Blank()
 	}
 
-	filtered.PrintSummary(out, absSarifPath, extraOutputs...)
-	return hasOmittedFlow
+	return filtered.PrintSummary(out, absSarifPath, extraOutputs...), hasOmittedFlow
 }

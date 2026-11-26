@@ -202,9 +202,9 @@ func pluralize(count int, singular string) string {
 	return singular + "s"
 }
 
-// PrintSummary prints a human-readable summary of the SARIF report. The Output group lists the
-// report, then extraOutputs, then the log.
-func (report *Report) PrintSummary(out *output.Printer, absSarifReportPath string, extraOutputs ...any) {
+// PrintSummary prints a human-readable summary of the SARIF report, and returns it. The Output
+// group lists the report, then extraOutputs, then the log.
+func (report *Report) PrintSummary(out *output.Printer, absSarifReportPath string, extraOutputs ...any) Summary {
 	summary := GenerateSummary(report)
 	ruleSummary := generateRuleSummary(report)
 
@@ -256,6 +256,7 @@ func (report *Report) PrintSummary(out *output.Printer, absSarifReportPath strin
 			outputItems(out, absSarifReportPath, extraOutputs)...,
 		).
 		Render()
+	return summary
 }
 
 func outputItems(out *output.Printer, absSarifReportPath string, extraOutputs []any) []any {
