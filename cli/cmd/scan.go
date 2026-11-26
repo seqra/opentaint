@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/seqra/opentaint/internal/analyzer"
 	"github.com/seqra/opentaint/internal/loadreport"
-	"github.com/seqra/opentaint/internal/rules"
 	"github.com/seqra/opentaint/internal/sarif"
 	"github.com/seqra/opentaint/internal/triage"
 	"github.com/seqra/opentaint/internal/validation"
@@ -40,7 +38,6 @@ type ScanConfig struct {
 	Recompile                 bool
 	LogFile                   string
 	RuleID                    []string
-	RuleIDName                string // the name of RuleID in messages, --rule-id when empty
 	ExcludeRuleID             []string
 	ErrorOnFindings           bool
 	ErrorOnSeverity           []string
@@ -142,8 +139,8 @@ func addEntryPointsFlag(cmd *cobra.Command) {
 }
 
 func addRuleIDFlag(cmd *cobra.Command) {
-	cmd.Flags().StringArrayVar(&scanFlags.RuleID, "rule-id", nil, "Run only the rule with this ID: full ID, leaf name, or glob (repeatable)")
-	cmd.Flags().StringArrayVar(&scanFlags.ExcludeRuleID, "exclude-rule-id", nil, "Skip the rule with this ID: full ID, leaf name, or glob (repeatable)")
+	cmd.Flags().StringArrayVar(&scanFlags.RuleID, "rule-id", nil, "Run only the rule with this ID: full ID or dotted ID (repeatable)")
+	cmd.Flags().StringArrayVar(&scanFlags.ExcludeRuleID, "exclude-rule-id", nil, "Skip the rule with this ID: full ID or dotted ID (repeatable)")
 }
 
 func addScanFlags(cmd *cobra.Command) {
@@ -194,75 +191,17 @@ func currentScanBuilder(cfg ScanConfig, sourcePath string) *utils.OpentaintComma
 	return b
 }
 
-// resolveRuleIDs turns the rule selection into exact rule IDs for the analyzer. --rule-id replaces
-// rules.only and rules.exclude, and --exclude-rule-id replaces rules.exclude. The zero value runs
-// every rule.
-func resolveRuleIDs(cfg ScanConfig, rulesetRoots []string) rules.Resolved {
-	selection := ruleSelection(cfg)
-	if !selection.Active() {
-		return rules.Resolved{}
-	}
-	all := rules.ListRuleIDs(rulesetRoots)
-	for _, pattern := range selection.Unmatched(all) {
-		out.Blank()
-		out.Warn(fmt.Sprintf("Ignored the rule ID `%s`", pattern), "no rule in the ruleset matches it")
-	}
-	selected, err := rules.Select(selection, rulesetRoots)
-	if errors.Is(err, rules.ErrNoRules) {
-		err = noRulesCause(cfg, selection, all)
-	}
-	if err != nil {
-		out.Blank()
-		out.Fatal("No rules to run", err)
-	}
-	return selected
-}
-
-// noRulesCause says why the rule selection leaves no rule, in the names of the flags or the config
-// keys that the user set.
-func noRulesCause(cfg ScanConfig, selection rules.Selection, all []string) error {
-	only, exclude := "rules.only", "rules.exclude"
+// ruleSelection returns the rule IDs that the analyzer runs and skips: --rule-id in place of
+// rules.only and rules.exclude, and --exclude-rule-id in place of rules.exclude.
+func ruleSelection(cfg ScanConfig) (only, exclude []string) {
 	if len(cfg.RuleID) > 0 {
-		only = cmp.Or(cfg.RuleIDName, "--rule-id")
+		return cfg.RuleID, cfg.ExcludeRuleID
 	}
+	only, exclude = globals.Config.Rules.Only, globals.Config.Rules.Exclude
 	if len(cfg.ExcludeRuleID) > 0 {
-		exclude = "--exclude-rule-id"
+		exclude = cfg.ExcludeRuleID
 	}
-	switch {
-	case len(selection.Only) == 0:
-		return fmt.Errorf("%s excludes every rule", exclude)
-	case len(rules.Selection{Only: selection.Only}.Unmatched(all)) == len(selection.Only):
-		return fmt.Errorf("no rule matches %s", only)
-	default:
-		return fmt.Errorf("%s excludes every rule that %s selects", exclude, only)
-	}
-}
-
-// ruleSelectionActive reports whether the flags or the config select rules.
-func ruleSelectionActive(cfg ScanConfig) bool {
-	return ruleSelection(cfg).Active()
-}
-
-// ruleSelection returns the rules that --rule-id and --exclude-rule-id select, or rules.only and
-// rules.exclude from the config in place of the flags that are not set.
-func ruleSelection(cfg ScanConfig) rules.Selection {
-	if len(cfg.RuleID) > 0 {
-		return rules.Selection{Only: cfg.RuleID, Exclude: cfg.ExcludeRuleID}
-	}
-	return configuredRuleSelection(cfg)
-}
-
-// configuredRuleSelection returns rules.only and rules.exclude from the config, with
-// --exclude-rule-id in place of rules.exclude when set.
-func configuredRuleSelection(cfg ScanConfig) rules.Selection {
-	selection := rules.Selection{
-		Only:    globals.Config.Rules.Only,
-		Exclude: globals.Config.Rules.Exclude,
-	}
-	if len(cfg.ExcludeRuleID) > 0 {
-		selection.Exclude = cfg.ExcludeRuleID
-	}
-	return selection
+	return only, exclude
 }
 
 func isDefaultSeverity(sev []string) bool {
@@ -393,14 +332,6 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		requireGoToolchain()
 	}
 
-	hasBuiltin := slices.Contains(cfg.Ruleset, "builtin")
-	if hasBuiltin && ruleSelectionActive(cfg) {
-		if _, err := utils.EnsureRulesPath(out); err != nil {
-			out.Blank()
-			out.Fatal("Failed to prepare the built-in ruleset", err)
-		}
-	}
-	resolvedRules := resolveRuleIDs(cfg, rulesetPaths)
 	if cfg.DryRun {
 		out.Blank()
 		skipped := "the scan"
@@ -411,7 +342,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		return
 	}
 
-	if hasBuiltin {
+	if slices.Contains(cfg.Ruleset, "builtin") {
 		if _, err := utils.EnsureRulesPath(out); err != nil {
 			fail("Failed to prepare the built-in ruleset", err)
 		}
@@ -483,10 +414,11 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if maxMemory != "" {
 		nativeBuilder.SetMaxMemory(maxMemory)
 	}
-	for _, ruleID := range resolvedRules.Include {
+	only, exclude := ruleSelection(cfg)
+	for _, ruleID := range only {
 		nativeBuilder.AddRuleID(ruleID)
 	}
-	for _, ruleID := range resolvedRules.Exclude {
+	for _, ruleID := range exclude {
 		nativeBuilder.AddRuleIDExclude(ruleID)
 	}
 	var passthroughReportPath string

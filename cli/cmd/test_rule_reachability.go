@@ -30,7 +30,6 @@ var testRuleReachabilityCmd = &cobra.Command{
 
 func reachabilityScanConfig(base ScanConfig, ruleID, entryPoint string) ScanConfig {
 	base.RuleID = []string{ruleID}
-	base.RuleIDName = "<rule-id>"
 	base.DebugFactReachabilitySarif = true
 	if entryPoint != "" {
 		base.DebugRunAnalysisOnSelectedEntryPoints = entryPoint

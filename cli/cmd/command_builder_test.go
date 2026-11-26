@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -144,15 +143,20 @@ func TestAnalyzerBuilderEmitsRuleIDIncludeAndExclude(t *testing.T) {
 	cmd := NewAnalyzerBuilder().
 		SetProject("p.yaml").
 		AddRuleID("a.yaml:keep").
+		AddRuleID("java.security.keep").
 		AddRuleIDExclude("a.yaml:drop").
+		AddRuleIDExclude("java.security.drop").
 		BuildNativeCommand()
 
-	joined := strings.Join(cmd, " ")
-	if !strings.Contains(joined, "--semgrep-rule-id a.yaml:keep") {
-		t.Errorf("missing inclusion flag: %s", joined)
-	}
-	if !strings.Contains(joined, "--semgrep-rule-id-exclude a.yaml:drop") {
-		t.Errorf("missing exclusion flag: %s", joined)
+	for _, pair := range [][2]string{
+		{"--semgrep-rule-id", "a.yaml:keep"},
+		{"--semgrep-style-rule-id", "java.security.keep"},
+		{"--semgrep-rule-id-exclude", "a.yaml:drop"},
+		{"--semgrep-style-rule-id-exclude", "java.security.drop"},
+	} {
+		if !containsFlagPair(cmd, pair[0], pair[1]) {
+			t.Errorf("missing %s %s: %v", pair[0], pair[1], cmd)
+		}
 	}
 }
 
