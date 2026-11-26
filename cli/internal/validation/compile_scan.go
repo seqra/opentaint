@@ -27,7 +27,7 @@ func ValidateCompileInputs(projectRoot, outputProjectModelPath string) error {
 
 // ValidateScanInputs checks the inputs of a scan. The errors name the paths as they are given, so
 // pass them as the user wrote them where there is a choice.
-func ValidateScanInputs(userProjectRoot, absProjectModelPath, absSarifReportPath string, rulesetPaths, severities []string, maxMemoryValue string, requiresProjectModel bool) (string, error) {
+func ValidateScanInputs(userProjectRoot, absProjectModelPath string, rulesetPaths, severities []string, maxMemoryValue string, requiresProjectModel bool) (string, error) {
 	if err := requireDirExists(userProjectRoot, "project path"); err != nil {
 		return "", err
 	}

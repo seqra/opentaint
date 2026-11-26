@@ -119,10 +119,6 @@ func init() {
 }
 
 func compile(absProjectRoot, absOutputProjectModelPath, autobuilderJarPath string, javaRunner java.JavaRunner) error {
-	if err := validation.ValidateCompileInputs(absProjectRoot, absOutputProjectModelPath); err != nil {
-		return err
-	}
-
 	if err := utils.EnsureParentDir(absOutputProjectModelPath); err != nil {
 		return err
 	}
