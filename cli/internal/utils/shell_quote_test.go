@@ -14,6 +14,14 @@ func TestShellQuote(t *testing.T) {
 		"<source-path>":            "<source-path>",
 		"<group:artifact:version>": "<group:artifact:version>",
 		"<not a placeholder>":      "'<not a placeholder>'",
+		"--max-memory=8G":          "--max-memory=8G",
+		"a-b_c.d,e:f@g%h+i":        "a-b_c.d,e:f@g%h+i",
+		"demo-rule-*":              "'demo-rule-*'",
+		"$HOME":                    "'$HOME'",
+		"a;b":                      "'a;b'",
+		"a|b":                      "'a|b'",
+		"a>b":                      "'a>b'",
+		"`cmd`":                    "'`cmd`'",
 	} {
 		if got := ShellQuote(in); got != want {
 			t.Errorf("ShellQuote(%q) = %q, want %q", in, got, want)

@@ -183,7 +183,7 @@ func (c *JavaAutobuilderConfig) runAutobuilder() error {
 func (c *JavaAutobuilderConfig) printProjectSummary(config *project.Config) error {
 	c.logProjectSummary(config)
 	// The scan writes its report to its default place, <project model>/sources/opentaint.sarif.
-	suggest("To scan the generated model, run:", utils.NewScanCommand("").WithProjectModel(c.userOutputDir).Build())
+	out.Suggest("To scan the generated model, run:", utils.NewScanCommand("").WithProjectModel(c.userOutputDir).Build())
 	return nil
 }
 

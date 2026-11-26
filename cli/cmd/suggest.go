@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,23 +14,10 @@ import (
 	"github.com/seqra/opentaint/internal/utils"
 )
 
-func suggest(description, command string) {
-	out.Suggest(description, command)
-}
-
 const (
 	maxRetryMemory  = 16
 	maxRetryTimeout = 15 * time.Minute
 )
-
-func withFlag(command, flag string) string {
-	for _, token := range strings.Fields(command) {
-		if token == flag || strings.HasPrefix(token, flag+"=") {
-			return command
-		}
-	}
-	return command + " " + flag
-}
 
 // analyzerFailureSuggestions returns the next steps after a failed analyzer run: the log of the
 // run, the analyzer log, and a retry with more memory or time, each when it helps.
@@ -48,13 +35,13 @@ func analyzerFailureSuggestions(failure *analyzer.Error, analyzerLog string, tim
 func retrySuggestion(exitCode int, timeout time.Duration, maxMemory string) (output.Suggestion, bool) {
 	switch exitCode {
 	case analyzer.ExitOOM:
-		if memoryGib(maxMemory) >= maxRetryMemory {
+		next, ok := doubledMemory(maxMemory)
+		if !ok {
 			return output.Suggestion{}, false
 		}
-		next := doubleMemory(maxMemory)
 		return output.Suggestion{
 			Description: "To retry with more memory, run:",
-			Command:     rerunReplacingFlag(next, "--max-memory"),
+			Command:     rerun("max-memory", "--max-memory", next),
 		}, true
 	case analyzer.ExitTimeout:
 		// Past the default timeout, a longer one rarely helps: suggest it with no command.
@@ -67,7 +54,7 @@ func retrySuggestion(exitCode int, timeout time.Duration, maxMemory string) (out
 		}
 		return output.Suggestion{
 			Description: "To retry with a longer timeout, run:",
-			Command:     rerunReplacingFlag(utils.ShortDuration(next), "--timeout", "-t"),
+			Command:     rerun("timeout", "--timeout", utils.ShortDuration(next)),
 		}, true
 	}
 	return output.Suggestion{}, false
@@ -83,79 +70,52 @@ func joinUserPath(base string, elems ...string) string {
 	return joined
 }
 
-func rerunReplacingFlag(value string, names ...string) string {
-	args := []string{"opentaint"}
-	skipNext := false
-	for _, arg := range os.Args[1:] {
-		if skipNext {
-			skipNext = false
+// rerun returns the command line of this run for a next step: without the flag drop and its
+// value, and with add at the end.
+func rerun(drop string, add ...string) string {
+	cmd, _, _ := rootCmd.Find(os.Args[1:])
+	names := []string{"--" + drop}
+	takesValue := false
+	if flag := cmd.Flags().Lookup(drop); flag != nil {
+		takesValue = flag.NoOptDefVal == ""
+		if flag.Shorthand != "" {
+			names = append(names, "-"+flag.Shorthand)
+		}
+	}
+	words := []string{"opentaint"}
+	args := os.Args[1:]
+	for i := 0; i < len(args); i++ {
+		name, _, hasValue := strings.Cut(args[i], "=")
+		if slices.Contains(names, name) {
+			if takesValue && !hasValue {
+				i++
+			}
 			continue
 		}
-		matched := false
-		for _, name := range names {
-			if arg == name {
-				matched = true
-				skipNext = true
-				break
-			}
-			if strings.HasPrefix(arg, name+"=") {
-				matched = true
-				break
-			}
-		}
-		if matched {
-			continue
-		}
-		args = append(args, shellQuote(arg))
+		words = append(words, utils.ShellQuote(args[i]))
 	}
-	args = append(args, names[0], shellQuote(value))
-	return strings.Join(args, " ")
+	for _, arg := range add {
+		words = append(words, utils.ShellQuote(arg))
+	}
+	return strings.Join(words, " ")
 }
 
-func doubleMemory(value string) string {
-	digits := 0
-	for digits < len(value) && value[digits] >= '0' && value[digits] <= '9' {
-		digits++
-	}
-	suffix := value[digits:]
-	if digits == 0 || len(suffix) > 1 {
-		return "16G"
-	}
-	n, err := strconv.ParseInt(value[:digits], 10, 64)
+// doubledMemory returns twice maxMemory, up to maxRetryMemory GiB, for a retry after the analyzer
+// ran out of memory. It returns false when maxMemory is at that limit already.
+func doubledMemory(maxMemory string) (string, bool) {
+	limit := fmt.Sprintf("%dG", maxRetryMemory)
+	n, unit, err := utils.SplitMemoryValue(maxMemory)
 	if err != nil || n <= 0 {
-		return "16G"
+		return limit, true
 	}
-	if memoryGib(value)*2 >= maxRetryMemory {
-		return "16G"
+	gib := n >> map[string]int{"g": 0, "m": 10, "k": 20, "": 30}[strings.ToLower(unit)]
+	switch {
+	case gib >= maxRetryMemory:
+		return "", false
+	case 2*gib >= maxRetryMemory:
+		return limit, true
 	}
-	return fmt.Sprintf("%d%s", n*2, suffix)
-}
-
-func memoryGib(value string) int {
-	digits := 0
-	for digits < len(value) && value[digits] >= '0' && value[digits] <= '9' {
-		digits++
-	}
-	suffix := value[digits:]
-	if digits == 0 {
-		return 0
-	}
-	n, err := strconv.ParseInt(value[:digits], 10, 64)
-	if err != nil || n <= 0 {
-		return 0
-	}
-	switch suffix {
-	case "G", "g":
-		return int(n)
-	case "M", "m":
-		return int(n / 1024)
-	case "K", "k":
-		return int(n / (1024 * 1024))
-	case "":
-		return int(n / (1024 * 1024 * 1024))
-	default:
-		return 0
-	}
+	return fmt.Sprintf("%d%s", 2*n, unit), true
 }
 
 // analyzerLogSuggestion points at the analyzer log after an unhandled analyzer exception

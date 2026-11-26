@@ -7,6 +7,7 @@ import (
 	"github.com/seqra/opentaint/internal/load_trace"
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
+	"github.com/seqra/opentaint/internal/utils"
 	"github.com/seqra/opentaint/internal/utils/log"
 	"github.com/spf13/cobra"
 )
@@ -67,7 +68,7 @@ func modelProjectSuggestions(err error) []output.Suggestion {
 	// take in: their models have to be written anew.
 	projectArg := "<model-project>"
 	if needed.Reason != models.PlainClasses {
-		projectArg = shellQuote(needed.Path)
+		projectArg = utils.ShellQuote(needed.Path)
 	}
 	return []output.Suggestion{{
 		Description: "To create a model project, run:",

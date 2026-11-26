@@ -29,11 +29,11 @@ var updateCmd = &cobra.Command{
 		switch method {
 		case utils.InstallMethodHomebrew:
 			out.Print("opentaint was installed via Homebrew")
-			suggest("To update, run:", "brew upgrade --cask opentaint")
+			out.Suggest("To update, run:", "brew upgrade --cask opentaint")
 			return
 		case utils.InstallMethodNpm:
 			out.Print("opentaint was installed via npm")
-			suggest("To update, run:", "npm install -g @seqra/opentaint@latest")
+			out.Suggest("To update, run:", "npm install -g @seqra/opentaint@latest")
 			return
 		}
 
@@ -73,7 +73,7 @@ var updateCmd = &cobra.Command{
 			out.Warnf("Cannot compare version %s with %s", currentVersion, targetVersion)
 			out.Printf("Current version %s, latest version %s", currentVersion, targetVersion)
 			if !updateYes {
-				suggest("To proceed anyway, run:", withFlag(rerunWithoutDryRun(), "--yes"))
+				out.Suggest("To proceed anyway, run:", rerun("yes", "--yes"))
 				return
 			}
 		}
@@ -93,7 +93,7 @@ var updateCmd = &cobra.Command{
 				Field("Current version", fmt.Sprintf("v%s", currentVersion)).
 				Field("Latest version", fmt.Sprintf("v%s", targetVersion)).
 				Render()
-			suggest("To update, run:", "opentaint update")
+			out.Suggest("To update, run:", "opentaint update")
 			return
 		}
 
@@ -130,7 +130,7 @@ var updateCmd = &cobra.Command{
 		}
 
 		out.Successf("Updated to v%s", targetVersion)
-		suggest("To clean up old artifacts, run:", "opentaint prune")
+		out.Suggest("To clean up old artifacts, run:", "opentaint prune")
 	},
 }
 

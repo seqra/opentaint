@@ -103,7 +103,7 @@ var compileCmd = &cobra.Command{
 		}); err == nil {
 			out.Blank()
 			printCompileResult(outputProjectModelPath)
-			suggest(compileNextStep(absProjectRoot, projectRoot, outputProjectModelPath))
+			out.Suggest(compileNextStep(absProjectRoot, projectRoot, outputProjectModelPath))
 		} else {
 			fail("Failed to compile the project", err, dockerCompileSuggestion())
 		}
@@ -215,13 +215,13 @@ func compileNextStep(absProjectRoot, projectRoot, projectModelPath string) (stri
 	if !utils.PathExists(filepath.Join(absProjectRoot, testproject.RuleTestFileName)) {
 		return "To scan the compiled project model, run:", utils.BuildScanCommandFromCompile(projectRoot, projectModelPath)
 	}
-	projectModel := shellQuote(projectModelPath)
+	projectModel := utils.ShellQuote(projectModelPath)
 	if testmodel.IsTestProject(absProjectRoot) {
 		return "To run the model tests, run:", "opentaint test model run " + projectModel + " --dataflow-models <model-project>"
 	}
 	command := "opentaint test rule run " + projectModel
 	if utils.PathExists(filepath.Join(absProjectRoot, testrule.MarkersDir)) {
-		command += " --ruleset " + shellQuote(joinUserPath(projectRoot, testrule.MarkersDir))
+		command += " --ruleset " + utils.ShellQuote(joinUserPath(projectRoot, testrule.MarkersDir))
 	}
 	return "To run the rule tests, run:", command
 }

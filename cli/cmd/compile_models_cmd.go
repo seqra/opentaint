@@ -5,6 +5,7 @@ import (
 
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
+	"github.com/seqra/opentaint/internal/utils"
 	"github.com/seqra/opentaint/internal/utils/log"
 	"github.com/spf13/cobra"
 )
@@ -44,8 +45,8 @@ var compileModelsCmd = &cobra.Command{
 			Field("Model project", projectPath).
 			Field("Compiled models", outputPath).
 			Render()
-		suggest("To scan with these models, run:",
-			fmt.Sprintf("opentaint scan <source-path> --dataflow-models %s", shellQuote(args[0])))
+		out.Suggest("To scan with these models, run:",
+			fmt.Sprintf("opentaint scan <source-path> --dataflow-models %s", utils.ShellQuote(args[0])))
 	},
 }
 
@@ -71,7 +72,7 @@ func checkModelProject(path, absPath string) {
 	if models.IsEmpty(absPath) {
 		suggestions = append(suggestions, output.Suggestion{
 			Description: "To create a model project, run:",
-			Command:     fmt.Sprintf("opentaint model init %s --dependency <group:artifact:version>", shellQuote(path)),
+			Command:     fmt.Sprintf("opentaint model init %s --dependency <group:artifact:version>", utils.ShellQuote(path)),
 		})
 	}
 	fail(message, fmt.Errorf("`%s` is not a model project", path), suggestions...)

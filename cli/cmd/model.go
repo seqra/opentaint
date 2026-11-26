@@ -5,6 +5,7 @@ import (
 
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
+	"github.com/seqra/opentaint/internal/utils"
 	"github.com/seqra/opentaint/internal/utils/log"
 	"github.com/spf13/cobra"
 )
@@ -37,7 +38,7 @@ var modelInitCmd = &cobra.Command{
 		printInitResult(existing, "the model project", args[0])
 		out.Suggestions(
 			output.Suggestion{Description: "To learn more about the dataflow models, see:", Command: usageDocsURL + "#opentaint-model"},
-			output.Suggestion{Description: "To test the models after you write them, run:", Command: fmt.Sprintf("opentaint test model run <test-project-model> --dataflow-models %s", shellQuote(args[0]))},
+			output.Suggestion{Description: "To test the models after you write them, run:", Command: fmt.Sprintf("opentaint test model run <test-project-model> --dataflow-models %s", utils.ShellQuote(args[0]))},
 		)
 	},
 }
