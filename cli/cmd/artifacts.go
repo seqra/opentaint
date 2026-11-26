@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/seqra/opentaint/internal/globals"
+	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
 )
 
@@ -14,15 +15,14 @@ func ensureArtifactJar(def globals.ArtifactDef) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to construct path to the %s: %w", def.Kind(), err)
 	}
-	if def.Override != "" {
-		return path, nil
+	if def.Override == "" {
+		if err := ensureArtifactAvailable(def.Kind(), def.Version, path, func() error {
+			return utils.DownloadGithubReleaseAsset(globals.Config.Owner, globals.Config.Repo, def.Version, def.AssetName, path, globals.Config.Github.Token, globals.Config.SkipVerify, out)
+		}); err != nil {
+			return "", err
+		}
 	}
-
-	if err := ensureArtifactAvailable(def.Kind(), def.Version, path, func() error {
-		return utils.DownloadGithubReleaseAsset(globals.Config.Owner, globals.Config.Repo, def.Version, def.AssetName, path, globals.Config.Github.Token, globals.Config.SkipVerify, out)
-	}); err != nil {
-		return "", err
-	}
+	output.LogDebugf("Using the %s at %s, version %s", def.Kind(), path, utils.ArtifactVersion(def))
 	return path, nil
 }
 
