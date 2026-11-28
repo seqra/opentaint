@@ -433,6 +433,52 @@ the current base.
 | O2 | The MUST-cover reply rule of §5.4, without a scope, measured again on the current base. | Removes the anchor; no new form. | 3 solo Conductor launches against native, OWASP, Stirling-PDF. |
 | O3 | Find the maker of the Conductor widening of §5.4 (which coarse C5 cut held the depth-3 FLOW leaves of `replace` block 2) and fix it there. | As O2, without the C5 cost. | Owner trace of `replace` block 2 with the §5.4 flag. |
 
+### 2.9 Without MUST there is no cycle (29 November)
+
+Question: can the cycle occur without a MUST fact, for example with a
+source that marks one concrete deep field chain?
+
+**Fixtures.** The same B3 code and the same `doSome2` as
+`arrayLoopDoSome2` (§2.7). Only the source changes: it marks EXACT
+locations. No trace has a MUST fact. VERIFIED (proto
+`proto/inside-case-ablation-20261128`, owner traces):
+
+| Entry | Source | End | Run |
+| --- | --- | --- | ---: |
+| `exactArray1LoopDoSome2` | rule: `ret.[].b` | NO_DEMAND_EDGE | 7 |
+| `exactArrayLoopDoSome2` | rule: `ret.[].b.b` | NO_DEMAND_EDGE | 9 |
+| `exactArray3LoopDoSome2` | rule: `ret.[].b.b.b` | NO_DEMAND_EDGE | 9 |
+| `exactTwoLoopDoSome2` | rule: `ret.[]` and `ret.[].b.b` | NO_DEMAND_EDGE | 9 |
+| `exactNodeLoopDoSome2` | rule: `ret.b.b`, chosen in a loop | NO_DEMAND_EDGE | 9 |
+| `exactChainLoopDoSome2` | `m.b = sourceExact(); it.b = m` before the loop | NO_DEMAND_EDGE | 9 |
+| `exactChainInLoopDoSome2` | the same chain built in the loop | NO_DEMAND_EDGE | 9 |
+| `exactArrayIfDoSome2` | rule: `ret.[].b.b`, no loop | NO_DEMAND_EDGE | 9 |
+
+The report is confirmed in every arm.
+
+**The same steps, side by side** (B3 rows; `arrayLoopDoSome2` against
+`exactArrayLoopDoSome2`). VERIFIED:
+
+| Step | MUST source (cycle) | EXACT source `param.b.b.$` (ends in run 9) |
+| --- | --- | --- |
+| H2, B3 entry | `var(16).MAY,D` (any-field sink through `r.a = p`) | the same |
+| Run 3, B3 start that gets the DEMAND answer | `var(16).MUST/T,N`, at the depth of the entry | `var(16).B.*/T,D`, the cut of `var(16).B.B.$` to one field below the entry |
+| H3, target | `TARGET => var(16).MAY` = the entry | `TARGET => var(16).B.*`, one field below the entry |
+| H4, B3 entry | `var(16).MAY,D` again | `var(16).B.MAY,D`; the coarse entry is gone |
+| Run 5 | the same start gets `ret.MAY,D` again | EXACT start `var(16).B.B.$/T`; its DEMAND answers are C5 cuts (`ret.A.MAY`) |
+| `doSome2` backward demand | `ret.* -> arg(0).B.MAY` in each backward run | `ret.* -> arg(0).B.MAY` (H4), `ret.A.* -> arg(0).B.B.MAY` (H6), `ret.A.B.* -> arg(0).B.B.A.MAY` (H8) |
+| End | the run limit | run 9: no fact matches `arg(0).B.B.A`, so no demand |
+
+**Why MUST is necessary.** The cycle needs a start that is at the depth
+of the coarse entry and that also matches a deeper callee premise
+(`arg(0).B.*`). Only a MUST fact is both: it is at `var(16)` and it holds
+every shape below `var(16)`. An EXACT fact at the entry depth
+(`param.$`, `exactTwoLoopDoSome2`) matches no deeper premise. An EXACT
+fact that matches one (`param.b.b.$`) is deep, so its target is below the
+entry. The backward run then refines the entry, and the callee chain
+moves down until it passes the end of the finite exact shape.
+INFERENCE for the general claim; VERIFIED for these 8 arms.
+
 ## 3. Rule M1: a MUST actual that fits the cap starts as itself
 
 **Status: WITHDRAWN (28 November, user decision).** M1 starts a MUST
@@ -2485,6 +2531,7 @@ is CURRENT + H1). Rows are `BIDI_HANDOFF_COMPACTION rows=`. VERIFIED
 [x] 28 Nov: corrected cycle chain (target on the NORMAL MUST start)     §2.3, §2.8
 [x] 28 Nov: key obstacle stated, tested remedy and its price            §2.8
 [x] 28 Nov: formal definition of H1 (relation, normal form, theorems)   §5.6
+[x] 29 Nov: no MUST, no cycle (8 exact-source arms converge)            §2.9
 [ ] H1 Theorem 3 (canonical form) in Lean                              §5.6
 [ ] Prototype of one OWASP direction (O1, O2 or O3)                    §2.8
 ```
