@@ -1,6 +1,23 @@
 # OWASP non-termination and Stirling-PDF fast/slow split: root causes and four rules
 
-Status: PROPOSAL, 27 November 2026 (gate of H2 and §6.11 added 28 November). Four rules: the landing set
+Status: REVISED, 28 November 2026 (user decisions):
+
+- **M1 is withdrawn** (§3). It stops the cycle only when the MUST actual
+  fits the relative cap, and the plain-Java fixture has a case where M1
+  makes a converging analysis run to the limit (§2.7). **F1 is dropped**
+  with M1. So the landing set M1 + F1 + H1 of D1 is not landed.
+- **H2 is postponed** (§6.10).
+- **H1 stays.** It is WI alone (§11) and can land alone (D2). §5.6 gives
+  its formal definition: it adds no subsumption relation; it is a normal
+  form of each lane that does not depend on the arrival order.
+- **OWASP is open again.** §2.7 reproduces the cycle in plain Java,
+  without a library model. §2.8 gives the key obstacle (a DEMAND answer
+  that loses its address at the call) and three candidate directions.
+
+The text after this list is the 27 November state, with status notes in
+§3, §3.8, §6.10, §11 and §14.
+
+Original status: PROPOSAL, 27 November 2026 (gate of H2 and §6.11 added 28 November). Four rules: the landing set
 **M1 + F1 + H1** (OWASP: M1 stops the cycle, F1 removes the cost that M1
 exposes on Conductor; Stirling-PDF: H1 removes the slow form) and **H2**
 on top of it (Stirling-PDF: H2 removes the costly sub-form of the fast
@@ -47,6 +64,10 @@ tested directly.
 | A2 | The rest of the M1 + F1 cost on Conductor: backward run 6 +55% to +62% (+24% to +47% with H1) | A must-premise has end-exact edges (ap.md §6.5), so a backward read of its record answers at the premise path. With M1 a getter gets a FLOW MUST premise next to its FLOW STAR premise, and its shallow answer covers the deep one. The task mapper entries stay one field shallower than native and admit more DEMAND actuals, which reach the loop of `replace` (§6.8, traced with and without H1). | No rule. The precise form (FLOW STAR, ablations A5 and A5c) costs more than the depth it saves (§6.8). | In 3,000 s the landing set ends run 8 in 2 of 3 launches and native in 0 of 2 (§6.9). M1 + F1 without H1 ran out of memory in run 8 in its one launch. | the price of D1 |
 | B | Stirling-PDF has fast launches (run 7 in 2-3 s) and slow launches (run 7 in 18-123 s, run 9 can time out). | The root summary store keeps an exact demand row next to a MAY row that covers it, if the exact value arrives first in run 6. The hand-off projects both rows. The exact row gives an EXACT NORMAL start that a loop wraps up to the field limit (§4). Which value arrives first is the identity-hash slot order of the premise groups of the summary stores (`IdentityHashMap`), so it is random per launch (§6.11). | **H1**: the hand-off normalizes each TAINT lane of a store with the removal half of the store's own TaintGroup law (§5). | Results equal on all projects, Stirling-PDF route census equal, suites pass; fewer rows; the fast form in every H1 launch. | **WI** |
 | B1 | The landing-set fast form of Stirling-PDF has a costly sub-form: runs 6 to 11 take 6 to 7 s more in 8 of 20 launches. | Two saved records of a getter answer one call, and the result of one covers the result of the other. A statement sends only the fresh part of a fact, so the covered result goes on if its record replays first. The replay order is the slot order of the identity hashes of the two premise keys in an `IdentityHashMap` (`FlowBackedSummaries.groups`), so it is random per launch. With M1 + F1 the covered result gives `safeMimeDecode` and `decodeMimeHeader` an extra deeper MUST start (§6.10). | **H2**: one replay of saved records is one batch; its TAINT and FLOW results arrive at one scratch statement store in a launch-independent general-first order before the caller resumes (§6.10). | Ablation of the replay order: the order alone decides the sub-form (3 of 3 each way). H2: the cheap sub-form in 5 of 5 launches to run 11 and in 7 of 7 to run 7, also under the forced costly order; results, SARIF and routes equal; suites equal; Conductor not worse (3 launches). | **WI** with the landing set (D4) |
+
+28 November: rows A, A1 and A2 have no rule after the withdrawal of M1
+and F1; row A is open (§2.8). Row B1 needs no rule without M1 (H2
+postponed). Row B stays with H1.
 
 The landing set is **M1 + F1 + H1**, and H2 goes on top of it (D4). No rule relaxes a cap, stops on
 reports, cuts work by a number or switches a rule off in a scope. The
@@ -187,6 +208,21 @@ Why NORMAL work does not close the cycle:
    3). But layers never subsume each other: a NORMAL witness does not
    remove a DEMAND row. So the DEMAND rows of step 6 stay.
 
+**Correction (28 November).** Steps 4 and 5 do not give the witness that
+keeps the cycle. The owner trace of `owasp/single-01000-a` and the
+plain-Java fixture (§2.7) show it: the repeated target is on the NORMAL
+start `var(27).MUST/T`, not on the STAR start `var(27).CT.*/T,D`. The
+helper premise `arg(1).BY.*/FLOW` answers with the DEMAND row
+`{ret.MAY/FLOW},D` (the inside read), B3 applies this answer to the start
+`var(27).MUST/T` next to its NORMAL answer `ret.MUST/T`, and every
+forward run from run 3 hands off
+`var(27).MUST/T -> DemandTarget rows=(TARGET => var(27).MAY/T)`.
+VERIFIED. In run 3 the helper STAR premise comes from the coarse helper
+entry `ret.*/FLOW -> {arg(1).MAY/FLOW},D` of run 2 and the EXACT actual
+`arg(1).BY.$/T` (C2 gives a STAR start for an abstract-mark entry), not
+from the cut of step 4. From run 5 the FLOW STAR companions of step 4 make
+it too. §2.8 gives the corrected chain.
+
 ### 2.4 Why the cycle does not depend on K
 
 - The start of step 4 is fixed by the tail rule, not by K: the actual
@@ -227,7 +263,190 @@ ends with NO_DEMAND_EDGE at run 7: H5 = 18, H6 = 31, H7 = 0 rows.
 2,633 confirmed, 0 provisional, SARIF identical. VERIFIED. One
 mechanism in, the cycle; the same mechanism out, convergence.
 
+### 2.7 Plain-Java reproduction (28 November)
+
+The cycle does not need a library model. The fixture
+`InsideCaseCycleSample#arrayLoopDoSome2` reproduces it with plain Java
+code. Branch `proto/inside-case-ablation-20261128` (`5bcf01adf`),
+print-only test `InsideCaseCycleDiagTest`, run limit 13, `REPEAT_RUN1`,
+run-1 mark mode FULL.
+
+```java
+Node[] items = sourceArray();               // source: every field of the result
+Node param = null;
+for (int i = 0; i < items.length; i++) {    // loop block B2 (the cookie loop)
+    Node it = items[i];
+    if (pick(i)) { param = it; break; }
+}
+Object bar = doSome2(param, k);             // block B3; param is var(16) (var(27) in OWASP)
+sinkShapesB(bar);                           // sink: arg0.$, arg0.b.$ or any field of arg0
+
+Object doSome2(Node p, boolean k) {         // the role of doSomething
+    Node r = new Node();
+    r.a = p;                                // the whole argument, one field down
+    r.b = p.b;                              // the sink shape arg0.b.$ reaches param.b.$
+    if (k) return r;
+    return inner(p.b);                      // inner(x) returns ((Node) x).b: a read two fields below p
+}
+```
+
+Short names: `A` = `Node#a`, `B` = `Node#b`.
+
+**Result.** VERIFIED (test output and owner traces):
+
+- The report is `inside-case-sink` confirmed from run 3, in every arm of
+  this section.
+- The analysis ends with POLICY (the run limit) in run 13. The hand-off
+  is an exact period-2 repeat from H7: the sorted rows of H7, H9, H11 and
+  H13 are equal (9 rows), and the rows of H8, H10 and H12 are equal (8
+  rows). From run 7 each forward run hands off 10 demand edges (5 in
+  `arrayLoopDoSome2`, 5 in `doSome2`), each backward run 9.
+- The chain is the OWASP chain (run 9 and H9, H10):
+
+  ```
+  B3 C2   var(16).B.MUST/T,N -> [var(16).B.*/T,D ; var(16).B.*/FLOW,N ; var(16).$/FLOW,N ; var(16).B.$/T,N ; var(16).B.B.$/T,N]
+  doSome2 arg(0).B.*/FLOW    -> {ret.MAY/FLOW},D       (the inside read inner(p.b))
+  REPLY   callerPremise=var(16).MUST/T  pub=arg(0).B.*/FLOW->{ret.MAY/FLOW},D     results=[{ret.MAY/T},D]
+  REPLY   callerPremise=var(16).MUST/T  pub=arg(0).B.MUST/FLOW->{ret.MUST/FLOW},N results=[{ret.MUST/T},N]
+  H9      var(16).MUST/T -> DemandTarget rows=(TARGET => var(16).MAY/T)
+  H10     ZERO -> {var(16).MAY/T},D      (the B3 entry; the same row in H2, H4, H6 and H8)
+  ```
+
+**Ablation of each link.** One arm per link, the same sink rules.
+VERIFIED:
+
+| Entry | Change against `arrayLoopDoSome2` | End | Run |
+| --- | --- | --- | ---: |
+| `arrayLoopDoSome2` | none | POLICY | 13 |
+| `arrayLoopDoSome2NoRead` | `doSome2` without `inner(p.b)` | NO_DEMAND_EDGE | 3 |
+| `arrayLoopDoSome2NoWrite` | `doSome2` without `r.a = p` | NO_DEMAND_EDGE | 3 |
+| `arrayLoopDoSome2AnyOnly` | the sink has the any-field position only | NO_DEMAND_EDGE | 3 |
+| `ifDoSome2` | `c ? items[0] : null` in place of the loop | NO_DEMAND_EDGE | 3 |
+| `arrayLoopDoSome` | helper `r.a = p; return inner(p.a)` and sink shape `arg0.a`: the exact shape lands at `param.$` | NO_DEMAND_EDGE | 3 |
+| `arrayLoopDoSome2` + `mustCoveredReply` | drop a DEMAND reply that a NORMAL MUST reply under the same caller start covers (acyclic-convergence-proposal §5.4, without a scope) | NO_DEMAND_EDGE | 11 |
+| `arrayLoopDoSome2` + `mustProbe` | M1 (§3) | POLICY | 13 |
+| `ifDoSome2` + `mustProbe` | M1 (§3) | POLICY | 13 |
+
+So each of the six parts is necessary in this fixture: the loop before
+the call, the any-field sink position, an exact sink shape one field
+below the argument, the whole-argument write, the same-depth copy (the
+`arrayLoopDoSome` arm) and the read below the copied field. About 30
+other variants in the sample end by run 7.
+
+With M1, `ifDoSome2` does not end: the `doSome2` MUST premise goes one
+field deeper in each forward run (H3 `arg(0).B.MUST/FLOW`, H5 `B.B`, H7
+`B.B.A`, H9 `B.B.A.B`, H11 `B.B.A.B.B`, H13 `B.B.A.B.B.A`), each with a
+DEMAND answer one field deeper (H13 `{ret.A.B.B.A.B.B.MAY/FLOW},D`).
+VERIFIED. This is the objection to M1 of §3: the start depth follows the
+run.
+
+### 2.8 The key obstacle
+
+Question: `doSomething` (and `doSome2`) is easy to summarize. Why does
+the analysis not close?
+
+1. **The summary exists.** In every forward run from run 3, `doSome2`
+   has the complete NORMAL row `arg(0).B.MUST/FLOW -> {ret.MUST/FLOW},N`,
+   and B3 applies it to its start `var(16).MUST/T` (§2.7, REPLY). The
+   NORMAL result reaches the sink, and the finding is confirmed in run 3.
+   VERIFIED. So the method summary is not the problem.
+2. **A STAR premise cannot carry a read of its hidden part.** A FLOW STAR
+   premise `p.*` stands for every exact shape `p.σ`, and its FLOW edges
+   keep the hidden suffix: `p.σ -> q.σ`. `inner(p.b)` reads the first
+   accessor of σ: σ = `B·σ'` gives `ret.σ'`, and another σ gives nothing.
+   No suffix-preserving edge says this, so `arg(0).B.*/FLOW` answers with
+   the DEMAND row `{ret.MAY/FLOW},D`: "some location of `ret`; give me a
+   deeper premise". One field deeper, `arg(0).B.B.*/FLOW` carries the
+   read: its DEMAND rows are only `ret.A.MAY` and `ret.B.MAY` (the C5
+   cuts of `r.a = p` and `r.b = p.b`), not `ret.MAY`. VERIFIED (H5 to
+   H13). This part is the `*` abstraction itself, and it is correct.
+3. **The demand answer arrives at a start that cannot refine it.** The
+   actual `arg(0).MUST/T` of the start `var(16).MUST/T` covers every
+   callee premise below `arg(0)`, so it also receives the answer of
+   `arg(0).B.*/FLOW`. The DEMAND result reaches the sink under the start
+   `var(16).MUST/T`. A target belongs to a start (`emitTarget(premise,
+   ...)`, `engine/BlockRunState.kt`), and the hand-off writes it in the MAY
+   form of the start: `TARGET => var(16).MAY/T`. That is the B3 entry
+   that made the start (`ZERO -> {var(16).MAY/T},D`, already in H2 from
+   the any-field sink). The backward run answers the target with the
+   same entry. VERIFIED (H2 to H12).
+4. **A demand that progresses has a deeper target.** In `mustOneField`
+   the DEMAND result comes from the STAR start `var(12).CT.*/T` itself.
+   Its target `TARGET => var(12).CT.*/T` is one field below the entry,
+   the backward run refines the entry to `var(12).CT.MAY`, the next start
+   is MUST at the entry path, and the analysis ends in run 5
+   (`mustTwoFields`: run 7, one field for each round). VERIFIED. In
+   `arrayLoopDoSome2` the target is at the entry: the refinement step is
+   zero.
+5. **The NORMAL answer does not retire it.** The same start has the
+   NORMAL answer `ret.MUST/T` at the same sink, and it covers `ret.MAY/T`.
+   Layers never subsume each other (T3). So the NORMAL witness does not
+   remove the DEMAND witness, and each forward run makes the same target
+   again.
+
+**Statement.** The key obstacle is a DEMAND answer that loses its
+address at the call. The callee knows what is unknown: the hidden suffix
+below `arg(0).B`. The caller start that receives the answer is at the
+depth of its entry, and it is already complete: a NORMAL MUST start
+(every shape is tainted), whose own NORMAL answer reaches the same sink.
+The target of this start asks the question that its entry already asks.
+So no row gets finer, and the hand-off repeats. In summary terms: the
+analysis has the right summary (MUST to MUST), but it also applies a
+coarser summary (STAR to MAY, DEMAND) to the same caller fact, and the
+demand of the coarser summary has no owner that can refine it.
+`doSome2` has no loop and no recursion, and it keeps 5 demand edges in
+each forward run to the run limit (VERIFIED), so the fixture breaks the
+acceptance requirement "acyclic code converges".
+
+**Why the links of §2.7 are needed** (INFERENCE from the ablation; only
+the native arm is traced):
+
+- No read: the STAR premise has a complete answer (step 2).
+- No `r.a = p`: run 2 has no coarse helper entry `ret.* -> arg(0).MAY`
+  (H2), which C2 turns into the shallow STAR premise, and no C5 cut below
+  `ret.A`.
+- Any-field position only: B3 has no exact entry below `var(16)`, so the
+  loop exit makes no actual one field below `var(16)` and no STAR start at
+  `var(16).B`.
+- No loop: the source is in the root scope, the start is ZERO, and its
+  target `TARGET => ZERO` is the root row of every hand-off; it makes no
+  entry.
+
+**The tested remedy and its price.** The MUST-cover reply rule
+(acyclic-convergence-proposal §5.4) drops the DEMAND answer of step 3
+when a NORMAL MUST answer under the same caller start covers it. On the
+fixture the analysis then ends in run 11 (NO_DEMAND_EDGE; forward demand
+edges 9, 4, 5, 7, 3, 0 in runs 1 to 11; report equal). VERIFIED. It
+closed the OWASP `doSomething` families. Without a scope it widened
+Conductor H7 2.2 times (181,935 against 84,720 rows; run 7 385 s against
+91 s) in the loop bodies of `ParametersUtils#replace` and `#replaceList`,
+because the dropped demand rows held coarse C5 cuts. With the acyclic
+scope it is a scope switch, which is rejected. That measurement is from
+23 November, before Group A, P3 and R1/R2 landed; it is not repeated on
+the current base.
+
+**Candidate directions.** INFERENCE; none is prototyped.
+
+| # | Direction | Progress measure | First test |
+| --- | --- | --- | --- |
+| O1 | The target keeps the address of the callee premise: a DEMAND result that comes from a callee premise P gives the target at the caller instance of P (here `var(16).B.*`, which B3 already has as a start), not at the start that receives it. | Each such target is at least one field below the entry of the receiving start, as in `mustOneField`. | Ablation on the fixture, then OWASP 01000 single entry. Risk: the instance must be a start of the caller; the target set changes, so the route census is needed. |
+| O2 | The MUST-cover reply rule of §5.4, without a scope, measured again on the current base. | Removes the anchor; no new form. | 3 solo Conductor launches against native, OWASP, Stirling-PDF. |
+| O3 | Find the maker of the Conductor widening of §5.4 (which coarse C5 cut held the depth-3 FLOW leaves of `replace` block 2) and fix it there. | As O2, without the C5 cost. | Owner trace of `replace` block 2 with the §5.4 flag. |
+
 ## 3. Rule M1: a MUST actual that fits the cap starts as itself
+
+**Status: WITHDRAWN (28 November, user decision).** M1 starts a MUST
+actual as itself only when the actual fits the relative cap. With one more
+counted field between the entry and the MUST tail (for example
+`var(27).BY.f1.MUST` below the entry `var(27).MAY`) the actual does not
+fit, C2 cuts it to a STAR start, and the cycle comes back. To start every
+MUST actual as itself breaks the `*` abstraction of the cap. The
+plain-Java fixture confirms the objection (§2.7): with the M1 probe,
+`arrayLoopDoSome2` still runs to the limit, and `ifDoSome2`, which ends
+in run 3 without M1, runs to the limit because its MUST premise goes one
+field deeper in each forward run. VERIFIED. F1 (§3.8) is the cost rule of
+M1 and is dropped with it. The rest of §3 and the M1 parts of §6 to §14
+are the record of the 27 November gate. The open problem is §2.8.
 
 ### 3.1 Statement
 
@@ -330,6 +549,9 @@ H5, and not for H6, H7 or the number of runs (two more runs in the same
 time). §11 weighs both.
 
 ### 3.8 Rule F1: the C5 companion clause takes FLOW MUST
+
+**Status: DROPPED with M1 (28 November).** F1 removes a cost that only
+M1 makes (§11: "F1 alone: none needed").
 
 F1 removes the cost that M1 causes on Conductor (§6.5). M1 and F1 are
 one landing unit: M1 stops the OWASP cycle, and F1 removes the cost
@@ -540,6 +762,126 @@ Withdraw H1 if one of these occurs:
 3. A module, jvm or rule suite fails with H1 on.
 4. The root summary store gets a normal form across its two parts. Then
    H1 removes nothing and is dead code.
+
+### 5.6 Formal definition of H1 (28 November)
+
+This section answers the question "does H1 add a subsumption rule, or
+does it only fix the arrival order?". Short answer: H1 adds no
+subsumption relation. It applies the relation that the store already
+uses, to a set of trees that the store never compares. It does not
+change the arrival order; it makes the hand-off rows of a lane
+independent of that order.
+
+**Lane.** At a barrier, fix a summary store S, a premise π and a lane
+λ = (base, layer, protection class). The lane holds the TAINT trees
+T_1, …, T_n of (S, π, λ) from both parts of the store: the diagonal
+relations and the scalar groups (§4.2). A tree T has a header
+h(T) = (t, E): its ANY tail t ∈ {MAY, MUST, STAR} and its exclusion E.
+A MAY tree has E = ∅ (`admittedTree`, `ap/Groups.kt`). VERIFIED (code).
+
+**Coordinates.** A coordinate of T is x = (h(T), p, k, m): a leaf path p,
+a leaf kind k ∈ {exact, any} and one mark m of that leaf. C(T) is the
+finite set of coordinates of T, and C(L) = ⋃ C(T_i) for a lane L.
+
+**Cover relation.** y ⪰ x ("y covers x") holds when y and x have the same
+mark and one of these rows holds (y = ((t_y, E_y), p, k_y, m),
+x = ((t_x, E_x), q, k_x, m); p ≤ q means that p is a prefix of q,
+p < q a strict prefix, and f(q − p) the first accessor after p):
+
+| Row | y | x | Path condition |
+| --- | --- | --- | --- |
+| R1 | exact | exact | q = p |
+| R2 | any, t_y = MAY | exact | p ≤ q |
+| R3 | any, t_y = MAY | any, every t_x | p ≤ q |
+| R4 | any, t_y = t_x ∈ {MUST, STAR} | any | q = p and E_y ⊆ E_x |
+| R5 | any, t_y = t_x = MUST | any | p < q and f(q − p) ∉ E_y |
+
+This table is the `at` and `below` masks of `TaintGroup.subtractSubsumed`
+(`ap/Groups.kt`, lines 372 to 388): a stored tree y removes from a tree x
+the coordinates that the table names. VERIFIED (code). No other relation
+takes part.
+
+**Lemma 1.** ⪰ is a preorder. Reflexive: R1, R3 and R4 with x = y.
+Transitive: by cases on the row of z ⪰ y. R1 and R2 make y exact, and an
+exact y covers only an equal exact x (R1). R3: every row that y ⪰ x can
+use keeps q at or below the path of y, so z covers x by R2 or R3. R4:
+y ⪰ x by R4 gives E_z ⊆ E_y ⊆ E_x; by R5, f(q − p) ∉ E_y ⊇ E_z. R5: z is
+MUST at p, y is MUST at p·σ with f(σ) ∉ E_z; y ⪰ x by R4 or R5 keeps x at
+or below p·σ, so f(q − p) = f(σ) ∉ E_z and z ⪰ x by R5. A proof by
+hand; not yet in Lean (the Lean model takes `cov` reflexive and
+transitive as hypotheses).
+
+**The normal form.** For a lane L and a total order σ on its trees, one
+pass visits the trees in σ order. At tree T_i it removes the coordinates
+that a coordinate of another current tree covers:
+
+  T_i := { x ∈ T_i | ¬∃ j ≠ i, ∃ y ∈ T_j : y ⪰ x }
+
+The passes repeat until no tree changes, and empty trees are dropped.
+NF_σ(L) is the result. Trees are not merged, and no coordinate is
+rewritten.
+
+**Rule H1.** For a lane with two or more TAINT trees, the hand-off
+projects NF_σ*(L), where σ* is the launch-independent order (header,
+then the sorted decoded leaves). Other lanes, FLOW and REACH edges, and
+trees with mixed protection are projected as they are (§5.1).
+
+**Theorem 1 (no new demand).** C(NF_σ(L)) ⊆ C(L). PROVED
+(`HandoffLaneSubsume.normalize_sub`).
+
+**Theorem 2 (no lost coverage).** For every x ∈ C(L) there is
+y ∈ C(NF_σ(L)) with y ⪰ x. So the union of the location sets of the lane
+does not change. PROVED (`normalize_covers`, for every reflexive and
+transitive relation).
+
+**Theorem 3 (canonical form).** Assume that each input tree is
+irredundant: no two different coordinates of one tree cover each other.
+(The scalar groups have this from `TaintGroup.canonicalize`, VERIFIED
+(code); for the diagonal relations it is INFERENCE.) Let ≡ be mutual
+cover. Then for every order σ, C(NF_σ(L)) holds exactly one element of
+each ⪰-maximal ≡-class of C(L), and no other element.
+Proof. (i) At the fixed point, no kept x is covered by a coordinate of
+another tree. (ii) A kept x is maximal: if z ⪰ x and not x ⪰ z, then by
+Theorem 2 some kept w ⪰ z ⪰ x; w in another tree contradicts (i); w in
+the tree of x is w = x by irredundance, so x ⪰ z, a contradiction.
+(iii) Each maximal class keeps at least one element: Theorem 2 gives a
+kept w ⪰ m, and maximality gives w ≡ m. (iv) At most one: two kept
+equivalent elements contradict (i) in two trees and irredundance in one
+tree. NOT YET IN LEAN; the Lean file states the weaker fact that the
+normal form is not order-independent without the sort key.
+
+**Corollaries.**
+
+1. **H1 adds no subsumption relation.** It uses only ⪰, the relation of
+   the TaintGroup law, and only its removal half. What is new is the
+   domain: CURRENT applies the law inside the scalar groups of a lane,
+   and H1 applies it across both parts of the lane, at the read.
+2. **Two orders give the same rows, up to which tree holds a shared
+   coordinate.** By Theorem 3, NF_σ and NF_τ keep the same ≡-classes.
+   They can differ only in which tree holds a coordinate that two trees
+   share (an exact leaf, or an any leaf under two equal headers). With
+   the fixed σ*, the projected rows are a function of the lane's
+   coordinates, so they do not depend on the arrival order.
+3. **A lane with no cross-tree cover is unchanged** (NF(L) = L): no step
+   removes a coordinate. So H1 changes a lane only where a coordinate of
+   one tree covers a coordinate of another tree.
+
+**What H1 does not do.**
+
+- It does not change the arrival order. Inside run 6 the order is still
+  the identity-hash order of §6.11, and the in-run publications still
+  depend on it. H1 acts only on what the barrier hands off.
+- It does not remove the other order dependences: H3 to H5 still differ
+  between native launches (§6.10, §6.11). These are different rows, not
+  a covered pair inside one lane.
+- It does not keep the starts of the next run. C2 is not monotone in
+  ⪰: a removed deep EXACT row can take away an EXACT NORMAL start that
+  the covering MAY row does not make (§7.2, §9 R1, D2).
+- "H1 gives the CURRENT rows of the cover-first order" is VERIFIED for
+  the Stirling-PDF lane only (§4.2: when the MAY value comes first, the
+  exact value is not fresh at the completion store). For every lane it is
+  INFERENCE: it needs the freshness test of the completion store to be
+  the same ⪰, which is not checked.
 
 ## 6. Gate
 
@@ -1238,6 +1580,12 @@ VERIFIED (`f1long/`, `gate-queue33.log`, `gate-queue36.log`,
   7 are faster, runs 3, 5 and 6 slower.
 
 ### 6.10 Root cause of the Stirling-PDF fast-form time, and rule H2 (gate queues 39 to 51)
+
+**Status of H2: POSTPONED (28 November, user decision)** for
+simplicity. H2 has no large time effect: it removes the costly sub-form
+of the landing set, and without M1 a covered result gives no new start,
+so H2 alone has no cost to remove (§11). The root cause below stays
+valid.
 
 The landing set gives the fast form in every Stirling-PDF launch (9 of 9
 launches to run 11). But the fast form has two sub-forms, and one of them
@@ -2065,6 +2413,10 @@ again in the code. Verdicts: **CONFIRMED** (true in the code),
 
 ## 11. WI classification
 
+28 November: M1 is withdrawn, F1 is dropped and H2 is postponed (§14).
+The rows of M1, F1 and H2 below are the record of the gate. The landing
+candidate is H1 alone (its row and §11.1).
+
 | Rule | Improvement | Negative consequence | Verdict |
 | --- | --- | --- | --- |
 | H1 | Stirling-PDF: the fast form in every H1 launch, including the 3 launches where run 6 made the extra row (§5.2); a slow native launch takes 7x the wall time and loses 2 provisional entries at the timeout (§6.3). Fewer hand-off rows: Conductor H4 to H7 -2% to -9%, Stirling-PDF H7 860 against 876-885, OWASP 13 fewer at H4 (§6.2, §6.3). After H4, OWASP follows one of its order-dependent native forms (H5/H6 = 53/109, 79/165 or 108/242 in native launches); H1 launch 1 had 108/228. | None measured: results equal on all projects, Stirling-PDF SARIF byte-identical and route census equal, suites pass. R1 (an EXACT NORMAL start can go) is the CURRENT store law; it is the same start set as a native fast launch. | **WI.** The spec question of R1 is a user decision (§14, D2). 3 launches per project: §5.2, §6.3, §11.1. |
@@ -2127,6 +2479,14 @@ is CURRENT + H1). Rows are `BIDI_HANDOFF_COMPACTION rows=`. VERIFIED
 [x] Quiet-control launches of the landing set (OWASP 1, Stirling 2)   §6.7
 [x] Source of the §4.2 order (premise-group order, intervention 5/5)  §4.2, §6.11
 [x] H2 alone: slow-form rate and the decision path (traced)          §6.10, §6.11
+[x] 28 Nov: OWASP cycle in plain Java, no library model (exact period 2) §2.7
+[x] 28 Nov: ablation of each of the six links of the plain-Java cycle  §2.7
+[x] 28 Nov: M1 probe on the fixture (cycle stays; a converging case diverges) §2.7, §3
+[x] 28 Nov: corrected cycle chain (target on the NORMAL MUST start)     §2.3, §2.8
+[x] 28 Nov: key obstacle stated, tested remedy and its price            §2.8
+[x] 28 Nov: formal definition of H1 (relation, normal form, theorems)   §5.6
+[ ] H1 Theorem 3 (canonical form) in Lean                              §5.6
+[ ] Prototype of one OWASP direction (O1, O2 or O3)                    §2.8
 ```
 
 ## 13. Evidence paths
@@ -2136,6 +2496,10 @@ is CURRENT + H1). Rows are `BIDI_HANDOFF_COMPACTION rows=`. VERIFIED
   `owasp/v3-routes` (route census), `owasp/full-mp` (probe v1),
   `owasp/v2-trace` and `owasp/routes-mp` (probe v2),
   `owasp/single-01474-a` (EXACT control).
+- Plain-Java fixture (§2.7, §2.8): `plain-java-20261128/` (owner traces
+  of the native arm, the M1 probe and the controls; `README.md` has the
+  command). Branch `proto/inside-case-ablation-20261128` (`5bcf01adf`),
+  `InsideCaseCycleSample`, `InsideCaseCycleDiagTest`.
 - Stirling-PDF: `stirling/launches/` (see the Stirling report §13).
 - Gate: `gate/`, `gate-queue3.log`.
 - M1 v4 and v5: `gate5/` (v4, native and the route census),
@@ -2209,6 +2573,12 @@ is CURRENT + H1). Rows are `BIDI_HANDOFF_COMPACTION rows=`. VERIFIED
   `protoReplayBatch`).
 
 ## 14. Decisions for the user
+
+**Decisions of 28 November.** D1: not landed (M1 withdrawn, F1
+dropped). D3: no longer needed (it was a consequence of M1). D4: H2
+postponed. D2 stays open: H1 can land alone. New open item D5: the OWASP
+direction of §2.8 (O1, O2 or O3). The text of D1 to D4 below is the 27
+November state.
 
 **D1. Land M1 + F1 + H1 as one set (recommended).** The OWASP fix is
 designed and gated: M1 (§3) stops the cycle with the start row of ap.md
@@ -2295,3 +2665,15 @@ Landing work if D4 is accepted (no flags, no counters in landed code):
 The alternative is to keep CURRENT and accept the sub-form as part of
 the D1 price (up to 8% of the Stirling-PDF wall time in about 40% of the
 launches).
+
+**D5. The OWASP direction (open, 28 November).** §2.8 gives the key
+obstacle: the DEMAND answer of a callee STAR premise reaches the sink
+under a NORMAL MUST caller start, and the target of that start is its own
+entry, so the demand never gets finer. Three directions, none
+prototyped: O1 (the target keeps the address of the callee premise), O2
+(the MUST-cover reply rule of acyclic-convergence-proposal §5.4 without a
+scope, measured again on the current base) and O3 (fix the coarse C5
+cut that made the §5.4 cost on Conductor). Recommended order: O2 first,
+because the flag exists and the only measurement of its cost is from
+before Group A, P3 and R1/R2; then O3 if the cost stays; O1 as an
+independent ablation on the fixture.
