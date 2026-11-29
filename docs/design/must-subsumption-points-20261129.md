@@ -75,7 +75,7 @@ tested directly.
 | Suites | UR: jvm and rule suite equal. Dataflow: 6 new failures. 2 are the expected baseline end assertions (O), 3 come from T, 1 from P/H (§6.5). HI: jvm and rule suite equal; dataflow: the 2 baseline end assertions and the one P/H test (§6.6). |
 | Rule-condition input (T) | Not valid: it fails `UniformCoverageOriginAuditTest`, which pins the second route to a sink (§5). Removed. |
 | Reviewer attack | 9 attacks; 5 CONFIRMED in the code. Two are fixed in HI (identity covers, T). Two need fixtures (§9). |
-| ZERO premise | INFERENCE: H must not cover under the ZERO premise, where routes from different sources merge (§4.3). Not yet in the prototype. |
+| ZERO premise | The exclusion proposed in §4.3 is WITHDRAWN (user, 29 November: the cover CL is sound; no exclusions such as the ZERO premise; design the application points). |
 
 ## 1. Notation
 
@@ -202,6 +202,10 @@ actual). Only the offer sees the actual and both premises together. That
 is rule MC (O). INFERENCE from §4.1 and the premise matching.
 
 ### 4.3 The ZERO premise mixes routes
+
+**Withdrawn as a rule proposal** (user, 29 November): CL is sound, and the
+rule has no premise exclusions. The text below stays as the record of the
+question. It is the same question as the sink point of §5.
 
 For a non-zero premise `P`, every conclusion comes from `P`. The NORMAL
 cover and the covered DEMAND row serve the same callers' actuals.
@@ -442,7 +446,9 @@ premise, fixtures for attacks 1 and 4, and the HI launches of §10.
 
 ## 12. Next form
 
-HIZ = HI plus: H does not cover under the ZERO premise (§4.3). Then:
+Superseded (user, 29 November): no premise exclusions; the application
+points are to be designed again. The former plan was: HIZ = HI plus: H
+does not cover under the ZERO premise (§4.3). Then:
 analyze `NaiveClosureFanoutTest` (a ZERO-premise row); a fixture for the
 ZERO merge inside a callee (the callee form of
 `UniformCoverageOriginAuditTest`); fixtures for attacks 1 and 4; the full
@@ -451,7 +457,10 @@ launches); then the spec and the Lean model of CL at the hand-off.
 
 ## 13. Decisions for the user
 
-**D1 (recommended).** Continue with HIZ: the cover at the hand-off (per
+Status: D1 withdrawn by the user (no ZERO exclusion; CL is sound; design
+the application points). D2 and D3 are open again in that redesign.
+
+**D1 (withdrawn).** Continue with HIZ: the cover at the hand-off (per
 non-zero premise) plus MC at the offer, without identity covers and
 without the cover at sinks. Reason: these are the two points where the
 DEMAND fact and its NORMAL cover come from the same input, and H does not
