@@ -5,6 +5,9 @@ Status: PROTOTYPE, gated 28-29 November 2026. Direction O2 of
 Verdict (§12): **not WI alone.** MC ends OWASP and two acyclic baselines
 with equal results and routes, but on Conductor it makes run 7 2.7 times
 slower (root cause in §7). Decisions: §15.
+Follow-up (29 November): [must-subsumption-points-20261129.md](must-subsumption-points-20261129.md)
+(rule MS). The same cover at the hand-off removes the Conductor cost of
+MC; the cover at the sink (MCT) is not valid.
 
 Question of the user: "whenever we have 2 edges like X -> smth.MUST and
 X -> smth.MAY, can we subsume the second one?" This document designs that
