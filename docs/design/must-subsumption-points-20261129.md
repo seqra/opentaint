@@ -39,6 +39,10 @@ Answers in short:
    EXACT or MUST conclusion covers the DEMAND conclusion at the same
    coordinates). Protected pairs need a lane rule (§7).
 
+Follow-up (29 November): [must-subsumption-handoff-20261129.md](must-subsumption-handoff-20261129.md)
+(rule MS-T: the cover at the hand-off only, on captured rule-condition
+edges, with a provenance closure; proposed WI).
+
 Design rules: [design-guide.md](../../spec/design-guide.md).
 
 Branches (not pushed):
