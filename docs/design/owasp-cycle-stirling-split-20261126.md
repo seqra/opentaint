@@ -66,7 +66,8 @@ tested directly.
 | B1 | The landing-set fast form of Stirling-PDF has a costly sub-form: runs 6 to 11 take 6 to 7 s more in 8 of 20 launches. | Two saved records of a getter answer one call, and the result of one covers the result of the other. A statement sends only the fresh part of a fact, so the covered result goes on if its record replays first. The replay order is the slot order of the identity hashes of the two premise keys in an `IdentityHashMap` (`FlowBackedSummaries.groups`), so it is random per launch. With M1 + F1 the covered result gives `safeMimeDecode` and `decodeMimeHeader` an extra deeper MUST start (§6.10). | **H2**: one replay of saved records is one batch; its TAINT and FLOW results arrive at one scratch statement store in a launch-independent general-first order before the caller resumes (§6.10). | Ablation of the replay order: the order alone decides the sub-form (3 of 3 each way). H2: the cheap sub-form in 5 of 5 launches to run 11 and in 7 of 7 to run 7, also under the forced costly order; results, SARIF and routes equal; suites equal; Conductor not worse (3 launches). | **WI** with the landing set (D4) |
 
 28 November: rows A, A1 and A2 have no rule after the withdrawal of M1
-and F1; row A is open (§2.8). Row B1 needs no rule without M1 (H2
+and F1; row A is open (§2.8). 29 November: direction O2 for row A is
+gated as rule MC ([must-cover-reply-20261128.md](must-cover-reply-20261128.md)). Row B1 needs no rule without M1 (H2
 postponed). Row B stays with H1.
 
 The landing set is **M1 + F1 + H1**, and H2 goes on top of it (D4). No rule relaxes a cap, stops on
@@ -425,15 +426,17 @@ scope it is a scope switch, which is rejected. That measurement is from
 23 November, before Group A, P3 and R1/R2 landed; it is not repeated on
 the current base.
 
-**Candidate directions.** INFERENCE; none is prototyped.
+**Candidate directions.** INFERENCE when written. O2 is prototyped and
+gated as rule MC in [must-cover-reply-20261128.md](must-cover-reply-20261128.md)
+(28-29 November).
 
 | # | Direction | Progress measure | First test |
 | --- | --- | --- | --- |
 | O1 | The target keeps the address of the callee premise: a DEMAND result that comes from a callee premise P gives the target at the caller instance of P (here `var(16).B.*`, which B3 already has as a start), not at the start that receives it. | Each such target is at least one field below the entry of the receiving start, as in `mustOneField`. | Ablation on the fixture, then OWASP 01000 single entry. Risk: the instance must be a start of the caller; the target set changes, so the route census is needed. |
-| O2 | The MUST-cover reply rule of §5.4, without a scope, measured again on the current base. | Removes the anchor; no new form. | 3 solo Conductor launches against native, OWASP, Stirling-PDF. |
+| O2 | The MUST-cover reply rule of §5.4, without a scope, measured again on the current base. | Removes the anchor; no new form. | 3 solo Conductor launches against native, OWASP, Stirling-PDF. **Done (rule MC):** OWASP ends in run 7 with equal results and routes; Conductor run 7 2.7 times slower, root cause in §7 of the MC document. |
 | O3 | Find the maker of the Conductor widening of §5.4 (which coarse C5 cut held the depth-3 FLOW leaves of `replace` block 2) and fix it there. | As O2, without the C5 cost. | Owner trace of `replace` block 2 with the §5.4 flag. |
 
-### 2.9 Without MUST there is no cycle (29 November)
+### 2.9 Without MUST there is no cycle (28 November)
 
 Question: can the cycle occur without a MUST fact, for example with a
 source that marks one concrete deep field chain?
@@ -2531,9 +2534,9 @@ is CURRENT + H1). Rows are `BIDI_HANDOFF_COMPACTION rows=`. VERIFIED
 [x] 28 Nov: corrected cycle chain (target on the NORMAL MUST start)     §2.3, §2.8
 [x] 28 Nov: key obstacle stated, tested remedy and its price            §2.8
 [x] 28 Nov: formal definition of H1 (relation, normal form, theorems)   §5.6
-[x] 29 Nov: no MUST, no cycle (8 exact-source arms converge)            §2.9
+[x] 28 Nov: no MUST, no cycle (8 exact-source arms converge)            §2.9
 [ ] H1 Theorem 3 (canonical form) in Lean                              §5.6
-[ ] Prototype of one OWASP direction (O1, O2 or O3)                    §2.8
+[x] 29 Nov: O2 (rule MC) prototyped and gated                          must-cover-reply-20261128.md
 ```
 
 ## 13. Evidence paths
@@ -2625,7 +2628,8 @@ is CURRENT + H1). Rows are `BIDI_HANDOFF_COMPACTION rows=`. VERIFIED
 dropped). D3: no longer needed (it was a consequence of M1). D4: H2
 postponed. D2 stays open: H1 can land alone. New open item D5: the OWASP
 direction of §2.8 (O1, O2 or O3). The text of D1 to D4 below is the 27
-November state.
+November state. 29 November: D5 has the gate of O2 (rule MC) and its
+own decisions in [must-cover-reply-20261128.md](must-cover-reply-20261128.md) §15.
 
 **D1. Land M1 + F1 + H1 as one set (recommended).** The OWASP fix is
 designed and gated: M1 (§3) stops the cycle with the start row of ap.md
