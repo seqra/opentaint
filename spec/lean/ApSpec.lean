@@ -200,6 +200,7 @@ import ApSpec.BackCondRules
 import ApSpec.BackNDRefine
 import ApSpec.BackCondExamples
 import ApSpec.BackCondImpl
+import ApSpec.HtpHandoff
 import ApSpec.MustStartFit
 import ApSpec.HandoffLaneSubsume
 import ApSpec.ReplayBatch

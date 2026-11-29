@@ -230,7 +230,9 @@ Why withdrawn:
 > (§I.4.2), it covers DEMAND target rows by NORMAL target rows of the same
 > sink (§I.4.3). It keeps a covered row that a kept row needs (§I.4.4). It
 > builds the next seeds from the edges that stay (§I.4.5).
-> Status: **PROPOSED**.
+> Status: **PROPOSED**. Dedicated spec, with the report differences
+> against native, their tests and the candidate H7':
+> [htp-handoff-cover.md](htp-handoff-cover.md).
 
 HTP reads final sets only. The target rows and witness edges are tested
 when the run exports are captured: after global quiescence, before the
