@@ -26,10 +26,14 @@ import ApSpec.HandoffLaneSubsume
      MAY below it" (`Vec`).
   7. SA7 (the identity test counts every applicable summary): each location that passes the ALIASES guard
      natively passes it under SA + SA7 (`guard_keeps_locations`).
+  8. SA PER INPUT LEAF: the input tree is a set of facts; SA covers the replies of a leaf only by the saved results
+     of the same leaf, so every (source, location) pair stays (`saLeaves_pairs`); the merged form can lose a pair
+     (`Vec.merged_loses_pair`).
 
   NOT CLAIMED: that SA + HZ hands off a subset of the native demand in every program. SA changes the in-run facts
   (a dropped reply makes no downstream facts; the in-layer normal form is not monotone, `Vec.sa_alone`). Not
-  claimed: the source/sink pairs of a reply under a ZERO caller premise (spec gap G2).
+  claimed: that the code applies a summary to a tree as the union of its leaves (A-LEAF, spec); the pair theorem
+  needs it.
 
   All proofs are constructive (see the `#print axioms` lines).
 -/
@@ -263,6 +267,47 @@ theorem hz_h1s_covers (cov : α → α → Bool) (hrefl : ∀ x, cov x x = true)
   · exact Or.inr hn
 
 end Generic
+
+/-! ## 8. SA per input leaf (user, 30 Nov)
+
+  The input tree of an offer is a compact form of a SET of facts: each leaf (branch) is one fact. SA works per
+  leaf: the replies of a leaf are covered only by the saved results of the same leaf. So a MUST leaf cannot remove
+  the reply of a `$` leaf. Under the ZERO premise the leaves can come from different sources; per leaf, each
+  (source, location) pair stays. -/
+
+section PerLeaf
+variable {α : Type} (xcov : α → α → Bool)
+
+/-- One input leaf: its saved cover coordinates and its current replies. -/
+structure LeafIn (α : Type) where
+  covers : List α
+  replies : List (List α)
+
+/-- SA on one leaf. -/
+def saLeaf (a : LeafIn α) : LeafIn α := { a with replies := sa xcov a.covers a.replies }
+
+/-- The facts of one leaf at the resume point. -/
+def leafFacts (a : LeafIn α) : List α := a.covers ++ a.replies.flatten
+
+variable {S Loc : Type} (mem : α → Loc → Bool)
+
+/-- A (source, location) pair that the input reaches: some leaf of that source holds the location. -/
+def PairOf (ins : List (S × LeafIn α)) (s : S) (l : Loc) : Prop :=
+  ∃ e ∈ ins, e.1 = s ∧ Holds mem (leafFacts e.2) l
+
+/-- PER-LEAF SA KEEPS EVERY (source, location) PAIR (with INV-R per leaf). -/
+theorem saLeaves_pairs (hsound : ∀ n d l, xcov n d = true → mem d l = true → mem n l = true)
+    (ins : List (S × LeafIn α)) (s : S) (l : Loc) :
+    PairOf mem (ins.map (fun e => (e.1, saLeaf xcov e.2))) s l ↔ PairOf mem ins s l := by
+  constructor
+  · rintro ⟨e', he', hs, hl⟩
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp he'
+    exact ⟨e, he, hs, (sa_same_locations xcov mem hsound e.2.covers e.2.replies l).mp hl⟩
+  · rintro ⟨e, he, hs, hl⟩
+    exact ⟨(e.1, saLeaf xcov e.2), List.mem_map.mpr ⟨e, he, rfl⟩, hs,
+      (sa_same_locations xcov mem hsound e.2.covers e.2.replies l).mpr hl⟩
+
+end PerLeaf
 
 /-! ## 7. Rule SA7: the identity test counts every applicable summary
 
@@ -502,6 +547,18 @@ def idCover : List (PF Coord) := [⟨([], .must), true, false⟩]
 theorem sa7_native : passGuard (nativeAt idCover [finer1]) = [([1], .may)] := by decide
 theorem sa7_more : passGuard (saAt xc idCover [finer1]) = [([], .must)] := by decide
 
+/-- Per leaf (the G2 case). Paths below `r`: accessor 1 is `f`, accessor 2 is `g`. Leaf A (`m.MUST`, source 1):
+    cover `r.MUST`, reply `r.g.MAY`. Leaf B (`m.f.$`, source 2): cover `r.f.$`, reply `r.g.MAY`. -/
+def coverA : List Coord := [([], .must)]
+def coverB : List Coord := [([1], .exact)]
+def replyG : List Coord := [([2], .may)]
+/-- Leaf A: its own MUST cover removes its reply (source 1 keeps `r.g` through `r.MUST`). -/
+theorem leafA_removed : sa xc coverA [replyG] = [] := by decide
+/-- Leaf B: no MUST cover of its own, the reply stays (source 2 keeps `r.g`). -/
+theorem leafB_kept : sa xc coverB [replyG] = [replyG] := by decide
+/-- The merged form: the cover of A removes the reply of B too; the pair (source 2, `r.g`) has no fact left. -/
+theorem merged_loses_pair : sa xc (coverA ++ coverB) [replyG] = [] := by decide
+
 end Vec
 
 end ApSpec.MustCoverApply
@@ -521,5 +578,8 @@ end ApSpec.MustCoverApply
 #print axioms ApSpec.MustCoverApply.guard_keeps_locations
 #print axioms ApSpec.MustCoverApply.reEmit_sub
 #print axioms ApSpec.MustCoverApply.Vec.sa7_more
+#print axioms ApSpec.MustCoverApply.saLeaves_pairs
+#print axioms ApSpec.MustCoverApply.Vec.leafB_kept
+#print axioms ApSpec.MustCoverApply.Vec.merged_loses_pair
 #print axioms ApSpec.MustCoverApply.Vec.sa_alone
 #print axioms ApSpec.MustCoverApply.Vec.zero_mixes
