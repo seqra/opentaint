@@ -9,23 +9,11 @@ import (
 	"github.com/seqra/opentaint/internal/utils"
 )
 
-// issueKind is what a rule load problem means for the rules.
-type issueKind int
-
-const (
-	// issueError stops the rule, or the whole file at the file level: the rule is wrong.
-	issueError issueKind = iota
-	// issueUnsupported stops the rule: the rule uses a feature that the analyzer lacks.
-	issueUnsupported
-	// issueInternal stops the rule because of a fault in the analyzer.
-	issueInternal
-	// issueWarning lets the rule load, possibly without a part of it.
-	issueWarning
-)
-
+// ruleLoadIssue is a problem with a rule, or with a whole rules file at the file level. A blocking
+// problem stops the rule or the file, and a non-blocking one lets it load, possibly in part.
 type ruleLoadIssue struct {
-	kind    issueKind
-	message string
+	blocking bool
+	message  string
 }
 
 type ruleIssues struct {
@@ -116,36 +104,23 @@ func rulesFilePath(name string, rulesetPaths []string) string {
 func issuesIn(entries []TraceEntry) []ruleLoadIssue {
 	var issues []ruleLoadIssue
 	for _, entry := range entries {
-		kind, ok := kindOf(entry)
-		if !ok {
-			continue
+		if isProblem(entry) {
+			issues = append(issues, ruleLoadIssue{blocking: entry.Severity == SeverityBlocking, message: entry.Message})
 		}
-		issues = append(issues, ruleLoadIssue{kind: kind, message: entry.Message})
 	}
 	return issues
 }
 
-// kindOf classifies a trace entry. Info entries and the internal warnings that need no action
-// are not problems.
-func kindOf(entry TraceEntry) (issueKind, bool) {
-	blocking := entry.Severity == SeverityBlocking
+// isProblem reports whether a trace entry is a problem to show. Info entries and the internal
+// warnings that need no action are not.
+func isProblem(entry TraceEntry) bool {
 	switch entry.Category {
-	case CategoryRuleIssue:
-		if blocking {
-			return issueError, true
-		}
-		return issueWarning, true
-	case CategoryUnsupported:
-		if blocking {
-			return issueUnsupported, true
-		}
-		return issueWarning, true
+	case CategoryRuleIssue, CategoryUnsupported:
+		return true
 	case CategoryInternalWarning:
-		if blocking {
-			return issueInternal, true
-		}
+		return entry.Severity == SeverityBlocking
 	}
-	return 0, false
+	return false
 }
 
 // Print prints the problems in one block, or says that there are none.
@@ -170,18 +145,7 @@ func (r RuleLoadIssues) Print(out *output.Printer) {
 func issueItems(out *output.Printer, issues []ruleLoadIssue) []any {
 	items := make([]any, 0, len(issues))
 	for _, issue := range issues {
-		var label string
-		switch issue.kind {
-		case issueError:
-			label = out.ErrorLabel("Error:")
-		case issueUnsupported:
-			label = out.ErrorLabel("Unsupported:")
-		case issueInternal:
-			label = out.ErrorLabel("Internal error:")
-		default:
-			label = out.WarningLabel("Warning:")
-		}
-		items = append(items, label+" "+issue.message)
+		items = append(items, out.ProblemItem(issue.blocking, issue.message))
 	}
 	return items
 }
@@ -222,7 +186,7 @@ func (r RuleLoadIssues) total() string {
 func countWarnings(issues []ruleLoadIssue) int {
 	n := 0
 	for _, issue := range issues {
-		if issue.kind == issueWarning {
+		if !issue.blocking {
 			n++
 		}
 	}
@@ -231,7 +195,7 @@ func countWarnings(issues []ruleLoadIssue) int {
 
 func anyBlocking(issues []ruleLoadIssue) bool {
 	for _, issue := range issues {
-		if issue.kind != issueWarning {
+		if issue.blocking {
 			return true
 		}
 	}

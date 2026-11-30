@@ -253,6 +253,16 @@ func (p *Printer) WarningLabel(label string) string {
 	return p.theme.Warning.Render(label)
 }
 
+// ProblemItem returns a problem inside a block: `Error: <message>`, or `Warning: <message>` when
+// isError is false, with the causes under it, one on each line.
+func (p *Printer) ProblemItem(isError bool, message string, causes ...string) string {
+	label := p.WarningLabel("Warning:")
+	if isError {
+		label = p.ErrorLabel("Error:")
+	}
+	return strings.TrimSuffix(label+" "+message+"\n"+formatCauses(causes), "\n")
+}
+
 // ── Suggestion ───────────────────────────────────────────────────────
 
 // Suggestion is one entry in a Suggestions block: a description and an

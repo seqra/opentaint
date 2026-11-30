@@ -1,9 +1,12 @@
 package load_trace
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/seqra/opentaint/internal/output"
 )
 
 func TestRulesFilePath(t *testing.T) {
@@ -58,38 +61,51 @@ func TestRulesFilePathKeepsAnAmbiguousName(t *testing.T) {
 	}
 }
 
-func TestCollectRuleLoadIssues(t *testing.T) {
-	blocking := func(category Category) TraceEntry {
-		return TraceEntry{Type: "Error", Message: "Details: problem.", Category: category, Severity: SeverityBlocking}
+func TestRuleLoadIssuesPrint(t *testing.T) {
+	entry := func(message string, category Category, severity Severity) TraceEntry {
+		return TraceEntry{Type: "Error", Message: message, Category: category, Severity: severity}
 	}
-	nonBlocking := func(category Category) TraceEntry {
-		return TraceEntry{Type: "Error", Message: "Details: note.", Category: category, Severity: SeverityNonBlocking}
-	}
+	internalNote := entry("Skipped an unused pattern", CategoryInternalWarning, SeverityNonBlocking)
 	trace := &SemgrepLoadTrace{FileTraces: []SemgrepFileLoadTrace{
-		{Path: "broken.yaml", Entries: []TraceEntry{blocking(CategoryRuleIssue)}},
+		{Path: "broken.yaml", Entries: []TraceEntry{entry("Invalid YAML at line 3, column 14", CategoryRuleIssue, SeverityBlocking)}},
 		{
-			Path:    "bad.yaml",
-			Entries: []TraceEntry{nonBlocking(CategoryRuleIssue), {Type: "Info", Message: "Found 3 supported rules"}},
+			Path: "bad.yaml",
+			Entries: []TraceEntry{
+				entry("Ignored the unknown property `pattern-regex`", CategoryUnsupported, SeverityNonBlocking),
+				{Type: "Info", Message: "Found 3 supported rules"},
+			},
 			RuleTraces: []*SemgrepRuleLoadTrace{
 				{RuleId: "bad.yaml:syntax", RuleIdInFile: "syntax", Steps: []*SemgrepRuleLoadStepTrace{
-					{Entries: []TraceEntry{blocking(CategoryRuleIssue), nonBlocking(CategoryInternalWarning)}},
+					{Entries: []TraceEntry{entry("Invalid pattern", CategoryRuleIssue, SeverityBlocking), internalNote}},
 				}},
-				{RuleId: "bad.yaml:regex", RuleIdInFile: "regex", Entries: []TraceEntry{blocking(CategoryUnsupported)}},
+				{RuleId: "bad.yaml:regex", RuleIdInFile: "regex", Entries: []TraceEntry{
+					entry("Skipped the rule with no pattern", CategoryUnsupported, SeverityBlocking),
+				}},
 				{RuleId: "bad.yaml:good", RuleIdInFile: "good"},
 			},
 		},
-		{Path: "clean.yaml", Entries: []TraceEntry{nonBlocking(CategoryInternalWarning)}},
+		{Path: "clean.yaml", Entries: []TraceEntry{internalNote}},
 	}}
+	var buf bytes.Buffer
+	out := output.NewWithWriter(&buf)
+	_ = out.Configure("never", false)
 
-	issues := CollectRuleLoadIssues(trace, nil)
-	if len(issues.files) != 2 {
-		t.Fatalf("files with issues = %d, want 2 (clean.yaml has only an internal note)", len(issues.files))
-	}
-	if rules := issues.files[1].rules; len(rules) != 2 || rules[0].id != "syntax" || rules[1].id != "regex" {
-		t.Errorf("rules with issues = %+v, want syntax and regex", rules)
-	}
-	if got, want := issues.total(), "1 file and 2 rules skipped, 1 warning"; got != want {
-		t.Errorf("total() = %q, want %q", got, want)
+	CollectRuleLoadIssues(trace, nil).Print(out)
+
+	want := `╭─Rule Loading─╮
+╰─┬────────────╯
+  ├─ broken.yaml
+  │  └─ Error: Invalid YAML at line 3, column 14
+  ├─ bad.yaml
+  │  ├─ Warning: Ignored the unknown property ` + "`pattern-regex`" + `
+  │  ├─ syntax
+  │  │  └─ Error: Invalid pattern
+  │  └─ regex
+  │     └─ Error: Skipped the rule with no pattern
+  └─ Total: 1 file and 2 rules skipped, 1 warning
+`
+	if buf.String() != want {
+		t.Errorf("Print() =\n%s\nwant\n%s", buf.String(), want)
 	}
 	if !CollectRuleLoadIssues(&SemgrepLoadTrace{}, nil).Empty() {
 		t.Error("an empty trace should have no issues")

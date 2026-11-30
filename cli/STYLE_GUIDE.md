@@ -117,6 +117,19 @@ steps go in the output.
     the new build file has only the libraries from --dependency
   ```
 
+- A problem inside a block is an item of the same form: `Error: <message>` when the problem
+  stopped the work on what it is about, `Warning: <message>` when the work went on. No other
+  labels. The causes go under the message, one on each line:
+
+  ```
+  ├─ /home/user/app/.opentaint/pass-through/sinks.yaml
+  │  └─ Error: Invalid YAML at line 3, column 3
+  │       expected the node content, but found '-'
+  ```
+
+- The analyzer writes the messages of its reports in the form of this guide, and the CLI prints
+  them as they are. It does not cut, split, or join them
+
 - A usage error, such as an unknown flag or command, ends with ``Run `<command> --help` for
   usage``, the help of the command that the user ran. A mistyped command comes with
   ``Did you mean `<command>`?`` before it
