@@ -203,5 +203,6 @@ import ApSpec.BackCondImpl
 import ApSpec.HtpHandoff
 import ApSpec.MustStartFit
 import ApSpec.HandoffLaneSubsume
+import ApSpec.MustCoverApply
 import ApSpec.ReplayBatch
 import ApSpec.FlowMustCompanion
