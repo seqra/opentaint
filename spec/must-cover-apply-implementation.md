@@ -91,7 +91,7 @@ cover point    NEW word: the point where a current result and the saved results 
 | SA4 | NEW | Block saved cover set: a scratch replay of the saved block records of `L.child` on the delivered input `I` (the fresh part or the stored union, as `BlockSummaryLinks` delivers it), with the calls of `replaySaved` (same direction: `matchRecord` + `applyMatchedRecord` per annotated scalar; opposite direction: `applyRecordView`) into a collector. Keep the values of exit `e` that are TAINT trees, not protected, and whose own loop gate is off (`needsGate == false`, or the child is not a loop, or `exit.ordinal < 0`); apply the field bound; use them with the layer NORMAL. Memo per `(L, I, e)` per run. The scratch makes no target, no mark request and no prepared exit. |
 | SA5 | CURRENT | Not changed: results under a non-ZERO caller or link premise (HZ acts on their rows at the hand-off); NORMAL results; FLOW and REACH results; `PremiseSet` (ND) results; saved results; targets (saved and current); static summaries (run 1); predefined call-stage edges; run 1; backward runs. |
 | SA6 | ASSUMED (INV-R) | Each cover of `C` is in the fact set at the cover point, and at every later point where `d` would go. Method: saved replay resumes before the subscription (F1), through the same `resumeCallees` (VERIFIED order); at the ALIASES stage guard SA7 makes it hold. Block: every offer site calls `replaySaved` before `links.offer` (`offerChild` :358, `offerStaticAnswer` :387, the root-exit entry :665; VERIFIED), so the real saved replay ran on each offer that makes `I`; application is per leaf (A-LEAF), so each cover is a result of that real replay; a cover with the gate off bypasses the loop restriction (`LoopOutputRestriction.restrictWithCertificate`: `!grows` returns the value, VERIFIED) and reaches the same `parent.addCompletion(child, completionExit, link.original)` as `d`. |
-| SA7 | NEW | Method. The identity test counts every applicable summary before the subsumption. A cover is a NORMAL identity result (`identityCandidate == true`, the identity part of `summaryParts` or `recordLeafIdentity`) when only the saved records are counted. If SA1 removes a coordinate of a current DEMAND reply with such a cover, the reply is an applicable summary with an effect below the cover, so the cover is not an identity result: SA resumes the cover again with `identityCandidate = false`, with its own premise and layer, once per offer and cover per run. The ALIASES guard (`Guard.MemoryEffect`, JIRCallPlanBuilder.kt :139) then admits it wherever it admitted the removed DEMAND reply. Blocks have no memory-effect guard (VERIFIED: no guard in `LocalRelationApplication`, `BlockSummaryLinks`, `MethodBlockRuntime`), so SA7 is for methods only. |
+| SA7 | NEW | Method. The identity test of an arriving summary also holds for the facts that SA puts in place of its reply. Order (user, 30 Nov): (1) a summary arrives (`applySummary`); (2) its identity test (`summaryParts`; a DEMAND conclusion is never identity); (3) apply it to the caller fact (`applyParts`); (4) MUST subsumption with the saved summaries of the same offer (SA1); the effective facts are the remaining part of the reply and each cover that removed a part of it; (5) the effective facts go to the next call stages (`resumeCallees` → `flow`), the ALIASES guard included, with the identity flag of step 2 (false). A cover was already resumed once by the saved replay, with its own identity flag (true for an identity record, so the guard stopped it); in step 5 the same fact goes through the stages with the flag of the reply. Once per offer and cover per run (an optimization: a repeat gives only facts that the stores hold). Blocks have no memory-effect guard (VERIFIED: no guard in `LocalRelationApplication`, `BlockSummaryLinks`, `MethodBlockRuntime`), so SA7 is for methods only. |
 
 Why the two cover points differ. Method: the cover point is before the return stages, so the current results
 and the scratch results are in the same form (`applyParts`). Block: the loop restriction can drop or cut a value
@@ -243,7 +243,7 @@ private fun coverReplies(part: Subscription, premise: InitialAp, results: Mutabl
         val kept = crossLayerRemaining(core.ap, d, covers.asSequence().map { it.facts })
         if (kept === d) continue
         if (kept == null) it.remove() else it.set(fact.copy(facts = kept))
-        // SA7: an identity cover that covers a removed coordinate of d is not an identity result.
+        // SA7 steps 4-5: a cover that removed a part of d is an effective fact of d, with the identity flag of d.
         for (c in covers) if (c.identityNormal && !c.reEmitted &&
             crossLayerRemaining(core.ap, d, sequenceOf(c.facts)) !== d) {
             c.reEmitted = true
@@ -518,27 +518,47 @@ void caller() {
 ```
 
 **G2. The origin condition of the prototype.** Mode `apply` uses a cover only if its saved record selected every
-leaf that the reply's premise selects. The reviewer showed that a copy or identity record selects every leaf, so
-the condition holds for every cover of such a record (design record §7, finding 1). Example:
+actual leaf that the reply's premise selects. It is meant to say "every origin of the reply is an origin of the
+cover". The reviewer showed that a copy record selects every leaf, so the condition holds for each cover of such a
+record (design record §7, finding 1). Example:
 
 ```java
-Box m = cond ? source1() /* m.MUST */ : withField(source2()) /* m.f.$ */;   // one actual {m.MUST | m.f.$} under ZERO
-Box r = pass(m);   // pass: `return x` (copy record) or `t.g.h = x.f; return t`
-sink(r.g);         // a DEMAND reply r.g.MAY from x.f (source 2) is covered by r.MUST (copy of source 1)
+Box m = c1 ? source1() : wrapF(source2());
+//   fact A (source 1): m.[any-taint]   the whole object
+//   fact B (source 2): m.f.$           field f only
+// A and B have the same caller reference (call, ZERO premise, layer) and base, so the engine keeps ONE input value
+// per subscription (CalleeSubscriptions.candidates: values.snapshot(id)): the actual is the tree {m.MUST, m.f.$}.
+Box r = pass(m);
+sink(r.g);
+
+Box pass(Box x) {
+    if (c2) return x;                               // saved record R1: arg0.* -> ret.*   (a copy, NORMAL)
+    Box t = new Box(); t.g = wrapH(x.f); return t;  // current R2: arg0.f.* -> ret.g.[any]   (DEMAND, field-limit cut)
+}
 ```
 
-Not reproduced (the driver admits only the REPEAT_RUN1 limits). The condition costs 2 runs on the root-MAY
-baseline and changes nothing on Conductor; OWASP and Stirling were measured only with it. Options: (a) keep it as
-measured; (b) drop it (`apply-any`), which needs an OWASP and Stirling launch. No Lean claim depends on it.
-Default in this proposal: (a), the measured form (C2). Question: (a) or (b)?
+* R2 selects both leaves (A admits `f`), so the narrowed actual is `{A, B}` and the reply `r.g.MAY` comes from A
+  and from B (one coordinate).
+* The scratch replay of R1 on `{A, B}` gives `r.MUST` (from A only) and `r.f.$` (from B).
+* SA: `r.MUST` covers `r.g.MAY`, the reply goes. Native routes to `sink(r.g)`: A→R1, A→R2, B→R2. SA: A→R1 only. The
+  sink stays reached; the route from source 2 goes. A report entry whose trace starts at source 2 can go.
+* Origin condition: R2 used `{A, B}`; R1 selected `{A, B}`: it holds, though `r.MUST` has origin A only.
+* Without the call nothing happens: A and B are in one layer, and the in-layer law keeps both (MUST does not cover
+  EXACT below it). The call makes a NORMAL copy and a DEMAND reply of the same input, and SA compares them across
+  layers without origins.
+* If A were `m.[any-taint]/{f}`, R2 would select only B, the scratch replay would run on `{B}`, and `r.MUST` would
+  not be a cover. So the case needs a reply premise that selects two sources.
+
+Not reproduced (the driver admits only the REPEAT_RUN1 limits, so the cut of R2 cannot be forced). SA now acts on
+the ZERO premise only, which is the place where this case can occur. Options: (a) keep the condition as measured;
+(b) drop it (`apply-any`); (c) replace it by an origin test per cover leaf (a cover leaf counts only if each leaf
+that the reply used is an input of that cover leaf; not designed). Default: (a). Question: (a), (b) or (c)?
 
 **G3. ZERO for SA.** DECIDED (30 Nov): SA acts on the ZERO caller or link premise only; HZ acts on every other
 premise at the hand-off.
 
-**G4. Re-emission (my call, SA7).** The cover resumed before the reply arrived, so the updated identity test can
-act only by resuming the cover again. Alternatives that I rejected: (a) delay the saved replay until the current
-publications are known: changes F1 and the order that INV-R needs; (b) resume a narrower fact (the cover cut to the
-removed region, for example `x.g.MUST`): a new fact shape that no summary gives. Tell me if you want another form.
+**G4. SA7 order.** DECIDED (30 Nov): the 5-step order of SA7 (user). Only identity covers need step 5: a non-identity
+cover already passed the guard when saved replay resumed it.
 
 ## Code map
 
