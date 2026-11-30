@@ -17,19 +17,17 @@ type PassThroughLoadReport struct {
 
 // PassThroughModelFile is a pass-through model file. The analyzer skips a file with an error.
 type PassThroughModelFile struct {
-	Path     string                 `json:"path"`
-	Language string                 `json:"language,omitempty"`
-	Models   int                    `json:"models"`
-	Error    *PassThroughModelError `json:"error,omitempty"`
-	Warnings []string               `json:"warnings,omitempty"`
+	Path     string               `json:"path"`
+	Language string               `json:"language,omitempty"`
+	Models   int                  `json:"models"`
+	Errors   []PassThroughProblem `json:"errors,omitempty"`
+	Warnings []PassThroughProblem `json:"warnings,omitempty"`
 }
 
-// PassThroughModelError is the place of the error in the file where the YAML parser knows it.
-type PassThroughModelError struct {
-	Message string `json:"message"`
-	Line    int    `json:"line,omitempty"`
-	Column  int    `json:"column,omitempty"`
-	Path    string `json:"path,omitempty"`
+// PassThroughProblem is an error or a warning about a pass-through model file.
+type PassThroughProblem struct {
+	Message string   `json:"message"`
+	Causes  []string `json:"causes,omitempty"`
 }
 
 // passThroughFilesShown is how many files with problems the block lists.
@@ -50,7 +48,7 @@ func ReadPassThroughLoadReport(path string) (*PassThroughLoadReport, error) {
 // HasIssues reports whether a file has an error or a warning.
 func (r *PassThroughLoadReport) HasIssues() bool {
 	for _, file := range r.Files {
-		if file.Error != nil || len(file.Warnings) > 0 {
+		if len(file.Errors) > 0 || len(file.Warnings) > 0 {
 			return true
 		}
 	}
@@ -62,11 +60,11 @@ func (r *PassThroughLoadReport) Print(out *output.Printer) {
 	var files []any
 	for _, file := range r.Files {
 		var items []any
-		if file.Error != nil {
-			items = append(items, out.ErrorLabel("Error:")+" "+file.Error.text())
+		for _, problem := range file.Errors {
+			items = append(items, out.ProblemItem(true, problem.Message, problem.Causes...))
 		}
-		for _, warning := range file.Warnings {
-			items = append(items, out.WarningLabel("Warning:")+" "+warning)
+		for _, problem := range file.Warnings {
+			items = append(items, out.ProblemItem(false, problem.Message, problem.Causes...))
 		}
 		if len(items) > 0 {
 			files = append(files, out.GroupItem(file.Path, items...))
@@ -84,7 +82,7 @@ func (r *PassThroughLoadReport) total() string {
 	for _, file := range r.Files {
 		models += file.Models
 		warnings += len(file.Warnings)
-		if file.Error != nil {
+		if len(file.Errors) > 0 {
 			skipped++
 		}
 	}
@@ -96,19 +94,4 @@ func (r *PassThroughLoadReport) total() string {
 		parts = append(parts, output.Plural(warnings, "warning"))
 	}
 	return strings.Join(parts, ", ")
-}
-
-// text puts the place of the error after the message.
-func (e *PassThroughModelError) text() string {
-	var place []string
-	if e.Path != "" {
-		place = append(place, e.Path)
-	}
-	if e.Line > 0 {
-		place = append(place, fmt.Sprintf("line %d, column %d", e.Line, e.Column))
-	}
-	if len(place) == 0 {
-		return e.Message
-	}
-	return e.Message + " (" + strings.Join(place, ", ") + ")"
 }

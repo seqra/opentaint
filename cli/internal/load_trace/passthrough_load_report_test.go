@@ -1,54 +1,46 @@
 package load_trace
 
-import "testing"
+import (
+	"bytes"
+	"encoding/json"
+	"testing"
 
-func TestPassThroughModelErrorText(t *testing.T) {
-	tests := []struct {
-		name string
-		err  PassThroughModelError
-		want string
-	}{
-		{
-			name: "YAML syntax",
-			err: PassThroughModelError{
-				Message: "while parsing a flow node: expected the node content, but found '-'",
-				Line:    3, Column: 3, Path: "passThrough",
-			},
-			want: "while parsing a flow node: expected the node content, but found '-' (passThrough, line 3, column 3)",
-		},
-		{
-			name: "no place",
-			err:  PassThroughModelError{Message: "Unexpected position: foo"},
-			want: "Unexpected position: foo",
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.err.text(); got != tc.want {
-				t.Errorf("text() = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
+	"github.com/seqra/opentaint/internal/output"
+)
 
-func TestPassThroughLoadReportTotal(t *testing.T) {
-	report := &PassThroughLoadReport{Files: []PassThroughModelFile{
-		{Path: "/m/a.yaml", Language: "java", Models: 3},
-		{Path: "/m/b.yaml", Language: "java", Models: 1, Warnings: []string{"sections other than passThrough are ignored: sink"}},
-		{Path: "/m/c.yaml", Error: &PassThroughModelError{Message: "does not exist"}},
-		{Path: "/m/d.yaml", Language: "go"},
-	}}
-	if got, want := report.total(), "4 models loaded, 1 file skipped, 1 warning"; got != want {
-		t.Errorf("total() = %q, want %q", got, want)
+func TestPassThroughLoadReportPrint(t *testing.T) {
+	data := `{"files": [
+		{"path": "/m/a.yaml", "language": "java", "models": 3},
+		{"path": "/m/b.yaml", "language": "java", "models": 1, "warnings": [{"message": "Ignored the section ` + "`sink`" + `"}]},
+		{"path": "/m/c.yaml", "models": 0, "errors": [{"message": "Invalid YAML at line 3, column 3", "causes": ["expected the node content, but found '-'"]}]},
+		{"path": "/m/d.yaml", "language": "go", "models": 0}
+	]}`
+	var report PassThroughLoadReport
+	if err := json.Unmarshal([]byte(data), &report); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	out := output.NewWithWriter(&buf)
+	_ = out.Configure("never", false)
+
+	report.Print(out)
+
+	want := `╭─Pass-Through Models─╮
+╰─┬───────────────────╯
+  ├─ /m/b.yaml
+  │  └─ Warning: Ignored the section ` + "`sink`" + `
+  ├─ /m/c.yaml
+  │  └─ Error: Invalid YAML at line 3, column 3
+  │       expected the node content, but found '-'
+  └─ Total: 4 models loaded, 1 file skipped, 1 warning
+`
+	if buf.String() != want {
+		t.Errorf("Print() =\n%s\nwant\n%s", buf.String(), want)
 	}
 	if !report.HasIssues() {
 		t.Error("HasIssues() = false, want true")
 	}
-	clean := &PassThroughLoadReport{Files: report.Files[:1]}
-	if clean.HasIssues() {
+	if clean := (&PassThroughLoadReport{Files: report.Files[:1]}); clean.HasIssues() {
 		t.Error("HasIssues() = true for a clean report")
-	}
-	if got, want := clean.total(), "3 models loaded"; got != want {
-		t.Errorf("total() = %q, want %q", got, want)
 	}
 }
