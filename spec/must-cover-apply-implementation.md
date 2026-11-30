@@ -1,6 +1,7 @@
 # Implementation proposal: rules SA, HZ and H1S (MUST cover at summary application and at the hand-off)
 
-Status: proposal, 30 Nov 2026. Base: `saloed/bidirectional` (engine code = `eb36f401d`). Design record:
+Status: proposal, 30 Nov 2026, revision 2 (user decisions: SA for the ZERO premise only; the identity test counts
+every applicable summary, rule SA7). Base: `saloed/bidirectional` (engine code = `eb36f401d`). Design record:
 [docs/design/must-cover-apply-20261130.md](../docs/design/must-cover-apply-20261130.md). Prototype:
 `proto/must-cover-apply-20261130` (`af275706c`). Formal model: `spec/lean/ApSpec/MustCoverApply.lean` (new) and
 `spec/lean/ApSpec/HandoffLaneSubsume.lean` (H1S, existing).
@@ -11,17 +12,24 @@ ASSUMED (not proved, reason given).
 
 ## Overview
 
-> Three rules. Each rule only removes DEMAND data. No rule adds a fact, a row, a layer or a demand.
+> Three rules split by premise: SA acts in the run on the ZERO premise, HZ acts at the hand-off on every other
+> premise, H1S normalizes the hand-off. SA, HZ and H1S only remove DEMAND data. SA7 (a part of SA) resumes again a
+> NORMAL fact that is already at the call, with the identity flag off. No rule adds a coordinate, a row or a demand.
 
 | Rule | Where | What it removes | Runs |
 |---|---|---|---|
-| SA | each point where a summary is applied to an input: method calls and blocks | the part of a current DEMAND result that a saved result at the same point covers | forward, restricted |
+| SA | each point where a summary is applied to an input under the ZERO premise: method calls and blocks | the part of a current DEMAND result that a saved result at the same point covers | forward, restricted |
 | HZ | the hand-off read of each summary store: method and block stores | the part of a DEMAND row that the NORMAL rows of the same premise cover; not for the ZERO premise | forward, restricted |
 | H1S | the hand-off read, after HZ | the part of a DEMAND row that other DEMAND rows of the same lane cover (in-layer law), in a launch-independent order | both directions, runs ≥ 2 |
 
-Why all three (OBSERVED, design record §5): SA ends OWASP at run 7; HZ removes the DEMAND rows that SA uncovers
-(Conductor run 7: 28 s, native 1m08); H1S removes the order-dependent Stirling-PDF split. Reports equal in all
-measured projects.
+Why all three (OBSERVED, design record §5, prototype SA on EVERY premise): SA ends OWASP at run 7; HZ removes the
+DEMAND rows that SA uncovers (Conductor run 7: 28 s, native 1m08); H1S removes the order-dependent Stirling-PDF
+split. Reports equal in all measured projects.
+
+Why SA for ZERO only (user decision, 30 Nov): HZ already covers a non-ZERO DEMAND row at the hand-off by the NORMAL
+rows of the same premise; HZ skips ZERO (pairs). So SA is needed only where HZ does not act. The Conductor
+regression of SA (design record §3) came from a non-ZERO premise (`var(3).MUST`), now outside SA. The ZERO-only form
+is NOT measured (Gate).
 
 Contents: Notation · Part I forward run (SA) · Part II hand-off (HZ, H1S) · Part III backward run · Point
 inventory · Code · Proofs · Tests · Gate · Gaps for the user.
@@ -77,12 +85,13 @@ cover point    NEW word: the point where a current result and the saved results 
 
 | # | Status | Rule |
 |---|---|---|
-| SA1 | CHANGED (F2) | Method. In a forward restricted run, at an offer that is not ZERO-only, take each current result `d` of an `InitialAp` publication with a DEMAND conclusion. If `d` is a TAINT tree and not protected, replace `d` with `remaining(d, C)`, where `C` is the saved cover set of the offer (SA3). A null remainder removes `d`. |
-| SA2 | CHANGED (F4) | Block. In a forward restricted run, a current `InitialAp` block row delivered to the stored input `I` of the link `L` at the exit `e` gives values. Each value passes the field bound and the loop restriction (CURRENT) and gives `kept`. If `kept` is a DEMAND TAINT tree, not protected, replace it with `remaining(kept, C)` before `parent.addCompletion`, where `C` is the block saved cover set of `(L, I, e)` (SA4). A null remainder adds no completion. |
+| SA1 | CHANGED (F2) | Method. In a forward restricted run, at an offer that is not ZERO-only and whose caller premise `part.ref.premise` is ZERO, take each current result `d` of an `InitialAp` publication with a DEMAND conclusion. If `d` is a TAINT tree and not protected, replace `d` with `remaining(d, C)`, where `C` is the saved cover set of the offer (SA3). A null remainder removes `d`. |
+| SA2 | CHANGED (F4) | Block. In a forward restricted run, a current `InitialAp` block row delivered to the stored input `I` of a link `L` with `L.original` ZERO at the exit `e` gives values. Each value passes the field bound and the loop restriction (CURRENT) and gives `kept`. If `kept` is a DEMAND TAINT tree, not protected, replace it with `remaining(kept, C)` before `parent.addCompletion`, where `C` is the block saved cover set of `(L, I, e)` (SA4). A null remainder adds no completion. |
 | SA3 | NEW | Method saved cover set: the TAINT results, not protected, that the saved replay of the callee gives for the offer `(callee, ref, actual)`, without the pending-demotion lanes. A DEMAND result is used with the layer NORMAL (it is at the same resume point; design record §7 finding 3). Computed by a scratch replay into a list, once per offer key per run (memo). |
 | SA4 | NEW | Block saved cover set: a scratch replay of the saved block records of `L.child` on the delivered input `I` (the fresh part or the stored union, as `BlockSummaryLinks` delivers it), with the calls of `replaySaved` (same direction: `matchRecord` + `applyMatchedRecord` per annotated scalar; opposite direction: `applyRecordView`) into a collector. Keep the values of exit `e` that are TAINT trees, not protected, and whose own loop gate is off (`needsGate == false`, or the child is not a loop, or `exit.ordinal < 0`); apply the field bound; use them with the layer NORMAL. Memo per `(L, I, e)` per run. The scratch makes no target, no mark request and no prepared exit. |
-| SA5 | CURRENT | Not changed: NORMAL results; FLOW and REACH results; `PremiseSet` (ND) results; saved results; targets (saved and current); static summaries (run 1); predefined call-stage edges; run 1; backward runs. |
-| SA6 | ASSUMED (INV-R) | Each cover of `C` is in the fact set at the cover point, and at every later point where `d` would go. Method: saved replay resumes before the subscription (F1), through the same `resumeCallees` (VERIFIED order); exception: the ALIASES stage guard (gap G1). Block: every offer site calls `replaySaved` before `links.offer` (`offerChild` :358, `offerStaticAnswer` :387, the root-exit entry :665; VERIFIED), so the real saved replay ran on each offer that makes `I`; application is per leaf (A-LEAF), so each cover is a result of that real replay; a cover with the gate off bypasses the loop restriction (`LoopOutputRestriction.restrictWithCertificate`: `!grows` returns the value, VERIFIED) and reaches the same `parent.addCompletion(child, completionExit, link.original)` as `d`. |
+| SA5 | CURRENT | Not changed: results under a non-ZERO caller or link premise (HZ acts on their rows at the hand-off); NORMAL results; FLOW and REACH results; `PremiseSet` (ND) results; saved results; targets (saved and current); static summaries (run 1); predefined call-stage edges; run 1; backward runs. |
+| SA6 | ASSUMED (INV-R) | Each cover of `C` is in the fact set at the cover point, and at every later point where `d` would go. Method: saved replay resumes before the subscription (F1), through the same `resumeCallees` (VERIFIED order); at the ALIASES stage guard SA7 makes it hold. Block: every offer site calls `replaySaved` before `links.offer` (`offerChild` :358, `offerStaticAnswer` :387, the root-exit entry :665; VERIFIED), so the real saved replay ran on each offer that makes `I`; application is per leaf (A-LEAF), so each cover is a result of that real replay; a cover with the gate off bypasses the loop restriction (`LoopOutputRestriction.restrictWithCertificate`: `!grows` returns the value, VERIFIED) and reaches the same `parent.addCompletion(child, completionExit, link.original)` as `d`. |
+| SA7 | NEW | Method. The identity test counts every applicable summary before the subsumption. A cover is a NORMAL identity result (`identityCandidate == true`, the identity part of `summaryParts` or `recordLeafIdentity`) when only the saved records are counted. If SA1 removes a coordinate of a current DEMAND reply with such a cover, the reply is an applicable summary with an effect below the cover, so the cover is not an identity result: SA resumes the cover again with `identityCandidate = false`, with its own premise and layer, once per offer and cover per run. The ALIASES guard (`Guard.MemoryEffect`, JIRCallPlanBuilder.kt :139) then admits it wherever it admitted the removed DEMAND reply. Blocks have no memory-effect guard (VERIFIED: no guard in `LocalRelationApplication`, `BlockSummaryLinks`, `MethodBlockRuntime`), so SA7 is for methods only. |
 
 Why the two cover points differ. Method: the cover point is before the return stages, so the current results
 and the scratch results are in the same form (`applyParts`). Block: the loop restriction can drop or cut a value
@@ -103,7 +112,8 @@ SA:      D facts at a point = in-layer normal form of {remaining(d, C) | d curre
 ```
 
 SA can make more DEMAND rows at an exit than native: a removed coarse result no longer absorbs finer DEMAND
-results of other offers (PROVED as a vector: `Vec.sa_alone`). HZ removes them at the hand-off (Part II).
+results of other offers (PROVED as a vector: `Vec.sa_alone`). Under a non-ZERO premise this was the Conductor
+regression; SA no longer acts there. Under the ZERO premise HZ does not remove such rows (risk R2, Gate).
 
 ## Part II. The hand-off
 
@@ -147,14 +157,15 @@ Order: HZ inside `demandEdges`, H1S on its output. The combined claim is PROVED 
 
 | Id | Point | Code | Scope | Rule | Reason |
 |---|---|---|---|---|---|
-| A1 | current method publication → offer, `InitialAp` | `RunMethodCallServices.applySummary` :393 → `applyParts` :631 | method | **SA1** | measured form |
+| A1 | current method publication → offer, `InitialAp` | `RunMethodCallServices.applySummary` :393 → `applyParts` :631 | method | **SA1 + SA7** (ZERO caller premise) | measured form on every premise; ZERO-only and SA7 not measured |
+| A1g | ALIASES stage guard | `RunMethodCallServices.applyStage` :135, guard set at `JIRCallPlanBuilder` :139 | method | input of SA7 (guard CURRENT) | SA7 changes the flag of the re-emitted cover only |
 | A1n | current method publication, `PremiseSet` | `ndMatch` :661 → `applyCombination` :686 | method | none | ND replies join several offers; no single saved cover set (SA5) |
 | A2 | target rows (current, ND) | `applyTarget` :494 | method | none | targets are not facts; a target cover is HTP part T, outside the pair criterion |
 | A3 | saved method records (same / opposite direction) | `replayPersistedSummaries` → `applyRecord` :566, `applyRecordView` :586 | method | cover source (SA3) | saved results are the covers |
 | A4 | saved `NormalTarget`s | `enterCallees` :348 | method | none | targets |
 | A5 | static summaries (run 1) | `applyStaticSummary` :415 and others | both | none | run 1 is not restricted |
 | A6 | predefined call-stage edges, rule library | `applyStage` :113 | none | none | not a summary; no saved records |
-| B1 | current block row → stored input, `InitialAp` (offers from `offerChild` :358, `offerStaticAnswer` :387, root-exit entry :665) | `BlockSummaryLinks.offer` :83 / `publish` :119 → `deliver` :202 → `LocalRelationApplication.applyMatched` :48 → `MethodBlockRuntime.onData` :484 → `onApplied` :494 | block | **SA2** | NEW point, not measured (Gate) |
+| B1 | current block row → stored input, `InitialAp`, ZERO link premise (offers from `offerChild` :358, `offerStaticAnswer` :387, root-exit entry :665) | `BlockSummaryLinks.offer` :83 / `publish` :119 → `deliver` :202 → `LocalRelationApplication.applyMatched` :48 → `MethodBlockRuntime.onData` :484 → `onApplied` :494 | block | **SA2** | NEW point, not measured (Gate) |
 | B1n | current block row, `PremiseSet` | `NdSummaryJoin` → `applyCombination` :102 | block | none | as A1n |
 | B2 | block targets | `publishTargets` :136, `deliverTarget` :234 | block | none | targets |
 | B3 | saved block records | `MethodBlockRuntime.replaySaved` :430 → `applySaved` :456, `applySavedView` :465 | block | cover source (SA4) | saved results are the covers |
@@ -201,8 +212,12 @@ internal fun crossLayerRemaining(m: ApManager, d: TaintTree, covers: Sequence<Fa
 ```kotlin
 // Per run; the services object lives for one run.
 private val savedCovers = HashMap<Triple<MethodKey, CallerRef, Facts>, List<SavedCover>>()
-/** A cover and the actual leaves that its saved record selected (origin condition, G2 option (a)). */
-private class SavedCover(val facts: TaintTree, val selected: Set<Pattern>)
+/** A cover: the planned fact as saved replay resumed it, its NORMAL view, and the actual leaves that its saved
+ * record selected (origin condition, G2 option (a)). `reEmitted`: SA7 resumed it again in this run. */
+private class SavedCover(val origin: PlanFact, val facts: TaintTree, val selected: Set<Pattern>) {
+    var reEmitted = false
+    val identityNormal get() = origin.identityCandidate == true && origin.facts.layer == Layer.NORMAL
+}
 
 // applySummary, InitialAp branch (CHANGED, SA1)
 is InitialAp -> {
@@ -215,18 +230,27 @@ is InitialAp -> {
 
 private fun coverReplies(part: Subscription, premise: InitialAp, results: MutableList<PlanFact>) {
     val core = active()
-    if (!core.forward || !core.config.restricted || part.zeroOnly) return
+    if (!core.forward || !core.config.restricted || part.zeroOnly || !part.ref.premise.isZero) return   // SA1: ZERO only
     val used = core.ops.satisfying(part.added, premise, core.mode)?.let { core.ops.leaves(it).toSet() } ?: return
-    val covers = savedCoverSet(part).filter { it.selected.containsAll(used) }.map { it.facts }
+    val covers = savedCoverSet(part).filter { it.selected.containsAll(used) }
     if (covers.isEmpty()) return
+    val reEmit = ArrayList<PlanFact>()
     val it = results.listIterator()
     while (it.hasNext()) {
         val fact = it.next()
         val d = fact.facts as? TaintTree ?: continue
         if (d.layer != Layer.DEMAND || d.nonSubsumable != null) continue
-        val kept = crossLayerRemaining(core.ap, d, covers.asSequence())
-        if (kept == null) it.remove() else if (kept !== d) it.set(fact.copy(facts = kept))
+        val kept = crossLayerRemaining(core.ap, d, covers.asSequence().map { it.facts })
+        if (kept === d) continue
+        if (kept == null) it.remove() else it.set(fact.copy(facts = kept))
+        // SA7: an identity cover that covers a removed coordinate of d is not an identity result.
+        for (c in covers) if (c.identityNormal && !c.reEmitted &&
+            crossLayerRemaining(core.ap, d, sequenceOf(c.facts)) !== d) {
+            c.reEmitted = true
+            reEmit += c.origin.copy(identityCandidate = false)
+        }
     }
+    results += reEmit
 }
 
 /** SA3: a scratch replay of the saved records on the same offer; definite lanes only. */
@@ -238,7 +262,7 @@ private fun savedCoverSet(part: Subscription): List<SavedCover> =
             val leaves = core.ops.leaves(selected).toSet()
             for (f in results) {
                 val t = f.facts as? TaintTree ?: continue
-                if (t.nonSubsumable == null) out += SavedCover(if (t.layer == Layer.NORMAL) t else t.withLayer(Layer.NORMAL), leaves)
+                if (t.nonSubsumable == null) out += SavedCover(f, if (t.layer == Layer.NORMAL) t else t.withLayer(Layer.NORMAL), leaves)
             }
         }
         replayPersistedSummaries(core.config, core.ops, part, object : SummaryApplier {
@@ -264,7 +288,10 @@ private fun savedCoverSet(part: Subscription): List<SavedCover> =
     }
 ```
 
-The identity results stay in the cover set in this form (measured). Gap G1 asks whether to drop them. The origin
+The identity results stay in the cover set (measured); SA7 resumes a used one again as a non-identity result
+(user decision on gap G1). `crossLayerRemaining(d, {c}) !== d` is the test "c covers a coordinate of d"; it runs
+only for a reply that SA changed. The re-emitted fact equals a fact that saved replay already resumed, so every
+stage before ALIASES gives facts that the stores already hold; only the ALIASES stage gives new work. The origin
 condition (`selected.containsAll(used)`, prototype mode `apply`) is in this snippet, as measured; gap G2 asks
 whether to keep it. The block form SA4 has no origin condition: a block offer has one link premise and the
 measured method form gives no reason to add it (G2 applies to it too).
@@ -282,7 +309,7 @@ is InitialAp -> application.applyMatched(matchedInput, input.link.original, prem
 private val savedCovers = HashMap<Triple<LocalLink, Facts, PortId>, List<TaintTree>>()   // per run
 
 // onApplied, inside `for (kept in values)`, before parent.addCompletion (SA2):
-val value = if (coverInput != null && coverOn && kept is TaintTree &&
+val value = if (coverInput != null && coverOn && link.original.isZero && kept is TaintTree &&
                 kept.layer == Layer.DEMAND && kept.nonSubsumable == null)
     crossLayerRemaining(ap, kept, savedCoverSet(link, coverInput, exit).asSequence()) ?: continue
 else kept
@@ -360,20 +387,24 @@ for ((producer, store) in actor.blockSummaries())
 ### C6. Data-class equality check (proof-guide "semantic scope")
 
 No changed equality: `PlanFact`, `Publication`, `Record`, `LocalLink` are not changed. The new keys
-(`Triple(callee, ref, added)`, `SavedCoverKey`) are memo keys only; `SavedCoverKey` uses the identity of the offered
-value, so two equal values of two offers do not share covers. No report count depends on them.
+(`Triple(callee, ref, added)`, `Triple(link, input, exit)`) are memo keys only, with the value equality of their
+parts; equal keys give equal cover sets, because the cover set is a function of the key and the records of the run.
+`SavedCover.reEmitted` is state of one memo entry: an equal offer that comes again does not re-emit the same cover
+again (the guard already admitted it). No report count depends on them.
 
 ## Semantic scope
 
 | Change | CURRENT | NEW | Affected invariants |
 |---|---|---|---|
-| SA (in run) | every current DEMAND result reaches the caller / parent | a covered DEMAND result is removed or reduced | T3 holds (stores unchanged); INV-R (SA6) is new; the forward run is no longer the native fixpoint on DEMAND facts |
+| SA (in run) | every current DEMAND result reaches the caller / parent | under a ZERO caller or link premise, a covered DEMAND result is removed or reduced | T3 holds (stores unchanged); INV-R (SA6) is new; the forward run is no longer the native fixpoint on DEMAND facts |
+| SA7 (in run) | an identity NORMAL result never passes the ALIASES guard | an identity cover that SA used passes it once | the guard is CURRENT; the flag of a resumed fact changes; the alias facts of the cover are new NORMAL facts (blind spot B2) |
 | HZ (hand-off) | every DEMAND row is handed off | a row that same-premise NORMAL rows cover is left out (non-ZERO) | demand-edge census; end test `NO_DEMAND_EDGE` |
 | H1S (hand-off) | rows of one lane in two store parts are not compared | the lane is normalized, launch-independent order | as HZ |
 | Unchanged | NORMAL facts and rows, records, targets, seeds, capture trees, reports, run 1, backward in-run facts, ND joins, field transfer, premise matching | | |
 
 Hidden-change check: SA uses only `crossLayerRemaining` (N.6) and the in-layer law already in the code. No field
-transfer, premise matching or layer rule changes. A covered DEMAND result can stop a DEMAND sink witness; its cover
+transfer, premise matching or layer rule changes. SA7 changes one input of a CURRENT guard (the identity flag of a
+re-emitted cover), not the guard and not the identity rule of `summaryParts`. A covered DEMAND result can stop a DEMAND sink witness; its cover
 reaches the same sink (P.3), so the sink stays reached.
 
 ## Proofs
@@ -388,15 +419,15 @@ reaches the same sink (P.3), so the sink stays reached.
 | P.4 | HZ adds no demand; a removed coordinate is covered by a NORMAL row of the same store and premise; ZERO rows pass. | PROVED | `hz_sub`, `hz_covers`, `hz_zero_kept` |
 | P.5 | HZ keeps the source/sink pairs: the cover row has the same premise, so the same origins, when the origin set is a function of the premise. | PROVED relative to ASSUMED origin rule | `hz_same_origin`; the ZERO case is not such a function: `Vec.zero_mixes` |
 | P.6 | HZ then H1S adds no demand and covers each input DEMAND coordinate by a handed-off coordinate of its lane or by a same-premise NORMAL coordinate. | PROVED | `hz_h1s_sub`, `hz_h1s_covers` (uses `HandoffLaneSubsume.normalize_covers`) |
-| P.7 | The Conductor case: native hands off 1 DEMAND row; SA alone 2; SA + HZ 0. In-layer MUST does not absorb a MAY below it. | PROVED (vectors) | `Vec` |
+| P.7 | The Conductor case: native hands off 1 DEMAND row; SA on every premise alone 2; SA + HZ 0. In-layer MUST does not absorb a MAY below it. The premise is not ZERO, so with the ZERO-only SA, HZ alone gives 0. | PROVED (vectors) | `Vec` |
 | P.8 | H1S: no new demand, no lost coverage. | PROVED (existing) | `HandoffLaneSubsume.normalize_sub`, `normalize_covers` |
+| P.9 | SA7: each location that passes the ALIASES guard natively passes it under SA + SA7; a re-emitted fact has the coordinate of a cover. The converse is false: the cover passes where native passes only the reply. | PROVED | `guard_keeps_locations`, `reEmit_covers`, `reEmit_sub`; converse: `Vec.sa7_native`, `Vec.sa7_more` |
 
 Model versus production:
 
 * INV-R (SA6) is ASSUMED. Method: saved replay resumes before the subscription (VERIFIED order, `enterCallees`
-  :347), but the ALIASES stage blocks NORMAL identity facts and passes DEMAND facts (`Guard.MemoryEffect.admits`,
-  interp/CallPlan.kt :36, used at RunMethodCallServices.kt :135; VERIFIED). So INV-R fails for identity covers at
-  that stage (gap G1). Block: the gate-off cover reaches the same completion (SA6). The later admission of a NORMAL
+  :347). The ALIASES stage blocks NORMAL identity facts and passes DEMAND facts (`Guard.MemoryEffect.admits`,
+  interp/CallPlan.kt :36, used at RunMethodCallServices.kt :135; VERIFIED); SA7 closes this case (P.9). Block: the gate-off cover reaches the same completion (SA6). The later admission of a NORMAL
   cover at a next block or call depends on demand, as for any NORMAL fact (blind spot B3).
 * A-LEAF is ASSUMED for blocks: a saved application on a union input gives the union of the per-leaf results.
   VERIFIED for the method form by the reviewer (`nativeRecordLanes` is per leaf); blocks use the same function
@@ -410,16 +441,20 @@ Model versus production:
 * The model treats one lane per premise; production splits a premise into lanes by base and protection. The
   coverage argument is per lane and does not change.
 * NOT CLAIMED: SA + HZ hands off a subset of the native demand for every program; SA keeps the pairs of a reply
-  under a ZERO caller premise (gap G2); termination of any project.
+  under a ZERO caller premise (gap G2); that HZ at the hand-off gives the in-run effect of SA on a non-ZERO premise
+  (it does not: SA stopped the downstream DEMAND work and DEMAND targets in the run; HZ removes exit rows only);
+  termination of any project.
 
 ## Tests (write first, TDD)
 
 | # | Test | Expected |
 |---|---|---|
-| T1 | `MustCoverApplyTest.methodReplyCovered`: callee with a saved MUST record and a current DEMAND `[any]` publication on the same actual | the reply is removed; NORMAL results unchanged |
+| T1 | `MustCoverApplyTest.methodReplyCovered`: ZERO caller premise; callee with a saved MUST record and a current DEMAND `[any]` publication on the same actual | the reply is removed; NORMAL results unchanged |
+| T1b | `methodReplyNonZeroUnchanged`: T1 under a non-ZERO caller premise | the reply resumes (CURRENT); HZ leaves its exit row out at the hand-off when a same-premise NORMAL row covers it |
+| T1c | `identityCoverPassesAliases` (G1 example): ZERO caller premise, `y = x`, callee writes `x.g`, saved identity record `arg0 → arg0.MUST` | native: `y.g.MAY` (DEMAND) after the call; SA + SA7: the reply goes, `x.MUST` passes ALIASES once, the alias facts of `y` hold `y.g` |
 | T2 | `methodReplyReduced`: reply with a covered and an uncovered leaf | only the uncovered leaf resumes |
 | T3 | `protectedAndNdUnchanged`: protected reply; `PremiseSet` reply; run 1; backward run | unchanged |
-| T4 | `blockRowCovered`: loop block with a saved MUST record and a current DEMAND row at the same exit | no completion for the covered value |
+| T4 | `blockRowCovered`: ZERO link premise; loop block with a saved MUST record and a current DEMAND row at the same exit | no completion for the covered value; under a non-ZERO link premise the value stays |
 | T5 | `blockCoverIsPerExit`: saved cover at exit e1, current DEMAND value at exit e2 | the value stays |
 | T6 | `handoffSamePremiseCover`: store with N `a.MUST` and D `a.f.MAY`, `a.$` under premise P | `demandEdges(FORWARD)` gives nothing; the store keeps the rows |
 | T7 | `handoffZeroUnchanged`: the same rows under ZERO | both D rows handed off |
@@ -431,9 +466,11 @@ Model versus production:
 
 ## Gate
 
-> Each project, single launch unless stated; compare with the prototype numbers (design record §5).
+> Each project, single launch unless stated; compare with the prototype numbers (design record §5). The prototype
+> applied SA on every premise and had no SA7. The ZERO-only SA with SA7 is NOT measured: the column is the
+> reference, not a prediction.
 
-| Measure | Expected (prototype SADH) |
+| Measure | Prototype SADH (SA on every premise, no SA7) |
 |---|---|
 | OWASP | `NO_DEMAND_EDGE` at run 7; 2,633 confirmed; SARIF pairs equal |
 | Conductor to run 7 | run 7 ≈ 28 s; 7 confirmed; pairs equal |
@@ -441,38 +478,44 @@ Model versus production:
 | Acyclic baselines | 2 of 6 end (global cut, root MAY) |
 | `InsideCaseCycleDiagTest` | `arrayLoopDoSome2` run 11; others equal to native |
 
-SA2 (blocks) is NEW and was not measured. Land in two steps: (1) SA1 + HZ + H1S, gate as above; (2) SA2, gate
+Pass rule for step 1: every report equal to native (SARIF pairs, confirmed and provisional); Conductor run 7 not
+slower than HZ alone (27.8 s); OWASP and Stirling not slower than HZ + H1S. Risks to check: (R1) the OWASP run-7 end
+can need SA on a non-ZERO premise (in-run removal of DEMAND work and DEMAND targets); (R2) the Conductor mechanism
+under ZERO: SA removes a coarse ZERO DEMAND reply that absorbed finer ZERO DEMAND facts, and HZ does not cover ZERO
+rows; (R3) SA7 alias facts change a result (blind spot B2).
+
+SA2 (blocks) is NEW and was not measured. Land in two steps: (1) SA1 + SA7 + HZ + H1S, gate as above; (2) SA2, gate
 alone against step 1. SA2 stays only if every report is equal and no wall time or peak memory is worse
 (design-guide rule 6). Otherwise withdraw SA2 only (rule 7).
 
 ## Blind spots
 
-* B1. Pairs under a ZERO caller premise for SA (G2).
-* B2. Identity covers at the ALIASES stage (G1).
+* B1. Pairs under a ZERO caller premise for SA (G2). SA now acts only there.
+* B2. SA7 alias facts: the re-emitted cover `x.MUST` gives NORMAL alias facts (`y.MUST`) where native gives the
+  DEMAND alias facts of the reply (`y.g.MAY`). Sound (P.1), but a NORMAL fact can confirm a sink earlier than the
+  demand cycle; any report change fails the gate.
 * B3. A NORMAL cover can stop at a later admission where the DEMAND result would go on. Not observed in the gate.
-* B5. SA2 can uncover finer DEMAND values at a block completion, as SA1 did at Conductor call sites (design record
-  §3). HZ removes the store rows that they make when a same-premise NORMAL row covers them. Gate step 2 checks it.
 * B4. Conductor still runs out of memory in run 8; 4 of 6 acyclic baselines do not end. These rules do not address
   them (design record §10, D3).
+* B5. SA2 can uncover finer ZERO DEMAND values at a block completion, as SA did at Conductor call sites (design
+  record §3); HZ does not remove ZERO rows. Gate step 2 checks it (risk R2).
 
 ## Gaps for the user
 
 > The guide asks to stop and ask where the correct behaviour is not known. Each gap has an example and a default.
 
-**G1. Identity covers at the ALIASES stage.** Example:
+**G1. Identity covers at the ALIASES stage.** DECIDED (30 Nov): the identity test counts every applicable summary
+before the subsumption (rule SA7). Example:
 
 ```java
-void caller(Box x) {         // x.MUST is NORMAL (tainted object)
-    Box y = x;               // y aliases x; the analysis has no y.MUST (alias from a field load, say)
+void caller() {
+    Box x = source();        // ZERO premise; x.MUST is NORMAL
+    Box y = x;               // y aliases x
     write(x);                // callee writes x.g; current reply x.g.MAY (DEMAND); saved record: arg0 → arg0.MUST (identity)
-    sink(y.g);               // native: the DEMAND reply x.g.MAY passes the ALIASES stage to y.g.MAY → DEMAND sink witness
-}                            // SA: x.MUST (identity, NORMAL) covers x.g.MAY; the guard stops x.MUST at ALIASES; y gets nothing
+    sink(y.g);               // native: the DEMAND reply x.g.MAY passes ALIASES to y.g.MAY
+}                            // SA + SA7: x.MUST covers x.g.MAY; the reply is an applicable summary with an effect
+                             // below x.MUST, so x.MUST is not identity: it is resumed again and passes ALIASES
 ```
-
-Options: (a) keep identity covers (the measured form; the gate saw no change); (b) drop identity results from
-the cover set (`identityCandidate == true`), the form "HI" of 29 Nov (OWASP ended at run 7 with MC + HZ + no
-identity; SA without identity not measured). Default in this proposal: (a). Question: keep (a), or take (b) and
-re-gate?
 
 **G2. The origin condition of the prototype.** Mode `apply` uses a cover only if its saved record selected every
 leaf that the reply's premise selects. The reviewer showed that a copy or identity record selects every leaf, so
@@ -489,16 +532,20 @@ baseline and changes nothing on Conductor; OWASP and Stirling were measured only
 measured; (b) drop it (`apply-any`), which needs an OWASP and Stirling launch. No Lean claim depends on it.
 Default in this proposal: (a), the measured form (C2). Question: (a) or (b)?
 
-**G3. ZERO for SA.** HZ skips the ZERO premise (pairs); SA does not skip a ZERO caller premise (the acyclic
-baselines and OWASP end only through such covers, design record §5.4). This is the measured form. Confirm that SA
-keeps ZERO caller premises.
+**G3. ZERO for SA.** DECIDED (30 Nov): SA acts on the ZERO caller or link premise only; HZ acts on every other
+premise at the hand-off.
+
+**G4. Re-emission (my call, SA7).** The cover resumed before the reply arrived, so the updated identity test can
+act only by resuming the cover again. Alternatives that I rejected: (a) delay the saved replay until the current
+publications are known: changes F1 and the order that INV-R needs; (b) resume a narrower fact (the cover cut to the
+removed region, for example `x.g.MUST`): a new fact shape that no summary gives. Tell me if you want another form.
 
 ## Code map
 
 | Rule | Prototype (`af275706c`) | Landed file |
 |---|---|---|
 | cover relation | `store/CrossLayerCover.kt` :140-188 | `store/CrossLayerCover.kt` (new, functions only) |
-| SA1, SA3 | `engine/RunMethodCallServices.kt` `applyMustCover`, `savedCoverTrees` | same file: `coverReplies`, `savedCoverSet` |
+| SA1, SA3, SA7 | `engine/RunMethodCallServices.kt` `applyMustCover`, `savedCoverTrees` (SA7 not prototyped) | same file: `coverReplies`, `savedCoverSet`, `SavedCover` |
 | SA2, SA4 | not prototyped | `engine/MethodBlockRuntime.kt` `onApplied`, `replaySaved`, `applySaved`, `applySavedView`; `engine/BlockSummaryLinks.kt` `output` |
 | HZ | `store/RunSummaries.kt` `demandEdges`, `engine/BlockRunState.kt` :52-67 | same files, `handoffCover` parameter |
 | H1S | `ap/Groups.kt` `subsumeTaintLane`, `driver/ProtoHandoffSubsume.kt`, `driver/HandOff.kt` :93-114 | `ap/Groups.kt`, `driver/HandoffLaneNormalization.kt` (new), `driver/HandOff.kt` |

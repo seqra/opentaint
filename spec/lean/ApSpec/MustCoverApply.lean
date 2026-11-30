@@ -1,7 +1,8 @@
 import ApSpec.HandoffLaneSubsume
 /-
   ApSpec.MustCoverApply — the formal model of spec/must-cover-apply-implementation.md: rule SA (the MUST cover
-  at summary application, method calls and blocks), rule HZ (the MUST cover at the forward hand-off by the NORMAL
+  at summary application, method calls and blocks, ZERO caller premise only), rule SA7 (the identity update at the
+  ALIASES guard), rule HZ (the MUST cover at the forward hand-off by the NORMAL
   rows of the same non-ZERO premise) and their composition with rule H1S (ApSpec.HandoffLaneSubsume).
 
   Model. A coordinate is an element of `α` (one leaf of a fact: base, path, tail, exclusion, mark). `xcov n d`
@@ -23,10 +24,12 @@ import ApSpec.HandoffLaneSubsume
      a NORMAL coordinate of the same premise (`hz_h1s_covers`), and the output has no new coordinate (`hz_h1s_sub`).
   6. VECTORS: the Conductor case (native 1 demand row, SA alone 2, SA + HZ 0) and "in-layer MUST does not absorb a
      MAY below it" (`Vec`).
+  7. SA7 (the identity test counts every applicable summary): each location that passes the ALIASES guard
+     natively passes it under SA + SA7 (`guard_keeps_locations`).
 
   NOT CLAIMED: that SA + HZ hands off a subset of the native demand in every program. SA changes the in-run facts
   (a dropped reply makes no downstream facts; the in-layer normal form is not monotone, `Vec.sa_alone`). Not
-  claimed: the source/sink pairs of a reply under a ZERO caller premise (spec gaps G2 and G3).
+  claimed: the source/sink pairs of a reply under a ZERO caller premise (spec gap G2).
 
   All proofs are constructive (see the `#print axioms` lines).
 -/
@@ -261,6 +264,86 @@ theorem hz_h1s_covers (cov : α → α → Bool) (hrefl : ∀ x, cov x x = true)
 
 end Generic
 
+/-! ## 7. Rule SA7: the identity test counts every applicable summary
+
+  The ALIASES call stage has the guard `Guard.MemoryEffect` (JIRCallPlanBuilder.kt :139): a DEMAND fact passes, a
+  NORMAL fact passes only when it is not an identity result. A saved cover can be a NORMAL identity result; the
+  DEMAND reply that it covers passes the guard. SA7: a cover that covers a coordinate of a current reply (before the
+  subsumption) is not an identity result; SA resumes it again with the identity flag off. -/
+
+/-- A planned fact at a call stage: a coordinate, the identity flag and the layer bit (`true` = DEMAND). -/
+structure PF (α : Type) where
+  c : α
+  identity : Bool
+  demand : Bool
+  deriving DecidableEq
+
+section Guard
+variable {α : Type} (xcov : α → α → Bool)
+
+/-- `Guard.MemoryEffect.admits` (interp/CallPlan.kt :37). -/
+def admits (f : PF α) : Bool := f.demand || !f.identity
+
+/-- The coordinates of the facts that pass the guard. -/
+def passGuard (fs : List (PF α)) : List α := (fs.filter admits).map PF.c
+
+/-- A DEMAND reply coordinate (`summaryParts`: a DEMAND conclusion has no identity part). -/
+def demandFact (x : α) : PF α := ⟨x, false, true⟩
+
+/-- SA7: the covers that cover a reply coordinate, resumed again as non-identity results. -/
+def reEmit (covers : List (PF α)) (replyCoords : List α) : List (PF α) :=
+  (covers.filter (fun n => replyCoords.any (fun x => xcov n.c x))).map (fun n => { n with identity := false })
+
+/-- Native facts at the call: the covers (saved results, resumed first) and the current DEMAND replies. -/
+def nativeAt (covers : List (PF α)) (replies : List (List α)) : List (PF α) :=
+  covers ++ replies.flatten.map demandFact
+
+/-- SA with SA7 at the call. -/
+def saAt (covers : List (PF α)) (replies : List (List α)) : List (PF α) :=
+  covers ++ (reEmit xcov covers replies.flatten ++ (sa xcov (covers.map PF.c) replies).flatten.map demandFact)
+
+/-- A reply coordinate stays, or an admitted re-emitted cover covers it. -/
+theorem reEmit_covers {covers : List (PF α)} {replies : List (List α)} {r0 : List α} {x : α}
+    (hr0 : r0 ∈ replies) (hx : x ∈ r0) :
+    (∃ r ∈ sa xcov (covers.map PF.c) replies, x ∈ r) ∨
+    ∃ n ∈ reEmit xcov covers replies.flatten, admits n = true ∧ xcov n.c x = true := by
+  rcases sa_covers xcov (covers := covers.map PF.c) hr0 hx with h | ⟨c, hc, hxc⟩
+  · exact Or.inl h
+  · right
+    obtain ⟨n, hn, rfl⟩ := List.mem_map.mp hc
+    refine ⟨{ n with identity := false }, List.mem_map.mpr ⟨n, List.mem_filter.mpr ⟨hn, ?_⟩, rfl⟩, ?_, hxc⟩
+    · exact List.any_eq_true.mpr ⟨x, List.mem_flatten.mpr ⟨r0, hr0, hx⟩, hxc⟩
+    · simp [admits]
+
+/-- SA7 KEEPS THE LOCATIONS AFTER THE GUARD: each location that passes the ALIASES guard natively passes it under
+    SA + SA7. (INV-R at the guard.) The converse is false: a re-emitted cover passes where native blocks it
+    (`Vec.sa7_more`). -/
+theorem guard_keeps_locations {Loc : Type} (mem : α → Loc → Bool)
+    (hsound : ∀ n d l, xcov n d = true → mem d l = true → mem n l = true)
+    (covers : List (PF α)) (replies : List (List α)) (l : Loc) :
+    Holds mem (passGuard (nativeAt covers replies)) l → Holds mem (passGuard (saAt xcov covers replies)) l := by
+  rintro ⟨y, hy, hl⟩
+  obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hy
+  obtain ⟨hf, hadm⟩ := List.mem_filter.mp hf
+  rcases List.mem_append.mp hf with hc | hr
+  · exact ⟨f.c, List.mem_map.mpr ⟨f, List.mem_filter.mpr ⟨List.mem_append.mpr (Or.inl hc), hadm⟩, rfl⟩, hl⟩
+  · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨r0, hr0, hxr⟩ := List.mem_flatten.mp hx
+    rcases reEmit_covers xcov hr0 hxr with ⟨r, hr, hxr'⟩ | ⟨n, hn, hadm', hxn⟩
+    · refine ⟨x, List.mem_map.mpr ⟨demandFact x, List.mem_filter.mpr ⟨?_, rfl⟩, rfl⟩, hl⟩
+      exact List.mem_append.mpr (Or.inr (List.mem_append.mpr (Or.inr
+        (List.mem_map.mpr ⟨x, List.mem_flatten.mpr ⟨r, hr, hxr'⟩, rfl⟩))))
+    · refine ⟨n.c, List.mem_map.mpr ⟨n, List.mem_filter.mpr ⟨?_, hadm'⟩, rfl⟩, hsound n.c x l hxn hl⟩
+      exact List.mem_append.mpr (Or.inr (List.mem_append.mpr (Or.inl hn)))
+
+/-- SA7 adds no coordinate: a re-emitted fact has the coordinate of a cover (a fact already at the call). -/
+theorem reEmit_sub {covers : List (PF α)} {cs : List α} {n : PF α} (hn : n ∈ reEmit xcov covers cs) :
+    ∃ m ∈ covers, m.c = n.c := by
+  obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hn
+  exact ⟨m, (List.mem_filter.mp hm).1, rfl⟩
+
+end Guard
+
 /-! ## 0'. The cover relation N.6 is sound on locations (the hypothesis `hsound`)
 
   A leaf of one base and one mark: a path, a tail and an exclusion. Its denotation is a set of locations (paths):
@@ -387,7 +470,9 @@ example : ApSpec.HandoffLaneSubsume.normalize icov [finer1, finer2, coarse] = [c
 /-- SA at the offer of the coarse reply: the saved MUST record covers it, so it goes. -/
 example : sa xc cover [coarse] = [] := by decide
 
-/-- SA alone: the finer facts come from other statements, nothing absorbs them. Two demand rows. -/
+/-- SA on every premise (the measured prototype) alone: the finer facts come from other statements, nothing
+    absorbs them. Two demand rows. The premise `var(3).MUST` is not ZERO, so the landed SA does not act here: HZ
+    does, at the hand-off (the user's split, 30 Nov). -/
 theorem sa_alone : ApSpec.HandoffLaneSubsume.normalize icov [finer1, finer2] = [finer1, finer2] := by decide
 
 /-- In one layer a MUST does not absorb a MAY below it (the user's question: why `a.MUST` does not subsume
@@ -411,6 +496,12 @@ def originOf : List (List Coord × Nat) := [(cover, 1), (finer1, 2)]
 theorem zero_mixes : (originOf.filter (fun e => e.1 == cover)).map Prod.snd = [1] ∧
     (originOf.filter (fun e => e.1 == finer1)).map Prod.snd = [2] ∧ xc ([], .must) ([1], .may) = true := by decide
 
+/-- SA7, the G1 case: `x.MUST` is a NORMAL identity cover, `x.g.MAY` a DEMAND reply. Native: only the reply passes
+    the ALIASES guard. SA + SA7: the reply goes and the cover passes the guard. -/
+def idCover : List (PF Coord) := [⟨([], .must), true, false⟩]
+theorem sa7_native : passGuard (nativeAt idCover [finer1]) = [([1], .may)] := by decide
+theorem sa7_more : passGuard (saAt xc idCover [finer1]) = [([], .must)] := by decide
+
 end Vec
 
 end ApSpec.MustCoverApply
@@ -426,5 +517,9 @@ end ApSpec.MustCoverApply
 #print axioms ApSpec.MustCoverApply.hz_same_origin
 #print axioms ApSpec.MustCoverApply.hz_h1s_sub
 #print axioms ApSpec.MustCoverApply.hz_h1s_covers
+#print axioms ApSpec.MustCoverApply.reEmit_covers
+#print axioms ApSpec.MustCoverApply.guard_keeps_locations
+#print axioms ApSpec.MustCoverApply.reEmit_sub
+#print axioms ApSpec.MustCoverApply.Vec.sa7_more
 #print axioms ApSpec.MustCoverApply.Vec.sa_alone
 #print axioms ApSpec.MustCoverApply.Vec.zero_mixes
