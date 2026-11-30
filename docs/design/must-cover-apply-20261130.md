@@ -220,6 +220,12 @@ target cover under the ZERO premise, which the pair criterion forbids in the for
 - D3. The 4 baselines and Conductor run 8 need a cover under the ZERO premise. Is a per-source split of the ZERO
   premise (origin-tagged ZERO) acceptable as the next direction?
 
+User answers, 30 Nov: D1 and D2 answered together: SA + HZ + H1S is selected. SA acts on the ZERO premise only
+(HZ covers the other premises at the hand-off), per input leaf (a tree is a set of facts, so the origin condition
+and finding 1 go away), with rule SA7 (the identity test counts each applicable summary before the subsumption).
+D3 stays open. Final implementation proposal: [spec/must-cover-apply-implementation.md](../../spec/must-cover-apply-implementation.md)
+(revision 4); this final form is not measured.
+
 ## 12. Checklist
 
 ```text

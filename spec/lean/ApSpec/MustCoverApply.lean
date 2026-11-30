@@ -8,7 +8,7 @@ import ApSpec.HandoffLaneSubsume
   Model. A coordinate is an element of `α` (one leaf of a fact: base, path, tail, exclusion, mark). `xcov n d`
   says that the NORMAL coordinate `n` covers the DEMAND coordinate `d` (spec N.6, `crossLayerRemaining`). `mem y l`
   says that the coordinate `y` denotes the location `l`. The only hypothesis on `xcov` is DENOTATION SOUNDNESS:
-  `xcov n d → mem d l → mem n l` (`Leaves.xcov_sound` proves it for the TAINT rows of N.6; spec proof P.1).
+  `xcov n d → mem d l → mem n l` (`Leaves.xcov_sound` proves it for the TAINT rows of N.6, `Leaves.fxcov_sound` for the FLOW rows; spec P.1).
   A reply or a row is a list of coordinates.
 
   This file proves:
@@ -29,6 +29,10 @@ import ApSpec.HandoffLaneSubsume
   8. SA PER INPUT LEAF: the input tree is a set of facts; SA covers the replies of a leaf only by the saved results
      of the same leaf, so every (source, location) pair stays (`saLeaves_pairs`); the merged form can lose a pair
      (`Vec.merged_loses_pair`).
+  9. CONCEPT AND OPTIMIZATION: with no cover, SA changes nothing, so the code keeps the CURRENT application
+     (`sa_nil`, `sa_nil_coords`); a fact that comes again adds no location (`holds_dup`, the SA7 once flag).
+  10. THE IN-LAYER LAW IS A PREORDER (rows R1-R5; `InLayer.icov_refl`, `InLayer.icov_trans`), so H1S keeps the
+     coverage of each lane for the real relation (`InLayer.h1s_covers`).
 
   NOT CLAIMED: that SA + HZ hands off a subset of the native demand in every program. SA changes the in-run facts
   (a dropped reply makes no downstream facts; the in-layer normal form is not monotone, `Vec.sa_alone`). Not
@@ -309,6 +313,45 @@ theorem saLeaves_pairs (hsound : ∀ n d l, xcov n d = true → mem d l = true �
 
 end PerLeaf
 
+/-! ## 9. Concept and optimization
+
+  O1. The no-cover path: when no leaf has a cover, SA per leaf gives the replies of each leaf unchanged, so the code
+      keeps the CURRENT application on the whole input (equal by A-LEAF) and does no per-leaf work.
+  O2. The SA7 once flag: a fact that is already in the stage input adds no location when it comes again. -/
+
+section Optimization
+variable {α : Type} (xcov : α → α → Bool)
+
+/-- O1: with no cover, SA keeps each nonempty reply. -/
+theorem sa_nil (replies : List (List α)) : sa xcov [] replies = replies.filter (fun r => !r.isEmpty) := by
+  unfold sa
+  congr 1
+  conv => rhs; rw [← List.map_id replies]
+  apply List.map_congr_left
+  intro r _
+  simp [remaining, coveredBy]
+
+/-- O1: with no cover, the coordinates of the output are the coordinates of the replies. -/
+theorem sa_nil_coords (replies : List (List α)) (x : α) :
+    (∃ r ∈ sa xcov [] replies, x ∈ r) ↔ ∃ r ∈ replies, x ∈ r := by
+  rw [sa_nil]
+  constructor
+  · rintro ⟨r, hr, hx⟩; exact ⟨r, (List.mem_filter.mp hr).1, hx⟩
+  · rintro ⟨r, hr, hx⟩; exact ⟨r, List.mem_filter.mpr ⟨hr, nonempty_of_mem hx⟩, hx⟩
+
+/-- O2: a fact that the stage input already holds adds no location. -/
+theorem holds_dup {Loc : Type} (mem : α → Loc → Bool) (S : List α) (y : α) (hy : y ∈ S) (l : Loc) :
+    Holds mem (S ++ [y]) l ↔ Holds mem S l := by
+  constructor
+  · rintro ⟨z, hz, hl⟩
+    rcases List.mem_append.mp hz with h | h
+    · exact ⟨z, h, hl⟩
+    · have hzy : z = y := List.mem_singleton.mp h
+      subst hzy; exact ⟨z, hy, hl⟩
+  · rintro ⟨z, hz, hl⟩; exact ⟨z, List.mem_append.mpr (Or.inl hz), hl⟩
+
+end Optimization
+
 /-! ## 7. Rule SA7: the identity test counts every applicable summary
 
   The ALIASES call stage has the guard `Guard.MemoryEffect` (JIRCallPlanBuilder.kt :139): a DEMAND fact passes, a
@@ -472,7 +515,165 @@ theorem xcov_sound {n d : Leaf} {l : List Nat} (hc : XCov n d) (hl : Den d l) : 
     unfold Den; rw [hn]
     rw [hl, hp]
 
+/-- N.6, FLOW, the path part: a NORMAL MUST covers each tail at its path when its exclusion is in the exclusion of
+    `d`, and each leaf strictly below it whose first step it admits; a NORMAL EXACT or STAR leaf covers the leaf of
+    the same tail at its path when its exclusion is in the exclusion of `d` (`crossLayerRemainingFlow`). -/
+def PCovF (n d : Leaf) : Prop :=
+  (n.tail = .must ∧ d.path = n.path ∧ ∀ f ∈ n.excl, f ∈ exclOf d) ∨
+  (n.tail = .must ∧ ∃ t, d.path = n.path ++ t ∧ t ≠ [] ∧ Admits n.excl t) ∨
+  ((n.tail = .exact ∨ n.tail = .star) ∧ d.path = n.path ∧ d.tail = n.tail ∧ ∀ f ∈ n.excl, f ∈ exclOf d)
+
+theorem pcovF_sound {n d : Leaf} {l : List Nat} (hc : PCovF n d) (hl : Den d l) : Den n l := by
+  rcases hc with ⟨hn, hp, hE⟩ | ⟨hn, t, hp, ht, ha⟩ | ⟨hnt, hp, hdt, hE⟩
+  · unfold Den; rw [hn]
+    unfold Den at hl
+    cases hdt : d.tail <;> rw [hdt] at hl
+    · exact ⟨[], by simp [hl, hp], fun f rest he => absurd he (by simp)⟩
+    · obtain ⟨s, rfl, hs⟩ := hl
+      refine ⟨s, by simp [hp], fun f rest he hf => hs f rest he ?_⟩
+      have := hE f hf
+      unfold exclOf at this; simpa [hdt] using this
+    · obtain ⟨s, rfl⟩ := hl
+      refine ⟨s, by simp [hp], fun f rest _ hf => ?_⟩
+      have := hE f hf
+      unfold exclOf at this; simp [hdt] at this
+    · obtain ⟨s, rfl, hs⟩ := hl
+      refine ⟨s, by simp [hp], fun f rest he hf => hs f rest he ?_⟩
+      have := hE f hf
+      unfold exclOf at this; simpa [hdt] using this
+  · obtain ⟨s, rfl⟩ := den_below hl
+    unfold Den; rw [hn]
+    exact ⟨t ++ s, by simp [hp], admits_append ht ha⟩
+  · rcases hnt with hn | hn
+    · rw [hn] at hdt
+      unfold Den at hl; rw [hdt] at hl
+      unfold Den; rw [hn]
+      rw [hl, hp]
+    · rw [hn] at hdt
+      unfold Den at hl; rw [hdt] at hl
+      unfold Den; rw [hn]
+      obtain ⟨s, rfl, hs⟩ := hl
+      refine ⟨s, by simp [hp], fun f rest he hf => hs f rest he ?_⟩
+      have := hE f hf
+      unfold exclOf at this; simpa [hdt] using this
+
+/-- A FLOW leaf: a leaf and its mark exclusion (the abstract marks that it does not carry). -/
+structure FLeaf where
+  leaf : Leaf
+  mex : List Nat
+
+/-- A FLOW leaf holds the location `l` with the abstract mark `k`. -/
+def FDen (x : FLeaf) (l : List Nat) (k : Nat) : Prop := Den x.leaf l ∧ k ∉ x.mex
+
+/-- N.6, FLOW: the mark exclusion of `n` is in the mark exclusion of `d`, and the path part holds. -/
+def FXCov (n d : FLeaf) : Prop := (∀ k ∈ n.mex, k ∈ d.mex) ∧ PCovF n.leaf d.leaf
+
+/-- THE FLOW COVER SOUNDNESS THEOREM. -/
+theorem fxcov_sound {n d : FLeaf} {l : List Nat} {k : Nat} (hc : FXCov n d) (hl : FDen d l k) : FDen n l k :=
+  ⟨pcovF_sound hc.2 hl.1, fun h => hl.2 (hc.1 k h)⟩
+
 end Leaves
+
+/-! ## 10. The in-layer law is a preorder (design record `owasp-cycle-stirling-split-20261126.md` §5.6, Lemma 1)
+
+  A coordinate of a TAINT tree in one lane: the header of its tree (ANY tail, exclusion), a leaf path, the leaf
+  kind (`ex` = exact) and one mark. `ICov` is rows R1-R5, the `at` and `below` masks of
+  `TaintGroup.subtractSubsumed` (ap/Groups.kt :372-388): R1 exact covers the same exact; R2/R3 a MAY covers each
+  coordinate at or below it; R4 a MUST or STAR covers the same tail at the same path with a larger exclusion; R5 a
+  MUST covers a MUST strictly below it whose first step it admits. H1S uses this relation; `h1s_covers` is
+  Theorem 2 of H1S for it. -/
+
+namespace InLayer
+
+inductive Hd | may | must | star
+  deriving DecidableEq
+
+structure ICoord where
+  t : Hd
+  E : List Nat
+  p : List Nat
+  ex : Bool
+  m : Nat
+  deriving DecidableEq
+
+def firstAfter (p q : List Nat) : List Nat := ((q.drop p.length).head?).toList
+
+def ICov (y x : ICoord) : Prop :=
+  y.m = x.m ∧ (
+    (y.ex = true ∧ x.ex = true ∧ x.p = y.p) ∨
+    (y.ex = false ∧ y.t = .may ∧ y.p <+: x.p) ∨
+    (y.ex = false ∧ x.ex = false ∧ y.t = x.t ∧ y.t ≠ .may ∧ x.p = y.p ∧ ∀ f ∈ y.E, f ∈ x.E) ∨
+    (y.ex = false ∧ x.ex = false ∧ y.t = .must ∧ x.t = .must ∧ y.p <+: x.p ∧ ∃ f ∈ firstAfter y.p x.p, f ∉ y.E))
+
+instance (y x : ICoord) : Decidable (ICov y x) := by unfold ICov; infer_instance
+
+def icov (y x : ICoord) : Bool := decide (ICov y x)
+
+theorem firstAfter_append (p s : List Nat) : firstAfter p (p ++ s) = s.head?.toList := by
+  simp [firstAfter]
+
+theorem icov_refl (x : ICoord) : ICov x x := by
+  refine ⟨rfl, ?_⟩
+  cases hx : x.ex
+  · cases ht : x.t
+    · exact Or.inr (Or.inl ⟨rfl, rfl, List.prefix_refl _⟩)
+    · exact Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, by simp, rfl, fun f hf => hf⟩))
+    · exact Or.inr (Or.inr (Or.inl ⟨rfl, rfl, rfl, by simp, rfl, fun f hf => hf⟩))
+  · exact Or.inl ⟨rfl, rfl, rfl⟩
+
+/-- y covers x keeps x at or below y. -/
+theorem icov_below {y x : ICoord} (h : ICov y x) : y.p <+: x.p := by
+  rcases h.2 with ⟨_, _, hp⟩ | ⟨_, _, hp⟩ | ⟨_, _, _, _, hp, _⟩ | ⟨_, _, _, _, hp, _⟩
+  · rw [hp]; exact List.prefix_refl _
+  · exact hp
+  · rw [hp]; exact List.prefix_refl _
+  · exact hp
+
+theorem icov_trans (x y z : ICoord) (hzy : ICov z y) (hyx : ICov y x) : ICov z x := by
+  refine ⟨hzy.1.trans hyx.1, ?_⟩
+  rcases hzy.2 with ⟨hz, hy, hp⟩ | ⟨hz, hzt, hp⟩ | ⟨hz, hy, ht, hnm, hp, hE⟩ | ⟨hz, hy, hzt, hyt, hp, f, hf, hfE⟩
+  · -- R1: y exact, so y covers x by R1 only
+    rcases hyx.2 with ⟨_, hx, hp'⟩ | ⟨hy', _⟩ | ⟨hy', _⟩ | ⟨hy', _⟩
+    · exact Or.inl ⟨hz, hx, hp'.trans hp⟩
+    all_goals (rw [hy] at hy'; cases hy')
+  · -- R2/R3: z MAY covers everything at or below
+    exact Or.inr (Or.inl ⟨hz, hzt, hp.trans (icov_below hyx)⟩)
+  · -- R4: same tail (MUST or STAR), same path, smaller exclusion
+    rcases hyx.2 with ⟨hy', _⟩ | ⟨_, hyt', _⟩ | ⟨_, hx, ht', _, hp', hE'⟩ | ⟨_, hx, hyt', hxt, hp', g, hg, hgE⟩
+    · rw [hy] at hy'; cases hy'
+    · exact absurd (ht.trans hyt') hnm
+    · exact Or.inr (Or.inr (Or.inl ⟨hz, hx, ht.trans ht', hnm, hp'.trans hp, fun f hf => hE' f (hE f hf)⟩))
+    · refine Or.inr (Or.inr (Or.inr ⟨hz, hx, ht.trans hyt', hxt, ?_, g, ?_, fun hgz => hgE (hE g hgz)⟩))
+      · rw [← hp]; exact hp'
+      · rw [← hp]; exact hg
+  · -- R5: z MUST, y MUST strictly below with an admitted first step
+    obtain ⟨s, hys⟩ := hp
+    have hs : s.head? = some f := by
+      rw [← hys, firstAfter_append] at hf
+      cases s with
+      | nil => simp at hf
+      | cons a r => simp at hf; simp [hf]
+    rcases hyx.2 with ⟨hy', _⟩ | ⟨_, hyt', _⟩ | ⟨_, hx, ht', _, hp', _⟩ | ⟨_, hx, _, hxt, hp', _⟩
+    · rw [hy] at hy'; cases hy'
+    · rw [hyt] at hyt'; cases hyt'
+    · refine Or.inr (Or.inr (Or.inr ⟨hz, hx, hzt, ht'.symm.trans hyt, ?_, f, ?_, hfE⟩))
+      · rw [hp', ← hys]; exact List.prefix_append _ _
+      · rw [hp', ← hys, firstAfter_append]; simp [hs]
+    · obtain ⟨s', hs'⟩ := hp'
+      refine Or.inr (Or.inr (Or.inr ⟨hz, hx, hzt, hxt, ?_, f, ?_, hfE⟩))
+      · rw [← hs', ← hys, List.append_assoc]; exact List.prefix_append _ _
+      · rw [← hs', ← hys, List.append_assoc, firstAfter_append, List.head?_append, hs]; simp
+
+theorem icov_refl_b (x : ICoord) : icov x x = true := decide_eq_true (icov_refl x)
+
+theorem icov_trans_b (x y z : ICoord) (hzy : icov z y = true) (hyx : icov y x = true) : icov z x = true :=
+  decide_eq_true (icov_trans x y z (of_decide_eq_true hzy) (of_decide_eq_true hyx))
+
+theorem h1s_covers (rows : List (List ICoord)) (x : ICoord) (hx : InLane rows x) :
+    ∃ y, InLane (normalize icov rows) y ∧ icov y x = true :=
+  normalize_covers icov icov_refl_b icov_trans_b rows x hx
+
+end InLayer
 
 /-! ## 6. Vectors (checked by `decide`) -/
 
@@ -564,6 +765,14 @@ end Vec
 end ApSpec.MustCoverApply
 
 #print axioms ApSpec.MustCoverApply.Leaves.xcov_sound
+#print axioms ApSpec.MustCoverApply.Leaves.pcovF_sound
+#print axioms ApSpec.MustCoverApply.Leaves.fxcov_sound
+#print axioms ApSpec.MustCoverApply.InLayer.icov_refl
+#print axioms ApSpec.MustCoverApply.InLayer.icov_trans
+#print axioms ApSpec.MustCoverApply.InLayer.h1s_covers
+#print axioms ApSpec.MustCoverApply.sa_nil
+#print axioms ApSpec.MustCoverApply.sa_nil_coords
+#print axioms ApSpec.MustCoverApply.holds_dup
 #print axioms ApSpec.MustCoverApply.sa_sub
 #print axioms ApSpec.MustCoverApply.sa_covers
 #print axioms ApSpec.MustCoverApply.sa_same_locations

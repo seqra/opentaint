@@ -9,6 +9,7 @@ where the cover acts.
 | **HTP** | the forward hand-off: DEMAND summary rows and rule-condition edges | **PROPOSED** (WI candidate; user decisions D1 to D3 open) |
 | **MC** | the offer: a callee reply at a call, in the run | **NOT WI** (Conductor run 7 is 2.7 times slower); not part of HTP |
 | **MCT** | the sink witness, in the run | **WITHDRAWN**; HTP §I.4.3 replaces it |
+| **SA + SA7 + HZ + H1S** | SA: each summary application (method calls and blocks) under the ZERO premise, per input leaf; SA7: the ALIASES guard for the covers that SA used; HZ: the forward hand-off of each summary store, not ZERO; H1S: the hand-off lanes | **SELECTED** (user, 30 Nov); final implementation proposal [must-cover-apply-implementation.md](must-cover-apply-implementation.md), not measured in its final form. HZ = HTP H1 without the ZERO premise; SA = MC on the ZERO premise, per input leaf, with SA7 |
 
 Design records (measurements, attacks, evidence):
 [must-subsumption-handoff-20261129.md](../docs/design/must-subsumption-handoff-20261129.md) (HTP),
