@@ -5,8 +5,12 @@ import org.opentaint.dataflow.bidi.ap.*
 import java.util.IdentityHashMap
 import org.opentaint.dataflow.graph.PortId
 
-/** One admitted relation. Outgoing demand is a filtered view of the final stored headers. */
-class RunSummaryStore(private val m: ApManager, flowBacked: Boolean = false) {
+/** One admitted relation. Outgoing demand is a filtered view of the final stored headers.
+ * [handoffCover] (rule HZ, spec/must-cover-apply-implementation.md II.2): a forward restricted run hands off only the
+ * part of a DEMAND row that the NORMAL rows of the same premise do not cover (cross-layer cover N.6). ZERO rows and
+ * PremiseSet rows are not covered. The store itself keeps each row. */
+class RunSummaryStore(private val m: ApManager, flowBacked: Boolean = false,
+                      private val handoffCover: Boolean = false) {
     private val groups = IdentityHashMap<PremiseKey, ConclusionGroup>()
     private val interners = m.newInterners()
     private val backed = if (flowBacked) FlowBackedSummaries(m) else null
@@ -26,8 +30,18 @@ class RunSummaryStore(private val m: ApManager, flowBacked: Boolean = false) {
 
     fun all(): Sequence<Pair<PremiseKey, Facts>> = backed?.all() ?: entries(groups)
 
-    fun demandEdges(direction: Direction): Sequence<Pair<PremiseKey, Facts>> =
-        all().filter { (premise, facts) -> selectedForHandoff(premise, facts.layer, direction) }
+    fun demandEdges(direction: Direction): Sequence<Pair<PremiseKey, Facts>> {
+        val selected = all().filter { (premise, facts) -> selectedForHandoff(premise, facts.layer, direction) }
+        if (!handoffCover) return selected
+        return selected.mapNotNull { (premise, facts) ->
+            // HZ2: ZERO rows, PremiseSet rows, NORMAL rows and REACH rows do not change.
+            if (facts.layer != Layer.DEMAND || facts is Reach || premise !is InitialAp || premise.isZero)
+                return@mapNotNull premise to facts
+            // Take the NORMAL rows before the sequence goes on (the borrow contract).
+            val normals = borrow(premise).filter { it.layer == Layer.NORMAL }.toList()
+            crossLayerRemainingAny(m, facts, normals.asSequence())?.let { premise to it }
+        }
+    }
 
     fun census(): RelationCensus = census { _, _ -> true }
 
@@ -75,12 +89,13 @@ class RunSummaryStore(private val m: ApManager, flowBacked: Boolean = false) {
 
 /** Allocate only exits which actually publish a completed traversal. The owner
  * keeps one instance per entry scope; AP admission remains RunSummaryStore's law. */
-class PortSummaryStores(private val m: ApManager, private val flowBacked: Boolean = false) {
+class PortSummaryStores(private val m: ApManager, private val flowBacked: Boolean = false,
+                        private val handoffCover: Boolean = false) {
     private val byExit = LinkedHashMap<PortId, RunSummaryStore>()
 
     fun at(exit: PortId): RunSummaryStore {
         m.cancellation.checkpoint()
-        return byExit.getOrPut(exit) { RunSummaryStore(m, flowBacked) }
+        return byExit.getOrPut(exit) { RunSummaryStore(m, flowBacked, handoffCover) }
     }
 
     fun existing(exit: PortId): RunSummaryStore? = byExit[exit]

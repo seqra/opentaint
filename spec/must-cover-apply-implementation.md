@@ -255,7 +255,7 @@ record §3). SA does not act there now, and HZ removes such rows. Under ZERO, HZ
 
 | # | Status | Rule |
 |---|---|---|
-| HZ1 | CHANGED (H0a) | A forward restricted run. For each DEMAND row `(premise, d)` of a store, with `premise` not ZERO and `d` not REACH and not protected: give `remaining(d, N)`, with `N` = the NORMAL rows of the same store and premise (`borrow(premise)`). A null remainder leaves the row out. TAINT rows and FLOW rows. The root store and each block port store. |
+| HZ1 | CHANGED (H0a) | A forward restricted run. For each DEMAND row `(premise, d)` of a store, with `premise` an `InitialAp` that is not ZERO, and `d` not REACH and not protected: give `remaining(d, N)`, with `N` = the NORMAL rows of the same store and premise (`borrow(premise)`). A null remainder leaves the row out. TAINT rows and FLOW rows. The root store and each block port store. |
 | HZ2 | CURRENT | The store keeps each row. ZERO rows, `PremiseSet` rows, NORMAL rows, targets, seeds and capture trees do not change. Run 1 and the backward runs do not change. |
 
 HZ and the per-leaf view: the input of a summary row is one fact, its premise. All conclusion leaves of one premise
@@ -572,7 +572,9 @@ class RunSummaryStore(private val m: ApManager, flowBacked: Boolean = false,
         val selected = all().filter { (p, f) -> selectedForHandoff(p, f.layer, direction) }   // CURRENT
         if (!handoffCover) return selected
         return selected.mapNotNull { (premise, facts) ->
-            if (facts.layer != Layer.DEMAND || facts is Reach || premise.isZero) return@mapNotNull premise to facts
+            // HZ2: ZERO rows, PremiseSet rows, NORMAL rows and REACH rows do not change.
+            if (facts.layer != Layer.DEMAND || facts is Reach || premise !is InitialAp || premise.isZero)
+                return@mapNotNull premise to facts
             val normals = borrow(premise).filter { it.layer == Layer.NORMAL }.toList()
             crossLayerRemainingAny(m, facts, normals.asSequence())?.let { premise to it }
         }

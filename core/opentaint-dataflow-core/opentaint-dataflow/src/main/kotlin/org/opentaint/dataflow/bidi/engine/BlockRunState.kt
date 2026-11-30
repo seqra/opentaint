@@ -49,12 +49,15 @@ open class BlockRunState internal constructor(
     private var initialStore: InitialFactStore? = InitialFactStore()
     val edges: ScopedEdgeStore<CommonInst> get() = checkNotNull(edgeStore) { "The method edges were released" }
     val initials: InitialFactStore get() = checkNotNull(initialStore) { "The initial facts were released" }
-    val summaries = RunSummaryStore(ap, flowBacked = true)
+    /** Rule HZ (spec/must-cover-apply-implementation.md C4): the forward restricted hand-off reads cover the DEMAND
+     * rows by the NORMAL rows of the same store and premise. */
+    private val handoffCover = forward && port.config.restricted
+    val summaries = RunSummaryStore(ap, flowBacked = true, handoffCover = handoffCover)
     internal val normalRuleContributors = NormalRuleContributors(ap,
         port.shared.normalRuleContributors.snapshot(), key, scope, mode)
     internal var frozenNormalContributorRows: List<NormalRuleContributorRow> = emptyList()
         private set
-    internal val portSummaries = PortSummaryStores(ap, flowBacked = true)
+    internal val portSummaries = PortSummaryStores(ap, flowBacked = true, handoffCover = handoffCover)
     private var localPublications = LinkedHashMap<PortId, MutableList<Publication>>()
     val sourceHits: SourceHitStore? = if (binding != null) binding.sourceHits else if (forward) null else SourceHitStore()
     /** Forward-run capture trees of the `[any]` literals (spec backward-condition-progress §I.3). */

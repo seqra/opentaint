@@ -46,9 +46,11 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
             val start = TimeSource.Monotonic.markNow()
             val compactor = HandoffCompactor(shared.ap)
             val origins = ArrayList<HandoffOrigin>()
+            // Rule H1S: each store read is lane-normalized; rule HZ is inside demandEdges (forward restricted stores).
+            val lanes = HandoffLaneNormalization(shared.ap, HandoffServiceKeys(shared.ap))
             for (actor in result.analyzers) {
                 shared.cancellation.checkpoint()
-                for ((premise, facts) in actor.summaries.demandEdges(config.direction)) {
+                for ((premise, facts) in lanes.normalize(actor.summaries.demandEdges(config.direction))) {
                     if (config.direction == Direction.BACKWARD)
                         check(premise is InitialAp) { "The backward run has no multi-premise summary (ap.md §9.2)" }
                     origins += compactor.summary(HandoffOwner(actor.key),premise,facts)
@@ -58,7 +60,7 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
                 for ((producer, store) in actor.blockSummaries()) {
                     val next = producer.reversed()
                     val owner = HandoffOwner(next.method,next.scope,next.exit)
-                    for ((premise,facts) in store.demandEdges(config.direction)) {
+                    for ((premise,facts) in lanes.normalize(store.demandEdges(config.direction))) {
                         if (config.direction == Direction.BACKWARD)
                             check(premise is InitialAp) { "The backward run has no multi-premise summary (ap.md §9.2)" }
                         origins += compactor.summary(owner,premise,facts)

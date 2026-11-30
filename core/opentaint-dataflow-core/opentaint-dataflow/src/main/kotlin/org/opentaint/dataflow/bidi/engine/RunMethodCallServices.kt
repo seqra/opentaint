@@ -10,6 +10,7 @@ import org.opentaint.dataflow.bidi.store.ConjunctionStore
 import org.opentaint.dataflow.bidi.store.NdBinding
 import org.opentaint.dataflow.bidi.store.KaryJoin
 import org.opentaint.dataflow.bidi.store.Record
+import org.opentaint.dataflow.bidi.store.crossLayerRemaining
 import org.opentaint.ir.api.common.cfg.CommonCallExpr
 import org.opentaint.ir.api.common.cfg.CommonInst
 import java.util.ArrayDeque
@@ -19,6 +20,16 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
     private var owner: BlockRunState? = core
     // Allocate only for an enabled observer's first reached TAINT input.
     private var observed: AddedFactAccumulator? = null
+    /** Rule SA3 (spec/must-cover-apply-implementation.md C2): the cover set of one input leaf at one offer, per run.
+     * The records do not change in a run, so the value is a function of the key. */
+    private val savedCovers = HashMap<Triple<MethodKey, CallerRef, Facts>, List<SavedCover>>()
+
+    /** A cover of one leaf: the planned fact as saved replay resumed it, and its NORMAL view. */
+    private class SavedCover(val origin: PlanFact, val facts: TaintTree) {
+        /** Rule SA7 sent this cover as an effective fact in this run. */
+        var reEmitted = false
+        val identityNormal: Boolean get() = origin.identityCandidate == true && origin.facts.layer == Layer.NORMAL
+    }
 
     private fun active(): BlockRunState = checkNotNull(owner) { "The call services were released" }.also {
         it.ap.cancellation.checkpoint()
@@ -406,6 +417,8 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                         core.routeStaticResultToExit(part.ref.call, part.ref.premise, pub.conclusion)
                     else results += planFact(part.ref.premise, pub.conclusion, false)
                 }
+                else if (saOffer(part) && pub.conclusion.layer == Layer.DEMAND)
+                    applyPerLeaf(part, premise, pub.conclusion, results)
                 else applyParts(part, premise, pub.conclusion, results)
                 resumeCallees(part.ref, results)
             }
@@ -616,6 +629,95 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         }
     }
 
+    /** Rule SA1 condition: a forward restricted run, an offer that is not ZERO-only, the caller premise ZERO. */
+    private fun saOffer(part: Subscription): Boolean {
+        val core = active()
+        return core.forward && core.config.restricted && !part.zeroOnly && part.ref.premise.isZero
+    }
+
+    /** Rule SA1: one application per input leaf; a reply meets the covers of the same leaf only. When no leaf has a
+     * cover, the application on the whole input is the CURRENT one (the union of the per-leaf applications). */
+    private fun applyPerLeaf(part: Subscription, premise: InitialAp, conclusion: Facts, results: MutableList<PlanFact>) {
+        val core = active()
+        val leaves = annotatedLoopScalars(core.ops, part.added).toList()
+        val covers = leaves.map { savedCoverSet(part.copy(added = it)) }
+        if (covers.all { it.isEmpty() }) { applyParts(part, premise, conclusion, results); return }
+        for ((leaf, leafCovers) in leaves.zip(covers)) {
+            core.ap.cancellation.checkpoint()
+            val replies = ArrayList<PlanFact>()
+            applyParts(part.copy(added = leaf), premise, conclusion, replies)
+            if (leafCovers.isNotEmpty()) coverReplies(replies, leafCovers)
+            results += replies
+        }
+    }
+
+    /** Rule SA1 step 4 and rule SA7 step 5: each DEMAND TAINT reply loses the part that the covers of its leaf cover.
+     * A NORMAL identity cover that removed a part of a reply goes to the next call stages once more, with the
+     * identity flag of the reply (a DEMAND conclusion has no identity part), so the ALIASES stage gets it. */
+    private fun coverReplies(results: MutableList<PlanFact>, covers: List<SavedCover>) {
+        val core = active()
+        val effective = ArrayList<PlanFact>()
+        val iterator = results.listIterator()
+        while (iterator.hasNext()) {
+            val fact = iterator.next()
+            val d = fact.facts as? TaintTree ?: continue
+            if (d.layer != Layer.DEMAND || d.nonSubsumable != null) continue
+            val kept = crossLayerRemaining(core.ap, d, covers.asSequence().map { it.facts })
+            if (kept === d) continue
+            if (kept == null) iterator.remove() else iterator.set(fact.copy(facts = kept))
+            for (c in covers) {
+                core.ap.cancellation.checkpoint()
+                if (!c.identityNormal || c.reEmitted) continue
+                if (crossLayerRemaining(core.ap, d, sequenceOf(c.facts)) === d) continue    // c removed nothing of d
+                c.reEmitted = true
+                effective += c.origin.copy(identityCandidate = false)
+            }
+        }
+        results += effective
+    }
+
+    /** Rule SA3: a scratch replay of the saved records on one input leaf (the same calls as saved replay, into a
+     * list, no resume). The pending-demotion lanes are left out: their results resume later with a demotion, so
+     * they are not facts at the cover point. Each TAINT result that is not protected is a cover, with the layer
+     * NORMAL (it is the result of a NORMAL record at the same cover point). */
+    private fun savedCoverSet(leafPart: Subscription): List<SavedCover> =
+        savedCovers.getOrPut(Triple(leafPart.callee, leafPart.ref, leafPart.added)) {
+            val core = active()
+            val out = ArrayList<SavedCover>()
+            fun take(results: List<PlanFact>) {
+                for (f in results) {
+                    core.ap.cancellation.checkpoint()
+                    val t = f.facts as? TaintTree ?: continue
+                    if (t.nonSubsumable == null) out += SavedCover(f, if (t.layer == Layer.NORMAL) t else t.withLayer(Layer.NORMAL) as TaintTree)
+                }
+            }
+            replayPersistedSummaries(core.config, core.ops, leafPart, object : SummaryApplier {
+                override fun applySummary(part: Subscription, pub: Publication, member: Int) = error("Saved replay only")
+                override fun applyRecord(part: Subscription, record: Record) {
+                    if (!RuntimeDataDomain.packet(part.ref.premise, part.added) ||
+                        !RuntimeDataDomain.packet(record.premise, record.conclusion)) return
+                    for (lane in nativeRecordLanes(core.ops, core.mode, part.added, record.premise)) {
+                        if (lane.pendingDemotion) continue
+                        val native = ArrayList<PlanFact>()
+                        applyParts(part.copy(added = lane.actual), record.premise, record.conclusion, native, run1Summary = false)
+                        take(native)
+                    }
+                }
+                override fun applyRecordView(part: Subscription, view: RecordLeafView, nonSubsumable: Boolean) {
+                    if (!RuntimeDataDomain.packet(part.ref.premise, part.added) ||
+                        !RuntimeDataDomain.base(view.premise.fact.base) || !RuntimeDataDomain.base(view.result.fact.base)) return
+                    val results = ArrayList<PlanFact>()
+                    val identity = recordLeafIdentity(view)
+                    core.ops.applyRecordLeaf(part.added, view, nonSubsumable, core.mode,
+                        core.collect(part.ref.premise, part.added) { premise, result ->
+                            if (result !is Reach) results += planFact(premise, result, identity)
+                        }, original = part.ref.premise)
+                    take(results)
+                }
+            }, null)
+            out
+        }
+
     private fun resumeCallees(ref: CallerRef, results: List<PlanFact>, pendingDemotion: Boolean = false) {
         val core = active()
         if (results.isEmpty()) return
@@ -714,6 +816,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
 
     override fun freeze() {
         targetJoins.clear()
+        savedCovers.clear()
         observed = null
         owner = null
     }

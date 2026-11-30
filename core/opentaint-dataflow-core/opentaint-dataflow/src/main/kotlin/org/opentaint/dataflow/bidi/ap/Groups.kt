@@ -389,6 +389,48 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
     }
 }
 
+/** Rule H1S (spec/must-cover-apply-implementation.md II.3, C5): the removal half of the [TaintGroup] law (rows
+ * R1-R5 of the in-layer law) on one hand-off lane (the same store, premise, base, layer and protection class). A
+ * store keeps the rows of one lane in two parts (the diagonal relations and the scalar groups) and never compares
+ * them, so a row that the other part covers can stay. [ordered] is in a launch-independent order; each row in turn
+ * loses the coordinates that the other current rows cover ([TaintGroup.subtractSubsumed]), until no row changes.
+ * Rows are not merged. The result is aligned with [ordered]: null marks a removed row. */
+internal fun subsumeTaintLane(m: ApManager, ordered: List<TaintTree>): List<TaintTree?> {
+    if (ordered.size < 2) return ordered
+    val alg = m.taintAlg
+    val interner = TrieInterner<TaintLeaves>(m.softRefs, m.cancellation)
+    fun covered(t: TaintTree, others: List<TaintTree>): TaintTree? {
+        var remaining = t.root
+        for (stored in others) {
+            m.cancellation.checkpoint()
+            val may = stored.anyTail == Tail.ANY
+            val star = stored.anyTail == Tail.STAR
+            val coversAny = may || stored.anyTail == t.anyTail
+            val atAny = coversAny && (may || stored.exclusion.isSubsetOf(t.exclusion))
+            remaining = alg.subtract(remaining, stored.root, TaintLeaves.EMPTY,
+                at = { alg.leaves(if (may) it.exact + it.any else it.exact,
+                    if (atAny) it.any else MarkSet.EMPTY) },
+                below = { alg.leaves(if (may) it.any else MarkSet.EMPTY,
+                    if (coversAny && !star) it.any else MarkSet.EMPTY) },
+                admits = stored.exclusion::admits, cancellation = m.cancellation) ?: return null
+        }
+        if (remaining === t.root) return t
+        val owned = interner.internIfRequired(remaining)
+        return admittedTree(m, t, owned, if (t.protectionClass()) owned else null)
+    }
+    val list = ArrayList<TaintTree?>(ordered)
+    while (true) {
+        var changed = false
+        for (i in list.indices) {
+            val old = list[i] ?: continue
+            val kept = covered(old, list.filterIndexed { index, it -> index != i && it != null }.map { it!! })
+            if (kept == null) { list[i] = null; changed = true }
+            else if (kept.root != old.root) { list[i] = kept; changed = true }
+        }
+        if (!changed) return list
+    }
+}
+
 /** All conclusion bases and kinds for one premise key. REACH has one bit per layer. */
 class ConclusionGroup(private val m: ApManager, private val interners: StoreInterners) {
     private val reach = BooleanArray(2)

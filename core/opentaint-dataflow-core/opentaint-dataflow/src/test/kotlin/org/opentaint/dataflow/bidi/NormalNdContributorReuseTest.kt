@@ -259,7 +259,7 @@ class NormalNdContributorReuseTest {
                 val results = ArrayList<Pair<PremiseKey, Target>>()
                 val child = BlockScope(BlockId(1), PortId(4))
                 val links = BlockSummaryLinks(f.ops, ApMode(false, Direction.FORWARD, 2), child,
-                    { _, _, _, _, _, _ -> fail("This control has only a terminal relation") },
+                    { _, _, _, _, _, _, _ -> fail("This control has only a terminal relation") },
                     { _, original, target -> results += original to target },
                     { _, _, _ -> fail("Concrete caller inputs need no request") })
                 links.publishTargets(listOf(row))
