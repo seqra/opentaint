@@ -19,6 +19,7 @@ import org.opentaint.semgrep.pattern.conversion.taint.convertTaintAutomataToTain
 import org.opentaint.semgrep.pattern.conversion.taint.createTaintAutomata
 import java.nio.file.Path
 import kotlin.io.path.Path
+import kotlin.io.path.absolutePathString
 
 data class RuleMetadata(
     val ruleId: String,
@@ -67,7 +68,8 @@ class SemgrepRuleLoader(
     ) {
         val pathInfo = RuleSetPathInfo(rulesRoot, ruleRelativePath)
         val ruleSetName = pathInfo.ruleSetName()
-        registerRuleSet(ruleSetText, ruleSetName, pathInfo, trace.fileTrace(ruleSetName))
+        val fileTrace = trace.fileTrace(rulesRoot.resolve(ruleRelativePath).absolutePathString())
+        registerRuleSet(ruleSetText, ruleSetName, pathInfo, fileTrace)
     }
 
     private fun registerRuleSet(

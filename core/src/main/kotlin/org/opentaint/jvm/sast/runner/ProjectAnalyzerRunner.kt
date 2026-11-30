@@ -79,7 +79,7 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
     private val disableDefaultGoModels: Boolean by option(help = "Disable bundled Go models")
         .flag(default = false)
 
-    private val semgrepRuleLoadTrace: Path? by option(help = "Output file for Semgrep rules loader trace")
+    private val semgrepRuleLoadReport: Path? by option(help = "Output file for the Semgrep rule load report")
         .newFile()
 
     private val sarifFileName: String by option(help = "Sarif file name")
@@ -117,7 +117,7 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
         customApproximationConfig = passthroughApproximations.flatMap { collectYamlConfigs(it) },
         passthroughApproximationLoadReport = passthroughApproximationLoadReport,
         semgrepRuleSet = semgrepRuleSet,
-        semgrepRuleLoadTrace = semgrepRuleLoadTrace,
+        semgrepRuleLoadReport = semgrepRuleLoadReport,
         semgrepSeverity = semgrepRuleSeverity,
         semgrepRuleId = semgrepRuleId,
         semgrepRuleIdExclude = semgrepRuleIdExclude,

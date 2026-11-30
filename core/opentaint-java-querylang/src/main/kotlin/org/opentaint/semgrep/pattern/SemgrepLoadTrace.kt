@@ -1,15 +1,8 @@
 package org.opentaint.semgrep.pattern
 
-import kotlinx.serialization.EncodeDefault
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.Polymorphic
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import mu.KLogging
 import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 
-@Serializable
 data class SemgrepLoadTrace(
     val fileTraces: MutableList<SemgrepFileLoadTrace> = mutableListOf(),
     val entries: MutableList<SemgrepTraceEntry> = mutableListOf(),
@@ -26,11 +19,6 @@ data class SemgrepLoadTrace(
 
     fun fileTrace(path: String): SemgrepFileLoadTrace =
         SemgrepFileLoadTrace(path).also { fileTraces.add(it) }
-
-    fun compressed(): SemgrepLoadTrace {
-        val compressedFileTraces = fileTraces.mapTo(mutableListOf()) { it.compressed() }
-        return copy(fileTraces = compressedFileTraces)
-    }
 }
 
 sealed interface SemgrepTraceLogger {
@@ -71,7 +59,6 @@ sealed interface SemgrepTraceLogger {
     }
 }
 
-@Serializable
 data class SemgrepFileLoadTrace(
     val path: String,
     val ruleTraces: MutableList<SemgrepRuleLoadTrace> = mutableListOf(),
@@ -86,18 +73,12 @@ data class SemgrepFileLoadTrace(
 
     fun ruleTrace(ruleId: String, ruleIdInFile: String): SemgrepRuleLoadTrace =
         SemgrepRuleLoadTrace(ruleId, ruleIdInFile, logMessagePrefix).also { ruleTraces.add(it) }
-
-    fun compressed(): SemgrepFileLoadTrace {
-        val compressedRuleTraces = ruleTraces.mapTo(mutableListOf()) { it.compressed() }
-        return copy(ruleTraces = compressedRuleTraces)
-    }
 }
 
-@Serializable
 data class SemgrepRuleLoadTrace(
     val ruleId: String,
     val ruleIdInFile: String,
-    @Transient val parentLogMessagePrefix: String = "",
+    val parentLogMessagePrefix: String = "",
     val steps: MutableList<SemgrepRuleLoadStepTrace> = mutableListOf(),
     val entries: MutableList<SemgrepTraceEntry> = mutableListOf(),
 ) : SemgrepTraceLogger {
@@ -110,17 +91,11 @@ data class SemgrepRuleLoadTrace(
 
     fun stepTrace(step: Step): SemgrepRuleLoadStepTrace =
         SemgrepRuleLoadStepTrace(step, logMessagePrefix).also { steps.add(it) }
-
-    fun compressed(): SemgrepRuleLoadTrace {
-        val compressedSteps = steps.mapNotNullTo(mutableListOf()) { it.compressed() }
-        return copy(steps = compressedSteps)
-    }
 }
 
-@Serializable
 data class SemgrepRuleLoadStepTrace(
     val step: Step,
-    @Transient val parentLogMessagePrefix: String = "",
+    val parentLogMessagePrefix: String = "",
     val entries: MutableList<SemgrepTraceEntry> = mutableListOf(),
 ) : SemgrepTraceLogger {
     override val logMessagePrefix: String
@@ -131,12 +106,8 @@ data class SemgrepRuleLoadStepTrace(
     }
 
     fun error(message: SemgrepRuleLoadErrorMessage) = super.error(step, message)
-
-    fun compressed(): SemgrepRuleLoadStepTrace? = this.takeIf { entries.isNotEmpty() }
 }
 
-@Serializable
-@Polymorphic
 sealed class SemgrepTraceEntry {
     enum class Step {
         LOAD_RULESET,
@@ -151,21 +122,15 @@ sealed class SemgrepTraceEntry {
     }
 }
 
-@Serializable
-@SerialName("Info")
 data class SemgrepInfoEntry(
     val message: String,
 ) : SemgrepTraceEntry()
 
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-@SerialName("Error")
 data class SemgrepErrorEntry(
     val step: Step,
     val message: String,
     val category: Category,
     val severity: Severity,
-    @EncodeDefault(EncodeDefault.Mode.NEVER)
     val causes: List<String> = emptyList(),
 ) : SemgrepTraceEntry() {
     enum class Category {
