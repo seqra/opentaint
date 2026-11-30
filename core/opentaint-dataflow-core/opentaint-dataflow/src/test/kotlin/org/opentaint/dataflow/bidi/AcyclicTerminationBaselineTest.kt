@@ -25,6 +25,9 @@ class AcyclicTerminationBaselineTest {
         val overwriteInput: List<String> = emptyList(),
         val overwriteOutput: List<String> = emptyList(),
         val protect: Boolean = false,
+        /** The forward run that ends the analysis by empty demand (rule SA, spec/must-cover-apply-implementation.md);
+         * null: the case still stops at the run limit. */
+        val endsAt: Int? = null,
     )
 
     // choose(x) returns either x.<read> or a new object holding x at <write>.
@@ -91,17 +94,18 @@ class AcyclicTerminationBaselineTest {
             "pairs=${saved.demandEdges.values.sum()} targets=${saved.targetDemand} " +
             "confirmed=${report.entries.count { !it.provisional }} provisional=${report.entries.count { it.provisional }}")
         assertEquals(RunStatus.COMPLETE, report.end.status)
-        assertEquals(EndReason.RUN_LIMIT, report.end.reason)
-        assertEquals(TERMINATION_BASELINE_LAST_RUN, report.end.run)
+        assertEquals(if (case.endsAt == null) EndReason.RUN_LIMIT else EndReason.NO_DEMAND_EDGE, report.end.reason)
+        assertEquals(case.endsAt ?: TERMINATION_BASELINE_LAST_RUN, report.end.run)
         assertEquals(report.end.run, saved.run)
-        assertEquals(1, saved.targetDemand)
+        assertEquals(if (case.endsAt == null) 1 else 0, saved.targetDemand)
         assertEquals(1, report.entries.size)
         // R2: the protecting EXACT root cleaner does not apply to the MUST leaf, so the protected case is confirmed.
         assertEquals(case.overwriteInput.size == 2, report.entries.single().provisional)
     }
 
-    @Test fun rootMayRenewal() = run(Case("root MAY", listOf("f"), listOf("f", "g"), listOf("f"), 2))
-    @Test fun globalCutGrowth() = run(Case("global cut", emptyList(), listOf("f", "f"), listOf("f", "f"), 2))
+    // Rule SA (ZERO caller premise, per input leaf) ends these two cases by empty demand; the report is unchanged.
+    @Test fun rootMayRenewal() = run(Case("root MAY", listOf("f"), listOf("f", "g"), listOf("f"), 2, endsAt = 9))
+    @Test fun globalCutGrowth() = run(Case("global cut", emptyList(), listOf("f", "f"), listOf("f", "f"), 2, endsAt = 5))
     @Test fun protectedGlobalCutGrowth() = run(Case("protected global cut", emptyList(), listOf("f", "f"),
         listOf("f", "f"), 2, protect = true))
     @Test fun nestedSavedReplay() = run(Case("nested saved replay", listOf("f", "g"), listOf("f", "f"),
