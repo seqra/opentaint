@@ -200,21 +200,24 @@ internal fun crossLayerRemaining(m: ApManager, d: TaintTree, covers: Sequence<Fa
 
 ```kotlin
 // Per run; the services object lives for one run.
-private val savedCovers = HashMap<Triple<MethodKey, CallerRef, Facts>, List<TaintTree>>()
+private val savedCovers = HashMap<Triple<MethodKey, CallerRef, Facts>, List<SavedCover>>()
+/** A cover and the actual leaves that its saved record selected (origin condition, G2 option (a)). */
+private class SavedCover(val facts: TaintTree, val selected: Set<Pattern>)
 
 // applySummary, InitialAp branch (CHANGED, SA1)
 is InitialAp -> {
     val results = ArrayList<PlanFact>()
     if (part.zeroOnly) { /* CURRENT */ }
     else applyParts(part, premise, pub.conclusion, results)
-    if (pub.conclusion.layer == Layer.DEMAND && results.isNotEmpty()) coverReplies(part, results)
+    if (pub.conclusion.layer == Layer.DEMAND && results.isNotEmpty()) coverReplies(part, premise, results)
     resumeCallees(part.ref, results)
 }
 
-private fun coverReplies(part: Subscription, results: MutableList<PlanFact>) {
+private fun coverReplies(part: Subscription, premise: InitialAp, results: MutableList<PlanFact>) {
     val core = active()
     if (!core.forward || !core.config.restricted || part.zeroOnly) return
-    val covers = savedCoverSet(part)
+    val used = core.ops.satisfying(part.added, premise, core.mode)?.let { core.ops.leaves(it).toSet() } ?: return
+    val covers = savedCoverSet(part).filter { it.selected.containsAll(used) }.map { it.facts }
     if (covers.isEmpty()) return
     val it = results.listIterator()
     while (it.hasNext()) {
@@ -227,14 +230,17 @@ private fun coverReplies(part: Subscription, results: MutableList<PlanFact>) {
 }
 
 /** SA3: a scratch replay of the saved records on the same offer; definite lanes only. */
-private fun savedCoverSet(part: Subscription): List<TaintTree> =
+private fun savedCoverSet(part: Subscription): List<SavedCover> =
     savedCovers.getOrPut(Triple(part.callee, part.ref, part.added)) {
         val core = active()
-        val out = ArrayList<TaintTree>()
-        fun take(results: List<PlanFact>) { for (f in results) {
-            val t = f.facts as? TaintTree ?: continue
-            if (t.nonSubsumable == null) out += if (t.layer == Layer.NORMAL) t else t.withLayer(Layer.NORMAL)
-        } }
+        val out = ArrayList<SavedCover>()
+        fun take(results: List<PlanFact>, selected: Facts) {
+            val leaves = core.ops.leaves(selected).toSet()
+            for (f in results) {
+                val t = f.facts as? TaintTree ?: continue
+                if (t.nonSubsumable == null) out += SavedCover(if (t.layer == Layer.NORMAL) t else t.withLayer(Layer.NORMAL), leaves)
+            }
+        }
         replayPersistedSummaries(core.config, core.ops, part, object : SummaryApplier {
             override fun applySummary(part: Subscription, pub: Publication, member: Int) = error("saved replay only")
             override fun applyRecord(part: Subscription, record: Record) {
@@ -242,7 +248,7 @@ private fun savedCoverSet(part: Subscription): List<TaintTree> =
                     if (lane.pendingDemotion) continue
                     val native = ArrayList<PlanFact>()
                     applyParts(part.copy(added = lane.actual), record.premise, record.conclusion, native, run1Summary = false)
-                    take(native)
+                    take(native, lane.actual)
                 }
             }
             override fun applyRecordView(part: Subscription, view: RecordLeafView, nonSubsumable: Boolean) {
@@ -251,15 +257,17 @@ private fun savedCoverSet(part: Subscription): List<TaintTree> =
                     core.collect(part.ref.premise, part.added) { premise, result ->
                         if (result !is Reach) results += planFact(premise, result, recordLeafIdentity(view)) },
                     original = part.ref.premise)
-                take(results)
+                take(results, part.added)
             }
         }, null)
         out
     }
 ```
 
-The identity results stay in the cover set in this form (measured). Gap G1 asks whether to drop them. The
-prototype origin condition (`apply` versus `apply-any`) is not in this snippet; gap G2 asks whether to keep it.
+The identity results stay in the cover set in this form (measured). Gap G1 asks whether to drop them. The origin
+condition (`selected.containsAll(used)`, prototype mode `apply`) is in this snippet, as measured; gap G2 asks
+whether to keep it. The block form SA4 has no origin condition: a block offer has one link premise and the
+measured method form gives no reason to add it (G2 applies to it too).
 
 ### C3. SA at block offers (`engine/BlockSummaryLinks.kt`, `engine/MethodBlockRuntime.kt`)
 
@@ -479,7 +487,7 @@ sink(r.g);         // a DEMAND reply r.g.MAY from x.f (source 2) is covered by r
 Not reproduced (the driver admits only the REPEAT_RUN1 limits). The condition costs 2 runs on the root-MAY
 baseline and changes nothing on Conductor; OWASP and Stirling were measured only with it. Options: (a) keep it as
 measured; (b) drop it (`apply-any`), which needs an OWASP and Stirling launch. No Lean claim depends on it.
-Default in this proposal: (b) — C2 has no origin condition. Question: (a) or (b)?
+Default in this proposal: (a), the measured form (C2). Question: (a) or (b)?
 
 **G3. ZERO for SA.** HZ skips the ZERO premise (pairs); SA does not skip a ZERO caller premise (the acyclic
 baselines and OWASP end only through such covers, design record §5.4). This is the measured form. Confirm that SA
