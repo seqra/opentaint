@@ -515,7 +515,7 @@ internal class MethodBlockRuntime(
                 override fun target(original: PremiseKey, target: Target) {}
                 override fun markRequest(mark: TaintMark) {}
             }
-            for (selected in savedRows(link.child, leaf)) {
+            for (selected in selectSavedRecords(config.records, key, link.child, leaf, ops, config.direction)) {
                 ap.cancellation.checkpoint()
                 val record = selected.record
                 if (record.exitIn(config.direction) != exit) continue
