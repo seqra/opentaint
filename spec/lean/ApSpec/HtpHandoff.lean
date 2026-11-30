@@ -317,6 +317,31 @@ theorem lost_seed {I : Inst} {N : Nav} {sink : Nat → Nat} {rootZero : Nat → 
   · exact Or.inl hc
   · exact Or.inr fun r hr u hu hz hur => hlost (seed_fires w σ hσ H hH hc hr hu hz hur)
 
+/-! ## HTP-Z: no cover of a ZERO-premise row
+
+The prototype mode `mustCoverZero=skip`: H1 and H4 do not cover a row with the ZERO premise. In the model:
+no ROOT ZERO row is covered. -/
+
+/-- HTP-Z keeps every seed with a ROOT ZERO derivation, confirmed sink or not. -/
+theorem seed_fires_zero {I : Inst} {N : Nav} {sink : Nat → Nat} {rootZero : Nat → Bool} {conf : List Nat}
+    (w : Wf I N sink rootZero conf) (hz0 : ∀ u, rootZero u = true → I.covered u = false)
+    (σ : Seed) (hσ : SeedWf N sink σ) (H : Nat → Prop) (hH : ∀ r, Kept I r → H r)
+    {r u : Nat} (hr : r ∈ σ.rows) (hu : u ∈ I.rows) (hz : rootZero u = true) (hur : Reach I u r) :
+    live I σ ∧ Entered N H σ.method := by
+  have huc := hz0 u hz
+  have hk : Kept I r := ⟨u, hu, huc, hur⟩
+  refine ⟨Or.inr ⟨r, hr, fun ⟨_, hn⟩ => hn hk⟩, ?_⟩
+  have := entered_chain w H hH hu huc hz hur
+  rwa [(hσ r hr).2] at this
+
+/-- HTP-Z loses only orphan seeds: no row of a lost seed has a ROOT ZERO derivation. -/
+theorem lost_seed_zero {I : Inst} {N : Nav} {sink : Nat → Nat} {rootZero : Nat → Bool} {conf : List Nat}
+    (w : Wf I N sink rootZero conf) (hz0 : ∀ u, rootZero u = true → I.covered u = false)
+    (σ : Seed) (hσ : SeedWf N sink σ) (H : Nat → Prop) (hH : ∀ r, Kept I r → H r)
+    (hlost : ¬ (live I σ ∧ Entered N H σ.method)) :
+    ∀ r, r ∈ σ.rows → ∀ u, u ∈ I.rows → rootZero u = true → ¬ Reach I u r :=
+  fun _ hr _ hu hz hur => hlost (seed_fires_zero w hz0 σ hσ H hH hr hu hz hur)
+
 /-! ## Instances: case B (orphan, lost) and case C (reviewer attack 1, kept) -/
 
 /-- Case B0: m (method 7) has one DEMAND row 1 of sink 5, covered by the ND NORMAL row (H4), made
@@ -461,6 +486,10 @@ theorem second_dropped_anchored : ¬ liveA secondI (fun _ => true) secondSeed :=
     have hnk : ¬ Kept secondI 1 := fun ⟨u, _, hc, _⟩ => by cases hc
     exact hn ⟨rfl, hnk, 1, by decide, rfl, rfl, Reach.refl 1⟩
 
+/-- Case A under HTP-Z: the root row is not covered, so the second route keeps its seed. -/
+theorem second_kept_zero : live { secondI with covered := fun _ => false } secondSeed :=
+  Or.inr ⟨1, by decide, fun ⟨hc, _⟩ => by cases hc⟩
+
 /-! ## The report -/
 
 inductive End | noDemand | runLimit | timeout
@@ -540,5 +569,8 @@ end HtpHandoff
 #print axioms HtpHandoff.bprime_h7_not_entered
 #print axioms HtpHandoff.bprime_anchored
 #print axioms HtpHandoff.second_dropped_anchored
+#print axioms HtpHandoff.seed_fires_zero
+#print axioms HtpHandoff.lost_seed_zero
+#print axioms HtpHandoff.second_kept_zero
 #print axioms HtpHandoff.report_le
 #print axioms HtpHandoff.timeout_gain
