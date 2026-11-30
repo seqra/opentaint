@@ -181,21 +181,37 @@ class SemgrepStyleRuleIdTest {
         assertTrue(excludedSink.rulesWithMeta.isEmpty())
     }
 
-    private fun SemgrepLoadTrace.collisionWarnings(): Map<String, List<String>> =
+    private fun SemgrepLoadTrace.collisionEntries(): Map<String, List<SemgrepErrorEntry>> =
         fileTraces.flatMap { file -> file.ruleTraces }.associate { rule ->
             rule.ruleId to rule.steps.flatMap { it.entries }.filterIsInstance<SemgrepErrorEntry>()
                 .filter { "Semgrep-style rule ID" in it.message }
                 .onEach { assertEquals(SemgrepErrorEntry.Severity.NON_BLOCKING, it.severity) }
-                .map { it.message }
         }.filterValues { it.isNotEmpty() }
+
+    private fun SemgrepLoadTrace.collisionWarnings(): Map<String, List<String>> =
+        collisionEntries().mapValues { (_, entries) -> entries.map { it.message } }
 
     @Test
     fun `colliding rules get a warning naming each other when semgrep-style ids are in use`() {
         val warnings = load(useSemgrepStyleRuleId = true).second.collisionWarnings()
 
-        assertEquals(setOf("java/security/a.yaml:dup", "java/security/b.yaml:dup"), warnings.keys)
-        assertTrue(warnings.getValue("java/security/a.yaml:dup").single().contains("'java/security/b.yaml:dup'"))
-        assertTrue(warnings.getValue("java/security/b.yaml:dup").single().contains("'java/security/a.yaml:dup'"))
+        assertEquals(
+            mapOf(
+                "java/security/a.yaml:dup" to listOf("Found the rule `java/security/b.yaml:dup` with the same Semgrep-style rule ID `java.security.dup`"),
+                "java/security/b.yaml:dup" to listOf("Found the rule `java/security/a.yaml:dup` with the same Semgrep-style rule ID `java.security.dup`"),
+            ),
+            warnings,
+        )
+    }
+
+    @Test
+    fun `a rule colliding with several others names them all`() {
+        val ruleSets = ruleSets + ("java/security/c.yaml" to taintRules("dup"))
+        val warning = load(ruleSets, useSemgrepStyleRuleId = true).second.collisionEntries()
+            .getValue("java/security/a.yaml:dup").single()
+
+        assertEquals("Found 2 other rules with the same Semgrep-style rule ID `java.security.dup`", warning.message)
+        assertEquals(listOf("java/security/b.yaml:dup", "java/security/c.yaml:dup"), warning.causes)
     }
 
     @Test

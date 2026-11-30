@@ -5,6 +5,7 @@ import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 
 abstract class SemgrepRuleLoadErrorMessage(val category: Category, val severity: Severity) {
     abstract val message: String
+    open val causes: List<String> get() = emptyList()
 }
 
 sealed class RuleIssueBlockingMessage : SemgrepRuleLoadErrorMessage(Category.RULE_ISSUE, Severity.BLOCKING)
@@ -30,15 +31,19 @@ class AmbiguousOverride(currentRuleId: String, previousRuleId: String) : RuleIss
 }
 
 class SemgrepStyleRuleIdCollision(semgrepStyleRuleId: String, otherRuleIds: List<String>) : RuleIssueNonBlockingMessage() {
-    override val message: String = "Semgrep-style rule ID '$semgrepStyleRuleId' is shared with ${otherRuleIds.joinToString { "'$it'" }}; this ID selects and reports all of these rules together"
+    override val message: String =
+        "Found ${otherRuleIds.singleOrNull()?.let { "the rule `$it`" } ?: "${otherRuleIds.size} other rules"} " +
+            "with the same Semgrep-style rule ID `$semgrepStyleRuleId`"
+
+    override val causes: List<String> = if (otherRuleIds.size == 1) emptyList() else otherRuleIds
 }
 
 class UnknownRuleIdFilter(ruleId: String) : RuleIssueNonBlockingMessage() {
-    override val message: String = "Rule ID '$ruleId' given to a rule filter matches no rule"
+    override val message: String = "Found no rule with the rule ID `$ruleId`"
 }
 
 class NoRuleSelected : RuleIssueBlockingMessage() {
-    override val message: String = "The rule filters leave no rule to run; the analysis is skipped"
+    override val message: String = "No rule is left to run"
 }
 
 class RuleOverridesNothing(targetRuleId: String) : RuleIssueBlockingMessage() {

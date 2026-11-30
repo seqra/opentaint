@@ -56,7 +56,7 @@ class RuleFilterSelectionTest {
         assertFalse(result.noRuleSelected)
         assertEquals(
             listOf("java/t.yaml:no-include", "java/t.yaml:no-exclude", "java.no-style-include", "java.no-style-exclude")
-                .map { "Rule ID '$it' given to a rule filter matches no rule" },
+                .map { "Found no rule with the rule ID `$it`" },
             trace.runEntries(SemgrepErrorEntry.Severity.NON_BLOCKING),
         )
         assertTrue(trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING).isEmpty())
@@ -71,7 +71,7 @@ class RuleFilterSelectionTest {
             assertTrue(result.rulesWithMeta.isEmpty())
             assertTrue(result.noRuleSelected)
             assertEquals(
-                listOf("The rule filters leave no rule to run; the analysis is skipped"),
+                listOf("No rule is left to run"),
                 trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING),
             )
         }

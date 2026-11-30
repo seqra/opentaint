@@ -18,6 +18,7 @@ object SemgrepLoadIssueMessages {
         category: Category,
         severity: Severity,
         message: String,
+        causes: List<String> = emptyList(),
     ): String {
         val action = when (category) {
             Category.RULE_ISSUE -> RULE_ISSUE_ACTION
@@ -30,6 +31,7 @@ object SemgrepLoadIssueMessages {
             Severity.NON_BLOCKING -> NON_BLOCKING_IMPACT
         }
 
-        return "$action $IMPACT_LABEL: $impact $DETAILS_LABEL: $message."
+        val details = (listOf(message) + causes).joinToString(": ")
+        return "$action $IMPACT_LABEL: $impact $DETAILS_LABEL: $details."
     }
 }
