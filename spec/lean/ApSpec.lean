@@ -206,3 +206,9 @@ import ApSpec.HandoffLaneSubsume
 import ApSpec.MustCoverApply
 import ApSpec.ReplayBatch
 import ApSpec.FlowMustCompanion
+import ApSpec.ObservationMemo
+import ApSpec.RowCover
+import ApSpec.O1FlowStar
+import ApSpec.O1SaAnyPremise
+import ApSpec.O1Witness
+import ApSpec.SortOnly

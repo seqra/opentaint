@@ -574,6 +574,44 @@ theorem h2w_eq_cover_first (store : List α) (rows : List (List α)) :
   batch_eq_cover_first cov hrefl htrans (normalizeW cov) (normalizeW_covers cov hrefl htrans) store rows
 
 end Cover
+
+/-! ## 5. Exact launch independence (F1 design, `next-l1f1o1-20261201/f1/design.md` §F1.8)
+
+    The launches differ only in the store order of the saved records (the identity-hash slot order of
+    the premise groups). So two launches give two permutations of the same rows. When the batch
+    sorts the rows by a key that is a total preorder and has no ties between different rows
+    (`le_antisymm`), both permutations sort to one list, and the batch sends exactly the same
+    coordinates in the same order. CURRENT does not have this property (`Vec.current_order_dependent`).
+    No coverage hypothesis is used. -/
+section Exact
+variable (le : List α → List α → Bool)
+  (le_trans : ∀ a b c, le a b = true → le b c = true → le a c = true)
+  (le_total : ∀ a b, (le a b || le b a) = true)
+  (le_antisymm : ∀ a b, le a b = true → le b a = true → a = b)
+include le_trans le_total le_antisymm
+
+/-- Two store orders of one replay sort to one list. -/
+theorem sorted_perm_eq (rows rows' : List (List α)) (hp : rows.Perm rows') :
+    rows.mergeSort le = rows'.mergeSort le :=
+  List.Perm.eq_of_pairwise (le := fun a b => le a b = true)
+    (fun a b _ _ h1 h2 => le_antisymm a b h1 h2)
+    (List.pairwise_mergeSort le_trans le_total rows)
+    (List.pairwise_mergeSort le_trans le_total rows')
+    ((List.mergeSort_perm rows le).trans (hp.trans (List.mergeSort_perm rows' le).symm))
+
+/-- THEOREM 5. The sorted batch (any normal form `nf`, so H2 v3 and v2) sends exactly the same
+    coordinates for every store order of the same rows. -/
+theorem batch_sorted_perm_eq (nf : List (List α) → List (List α)) (store : List α)
+    (rows rows' : List (List α)) (hp : rows.Perm rows') :
+    batchWith cov nf store (rows.mergeSort le) = batchWith cov nf store (rows'.mergeSort le) := by
+  rw [sorted_perm_eq le le_trans le_total le_antisymm rows rows' hp]
+
+/-- THEOREM 5 for the landed form. -/
+theorem h2_sorted_perm_eq (store : List α) (rows rows' : List (List α)) (hp : rows.Perm rows') :
+    batch cov store (rows.mergeSort le) = batch cov store (rows'.mergeSort le) :=
+  batch_sorted_perm_eq cov le le_trans le_total le_antisymm (normalizeF cov) store rows rows' hp
+
+end Exact
 end Generic
 
 /-! ## Vectors: the Stirling-PDF lane at `attachment.getFilename()` (checked by `decide`) -/
@@ -610,6 +648,9 @@ example : batch vcov [] [rd, rs] = [([1], true), ([2], true), ([3], true), ([4],
 /-- The order-free form (v2) gives only the cover in both orders, without a sort. -/
 example : batchW vcov [] [rd, rs] = [([], true)] := by decide
 example : batchW vcov [] [rs, rd] = [([], true)] := by decide
+/-- CURRENT depends on the store order: the two store orders of the same two records send different
+    coordinates (the costly and the cheap sub-form of Stirling-PDF). -/
+theorem current_order_dependent : current vcov [] [rd, rs] ≠ current vcov [] [rs, rd] := by decide
 /-- The second site (`content.getHtmlBody()`): `CharSequence#content` (5) and `String#bytes` (4). -/
 def rd2 : List Coord := [([5], true), ([4], true)]
 example : current vcov [] [rd2, rs] = [([5], true), ([4], true), ([], true)] := by decide
@@ -644,3 +685,7 @@ end ApSpec.ReplayBatch
 #print axioms ApSpec.ReplayBatch.coveredBy_mono
 #print axioms ApSpec.ReplayBatch.good_step
 #print axioms ApSpec.ReplayBatch.normalizeW_fixpoint
+#print axioms ApSpec.ReplayBatch.sorted_perm_eq
+#print axioms ApSpec.ReplayBatch.batch_sorted_perm_eq
+#print axioms ApSpec.ReplayBatch.h2_sorted_perm_eq
+#print axioms ApSpec.ReplayBatch.Vec.current_order_dependent
