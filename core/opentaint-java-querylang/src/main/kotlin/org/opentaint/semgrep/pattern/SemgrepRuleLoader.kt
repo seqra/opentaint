@@ -142,7 +142,7 @@ class SemgrepRuleLoader(
         registeredRules.values.toList()
             .forEach { parseRule(it, forceLibraryMode = false) }
 
-        reportRuleIdIssues(ruleIdFilters, useSemgrepStyleRuleId, trace)
+        reportRuleIdIssues(ruleIdFilters, severity, useSemgrepStyleRuleId, trace)
 
         resolveRuleOverrides()
 
@@ -188,26 +188,56 @@ class SemgrepRuleLoader(
             include.isNotEmpty() || exclude.isNotEmpty() || usesSemgrepStyleRuleId
 
         fun allows(ruleId: String): Boolean =
-            (include.isEmpty() && semgrepStyleInclude.isEmpty())
-                || ruleId in include
-                || SemgrepRuleUtils.getSemgrepStyleRuleId(ruleId) in semgrepStyleInclude
+            (include.isEmpty() && semgrepStyleInclude.isEmpty()) || selects(ruleId)
+
+        fun selects(ruleId: String): Boolean =
+            ruleId in include || SemgrepRuleUtils.getSemgrepStyleRuleId(ruleId) in semgrepStyleInclude
 
         fun excludes(ruleId: String): Boolean =
             ruleId in exclude || SemgrepRuleUtils.getSemgrepStyleRuleId(ruleId) in semgrepStyleExclude
     }
 
-    private fun reportRuleIdIssues(filters: RuleIdFilters, useSemgrepStyleRuleId: Boolean, trace: SemgrepLoadTrace) {
-        val ruleIdsBySemgrepStyleId = registeredRules.keys.groupBy(SemgrepRuleUtils::getSemgrepStyleRuleId)
+    private fun reportRuleIdIssues(
+        filters: RuleIdFilters,
+        severity: List<Severity>,
+        useSemgrepStyleRuleId: Boolean,
+        trace: SemgrepLoadTrace,
+    ) {
         if (useSemgrepStyleRuleId || filters.usesSemgrepStyleRuleId) {
-            reportSemgrepStyleRuleIdCollisions(ruleIdsBySemgrepStyleId)
+            reportSemgrepStyleRuleIdCollisions()
         }
 
+        val ruleIdsBySemgrepStyleId = registeredRules.keys.groupBy(SemgrepRuleUtils::getSemgrepStyleRuleId)
         val unknownRuleIds = (filters.include + filters.exclude).filterNot { it in registeredRules } +
             (filters.semgrepStyleInclude + filters.semgrepStyleExclude).filterNot { it in ruleIdsBySemgrepStyleId }
         unknownRuleIds.forEach { trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter(it)) }
+
+        val selectedRuleIds = filters.include.filter { it in registeredRules } +
+            filters.semgrepStyleInclude.flatMap { ruleIdsBySemgrepStyleId[it].orEmpty().sorted() }
+        selectedRuleIds.distinct()
+            .filterNot(filters::excludes)
+            .forEach { ruleId ->
+                val skipReason = registeredRules.getValue(ruleId).skipReason(severity) ?: return@forEach
+                trace.error(Step.LOAD_RULESET, skipReason)
+            }
     }
 
-    private fun reportSemgrepStyleRuleIdCollisions(ruleIdsBySemgrepStyleId: Map<String, List<String>>) {
+    private fun RegisteredRule.skipReason(severity: List<Severity>): SemgrepRuleLoadErrorMessage? {
+        val ruleSeverity = rule.ruleSeverity()
+        return when {
+            rule.isDisabled() -> SkippedSelectedDisabledRule(ruleId)
+            rule.isLibraryRule() -> SkippedSelectedLibraryRule(ruleId)
+            severity.isNotEmpty() && ruleSeverity !in severity ->
+                SkippedSelectedRuleBySeverity(ruleId, ruleSeverity.name.lowercase())
+            else -> null
+        }
+    }
+
+    private fun reportSemgrepStyleRuleIdCollisions() {
+        val ruleIdsBySemgrepStyleId = registeredRules.values
+            .filter { it.canReport() }
+            .map { it.ruleId }
+            .groupBy(SemgrepRuleUtils::getSemgrepStyleRuleId)
         for ((semgrepStyleRuleId, ruleIds) in ruleIdsBySemgrepStyleId) {
             if (ruleIds.size < 2) continue
             for (ruleId in ruleIds) {
@@ -216,6 +246,11 @@ class SemgrepRuleLoader(
                     .error(SemgrepStyleRuleIdCollision(semgrepStyleRuleId, (ruleIds - ruleId).sorted()))
             }
         }
+    }
+
+    private fun RegisteredRule.canReport(): Boolean {
+        val isLibraryRule = parsedRules[ruleId]?.info?.isLibraryRule ?: rule.isLibraryRule()
+        return !isLibraryRule && !rule.isDisabled()
     }
 
     private data class RuleInfo(
@@ -599,11 +634,7 @@ class SemgrepRuleLoader(
     private fun parseRuleInfo(rule: RegisteredRule, forceLibraryMode: Boolean): RuleInfo {
         val semgrepRule = rule.rule
         val ruleCwe = semgrepRule.cweInfo()
-        val severity = when (semgrepRule.severity.lowercase()) {
-            "high", "critical", "error" -> Severity.Error
-            "medium", "warning" -> Severity.Warning
-            else -> Severity.Note
-        }
+        val severity = semgrepRule.ruleSeverity()
 
         val sinkMeta = SinkMetaData(ruleCwe, semgrepRule.message, severity)
         val metadata = RuleMetadata(rule.ruleId, semgrepRule.id, semgrepRule.message, severity, semgrepRule.metadata)
@@ -619,6 +650,12 @@ class SemgrepRuleLoader(
             isDisabled = semgrepRule.isDisabled(),
             metadata, sinkMeta, rule.ruleTrace, rule.pathInfo
         )
+    }
+
+    private fun SemgrepYamlRule.ruleSeverity(): Severity = when (severity.lowercase()) {
+        "high", "critical", "error" -> Severity.Error
+        "medium", "warning" -> Severity.Warning
+        else -> Severity.Note
     }
 
     private fun SemgrepYamlRule.isSupportedRule(): Boolean = strategyFor(this) != null

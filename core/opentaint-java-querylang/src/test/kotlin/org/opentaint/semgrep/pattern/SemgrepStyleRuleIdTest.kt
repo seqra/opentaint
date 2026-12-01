@@ -222,6 +222,31 @@ class SemgrepStyleRuleIdTest {
     }
 
     @Test
+    fun `collisions with rules that cannot report are not reported`() {
+        val libRule = """
+            rules:
+              - id: dup
+                options: { lib: true }
+                severity: NOTE
+                message: m
+                languages: [java]
+                pattern: libSink(...)
+              - id: dup-disabled
+                options: { disabled: true }
+                severity: ERROR
+                message: m
+                languages: [java]
+                pattern: disabledSink(...)
+        """.trimIndent()
+        val ruleSets = mapOf(
+            "java/security/a.yaml" to taintRules("dup", "dup-disabled"),
+            "java/security/lib.yaml" to libRule,
+        )
+
+        assertEquals(emptyMap(), load(ruleSets, useSemgrepStyleRuleId = true).second.collisionWarnings())
+    }
+
+    @Test
     fun `collisions are not reported without semgrep-style ids`() {
         assertEquals(emptyMap(), load().second.collisionWarnings())
         assertEquals(emptyMap(), load(ruleIdFilter = listOf("java/security/a.yaml:dup")).second.collisionWarnings())

@@ -42,6 +42,18 @@ class UnknownRuleIdFilter(ruleId: String) : RuleIssueNonBlockingMessage() {
     override val message: String = "Found no rule with the rule ID `$ruleId`"
 }
 
+class SkippedSelectedRuleBySeverity(ruleId: String, severity: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the rule `$ruleId` of the severity $severity"
+}
+
+class SkippedSelectedLibraryRule(ruleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the library rule `$ruleId`"
+}
+
+class SkippedSelectedDisabledRule(ruleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the disabled rule `$ruleId`"
+}
+
 class NoRuleSelected : RuleIssueBlockingMessage() {
     override val message: String = "No rule is left to run"
 }

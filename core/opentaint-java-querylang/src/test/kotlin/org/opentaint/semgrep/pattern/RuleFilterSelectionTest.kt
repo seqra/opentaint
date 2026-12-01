@@ -1,5 +1,6 @@
 package org.opentaint.semgrep.pattern
 
+import org.opentaint.dataflow.configuration.CommonTaintConfigurationSinkMeta.Severity
 import org.opentaint.semgrep.pattern.conversion.JavaLanguageStrategy
 import kotlin.io.path.Path
 import kotlin.test.Test
@@ -21,7 +22,30 @@ class RuleFilterSelectionTest {
               - pattern: sink(...)
     """.trimIndent()
 
+    private val skippedRules = """
+        rules:
+          - id: note-rule
+            severity: INFO
+            message: x
+            languages: [java]
+            pattern: noteSink(...)
+          - id: lib-rule
+            options: { lib: true }
+            severity: ERROR
+            message: x
+            languages: [java]
+            pattern: libSink(...)
+          - id: disabled-rule
+            options: { disabled: true }
+            severity: ERROR
+            message: x
+            languages: [java]
+            pattern: disabledSink(...)
+    """.trimIndent()
+
     private fun load(
+        ruleSet: String = rules,
+        severity: List<Severity> = emptyList(),
         ruleIdFilter: List<String> = emptyList(),
         ruleIdExclude: List<String> = emptyList(),
         semgrepStyleRuleIdFilter: List<String> = emptyList(),
@@ -29,8 +53,9 @@ class RuleFilterSelectionTest {
     ): Pair<SemgrepRuleLoader.RuleLoadResult, SemgrepLoadTrace> {
         val loader = SemgrepRuleLoader(listOf(JavaLanguageStrategy()))
         val trace = SemgrepLoadTrace()
-        loader.registerRuleSet(rules, Path("java/t.yaml"), Path("."), trace)
+        loader.registerRuleSet(ruleSet, Path("java/t.yaml"), Path("."), trace)
         val result = loader.loadRules(
+            severity = severity,
             ruleIdFilter = ruleIdFilter,
             ruleIdExclude = ruleIdExclude,
             semgrepStyleRuleIdFilter = semgrepStyleRuleIdFilter,
@@ -75,6 +100,40 @@ class RuleFilterSelectionTest {
                 trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING),
             )
         }
+    }
+
+    @Test
+    fun `a selected rule that another filter leaves out gets a warning with the reason`() {
+        val (result, trace) = load(
+            ruleSet = skippedRules,
+            severity = listOf(Severity.Warning, Severity.Error),
+            ruleIdFilter = listOf("java/t.yaml:note-rule", "java/t.yaml:lib-rule"),
+            semgrepStyleRuleIdFilter = listOf("java.disabled-rule", "java.note-rule"),
+        )
+
+        assertTrue(result.rulesWithMeta.isEmpty())
+        assertTrue(result.noRuleSelected)
+        assertEquals(
+            listOf(
+                "Skipped the rule `java/t.yaml:note-rule` of the severity note",
+                "Skipped the library rule `java/t.yaml:lib-rule`",
+                "Skipped the disabled rule `java/t.yaml:disabled-rule`",
+            ),
+            trace.runEntries(SemgrepErrorEntry.Severity.NON_BLOCKING),
+        )
+        assertEquals(listOf("No rule is left to run"), trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING))
+    }
+
+    @Test
+    fun `a selected rule that is loaded or excluded gets no warning`() {
+        val (result, trace) = load(
+            ruleSet = skippedRules,
+            ruleIdFilter = listOf("java/t.yaml:note-rule", "java/t.yaml:lib-rule"),
+            ruleIdExclude = listOf("java/t.yaml:lib-rule"),
+        )
+
+        assertEquals(listOf("note-rule"), result.rulesWithMeta.map { it.second.shortRuleId })
+        assertTrue(trace.entries.isEmpty(), trace.entries.toString())
     }
 
     @Test
