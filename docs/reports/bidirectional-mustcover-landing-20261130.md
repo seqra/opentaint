@@ -171,19 +171,23 @@ prototype SA 2").
 - Heap after GC: Young and Full pauses only (G1 Remark and Cleanup pauses
   report a heap that includes new allocation).
 - Captures of the parent campaign (hprof, JFR, async-profiler files) were
-  deleted before the launches. The derived tables were kept.
+  deleted before the launches. The captures of this campaign (the
+  ThingsBoard hprof, 186 JFR and async-profiler files, 7.4 GB) were
+  deleted after the analyses of §7-§9. The derived tables were kept.
 - Campaign data: `/drive-testcomp/opentaint-go-rules/mustcover-landing-20261130/`.
 
 | Directory | Content |
 | --- | --- |
 | `projects/`, `projects-stirling-{2,3}/` | launches of the landed build |
+| `final/` | launches of the final build `bec5416eb` (§4.3); `unit-final/`, `rule-suite-final/` its suites |
+| `diag/` | the hand-off diagnostic launches (OWASP, Stirling-PDF) |
 | `control/` | paired control launches and the gate arms (§4.2, §6) |
 | `compare*/` | comparison with the baseline (`scripts/compare_bidi_projects.py`) |
 | `analysis/sarif-vs-parent.jsonl` | SARIF comparison with the parent |
 | `analysis/perf/hotspots.md` (+ `data/`, `tools/`) | hot spots per run, new-rule cost, run-1 transition |
 | `analysis/heap/heap-thingsboard.md` (+ tables) | ThingsBoard heap census at the guard |
 | `unit/`, `rule-suite/`, `scripts/` | suites and scripts |
-| `wt-parent`, `wt-nosa`, `wt-step1`, `wt-diag` | worktrees of the gate arms and the hand-off diagnostic |
+| branches `proto/mustcover-nosa-20261130`, `proto/mustcover-step1-20261130`, `proto/mustcover-diag-20261130` | the gate arms and the hand-off diagnostic (not for landing; the worktrees were removed) |
 
 ## 3. Reported vulnerabilities
 
