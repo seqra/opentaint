@@ -9,10 +9,16 @@ import com.charleskorn.kaml.YamlList
 import com.charleskorn.kaml.YamlMap
 import com.charleskorn.kaml.YamlNode
 import com.charleskorn.kaml.YamlScalar
+import com.charleskorn.kaml.parseToYamlNode
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.elementNames
+import org.opentaint.dataflow.configuration.LoadProblem
+import org.opentaint.dataflow.configuration.toYamlProblem
+import org.opentaint.dataflow.configuration.validPropertiesCause
 import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 import org.opentaint.semgrep.pattern.conversion.cartesianProductMapTo
 import java.util.Optional
@@ -35,6 +41,8 @@ data class SemgrepYamlRule(
     val patterns: List<ComplexPattern> = emptyList(),
     @SerialName("pattern-either")
     val patternEither: List<ComplexPattern> = emptyList(),
+    @SerialName("pattern-regex")
+    val patternRegex: String? = null,
     val message: String,
     val severity: String,
     val metadata: YamlMap? = null,
@@ -52,7 +60,7 @@ data class SemgrepYamlRule(
 data class SemgrepYamlJoinRule(
     val refs: List<SemgrepYamlJoinRuleRef> = emptyList(),
     val rules: List<SemgrepYamlRule> = emptyList(),
-    val on: List<String> = emptyList(),
+    val on: List<String>? = null,
 )
 
 @Serializable
@@ -197,8 +205,6 @@ data class PatternSource(
     val sourcePattern: ComplexPattern,
 ) {
     @Transient
-    val requires: SemgrepTaintRequires? = rawRequires?.decodeRequires()
-    @Transient
     val label: SemgrepTaintLabel? = rawLabel?.let { SemgrepTaintLabel(it) }
 }
 
@@ -207,24 +213,21 @@ data class PatternSink(
     @SerialName("requires")
     val rawRequires: YamlNode? = null,
     val sinkPattern: ComplexPattern,
-) {
-    @Transient
-    val requires: SemgrepSinkTaintRequirement? = rawRequires?.decodeSinkRequires()
-}
+)
 
-private fun YamlNode.decodeSinkRequires(): SemgrepSinkTaintRequirement? {
+private fun YamlNode.decodeSinkRequires(trace: SemgrepRuleLoadStepTrace): SemgrepSinkTaintRequirement? {
     if (this is YamlScalar) {
-        return SemgrepSinkTaintRequirement.Simple(content.decodeRequires() ?: return null)
+        return SemgrepSinkTaintRequirement.Simple(content.decodeRequires(RulePart.SINK, trace) ?: return null)
     }
 
-    currentLoadTrace?.error(Step.LOAD_RULESET, UnsupportedRuleSinkWithRequires.RequiresMetaVars())
+    trace.error(UnsupportedRuleSinkWithRequires.RequiresMetaVars())
     return null
 }
 
-private fun String.decodeRequires(): SemgrepTaintRequires? {
+private fun String.decodeRequires(part: RulePart, trace: SemgrepRuleLoadStepTrace): SemgrepTaintRequires? {
     val result = parseRequires(this)
     if (result == null) {
-        currentLoadTrace?.error(Step.LOAD_RULESET, UnsupportedRuleSinkWithRequires.UnparsedRequires(this))
+        trace.error(UnsupportedRuleSinkWithRequires.UnparsedRequires(part, this))
     }
     return result
 }
@@ -337,28 +340,40 @@ private val yamlConfig = YamlConfiguration(
 private val yaml = Yaml(configuration = yamlConfig)
 private val strictYaml = Yaml(configuration = yamlConfig.copy(strictMode = true))
 
-private var currentLoadTrace: SemgrepFileLoadTrace? = null
-
 fun parseSemgrepYaml(yml: String, trace: SemgrepFileLoadTrace): SemgrepYamlRuleSet? =
     try {
-        currentLoadTrace = trace
-        tryParseRuleSetYaml(yml)
+        tryParseRuleSetYaml(yml, trace)
     } catch (ex: Throwable) {
-        trace.error(Step.LOAD_RULESET, FailedToLoadRuleSetFromYaml(ex.message))
+        val problem = ex.toYamlProblem(yml, "Failed to load the rules") { ruleWithMissingProperties(yml, it) }
+        trace.error(Step.LOAD_RULESET, FailedToLoadRuleSetFromYaml(problem))
         null
-    } finally {
-        currentLoadTrace = null
     }
 
-private fun tryParseRuleSetYaml(yml: String): SemgrepYamlRuleSet = try {
+private fun tryParseRuleSetYaml(yml: String, trace: SemgrepFileLoadTrace): SemgrepYamlRuleSet = try {
     strictYaml.decodeFromString(SemgrepYamlRuleSet.serializer(), yml)
 } catch (ex: YamlException) {
     val rootCause = ex.rootCause()
     if (rootCause !is UnknownPropertyException) throw ex
 
-    currentLoadTrace?.error(Step.LOAD_RULESET, UnknownProperty(rootCause.propertyName))
+    trace.error(
+        Step.LOAD_RULESET,
+        UnknownProperty(rootCause.propertyName, rootCause.line, rootCause.column, rootCause.validPropertiesCause()),
+    )
 
     yaml.decodeFromString(SemgrepYamlRuleSet.serializer(), yml)
+}
+
+/** The first rule that lacks all the [missing] properties when they are properties of a rule. */
+@OptIn(ExperimentalSerializationApi::class)
+private fun ruleWithMissingProperties(yml: String, missing: List<String>): YamlNode? {
+    val ruleProperties = SemgrepYamlRule.serializer().descriptor.elementNames.toSet()
+    if (!ruleProperties.containsAll(missing)) return null
+
+    val rules = runCatching { yaml.parseToYamlNode(yml) }.getOrNull()
+        ?.let { it as? YamlMap }?.get<YamlList>("rules") ?: return null
+    return rules.items.firstOrNull { rule ->
+        rule is YamlMap && missing.all { rule.get<YamlNode>(it) == null }
+    }
 }
 
 private fun YamlException.rootCause(): Throwable {
@@ -392,7 +407,11 @@ enum class SemgrepJoinOnOperation(val op: String) {
 }
 
 fun parseJoinRule(rule: SemgrepYamlJoinRule, trace: SemgrepRuleLoadStepTrace): SemgrepYamlJoinRuleParsed? {
-    val parsedOn = rule.on.map { parseJoinOnCondition(it, trace) ?: return null }
+    val on = rule.on ?: run {
+        trace.error(JoinRuleWithoutJoinOn(isMissing = true))
+        return null
+    }
+    val parsedOn = on.map { parseJoinOnCondition(it, trace) ?: return null }
     return SemgrepYamlJoinRuleParsed(rule.refs, rule.rules, parsedOn)
 }
 
@@ -421,27 +440,28 @@ private fun parseJoinOnCondition(condition: String, trace: SemgrepRuleLoadStepTr
 fun parseTaintRule(rule: SemgrepYamlRule, trace: SemgrepRuleLoadStepTrace): SemgrepTaintRule<Formula> =
     SemgrepTaintRule(
         sources = rule.patternSources.mapNotNull {
-            SemgrepTaintSource(
-                it.exact, it.control, it.bySideEffect, it.label, it.requires,
-                complexPatternToFormula(it.sourcePattern, trace) ?: return@mapNotNull null
-            )
+            val formula = complexPatternToFormula(it.sourcePattern, RulePart.SOURCE, parent = null, trace)
+                ?: return@mapNotNull null
+            val requires = it.rawRequires?.decodeRequires(RulePart.SOURCE, trace)
+            SemgrepTaintSource(it.exact, it.control, it.bySideEffect, it.label, requires, formula)
         },
         sinks = rule.patternSinks.mapNotNull {
-            SemgrepTaintSink(
-                it.requires,
-                complexPatternToFormula(it.sinkPattern, trace) ?: return@mapNotNull null
-            )
+            val formula = complexPatternToFormula(it.sinkPattern, RulePart.SINK, parent = null, trace)
+                ?: return@mapNotNull null
+            SemgrepTaintSink(it.rawRequires?.decodeSinkRequires(trace), formula)
         },
         propagators = rule.patternPropagators.mapNotNull {
             SemgrepTaintPropagator(
                 it.from, it.to, it.bySideEffect,
-                complexPatternToFormula(it.propagatorPattern, trace) ?: return@mapNotNull null
+                complexPatternToFormula(it.propagatorPattern, RulePart.PROPAGATOR, parent = null, trace)
+                    ?: return@mapNotNull null
             )
         },
         sanitizers = rule.patternSanitizers.mapNotNull {
             SemgrepTaintSanitizer(
                 it.exact, it.bySideEffect,
-                complexPatternToFormula(it.sanitizerPattern, trace) ?: return@mapNotNull null
+                complexPatternToFormula(it.sanitizerPattern, RulePart.SANITIZER, parent = null, trace)
+                    ?: return@mapNotNull null
             )
         }
     )
@@ -451,11 +471,15 @@ private fun parseMatchingRuleFormula(rule: SemgrepYamlRule, trace: SemgrepRuleLo
     if (rule.pattern != null) {
         Formula.LeafPattern(rule.pattern)
     } else if (rule.patterns.isNotEmpty()) {
-        val children = rule.patterns.map { complexPatternToFormula(it, trace) ?: return null }
+        val children = rule.patterns.map { complexPatternToFormula(it, RulePart.RULE, "an item of `patterns`", trace) ?: return null }
         Formula.And(children)
     } else if (rule.patternEither.isNotEmpty()) {
-        val children = rule.patternEither.map { complexPatternToFormula(it, trace) ?: return null }
+        val children = rule.patternEither.map {
+            complexPatternToFormula(it, RulePart.RULE, "an item of `pattern-either`", trace) ?: return null
+        }
         Formula.Or(children)
+    } else if (rule.patternRegex != null) {
+        Formula.Regex(rule.patternRegex)
     } else {
         trace.error(UnsupportedPattern())
         null
@@ -463,17 +487,19 @@ private fun parseMatchingRuleFormula(rule: SemgrepYamlRule, trace: SemgrepRuleLo
 
 fun convertToRawRule(rule: SemgrepRule<Formula>,
                      semgrepTrace : SemgrepRuleLoadStepTrace): SemgrepRule<RuleWithMetaVars<RawSemgrepRule, RawMetaVarInfo>> {
-    return rule.flatMap { convertToRawRule(it, semgrepTrace) }
+    return rule.flatMap { part, formula -> convertToRawRule(formula, part, semgrepTrace) }
 }
 
 fun convertToRawRule(formula: Formula,
+                     part: RulePart,
                      semgrepTrace : SemgrepRuleLoadStepTrace
 ): List<RuleWithMetaVars<RawSemgrepRule, RawMetaVarInfo>> {
     val formulaDnf = formula.normalizeToNNF(negated = false).toDNF()
-    return formulaDnf.mapNotNull { convertToNormalizedRule(it.literals, semgrepTrace) }
+    return formulaDnf.mapNotNull { convertToNormalizedRule(it.literals, part, semgrepTrace) }
 }
 
 private fun convertToNormalizedRule(literals: List<NormalizedFormula.Literal>,
+                                    part: RulePart,
                                     semgrepTrace : SemgrepRuleLoadStepTrace): RuleWithMetaVars<RawSemgrepRule, RawMetaVarInfo>? {
     val patterns = mutableListOf<String>()
     val patternNots = mutableListOf<String>()
@@ -494,7 +520,7 @@ private fun convertToNormalizedRule(literals: List<NormalizedFormula.Literal>,
                 val inside = f.child
                 val insideAsLeaf = inside as? Formula.LeafPattern
                     ?: run {
-                        semgrepTrace.error(PatternInsideIsNotLeaf(inside))
+                        semgrepTrace.error(PatternInsideIsNotLeaf(part, literal.negated))
                         return null
                     }
                 if (literal.negated) {
@@ -507,7 +533,7 @@ private fun convertToNormalizedRule(literals: List<NormalizedFormula.Literal>,
             is Formula.MetavarFocus -> {
                 // todo
                 if (literal.negated)  {
-                    semgrepTrace.error(NotImplementedNegatedMetavarFocus(f.name))
+                    semgrepTrace.error(NotImplementedNegatedMetavarFocus(part, f.name))
                     return null
                 }
 
@@ -516,7 +542,7 @@ private fun convertToNormalizedRule(literals: List<NormalizedFormula.Literal>,
 
             is Formula.MetavarCond -> {
                 // todo
-                semgrepTrace.error(NotImplementedMetavarCond(f.name))
+                semgrepTrace.error(NotImplementedMetavarCond(part, f.name))
                 return null
             }
 
@@ -524,7 +550,7 @@ private fun convertToNormalizedRule(literals: List<NormalizedFormula.Literal>,
                 var metaVarConstraint = f.formula.toMetaVarPatternConstraint()
                 if (metaVarConstraint == null) {
                     // todo
-                    semgrepTrace.error(NotImplementedComplexMetavarPattern(f.name))
+                    semgrepTrace.error(NotImplementedComplexMetavarPattern(part, f.name))
                     return null
                 }
 
@@ -548,7 +574,7 @@ private fun convertToNormalizedRule(literals: List<NormalizedFormula.Literal>,
 
             is Formula.Regex -> {
                 // todo
-                semgrepTrace.error(NotImplementedRegex(f.pattern))
+                semgrepTrace.error(NotImplementedRegex(part, f.pattern, literal.negated))
                 return null
             }
 
@@ -564,7 +590,7 @@ private fun convertToNormalizedRule(literals: List<NormalizedFormula.Literal>,
     }
 
     if (patterns.isEmpty()) {
-        semgrepTrace.error(RuleHasNoPatterns())
+        semgrepTrace.error(RuleHasNoPatterns(part))
     }
 
     return RuleWithMetaVars(
@@ -643,32 +669,45 @@ private fun NormalizedFormula.toDNF(): List<NormalizedFormulaCube> = when (this)
     }
 }
 
-private fun complexPatternToFormula(pattern: ComplexPattern, trace: SemgrepRuleLoadStepTrace): Formula? {
+/**
+ * A pattern item of [part] as a formula, or null when it has no supported operator. [parent] is
+ * where the item is, such as "an item of `patterns`", or null for a taint item itself.
+ */
+private fun complexPatternToFormula(
+    pattern: ComplexPattern,
+    part: RulePart,
+    parent: String?,
+    trace: SemgrepRuleLoadStepTrace,
+): Formula? {
     return if (pattern.patternEither.isNotEmpty()) {
-        val children = pattern.patternEither.map { complexPatternToFormula(it, trace) ?: return null }
+        val children = pattern.patternEither.map {
+            complexPatternToFormula(it, part, "an item of `pattern-either`", trace) ?: return null
+        }
         Formula.Or(children)
     } else if (pattern.pattern != null) {
         Formula.LeafPattern(pattern.pattern)
     } else if (pattern.patterns.isNotEmpty()) {
-        val children = pattern.patterns.map { complexPatternToFormula(it, trace) ?: return null }
+        val children = pattern.patterns.map {
+            complexPatternToFormula(it, part, "an item of `patterns`", trace) ?: return null
+        }
         Formula.And(children)
     } else if (pattern.patternInside != null) {
         Formula.Inside(
-            complexPatternToFormula(pattern.patternInside, trace) ?: return null
+            complexPatternToFormula(pattern.patternInside, part, "a `pattern-inside`", trace) ?: return null
         )
     } else if (pattern.patternNot != null) {
         Formula.Not(
-            complexPatternToFormula(pattern.patternNot, trace) ?: return null
+            complexPatternToFormula(pattern.patternNot, part, "a `pattern-not`", trace) ?: return null
         )
     } else if (pattern.patternNotInside != null) {
         Formula.Not(
             Formula.Inside(
-                complexPatternToFormula(pattern.patternNotInside, trace) ?: return null
+                complexPatternToFormula(pattern.patternNotInside, part, "a `pattern-not-inside`", trace) ?: return null
             )
         )
     } else if (pattern.metaVariablePattern != null) {
         val nested = pattern.metaVariablePattern.metaVariablePattern
-        val nestedFormula = complexPatternToFormula(nested, trace) ?: return null
+        val nestedFormula = complexPatternToFormula(nested, part, "a `metavariable-pattern`", trace) ?: return null
         Formula.MetavarPattern(pattern.metaVariablePattern.metavariable, nestedFormula)
     } else if (pattern.metavariableRegex != null) {
         Formula.MetavarRegex(pattern.metavariableRegex.metavariable, pattern.metavariableRegex.regex)
@@ -682,13 +721,21 @@ private fun complexPatternToFormula(pattern: ComplexPattern, trace: SemgrepRuleL
         val focusVars = pattern.focusMetaVariables.map { Formula.MetavarFocus(it) }
         Formula.And(focusVars)
     } else {
-        trace.error(UnexpectedComplexPattern(pattern))
+        trace.error(
+            if (part == RulePart.RULE && parent != null) UnexpectedComplexPattern(parent)
+            else TaintItemWithoutOperator(part, parent)
+        )
         null
     }
 }
 
-private fun complexPatternToFormula(pattern: SimpleOrComplexPattern, trace: SemgrepRuleLoadStepTrace): Formula? =
+private fun complexPatternToFormula(
+    pattern: SimpleOrComplexPattern,
+    part: RulePart,
+    parent: String,
+    trace: SemgrepRuleLoadStepTrace,
+): Formula? =
     when (pattern) {
         is SimpleOrComplexPattern.Simple -> Formula.LeafPattern(pattern.pattern)
-        is SimpleOrComplexPattern.Complex -> complexPatternToFormula(pattern.pattern, trace)
+        is SimpleOrComplexPattern.Complex -> complexPatternToFormula(pattern.pattern, part, parent, trace)
     }

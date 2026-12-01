@@ -120,7 +120,7 @@ class SemgrepStyleRuleIdTest {
         assertEquals(
             listOf(
                 "Found 2 other rules with the same Semgrep-style rule ID `java.security.dup`" to
-                    listOf("java/security/b.yaml:dup", "java/security/c.yaml:dup"),
+                    listOf("`java/security/b.yaml:dup`", "`java/security/c.yaml:dup`"),
             ),
             warnings.getValue("java/security/a.yaml:dup"),
         )

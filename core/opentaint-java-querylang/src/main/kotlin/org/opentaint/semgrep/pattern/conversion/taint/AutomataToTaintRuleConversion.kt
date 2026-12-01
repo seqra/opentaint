@@ -20,7 +20,7 @@ import org.opentaint.dataflow.configuration.jvm.serialized.SerializedTaintCleanA
 import org.opentaint.dataflow.configuration.jvm.serialized.SerializedTypeNameMatcher
 import org.opentaint.dataflow.configuration.jvm.serialized.SinkMetaData
 import org.opentaint.dataflow.configuration.jvm.serialized.SinkRule
-import org.opentaint.semgrep.pattern.FailedToConvertToTaintRule
+import org.opentaint.semgrep.pattern.FailedToLoadPart
 import org.opentaint.semgrep.pattern.IgnoredMetavarConstraint
 import org.opentaint.semgrep.pattern.Mark.RuleUniqueMarkPrefix
 import org.opentaint.semgrep.pattern.MetaVarConstraint
@@ -31,6 +31,7 @@ import org.opentaint.semgrep.pattern.PlaceholderMethodName
 import org.opentaint.semgrep.pattern.PlaceholderStringValue
 import org.opentaint.semgrep.pattern.PlaceholderTypeName
 import org.opentaint.semgrep.pattern.ResolvedMetaVarInfo
+import org.opentaint.semgrep.pattern.RulePart
 import org.opentaint.semgrep.pattern.RuleWithMetaVars
 import org.opentaint.semgrep.pattern.SemgrepMatchingRule
 import org.opentaint.semgrep.pattern.SemgrepRule
@@ -79,11 +80,11 @@ fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertTaintAutomataToTaintRul
     is SemgrepTaintRule -> convertTaintRuleToTaintRules(strategy, rule)
 }
 
-fun <R> RuleConversionCtx.safeConvertToTaintRules(body: () -> R): R? =
+fun <R> RuleConversionCtx.safeConvertToTaintRules(part: RulePart, body: () -> R): R? =
     runCatching {
         body()
     }.onFailure { ex ->
-        trace.error(FailedToConvertToTaintRule(ex.message))
+        trace.error(FailedToLoadPart(part, ex.message))
     }.getOrNull()
 
 private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertMatchingRuleToTaintRules(
@@ -91,7 +92,7 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertMatchingRuleToT
     rule: SemgrepMatchingRule<RuleWithMetaVars<TaintRegisterStateAutomata, ResolvedMetaVarInfo>>,
 ): TaintRuleFromSemgrep<Item> {
     val ruleGroups = rule.rules.mapIndexedNotNull { idx, r ->
-        val rules = safeConvertToTaintRules {
+        val rules = safeConvertToTaintRules(RulePart.RULE) {
             convertAutomataToTaintRules(strategy, r.metaVarInfo, r.rule, RuleUniqueMarkPrefix(ruleId, modeModifier, idx))
         }
 

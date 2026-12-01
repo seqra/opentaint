@@ -1,14 +1,7 @@
 package org.opentaint.common.sast.rules
 
-import com.charleskorn.kaml.DuplicateKeyException
-import com.charleskorn.kaml.EmptyYamlDocumentException
-import com.charleskorn.kaml.MalformedYamlException
-import com.charleskorn.kaml.MissingRequiredPropertyException
-import com.charleskorn.kaml.UnknownPropertyException
-import com.charleskorn.kaml.YamlException
 import com.charleskorn.kaml.YamlMap
 import com.charleskorn.kaml.YamlNode
-import com.charleskorn.kaml.YamlPath
 import com.charleskorn.kaml.YamlScalar
 import com.charleskorn.kaml.parseToYamlNode
 import kotlinx.serialization.Serializable
@@ -16,11 +9,10 @@ import mu.KLogging
 import org.opentaint.common.sast.CommonAnalysisOptions
 import org.opentaint.dataflow.configuration.ConfigurationLoader
 import org.opentaint.dataflow.configuration.LoadProblem
-import org.opentaint.dataflow.configuration.InvalidModelValueException
+import org.opentaint.dataflow.configuration.fileIsNotAMap
 import org.opentaint.dataflow.configuration.joinWithOr
-import org.opentaint.dataflow.configuration.toSyntaxProblem
+import org.opentaint.dataflow.configuration.toYamlProblem
 import org.opentaint.dataflow.configuration.validNamesCause
-import org.opentaint.dataflow.configuration.validPropertiesCause
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.exists
@@ -89,7 +81,7 @@ private fun loadModelFile(
     return try {
         text = path.readText()
         val root = ConfigurationLoader.yaml.parseToYamlNode(text) as? YamlMap
-            ?: return file.copy(errors = listOf(LoadProblem("The file is not a map")))
+            ?: return file.copy(errors = listOf(fileIsNotAMap))
         language = root.getScalar("language")?.content
             ?: return file.copy(errors = listOf(LoadProblem("Missing the property `language`")))
         val loader = loaders.find { it.language == language }
@@ -122,7 +114,7 @@ private fun loadModelFile(
         val warnings = ignoredProperties + loaded.problems
         file.copy(language = language, models = loaded.count, warnings = warnings)
     } catch (e: Exception) {
-        file.copy(language = language, errors = listOf(e.toLoadProblem(text)))
+        file.copy(language = language, errors = listOf(e.toYamlProblem(text, "Failed to load the models")))
     }
 }
 
@@ -136,47 +128,6 @@ private fun YamlMap.noModels(): LoadProblem {
     val key = entries.keys.firstOrNull { it.content == "passThrough" }
         ?: return LoadProblem("Missing the property `passThrough`")
     return LoadProblem("The property `passThrough` is empty ${key.at()}")
-}
-
-private fun Exception.toLoadProblem(text: String): LoadProblem {
-    val invalidValue = generateSequence<Throwable>(this) { it.cause }.firstNotNullOfOrNull { it as? InvalidModelValueException }
-    return when {
-        invalidValue != null -> invalidValue.toLoadProblem()
-        this is MalformedYamlException -> toSyntaxProblem(text)
-        this is YamlException -> innermost().toLoadProblem()
-        else -> LoadProblem.withForeignCauses("Failed to load the models", listOf(message ?: toString()))
-    }
-}
-
-private fun InvalidModelValueException.toLoadProblem(): LoadProblem {
-    val location = path?.endLocation?.let { " at line ${it.line}, column ${it.column}" }.orEmpty()
-    return LoadProblem("$message$location", causes)
-}
-
-private fun YamlException.toLoadProblem(): LoadProblem {
-    val location = "at line $line, column $column"
-    return when (this) {
-        // kaml quotes the key: 'language'
-        is DuplicateKeyException -> LoadProblem("Duplicate property `${key.removeSurrounding("'")}` $location")
-        is EmptyYamlDocumentException -> LoadProblem("The file is empty")
-        is UnknownPropertyException -> LoadProblem(
-            "Unknown property `$propertyName` $location",
-            listOfNotNull(validPropertiesCause()),
-        )
-        is MissingRequiredPropertyException -> LoadProblem("Missing the property `$propertyName`${path.inProperty()} $location")
-        else -> LoadProblem.withForeignCauses("Invalid value${path.ofProperty()} $location", listOf(message))
-    }
-}
-
-private fun YamlPath.humanReadableOrNull(): String? = toHumanReadableString().takeUnless { it == "<root>" }
-
-private fun YamlPath.inProperty(): String = humanReadableOrNull()?.let { " in `$it`" }.orEmpty()
-
-private fun YamlPath.ofProperty(): String = humanReadableOrNull()?.let { " of `$it`" }.orEmpty()
-
-private tailrec fun YamlException.innermost(): YamlException {
-    val cause = cause as? YamlException ?: return this
-    return cause.innermost()
 }
 
 private fun PassThroughModelLoadReport.File.log() {

@@ -5,6 +5,7 @@ import org.opentaint.semgrep.pattern.Mark
 import org.opentaint.semgrep.pattern.Mark.RuleUniqueMarkPrefix
 import org.opentaint.semgrep.pattern.NoRequirement
 import org.opentaint.semgrep.pattern.ResolvedMetaVarInfo
+import org.opentaint.semgrep.pattern.RulePart
 import org.opentaint.semgrep.pattern.RuleWithMetaVars
 import org.opentaint.semgrep.pattern.SemgrepSinkTaintRequirement
 import org.opentaint.semgrep.pattern.SemgrepTaintAnd
@@ -13,10 +14,8 @@ import org.opentaint.semgrep.pattern.SemgrepTaintNot
 import org.opentaint.semgrep.pattern.SemgrepTaintOr
 import org.opentaint.semgrep.pattern.SemgrepTaintRequires
 import org.opentaint.semgrep.pattern.SemgrepTaintRule
-import org.opentaint.semgrep.pattern.SinkRequiresWithMetaVarIgnored
 import org.opentaint.semgrep.pattern.TaintRuleFromSemgrep
 import org.opentaint.semgrep.pattern.TaintRuleHasNoLabels
-import org.opentaint.semgrep.pattern.TaintRuleWithoutSources
 import org.opentaint.semgrep.pattern.conversion.IsMetavar
 import org.opentaint.semgrep.pattern.conversion.LanguageStrategy.SinkDiscardMode
 import org.opentaint.semgrep.pattern.conversion.MetavarAtom
@@ -39,40 +38,34 @@ fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertTaintRuleToTaintRules(
     rule: SemgrepTaintRule<RuleWithMetaVars<TaintRegisterStateAutomata, ResolvedMetaVarInfo>>,
 ): TaintRuleFromSemgrep<Item> {
     val rulesWithVars = prepareTaintRules(rule)
-    return convertTaintRuleToTaintRules(strategy, rulesWithVars, ignoreEmptySources = false)
+    return TaintRuleFromSemgrep(ruleId, convertTaintRuleToTaintStructure(strategy, rulesWithVars))
 }
 
-fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertTaintRuleToTaintRules(
+fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertTaintRuleToTaintStructure(
     strategy: TaintRuleStrategy<Item, Cond, Assign, Clean>,
     rulesWithVars: ProcessedTaintRule<RuleWithMetaVars<TaintRegisterStateAutomataWithStateVars, ResolvedMetaVarInfo>>,
-    ignoreEmptySources: Boolean
-): TaintRuleFromSemgrep<Item> {
-    val taintAutomata = rulesWithVars.flatMap {
-        safeConvertToTaintRules {
+): TaintRuleFromSemgrep.Structure.Taint<Item> {
+    val taintAutomata = rulesWithVars.flatMap { part, it ->
+        safeConvertToTaintRules(part) {
             listOf(generateTaintAutomataEdges(it.rule, it.metaVarInfo))
         }.orEmpty()
     }
 
     val taintCtx = generateEdgeCtx(taintAutomata, strategy)
 
-    if (taintCtx.source.isEmpty() && !ignoreEmptySources) {
-        trace.error(TaintRuleWithoutSources())
-    }
-
-    val taintRules = taintCtx.flatMap {
-        safeConvertToTaintRules {
+    val taintRules = taintCtx.flatMap { part, it ->
+        safeConvertToTaintRules(part) {
             val generatedRules = strategy.generateTaintRules(it, this, SinkDiscardMode.TRIVIAL_CONDITION)
             listOf(it.createRuleGroup(generatedRules))
         }.orEmpty()
     }
 
-    val structure = TaintRuleFromSemgrep.Structure.Taint(
+    return TaintRuleFromSemgrep.Structure.Taint(
         sources = taintRules.source.map { it.rule },
         sinks = taintRules.sink.map { it.rule },
         propagators = taintRules.pass.map { it.rule },
         sanitizers = taintRules.clean.map { it.rule },
     )
-    return TaintRuleFromSemgrep(ruleId, structure)
 }
 
 data class ProcessedTaintSourceRule<R>(
@@ -117,11 +110,11 @@ data class ProcessedTaintRule<R>(
     val pass: List<ProcessedTaintPassRule<R>>,
     val clean: List<ProcessedTaintCleanRule<R>>
 ) {
-    fun <T> flatMap(body: (R) -> List<T>): ProcessedTaintRule<T> = ProcessedTaintRule(
-        source = source.flatMap { it.flatMap(body) },
-        sink = sink.flatMap { it.flatMap(body) },
-        pass = pass.flatMap { it.flatMap(body) },
-        clean = clean.flatMap { it.flatMap(body) },
+    fun <T> flatMap(body: (RulePart, R) -> List<T>): ProcessedTaintRule<T> = ProcessedTaintRule(
+        source = source.flatMap { item -> item.flatMap { body(RulePart.SOURCE, it) } },
+        sink = sink.flatMap { item -> item.flatMap { body(RulePart.SINK, it) } },
+        pass = pass.flatMap { item -> item.flatMap { body(RulePart.PROPAGATOR, it) } },
+        clean = clean.flatMap { item -> item.flatMap { body(RulePart.SANITIZER, it) } },
     )
 }
 
@@ -263,11 +256,6 @@ fun RuleConversionCtx.prepareTaintNonSourceRules(
         var sinkRequiresExpr = when (sink.requires) {
             null -> taintMarkOr(taintMarks)
             is SemgrepSinkTaintRequirement.Simple -> sink.requires.requirement
-
-            is SemgrepSinkTaintRequirement.MetaVarRequirement -> {
-                trace.error(SinkRequiresWithMetaVarIgnored())
-                taintMarkOr(taintMarks)
-            }
         }
 
         if (sinkRequiresExpr == null) {

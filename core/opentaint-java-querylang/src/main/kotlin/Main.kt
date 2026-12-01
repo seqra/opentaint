@@ -17,20 +17,18 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import org.opentaint.dataflow.configuration.jvm.serialized.SerializedItem
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadErrorMessage
 import org.opentaint.semgrep.pattern.SemgrepErrorEntry
-import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Category.INTERNAL_WARNING
-import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity.NON_BLOCKING
 import org.opentaint.semgrep.pattern.SemgrepJavaPattern
 import org.opentaint.semgrep.pattern.SemgrepJavaPatternParser
 import org.opentaint.semgrep.pattern.SemgrepJavaPatternParsingResult
 import org.opentaint.semgrep.pattern.SemgrepLoadTrace
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
 import org.opentaint.semgrep.pattern.SemgrepRuleLoadTrace
 import org.opentaint.semgrep.pattern.SemgrepRuleLoader
 import org.opentaint.semgrep.pattern.TaintRuleFromSemgrep
+import org.opentaint.semgrep.pattern.conversion.DefaultSemgrepPatternParser
 import org.opentaint.semgrep.pattern.conversion.JavaLanguageStrategy
 import org.opentaint.semgrep.pattern.conversion.LanguageStrategy
+import org.opentaint.semgrep.pattern.conversion.PatternResult
 import org.opentaint.semgrep.pattern.conversion.PatternToActionListConverter
 import org.opentaint.semgrep.pattern.conversion.SemgrepPatternParser
 import java.nio.file.Path
@@ -315,10 +313,6 @@ private fun collectAllRules(path: Path): List<SemgrepRuleFile> {
     return result
 }
 
-private class TraceMessage : SemgrepRuleLoadErrorMessage(INTERNAL_WARNING, NON_BLOCKING) {
-    override val message: String get() = "main"
-}
-
 private fun collectParsingStats(path: Path): List<Pair<SemgrepJavaPattern, String>> {
     // TODO
     val ignoreFiles = setOf(
@@ -341,18 +335,13 @@ private fun collectParsingStats(path: Path): List<Pair<SemgrepJavaPattern, Strin
     val parser = SemgrepJavaPatternParser()
     val converter = PatternToActionListConverter()
 
+    val defaultParser = DefaultSemgrepPatternParser(parser)
     val patternParser = object : SemgrepPatternParser<SemgrepJavaPattern> {
-        override fun parseOrNull(
-            pattern: String,
-            semgrepTrace: SemgrepRuleLoadStepTrace,
-        ): SemgrepJavaPattern? {
-            val result = parser.parseSemgrepJavaPattern(pattern)
-
-            when (result) {
+        override fun parse(pattern: String): PatternResult<SemgrepJavaPattern> {
+            when (val result = parser.parseSemgrepJavaPattern(pattern)) {
                 is SemgrepJavaPatternParsingResult.FailedASTParsing -> {
                     failures += 1
                     astParseFailures.add(pattern)
-                    return null
                 }
 
                 is SemgrepJavaPatternParsingResult.ParserFailure -> {
@@ -362,23 +351,19 @@ private fun collectParsingStats(path: Path): List<Pair<SemgrepJavaPattern, Strin
                     val reasonKind = reason::class.java.simpleName
                     val reasonElementKind = reason.element::class.java.simpleName
                     parserFailures.getOrPut(reasonKind to reasonElementKind, ::mutableListOf).add(pattern)
-
-                    semgrepTrace.error(TraceMessage())
-                    return null
                 }
 
                 is SemgrepJavaPatternParsingResult.OtherFailure -> {
                     failures += 1
                     parserOtherFailures += result.exception to pattern
-                    semgrepTrace.error(TraceMessage())
-                    return null
                 }
 
                 is SemgrepJavaPatternParsingResult.Ok -> {
                     successful += 1
-                    return result.pattern
+                    return PatternResult.Ok(result.pattern)
                 }
             }
+            return defaultParser.parse(pattern)
         }
     }
 
@@ -466,26 +451,8 @@ private fun MutableMap<SemgrepErrorEntry.Category, MutableList<SemgrepErrorEntry
     this.getOrPut(it.category, ::mutableListOf).add(it)
 }
 
-private fun SemgrepErrorEntry.ruleKind(): String {
-    if (message.startsWith("Pattern parse failure:")) {
-        return "Pattern parse failure"
-    }
-
-    if (message.startsWith("Failed transformation to ActionList:")) {
-        return "Failed transformation to ActionList"
-    }
-
-    val notImplemented = message.indexOf("An operation is not implemented:")
-    if (notImplemented != -1) {
-        return message.substring(notImplemented)
-    }
-
-    var normalizedMessage = message
-    normalizedMessage = normalizedMessage.replace(Regex("""\d+ times"""), "XX times")
-    normalizedMessage = normalizedMessage.replace(Regex("""^Rule.*?:"""), "Rule XXX:")
-
-    return normalizedMessage
-}
+private fun SemgrepErrorEntry.ruleKind(): String =
+    message.replace(Regex("`[^`]*`"), "`X`").replace(Regex("""\d+"""), "N")
 
 private fun testStability(path: Path, nIterations: Int = 100) {
     val rng = Random(943)

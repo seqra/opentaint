@@ -11,7 +11,7 @@ import it.krzeminski.snakeyaml.engine.kmp.exceptions.MarkedYamlEngineException
  * parsed again for the problem.
  */
 fun MalformedYamlException.toSyntaxProblem(text: String): LoadProblem =
-    LoadProblem.withForeignCauses("Invalid YAML at line $line, column $column", listOf(parserProblem(text)))
+    LoadProblem("Invalid YAML at line $line, column $column", foreignCauses(parserProblem(text)))
 
 private fun parserProblem(text: String): String? = try {
     Parse(LoadSettings.builder().setCodePointLimit(Int.MAX_VALUE).build()).parse(text).forEach { }

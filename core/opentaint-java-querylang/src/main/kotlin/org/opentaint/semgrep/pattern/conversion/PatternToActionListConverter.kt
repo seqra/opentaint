@@ -15,7 +15,6 @@ import org.opentaint.semgrep.pattern.EllipsisArgumentPrefix
 import org.opentaint.semgrep.pattern.EllipsisMetavar
 import org.opentaint.semgrep.pattern.EllipsisMethodInvocations
 import org.opentaint.semgrep.pattern.EmptyPatternSequence
-import org.opentaint.semgrep.pattern.FailedTransformationToActionList
 import org.opentaint.semgrep.pattern.FieldAccess
 import org.opentaint.semgrep.pattern.FormalArgument
 import org.opentaint.semgrep.pattern.Identifier
@@ -33,7 +32,6 @@ import org.opentaint.semgrep.pattern.ObjectCreation
 import org.opentaint.semgrep.pattern.PatternSequence
 import org.opentaint.semgrep.pattern.ReturnStmt
 import org.opentaint.semgrep.pattern.SemgrepJavaPattern
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
 import org.opentaint.semgrep.pattern.StarMetavarName
 import org.opentaint.semgrep.pattern.StaticFieldAccess
 import org.opentaint.semgrep.pattern.StringEllipsis
@@ -61,28 +59,14 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
         throw TransformationFailed(reason)
     }
 
-    override fun createActionList(
-        pattern: SemgrepJavaPattern,
-        semgrepTrace: SemgrepRuleLoadStepTrace,
-    ): SemgrepPatternActionList? = try {
-        withTrace(semgrepTrace) {
-            transformPatternToActionList(pattern, isRootPattern = true)
-        }
+    override fun createActionList(pattern: SemgrepJavaPattern): PatternResult<SemgrepPatternActionList> = try {
+        PatternResult.Ok(transformPatternToActionList(pattern, isRootPattern = true))
     } catch (ex: TransformationFailed) {
         val reason = ex.message
         val oldValue = failedTransformations.getOrDefault(reason, 0)
         failedTransformations[reason] = oldValue + 1
 
-        semgrepTrace.error(FailedTransformationToActionList(ex.message))
-        null
-    }
-
-    private var semgrepTrace: SemgrepRuleLoadStepTrace? = null
-    private fun <T> withTrace(trace: SemgrepRuleLoadStepTrace, body: () -> T): T = try {
-        semgrepTrace = trace
-        body()
-    } finally {
-        semgrepTrace = null
+        PatternResult.Failure(isSyntaxError = false, listOf(reason))
     }
 
     private fun transformPatternToActionList(
@@ -121,8 +105,8 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
             is EllipsisMetavar,
             is AnonymousMetavar,
             is IntLiteral -> {
-                val messagePrefix = if (isRootPattern) "Root pattern is: " else ""
-                transformationFailed("$messagePrefix${pattern::class.java.simpleName}")
+                val element = if (isRootPattern) "a pattern" else "a statement"
+                transformationFailed("$element must be a call, an object creation, an assignment, a return, or a declaration")
             }
         }
 
@@ -135,7 +119,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
             is StringLiteral -> when (val value = pattern.content) {
                 is ConcreteName -> SpecificStringValue(value.name)
                 is MetavarName -> StringValueMetaVar(MetavarAtom.create(value.metavarName))
-                is StarMetavarName -> transformationFailed("String literal is star metavar")
+                is StarMetavarName -> transformationFailed("a string literal cannot be a starred metavariable")
                 is AnonymousName -> ParamCondition.AnyStringLiteral
             }
 
@@ -174,14 +158,14 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
                     }
 
                     is MetavarName, is StarMetavarName, is AnonymousName -> {
-                        transformationFailed("Static field name is metavar")
+                        transformationFailed("the name of a static field cannot be a metavariable")
                     }
                 }
             }
 
             is ArrayAccess -> {
                 if (pattern.arrayIndex !is Ellipsis) {
-                    transformationFailed("Array access index is not ellipsis")
+                    transformationFailed("an array index other than `...` is not supported")
                 }
 
                 when (val obj = pattern.obj) {
@@ -192,7 +176,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
                     // runtime array-element condition reader has been replaced by an any-field check).
                     is Metavar -> return transformPatternIntoParamCondition(obj.copy(star = true))
                     is TypedMetavar -> return transformPatternIntoParamCondition(obj.copy(star = true))
-                    else -> transformationFailed("Array access object is not metavar")
+                    else -> transformationFailed("an array other than a metavariable is not supported")
                 }
             }
 
@@ -254,14 +238,14 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
                     return javaPrimitive(className)
                 }
 
-                transformationFailed("TypeName_concrete_unexpected")
+                transformationFailed("the type `$className` is not supported")
             }
 
             val fqn = concreteNames.joinToString(".") { it.name }
             return javaFq(fqn, typeArgs)
         }
 
-        transformationFailed("TypeName_non_concrete_unsupported")
+        transformationFailed("a qualified type name with a metavariable is not supported")
     }
 
     private fun transformPatternSequence(pattern: PatternSequence): SemgrepPatternActionList {
@@ -329,8 +313,8 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
         val methodName = when (val name = pattern.methodName) {
             is ConcreteName -> SignatureName.Concrete(name.name)
             is MetavarName -> SignatureName.MetaVar(name.metavarName)
-            is StarMetavarName -> transformationFailed("Method name is star")
-            is AnonymousName -> transformationFailed("Method name is anonymous")
+            is StarMetavarName -> transformationFailed("a method name cannot be a starred metavariable")
+            is AnonymousName -> transformationFailed("a method name cannot be `\$_`")
         }
 
         val actionList = mutableListOf<SemgrepPatternAction>()
@@ -339,7 +323,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
 
         val objCondition = pattern.obj?.let { objPattern ->
             val (actions, cond) = transformPatternIntoParamConditionWithActions(objPattern)
-                ?: transformationFailed("MethodInvocation_obj: ${objPattern::class.simpleName}")
+                ?: transformationFailed("the object of a call is not supported")
 
             actionList += actions
             cond
@@ -366,7 +350,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
         val className = tryConvertPatternIntoTypeName(pattern.obj)
 
         val (actions, objCondition) = transformPatternIntoParamConditionWithActions(pattern.obj)
-                ?: transformationFailed("MethodInvocation_obj: ${pattern.obj::class.simpleName}")
+                ?: transformationFailed("the object of a call is not supported")
         actionList += actions
 
         val methodInvocationAction = SemgrepPatternAction.MethodCall(
@@ -395,7 +379,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
             }
 
             val (actions, cond) = transformPatternIntoParamConditionWithActions(arg)
-                ?: transformationFailed("ParamCondition: ${arg::class.simpleName}")
+                ?: transformationFailed("an argument of a call is not supported")
 
             allActions += actions
 
@@ -427,7 +411,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
 
         val anyPatterns = patterns.count { it.position is ParamPosition.Any }
         if (anyPatterns > 1) {
-            transformationFailed("Multiple any params")
+            transformationFailed("only one argument after `...` can have a condition")
         }
 
         return allActions to ParamConstraint.Partial(patterns)
@@ -435,7 +419,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
 
     private fun transformVariableAssignment(pattern: VariableAssignment): SemgrepPatternActionList {
         if (pattern.variable is Ellipsis) {
-            transformationFailed("VariableAssignment_ellipsis_variable")
+            transformationFailed("an assignment to `...` is not supported")
         }
 
         val conditions = mutableListOf<ParamCondition.Atom>()
@@ -457,13 +441,13 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
             }
 
             else -> {
-                transformationFailed("VariableAssignment_variable_not_metavar")
+                transformationFailed("an assignment to a variable other than a metavariable is not supported")
             }
         }
 
         val actions = pattern.value?.let { transformPatternToActionList(it) }?.actions.orEmpty()
         if (actions.isEmpty()) {
-            transformationFailed("VariableAssignment_nothing_to_assign")
+            transformationFailed("an assignment of a value other than a call or an object creation is not supported")
         }
 
         val lastAction = actions.last()
@@ -496,7 +480,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
 
     private fun transformClassDeclaration(pattern: ClassDeclaration): SemgrepPatternActionList {
         val nameMetavar = (pattern.name as? MetavarName)?.metavarName
-            ?: transformationFailed("ClassDeclaration_name_is_not_metavar")
+            ?: transformationFailed("a class name must be a metavariable")
 
         val classConstraints = mutableListOf<ClassConstraint>()
 
@@ -532,7 +516,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
 
         val firstAction = bodyActionList.actions.first()
         if (firstAction !is SemgrepPatternAction.MethodSignature) {
-            transformationFailed("Class declaration has body without method signature")
+            transformationFailed("a class body must start with a method declaration")
         }
 
         val signatureWithClass = firstAction.copy(
@@ -552,7 +536,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
             emptyList<SemgrepPatternAction>() to null
         } else {
             transformPatternIntoParamConditionWithActions(retValue)
-                ?: transformationFailed("Return value: ${retValue::class.simpleName}")
+                ?: transformationFailed("the returned value is not supported")
         }
 
         val methodExit = SemgrepPatternAction.MethodExit(listOf(cond ?: ParamCondition.True))
@@ -571,8 +555,8 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
         val methodName = when (val name = pattern.name) {
             is ConcreteName -> SignatureName.Concrete(name.name)
             is MetavarName -> SignatureName.MetaVar(name.metavarName)
-            is StarMetavarName -> transformationFailed("Method name is star")
-            is AnonymousName -> transformationFailed("Method name is anonymous")
+            is StarMetavarName -> transformationFailed("a method name cannot be a starred metavariable")
+            is AnonymousName -> transformationFailed("a method name cannot be `\$_`")
         }
 
         val returnTypePattern: TypeConstraint? = pattern.returnType?.let { transformTypeName(it) }
@@ -616,7 +600,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
                         }
 
                         is AnonymousName -> {}
-                        is ConcreteName -> transformationFailed("MethodDeclaration_param_name_not_metavar")
+                        is ConcreteName -> transformationFailed("a parameter name must be a metavariable")
                     }
 
                     val paramType = transformTypeName(param.type)
@@ -629,7 +613,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
                 }
 
                 else -> {
-                    transformationFailed("MethodDeclaration_parameters_not_extracted")
+                    transformationFailed("a parameter must be a typed name or `...`")
                 }
             }
         }
@@ -669,7 +653,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
         if (nonEllipsisArgs.isEmpty()) return SignatureModifierValue.AnyValue
 
         if (nonEllipsisArgs.size > 1) {
-            transformationFailed("Annotation_multiple_args")
+            transformationFailed("an annotation with several arguments is not supported")
         }
 
         val arg = nonEllipsisArgs.first()
@@ -678,7 +662,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
         }
 
         val paramName = (arg.name as? ConcreteName)?.name
-            ?: transformationFailed("Annotation_argument_parameter_is_not_concrete")
+            ?: transformationFailed("the name of an annotation argument cannot be a metavariable")
 
         return tryExtractAnnotationParamValue(arg.value, paramName)
     }
@@ -690,7 +674,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
         is StringLiteral -> {
             when (val value = pattern.content) {
                 is MetavarName, is StarMetavarName -> {
-                    transformationFailed("Annotation_argument_is_string_with_meta_var")
+                    transformationFailed("a string with a metavariable as an annotation argument is not supported")
                 }
 
                 is ConcreteName -> SignatureModifierValue.StringValue(paramName, value.name)
@@ -704,7 +688,7 @@ class PatternToActionListConverter: ActionListBuilder<SemgrepJavaPattern> {
 
         is Metavar -> SignatureModifierValue.MetaVar(paramName, pattern.name)
         else -> {
-            transformationFailed("Annotation_argument_is_not_string_or_metavar")
+            transformationFailed("an annotation argument must be a string or a metavariable")
         }
     }
 

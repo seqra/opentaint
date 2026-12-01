@@ -4,7 +4,16 @@ sealed interface SemgrepRule<PatternsRepr> {
     val isEmpty: Boolean
 
     fun <NewRepr> transform(block: (PatternsRepr) -> NewRepr): SemgrepRule<NewRepr>
-    fun <NewRepr> flatMap(block: (PatternsRepr) -> List<NewRepr>): SemgrepRule<NewRepr>
+    fun <NewRepr> flatMap(block: (RulePart, PatternsRepr) -> List<NewRepr>): SemgrepRule<NewRepr>
+}
+
+/** What a problem in a pattern drops a part of: the rule itself or one of its taint items. */
+enum class RulePart(val words: String) {
+    RULE("the rule"),
+    SOURCE("a source"),
+    SINK("a sink"),
+    PROPAGATOR("a propagator"),
+    SANITIZER("a sanitizer"),
 }
 
 data class SemgrepTaintPropagator<PatternsRepr>(
@@ -58,7 +67,6 @@ data class SemgrepTaintNot(val child: SemgrepTaintRequires): SemgrepTaintRequire
 
 sealed interface SemgrepSinkTaintRequirement {
     data class Simple(val requirement: SemgrepTaintRequires) : SemgrepSinkTaintRequirement
-    data class MetaVarRequirement(val requirement: Map<String, SemgrepTaintRequires>) : SemgrepSinkTaintRequirement
 }
 
 data class SemgrepTaintRule<PatternsRepr>(
@@ -77,11 +85,11 @@ data class SemgrepTaintRule<PatternsRepr>(
             sanitizers = sanitizers.map { it.updatePattern(block(it.pattern)) },
         )
 
-    override fun <NewRepr> flatMap(block: (PatternsRepr) -> List<NewRepr>) = SemgrepTaintRule(
-        sources = sources.flatMap { p -> block(p.pattern).map { p.updatePattern(it) } },
-        sinks = sinks.flatMap { p -> block(p.pattern).map { p.updatePattern(it) } },
-        propagators = propagators.flatMap { p -> block(p.pattern).map { p.updatePattern(it) } },
-        sanitizers = sanitizers.flatMap { p -> block(p.pattern).map { p.updatePattern(it) } },
+    override fun <NewRepr> flatMap(block: (RulePart, PatternsRepr) -> List<NewRepr>) = SemgrepTaintRule(
+        sources = sources.flatMap { p -> block(RulePart.SOURCE, p.pattern).map { p.updatePattern(it) } },
+        sinks = sinks.flatMap { p -> block(RulePart.SINK, p.pattern).map { p.updatePattern(it) } },
+        propagators = propagators.flatMap { p -> block(RulePart.PROPAGATOR, p.pattern).map { p.updatePattern(it) } },
+        sanitizers = sanitizers.flatMap { p -> block(RulePart.SANITIZER, p.pattern).map { p.updatePattern(it) } },
     )
 }
 
@@ -93,6 +101,6 @@ data class SemgrepMatchingRule<PatternsRepr>(
     override fun <NewRepr> transform(block: (PatternsRepr) -> NewRepr) =
         SemgrepMatchingRule(rules.map(block))
 
-    override fun <NewRepr> flatMap(block: (PatternsRepr) -> List<NewRepr>) =
-        SemgrepMatchingRule(rules.flatMap(block))
+    override fun <NewRepr> flatMap(block: (RulePart, PatternsRepr) -> List<NewRepr>) =
+        SemgrepMatchingRule(rules.flatMap { block(RulePart.RULE, it) })
 }

@@ -9,10 +9,13 @@ import org.opentaint.common.sast.rules.toReport
 import org.opentaint.dataflow.configuration.LoadProblem
 import org.opentaint.semgrep.pattern.AutomataBuildIssues
 import org.opentaint.semgrep.pattern.DuplicateRule
-import org.opentaint.semgrep.pattern.EmptyRuleAfterBuild
 import org.opentaint.semgrep.pattern.NoRuleSelected
 import org.opentaint.semgrep.pattern.NotImplementedRegex
+import org.opentaint.semgrep.pattern.NothingToMatch
+import org.opentaint.semgrep.pattern.ReportedPatternProblem
+import org.opentaint.semgrep.pattern.RulePart
 import org.opentaint.semgrep.pattern.SemgrepLoadTrace
+import org.opentaint.semgrep.pattern.SemgrepRuleLoadErrorMessage
 import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 import org.opentaint.semgrep.pattern.UnknownProperty
 import org.opentaint.semgrep.pattern.UnknownRuleIdFilter
@@ -47,43 +50,44 @@ class RuleLoadReportTest {
     private fun load(vararg ruleSet: Path, ruleIds: List<String> = emptyList()): RuleLoadReport {
         CommonAnalysisOptions(semgrepRuleSet = ruleSet.toList(), semgrepRuleId = ruleIds, semgrepRuleLoadReport = reportFile)
             .loadSemgrepRules(listOf(JavaLanguageStrategy()))
-        return Json.decodeFromString(reportFile.readText())
+        val report = Json.decodeFromString<RuleLoadReport>(reportFile.readText())
+        report.assertForm()
+        return report
     }
+
+    private fun SemgrepRuleLoadErrorMessage.problem() = LoadProblem(message, causes)
 
     @Test
     fun `report has the problems of the run, the files, and the rules, and nothing else`() {
+        val unknownProperty = UnknownProperty("pattern-foo", line = 3, column = 5, validProperties = "did you mean `pattern`?")
+        val regex = NotImplementedRegex(RulePart.RULE, "eval", negated = false)
         val trace = SemgrepLoadTrace()
         trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter("java/a.yaml:x"))
         trace.error(Step.LOAD_RULESET, NoRuleSelected())
+        trace.fileTrace("/rules/java/clean.yaml").ruleTrace("java/clean.yaml:b", "b").info("Skip disabled rule")
         val fileA = trace.fileTrace("/rules/java/a.yaml")
         fileA.info("Found 2 supported rules")
-        fileA.error(Step.LOAD_RULESET, UnknownProperty("pattern-foo"))
+        fileA.error(Step.LOAD_RULESET, unknownProperty)
         val ruleA = fileA.ruleTrace("java/a.yaml:a", "a")
-        ruleA.stepTrace(Step.BUILD_PARSE_SEMGREP_RULE).error(NotImplementedRegex("eval"))
-        ruleA.stepTrace(Step.BUILD_PARSE_SEMGREP_RULE).error(NotImplementedRegex("eval"))
+        ruleA.stepTrace(Step.BUILD_CONVERT_TO_RAW_RULE).error(regex)
+        ruleA.stepTrace(Step.BUILD_CONVERT_TO_RAW_RULE).error(regex)
         ruleA.stepTrace(Step.BUILD).error(AutomataBuildIssues())
-        ruleA.stepTrace(Step.BUILD).error(EmptyRuleAfterBuild())
+        ruleA.stepTrace(Step.BUILD).error(NothingToMatch(RulePart.RULE))
         fileA.ruleTrace("java/a.yaml:a", "a").stepTrace(Step.LOAD_RULESET).error(DuplicateRule("java/a.yaml:a"))
+        fileA.ruleTrace("java/a.yaml:warned", "warned").stepTrace(Step.BUILD_CONVERT_TO_RAW_RULE).error(regex)
         fileA.ruleTrace("java/a.yaml:clean", "clean").stepTrace(Step.BUILD).error(AutomataBuildIssues())
-        trace.fileTrace("/rules/java/clean.yaml").ruleTrace("java/clean.yaml:b", "b").info("Skip disabled rule")
 
         assertEquals(
             RuleLoadReport(
-                errors = listOf(LoadProblem(NoRuleSelected().message)),
-                warnings = listOf(LoadProblem(UnknownRuleIdFilter("java/a.yaml:x").message)),
+                errors = listOf(NoRuleSelected().problem()),
+                warnings = listOf(UnknownRuleIdFilter("java/a.yaml:x").problem()),
                 files = listOf(
                     File(
                         "/rules/java/a.yaml",
-                        warnings = listOf(LoadProblem(UnknownProperty("pattern-foo").message)),
+                        warnings = listOf(unknownProperty.problem()),
                         rules = listOf(
-                            Rule(
-                                "a",
-                                errors = listOf(
-                                    LoadProblem(NotImplementedRegex("eval").message),
-                                    LoadProblem(EmptyRuleAfterBuild().message),
-                                    LoadProblem(DuplicateRule("java/a.yaml:a").message),
-                                ),
-                            ),
+                            Rule("a", errors = listOf(ReportedPatternProblem(regex, isError = true).problem())),
+                            Rule("warned", warnings = listOf(regex.problem())),
                         ),
                     ),
                 ),
@@ -124,14 +128,20 @@ class RuleLoadReportTest {
     }
 
     @Test
-    fun `rule selection problems are the problems of the run`() {
+    fun `with rule ID filters the report has the problems of the run, the files, and the selected rules`() {
         val root = tmp.resolve("rules")
-        root.resolve("java").createDirectories().resolve("a.yaml").writeText(rules(rule("good")))
+        val java = root.resolve("java").createDirectories()
+        val otherTaint = rule("other-taint").replace("source(...)", "source(")
+        java.resolve("a.yaml").writeText(rules(rule("good"), rule("bad", mode = "foo"), rule("other", mode = "foo"), otherTaint))
+        java.resolve("b.yaml").writeText("rules: a\n")
 
-        val report = load(root, ruleIds = listOf("java/a.yaml:missing"))
+        val report = load(root, ruleIds = listOf("java/a.yaml:good", "java/a.yaml:bad", "java/a.yaml:missing"))
 
-        assertEquals(listOf(LoadProblem(NoRuleSelected().message)), report.errors)
-        assertEquals(listOf(LoadProblem(UnknownRuleIdFilter("java/a.yaml:missing").message)), report.warnings)
-        assertEquals(emptyList(), report.files)
+        assertEquals(emptyList(), report.errors)
+        assertEquals(listOf(UnknownRuleIdFilter("java/a.yaml:missing").problem()), report.warnings)
+        assertEquals(
+            listOf(java.resolve("a.yaml") to listOf("bad"), java.resolve("b.yaml") to emptyList()),
+            report.files.map { file -> Path.of(file.path) to file.rules.map { it.id } },
+        )
     }
 }

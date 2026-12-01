@@ -140,7 +140,7 @@ class RuleTagsAndJoinTest {
     @Test
     fun `tag ref expanding to no rules is a hard error`() {
         val (_, trace) = load(sinkLib, untrustedJoin)
-        assertTrue(trace.errorMessages().any { it.contains("declares that tag") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("rule has the tag `untrusted-data-source`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -237,7 +237,7 @@ class RuleTagsAndJoinTest {
                   - pattern: disabledSource()
         """.trimIndent()
         val (_, trace) = load(sinkLib, disabledSource, untrustedJoin)
-        assertTrue(trace.errorMessages().any { it.contains("declares that tag") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("rule has the tag `untrusted-data-source`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -260,7 +260,7 @@ class RuleTagsAndJoinTest {
             sinkLib, kotlinSource, untrustedJoin,
             strategies = listOf(JavaLanguageStrategy(), kotlinFacadeStrategy)
         )
-        assertTrue(trace.errorMessages().any { it.contains("declares that tag") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("rule has the tag `untrusted-data-source`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -283,7 +283,7 @@ class RuleTagsAndJoinTest {
                         - 'x.${'$'}X -> sink.${'$'}X'
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("neither was given") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has neither `rule` nor `tag`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -308,7 +308,7 @@ class RuleTagsAndJoinTest {
                         - 'x.${'$'}X -> sink.${'$'}X'
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("both were given") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has both `rule` and `tag`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -334,7 +334,7 @@ class RuleTagsAndJoinTest {
             """.trimIndent()
         )
         assertTrue(
-            trace.errorMessages().any { it.contains("only valid with a 'tag' target") },
+            trace.errorMessages().any { it.contains("has `exclude` without `tag`") },
             trace.errorMessages().toString(),
         )
     }
@@ -360,7 +360,7 @@ class RuleTagsAndJoinTest {
                         - 'dup.${'$'}X -> dup.${'$'}X'
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("declared by more than one ref") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("Duplicate alias `dup`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -399,7 +399,7 @@ class RuleTagsAndJoinTest {
                         - 'src.${'$'}X -> sink.${'$'}X'
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("is a join rule") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.startsWith("Unsupported reference to the join rule") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -441,7 +441,7 @@ class RuleTagsAndJoinTest {
                         - 'b.${'$'}Y -> sink.${'$'}U'
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("conflicting metavariables") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("on different metavariables") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -534,7 +534,7 @@ class RuleTagsAndJoinTest {
                       on: [ 'src.${'$'}MISSING -> sink.${'$'}VALUE' ]
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("metavariable '${'$'}MISSING'") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has no metavariable `${'$'}MISSING`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -571,7 +571,7 @@ class RuleTagsAndJoinTest {
                       on: [ 'src.${'$'}VALUE -> sink.${'$'}MISSING' ]
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("metavariable '${'$'}MISSING'") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has no metavariable `${'$'}MISSING`") }, trace.errorMessages().toString())
     }
 
     private fun loadRightSearchJoin(sinkPatterns: String) = load(
@@ -631,7 +631,7 @@ ${sinkPatterns.prependIndent("                ")}
             """.trimIndent()
         )
 
-        assertTrue(trace.errorMessages().any { it.contains("metavariable '${'$'}VALUE'") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has no metavariable `${'$'}VALUE`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -658,7 +658,7 @@ ${sinkPatterns.prependIndent("                ")}
             """.trimIndent()
         )
 
-        assertTrue(trace.errorMessages().any { it.contains("metavariable '${'$'}VALUE'") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has no metavariable `${'$'}VALUE`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -700,7 +700,7 @@ ${sinkPatterns.prependIndent("                ")}
                       on: [ 'src.${'$'}UNTRUSTED -> sink.${'$'}UNTRUSTED' ]
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("metavariable '${'$'}UNTRUSTED'") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has no metavariable `${'$'}UNTRUSTED`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -740,7 +740,7 @@ ${sinkPatterns.prependIndent("                ")}
                       on: [ 'src.${'$'}UNTRUSTED -> sink.${'$'}UNTRUSTED' ]
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("metavariable '${'$'}UNTRUSTED'") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has no metavariable `${'$'}UNTRUSTED`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -868,7 +868,7 @@ ${sinkPatterns.prependIndent("                ")}
                       on: [ 'src.${'$'}UNTRUSTED -> sink.${'$'}UNTRUSTED' ]
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("metavariable '${'$'}UNTRUSTED'") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it.contains("has no metavariable `${'$'}UNTRUSTED`") }, trace.errorMessages().toString())
     }
 
     @Test
@@ -971,7 +971,7 @@ ${sinkPatterns.prependIndent("                ")}
             untrustedJoin
         )
         assertTrue(
-            trace.errorMessages().any { it.contains("declares that tag") },
+            trace.errorMessages().any { it.contains("rule has the tag `untrusted-data-source`") },
             "join on overridden rule's old tag should fail; errors=${trace.errorMessages()}"
         )
     }
@@ -1020,6 +1020,6 @@ ${sinkPatterns.prependIndent("                ")}
                         - 'b.${'$'}X -> c.${'$'}X'
             """.trimIndent()
         )
-        assertTrue(trace.errorMessages().any { it.contains("chains an alias") }, trace.errorMessages().toString())
+        assertTrue(trace.errorMessages().any { it == "Unsupported chain of `on` conditions through the alias `b`" }, trace.errorMessages().toString())
     }
 }

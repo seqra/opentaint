@@ -2,14 +2,12 @@ package org.opentaint.semgrep.pattern.conversion
 
 import org.opentaint.dataflow.configuration.jvm.serialized.SerializedItem
 import org.opentaint.semgrep.pattern.ConcreteName
-import org.opentaint.semgrep.pattern.JoinRuleMetavarExpected
 import org.opentaint.semgrep.pattern.MetaVarConstraint
 import org.opentaint.semgrep.pattern.Metavar
 import org.opentaint.semgrep.pattern.NormalizedSemgrepRule
 import org.opentaint.semgrep.pattern.ResolvedMetaVarInfo
 import org.opentaint.semgrep.pattern.RuleWithMetaVars
 import org.opentaint.semgrep.pattern.SemgrepJavaPattern
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
 import org.opentaint.semgrep.pattern.StringLiteral
 
 class JavaRuleRewriter : RuleRewriter<SemgrepJavaPattern> {
@@ -49,12 +47,10 @@ class JavaLanguageStrategy : LanguageStrategy<SemgrepJavaPattern, SerializedItem
         return MetaVarConstraint.Concrete(names.joinToString(separator = "."))
     }
 
-    override fun parseMetaVar(metaVar: String, trace: SemgrepRuleLoadStepTrace): MetavarAtom? {
-        val parsed = parser.parseOrNull(metaVar, trace) ?: return null
-        if (parsed !is Metavar) {
-            trace.error(JoinRuleMetavarExpected(metaVar))
-            return null
-        }
+    override val unsupportedMetaVarConstraintCause = "only a string literal or a dotted name is supported"
+
+    override fun parseMetaVar(metaVar: String): MetavarAtom? {
+        val parsed = parser.parse(metaVar).valueOrNull() as? Metavar ?: return null
         return MetavarAtom.create(parsed.name)
     }
 }

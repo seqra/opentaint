@@ -61,6 +61,7 @@ dependencies {
     implementation(Libs.antlr_runtime)
 
     testImplementation(Libs.mockk)
+    testImplementation(KotlinDependency.Libs.reflect)
     testImplementation(JunitDependencies.Libs.junit_jupiter_params)
     implementation(Libs.logback)
     implementation(Libs.jdot)

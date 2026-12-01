@@ -4,12 +4,12 @@ import kotlinx.serialization.Serializable
 import mu.KLogging
 import org.opentaint.common.sast.CommonAnalysisOptions
 import org.opentaint.dataflow.configuration.LoadProblem
-import org.opentaint.semgrep.pattern.SemgrepErrorEntry
-import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Category
 import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 import org.opentaint.semgrep.pattern.SemgrepLoadTrace
+import org.opentaint.semgrep.pattern.SemgrepRuleLoadErrorMessage
 import org.opentaint.semgrep.pattern.SemgrepRuleLoader
-import org.opentaint.semgrep.pattern.SemgrepTraceEntry
+import org.opentaint.semgrep.pattern.problems
+import org.opentaint.semgrep.pattern.reportedProblems
 import org.opentaint.semgrep.pattern.conversion.LanguageStrategy
 import kotlin.io.path.extension
 import kotlin.io.path.readText
@@ -57,21 +57,20 @@ fun CommonAnalysisOptions.loadSemgrepRules(
 fun SemgrepLoadTrace.toReport(): RuleLoadReport {
     val files = fileTraces.sortedBy { it.path }.mapNotNull { file ->
         val rules = file.ruleTraces.groupBy { it.ruleIdInFile }.mapNotNull { (ruleId, traces) ->
-            val entries = traces.flatMap { rule -> rule.entries + rule.steps.flatMap { it.entries } }
-            RuleLoadReport.Rule(ruleId, entries.problems(Severity.BLOCKING), entries.problems(Severity.NON_BLOCKING))
+            val problems = traces.reportedProblems()
+            RuleLoadReport.Rule(ruleId, problems.of(Severity.BLOCKING), problems.of(Severity.NON_BLOCKING))
                 .takeIf { it.errors.isNotEmpty() || it.warnings.isNotEmpty() }
         }
-        RuleLoadReport.File(file.path, file.entries.problems(Severity.BLOCKING), file.entries.problems(Severity.NON_BLOCKING), rules)
+        val problems = file.entries.reportedProblems()
+        RuleLoadReport.File(file.path, problems.of(Severity.BLOCKING), problems.of(Severity.NON_BLOCKING), rules)
             .takeIf { it.errors.isNotEmpty() || it.warnings.isNotEmpty() || it.rules.isNotEmpty() }
     }
-    return RuleLoadReport(entries.problems(Severity.BLOCKING), entries.problems(Severity.NON_BLOCKING), files)
+    val problems = entries.problems()
+    return RuleLoadReport(problems.of(Severity.BLOCKING), problems.of(Severity.NON_BLOCKING), files)
 }
 
-private fun List<SemgrepTraceEntry>.problems(severity: Severity): List<LoadProblem> =
-    filterIsInstance<SemgrepErrorEntry>()
-        .filter { it.severity == severity && !(severity == Severity.NON_BLOCKING && it.category == Category.INTERNAL_WARNING) }
-        .map { LoadProblem(it.message, it.causes) }
-        .distinct()
+private fun List<SemgrepRuleLoadErrorMessage>.of(severity: Severity): List<LoadProblem> =
+    filter { it.severity == severity }.map { LoadProblem(it.message, it.causes) }.distinct()
 
 private fun CommonAnalysisOptions.parseSemgrepRules(
     strategies: List<LanguageStrategy<*, *>>,

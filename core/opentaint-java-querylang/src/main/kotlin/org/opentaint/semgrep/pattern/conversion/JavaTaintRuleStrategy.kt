@@ -47,7 +47,7 @@ data object JavaTaintRuleStrategy :
                 if (!function.matchAnything()) return@filter true
             }
 
-            ruleCtx.trace.error(TaintRuleMatchAnything())
+            ruleCtx.trace.error(TaintRuleMatchAnything(sinkDiscardMode.part))
             false
         }
     }

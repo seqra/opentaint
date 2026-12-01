@@ -1,6 +1,8 @@
 package org.opentaint.semgrep.pattern
 
 import mu.KLogging
+import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Category
+import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 
 data class SemgrepLoadTrace(
@@ -9,9 +11,6 @@ data class SemgrepLoadTrace(
 ) : SemgrepTraceLogger {
     override val logMessagePrefix: String
         get() = "rule selection"
-
-    override fun format(message: SemgrepRuleLoadErrorMessage): String =
-        (listOf(message.message) + message.causes).joinToString(": ")
 
     override fun addEntry(entry: SemgrepTraceEntry) {
         entries += entry
@@ -26,12 +25,15 @@ sealed interface SemgrepTraceLogger {
 
     val logMessagePrefix: String
 
-    fun format(message: SemgrepRuleLoadErrorMessage): String = SemgrepLoadIssueMessages.format(
-        category = message.category,
-        severity = message.severity,
-        message = message.message,
-        causes = message.causes,
-    )
+    /** The level word, the message, and the causes. */
+    fun format(message: SemgrepRuleLoadErrorMessage): String {
+        val level = when {
+            message.category == SemgrepErrorEntry.Category.INTERNAL_WARNING -> "Internal warning"
+            message.severity == SemgrepErrorEntry.Severity.BLOCKING -> "Error"
+            else -> "Warning"
+        }
+        return (listOf("$level: ${message.message}") + message.causes).joinToString(": ")
+    }
 
     fun info(message: String) {
         addEntry(SemgrepInfoEntry(message))
@@ -45,7 +47,7 @@ sealed interface SemgrepTraceLogger {
         val location = logMessagePrefix
         val enrichedMessage = format(message)
 
-        addEntry(SemgrepErrorEntry(step, message.message, message.category, message.severity, message.causes))
+        addEntry(SemgrepErrorEntry(step, message))
 
         when {
             message.category == SemgrepErrorEntry.Category.INTERNAL_WARNING -> logger.warn { "$location | $enrichedMessage" }
@@ -75,12 +77,18 @@ data class SemgrepFileLoadTrace(
         SemgrepRuleLoadTrace(ruleId, ruleIdInFile, logMessagePrefix).also { ruleTraces.add(it) }
 }
 
+/**
+ * [joinedRuleTraces] are the traces of the rules defined in the join, each with the alias that
+ * the join gives it as [joinedAs]: the report lists their problems under the join.
+ */
 data class SemgrepRuleLoadTrace(
     val ruleId: String,
     val ruleIdInFile: String,
     val parentLogMessagePrefix: String = "",
     val steps: MutableList<SemgrepRuleLoadStepTrace> = mutableListOf(),
     val entries: MutableList<SemgrepTraceEntry> = mutableListOf(),
+    val joinedAs: String? = null,
+    val joinedRuleTraces: MutableList<SemgrepRuleLoadTrace> = mutableListOf(),
 ) : SemgrepTraceLogger {
     override val logMessagePrefix: String
         get() = "$parentLogMessagePrefix/$ruleIdInFile"
@@ -91,6 +99,9 @@ data class SemgrepRuleLoadTrace(
 
     fun stepTrace(step: Step): SemgrepRuleLoadStepTrace =
         SemgrepRuleLoadStepTrace(step, logMessagePrefix).also { steps.add(it) }
+
+    fun joinedRuleTrace(ruleId: String, ruleIdInFile: String, alias: String): SemgrepRuleLoadTrace =
+        SemgrepRuleLoadTrace(ruleId, ruleIdInFile, logMessagePrefix, joinedAs = alias).also { joinedRuleTraces.add(it) }
 }
 
 data class SemgrepRuleLoadStepTrace(
@@ -128,11 +139,13 @@ data class SemgrepInfoEntry(
 
 data class SemgrepErrorEntry(
     val step: Step,
-    val message: String,
-    val category: Category,
-    val severity: Severity,
-    val causes: List<String> = emptyList(),
+    val problem: SemgrepRuleLoadErrorMessage,
 ) : SemgrepTraceEntry() {
+    val message: String get() = problem.message
+    val category: Category get() = problem.category
+    val severity: Severity get() = problem.severity
+    val causes: List<String> get() = problem.causes
+
     enum class Category {
         RULE_ISSUE,
         UNSUPPORTED_FEATURE,
@@ -144,3 +157,40 @@ data class SemgrepErrorEntry(
         NON_BLOCKING,
     }
 }
+
+/** The problems of the entries without the internal warnings, which go only to the log. */
+fun List<SemgrepTraceEntry>.problems(): List<SemgrepRuleLoadErrorMessage> =
+    filterIsInstance<SemgrepErrorEntry>().map { it.problem }.filter { it.category != Category.INTERNAL_WARNING }
+
+/**
+ * The problems that the report lists under a file or a rule, or under a join for the rule joined
+ * as [joinedAs]: only the errors of a thing with an error, the reasons why it is not used. A
+ * [PatternProblem] of a part that a [NothingToMatch] error says nothing is left of is an error in
+ * place of it. The warnings of a thing with an error stay in the log.
+ */
+fun List<SemgrepTraceEntry>.reportedProblems(joinedAs: String? = null): List<SemgrepRuleLoadErrorMessage> {
+    val problems = problems()
+    val errors = problems.filter { it.severity == Severity.BLOCKING }
+    if (errors.isEmpty()) {
+        return problems.map { if (it is PatternProblem) ReportedPatternProblem(it, isError = false, joinedAs) else it }
+    }
+
+    val goneParts = errors.filterIsInstance<NothingToMatch>().mapTo(hashSetOf()) { it.gonePart }
+    val reasons = problems.filterIsInstance<PatternProblem>().filter { it.part in goneParts }
+    val explainedParts = reasons.mapTo(hashSetOf()) { it.part }
+    return errors.filterNot { it is NothingToMatch && it.gonePart in explainedParts } +
+        reasons.map { ReportedPatternProblem(it, isError = true, joinedAs) }
+}
+
+/** The problems that the report lists under a rule: of its [traces] and of the rules defined in its join. */
+fun List<SemgrepRuleLoadTrace>.reportedProblems(): List<SemgrepRuleLoadErrorMessage> {
+    val all = flatMap { it.allEntries }.reportedProblems() +
+        flatMap { it.joinedRuleTraces }.flatMap { it.allEntries.reportedProblems(it.joinedAs) }
+    return all.filter { it.severity == Severity.BLOCKING }.ifEmpty { all }
+}
+
+val SemgrepRuleLoadTrace.allEntries: List<SemgrepTraceEntry>
+    get() = entries + steps.flatMap { it.entries }
+
+val SemgrepRuleLoadTrace.hasErrors: Boolean
+    get() = allEntries.any { it is SemgrepErrorEntry && it.severity == Severity.BLOCKING }

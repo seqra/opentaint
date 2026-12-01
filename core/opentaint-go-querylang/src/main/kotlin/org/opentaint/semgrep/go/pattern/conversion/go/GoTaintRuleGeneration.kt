@@ -15,14 +15,15 @@ import org.opentaint.dataflow.configuration.jvm.serialized.PositionModifier
 import org.opentaint.dataflow.configuration.jvm.serialized.SinkMetaData
 import org.opentaint.semgrep.go.pattern.conversion.GoLanguageStrategy
 import org.opentaint.semgrep.go.pattern.conversion.GoTaintRuleGenerationCtx
-import org.opentaint.semgrep.pattern.FailedToCreateTaintRules
 import org.opentaint.semgrep.pattern.IgnoredMetavarConstraint
 import org.opentaint.semgrep.pattern.MetaVarConstraint
 import org.opentaint.semgrep.pattern.MetaVarConstraintFormula
 import org.opentaint.semgrep.pattern.NonMethodCallCleaner
 import org.opentaint.semgrep.pattern.PlaceholderMethodName
 import org.opentaint.semgrep.pattern.PlaceholderStringValue
+import org.opentaint.semgrep.pattern.RulePart
 import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
+import org.opentaint.semgrep.pattern.UnsupportedGoTaintItem
 import org.opentaint.semgrep.pattern.conversion.IsMetavar
 import org.opentaint.semgrep.pattern.conversion.MetavarAtom
 import org.opentaint.semgrep.pattern.conversion.ParamCondition
@@ -75,7 +76,7 @@ fun GoTaintRuleGenerationCtx.emitGoTaintRules(ctx: RuleConversionCtx): List<GoSe
             when (ruleEdge.edgeKind) {
                 TaintRuleEdge.Kind.MethodEnter,
                 TaintRuleEdge.Kind.MethodExit -> {
-                    ctx.trace.error(FailedToCreateTaintRules("Non method call sources are not supported yet"))
+                    ctx.trace.error(UnsupportedGoTaintItem.NotACall(RulePart.SOURCE))
                     continue
                 }
 
@@ -123,7 +124,7 @@ fun GoTaintRuleGenerationCtx.emitGoTaintRules(ctx: RuleConversionCtx): List<GoSe
             when (ruleEdge.edgeKind) {
                 TaintRuleEdge.Kind.MethodEnter,
                 TaintRuleEdge.Kind.MethodExit -> {
-                    ctx.trace.error(FailedToCreateTaintRules("Non method call sinks are not supported yet"))
+                    ctx.trace.error(UnsupportedGoTaintItem.NotACall(RulePart.SINK))
                     continue
                 }
 
@@ -143,10 +144,10 @@ fun GoTaintRuleGenerationCtx.emitGoTaintRules(ctx: RuleConversionCtx): List<GoSe
                             )
                         },
                         global = { _ ->
-                            ctx.trace.error(FailedToCreateTaintRules("Global sinks are not supported yet"))
+                            ctx.trace.error(UnsupportedGoTaintItem.OnGlobal(RulePart.SINK))
                         },
                         field = { _ ->
-                            ctx.trace.error(FailedToCreateTaintRules("Field-read sinks are not supported yet"))
+                            ctx.trace.error(UnsupportedGoTaintItem.OnFieldRead(RulePart.SINK))
                         }
                     )
                 }
@@ -181,10 +182,10 @@ fun GoTaintRuleGenerationCtx.emitGoTaintRules(ctx: RuleConversionCtx): List<GoSe
                             )
                         },
                         global = { _ ->
-                            ctx.trace.error(FailedToCreateTaintRules("Global cleaners are not supported yet"))
+                            ctx.trace.error(UnsupportedGoTaintItem.OnGlobal(RulePart.SANITIZER))
                         },
                         field = { _ ->
-                            ctx.trace.error(FailedToCreateTaintRules("Field-read cleaners are not supported yet"))
+                            ctx.trace.error(UnsupportedGoTaintItem.OnFieldRead(RulePart.SANITIZER))
                         }
                     )
                 }
