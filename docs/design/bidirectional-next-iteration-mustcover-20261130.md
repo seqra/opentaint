@@ -10,7 +10,8 @@ Parent proposal:
 > stall (0 of 18 launches against 3 of 7 for the parent) and made the
 > late Conductor runs shorter (runs 4, 6 and 7: −14%, −14%, −59% in
 > paired launches). SA on method calls ends 2 more acyclic baselines;
-> its block form SA2 was withdrawn by the gate. The four projects still
+> its block form SA2 gave no measured gain, and stays by the user
+> decision (the implementation follows the plan). The four projects still
 > stop for the same reasons. ThingsBoard runs out of memory in run 1 (15
 > false negatives). Conductor times out in backward run 8. OWASP and
 > Stirling-PDF stop at the run limit. This document ranks the next
@@ -74,7 +75,7 @@ Design decisions of this landing (no performance target):
 
 | # | Item | Evidence | Outcome |
 | --- | --- | --- | --- |
-| D-SA2 | Gate verdict on SA2 (the block form of SA) | No gain over step 1; Stirling-PDF slow form in 6 of 8 launches with SA2, 2 of 10 without (report §4.2, §4.3, §6; p = 0.03) | **Withdrawn** in `bec5416eb`. Reopen only with a case that needs it (a test where SA2 ends a baseline that step 1 does not end). |
+| D-SA2 | Gate verdict on SA2 (the block form of SA) | No gain over step 1; Stirling-PDF slow form in 6 of 8 launches with SA2, 2 of 10 without (report §4.2, §4.3, §6; p = 0.03) | **Kept** (user decision, 1 Dec): withdrawn in `bec5416eb`, returned in `e3f1d7d59`. The slow form is part of F1. |
 | B1 | Why R2 gives no progress (carried over) | Parent report §6.2 | unchanged |
 | B2 | The cause of the 2 provisional Stirling-PDF findings (carried over) | They stay provisional in each complete launch of this build | unchanged |
 
@@ -411,15 +412,23 @@ against the memory guard. L1 also lowers the allocation.
 **Why it improves.** Less GC CPU on a shared machine. The wall-time
 effect is not known; low priority.
 
-## D-SA2. Gate verdict on SA2 (decided: withdrawn)
+## D-SA2. Gate verdict on SA2 (decided: kept)
 
 The gate of the proposal keeps a step only with a gain over the step
 before. Step 1 (SA1, SA7) ends 2 of the 6 acyclic baselines; step 2
 (SA2, SA4) ends the same 2, equals the arm without SA on Conductor and
 OWASP, and makes the Stirling-PDF slow form more frequent (6 of 8
-launches against 2 of 10). SA2 and SA4 are withdrawn in `bec5416eb`; the
-code is in `0c9a75f00` if a later case needs it. The block tests T11-T14
-pin the native block outcome now.
+launches against 2 of 10). SA2 and SA4 were withdrawn in `bec5416eb`.
+User decision (1 Dec 2026): they return (`e3f1d7d59`), so that the
+implementation stays consistent with the plan. The Stirling-PDF slow
+form is a case for F1: SA2 changes which form the hand-off takes, so F1
+must explain the form with SA2 in the build.
+
+## Selection for the next iteration (user decision, 1 Dec 2026)
+
+The next iteration works on **L1, F1 and O1**: they show the most
+important issues. The designs are in
+[spec/next-iteration-l1-f1-o1.md](../../spec/next-iteration-l1-f1-o1.md).
 
 ## Carried over
 

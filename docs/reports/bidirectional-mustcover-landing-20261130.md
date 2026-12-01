@@ -1,11 +1,13 @@
 # MUST cover landing (SA, SA7, HZ, H1S): implementation and performance
 
 Date: 30 November - 1 December 2026. Final build: `saloed/bidirectional`
-at `bec5416eb`: rules SA1, SA3, SA7, HZ and H1S. Rules SA2 and SA4 (the
-block form of SA) were landed in `0c9a75f00` and withdrawn by the gate in
-`bec5416eb` (§6). The project launches of §3-§5, §7-§9 are of
-`4e3f0c60c` (with SA2); in these sections "the landed build" and "new"
-mean that build. §4.3 confirms the final build.
+at `e3f1d7d59`: rules SA1-SA4, SA7, HZ and H1S, as planned. Rules SA2
+and SA4 (the block form of SA) were withdrawn by the gate in `bec5416eb`
+(§6) and returned by the user decision of 1 December: the implementation
+stays consistent with the plan. The engine code of the final build is
+that of `4e3f0c60c`, and the project launches of §3-§5, §7-§9 are of
+that build ("the landed build", "new"). §4.3 is a record of the build
+without SA2 (`bec5416eb`).
 Implementation proposal:
 [must-cover-apply-implementation.md](../../spec/must-cover-apply-implementation.md)
 (revision 4). Design record:
@@ -19,11 +21,11 @@ Next iteration:
 
 ## 0. Summary
 
-- **Implementation.** SA1, SA3, SA7, HZ and H1S are landed as plain
-  semantics, with no switch, census or counter. SA2 and SA4 (the block
-  form of SA) were landed and then withdrawn by the gate of the proposal
-  (§6). The module suite (2,837 tests), the jvm suite (474) and the rule
-  suite (786 OK, 0 FP, 0 FN, 22 disabled) pass. Two pins of
+- **Implementation.** SA1-SA4, SA7, HZ and H1S are landed as planned,
+  as plain semantics, with no switch, census or counter. The gate found
+  no gain of SA2 over SA1 (§6); SA2 stays by the user decision. The
+  module suite (2,837 tests), the jvm suite (474) and the rule suite
+  (786 OK, 0 FP, 0 FN, 22 disabled) pass. Two pins of
   `AcyclicTerminationBaselineTest` changed: SA ends `root MAY` (run 9)
   and `global cut` (run 5) by empty demand, with the same report
   (§1.3). **Please review this pin change.**
@@ -43,7 +45,7 @@ Next iteration:
   | OWASP | run limit, run 11 (as before) | none: 118.9-125.1 s parent, 120.6-130.0 s new |
   | Conductor | timeout in backward run 8 (as before) | runs 4, 6, 7: −14%, −14%, −59% (88 / 283 / 26 s against 103 / 327 / 62 s); −24% CPU in these runs |
   | ThingsBoard | OOM in run 1 (as before) | none: the same wall at the same event count |
-  | Stirling-PDF | run limit, run 11 | **no stall** in 18 launches with HZ + H1S (parent: 3 of 7 stall to a timeout); 63-67 s (fast form) or 87-92 s (slow form, the parent's time without a stall); the final build is fast in 4 of 5 launches |
+  | Stirling-PDF | run limit, run 11 | **no stall** in 18 launches with HZ + H1S (parent: 3 of 7 stall to a timeout); 63-67 s (fast form) or 87-92 s (slow form, the parent's time without a stall); the landed build is slow in 6 of 8 launches, the code without SA2 in 2 of 10 |
 
   HZ and H1S give all the project gains: the arm without SA has the same
   times. SA's gain is the 2 acyclic baselines. The rules cost at most
@@ -68,7 +70,8 @@ Next iteration:
   ranked: ThingsBoard run-1 memory (T1-T3), a run-level memo of loop
   observations for the Conductor timeout (L1), a FLOW normal form for
   the launch-dependent hand-offs (F1), the OWASP cover gaps (O1), then
-  cost items (C1, R1, E1).
+  cost items (C1, R1, E1). The user selected L1, F1 and O1 for the next
+  iteration.
 
 ## 1. Implementation
 
@@ -86,6 +89,7 @@ Next iteration:
 | `076ce06cd` | Tests T4-T14, T21, T22: SA and SA7 at method offers, SA2 at block offers, whole-run tests |
 | `d8ff8d7af` | Changed pins: two acyclic termination baselines now end by empty demand (§1.3) |
 | `bec5416eb` | SA2 and SA4 withdrawn by the gate (§6): `BlockSummaryLinks` and `MethodBlockRuntime` are back to the parent code; T11-T14 pin the native block outcome |
+| `e3f1d7d59` | SA2 and SA4 returned (user decision): the code and tests of `d8ff8d7af` |
 
 Code (paths below
 `core/opentaint-dataflow-core/opentaint-dataflow/src/main/kotlin/org/opentaint/dataflow/bidi/`):
@@ -94,7 +98,7 @@ Code (paths below
 | --- | --- | --- |
 | Cover relation (C1) | `store/CrossLayerCover.kt` (NEW) | `crossLayerRemaining` (TAINT), `crossLayerRemainingFlow` (FLOW), `crossLayerRemainingAny` |
 | SA1, SA3, SA7 (C2) | `engine/RunMethodCallServices.kt` | under a ZERO caller premise, in a forward restricted run, a DEMAND reply of an `InitialAp` publication is applied per input leaf; the remaining part of each leaf result goes on; a used NORMAL identity cover is sent again once with the identity flag false |
-| SA2, SA4 (C3), **withdrawn** | `engine/BlockSummaryLinks.kt`, `engine/MethodBlockRuntime.kt` | the same at a block completion under a ZERO link premise, before `parent.addCompletion`; the cover set is the gate-off scratch replay of the saved block records of the leaf, relabeled NORMAL. Removed in `bec5416eb` (§6). |
+| SA2, SA4 (C3) | `engine/BlockSummaryLinks.kt`, `engine/MethodBlockRuntime.kt` | the same at a block completion under a ZERO link premise, before `parent.addCompletion`; the cover set is the gate-off scratch replay of the saved block records of the leaf, relabeled NORMAL. Withdrawn in `bec5416eb`, returned in `e3f1d7d59` (§6). |
 | HZ (C4) | `store/RunSummaries.kt`, `engine/BlockRunState.kt` | the forward restricted hand-off read removes from each non-ZERO `InitialAp` DEMAND row the part that the NORMAL rows of the same premise cover |
 | H1S (C5) | `ap/Groups.kt` (`subsumeTaintLane`), `driver/HandoffLaneNormalization.kt` (NEW), `driver/HandOff.kt` | runs ≥ 2, both directions: each TAINT lane (premise, base, layer, protection class) with two or more rows loses the coordinates that the other rows cover, in a launch-independent order |
 
@@ -162,7 +166,7 @@ prototype SA 2").
 | Stirling-PDF 1, 2, 3 | `4e3f0c60c` (+ test commits) | 5.9 (7.3), 6.1 (8.7), 5.7 (7.9) |
 | Paired control, OWASP and Conductor (§4.2) | parent `e79ecdf43`, new `d8ff8d7af`, arm HZ + H1S | 3.2-5.5 |
 | Paired control, Stirling-PDF (§4.2) | parent, arm HZ + H1S, step 1 `60927e640`, new | 2.8-7.2 |
-| Final build (§4.3) | `bec5416eb` | 3.6-7.1 |
+| Build without SA2 (§4.3) | `bec5416eb` | 3.6-7.1 |
 
   The parent launches of 26 November ran at a load median of 8-22
   (Stirling-PDF 10.4-14.2). So a single launch of this campaign is not
@@ -179,7 +183,7 @@ prototype SA 2").
 | Directory | Content |
 | --- | --- |
 | `projects/`, `projects-stirling-{2,3}/` | launches of the landed build |
-| `final/` | launches of the final build `bec5416eb` (§4.3); `unit-final/`, `rule-suite-final/` its suites |
+| `final/` | launches of the build without SA2, `bec5416eb` (§4.3); `unit-final/`, `rule-suite-final/` its suites |
 | `diag/` | the hand-off diagnostic launches (OWASP, Stirling-PDF) |
 | `control/` | paired control launches and the gate arms (§4.2, §6) |
 | `compare*/` | comparison with the baseline (`scripts/compare_bidi_projects.py`) |
@@ -332,7 +336,7 @@ run 6 on (runs 8 and 10: 3.7-5.3 s fast, 11.8-15.3 s slow).
   stall take 87.6-92.0 s, the same as the slow form of the new arms.
 - **SA2 makes the slow form more frequent.** 6 of 8 launches with SA2 are
   slow, against 2 of 8 without SA2 (HZ + H1S and step 1 together;
-  one-sided Fisher test p = 0.07; with the final build of §4.3, 2 of 10
+  one-sided Fisher test p = 0.07; with the build of §4.3, 2 of 10
   and p = 0.03). This is the direction that gate rule 2 does not allow
   (§6).
 - All complete launches of all arms give a SARIF file byte-identical to
@@ -342,7 +346,7 @@ run 6 on (runs 8 and 10: 3.7-5.3 s fast, 11.8-15.3 s slow).
 **ThingsBoard:** no control. Run 1 has no new work (§9), and the guard
 comes at the same event count as in the parent.
 
-### 4.3 The final build `bec5416eb`
+### 4.3 The build without SA2, `bec5416eb` (a record)
 
 > The build after the withdrawal of SA2 (rules SA1, SA3, SA7, HZ, H1S)
 > passes each suite, gives the same reports, and has the times of the
@@ -438,7 +442,10 @@ The time does not change with the state (runs 4-11 take 2-3 s in each).
 > the step before. Step 1 (SA on method calls) ends 2 of the 6 acyclic
 > baselines that HZ + H1S do not end, and stays. Step 2 (SA2, the block
 > form) gives no gain over step 1, and Stirling-PDF runs in its slow form
-> more often with it. **SA2 and SA4 are withdrawn** (`bec5416eb`).
+> more often with it. SA2 and SA4 were withdrawn (`bec5416eb`) and then
+> returned by the user decision (`e3f1d7d59`): the implementation stays
+> consistent with the plan. The Stirling-PDF forms are item F1 of the
+> next iteration.
 
 ### 6.1 Arms
 
@@ -446,8 +453,8 @@ The time does not change with the state (runs 4-11 take 2-3 s in each).
 | --- | --- | --- |
 | native | parent `e79ecdf43` | — |
 | HZ + H1S | `proto/mustcover-nosa-20261130` `dfdd942ff` | HZ, H1S |
-| step 1 | `proto/mustcover-step1-20261130` `60927e640` (`coverSet = null`); final build `bec5416eb` (code removed) | HZ, H1S, SA1, SA7 |
-| step 2 | `d8ff8d7af` (landed, then withdrawn) | HZ, H1S, SA1, SA2, SA7 |
+| step 1 | `proto/mustcover-step1-20261130` `60927e640` (`coverSet = null`); `bec5416eb` (code removed) | HZ, H1S, SA1, SA7 |
+| step 2 | `d8ff8d7af`; final build `e3f1d7d59` (the same code) | HZ, H1S, SA1, SA2, SA7 |
 
 ### 6.2 Results
 
@@ -472,8 +479,11 @@ The time does not change with the state (runs 4-11 take 2-3 s in each).
    and on Conductor and OWASP the build with SA2 equals the arm without
    any SA. On Stirling-PDF it is in the slow form in 6 of 8 launches,
    against 2 of 10 without SA2 (p = 0.03, §4.2, §4.3): slower.
-   **Step 2 is withdrawn**; the final build is step 1 (`bec5416eb`). It
+   Step 2 was withdrawn in `bec5416eb`, which is step 1. It
    passes each suite and has the times of step 1 on the projects (§4.3).
+   **User decision (1 December): SA2 and SA4 return** (`e3f1d7d59`),
+   so that the implementation stays consistent with the plan. The
+   Stirling-PDF forms go to item F1 of the next iteration.
 
 ### 6.4 Risks of the proposal
 
@@ -483,7 +493,7 @@ The time does not change with the state (runs 4-11 take 2-3 s in each).
 | R2: under ZERO, SA can uncover finer DEMAND facts that HZ does not remove | Not observed: the Conductor hand-offs of the landed build and the arm HZ + H1S differ by at most 0.3%. |
 | R3: SA7 alias facts change a report | Not observed: the reports are equal. |
 | R4: SA per leaf removes less than the prototype | Not separable from R1: the OWASP cycle rows are outside the scope of SA. |
-| B5: SA2 can uncover finer ZERO DEMAND values at a block completion | Not shown directly. SA2 changes the Stirling-PDF hand-offs (fast form, barrier 5: 892 rows with SA2, 893-903 for step 1 and the final build, 909-919 for HZ + H1S) and makes the slow form more frequent. |
+| B5: SA2 can uncover finer ZERO DEMAND values at a block completion | Not shown directly. SA2 changes the Stirling-PDF hand-offs (fast form, barrier 5: 892 rows with SA2, 893-903 for step 1 and `bec5416eb`, 909-919 for HZ + H1S) and makes the slow form more frequent. |
 
 ## 7. Run 1 and the transition to run 2
 
@@ -676,7 +686,7 @@ of the parent campaign with a new `completion` phase).
 
 - **False negatives:** none (2,633 of 2,633).
 - **Performance:** no change. Paired control: parent 118.9-125.1 s, new
-  120.6-130.0 s, arm HZ + H1S 121.0-126.6 s; final build 118.7 s. Each launch ends at the run
+  120.6-130.0 s, arm HZ + H1S 121.0-126.6 s; `bec5416eb` 118.7 s. Each launch ends at the run
   limit (run 11), as in the parent. The hand-off from barrier 5 on
   depends on the launch in each build (§5); the cycle is in §6.4.
 - **Run 1:** 77-82 s, about 65% of the analysis. Form building is
@@ -696,7 +706,7 @@ of the parent campaign with a new `completion` phase).
 - **Performance: better in runs 4, 6, 7; the end does not change.**
   Paired control: runs 4, 6, 7 take 88.1, 282.9, 25.5 s against 102.5,
   327.2, 62.0 s (−14%, −14%, −59%; −24% CPU). HZ and H1S give all of it.
-  The final build has the same times (88.4, 286.6, 23.2 s; §4.3).
+  The build without SA2 has the same times (88.4, 286.6, 23.2 s; §4.3).
   Backward run 8 times out in each build.
 - **Run 1:** 18.5-19.7 s, form building 61.5%.
 - **Transition:** barrier 1 is 1.8 s (the root list scan is 62% of it).
@@ -736,11 +746,10 @@ of the parent campaign with a new `completion` phase).
 - **False negatives:** none. The 8 "missing" occurrences are the known
   location twins (§3.1).
 - **Performance: better.** HZ + H1S remove the stall of the parent (0
-  of 18 launches against 3 of 7; §4.2, §4.3). The code of the final build
-  runs in the fast form (63-65 s) in 4 of 5 launches (3 step-1 control,
-  2 final) and in the slow form (89 s, the parent's time without a
-  stall) in 1. The withdrawn SA2 made the slow form more frequent (6 of
-  8).
+  of 18 launches against 3 of 7; §4.2, §4.3). The landed build (with
+  SA2) runs in the slow form (87-92 s, the parent's time without a
+  stall) in 6 of 8 launches and in the fast form (63-67 s) in 2. The
+  code without SA2 is fast in 8 of 10 launches. The slow form is item F1.
 - **Run 1:** 20.6-21.6 s, form building 79-80%;
   `IntDisjointSets.allElements` 13.9% (C1).
 - **Transition:** barrier 1 is 0.8 s. Run 2 (13 s) is call-site flow
@@ -750,7 +759,7 @@ of the parent campaign with a new `completion` phase).
   call-site flow (`FlowGroup.addAll` 33-36%). The record re-index costs
   5.7-5.9 s per launch, 6.4-9.2% of the analysis (R1).
 - **Memory:** no OOM; peak heap after GC 5.0-6.9 GB of 8 GB (run 2;
-  5.6-5.7 GB in the final launches).
+  5.6-5.7 GB in the launches of §4.3).
 - **Next:** F1 (the two forms), R1, C1.
 
 ## 11. Blind spots
@@ -759,8 +768,8 @@ of the parent campaign with a new `completion` phase).
   gain is large against the spread of the earlier campaigns (run 7:
   61-75 s in 2 parent launches), but the run-8 time is the remainder of
   the time limit and is not a measure.
-- Step 1 has project launches only for Stirling-PDF (control) and the
-  final build (one OWASP, one Conductor, two Stirling-PDF). Its gain over
+- Step 1 has project launches only for Stirling-PDF (control) and
+  `bec5416eb` (one OWASP, one Conductor, two Stirling-PDF). Its gain over
   HZ + H1S is measured on the unit baselines only; on the projects it
   equals HZ + H1S.
 - The SA2 Stirling-PDF effect rests on 18 launches (p = 0.03). The

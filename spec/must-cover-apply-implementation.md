@@ -3,7 +3,7 @@
 Status: **LANDED as planned**, 1 Dec 2026. FINAL proposal, 30 Nov 2026 (revision 4).
 Landed: SA1, SA2, SA3, SA4, SA7, HZ, H1S (`0c9a75f00`, `4e3f0c60c`). SA2 and SA4 (the block form) were withdrawn by the
 gate in `bec5416eb` (no gain over step 1; Stirling-PDF slow form in 6 of 8 launches with SA2 against 2 of 10 without
-it) and returned by the user decision of 1 Dec 2026: the implementation stays consistent with the plan. The Stirling-PDF
+it) and returned in `e3f1d7d59` by the user decision of 1 Dec 2026: the implementation stays consistent with the plan. The Stirling-PDF
 launch forms go to the next iteration (item F1). Measured in
 [the landing report](../docs/reports/bidirectional-mustcover-landing-20261130.md) §6. Base: `saloed/bidirectional`, engine code = `eb36f401d`.
 Formal model: [lean/ApSpec/MustCoverApply.lean](lean/ApSpec/MustCoverApply.lean) (new) and
