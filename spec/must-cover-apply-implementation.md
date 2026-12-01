@@ -3,7 +3,7 @@
 Status: **LANDED with SA2 and SA4 withdrawn by the gate**, 1 Dec 2026. FINAL proposal, 30 Nov 2026 (revision 4).
 Landed: SA1, SA3, SA7, HZ, H1S (`0c9a75f00`, `4e3f0c60c`). SA2 and SA4 (the block form) were landed in `0c9a75f00` and
 withdrawn after the gate (§Gate, verdict): step 2 gave no gain over step 1 (the same 2 acyclic baselines end; Conductor
-and OWASP equal), and Stirling-PDF ran in its slow form in 6 of 8 launches with SA2 against 2 of 8 without it. Measured
+and OWASP equal), and Stirling-PDF ran in its slow form in 6 of 8 launches with SA2 against 2 of 10 without it. Measured
 in [the landing report](../docs/reports/bidirectional-mustcover-landing-20261130.md) §6. Base: `saloed/bidirectional`, engine code = `eb36f401d`.
 Formal model: [lean/ApSpec/MustCoverApply.lean](lean/ApSpec/MustCoverApply.lean) (new) and
 [lean/ApSpec/HandoffLaneSubsume.lean](lean/ApSpec/HandoffLaneSubsume.lean) (existing). Shared notation:
@@ -774,7 +774,7 @@ Arms: native; HZ + H1S; step 1 = HZ + H1S + SA1 + SA7 (methods); step 2 = step 1
 
 **Verdict (1 Dec 2026, landing report §6).** Rule 1: pass (each report equal). Rule 2: pass for step 1. Rule 3: step 1
 stays (2 of 6 acyclic baselines end; 0 without SA); step 2 is withdrawn (the same baselines; Conductor and OWASP equal to
-HZ + H1S; Stirling-PDF slow form in 6 of 8 launches against 2 of 8 for HZ + H1S and step 1 together). Risk R1 occurred:
+HZ + H1S; Stirling-PDF slow form in 6 of 8 launches against 2 of 10 for HZ + H1S, step 1 and the final build). Risk R1 occurred:
 OWASP still ends at the run limit (next iteration, item O1).
 
 | Measure | Reference values (design record §5; the prototype applied SA on each premise) |
