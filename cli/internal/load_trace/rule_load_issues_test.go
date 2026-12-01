@@ -107,7 +107,7 @@ func TestRuleLoadIssuesPrint(t *testing.T) {
 	if buf.String() != want {
 		t.Errorf("Print() =\n%s\nwant\n%s", buf.String(), want)
 	}
-	if !CollectRuleLoadIssues(&SemgrepLoadTrace{}, nil).Empty() {
+	if CollectRuleLoadIssues(&SemgrepLoadTrace{}, nil).HasProblems() {
 		t.Error("an empty trace should have no issues")
 	}
 }

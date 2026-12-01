@@ -32,8 +32,8 @@ type RuleLoadIssues struct {
 	files []fileIssues
 }
 
-// Empty reports whether the analyzer loaded every rule without a problem.
-func (r RuleLoadIssues) Empty() bool { return len(r.files) == 0 }
+// HasProblems reports whether the analyzer reported a problem with a rules file or a rule.
+func (r RuleLoadIssues) HasProblems() bool { return len(r.files) > 0 }
 
 // CollectRuleLoadIssues picks the problems out of a rule load trace. The trace names a rules
 // file relative to the ruleset that holds it, and rulesetPaths turn that name back into a path.

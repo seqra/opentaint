@@ -462,10 +462,10 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		if cfg.DebugFactReachabilitySarif && utils.PathExists(reachabilityTracePath) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Reachability trace", reachabilityTracePath))
 		}
-		if el != nil && (!ruleLoadIssues.Empty() || globals.Config.Output.Debug) {
+		if el != nil && (ruleLoadIssues.HasProblems() || globals.Config.Output.Debug) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Rule load trace", absSemgrepRuleLoadTracePath))
 		}
-		if passthroughReport != nil && (passthroughReport.HasIssues() || globals.Config.Output.Debug) {
+		if passthroughReport != nil && (passthroughReport.HasProblems() || globals.Config.Output.Debug) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Pass-through model load report", passthroughReportPath))
 		}
 		if el != nil || passthroughReport != nil {
