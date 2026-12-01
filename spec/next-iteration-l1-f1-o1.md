@@ -195,10 +195,21 @@ A stored row or a sent part is never taken back. For two results g and f of one 
 The stored value is the same; the set of sent facts is not. VERIFIED for the real pairs: Stirling-PDF R_s / R_d at
 `getFilename`, OWASP block-1 `var(9).*` / `var(9).X.MUST` (§2.1).
 
-**2. A sent fact can make a new premise** (VERIFIED, traces §2.1 and O1 §2.2). A sent deep actual
-`x.String#bytes.MUST` at a call makes the callee start `arg(1).String#bytes.*`, a different premise from
-`arg(1).*`. Stores are per premise (`edges.addAll(node, premise, facts)`), so nothing under `arg(1).*` covers or
-removes the rows under the deep premise. Stirling-PDF: 886 deep starts of one owner in run 5.
+**2. The fact that reaches an entry decides the start** (VERIFIED, code `RestrictedInitialPolicy.emit`, rule C2;
+traces §2.1 and O1 §2.2). In a restricted run a callee (or block) start is emitted from a pair (demanded entry d,
+arriving actual a). For the demand d = `arg(1).[any]` (MAY) of `doSomething`:
+
+| Arriving actual a | Emitted start | Kind |
+| --- | --- | --- |
+| short: `arg(1).[any-taint]` (a MUST actual at the demanded path) | `arg(1).[any-taint]` | the MUST start (TAINT) |
+| deep: `arg(1).String#bytes.[any-taint]` (one field below the demanded path) | `arg(1).String#bytes.*` | a STAR start (FLOW), one field deeper |
+
+The short actual covers the deep one (`[any-taint]` at a prefix), but the start of the deep actual is not covered by
+the start of the short one: it is a FLOW start of another kind, and its DEMAND row `→ ret.[any]` is a real question
+(PROVED `O1FlowStar.star_not_cover_may`). So a covered actual can make an uncovered question. Stores are per premise
+(`edges.addAll(node, premise, facts)`), so nothing under the MUST start removes the rows of the STAR start.
+Stirling-PDF: 886 deep starts of one owner in run 5; OWASP: the 10 owners that differ between SO and SO-min at b5 are
+these starts and the targets of their callers.
 
 **3. The deep premise gives deeper results** (VERIFIED, code). The field bound is relative to the premise (C5:
 FL(Dp)+1; C2: FL(Dc)+1), so a deeper premise allows deeper results. A NORMAL `[any-taint]` fact never covers an
@@ -237,6 +248,20 @@ on it. SO-min and SO differ only in which arrival orders they allow. SO-min allo
 in some launch. SO also allows orders that CURRENT never takes: a cover first across the replay structure. The SO
 difference is of the same kind as the one between two CURRENT launches, and smaller (26 against up to 67 routes). It
 is still a decision (U2), because the 26 routes are in every CURRENT launch.
+
+**Cover first at an entry: gain and cost.**
+- Gain (OBSERVED): fewer starts, so fewer questions and fewer demand rows. Stirling-PDF takes the fast form; OWASP
+  ends at run 7 with SO; Conductor b7 rows −20% with SO; `rootMayRenewal` ends at run 7, not 9. In every gate the
+  reports are equal and the reached sinks are equal. It removes the O1 maker (the uncovered STAR question).
+- Cost 1, routes: the deep start's own results are lost. These are deeper EXACT leaves and routes; each one is
+  reached through the short start as well (§2.10 table). They are lost only under "serve every route", not under "a
+  reached sink stays reached" (U2).
+- Cost 2, precision depth (INFERENCE, not measured as a loss): the field bound counts from the premise. Under the
+  short start, the callee answers one field less deep (`[any-taint]` / `[any]` where the deep start gives EXACT
+  leaves). A step that needs that depth gets it later by demand refinement (one field per round trip), as with L1-C
+  (`RowCover.exact_service_changes`: covered, not equal). No gate shows a delay. The measured cases end earlier.
+- Limit: an order rule can put the cover first only inside one replay (one offer). When the cover comes from another
+  offer, another path or a later run, the deep actual has already passed (§2.9).
 
 ### 2.11 Alternative: cover only in the summary store (union in the method stores)
 
