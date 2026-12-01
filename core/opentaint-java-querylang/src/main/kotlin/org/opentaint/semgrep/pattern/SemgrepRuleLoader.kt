@@ -167,7 +167,7 @@ class SemgrepRuleLoader(
             .filterNot { it.skip() }
             .forEach { it.addLoaded(loadJoinRule(it, tagIndex, excludedRuleIds)) }
 
-        val noRuleSelected = ruleIdFilters.isNotEmpty() && loaded.isEmpty()
+        val noRuleSelected = loaded.isEmpty()
         if (noRuleSelected) {
             trace.error(Step.LOAD_RULESET, NoRuleSelected())
         }
@@ -183,9 +183,6 @@ class SemgrepRuleLoader(
     ) {
         val usesSemgrepStyleRuleId: Boolean
             get() = semgrepStyleInclude.isNotEmpty() || semgrepStyleExclude.isNotEmpty()
-
-        fun isNotEmpty(): Boolean =
-            include.isNotEmpty() || exclude.isNotEmpty() || usesSemgrepStyleRuleId
 
         fun allows(ruleId: String): Boolean =
             (include.isEmpty() && semgrepStyleInclude.isEmpty()) || selects(ruleId)

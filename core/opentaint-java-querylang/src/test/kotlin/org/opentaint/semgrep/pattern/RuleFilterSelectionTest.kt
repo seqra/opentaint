@@ -137,6 +137,27 @@ class RuleFilterSelectionTest {
     }
 
     @Test
+    fun `a run with no rule that loads reports an error without any filter`() {
+        val brokenRules = """
+            rules:
+              - id: broken
+                severity: ERROR
+                message: x
+                languages: [java]
+                mode: unknown
+        """.trimIndent()
+
+        listOf(
+            load(ruleSet = brokenRules),
+            load(severity = listOf(Severity.Note)),
+        ).forEach { (result, trace) ->
+            assertTrue(result.rulesWithMeta.isEmpty())
+            assertTrue(result.noRuleSelected)
+            assertEquals(listOf("No rule is left to run"), trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING))
+        }
+    }
+
+    @Test
     fun `no filter means nothing to check`() {
         val (result, trace) = load()
         assertFalse(result.noRuleSelected)
