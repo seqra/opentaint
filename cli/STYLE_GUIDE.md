@@ -80,7 +80,8 @@ steps go in the output.
   line under it
 - A group is a key with items under it. A count or a size of the whole group is the value of the
   key, and the items do not repeat what the key says
-- A long list shows its first items and `... and N more`. A flag shows the whole list
+- A long list shows its first items and `... and N more`. A flag shows the whole list. A list of
+  problems shows all of them
 
 ### Next steps
 
@@ -99,7 +100,8 @@ steps go in the output.
 
 - The message starts with a capital and says what failed, in the words of the user, not of the
   code: `Failed to load the SARIF report`, ``Invalid --color value `sometimes` ``
-- The causes go under the message, one on each line:
+- The message and each cause are one short line. The causes go under the message, one on each
+  line:
 
   ```
   Error: Failed to load the SARIF report
@@ -107,8 +109,10 @@ steps go in the output.
   ```
 
 - An error in the code is lowercase and does not repeat the message of its caller
-- What to do goes in the next steps, not in the message. Only the valid values of a flag follow
-  a wrong one: ``Invalid --color value `sometimes`, use auto, always, or never``
+- What to do goes in the next steps, not in the message. Only the valid values follow a wrong
+  value, in the same message: ``Invalid --color value `sometimes`, use auto, always, or never``,
+  ``Unsupported language `python`, use java or go``. A hint and a list of what is supported that
+  is too long for the message go in the causes: ``did you mean `x`?``
 - A warning says what the command did or found that the user may not expect. It has the form of
   an error, with the causes under it, and tells what the command did in the past tense:
 
@@ -117,15 +121,24 @@ steps go in the output.
     the new build file has only the libraries from --dependency
   ```
 
-- A problem inside a block is an item of the same form: `Error: <message>` when the problem
-  stopped the work on what it is about, `Warning: <message>` when the work went on. No other
-  labels. The causes go under the message, one on each line:
+- A problem inside a block is an item of the same form: `Error: <message>` when the thing that
+  it is listed under, such as a file or a rule, was not loaded or used, `Warning: <message>` when
+  the thing was used and a part of it was dropped or ignored. No other labels. A problem with a
+  part has the same message under either label, in the form of an error, and the label tells
+  whether the thing was used: ``Failed to parse the pattern `foo(` ``. A thing with an error has
+  only errors under it, the reasons why it was not used. A warning about the whole run
+  is an item of the block, and an error about the whole run is the last line of the command. The
+  causes go under the message, one on each line:
 
   ```
   ├─ /home/user/app/.opentaint/pass-through/sinks.yaml
   │  └─ Error: Invalid YAML at line 3, column 3
   │       expected the node content, but found '-'
   ```
+
+- The total of a block of problems counts what the block is about, such as the models loaded or
+  the files and rules skipped, and the warnings. It leaves out a count of zero:
+  `Total: 3 models loaded, 1 file skipped, 2 warnings`
 
 - The analyzer writes the messages of its reports in the form of this guide, and the CLI prints
   them as they are. It does not cut, split, or join them
