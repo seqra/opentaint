@@ -41,8 +41,8 @@ func ReadPassThroughLoadReport(path string) (*PassThroughLoadReport, error) {
 	return &report, nil
 }
 
-// HasIssues reports whether a file has an error or a warning.
-func (r *PassThroughLoadReport) HasIssues() bool {
+// HasProblems reports whether a file has an error or a warning.
+func (r *PassThroughLoadReport) HasProblems() bool {
 	for _, file := range r.Files {
 		if len(file.Errors) > 0 || len(file.Warnings) > 0 {
 			return true

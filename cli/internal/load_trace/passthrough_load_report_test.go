@@ -37,11 +37,11 @@ func TestPassThroughLoadReportPrint(t *testing.T) {
 	if buf.String() != want {
 		t.Errorf("Print() =\n%s\nwant\n%s", buf.String(), want)
 	}
-	if !report.HasIssues() {
-		t.Error("HasIssues() = false, want true")
+	if !report.HasProblems() {
+		t.Error("HasProblems() = false, want true")
 	}
-	if clean := (&PassThroughLoadReport{Files: report.Files[:1]}); clean.HasIssues() {
-		t.Error("HasIssues() = true for a clean report")
+	if clean := (&PassThroughLoadReport{Files: report.Files[:1]}); clean.HasProblems() {
+		t.Error("HasProblems() = true for a clean report")
 	}
 
 	buf.Reset()
