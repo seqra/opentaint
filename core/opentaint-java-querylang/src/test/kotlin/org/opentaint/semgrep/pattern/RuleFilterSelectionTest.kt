@@ -158,6 +158,97 @@ class RuleFilterSelectionTest {
     }
 
     @Test
+    fun `a selected rule that is overridden or only used inside a join gets a warning with the reason`() {
+        val ruleSet = """
+            rules:
+              - id: base
+                severity: ERROR
+                message: x
+                languages: [java]
+                pattern: baseSink(...)
+              - id: replacement
+                options: { overrides: base }
+                severity: ERROR
+                message: x
+                languages: [java]
+                pattern: replacementSink(...)
+              - id: joined
+                severity: ERROR
+                message: x
+                languages: [java]
+                mode: join
+                join:
+                  rules:
+                    - id: inner
+                      severity: ERROR
+                      message: x
+                      languages: [java]
+                      pattern: inner(${'$'}X)
+                  refs:
+                    - rule: inner
+                      as: a
+                  on:
+                    - 'a.${'$'}X -> a.${'$'}X'
+        """.trimIndent()
+
+        val (result, trace) = load(
+            ruleSet = ruleSet,
+            ruleIdFilter = listOf("java/t.yaml:base", "java/t.yaml:inner"),
+        )
+
+        assertTrue(result.rulesWithMeta.isEmpty())
+        assertEquals(
+            listOf(
+                "Skipped the rule `java/t.yaml:base` because the rule `java/t.yaml:replacement` overrides it",
+                "Skipped the rule `java/t.yaml:inner` that is only used inside the join `java/t.yaml:joined`",
+            ),
+            trace.runEntries(SemgrepErrorEntry.Severity.NON_BLOCKING),
+        )
+        assertEquals(listOf("No rule is left to run"), trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING))
+    }
+
+    @Test
+    fun `a join whose tag resolves only to excluded rules gets a warning`() {
+        val ruleSet = """
+            rules:
+              - id: source-a
+                options: { lib: true }
+                tags: [src]
+                severity: NOTE
+                message: x
+                languages: [java]
+                pattern: ${'$'}X = sourceA();
+              - id: sink
+                options: { lib: true }
+                severity: NOTE
+                message: x
+                languages: [java]
+                pattern: sink(${'$'}X);
+              - id: joined
+                severity: ERROR
+                message: x
+                languages: [java]
+                mode: join
+                join:
+                  refs:
+                    - tag: src
+                      as: a
+                    - rule: sink
+                      as: b
+                  on:
+                    - 'a.${'$'}X -> b.${'$'}X'
+        """.trimIndent()
+
+        val (result, trace) = load(ruleSet = ruleSet, ruleIdExclude = listOf("java/t.yaml:source-a"))
+
+        assertTrue(result.rulesWithMeta.isEmpty())
+        assertEquals(
+            listOf("Skipped the rule `java/t.yaml:joined` because all rules joined as `a` are excluded"),
+            trace.runEntries(SemgrepErrorEntry.Severity.NON_BLOCKING),
+        )
+    }
+
+    @Test
     fun `no filter means nothing to check`() {
         val (result, trace) = load()
         assertFalse(result.noRuleSelected)

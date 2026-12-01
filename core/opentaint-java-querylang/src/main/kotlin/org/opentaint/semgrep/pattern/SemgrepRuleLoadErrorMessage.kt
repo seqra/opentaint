@@ -54,6 +54,21 @@ class SkippedSelectedDisabledRule(ruleId: String) : RuleIssueNonBlockingMessage(
     override val message: String = "Skipped the disabled rule `$ruleId`"
 }
 
+class SkippedSelectedJoinItem(ruleId: String, joinRuleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the rule `$ruleId` that is only used inside the join `$joinRuleId`"
+}
+
+class SkippedSelectedOverriddenRule(ruleId: String, overridingRuleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the rule `$ruleId` because the rule `$overridingRuleId` overrides it"
+}
+
+class SkippedJoinOfExcludedRule(joinRuleId: String, alias: String, isTag: Boolean) : RuleIssueNonBlockingMessage() {
+    override val message: String = if (isTag)
+        "Skipped the rule `$joinRuleId` because all rules joined as `$alias` are excluded"
+    else
+        "Skipped the rule `$joinRuleId` because the rule joined as `$alias` is excluded"
+}
+
 class NoRuleSelected : RuleIssueBlockingMessage() {
     override val message: String = "No rule is left to run"
 }

@@ -109,7 +109,7 @@ class RuleIdExcludeTest {
             val trace = SemgrepLoadTrace()
             loader.registerRuleSet(lib, Path("lib.yaml"), Path("."), trace)
             loader.registerRuleSet(join, Path("j.yaml"), Path("."), trace)
-            val ids = loader.loadRules(ruleIdExclude = exclude).rulesWithMeta.map { it.second.shortRuleId }
+            val ids = loader.loadRules(ruleIdExclude = exclude, trace = trace).rulesWithMeta.map { it.second.shortRuleId }
             return ids to trace
         }
 
@@ -118,6 +118,13 @@ class RuleIdExcludeTest {
         val (excluded, trace) = load(listOf("lib.yaml:taint-source"))
         assertTrue(excluded.isEmpty())
         assertTrue(trace.errorMessages().isEmpty(), trace.errorMessages().toString())
+        assertEquals(
+            listOf(
+                "Skipped the rule `j.yaml:joined` because the rule joined as `src` is excluded",
+                "No rule is left to run",
+            ),
+            trace.entries.filterIsInstance<SemgrepErrorEntry>().map { it.message },
+        )
     }
 
     @Test
