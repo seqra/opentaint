@@ -125,21 +125,15 @@ func isProblem(entry TraceEntry) bool {
 
 // Print prints the problems in one block, or says that there are none.
 func (r RuleLoadIssues) Print(out *output.Printer) {
-	sb := out.Section("Rule Loading")
-	if r.Empty() {
-		sb.Text("No issues found")
-	}
+	var files []any
 	for _, file := range r.files {
 		items := issueItems(out, file.issues)
 		for _, rule := range file.rules {
 			items = append(items, out.GroupItem(rule.id, issueItems(out, rule.issues)...))
 		}
-		sb.Group(file.path, items...)
+		files = append(files, out.GroupItem(file.path, items...))
 	}
-	if !r.Empty() {
-		sb.Field("Total", r.total())
-	}
-	sb.Render()
+	printLoadBlock(out, "Rule Loading", files, r.total())
 }
 
 func issueItems(out *output.Printer, issues []ruleLoadIssue) []any {
@@ -165,22 +159,7 @@ func (r RuleLoadIssues) total() string {
 			warnings += countWarnings(rule.issues)
 		}
 	}
-
-	var skipped []string
-	if skippedFiles > 0 {
-		skipped = append(skipped, output.Plural(skippedFiles, "file"))
-	}
-	if skippedRules > 0 {
-		skipped = append(skipped, output.Plural(skippedRules, "rule"))
-	}
-	var parts []string
-	if len(skipped) > 0 {
-		parts = append(parts, strings.Join(skipped, " and ")+" skipped")
-	}
-	if warnings > 0 {
-		parts = append(parts, output.Plural(warnings, "warning"))
-	}
-	return strings.Join(parts, ", ")
+	return loadTotal(nil, []count{{skippedFiles, "file"}, {skippedRules, "rule"}}, warnings)
 }
 
 func countWarnings(issues []ruleLoadIssue) int {

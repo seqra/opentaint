@@ -43,4 +43,14 @@ func TestPassThroughLoadReportPrint(t *testing.T) {
 	if clean := (&PassThroughLoadReport{Files: report.Files[:1]}); clean.HasIssues() {
 		t.Error("HasIssues() = true for a clean report")
 	}
+
+	buf.Reset()
+	(&PassThroughLoadReport{Files: report.Files[3:]}).Print(out)
+	want = `╭─Pass-Through Models─╮
+╰─┬───────────────────╯
+  └─ No problems found
+`
+	if buf.String() != want {
+		t.Errorf("Print() of no models and no problems =\n%s\nwant\n%s", buf.String(), want)
+	}
 }
