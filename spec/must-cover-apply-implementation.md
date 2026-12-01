@@ -1,6 +1,10 @@
 # Implementation proposal: rules SA, SA7, HZ and H1S
 
-Status: **FINAL proposal**, 30 Nov 2026 (revision 4). Base: `saloed/bidirectional`, engine code = `eb36f401d`.
+Status: **LANDED with SA2 and SA4 withdrawn by the gate**, 1 Dec 2026. FINAL proposal, 30 Nov 2026 (revision 4).
+Landed: SA1, SA3, SA7, HZ, H1S (`0c9a75f00`, `4e3f0c60c`). SA2 and SA4 (the block form) were landed in `0c9a75f00` and
+withdrawn after the gate (§Gate, verdict): step 2 gave no gain over step 1 (the same 2 acyclic baselines end; Conductor
+and OWASP equal), and Stirling-PDF ran in its slow form in 6 of 8 launches with SA2 against 2 of 8 without it. Measured
+in [the landing report](../docs/reports/bidirectional-mustcover-landing-20261130.md) §6. Base: `saloed/bidirectional`, engine code = `eb36f401d`.
 Formal model: [lean/ApSpec/MustCoverApply.lean](lean/ApSpec/MustCoverApply.lean) (new) and
 [lean/ApSpec/HandoffLaneSubsume.lean](lean/ApSpec/HandoffLaneSubsume.lean) (existing). Shared notation:
 [must-cover-rules.md](must-cover-rules.md) N.1 to N.6. Design record with the prototype measurements:
@@ -158,7 +162,7 @@ only.
 | # | Status | Rule |
 |---|---|---|
 | SA1 | CHANGED (F2) | Method. Condition: a forward restricted run; the offer is not ZERO-only; the caller premise `part.ref.premise` is ZERO; the publication premise is `InitialAp`; its conclusion is DEMAND. Then the publication applies to each input leaf `a` of `part.added` separately. Each result `d` of `a` that is a DEMAND TAINT tree and is not protected becomes `remaining(d, C_a)`, with `C_a` from SA3. A null remainder removes `d`. If `C_a` is empty for each leaf, the CURRENT application on the whole input stays. |
-| SA2 | CHANGED (F4) | Block. Condition: a forward restricted run; `link.original` is ZERO; the row premise is `InitialAp`; the row conclusion is DEMAND. Then the row applies to each input leaf `a` of the matched input separately. Each value passes the bound and the restriction (CURRENT) and gives `kept`. If `kept` is a DEMAND TAINT tree and is not protected, it becomes `remaining(kept, C_a)` before `parent.addCompletion`, with `C_a` from SA4. A null remainder adds no completion. If `C_a` is empty for each leaf, the CURRENT application on the whole input stays. |
+| SA2 | WITHDRAWN (gate, 1 Dec) | Block. Condition: a forward restricted run; `link.original` is ZERO; the row premise is `InitialAp`; the row conclusion is DEMAND. Then the row applies to each input leaf `a` of the matched input separately. Each value passes the bound and the restriction (CURRENT) and gives `kept`. If `kept` is a DEMAND TAINT tree and is not protected, it becomes `remaining(kept, C_a)` before `parent.addCompletion`, with `C_a` from SA4. A null remainder adds no completion. If `C_a` is empty for each leaf, the CURRENT application on the whole input stays. |
 | SA3 | NEW | Method cover set of a leaf `a`: the TAINT results that are not protected and that saved replay gives for `(callee, callerRef, a)`, without the pending-demotion lanes, each with the layer NORMAL. A scratch replay into a list (the same calls as F1, no resume), once per `(callee, callerRef, a)` per run. |
 | SA4 | NEW | Block cover set of `(link, a, exit)`: the values of a scratch replay of the saved block records of `link.child` on `a` (the same calls as `replaySaved`) at that exit, TAINT and not protected, with the row gate off (`needsGate == false`, or the child is not a loop, or `exit.ordinal < 0`), after the field bound, each with the layer NORMAL. Once per `(link, a, exit)` per run. The scratch replay makes no target, no mark request and no prepared exit. |
 | SA5 | CURRENT | No change for: a non-ZERO caller premise or link premise (HZ acts on its rows at the hand-off); NORMAL results; FLOW and REACH results; `PremiseSet` results; saved results; targets; static summaries; predefined call-stage edges; run 1; the backward runs. |
@@ -767,6 +771,11 @@ project.
 > and provisional counts, the end run and its reason, and the run-7 time.
 
 Arms: native; HZ + H1S; step 1 = HZ + H1S + SA1 + SA7 (methods); step 2 = step 1 + SA2 (blocks).
+
+**Verdict (1 Dec 2026, landing report §6).** Rule 1: pass (each report equal). Rule 2: pass for step 1. Rule 3: step 1
+stays (2 of 6 acyclic baselines end; 0 without SA); step 2 is withdrawn (the same baselines; Conductor and OWASP equal to
+HZ + H1S; Stirling-PDF slow form in 6 of 8 launches against 2 of 8 for HZ + H1S and step 1 together). Risk R1 occurred:
+OWASP still ends at the run limit (next iteration, item O1).
 
 | Measure | Reference values (design record §5; the prototype applied SA on each premise) |
 |---|---|

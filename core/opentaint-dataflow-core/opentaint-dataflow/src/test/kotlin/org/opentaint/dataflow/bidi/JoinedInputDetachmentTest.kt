@@ -19,7 +19,7 @@ class JoinedInputDetachmentTest {
         val actual = f.fact(AccessPathBase.LocalVar.create(9))
         var callbacks = 0
         val links = BlockSummaryLinks(f.ops, f.config().mode, scope,
-            data = { _,_,_,_,_,_,_ -> callbacks++ }, terminal = { _,_,_ -> callbacks++ }, request = { _,_,_ -> callbacks++ })
+            data = { _,_,_,_,_,_ -> callbacks++ }, terminal = { _,_,_ -> callbacks++ }, request = { _,_,_ -> callbacks++ })
         links.offer(link, actual)
         val before = ArrayList<Pair<LocalLink, Facts>>()
         links.forEachInput { l, v -> before += l to v }
