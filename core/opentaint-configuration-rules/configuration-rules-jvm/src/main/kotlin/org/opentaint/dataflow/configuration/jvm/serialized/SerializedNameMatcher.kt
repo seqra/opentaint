@@ -12,6 +12,8 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import org.opentaint.dataflow.configuration.InvalidModelValueException
+import org.opentaint.dataflow.configuration.invalidValueShape
 
 @Serializable(with = SerializedTypeNameMatcherSerializer::class)
 sealed interface SerializedTypeNameMatcher {
@@ -68,11 +70,13 @@ class SimpleNameMatcherSerializer :
                 if (patternProperty != null) {
                     SerializedSimpleNameMatcher.Pattern.serializer()
                 } else {
-                    error("Unexpected node: $node")
+                    throw InvalidModelValueException(
+                        "Missing the property `pattern` in `${node.path.toHumanReadableString()}`", node.path,
+                    )
                 }
             }
 
-            else -> error("Unexpected node: $node")
+            else -> throw invalidValueShape(node, "expected a string or a map")
         }
 }
 

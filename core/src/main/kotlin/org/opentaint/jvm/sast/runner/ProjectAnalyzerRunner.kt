@@ -10,6 +10,7 @@ import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
 import org.opentaint.common.sast.CommonAnalysisOptions
+import org.opentaint.common.sast.rules.MODEL_FILE_EXTENSIONS
 import org.opentaint.common.sast.sarif.SarifGenerationOptions
 import org.opentaint.dataflow.configuration.CommonTaintConfigurationSinkMeta.Severity
 import org.opentaint.go.sast.project.GoProjectAnalysisOptions
@@ -19,6 +20,7 @@ import org.opentaint.jvm.sast.util.directory
 import org.opentaint.util.newFile
 import java.nio.file.Path
 import kotlin.io.path.extension
+import kotlin.io.path.isDirectory
 import kotlin.io.path.walk
 import kotlin.time.Duration.Companion.seconds
 
@@ -37,6 +39,9 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
     )
         .path()
         .multiple()
+
+    private val passthroughApproximationLoadReport: Path? by option(help = "Output file for the passThrough approximation load report")
+        .newFile()
 
     private val semgrepRuleSet: List<Path> by option(help = "Semgrep YAML rule file or directory containing YAML rules")
         .path()
@@ -110,6 +115,7 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
 
     private val commonOptions get() = CommonAnalysisOptions(
         customApproximationConfig = passthroughApproximations.flatMap { collectYamlConfigs(it) },
+        passthroughApproximationLoadReport = passthroughApproximationLoadReport,
         semgrepRuleSet = semgrepRuleSet,
         semgrepRuleLoadTrace = semgrepRuleLoadTrace,
         semgrepSeverity = semgrepRuleSeverity,
@@ -147,10 +153,14 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
         useDefaultModels = !disableDefaultGoModels,
     )
 
-    private fun collectYamlConfigs(path: Path): List<Path> = path.walk()
-        .filter { it.extension in arrayOf("yaml", "yml") }
-        .sortedBy { it.toString() }
-        .toList()
+    private fun collectYamlConfigs(path: Path): List<Path> {
+        // the model loader reports a missing path and a file of another type
+        if (!path.isDirectory()) return listOf(path)
+        return path.walk()
+            .filter { it.extension in MODEL_FILE_EXTENSIONS }
+            .sortedBy { it.toString() }
+            .toList()
+    }
 
     companion object {
         @JvmStatic
