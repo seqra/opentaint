@@ -238,6 +238,49 @@ in some launch. SO also allows orders that CURRENT never takes: a cover first ac
 difference is of the same kind as the one between two CURRENT launches, and smaller (26 against up to 67 routes). It
 is still a decision (U2), because the 26 routes are in every CURRENT launch.
 
+### 2.11 Alternative: cover only in the summary store (union in the method stores)
+
+Proposal (user question, 1 Dec 2026): the statement stores of a method keep every fact (set union, no cover); only
+the summary store applies cover.
+
+What it changes (INFERENCE from §2.10; no prototype):
+- With a union store, both orders of §2.10 send f and g. That is the "f, then g" row in every case: each finer result
+  always goes on. The method-level fixpoint becomes a plain union fixpoint, so the order inside one method no longer
+  matters.
+- The outcome is therefore the largest one: it contains the sent facts of every CURRENT launch (INFERENCE: the
+  propagation is monotone in the set of facts; SA and HZ, which remove a fact when another one covers it, are the
+  exceptions).
+
+Evidence for that outcome (OBSERVED, forced orders, §2.1, §2.4):
+
+| Site | Finer result always first (= union at that store) | Cover first |
+| --- | --- | --- |
+| Stirling-PDF, `getFilename` replay (`abl-first-1..2` / `abl-last-1..2`) | slow form 2 of 2 (runs 8 / 10: 12.0-12.1 / 15.1-15.2 s) | fast form 2 of 2 |
+| OWASP, block-1 replay of `doPost` (`cur-ow-2`: R_d first in all four servlets / `cur-ow-3`) | state 108: b7 157 rows, b8 240 rows, 8,975 routes, run limit 11 | state 53: b7 63, b8 90, 8,909 routes, run limit 11 |
+| OWASP `00996`, `01000`, `01009` (finer result first in every launch) | the deep starts of `doSomething` and the O1 cycle | (only SO gives this order; it ends OWASP at run 7) |
+
+Verdict:
+- F1: the launch dependence goes away, but every launch takes the slow form (Stirling-PDF) and the largest OWASP state.
+- O1: not solved. O1 is made by a covered finer result that goes on (§2.2 item 4). With a union store it always goes
+  on, so the cycle is in every launch.
+- Routes: every route of every CURRENT launch is kept (the opposite end from SO).
+- The order dependence moves up one level; it does not go away. The summary store has the same admission rule:
+  `RunSummaryStore.addAdmittedAll` returns only the new part per premise, and the callers of the same run subscribe
+  to these parts (VERIFIED, code). A finer summary row that arrives first is applied by the callers and never taken
+  back. A cover is independent of the order only when it acts on a complete set: at a barrier (the saved records and
+  the hand-off rows; maximal rows do not depend on the order, PROVED `RowCover.kept_same_members`) or on one replay
+  batch (§2.3 S1; the RB form that removes results was withdrawn).
+- A cover at the barrier does not remove the F1 records either. R_d has a MUST premise, and a MUST pattern is more
+  general only than itself (§3.3.3), so no other record covers R_d for every offer. The finer result comes from
+  applying both records to one offer, not from one record that another record covers.
+- Cost: the cover in the method stores is also the engine's compression (`FlowGroup` / `TaintGroup` merges, the
+  `[any]` / `[any-taint]` cover). The FL+1 caps bound the depth, not the breadth (§3.2), so a union store has no
+  bound on the breadth of the facts that it keeps.
+
+So there are three launch-independent choices of which facts are sent. Union keeps the most facts and every route,
+with OWASP and Stirling-PDF in their worst forms. SO-min keeps the facts of one CURRENT order. SO keeps the fewest
+facts: OWASP ends, and 26 covered or deep routes are dropped. Only the last one removes the O1 maker.
+
 ## 3. L1: Conductor backward runs
 
 ### 3.1 Real trace (OBSERVED, standard configuration, census-only flag)
