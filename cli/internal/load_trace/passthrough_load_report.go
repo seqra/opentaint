@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/seqra/opentaint/internal/output"
 )
@@ -29,9 +28,6 @@ type PassThroughProblem struct {
 	Message string   `json:"message"`
 	Causes  []string `json:"causes,omitempty"`
 }
-
-// passThroughFilesShown is how many files with problems the block lists.
-const passThroughFilesShown = 5
 
 func ReadPassThroughLoadReport(path string) (*PassThroughLoadReport, error) {
 	data, err := os.ReadFile(path)
@@ -70,10 +66,7 @@ func (r *PassThroughLoadReport) Print(out *output.Printer) {
 			files = append(files, out.GroupItem(file.Path, items...))
 		}
 	}
-	out.Section("Pass-Through Models").
-		Child(output.Truncated(files, passThroughFilesShown)...).
-		Field("Total", r.total()).
-		Render()
+	printLoadBlock(out, "Pass-Through Models", files, r.total())
 }
 
 // total counts the loaded models, the files that the errors stopped, and the warnings.
@@ -86,12 +79,5 @@ func (r *PassThroughLoadReport) total() string {
 			skipped++
 		}
 	}
-	parts := []string{output.Plural(models, "model") + " loaded"}
-	if skipped > 0 {
-		parts = append(parts, output.Plural(skipped, "file")+" skipped")
-	}
-	if warnings > 0 {
-		parts = append(parts, output.Plural(warnings, "warning"))
-	}
-	return strings.Join(parts, ", ")
+	return loadTotal([]count{{models, "model"}}, []count{{skipped, "file"}}, warnings)
 }
