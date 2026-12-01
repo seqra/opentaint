@@ -48,10 +48,14 @@ internal class BlockSummaryLinks(
     private val ops: ApOps,
     private val mode: ApMode,
     val scope: BlockScope,
-    private val data: (LocalLink, PortId, PremiseKey, Pattern, PremiseKey, Facts) -> Unit,
+    /** The last argument is the input leaf of rule SA2 (null: the value is not covered). */
+    private val data: (LocalLink, PortId, PremiseKey, Pattern, PremiseKey, Facts, Facts?) -> Unit,
     private val terminal: (LocalLink, PremiseKey, Target) -> Unit,
     private val request: (LocalLink, Facts, TaintMark) -> Unit,
     private val matchStatistics: LocalSummaryMatchStatistics? = null,
+    /** Rule SA4 (spec/must-cover-apply-implementation.md C3): the cover set of (link, input leaf, exit); null when
+     * the run is not forward restricted. */
+    private val coverSet: ((LocalLink, Facts, PortId) -> List<TaintTree>)? = null,
 ) {
     private val ap get() = ops.manager
     private val application = LocalRelationApplication(ops, mode)
@@ -187,10 +191,11 @@ internal class BlockSummaryLinks(
         return done
     }
 
-    private fun output(input: Input, exit: PortId, row: PremiseKey, geometry: Pattern) = object : LocalRelationOut {
+    private fun output(input: Input, exit: PortId, row: PremiseKey, geometry: Pattern,
+                       coverLeaf: Facts? = null) = object : LocalRelationOut {
         override fun data(original: PremiseKey, value: Facts) {
             matchStatistics?.let { it.dataCallbacks++ }
-            data(input.link, exit, row, geometry, original, value)
+            data(input.link, exit, row, geometry, original, value, coverLeaf)
         }
         override fun target(original: PremiseKey, target: Target) {
             matchStatistics?.let { it.targetCallbacks++ }
@@ -205,8 +210,21 @@ internal class BlockSummaryLinks(
         for (scalar in annotatedLoopScalars(ops, row.conclusion)) {
             val geometry = ops.leaves(scalar).single()
             when (val premise = row.premise) {
-                is InitialAp -> application.applyMatched(matchedInput, input.link.original, premise, scalar,
-                    output(input, exit, premise, geometry))
+                is InitialAp -> {
+                    // Rule SA2: under a ZERO link premise, a DEMAND row applies to each input leaf separately, so
+                    // the value meets the covers of its own leaf at the completion. When no leaf has a cover, the
+                    // application on the whole input is the CURRENT one.
+                    val covers = coverSet.takeIf { scalar.layer == Layer.DEMAND && input.link.original.isZero }
+                    val leaves = covers?.let { annotatedLoopScalars(ops, matchedInput).toList() }
+                    if (covers == null || leaves == null || leaves.all { covers(input.link, it, exit).isEmpty() })
+                        application.applyMatched(matchedInput, input.link.original, premise, scalar,
+                            output(input, exit, premise, geometry))
+                    else for (leaf in leaves) {
+                        ap.cancellation.checkpoint()
+                        application.applyMatched(leaf, input.link.original, premise, scalar,
+                            output(input, exit, premise, geometry, coverLeaf = leaf))
+                    }
+                }
                 is PremiseSet -> {
                     check(!mode.run1 && mode.direction == Direction.FORWARD)
                     val matched = matchedInput as? TaintTree ?: continue

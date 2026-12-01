@@ -99,7 +99,8 @@ internal class MethodBlockRuntime(
                 TargetPublicationSink { _, _ -> error("An internal block cannot publish external Targets") }, Binding(this))
                 .also { stateOrNull = it }
         }
-        val links = BlockSummaryLinks(ops, mode, scope, ::onData, ::onTerminal, ::onRequest, localMatchCounts)
+        val links = BlockSummaryLinks(ops, mode, scope, ::onData, ::onTerminal, ::onRequest, localMatchCounts,
+            coverSet = if (forward && config.restricted) ::savedCoverSet else null)
         fun addCompletion(child: BlockId, exit: PortId, original: PremiseKey, value: Facts): List<Facts> {
             val point = ChildPoint(child, exit)
             val store = completions.getOrPut(point) {
@@ -456,7 +457,7 @@ internal class MethodBlockRuntime(
     private fun applySaved(child: Entry, link: LocalLink, actual: Facts, exit: PortId,
                            row: PremiseKey, geometry: Pattern, apply: (LocalRelationOut) -> Unit) {
         apply(object : LocalRelationOut {
-            override fun data(original: PremiseKey, value: Facts) = onData(link, exit, row, geometry, original, value)
+            override fun data(original: PremiseKey, value: Facts) = onData(link, exit, row, geometry, original, value, null)
             override fun target(original: PremiseKey, target: Target) = onTerminal(link, original, target)
             override fun markRequest(mark: TaintMark) = onRequest(link, actual, mark)
         })
@@ -472,26 +473,78 @@ internal class MethodBlockRuntime(
             pattern("I", view.premise); pattern("O", Pattern(view.result.fact, view.result.exclusion))
             flag("resultDemand", view.result.demand); flag("protected", protected)
         }
-        val needsGate = view.premise.fact.base != org.opentaint.dataflow.ap.ifds.AccessPathBase.Zero &&
-            loopFieldLength(Pattern(view.result.fact, view.result.exclusion)) > loopFieldLength(view.premise)
+        val needsGate = viewGate(view)
         application.applyRecordView(actual, link.original, view, protected, object : LocalRelationOut {
-            override fun data(original: PremiseKey, value: Facts) = onApplied(link, exit, needsGate, original, value)
+            override fun data(original: PremiseKey, value: Facts) = onApplied(link, exit, needsGate, original, value, null)
             override fun target(original: PremiseKey, target: Target) = onTerminal(link, original, target)
             override fun markRequest(mark: TaintMark) = onRequest(link, actual, mark)
         })
     }
 
+    /** The loop row gate of a saved or current row (the row grows the loop field length). */
+    private fun rowGate(row: PremiseKey, geometry: Pattern): Boolean = !row.isZero && loopSummaryGrows(row, geometry)
+
+    /** The loop row gate of a reversed record view. */
+    private fun viewGate(view: RecordLeafView): Boolean =
+        view.premise.fact.base != org.opentaint.dataflow.ap.ifds.AccessPathBase.Zero &&
+            loopFieldLength(Pattern(view.result.fact, view.result.exclusion)) > loopFieldLength(view.premise)
+
+    /** Rule SA4 (spec/must-cover-apply-implementation.md C3): the cover set of (link, input leaf, exit), per run.
+     * The records do not change in a run, so the value is a function of the key. */
+    private val savedCovers = HashMap<Triple<LocalLink, Facts, PortId>, List<TaintTree>>()
+
+    /** Rule SA4: a scratch replay of the saved block records of `link.child` on one input leaf (the same calls as
+     * [replaySaved], into a list: no target, no mark request, no prepared exit). The covers are the TAINT values
+     * of [exit] that are not protected and whose row gate is off (a gate-off value bypasses the loop restriction,
+     * so it gets to the same completion), after the field bound, each with the layer NORMAL. */
+    private fun savedCoverSet(link: LocalLink, leaf: Facts, exit: PortId): List<TaintTree> =
+        savedCovers.getOrPut(Triple(link, leaf, exit)) {
+            val out = ArrayList<TaintTree>()
+            val loop = layout[link.child.block].isLoop && exit.ordinal >= 0
+            fun take(value: Facts, gate: Boolean) {
+                if (value !is TaintTree || value.nonSubsumable != null || (loop && gate)) return
+                ops.limit(value, config.fieldLimit, object : ApOut {
+                    override fun result(bounded: Facts) {
+                        if (bounded is TaintTree && bounded.nonSubsumable == null) out += bounded.withLayer(Layer.NORMAL) as TaintTree
+                    }
+                    override fun markRequest(mark: TaintMark) = error("A global local-boundary field limit cannot request a mark")
+                })
+            }
+            fun collector(gate: Boolean) = object : LocalRelationOut {
+                override fun data(original: PremiseKey, value: Facts) = take(value, gate)
+                override fun target(original: PremiseKey, target: Target) {}
+                override fun markRequest(mark: TaintMark) {}
+            }
+            for (selected in selectSavedRecords(config.records, key, link.child, leaf, ops, config.direction)) {
+                ap.cancellation.checkpoint()
+                val record = selected.record
+                if (record.exitIn(config.direction) != exit) continue
+                if (record.direction == config.direction) {
+                    val lanes = application.matchRecord(leaf, link.original, record) ?: continue
+                    for (scalar in annotatedLoopScalars(ops, record.conclusion)) {
+                        val gate = rowGate(record.premise, ops.leaves(scalar).single())
+                        application.applyMatchedRecord(lanes, link.original,
+                            Record(key, record.direction, record.premise, scalar), collector(gate))
+                    }
+                } else selected.forEachReversedAt(leaf, ops) { view, protected ->
+                    application.applyRecordView(leaf, link.original, view, protected, collector(viewGate(view)))
+                }
+            }
+            out
+        }
+
     private fun onData(link: LocalLink, exit: PortId, row: PremiseKey, geometry: Pattern,
-                       original: PremiseKey, value: Facts) {
+                       original: PremiseKey, value: Facts, coverLeaf: Facts?) {
         if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-relation") {
             catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
             number("exit", exit.ordinal); number("point", link.point.ordinal)
             premise("I", row); pattern("O", geometry); premise("P", original); facts("applied", value)
         }
-        onApplied(link, exit, !row.isZero && loopSummaryGrows(row, geometry), original, value)
+        onApplied(link, exit, rowGate(row, geometry), original, value, coverLeaf)
     }
 
-    private fun onApplied(link: LocalLink, exit: PortId, needsGate: Boolean, original: PremiseKey, value: Facts) {
+    private fun onApplied(link: LocalLink, exit: PortId, needsGate: Boolean, original: PremiseKey, value: Facts,
+                          coverLeaf: Facts?) {
         val parent = entries.getValue(link.parent)
         val child = layout[link.child.block]
         val completionExit = if (isEmptyBlock(child.id)) link.point else exit
@@ -532,11 +585,17 @@ internal class MethodBlockRuntime(
                         number("exit", exit.ordinal); number("point", completionExit.ordinal)
                         premise("P", original); facts("kept", kept)
                     }
-                    val fresh = parent.addCompletion(child.id, completionExit, original, kept)
+                    // Rule SA2: a DEMAND value of a covered leaf loses the part that the saved values of the same
+                    // leaf cover at this exit; a null remainder adds no completion.
+                    val covered = if (coverLeaf != null && kept is TaintTree && kept.layer == Layer.DEMAND &&
+                        kept.nonSubsumable == null)
+                        crossLayerRemaining(ap, kept, savedCoverSet(link, coverLeaf, exit).asSequence()) ?: continue
+                    else kept
+                    val fresh = parent.addCompletion(child.id, completionExit, original, covered)
                     if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-completion") {
                         catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
                         number("exit", exit.ordinal); number("point", completionExit.ordinal)
-                        premise("P", original); facts("offered", kept); flag("fresh", fresh.isNotEmpty())
+                        premise("P", original); facts("offered", covered); flag("fresh", fresh.isNotEmpty())
                         fresh.forEachIndexed { index, delta -> facts("delta$index", delta) }
                     }
                     for (delta in fresh) queue { routeCompleted(parent, child, link, exit, original, delta, routes) }
@@ -965,7 +1024,8 @@ internal class MethodBlockRuntime(
             for ((scope, e) in entries) if (scope != BlockScope.ROOT) e.stateOrNull?.let { state -> release { state.freeze() } }
             for (e in entries.values) release { e.links.clear() }
         } finally {
-            entries.clear(); ready.clear(); pending.clear(); observers.clear(); preparedExits.clear(); released = true
+            entries.clear(); ready.clear(); pending.clear(); observers.clear(); preparedExits.clear(); savedCovers.clear()
+            released = true
         }
         failure?.let { throw it }
     }

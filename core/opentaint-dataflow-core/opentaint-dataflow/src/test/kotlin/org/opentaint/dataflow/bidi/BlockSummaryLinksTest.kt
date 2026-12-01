@@ -37,7 +37,7 @@ class BlockSummaryLinksTest {
         val terminals = ArrayList<Terminal>()
         val requests = ArrayList<Triple<LocalLink, Facts, TaintMark>>()
         val links = BlockSummaryLinks(ops, selected, child,
-            { link, port, row, shape, original, value -> data += Data(link, port, row, shape, original, value) },
+            { link, port, row, shape, original, value, _ -> data += Data(link, port, row, shape, original, value) },
             { link, original, target -> terminals += Terminal(link, original, target) },
             { link, value, mark -> requests += Triple(link, value, mark) })
         fun drain() { while (links.hasPending) assertTrue(links.drain(1) > 0) }
@@ -95,7 +95,7 @@ class BlockSummaryLinksTest {
         val stats = LocalSummaryMatchStatistics()
         val received = ArrayList<Facts>()
         val links = BlockSummaryLinks(ops, mode, child,
-            { _, _, _, _, _, value -> received += value }, { _, _, _ -> error("No Target") },
+            { _, _, _, _, _, value, _ -> received += value }, { _, _, _ -> error("No Target") },
             { _, _, _ -> error("No request") }, stats)
         val i = initial()
         val result = ap.mergeAddDelta(fixture.fact(ret, listOf(f), mark = u),
@@ -146,7 +146,7 @@ class BlockSummaryLinksTest {
         val outputs=ArrayList<Pair<Pattern,Facts>>()
         val stats=LocalSummaryMatchStatistics()
         val links=BlockSummaryLinks(ops,mode,scope,
-            { _,port,_,geometry,original,value ->
+            { _,port,_,geometry,original,value,_ ->
                 assertEquals(setOf(i1,i2),original.members.toSet())
                 assertEquals(value.base,geometry.fact.base,"The waking row cannot substitute its own output geometry")
                 val prepared=directory.getOrPrepare(scope,port,value.base) as PreparedExit.Routes

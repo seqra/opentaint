@@ -12,9 +12,8 @@ import org.opentaint.dataflow.bidi.store.*
 import kotlin.test.*
 
 /**
- * Rules SA1, SA3 and SA7 at the method cover point (spec/must-cover-apply-implementation.md Part I, tests T4-T10).
- * Rules SA2 and SA4 (the block cover point) were withdrawn by the landing gate (no gain over step 1); tests T11-T14
- * pin that a block completion keeps the native outcome.
+ * Rules SA1, SA3 and SA7 at the method cover point (spec/must-cover-apply-implementation.md Part I, tests T4-T10) and
+ * rules SA2 and SA4 at the block cover point (tests T11-T14).
  *
  * Harness: one real [RunMethodAnalyzer] with [RunMethodCallServices] (MethodAnalysisFixtures). The caller calls
  * `callee` at instruction 1; the plan binds `arg0 -> arg0` in and `ret -> r` back (`r = var(1)`). A test plays the
@@ -29,8 +28,8 @@ import kotlin.test.*
  * results. Both arms of each method case were also run on the parent commit e79ecdf43 (before SA): each gave the native
  * value asserted here, with and without the cover record in the store.
  *
- * Block cases (T11-T14): their native values come from running [loopCase] on the parent commit e79ecdf43 and are
- * hard-coded. With SA2 (commit 0c9a75f00, withdrawn) T11 removed the DEMAND loop value; now each case equals native.
+ * Block cases (T11-T14): [loopCase] reads the saved block records in every arm, so they have no native arm in this
+ * code; their native values come from running [loopCase] on the parent commit e79ecdf43 and are hard-coded.
  */
 class MustCoverApplyTest {
     private val x = AccessPathBase.Argument(0)
@@ -459,12 +458,16 @@ class MustCoverApplyTest {
         BlockOutcome(inputs, actor.summaries.all().flatMap { c.show(it.second) }.toSortedSet())
     }
 
-    /** T11 (SA2 withdrawn): ZERO link premise, one input leaf `x.MUST(T)`. The saved loop records give `x.MUST(T)`
-     * (gate off) at `repeat` and at `leave`. The current DEMAND value `x.MAY(T)` stays at the loop completions, as in
-     * native: the `repeat` scope gets the DEMAND input and the method keeps the DEMAND row `ret.MAY(T)`. (With SA2 both
-     * were removed.) */
-    @Test fun `T11 blockRowKept - SA2 is withdrawn, so the DEMAND loop value stays at the completion`() {
-        assertEquals(nativeCovered, loopCase(Loop.COVERED))
+    /** T11 (SA2): ZERO link premise, one input leaf `x.MUST(T)`. The saved loop records give `x.MUST(T)` (gate off) at
+     * `repeat` and at `leave`; SA2 removes the current DEMAND value `x.MAY(T)` at the loop completions, so the `repeat`
+     * scope gets no DEMAND input and the method has no DEMAND row `ret.MAY(T)`. The NORMAL values do not change.
+     * Native: running [loopCase] on the parent commit e79ecdf43 gives [nativeCovered]. */
+    @Test fun `T11 blockRowCovered - the covered DEMAND loop value is removed at the completion`() {
+        val landed = loopCase(Loop.COVERED)
+        assertEquals(BlockOutcome(mapOf("loop@input" to setOf("Z:var(0).MUST(T)/N"), "loop@repeat" to setOf("Z:var(0).MUST(T)/N")),
+            setOf("ret.MUST(T)/N")), landed)
+        assertEquals(nativeCovered.inputs.mapValues { (_, v) -> v - "Z:var(0).MAY(T)/D" }, landed.inputs)
+        assertEquals(nativeCovered.root - "ret.MAY(T)/D", landed.root)
     }
 
     /** The native (e79ecdf43) outcome of [Loop.COVERED]; it is also the native and the landed outcome of
@@ -472,7 +475,7 @@ class MustCoverApplyTest {
     private val nativeCovered = BlockOutcome(mapOf("loop@input" to setOf("Z:var(0).MUST(T)/N"),
         "loop@repeat" to setOf("Z:var(0).MAY(T)/D", "Z:var(0).MUST(T)/N")), setOf("ret.MAY(T)/D", "ret.MUST(T)/N"))
 
-    /** T12 (SA4, withdrawn with SA2; a native pin now): the cover set is per exit and per input leaf. (a) [Loop.OTHER_EXIT]: the saved loop records reach only
+    /** T12 (SA4): the cover set is per exit and per input leaf. (a) [Loop.OTHER_EXIT]: the saved loop records reach only
      * `leave`; the DEMAND value at `repeat` stays although the cover at `leave` would cover it. (b) [Loop.OTHER_LEAF]:
      * a second input leaf `x.g.$(T)` has its own saved values (`x.g.$`), which cover only `x.g.$`; the DEMAND value
      * `x.MAY(T)` of that leaf stays although the saved `x.MUST(T)` of the other leaf would cover it. Both outcomes equal
@@ -484,7 +487,7 @@ class MustCoverApplyTest {
             setOf("ret.MAY(T)/D", "ret.MUST(T)/N", "ret.g.$(T)/N")), loopCase(Loop.OTHER_LEAF))
     }
 
-    /** T13 (SA4, withdrawn with SA2; a native pin now): the saved loop records grow the loop field length (`x.* -> x.f.*`, gate on); their value `x.f.MUST(T)`
+    /** T13 (SA4): the saved loop records grow the loop field length (`x.* -> x.f.*`, gate on); their value `x.f.MUST(T)`
      * is not a cover, so the current DEMAND value `x.f.MAY(T)` stays. Equal to the native outcome (e79ecdf43). */
     @Test fun `T13 blockGateOnCoverNotUsed - a gate-on saved value does not cover`() {
         assertEquals(BlockOutcome(mapOf("loop@input" to setOf("Z:var(0).MUST(T)/N"),
@@ -492,7 +495,7 @@ class MustCoverApplyTest {
             setOf("ret.MUST(T)/N", "ret.f.MAY(T)/D")), loopCase(Loop.GATE_ON))
     }
 
-    /** T14 (SA5 for blocks; a native pin now): as T11, but the link premise is the method input `arg0` (non-ZERO); SA2 does not act and
+    /** T14 (SA5 for blocks): as T11, but the link premise is the method input `arg0` (non-ZERO); SA2 does not act and
      * the DEMAND value at `repeat` stays. Equal to the native outcome (e79ecdf43). */
     @Test fun `T14 blockNonZeroUnchanged - a non-ZERO link premise keeps its DEMAND value`() {
         assertEquals(BlockOutcome(mapOf("loop@input" to setOf("P:var(0).MUST(T)/N"),
