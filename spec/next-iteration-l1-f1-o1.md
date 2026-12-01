@@ -42,7 +42,7 @@ Raw evidence: `/drive-testcomp/opentaint-go-rules/next-l1f1o1-20261201/{l1,f1,o1
 | Item | Root cause | Proposed rule | Effect (measured) | WI |
 | --- | --- | --- | --- | --- |
 | F1 | The launch-dependent order inside one structure class lets a finer result pass before its cover (Stirling-PDF call replay at `getFilename`; OWASP block-1 replay of `doPost`). VERIFIED (16 of 16 OWASP predictions; forced-order ablation). | **SO-min** (M1-M3): sort only the launch-dependent orders, general-first; keep the replay structure. | Stirling-PDF fast form 2 of 2; OWASP one hand-off in 4 of 4 launches (state 53); every route of CURRENT kept; no pin change; cost < 1 s (OWASP, Stirling-PDF), 53 s CPU on Conductor. | **WI** (user decision U1) |
-| O1 | The fixed replay structure sends finer results before their covers in 3 servlets in every launch; the finer result makes a finer helper start whose DEMAND reply renews the block-entry demand every 2 runs. VERIFIED (hand-off dumps), INFERENCE for the exact structure step. | **SO** (S1): one general-first order for the whole replay of one offer (changes the structure). | OWASP ends by empty demand at run 7 (3 of 3; landed: run limit 11); Conductor b7 −20%, run 7 17.5 s; reports equal; **drops 26 OWASP routes and 1 fixture route that CURRENT serves in every launch** (reached sinks equal); pin `rootMayRenewal` 9 → 7. | **Conditional** (U2: extend the 29 Nov route relaxation) |
+| O1 | The fixed replay structure sends finer results before their covers in 3 servlets in every launch; the finer result makes a finer helper start whose DEMAND reply renews the block-entry demand every 2 runs. VERIFIED (hand-off dumps), INFERENCE for the exact structure step. | **SO** (S1): one general-first order for the whole replay of one offer (changes the structure). | OWASP ends by empty demand at run 7 (3 of 3; landed: run limit 11); Conductor b7 −20%, run 7 17.5 s; reports equal; **drops 26 OWASP routes and 1 fixture route that CURRENT serves in every launch** (reached sinks equal; why a reordering changes routes: §2.10); pin `rootMayRenewal` 9 → 7. | **Conditional** (U2: extend the 29 Nov route relaxation) |
 | L1 part 1 | The loop restriction repeats identical observations (13-19×) and restrictions (3-4×) inside one run; inputs are frozen in a run. VERIFIED. | **L1-O + L1-R**: memos per work quantum. | Conductor runs 4 / 6: −53% / −28%; Stirling-PDF −10%; 0 mismatches in shadow mode; reports equal. Run 8 still times out. | **WI** |
 | L1 part 2 | The hand-off demand of `replace*` grows as a product of up to 49 `Object`-container model fields (216 → 519 → 5,461 → 17,159 rows); depth grows by one field per round trip (FL+1), breadth has no bound except K. No property of the rows separates it from acyclic refinement. VERIFIED (dumps, fixtures). | None without a user decision: (i) accept, (ii) **L1-W** scope switch, (iii) **L1-B** partial. | L1-W: Conductor completes 11 runs in 222 s, reports equal; L1-B: runs 4 / 6 2.5× / 2.1× faster, run 8 still times out. | U3 |
 
@@ -98,7 +98,7 @@ Stirling-PDF, SA2 in the build): cover first → fast 2 of 2; deep first → slo
 
 SO-min is one execution of CURRENT: it changes only orders that CURRENT itself changes between launches (PROVED
 `SortOnly.somin_keeps_structure`). SO is not: it changes the replay structure (PROVED counterexample
-`SortOnly.Vec.so_drops_structural_route`).
+`SortOnly.Vec.so_drops_structural_route`). Why a pure reordering changes the facts and the routes: §2.10.
 
 ### 2.4 Measurements (single launches unless stated; reports equal to CURRENT in every launch)
 
@@ -171,6 +171,73 @@ a backward MAY row of `ProcessExecutor#runCommandWithOutputHandling` keeps `Coll
 `Iterable#elements` in another; the two SO-min Conductor launches differ at b7 (10,185 / 10,226 kept). These do not
 change a form or a state in the measured launches.
 
+### 2.10 Why a reordering changes the facts and the routes
+
+SO-min and SO only reorder. They add, remove and merge no replay result (M1-M3, S1). In a plain IFDS fixpoint
+(S := S ∪ {f}; propagate f when it is new) the order is irrelevant: the least fixpoint is unique. This engine is not
+a plain union fixpoint. Three properties make the facts that it SENDS depend on the order.
+
+**1. Admission with cover, no retraction** (VERIFIED, code: `BlockRunState.completeOutput` → `admitOutputs` →
+`edges.addAll`; `FlowGroup.addAll` in `ap/Groups.kt` returns only `newPart(row, before)`). Let E(s, p) be the stored
+rows of statement s under premise p. For an arriving fact f:
+
+  send(f) = the part of f that E(s, p) does not cover (the store law: `FlowGroup` / `TaintGroup`, the tree form of
+  `subsumes` in `ap/Reference.kt:587`, with the MUST merges);
+  E(s, p) := canonical(E(s, p) ∪ {f}).
+
+A stored row or a sent part is never taken back. For two results g and f of one replay, where g covers f:
+
+| Order | Sent to the successors | Stored value up to cover |
+| --- | --- | --- |
+| f, then g | f, then the fresh part of g | g |
+| g, then f | g only (f has no fresh part) | g |
+
+The stored value is the same; the set of sent facts is not. VERIFIED for the real pairs: Stirling-PDF R_s / R_d at
+`getFilename`, OWASP block-1 `var(9).*` / `var(9).X.MUST` (§2.1).
+
+**2. A sent fact can make a new premise** (VERIFIED, traces §2.1 and O1 §2.2). A sent deep actual
+`x.String#bytes.MUST` at a call makes the callee start `arg(1).String#bytes.*`, a different premise from
+`arg(1).*`. Stores are per premise (`edges.addAll(node, premise, facts)`), so nothing under `arg(1).*` covers or
+removes the rows under the deep premise. Stirling-PDF: 886 deep starts of one owner in run 5.
+
+**3. The deep premise gives deeper results** (VERIFIED, code). The field bound is relative to the premise (C5:
+FL(Dp)+1; C2: FL(Dc)+1), so a deeper premise allows deeper results. A NORMAL `[any-taint]` fact never covers an
+EXACT fact (`subsumes`, rule DD16), so the deeper EXACT results stay separate facts up to the sink.
+
+So the order decides which facts exist downstream, not only when they arrive. Each extra fact is reached through a
+more general fact as well, so the reached sinks do not depend on the order (OBSERVED in every launch below).
+
+**Routes.** The census counts a route as a distinct triple (sink statement and rule, layer, fact leaf at the sink)
+(`SinkRouteCensus`). It counts the extra facts of points 1-3. OWASP route lists (`f1/routes/<launch>`, compared by
+`f1/routecover.py`: the reference law on the census text; all DEMAND covers found are `[any]` covers, which need no
+exclusion condition):
+
+| From → to | Routes | Missing in "to" | DEMAND missing: covered by a kept DEMAND `[any]` route, same sink and mark | NORMAL missing (EXACT leaves): not covered by the law | Reached sinks lost |
+| --- | --- | ---: | --- | ---: | ---: |
+| CURRENT `cur-ow-2` → CURRENT `cur-ow-3` | 8,975 → 8,909 | 67 | 9 of 9 | 58 | 0 |
+| CURRENT `cur-ow-1` → CURRENT `cur-ow-3` | 8,954 → 8,909 | 46 | 4 of 4 | 42 | 0 |
+| CURRENT `cur-ow-2` → CURRENT `cur-ow-1` | 8,975 → 8,954 | 21 | 5 of 5 | 16 | 0 |
+| CURRENT `cur-ow-3` → SO-min `min-ow-1` | 8,909 → 8,909 | 0 | — | — | 0 |
+| CURRENT `cur-ow-3` → SO `so2-ow-1` | 8,909 → 8,883 | 26 | 16 of 16 | 10 | 0 |
+| CURRENT `cur-ow-2` → SO `so2-ow-1` | 8,975 → 8,883 | 93 | 25 of 25 | 68 | 0 |
+
+Reading (OBSERVED):
+- CURRENT loses up to 67 routes from one launch to the next. The sets of two CURRENT launches are not even nested:
+  `cur-ow-3` has 1 DEMAND route that `cur-ow-2` lacks. These differences are the F1 defect.
+- SO-min gives the route set of the CURRENT launch with the cover-first index order, with 0 differences.
+- The 26 routes that SO lacks are in all 3 CURRENT launches. All 26 are at one sink, `BenchmarkTest01009#doPost:45`
+  (sqli). The 16 DEMAND ones are covered by the kept `D arg(0).[any]` route at the same sink. The 10 NORMAL ones are
+  EXACT leaves 3-4 fields deep (for example `arg(0).CharSequence#content.String#bytes.[element].$`). No kept NORMAL
+  route covers them by the law, but the sink stays NORMAL-reached with the same mark (`arg(0).[any-taint]`,
+  `arg(0).$` and 10 other EXACT leaves). They come from the deep starts of `doSomething` that CURRENT's fixed
+  structure makes in this servlet in every launch (§2.4).
+
+So a reordering changes routes because the engine keeps the first arrival as a separate fact and builds new premises
+on it. SO-min and SO differ only in which arrival orders they allow. SO-min allows only orders that CURRENT also takes
+in some launch. SO also allows orders that CURRENT never takes: a cover first across the replay structure. The SO
+difference is of the same kind as the one between two CURRENT launches, and smaller (26 against up to 67 routes). It
+is still a decision (U2), because the 26 routes are in every CURRENT launch.
+
 ## 3. L1: Conductor backward runs
 
 ### 3.1 Real trace (OBSERVED, standard configuration, census-only flag)
@@ -215,15 +282,208 @@ design admits; the repeated restriction work multiplies its cost.
 
 ### 3.3 Rules
 
-| Id | Label | Rule |
+| Id | Label | Rule (definition in §3.3.1-§3.3.6) |
 | --- | --- | --- |
-| L1-O | NEW | Each method runtime keeps a map from the observation key (enclosing scope, loop, original premise, value) to the observation. `observe` reads it first; `trial` reads it first and on a hit skips the probe. Hardening (review): when the cached observation equals the baseline, the cheap probe still runs. The map is cleared at the end of each work quantum and at release. |
-| L1-R | NEW (rule P2' with a quantum lifetime) | A map from (scope, loop, exit, original, bounded value, gate) to the restricted values; loop exits with ordinal ≥ 0, not run 1, row gate on. Same lifetime. |
-| L1-B | NEW, partial (U3) | At the hand-off, drop a dominated row only when no forward NORMAL fact backs its forward-premise side. Gap: at barrier 2 the backing record is empty, so it acts as L1-C there (blind spot). |
-| L1-W | NEW, scope switch (U3) | Drop dominated rows (L1-C) only for owners whose method is on a cycle of the subscribed calls. |
-| L1-C | WITHDRAWN | Drop every dominated row: fails 9 of 11 fixtures. |
-| L1-K | WITHDRAWN | Drop dominated rows below nodes wider than W: changes a confirmed result to provisional and stops an acyclic program from converging (run 9 → 101) for any fixed W (review counterexamples, now fixtures). |
-| L1 run memo | WITHDRAWN | A memo for the whole run: OOM in run 6 (no cap); +1.0 GB in run 6 and 7.5× GC pauses in run 8 (cap 131,072 × 2 generations). |
+| L1-O | NEW, WI | Memo of loop observations per work quantum. |
+| L1-R | NEW, WI (rule P2' with a quantum lifetime) | Memo of loop restrictions per work quantum. |
+| L1-C | WITHDRAWN (base of L1-B, L1-W, L1-K) | Drop every dominated hand-off row: fails 9 of 11 fixtures. |
+| L1-B | NEW, partial (U3) | L1-C, but keep a dominated row whose forward-premise side is backed by a forward NORMAL fact. |
+| L1-W | NEW, scope switch (U3) | L1-C only for owners whose method is on a call cycle. |
+| L1-K | WITHDRAWN | L1-C only below nodes wider than W: fails acyclic fixtures for every fixed W. |
+| L1 run memo | WITHDRAWN | L1-O / L1-R with a run lifetime: OOM in run 6 (no cap); +1.0 GB in run 6 and 7.5× GC pauses in run 8 (cap 131,072 × 2 generations). |
+
+The examples use two programs.
+
+```java
+// Conductor, ParametersUtils (shortened). replace and replaceList call each other: a call cycle.
+Map<String, Object> replace(Map<String, Object> input, DocumentContext ctx, String taskId) {
+    Map<String, Object> result = new HashMap<>();
+    for (Entry<String, Object> e : input.entrySet()) {          // the loop block of replace (BlockId 2)
+        Object value = e.getValue(), newValue;
+        if (value instanceof String)    newValue = replaceVariables(value.toString(), ctx, taskId);
+        else if (value instanceof Map)  newValue = replace((Map<String, Object>) value, ctx, taskId);
+        else if (value instanceof List) newValue = replaceList((List<?>) value, taskId, ctx);
+        else                            newValue = value;
+        result.put(e.getKey(), newValue);
+    }
+    return result;
+}
+Object replaceList(List<?> values, String taskId, DocumentContext ctx) { /* the same per list item, calls replace */ }
+
+// Fixture rootMayRenewal (AcyclicTerminationBaselineTest, endsAt = 9). No loop, no recursion.
+void entry() { l0.f = source();  l1 = choose(l0);  l2 = choose(l1);  observe(l2); }   // sink: l2.[any], mark T
+Object choose(Box x) { Box t; if (*) t = x.f.g; else { t = new Box(); t.f = x; } return t; }
+```
+
+#### 3.3.1 The loop restriction (CURRENT) and its inputs
+
+Notation. In run N the state σ_N = (demand store snapshot D_N, saved record store R_N, NORMAL targets T_{N−1} of the
+previous barrier) does not change (VERIFIED, code). A key k = (enclosing scope, loop, original premise, value v).
+
+- Observation: obs_N(k) = (adjacent initials, enclosing results, repeat initials, labelled admissions) that v
+  reaches in the loop's consumers (`LoopConsumerObservation.observe`). It reads only σ_N and pure caches, so in run N
+  it is a function of k.
+- Cut: cut_b(v) = v cut to its first b fields with the tail `[any]`, in the DEMAND layer (`ops.limit(v, b)`).
+- Trial: trial_N(c, base) = ⊥ when the early admission probe rejects c against base; else obs_N(c).
+- Restriction of a loop-output scalar v of depth d (`LoopOutputRestriction.restrictScalar`):
+
+  R_N(v) = ⊥ (drop) when obs_N(v) = ∅;
+  R_N(v) = cut_b*(v) with b* = min { b ∈ [1, d) : trial_N(cut_b(v), obs_N(v)) = obs_N(v) }, when b* exists;
+  R_N(v) = v otherwise.
+
+  In words: replace the loop output by its shallowest cut that the loop's consumers cannot tell apart from it.
+
+Illustration (shape of the A1 rows at b7; not one traced scalar). The loop of `replace` gives the scalar
+v = `var(3).Iterator#Element.Map#MapValue.Map$Entry#Value.*` (d = 3). R_N computes obs_N(v) = B ≠ ∅, then
+trial_N(`var(3).Iterator#Element.[any]`, B) (the probe rejects: a consumer of a sibling field admits the cut), then
+trial_N(`var(3).Iterator#Element.Map#MapValue.[any]`, B) = B, so R_N(v) = the 2-field cut. Each call costs one
+observation plus about 2.6 trials (23-27 µs per scalar). The 40 sibling rows below `var(3).Iterator#Element` (§3.3.3)
+can send their outputs through the same loop exit, so the same key comes back (INFERENCE: the census counts the
+repeats, not their cause): 12.9-18.8 observations and 2.9-4.1 restrictions per distinct key in runs 4-8 (OBSERVED,
+§3.2).
+
+#### 3.3.2 L1-O and L1-R: memos per work quantum (NEW, WI)
+
+Definition. Each method runtime holds M_O : key ⇀ observation and M_R : restriction key ⇀ list of values. Both are
+empty at the start of each work quantum (`MethodBlockRuntime.work`) and at release.
+
+- observe_M(k) = M_O(k) when k ∈ dom M_O; else o := obs_N(k), M_O := M_O[k ↦ o], return o.
+- trial_M(c, base) = M_O(c) when c ∈ dom M_O and M_O(c) ≠ base (no probe, no observer);
+  when M_O(c) = base, the probe still runs (hardening R6) and a rejection gives ⊥;
+  when c ∉ dom M_O, the native trial with observe_M.
+- R^M_N(v) = M_R(k_R) when k_R ∈ dom M_R; else R_N(v) computed with observe_M and trial_M, stored under
+  k_R = (scope, loop, exit, original premise, bounded value, gate). Only loop exits with ordinal ≥ 0, not run 1, row
+  gate on (the other outputs bypass the restriction).
+
+Why it is exact. Invariant Sound: every stored entry is the native value of its key (M_O(k) = obs_N(k)). It holds
+because σ_N does not change in run N, so a later call with the same key computes the same value. Then:
+- a hit returns obs_N(c), the value that the native call would compute;
+- the trial decides "accept" exactly when native does: native accepts iff the probe does not reject and
+  obs_N(c) = base; the hardened memo accepts iff M_O(c) = obs_N(c) = base and the probe does not reject. The same
+  condition. (INFERENCE for the hardened form. The Lean model is the form without the hardening; there
+  `trial_decides` needs ProbeSound: a rejected probe means obs_N(c) ≠ base.)
+- by induction over the cuts, R^M_N(v) = R_N(v), and the memo stays Sound (PROVED `restrict_eq`, `run_eq`;
+  `RestrictionMemoImpl.runImpl_eq` for L1-R).
+
+Two obligations stay outside the proofs: obs_N reads nothing that changes inside a run, and the observation after a
+completed probe equals the plain observation (CompletedAgrees). Both are checked in shadow mode: 13.7 M trial
+decisions and 3.5 M restriction hits on Conductor, 0 mismatches.
+
+Illustration. In the run-6 quantum of owner A1, the first scalar with key k = (block 2, loop, original, v) computes
+obs_N(v) and the two trials and stores them. A later output with the same k in the same quantum reads M_O and M_R:
+no observer, no probe (the hardening probe only when the stored observation is an acceptance). Measured: run 4 restriction time 44.5 s → 10.7 s; run 6
+121.5 s → 66.1 s.
+
+Why one quantum, not one run: a quantum bounds the memo (at most 25k live entries per owner and quantum in runs
+4-7, 167k in run 8). A run memo has more hits (31% of the run-memo hits are in the same quantum, 69% in an earlier
+one) but held +1.0 GB in run 6 and gave 7.5× GC pauses in run 8 (withdrawn).
+
+#### 3.3.3 Rows, generality and domination (definitions for L1-C, L1-B, L1-W, L1-K)
+
+- A hand-off row of owner o at barrier N: X = (e ⇒ p). Forward barrier: e = a forward conclusion leaf, p = a forward
+  premise member. Backward barrier: e = the backward conclusion (forward-premise side), p = the backward premise.
+- Group G = (owner, protection flag): all rows of one owner at one barrier.
+- More general entry e' ⊒ e: e' = e, or e' is MAY at a prefix of path(e) (at path(e) itself only when e is not MAY).
+- More general exit p' ⊒ p: p' = p, or p' is STAR or MAY at a strict prefix of path(p), or STAR or MAY at path(p)
+  when p is EXACT.
+- Both orders need the same base and mark slot and empty exclusions. MUST tails, ZERO, Target and static bases are
+  only ⊒ themselves.
+- Dom_G(X) ⟺ ∃ Y ∈ G, Y ≠ X, Y.e ⊒ X.e ∧ Y.p ⊒ X.p.
+- Forward-premise side side_N(X) = X.p at a forward barrier, X.e at a backward barrier: the side that the C2
+  first-field emitter admits in the next forward run.
+
+Real example (OBSERVED, Conductor native dump, barrier 7, owner A1 of `replace`, loop block 2, entry port 40;
+8,010 FLOW rows in the group):
+
+```text
+Y  = ( var(3).MAY                                ⇒ var(3).Iterator#Element.* )
+X  = ( var(3).Map#MapValue.Iterator#Element.MAY  ⇒ var(3).Iterator#Element.Map#MapValue.* )
+X' = ( var(3).Map#MapValue.Iterator#Element.MAY  ⇒ var(3).Iterator#Element.Map$Entry#Value.* )
+...  40 distinct next fields below var(3).Iterator#Element for this entry (Map#MapValue, Map$Entry#Value,
+     Iterator#Element, WorkflowModel#tasks, HttpHeaders#headerValue, ...)
+```
+
+Y.e = `var(3).MAY` ⊒ X.e (MAY at a prefix), and Y.p = `var(3).Iterator#Element.*` ⊒ X.p (STAR at a strict
+prefix). So Dom_G(X), and the same holds for each of the 40 siblings. Each sibling asks the same question as Y about
+one more field of an `Object` value. The C5 relative cut and the C2 first-field emitter add one such field per
+round trip, so this node widens at every barrier (§3.2).
+
+#### 3.3.4 L1-C: drop every dominated row (WITHDRAWN; the common base)
+
+Keep_C(G) = { X ∈ G : ¬ Dom_G(X) } (the maximal rows).
+
+What it would give: the kept set does not depend on arrival order (PROVED `kept_same_members`); each dropped row has
+a kept row at least as general (PROVED `exists_kept_above'`), so an owner is empty iff it was empty before and the
+NO_DEMAND_EDGE end test does not change (PROVED `kept_eq_nil_iff`). Under a monotone-service hypothesis, each answer
+of a dropped row is covered by an answer of a kept row (PROVED `service_covered`).
+
+Why it is withdrawn: covered is not equal (PROVED counterexample `exact_service_changes`). A more general row gets a
+shallower C5 cut and a shallower C2 emission. In acyclic code a dominated row is often the next step of the
+refinement to an exact point. In `rootMayRenewal` at b3, X = (`ret.MAY ⇒ x.f.*`) is dominated by
+Y = (`ret.MAY ⇒ x.*`). X is the step to the MUST cover of `x.f` (the MUST leaf `l0.f` of call 1) that lets rule SA end
+the analysis at run 9. L1-C drops X, and the fixture runs to run 101. 9 of 11 width fixtures fail (§3.4).
+
+#### 3.3.5 L1-B: keep the backed rows (NEW, partial; U3)
+
+Backing record of owner o = (method, block), filled in each forward run by the C2 offers and cumulative over the runs:
+- B(o) = every prefix of every leaf path of the forward NORMAL actual facts that C2 offered to o;
+- M(o) = the leaf paths of those facts with a MUST tail.
+
+backed(o, q) ⟺ path(q) ∈ B(o) (a NORMAL leaf at q or below q) ∨ ∃ π prefix of path(q), π ∈ M(o) (a NORMAL MUST
+leaf above q).
+
+Keep_B(G) = Keep_C(G) ∪ { X ∈ G : Dom_G(X) ∧ backed(o, side_N(X)) }.
+
+Why we may drop the other rows: an exact point needs a forward NORMAL fact. The exact C2 admission needs a NORMAL
+actual at the demand path or below it, and the MUST cover (rule SA) needs a NORMAL MUST leaf at a prefix. A row whose
+forward-premise side has neither cannot take the refinement to an exact point, and a kept row at least as general
+answers for it (PROVED `exists_keptB_above`). Keep_B ⊇ Keep_C, and with all rows backed L1-B changes nothing
+(PROVED `keptB_all_backed`).
+
+Illustration, `rootMayRenewal`: at b3, side_3(X) = `x.f`, and `x.f` ∈ M(choose) (the MUST leaf `l0.f` that call 1
+offers), so X is kept and the fixture ends at run 9 as native. In `replace`, side_7(X) =
+`var(3).Iterator#Element.Map#MapValue`; from b5 on, more than 99% of the dominated `replace*` rows are backed (the
+forward NORMAL facts at the loop head grow too: 398 → 1,942 → 3,041 prefix points), so L1-B keeps them. That is why
+L1-B is safe but gives no bound.
+
+Gap (blind spot): B(o) is empty at barrier 2 (run 1 does not use C2), so at barrier 2 Keep_B = Keep_C. The
+OWASP end at run 7 under L1-B comes only from these b2 drops, and 2 dataflow count tests that pin the b2 row counts
+fail.
+
+#### 3.3.6 L1-W: L1-C on call cycles only (NEW, scope switch; U3)
+
+Let CG_N be the graph of subscribed calls at barrier N (caller method → callee method, contexts ignored), and
+Cyc_N = the methods in a strongly connected component of CG_N that has an edge inside it (iterative Tarjan per
+barrier, `engine/L1CallCycles.kt`).
+
+Keep_W(G) = Keep_C(G) when method(owner(G)) ∈ Cyc_N; Keep_W(G) = G otherwise.
+
+Illustration: `replace → replace` (value instanceof Map) and `replace → replaceList → replace` put {`replace`,
+`replaceList`} in Cyc_N, so the 40 siblings of §3.3.3 are dropped and Y answers for them. `choose` of
+`rootMayRenewal` has no call cycle, so every row is kept and the fixture is native. Conductor has 1,373 methods on
+call cycles.
+
+Why it is allowed if the user accepts the scope (argument, INFERENCE): outside a cycle the refinement of an owner
+follows its finite chain of calls and stops (`nestedSavedReplay`: 3 calls, growth for 3 runs); inside a cycle each
+round trip can enter the owner again and refine without a bound, so only there is the more general row Y the only
+bounded answer. The dropped rows are covered by Y (as in §3.3.4).
+
+Costs: a scope switch (the class rejected before); a finding that needs refinement inside a recursion can change
+(no gate shows one); it misses growth from loops alone; it depends on call resolution to see the cycle.
+
+#### 3.3.7 L1-K: L1-C below wide nodes only (WITHDRAWN)
+
+width_G(s, n) = the number of distinct next fields below path n among the side-s patterns (entry or exit) of G.
+Drop X ⟺ ∃ Y ∈ G with Y dominating X and a side s where Y.s is at a strict prefix n of X.s and width_G(s, n) > W.
+
+Idea: the fixture refinements have width 1 at each node (one path to the exact point); the `replace*` nodes have up
+to 42 children (§3.3.3: 40).
+
+Why it is withdrawn: the width is the number of tainted fields of one object, not a property of the refinement.
+Counterexample `rootWide`: the producer taints `x.f` and four siblings `x.h1..h4`; at b3 the node `x` has 5 children,
+so W = 4 drops `ret.MAY ⇒ x.f.*` (the step to the MUST cover of `x.f`) and the fixture runs to 101 instead of 9;
+`rootWide9` (8 siblings) breaks W = 8; `nestedWide9` turns a confirmed result into a provisional one. A DTO with
+W + 1 tainted fields is ordinary acyclic code, so no fixed W is WI.
 
 ### 3.4 Measurements (single launches; reports equal with code flows in every row)
 
@@ -281,7 +541,7 @@ INFERENCE (argument + fixture). User question U4.
 | Id | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | U1 | F1: land SO-min? | (a) SO-min; (b) keep CURRENT and gate with several launches per form | (a): one launch per project becomes representative; no route, result or pin changes. |
-| U2 | O1: close OWASP? Closing it and dropping the 26 OWASP second routes (+1 fixture route) are one effect. | (a) SO, with the 29 Nov relaxation ("a reached sink stays reached") extended from the MUST-cover rule to the replay order, and the `rootMayRenewal` pin 9 → 7; (b) SO-min only: OWASP stays at the run limit (its cycle serves routes that CURRENT serves in every launch); (c) SA-P1 (not WI: Conductor cost; probably drops the same routes, not measured) | Land SO-min first (U1). Then (a) if the relaxation is acceptable: it also gives Conductor b7 −20% and run 7 −30%. Otherwise (b). |
+| U2 | O1: close OWASP? Closing it and dropping the 26 OWASP second routes (+1 fixture route) are one effect. The 26 are at one sink; the 16 DEMAND ones are covered by a kept `[any]` route; the 10 NORMAL ones are deep EXACT leaves of a sink that stays NORMAL-reached; CURRENT itself differs by up to 67 routes between launches (§2.10). | (a) SO, with the 29 Nov relaxation ("a reached sink stays reached") extended from the MUST-cover rule to the replay order, and the `rootMayRenewal` pin 9 → 7; (b) SO-min only: OWASP stays at the run limit (its cycle serves routes that CURRENT serves in every launch); (c) SA-P1 (not WI: Conductor cost; probably drops the same routes, not measured) | Land SO-min first (U1). Then (a) if the relaxation is acceptable: it also gives Conductor b7 −20% and run 7 −30%. Otherwise (b). |
 | U3 | L1: bound the recursive growth? | (i) L1-O + L1-R only (Conductor still times out); (ii) + L1-W, an explicit scope switch for recursion (Conductor completes in 222 s; the rejected class); (iii) + L1-B (no bound; close its barrier-2 gap first) | (i) now (WI). (ii) only if the user accepts a scope switch for recursion. (iii) after its barrier-2 gap is closed. |
 | U4 | Landed SA and cleaners (§4) | (a) accept (at most a provisional entry at the run limit); (b) pin a fixture first | (b): pin the `cleanZero*` fixtures, then (a). |
 | U5 | Pins | `rootMayRenewal` 9 → 7 only with SO (U2a); the 11 L1 width fixtures and the O1 cleaner / ND / `crossCaller` fixtures as new native pins | Add the new fixtures with any landing. |
