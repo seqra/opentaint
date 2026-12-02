@@ -13,6 +13,7 @@ import org.opentaint.dataflow.configuration.LoadedModels
 import org.opentaint.dataflow.configuration.MissingProperty
 import org.opentaint.dataflow.configuration.UnexpectedValue
 import org.opentaint.dataflow.configuration.UnexpectedValueKind
+import org.opentaint.dataflow.configuration.UnknownProperty
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionBase
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionBaseWithModifiers
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionModifier
@@ -60,6 +61,7 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         }
 
         val map = this as? YamlMap ?: return drop(notAMap())
+        map.unknownProperty(modelProperties)?.let { return drop(it) }
         val functionMap = when (val node = map.field("function")) {
             null -> return drop(map.missing("function"))
             is YamlMap -> node
@@ -116,6 +118,7 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
     )
 
     private fun YamlMap.toGoFunction(drop: (LoadProblem) -> Nothing?): GoConfigFunction? {
+        unknownProperty(functionProperties)?.let { return drop(it) }
         fun string(name: String): String? = when (val node = field(name)) {
             null -> drop(missing(name))
             is YamlScalar -> node.content
@@ -139,6 +142,7 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         }
 
         val map = this as? YamlMap ?: return drop(notAMap())
+        map.unknownProperty(copyProperties)?.let { return drop(it) }
         fun position(name: String): PositionBaseWithModifiers? {
             val node = map.field(name) ?: return drop(map.missing(name))
             val position = try {
@@ -220,6 +224,11 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
 
     companion object {
         private const val BUILTIN_PACKAGE = "<builtin>"
+
+        // The built-in Go models have `taintCopyOnly`, which the Go engine does not use.
+        private val modelProperties = setOf("function", "copy", "taintCopyOnly")
+        private val functionProperties = setOf("package", "name", "type", "receiver")
+        private val copyProperties = setOf("from", "to", "taintKind")
         private val resultSlotPattern = Regex("""result\(([0-9]+)\)""")
 
         private val fieldPattern = Regex("""\.([^#]+)#([^#]+)""")
@@ -234,6 +243,10 @@ private fun YamlMap.field(name: String): YamlNode? =
     entries.entries.firstOrNull { it.key.content == name }?.value?.takeUnless { it is YamlNull }
 
 private fun YamlMap.keyOf(name: String): YamlScalar = entries.keys.first { it.content == name }
+
+/** The first unknown property, which drops the map as an unknown property of a Java model fails its file. */
+private fun YamlMap.unknownProperty(validNames: Set<String>): LoadProblem? =
+    entries.keys.firstOrNull { it.content !in validNames }?.let { UnknownProperty(it.content, validNames).toProblem(it.location) }
 
 private fun YamlNode.unexpectedKind(expected: String) = UnexpectedValueKind(this, expected).toProblem(location)
 

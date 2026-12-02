@@ -157,10 +157,10 @@ class PassThroughModelLoadTest {
             "  copy: 5\n" to
                 LoadProblem("Invalid value of `passThrough[0].copy` at line 4, column 9", listOf("Expected a list, but got a scalar value")),
             "" to LoadProblem("Missing the property `copy` in `passThrough[0]` at line 3, column 3"),
+            "  cpy: []\n" to LoadProblem("Unknown property `cpy` at line 4, column 3", listOf("did you mean `copy`?")),
         )
         val javaOnly = mapOf(
             "  copy:\n  - from: []\n    to: result\n" to LoadProblem("Invalid position `[]` at line 5, column 11"),
-            "  cpy: []\n" to LoadProblem("Unknown property `cpy` at line 4, column 3", listOf("did you mean `copy`?")),
             "  signature: int\n  copy: []\n" to LoadProblem("Invalid signature `int` at line 4, column 14"),
             "  condition: false\n  copy: []\n" to
                 LoadProblem("Invalid value of `passThrough[0].condition` at line 4, column 14", listOf("expected `true` or a map")),
@@ -249,8 +249,11 @@ class PassThroughModelLoadTest {
               copy: [{ from: foo, to: result }, { from: arg(0), to: result }]
             - function: { package: p, name: n, receiver: yes }
               copy: [{ from: arg(0), to: result }]
+            - function: { package: p, name: n, typ: T }
+              copy: [{ from: arg(0), to: result }]
             - function: { package: p, name: Marked }
-              copy: [{ from: arg(0), to: result, taintKind: k }]
+              taintCopyOnly: true
+              copy: [{ from: arg(0), to: result, taintKind: k }, { from: arg(0), to: result, kind: k }]
             source: []
             sinks: []
         """.trimIndent()
@@ -259,8 +262,8 @@ class PassThroughModelLoadTest {
         val objectExpected = listOf("Expected an object, but got a scalar value")
         assertEquals(
             File(modelPath, "go", models = 3).warnings(
-                LoadProblem("Ignored the property `source` at line 27, column 1"),
-                LoadProblem("Ignored the unknown property `sinks` at line 28, column 1", listOf("did you mean `sink`?")),
+                LoadProblem("Ignored the property `source` at line 30, column 1"),
+                LoadProblem("Ignored the unknown property `sinks` at line 31, column 1", listOf("did you mean `sink`?")),
                 LoadProblem("Missing the property `to` in `passThrough[0].copy[1]` at line 6, column 5"),
                 LoadProblem("Invalid value of `passThrough[0].copy[2].from` at line 7, column 13", listOf("expected a position or a list")),
                 LoadProblem("Invalid value of `passThrough[0].copy[3]` at line 8, column 5", objectExpected),
@@ -279,6 +282,11 @@ class PassThroughModelLoadTest {
                 LoadProblem(
                     "Invalid value of `passThrough[10].function.receiver` at line 23, column 46",
                     listOf("expected `true` or `false`"),
+                ),
+                LoadProblem("Unknown property `typ` at line 25, column 36", listOf("did you mean `type`?")),
+                LoadProblem(
+                    "Unknown property `kind` at line 29, column 82",
+                    listOf("valid properties are `from`, `taintKind`, and `to`"),
                 ),
             ),
             report().single(),
