@@ -18,7 +18,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.elementNames
 import org.opentaint.dataflow.configuration.LoadProblem
 import org.opentaint.dataflow.configuration.toYamlProblem
-import org.opentaint.dataflow.configuration.validPropertiesCause
+import org.opentaint.dataflow.configuration.validNamesCause
 import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 import org.opentaint.semgrep.pattern.conversion.cartesianProductMapTo
 import java.util.Optional
@@ -344,7 +344,7 @@ fun parseSemgrepYaml(yml: String, trace: SemgrepFileLoadTrace): SemgrepYamlRuleS
     try {
         tryParseRuleSetYaml(yml, trace)
     } catch (ex: Throwable) {
-        val problem = ex.toYamlProblem(yml, "Failed to load the rules") { ruleWithMissingProperties(yml, it) }
+        val problem = ex.toYamlProblem(yml, "rules") { ruleWithMissingProperties(yml, it) }
         trace.error(Step.LOAD_RULESET, FailedToLoadRuleSetFromYaml(problem))
         null
     }
@@ -355,10 +355,8 @@ private fun tryParseRuleSetYaml(yml: String, trace: SemgrepFileLoadTrace): Semgr
     val rootCause = ex.rootCause()
     if (rootCause !is UnknownPropertyException) throw ex
 
-    trace.error(
-        Step.LOAD_RULESET,
-        UnknownProperty(rootCause.propertyName, rootCause.line, rootCause.column, rootCause.validPropertiesCause()),
-    )
+    val validProperties = validNamesCause(rootCause.propertyName, rootCause.validPropertyNames, "properties")
+    trace.error(Step.LOAD_RULESET, UnknownProperty(rootCause.propertyName, rootCause.line, rootCause.column, validProperties))
 
     yaml.decodeFromString(SemgrepYamlRuleSet.serializer(), yml)
 }

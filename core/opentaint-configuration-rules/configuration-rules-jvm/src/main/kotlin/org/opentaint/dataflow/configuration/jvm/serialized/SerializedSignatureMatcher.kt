@@ -13,7 +13,8 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import org.opentaint.dataflow.configuration.InvalidModelValueException
-import org.opentaint.dataflow.configuration.invalidValueShape
+import org.opentaint.dataflow.configuration.InvalidSignature
+import org.opentaint.dataflow.configuration.UnexpectedValue
 import org.opentaint.dataflow.configuration.locateInvalidValue
 
 @Serializable
@@ -48,7 +49,7 @@ object SimpleSignatureSerializer : KSerializer<SerializedSignatureMatcher.Simple
     override fun deserialize(decoder: Decoder): SerializedSignatureMatcher.Simple {
         val signatureStr = decoder.decodeString()
         val matchedSignature = signaturePattern.matchEntire(signatureStr)
-            ?: decoder.locateInvalidValue { throw InvalidModelValueException("Invalid signature `$signatureStr`") }
+            ?: decoder.locateInvalidValue { throw InvalidModelValueException(InvalidSignature(signatureStr)) }
 
         val (paramsStr, returnTypeStr) = matchedSignature.destructured
         val paramsStrSplit = if (paramsStr.trim().isBlank()) emptyList() else paramsStr.split(',')
@@ -66,6 +67,6 @@ class SerializedSignatureMatcherSerializer :
         when (node) {
             is YamlScalar -> SerializedSignatureMatcher.Simple.serializer()
             is YamlMap -> SerializedSignatureMatcher.Partial.serializer()
-            else -> throw invalidValueShape(node, "expected a string or a map")
+            else -> throw InvalidModelValueException(UnexpectedValue(node.path, "a string or a map"), node.path)
         }
 }

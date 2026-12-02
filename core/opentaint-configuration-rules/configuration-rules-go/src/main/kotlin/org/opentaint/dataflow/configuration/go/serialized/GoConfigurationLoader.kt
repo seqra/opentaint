@@ -5,11 +5,14 @@ import com.charleskorn.kaml.YamlMap
 import com.charleskorn.kaml.YamlNode
 import com.charleskorn.kaml.YamlNull
 import com.charleskorn.kaml.YamlScalar
-import com.charleskorn.kaml.YamlTaggedNode
 import org.opentaint.dataflow.configuration.ConfigurationLoader
+import org.opentaint.dataflow.configuration.EmptyProperty
+import org.opentaint.dataflow.configuration.InvalidModelValueException
 import org.opentaint.dataflow.configuration.LoadProblem
 import org.opentaint.dataflow.configuration.LoadedModels
-import org.opentaint.dataflow.configuration.invalidValueShape
+import org.opentaint.dataflow.configuration.MissingProperty
+import org.opentaint.dataflow.configuration.UnexpectedValue
+import org.opentaint.dataflow.configuration.UnexpectedValueKind
 import org.opentaint.dataflow.configuration.locateInvalidValue
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionBase
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionBaseWithModifiers
@@ -46,7 +49,7 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         val passNode = when (val value = map.field("passThrough")) {
             null -> return emptyList()
             is YamlList -> value
-            else -> throw invalidValueShape(value, "Expected a list, but got ${value.kind()}")
+            else -> throw InvalidModelValueException(UnexpectedValueKind(value, "a list"), value.path)
         }
         return passNode.items.mapNotNull { it.toPassThroughRules(report) }
     }
@@ -68,10 +71,10 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         val copyList = when (val node = map.field("copy")) {
             null -> return drop(map.missing("copy"))
             is YamlList -> node
-            else -> return drop(node.invalid("Expected a list, but got ${node.kind()}"))
+            else -> return drop(node.unexpectedKind("a list"))
         }
         if (copyList.items.isEmpty()) {
-            return drop(LoadProblem("The property `${map.path.toHumanReadableString()}.copy` is empty ${map.keyOf("copy").at()}"))
+            return drop(EmptyProperty("${map.path.toHumanReadableString()}.copy").toProblem(map.keyOf("copy").location))
         }
         val skippedActions = mutableListOf<LoadProblem>()
         val actions = copyList.items.mapNotNull { item -> item.toPassAction { skippedActions += it } }
@@ -85,7 +88,7 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         // for pointer receivers and omits it for value receivers. Emit both forms
         // so the rule fires regardless of how the call site spells the receiver.
         val pkgNames = if (function.receiver) {
-            val typeName = function.type ?: return drop(functionMap.missing("type", cause = "`receiver: true`"))
+            val typeName = function.type ?: return drop(functionMap.missing("type", requiredWith = "`receiver: true`"))
             listOf(
                 "(${function.`package`}.${typeName})",
                 "(*${function.`package`}.${typeName})",
@@ -117,7 +120,7 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         fun string(name: String): String? = when (val node = field(name)) {
             null -> drop(missing(name))
             is YamlScalar -> node.content
-            else -> drop(node.invalid("Expected a string, but got ${node.kind()}"))
+            else -> drop(node.unexpectedKind("a string"))
         }
 
         val pkg = string("package") ?: return null
@@ -136,7 +139,8 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         val map = this as? YamlMap ?: return drop(notAMap())
         fun position(name: String): PositionBaseWithModifiers? {
             val node = map.field(name) ?: return drop(map.missing(name))
-            return node.toPositionBaseWithModifiers() ?: drop(node.invalid("expected a position or a list"))
+            return node.toPositionBaseWithModifiers()
+                ?: drop(UnexpectedValue(node.path, "a position or a list").toProblem(node.location))
         }
 
         val from = position("from") ?: return null
@@ -222,22 +226,9 @@ private fun YamlMap.field(name: String): YamlNode? =
 
 private fun YamlMap.keyOf(name: String): YamlScalar = entries.keys.first { it.content == name }
 
-private fun YamlNode.at(): String = "at line ${location.line}, column ${location.column}"
+private fun YamlNode.unexpectedKind(expected: String) = UnexpectedValueKind(this, expected).toProblem(location)
 
-private fun YamlNode.invalid(cause: String) =
-    LoadProblem("Invalid value of `${path.toHumanReadableString()}` ${at()}", listOf(cause))
+private fun YamlNode.notAMap() = unexpectedKind("an object")
 
-private fun YamlNode.notAMap() = invalid("Expected an object, but got ${kind()}")
-
-private fun YamlMap.missing(name: String, cause: String? = null) = LoadProblem(
-    "Missing the property `$name` in `${path.toHumanReadableString()}` ${at()}",
-    listOfNotNull(cause?.let { "required with $it" }),
-)
-
-private fun YamlNode.kind(): String = when (this) {
-    is YamlMap -> "a map"
-    is YamlList -> "a list"
-    is YamlScalar -> "a scalar value"
-    is YamlNull -> "null"
-    is YamlTaggedNode -> "a tagged value"
-}
+private fun YamlMap.missing(name: String, requiredWith: String? = null) =
+    MissingProperty(name, path, requiredWith).toProblem(location)

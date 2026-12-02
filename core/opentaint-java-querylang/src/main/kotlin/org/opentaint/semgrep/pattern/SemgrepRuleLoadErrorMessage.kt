@@ -10,19 +10,12 @@ import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 import org.opentaint.semgrep.pattern.conversion.MetavarAtom
 
 /**
- * A problem of the rule loading, written by the rules of [LoadProblem]. The rule load report lists
- * it under the run, a rules file, or a rule:
- * - a [Severity.BLOCKING] problem is an error: the thing that it is listed under was not loaded or
- *   used
- * - a [Severity.NON_BLOCKING] problem is a warning: the thing was loaded, and a part of it was
- *   dropped or ignored
- * - a problem with a part has the same message under either label, in the form of an error. A
- *   problem in one pattern drops an alternative or a taint item and is a [PatternProblem]: a
- *   warning while the rule loads, or one of its errors when nothing of its part is left
- * - any other warning starts with a verb in the past tense: Skipped, Ignored, or Found
- * - a [Category.INTERNAL_WARNING] problem goes only to the log. It is only for what the author can
- *   do nothing about and what does not change the results, such as a count of the alternatives
- *   that other problems already name
+ * A problem of the rule loading: a [Severity.BLOCKING] one is an error, a [Severity.NON_BLOCKING]
+ * one a warning, see [LoadProblem]. A [Category.INTERNAL_WARNING] problem goes only to the log, and
+ * only for what the author can do nothing about and what does not change the results. A
+ * [PatternProblem] has one text under either label: a warning while the rule loads, one of its
+ * errors when nothing of its part is left. A message names a rule by its full rule ID and says
+ * "parse" for a pattern that is not valid code, "load" for the other steps.
  */
 sealed class SemgrepRuleLoadErrorMessage(val category: Category, val severity: Severity) {
     abstract val message: String
