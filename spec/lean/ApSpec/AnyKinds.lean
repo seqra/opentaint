@@ -335,6 +335,28 @@ theorem kill_not_wo : ¬ Kind.wo.Holds Whole (Inst []) (killConn (fun target sou
   subst hsame
   exact hadmits 5 rfl (List.Mem.head _)
 
+/-- An all-marks cleaner strictly below a STAR fact: the cleaned locations lose the connection. -/
+def cleanBelowConn (inner : Conn) (cleaned : Path → Prop) : Conn := fun target source => inner target source ∧ ¬ cleaned target
+
+/-- SITE U-K11 (b) (spec CL10): an all-marks cleaner strictly below a TAINT STAR fact cleans only locations below its
+    first accessor `cleanedFirst`; the kept fact `x.*/(factExclusion ∪ {cleanedFirst})` keeps the identity claim, so a
+    read below it at an admitted accessor is ro. The residual `x.cleanedFirst.[rw-any]` is `kill_not_ro`, `kill_not_wo`. -/
+theorem taint_clean_kept_ro (premiseExclusion factExclusion : List Nat) (cleanedFirst first : Nat) (rest : Path)
+    (cleaned : Path → Prop) (hcleaned : ∀ location, cleaned location → location.head? = some cleanedFirst)
+    (hgrow : Sub premiseExclusion factExclusion) (hfirst : first ∉ cleanedFirst :: factExclusion) :
+    Kind.ro.Holds Whole (Inst premiseExclusion)
+      (readConn (cleanBelowConn (starConn factExclusion) cleaned) (first :: rest)) := by
+  have hne : first ≠ cleanedFirst := by
+    intro h
+    subst h
+    exact hfirst (List.Mem.head _)
+  have hnot : first ∉ factExclusion := fun hmem => hfirst (List.Mem.tail _ hmem)
+  intro target _
+  refine ⟨first :: rest ++ target, ?_, ⟨rfl, admits_cons (rest ++ target) hnot⟩, ?_⟩
+  · exact admits_cons (rest ++ target) (fun hmem => hnot (hgrow first hmem))
+  · intro hclean
+    exact hne (Option.some.inj (hcleaned _ hclean))
+
 /-- SITE `limit` (`Reference.kt:396-401`, truncation) of a STAR fact that maps the whole premise instance: wo. -/
 theorem cut_star_wo (premiseExclusion factExclusion : List Nat) (dropped : Path)
     (hsub : Sub factExclusion premiseExclusion) :
@@ -1765,6 +1787,7 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.sub_read_not_wo
 #print axioms ApSpec.AnyKinds.move_keeps
 #print axioms ApSpec.AnyKinds.kill_not_ro
+#print axioms ApSpec.AnyKinds.taint_clean_kept_ro
 #print axioms ApSpec.AnyKinds.kill_not_wo
 #print axioms ApSpec.AnyKinds.cut_star_wo
 #print axioms ApSpec.AnyKinds.cut_not_ro

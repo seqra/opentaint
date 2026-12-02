@@ -102,7 +102,7 @@ can make it; the table DS lists every site that sets the D layer.
 | `y.*/factExcl` N | identity: `y·rest` holds `premisePath·rest` for `first(rest) ∉ factExcl`; `factExcl ⊇ premiseExcl` | `startFact` gives `premisePath.*/premiseExcl`; moves keep `factExcl`, writes add (`below`, `Reference.kt:274-291`) |
 | `y.*/factExcl` D, FLOW, restricted run | identity, as N (no later-run FLOW widening); no site makes this fact today (DS, verdict 1) | — |
 | `y.*/factExcl` D, run 1 | none | the run-1 covers drop an exclusion and give a D STAR fact (DS4, DS5); no flag tells it from a D STAR start (DS3) |
-| `y.*/factExcl (markT)` D, TAINT, every run | none | every TAINT STAR start is D (DS1); the all-marks cleaner below keeps the fact D and adds no exclusion (DS6); no flag tells them apart |
+| `y.*/factExcl (markT)` D, TAINT, restricted run | identity, as N (U-K11 (b)) | every TAINT STAR start is D by construction (DS1), not by a widening; the only later-run widening, the array-element cleaner (DS6), now adds the exclusion and a residual `[rw-any]` (CL10) |
 | `y.[any-taint]/factExcl` N | `MustRec(premiseExcl, factExcl)`: `ro` on `Inst(factExcl)` | ap.md §4.1 must rows (`mustRec_iff_ro`) |
 | `y.[any-taint]` D | FLOW: does not occur (`normalize` makes it `[any]` D, `Reference.kt:376-377`); TAINT: none | — |
 | `y.$` | its root: in a `$` start, the premise root; in a STAR start, one premise location | — |
@@ -118,7 +118,7 @@ can make it; the table DS lists every site that sets the D layer.
 | DS3 | run-1 static and GROUP layers: `canonicalAdmission` `AdmittedInitial.kt:35`; `run1Layer` `BlockRunState.kt:311-313`, `:897-900`; `BlockRunState.kt:455`; `LocalRelationApplication.kt:161-165`; `RunMethodLocalServices.kt:429`; `BlockSummaryLinks.kt:287-288`; `LocalStaticInputRequests.kt:57`; `OwnedJoinedStaticWriterBinding.kt:78-106`; `Run1PointResume.kt:256`; `Run1StaticService.kt:420`; `RunMethodCallServices.kt:440`; GROUP projection `ApManager.kt:72,83`, `MarkCheck.kt:33`, `Summary.kt:60` | run 1 only (`config.run1`, `check(mode.run1)`, `isStaticControl` `SubscriptionManager.kt:237-238`, `JoinedStaticGuidance.kt:70`; GROUP is a run-1 mark mode, `RunConfig.kt:45-46`) | FLOW, TAINT | yes: static fields and GROUP-mark facts are D; no widening | `C.f = src(); m();` `// m(): v = C.f;` |
 | DS4 | run-1 edge cover: `concat` `Reference.kt:362-364`; engine `EdgeApplication.kt:107-108`, `put` `:172-174`, `run1CoverFacts` `Conclusions.kt:102-118` | run 1 | FLOW, TAINT | yes: an exclusion is dropped (widening) | `x.f = z;` (TR3a) |
 | DS5 | run-1 cleaner cover: `cleanRes` `Reference.kt:432-439`; engine `Clean.kt:191` (an `[any-taint]` D fact, not STAR) | run 1 | FLOW, TAINT | yes: an exclusion is dropped (widening) | `clean(y);` `// rule: RemoveAllMarks(arg(0).f[*])` (CL13) |
-| DS6 | all-marks primitive cleaner strictly below a STAR fact: engine `Clean.kt:202`; `concPart` `Reference.kt:506`. Only a path that ends in an array element: a path that ends in a field is lowered to read, clean, write-back (S16, `lowerCleaner` `JIRRuleForms.kt:615-622`), and the keep edge of the write adds the field to the exclusion | every run | TAINT | yes: the fact is already D (DS1) and stays the same fact; the cleaned part keeps its claim of `markT` (widening). The FLOW form `x.*` N of the same start takes CL4: `x.*/{f}` N + `x.f.[any]` D | `clean(x);` `// rule: RemoveAllMarks(arg(0).f[*])` on `x.*(markT)` D (CL10) |
+| DS6 | all-marks primitive cleaner strictly below a STAR fact: engine `Clean.kt:202`; `concPart` `Reference.kt:506`. Only a path that ends in an array element: a path that ends in a field is lowered to read, clean, write-back (S16, `lowerCleaner` `JIRRuleForms.kt:615-622`), and the keep edge of the write adds the field to the exclusion | every run | TAINT | CURRENT: yes, the same D fact; the cleaned part keeps its claim of `markT` (widening). NEW (U-K11 (b)): the FLOW rule CL4, `x.*(markT)/{f}` D + `x.f.[rw-any](markT)` D; the claim is kept | `clean(x);` `// rule: RemoveAllMarks(arg(0).f[*])` on `x.*(markT)` D (CL10) |
 | DS7 | `layer = c.layer or edgeDemand` `EdgeApplication.kt:81`, `:136`; may edges `MicroEdge.kt:32` (target `[any]` or conjunctive) | every run | FLOW, TAINT | no new one: a may edge has an `[any]` target, or in B a `$` target (`revTails` `Reference.kt:566-580`), so the result is `[any]` or `$`; a conjunctive edge: DS9, DS10; a D input keeps its layer | `y = r(x);` `// rule: CopyAllMarks(arg(0) → result.<any>)` (TR10) |
 | DS8 | D callee rows: `applySummaryPart` `Summary.kt:150` (`edgeDemand = g.layer == DEMAND`) | every run | FLOW: no; TAINT: yes | FLOW: every FLOW D fact at an exit is `[any]` (this table), so a FLOW D row has an `[any]` target; TAINT: the D STAR row of a TAINT STAR start | `r = w(x);` `// w(a): return a;` with the TAINT start `a.*(markT)` D (CA14) |
 | DS9 | F conjunctive edges: source edges from ZERO (`SourceRuleOccurrence.kt:35-38`); `ConjunctiveEdge` targets `$` or `[any-taint]` (`Primitives.kt:87-93`) | F | TAINT | no | `a = src();` (SR1) |
@@ -134,14 +134,13 @@ Verdict (user question "can we have `.*` at the demand layer on the later runs?"
 
 1. FLOW, restricted runs, F and B: no. FLOW STAR starts are N (DS2), and no operation gives a D STAR result from an N
    input (DS7-DS16). The user is right for FLOW.
-2. TAINT, every run: yes. Every TAINT STAR start is D (DS1); the all-marks cleaner below (DS6) keeps such a fact D and
-   drops the claim on the cleaned part; D TAINT STAR rows carry it to callers (DS8).
+2. TAINT, every run: yes. Every TAINT STAR start is D (DS1); D TAINT STAR rows carry it to callers (DS8). CURRENT: the
+   array-element cleaner below (DS6) drops the claim on the cleaned part; NEW (U-K11 (b)): it keeps the claim (CL10).
 3. Run 1: yes, FLOW and TAINT, by the covers (DS4, DS5) and the static and GROUP layers (DS3).
 
-Kinds of a read below a D STAR fact (user, 2 Dec): run 1: `rw` (DS3-DS5: a cover can hide a dropped exclusion; TR3a',
-BR7). Later runs, FLOW: `ro` (TR3c, BR7c; no site makes such a fact today). Later runs, TAINT: `rw` until U-K11 is
-decided: the all-marks cleaner below (DS6, CL10) keeps `x.*(markT)` D with no new exclusion, so `ro` would be false for
-a read of the cleaned part (`clean(x); y = x.f;` with `RemoveAllMarks(arg(0).f[*])`: the elements of `y` lost `markT`).
+Kinds of a read below a D STAR fact (user, 2 Dec; U-K11 (b)): run 1: `rw` (DS3-DS5: a cover can hide a dropped
+exclusion; TR3a', BR7a). Later runs: `ro`, FLOW (TR3c, BR7c; no site makes such a fact today) and TAINT (TR3, BR7):
+its D layer comes from the start, and the only later-run widening keeps the claim (CL10, `taint_clean_kept_ro`).
 The key rule reads only FLOW rows (§2.3).
 
 ### K.3 Reversal
@@ -221,9 +220,9 @@ gives `[any]` D.
 | TR2 | `y = x.f;` | `x.*/excl` N, `f ∈ excl` | none | none | the read meets an excluded accessor | CURRENT |
 | TR4 | `y = x.f;` | `x.[ro-any]` | `y.[any]` D | `y.[ro-any]` | a part of an `ro` value is `ro` | CHANGED (`sub_read_ro`) |
 | TR5 | `y = x.f;` | `x.[wo-any]` or `x.[rw-any]` | `y.[any]` D | `y.[rw-any]` | parts with no source (not `ro`); premise parts outside `x.f` reach nothing in `y` (not `wo`) | CHANGED (`sub_read_cut_not_ro`, `sub_read_not_wo`) |
-| TR3 | `y = x.f;` | `x.*(markT)` D: a TAINT STAR start (DS1), any run | `y.[any](markT)` D | `y.[rw-any]` | the all-marks cleaner below (CL10) can have cleaned a part of `x.f` with no new exclusion; no flag tells | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
+| TR3 | restricted: `y = x.f;` | `x.*(markT)/excl` D: a TAINT STAR start (DS1), `f ∉ excl` | `y.[any](markT)` D | `y.[ro-any]` | the D layer comes from the start, not a widening; the array-element cleaner keeps the claim (CL10) | CHANGED, U-K11 (b) (`promotion_ro`, `demand_row_keeps`, `taint_clean_kept_ro`) |
 | TR3a | run 1: `x.f = z;` (keep `x.* → x.*/{f}`) | `x.*/∅` N | `x.*/∅` D: the run-1 cover drops `{f}` (DS4) | same | the widening; no `[any]` is made | CURRENT |
-| TR3a' | run 1: `y = x.f;` | `x.*/∅` D (TR3a) | `y.[any]` D | `y.[rw-any]` | `x.f` holds `z` (not `ro`); the old `x.f` is gone (not `wo`) | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
+| TR3a' | run 1: `y = x.f;` | `x.*/∅` D (TR3a), or any run-1 D STAR fact (DS3-DS5 cannot be told apart) | `y.[any]` D | `y.[rw-any]` | `x.f` holds `z` (not `ro`); the old `x.f` is gone (not `wo`) | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
 | TR3c | restricted: `y = x.f;` | `x.*/excl` D, FLOW | `y.[any]` D | `y.[ro-any]` | no later-run FLOW widening (user, 2 Dec); no site makes the input today (K.2 verdict 1) | CHANGED (`promotion_ro`, `demand_row_keeps`) |
 | TR8 | `y = x;` | `x.*/excl` N | `y.*/excl` N | same | a copy | CURRENT |
 | TR6 | `y = x;`, `y.g = x;`, `z = x;` | `x.[kind]`; `x.g.[kind]` | `y.[any]` D, `y.g.[any]` D; `z.g.[any]` D | `y.[kind]`, `y.g.[kind]`; `z.g.[kind]` | a copy keeps the relation | CHANGED (`move_keeps`) |
@@ -252,7 +251,8 @@ CT1 and `rw` for CT2).
 | BR4 | `y = x.f;`, `y = z;` | `y.[kind]`; `y.g.[kind]` | `x.f.[any]` D, `z.[any]` D; `z.g.[any]` D | `x.f.[kind]`, `z.[kind]`; `z.g.[kind]` | a copy keeps the relation | CHANGED (`move_keeps`) |
 | BR5 | `y.f = x;` (the fact above the reversed `y.f.* → x.*`) | `y.[ro-any]`; `y.[wo-any]` or `y.[rw-any]` | `x.[any]` D | `x.[ro-any]`; `x.[rw-any]` | as TR4, TR5 | CHANGED (`sub_read_ro`; `sub_read_cut_not_ro`, `sub_read_not_wo`) |
 | BR6 | `y.f = x;` (keep) | `y.[ro-any]` or `y.[wo-any]` | `y.[any]` D | `y.[rw-any]` | the old `y.f` does not flow into the premise | CHANGED (`kill_not_ro`, `kill_not_wo`) |
-| BR7 | `y.f = x;` | `y.*(markT)` D (TAINT, any run) or `y.*/∅` D (run 1) | `x.[any]` D | `x.[rw-any]` | as TR3, TR3a' | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
+| BR7 | restricted: `y.f = x;` | `y.*(markT)/excl` D (TAINT), `f ∉ excl` | `x.[any]` D | `x.[ro-any]` | as TR3 | CHANGED, U-K11 (b) (`promotion_ro`) |
+| BR7a | run 1: `y.f = x;` | `y.*/∅` D, any run-1 D STAR fact | `x.[any]` D | `x.[rw-any]` | as TR3a' | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
 | BR7c | `y.f = x;` | `y.*/excl` D, FLOW, restricted | `x.[any]` D | `x.[ro-any]` | as TR3c | CHANGED (`promotion_ro`) |
 | CT8 | `c = b.f; d = c.g;` | B start `d.*/∅` N; or `d.$` N (mark `*`) | `c.g.*/∅` N; `b.f.g.*` cut to `b.f.[any]` D | `b.f.[wo-any]` | every part of `d` comes from below `b.f` | CHANGED (`cut_star_wo`, `cut_not_ro`; `exact_start_wo`) |
 | CT9 | `c = b.f; d = c.g; d.h = z;` | `d.*/∅` N | `d.*/{h}` N; … `b.f.[any]` D | `b.f.[rw-any]` | `d.h` comes from `z`, not from `b` | CHANGED (`cut_star_exclusion_not_wo`, `cut_not_ro`) |
@@ -309,12 +309,12 @@ a D edge becomes `[any]` D (LD1: `normalize` `Reference.kt:376-377`; engine `Edg
 | Case | Where | Result kind |
 | --- | --- | --- |
 | FLOW D row, restricted run | target `[any]` only (DS8) | `callKind` (§2.1); no LD1 case |
-| TAINT D row with a STAR target (a TAINT STAR start, DS1) | CA14 | `rw`: the row can hide a cleaned part (DS6) |
+| TAINT D row with a STAR target (a TAINT STAR start, DS1) | CA14 | restricted: `callKind`, as a FLOW row (U-K11 (b)); run 1: `rw` |
 | B `$` start through a reversed may edge | BR8 (§3.2) | `wo` or `rw` |
 
 | # | Dir | Code | Caller fact | Callee row | After: OLD | After: NEW | Why | Label, Lean |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| CA14 | F | `r = w(x);` `// w(a): return a;`, TAINT start `a.*(markT)` D | `x.[any-taint](markT)/∅` N; or `/{g}` | `a.* → ret.*` D | `r.[any](markT)` D (LD1) | `r.[rw-any]` | `// w(a): clean(a.f[*]); return a;` gives the same row with `ret.f[*]` cleaned (DS6); no flag tells | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
+| CA14 | F | `r = w(x);` `// w(a): return a;`, TAINT start `a.*(markT)` D | `x.[any-taint](markT)/∅` N; or `/{g}` | `a.* → ret.*` D | `r.[any](markT)` D (LD1) | restricted: `r.[ro-any]`; with `/{g}`: `r.[rw-any]`; run 1: `r.[rw-any]` | the D row keeps the identity; `w(a): clean(a.f[*]); return a;` gives other rows: `a.*/{f} → ret.*/{f}` and the residual `ret.f.[rw-any]` (CL10) | CHANGED, U-K11 (b) (`mustRec_iff_ro`, `call_ro`; `kill_not_ro`, `sub_read_not_wo`) |
 
 ### 2.3 The key rule
 
@@ -431,7 +431,7 @@ is its own reversal (ap.md §9.2), so each row holds in F and B.
 | CL7 | F, B | the CL6 code | `y.*(markT)` D | `y.[any](markT)` D (`concPart` `Reference.kt:504-505`, `Clean.kt:200-201`) | `y.[rw-any]` | as CL6 | CHANGED (`root_clean_rw`) |
 | CL8 | F, B | the CL3 code | `y.$` (mark `*`, a `$` start) | `y.$` + residual `y.f.[any]` D (`Reference.kt:479-480`) | residual `y.f.[rw-any]` | no location below `y.f` is the premise root | CHANGED (`empty_conn_rw`) |
 | CL9 | F | the CL3 code | `y.[any-taint]/excl` N | `y.[any-taint]/(excl ∪ {f})` N + chain `y.f.[any-taint]/{[*]}` N | same | no `[any]` | CURRENT |
-| CL10 | F, B | `clean(x);` `// rule: RemoveAllMarks(arg(0).f[*])` (TAINT) | `x.*(markT)` D | `x.*(markT)` D: the elements of `x.f` lose `markT`, no exclusion is added (`Clean.kt:202`, `Reference.kt:506`) | same | the widening DS6; a later read is TR3 | CURRENT |
+| CL10 | F, B | `clean(x);` `// rule: RemoveAllMarks(arg(0).f[*])` (TAINT; a path that ends in a field is S16, CL11) | `x.*(markT)/excl` D | `x.*(markT)/excl` D: the elements of `x.f` lose `markT`, no exclusion is added (`concPart` `Reference.kt:506`, `Clean.kt:202`) | `x.*(markT)/(excl ∪ {f})` D + residual `x.f.[rw-any](markT)` D: the FLOW rule `wholeFlowClean` (CL4); no residual when the cleaner is one accessor below; run 1: the cover then drops `{f}` (DS5) | the kept fact keeps the identity; the residual: elements cleaned (not `ro`), premise elements reach nothing (not `wo`) | CHANGED, U-K11 (b), DV5 (`taint_clean_kept_ro`; `kill_not_ro`, `kill_not_wo`) |
 | CL11 | F, B | `clean(x);` `// rule: RemoveAllMarks(arg(0).f.g)`, lowered (S16) to `tmp = x.f.g; clean(tmp); x.f.g = tmp;` | `x.*/∅` N | `x.*/{f}` N; the keep `x.f.* → x.f.*/{g}` read from above gives `x.f.[any]` D | `x.f.[rw-any]` | `x.f.g` holds the cleaned value (not `ro`); the old `x.f.g` reaches no tainted location (not `wo`) | CHANGED (`promotion_edge_exclusion_not_ro`, `promotion_edge_exclusion_not_wo`) |
 | CL12 | F, B | the CL11 code | `x.$` N (mark `*`, a `$` start) | `x.$/{f}` N, `x.f.[any]` D (excluded identity keep, `isExcludedIdentityKeep` `Reference.kt:293`) | `x.f.[rw-any]` | the premise is the root of `x`; no location below `x.f` is connected to it | CHANGED (`empty_conn_rw`) |
 | CL13 | F, run 1 | the CL3 code | `y.*/∅` N | `y.*/∅` D (the run-1 cover drops `{f}`, DS5) + residual `y.f.[any]` D | `y.*/∅` D + residual `y.f.[rw-any]` | the widening; a later read is TR3a' | CHANGED (residual as CL4) |
@@ -621,7 +621,7 @@ mark checks; emission; restriction; hand-off form and saved records; equality, h
 ### 8.2 The kind is read only by the key rule
 
 The kind is a payload outside equality, hash, `FlowGroup` and hand-off keys; the key rule (§2.3) is its only reader, and
-it reads only FLOW rows. So the `rw` kinds of TAINT and run 1 (K.2) change no result.
+it reads only FLOW rows. So the TAINT kinds and the run-1 `rw` change no result; CL10 (U-K11 (b)) changes the shape of a TAINT D fact (DV5).
 
 ### 8.3 The produced fact: subsumed or a layer change
 
@@ -686,6 +686,7 @@ Q1 and Q5 need a STAR start with the exclusion of the added fact; C2 gives `x.*/
 | DV1 | Kind decay (conservative join): when a join lowers a stored `ro` row to `rw` (ST2), the row is delivered again to the callers that applied it; there the key rule no longer fires, so they get the D reply. The produced fact of the first delivery stays (sound on its derivation), so such a caller has one fact more than CURRENT. No new edge, start or demand row. | at most one re-delivery per row (`changes_le_one`); `wo → rw` needs none | U-K1 DECIDED |
 | DV-N | Layer change: a produced fact that no N result of the must start of the same added fact covers (§8.3) | see below | U-K9' |
 | DV3 | Memory: one kind field per `[any]` leaf, both directions | bytes, not counts | none |
+| DV5 | CL10: the TAINT array-element cleaner gives two D facts (`x.*(markT)/(excl ∪ {f})`, `x.f.[rw-any](markT)`) where CURRENT has one; in run 1 the kept fact equals CURRENT and the residual is extra. Reads give the same facts as CURRENT (the residual gives what the STAR fact gave at `f`). INFERENCE, not traced: at a call the residual is one more added fact (a start below the entry, §4) and at the exit one more D row | one more D fact per such cleaner on a TAINT STAR fact; not measured (B13) | U-K11 (b) DECIDED |
 | N2 | §8.7 N2a-N2e | — | U-K3 |
 
 | DV-N item | Content |
@@ -922,7 +923,8 @@ read branch `tmp = x.f.g`, write branch `tmp = new; tmp.f = x`; `ret = tmp`; sin
 | --- | --- | --- |
 | U-K1 | (a) conservative join + re-delivery | lattice `ro, wo < rw`; at most one kind change per row; re-delivery only on `ro → rw` (K.4, DV1) |
 | U-K4 | keep `wo` in the implementation | computed, carried, reversed (K.5); no reader yet |
-| U-K10 | (b) keep CURRENT: a widening keeps the D STAR fact (user, round 5) | a read below a D STAR fact is `rw` for TAINT and in run 1 (TR3, TR3a', BR7, CA14); a restricted FLOW run has no D STAR fact (K.2) |
+| U-K10 | (b) keep CURRENT: a widening keeps the D STAR fact (user, round 5) | a read below a D STAR fact is `rw` in run 1 (TR3a', BR7a); later runs: U-K11 |
+| U-K11 | (b) (user, 2 Dec): a read below a D STAR fact is `ro` in later runs; the TAINT array-element cleaner takes the FLOW rule | TR3, BR7, CA14, CL10; DV5; `taint_clean_kept_ro` |
 | round 2 (1) | no requirement `req` | premise-instance meaning (K.1); loss Q1, Q5 (§8.4) |
 | round 2 (2) | kinds by the `*` promotion policy, no kind by place | the maximal sound kind at every creation site; F and B rows in every table |
 | R3-1, R3-3 | code samples with facts before and after | every table of §1-§3 |
@@ -935,7 +937,6 @@ read branch `tmp = x.f.g`, write branch `tmp = new; tmp.f = x`; `ret = tmp`; sin
 | # | Question | Options (first = recommended) |
 | --- | --- | --- |
 | Q-E1 | Does the MUST added fact emit the STAR start `x.*/excl` instead of the must start (§4)? | (a) yes, with U-K5 (a); (b) no: C2 as now |
-| U-K11 | A read below a TAINT D STAR fact in later runs: `ro` (user, 2 Dec) is false after the array-element cleaner below (DS6, CL10) | (a) `rw` for TAINT (sound, no change to cleaners); (b) `ro`, and the TAINT cleaner takes the FLOW rule CL4: `x.*(markT)/{f}` D + `x.f.[rw-any](markT)` D (one fact becomes two: a CURRENT change of the cleaner result, fails R0.count) |
 | U-K9' | Accept DV-N? (§8.5) | (a) accept: the produce form as specified; report changes are allowed when sound (`key_produce_sound`); measure B9 first; (b) do not accept: every produced fact must be subsumed; without a flag this needs the conservative kinds (`stepCovered`) and a key-rule condition "the added fact is at or above the entry"; this contradicts R3-4 |
 | U-K3 | Normalization (U-RO2) | (a) N0 (theorem only); (b) N2 (user text; fails R0: N2a-N2e) |
 | U-K5 | `[ro-any]` with an exclusion (keep `ro` through writes and cleaners below: TR7) | (a) add the slot `[ro-any]/excl` (the existing exclusion set, not a flag); needed for Q-E1 to equal the must start; (b) not now |
@@ -955,7 +956,7 @@ read branch `tmp = x.f.g`, write branch `tmp = new; tmp.f = x`; `ret = tmp`; sin
 
 ## 11. Lean model
 
-`spec/lean/ApSpec/AnyKinds.lean`, 127 theorems, constructive (`#print axioms`: none, `propext`, `Quot.sound`). The file
+`spec/lean/ApSpec/AnyKinds.lean`, 128 theorems, constructive (`#print axioms`: none, `propext`, `Quot.sound`). The file
 has its own section numbers (§1 Meaning to §11 Transports); its comments cite the round-4 spec numbers (B11).
 
 | Group | Theorems |
@@ -963,7 +964,7 @@ has its own section numbers (§1 Meaning to §11 Transports); its comments cite 
 | meaning | `rw_holds`, `mustRec_iff_ro`, `key_claim` |
 | reversal | `reverse_ro_iff`, `reverse_wo_iff`, `Kind.reverse_sound`, `Kind.reverse_complete`, `Kind.reverse_reverse`, `Kind.reverse_join`, `flip_flip`, `wo_widen`, `ro_narrow` |
 | lattice, re-delivery | `Kind.join_comm`, `Kind.join_assoc`, `Kind.join_idem`, `Kind.join_rw`, `Kind.join_holds_left`, `Kind.join_holds_right`, `Kind.join_change_rw`, `changes_rw`, `changes_le_one`, `join_swap`, `fold_perm`, `fold_ro_iff` |
-| kind sources | `promotion_ro`, `sub_read_ro`, `move_keeps`, `cut_star_wo`, `cut_keeps_wo`, `start_identity`, `exact_start_wo`, `call_ro`, `call_wo`, `cover_at`, `cover_above`, `cover_may`, `into_at`, `into_below`, `must_view_wo` |
+| kind sources | `promotion_ro`, `taint_clean_kept_ro`, `sub_read_ro`, `move_keeps`, `cut_star_wo`, `cut_keeps_wo`, `start_identity`, `exact_start_wo`, `call_ro`, `call_wo`, `cover_at`, `cover_above`, `cover_may`, `into_at`, `into_below`, `must_view_wo` |
 | kind-source vectors | `promotion_edge_exclusion_not_ro`, `promotion_edge_exclusion_not_wo`, `demand_star_read_not_ro`, `demand_star_read_not_wo`, `exact_target_not_ro`, `exact_target_not_wo`, `exact_start_not_ro`, `sub_read_not_wo`, `sub_read_cut_not_ro`, `kill_not_ro`, `kill_not_wo`, `cut_not_ro`, `cut_star_exclusion_not_wo`, `empty_conn_rw`, `root_clean_rw`, `field_move_rw` |
 | key claim, lost precision | `key_sound_at`, `key_sound_above`, `e12_target_tainted`, `e12_premise_not_inside`, `e12_no_cover`, `c1_lost_precision`, `c1_needs_cover` |
 | sets and paths | `sub_refl`, `sub_trans`, `sub_nil`, `sub_append`, `inst_mono`, `admits_cons`, `admits_nil_path`, `subsetB_sub`, `sub_subsetB`, `not_mem_nil_nat`, `drop_self`, `prefixB_refl`, `prefixB_append`, `append_cons_ne` |
@@ -983,14 +984,14 @@ has its own section numbers (§1 Meaning to §11 Transports); its comments cite 
 | --- | --- | --- |
 | M1 | one premise instance; one target position per row | access trees, many leaves |
 | M2 | a callee row stands for a callee whose rows follow this model; `calleeMustStart` is read only by the analysis | induction on the call depth, not mechanized |
-| M3 | marks and mark exclusions are not modeled; a cleaner is a cut of the connection below one accessor (`killConn`) | both runs carry the same marks; CL6, CL7, CL10 are `rw` for this reason |
+| M3 | marks and mark exclusions are not modeled; a cleaner is a cut of the connection below one accessor (`killConn`) | both runs carry the same marks; CL6, CL7 are `rw` for this reason; CL10 is a cut below one accessor (`cleanBelowConn`) |
 | M4 | a cleaner and a cut keep only the `[any]` residual | the STAR and `[any-taint]` parts follow ap.md §4.4, §4.7 |
 | M5 | exclusion lists stand for sets (`Sub`, `subsetB`) | `ExclusionSet` |
 | M6 | the store cover relation is abstract (reflexive) | `FlowGroup` `subsumes` |
 | M7 | A1 is a hypothesis of the analysis (`SubInstance`) | ASSUMED (§8.3) |
 | M8 | the key rule model: rows and results at caller paths; `instanceCovers` is the condition; `Covers` follows `subsumes` | the composition at the caller maps rows by the call |
 | M9 | regions are path sets without types: a `$` edge target is `rw` (`exact_target_not_ro`) | a primitive target has no fields |
-| M10 | the step machine is the F restricted FLOW STAR start; `stepKind` does not read the layer, which is exact because that start has no D STAR fact (K.2); run 1, TAINT, B and the other starts use the relation-level theorems | one `concat` for F and B |
+| M10 | the step machine is the F restricted STAR start; `stepKind` does not read the layer, which is exact because a restricted D STAR fact keeps its claim (K.2, U-K11 (b)); run 1, B and the other starts use the relation-level theorems | one `concat` for F and B |
 
 ## 12. Blind spots
 
@@ -1008,6 +1009,7 @@ has its own section numbers (§1 Meaning to §11 Transports); its comments cite 
 | B10 | S3: the B seed is emitted under the ZERO premise (`RunMethodLocalServices.kt:493`), not under its own literal; `ro` relative to a ZERO premise is not modeled | define `conn` for a ZERO premise in B; no B reader of kinds exists, so `rw` is the safe fallback |
 | B11 | The comments of `AnyKinds.lean` cite round-4 section numbers (`spec §2.6`, `§9`, `§12`, `§13.2`, `§21`, `§22`) | update the comments at the next Lean change; no theorem name changed |
 | B12 | The DS table is a grep of `bidi/ap` and `bidi/engine`; `bidi/interp`, `bidi/store` and `bidi/driver` were read only at the named sites | a full grep of the three packages for the same four patterns |
+| B13 | DV5: extra starts and D rows from the CL10 residual | count CL10 applications on TAINT STAR facts and the starts the residual makes (proto branch only) |
 
 ## 13. Id map (round 4 → round 5)
 
@@ -1015,7 +1017,7 @@ has its own section numbers (§1 Meaning to §11 Transports); its comments cite 
 | --- | --- |
 | §2.5 P1 F / B | TR1 / BR1 (§1) |
 | P2 | CL11 (§3.3) |
-| P3 | TR3 (TAINT, `rw`), TR3c (FLOW restricted: does not occur) (§1) |
+| P3 | TR3 (TAINT restricted, `ro`), TR3c (FLOW restricted, `ro`), TR3a' (run 1, `rw`) (§1) |
 | P3w | TR3a, TR3a' (§1) |
 | P4 | TR11 (§3.2) |
 | P5 | SR2 (§3.1) |
@@ -1045,11 +1047,11 @@ has its own section numbers (§1 Meaning to §11 Transports); its comments cite 
 | W8 | §4 row W8 |
 | W9 | removed: the creation sites are the rows |
 | W10 | removed: a reversed conjunction gives `$` or `[any]` (DS10, CO2) |
-| TR3 (round 4: `ro`) | TR3 (`rw`, U-K10 (b)) |
+| TR3 (round 4: `ro`) | TR3 (`ro` in later runs, U-K11 (b)), TR3a' (run 1) |
 | TR3b, TR3b' | CL10, TR3 |
 | TR12, TR13 | CL11, CL12 |
-| BR7 (round 4: `ro`) | BR7 (`rw`), BR7c |
-| CA14 (round 4: `ro` with `/∅`) | CA14 (`rw`) |
+| BR7 (round 4: `ro`) | BR7 (later runs, `ro`), BR7a (run 1, `rw`), BR7c |
+| CA14 (round 4: `ro` with `/∅`) | CA14 (later runs as round 4; run 1 `rw`) |
 | §2.6, §2.7 | K.2 (DS table), K.5 |
 | §3 Q1-Q7 | §8.4 |
 | §6 | §4 |
