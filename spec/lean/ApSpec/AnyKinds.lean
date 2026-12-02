@@ -1,12 +1,12 @@
 import ApSpec.RoAny
 
 /-!
-  ApSpec.AnyKinds — the `[any]` kinds `[ro-any]`, `[wo-any]`, `[rw-any]` (spec/any-kinds.md, review round 2).
+  ApSpec.AnyKinds — the `[any]` kinds `[ro-any]`, `[wo-any]`, `[rw-any]` (spec/any-kinds.md, review round 3).
 
-  The kinds replace CURRENT `[any]`: `forget` maps each kind to `[any]`. Requirement R0 (spec §1): for every operation,
-  the `forget` image of the NEW result is the CURRENT result, or a part of it; the number of facts, rows and starts does
-  not grow. The only NEW rule is the key rule (spec §9): it drops the D reply of an `[ro-any]` row read by a NORMAL must
-  actual when the TWIN (a CURRENT must start of the same demand) contains the premise instance of the row.
+  The kinds replace CURRENT `[any]`: `forget` maps each kind to `[any]`. Each `[any]` gets the MAXIMAL SOUND kind of its
+  flows (rw only where ro and wo both fail; each rw site has a VECTOR). The only NEW rule is the key rule (spec §9, the
+  produce form): a NORMAL must added fact that contains the premise instance of an `[ro-any]` row gives
+  `callerDst.[any-taint]/∅` N INSTEAD OF the D reply `callerDst.[any]`. No engine flag; no other start is read.
 
   Model.
   * §1 Meaning. A row relates its premise INSTANCE (the premise locations that the premise exclusion admits) and its
@@ -17,19 +17,24 @@ import ApSpec.RoAny
   * §3 The lattice ro, wo < rw; the conservative join; at most one kind change per stored row (`changes_le_one`); the
     joined kind does not depend on the arrival order (`fold_perm`).
   * §4 Kind sources: each creation site gives its kind by its flows (`promotion_ro`, `cut_star_wo`, `call_ro`, ...),
-    and VECTORS show where a stronger kind is wrong.
-  * §5 The key claim with the premise exclusion: T1 (`inst_mono`), T1c (`admits_cons`), `key_sound`; the lost
-    precision of the requirement-free design (`e12_*`, `c1_*`).
-  * §6 Transfer inside a forward STAR start and the twin view (`view_run`, `ro_run_twin_normal`); `step_forget`.
-  * §7 The C2 twin (`mustEmission`) and the twin condition (`twinCovers`, `twin_covers_instance`); A1 for T1c.
-  * §8 Demand intersection: ro is kept; the key rule reads the exit guard (`restrict_guard_twin`).
-  * §9 The key rule in the drop form: R0 (`key_rule_R0`, `key_rule_fewer_demand`, `key_rule_covered`).
+    and VECTORS show where ro and wo fail.
+  * §5 The key claim with the premise exclusion (`key_claim`, `key_sound_at`, `key_sound_above`); the lost precision
+    of the requirement-free design (`e12_*`, `c1_*`).
+  * §6 The NEW transfer in a forward STAR start (`stepKind`, R0 `step_forget`); ANALYSIS: the must-start view
+    (`view_run`, `ro_run_must_start_normal`) and the order `covered_ro_kind_ro`.
+  * §7 The must start of the added fact (`mustEmission`), the instance condition (`instanceCovers`,
+    `instance_covers_sound`), THE KEY SOUNDNESS `key_produce_sound`; ANALYSIS: `produce_where_must_start_covers`, A1.
+  * §8 Demand intersection: ro is kept (`restrict_ro_kept`); ANALYSIS: the restricted must-start result.
+  * §9 The key rule in the produce form: one fact replaces one fact (`key_rule_count`, `key_rule_paths`); the produced
+    fact is subsumed where the must start covers it (`key_rule_subsumed`); otherwise a layer change
+    (`key_rule_layer_change`, DV-N); the rejected drop form (`drop_form_uncovered`).
   * §10 The store: one row per position, kinds joined (`insert_forget`, `insert_count`); prototype VECTORS (V1).
   * §11 Transports and hand-off; normalization; N2 VECTORS.
 
-  Model differences (spec §23): one premise instance and one target position per row; regions are path sets without
-  types; a callee row stands for a callee whose own twin behaves as this theorem says (induction over the call depth,
-  not mechanized); marks are not modeled; exclusion lists stand for sets; A1 is assumed.
+  Model differences (spec §22): one premise instance and one target position per row; regions are path sets without
+  types; the step machine is the forward restricted STAR start (run 1 and the other starts use the relation-level
+  theorems of §4); a callee row stands for a callee whose rows follow this model (induction over the call depth, not
+  mechanized); marks are not modeled; exclusion lists stand for sets; A1 (analysis only) is assumed.
 -/
 
 namespace ApSpec.AnyKinds
@@ -357,8 +362,88 @@ theorem cut_keeps_wo (inst : Region) (conn : Conn) (dropped : Path) (hwo : Kind.
   obtain ⟨target, _, hconn⟩ := hwo source hsource
   exact ⟨dropped ++ target, trivial, target, rfl, hconn⟩
 
+/-- VECTOR: a D STAR fact that stands for `x.*/{g}` read at `g`: no premise location reaches the target either (not
+    wo). With `demand_star_read_not_ro`: a widened D STAR fact read at an excluded accessor is rw. -/
+theorem demand_star_read_not_wo : ¬ Kind.wo.Holds Whole (Inst []) (readConn (starConn [2]) [2]) := by
+  intro h
+  obtain ⟨_, _, _, hadmits⟩ := h [] (by intro a _ hmem; nomatch hmem)
+  exact hadmits 2 rfl (List.Mem.head _)
+
+/-- VECTOR: a read through an edge with an exclusion: a premise location outside the read part has no target (not wo). -/
+theorem promotion_edge_exclusion_not_wo :
+    ¬ Kind.wo.Holds Whole (Inst []) (fun target source => Admits [2] target ∧ source = 1 :: target) := by
+  intro h
+  obtain ⟨_, _, _, hsource⟩ := h [] (by intro a _ hmem; nomatch hmem)
+  cases hsource
+
+/-- VECTOR: an edge to `$` (normalized to `[any]`): a premise location other than the read one has no target (not wo). -/
+theorem exact_target_not_wo : ¬ Kind.wo.Holds Whole (Inst []) (fun target source => target = [] ∧ source = [1]) := by
+  intro h
+  obtain ⟨_, _, _, hsource⟩ := h [] (by intro a _ hmem; nomatch hmem)
+  cases hsource
+
+/-- VECTOR: no flow from the premise to the target (a source value, a static reply, the part of a `$` start below its
+    root): neither ro nor wo. -/
+theorem empty_conn_rw :
+    ¬ Kind.ro.Holds Whole (Inst []) (fun _ _ => False) ∧ ¬ Kind.wo.Holds Whole (Inst []) (fun _ _ => False) := by
+  constructor
+  · intro h
+    obtain ⟨_, _, hfalse⟩ := h [] trivial
+    exact hfalse
+  · intro h
+    obtain ⟨_, _, hfalse⟩ := h [] (by intro a _ hmem; nomatch hmem)
+    exact hfalse
+
+/-- VECTOR (a cleaner of one mark at the root, CS3): the root loses the mark: neither ro nor wo. -/
+theorem root_clean_rw :
+    ¬ Kind.ro.Holds Whole (Inst []) (fun target source => source = target ∧ target ≠ []) ∧
+      ¬ Kind.wo.Holds Whole (Inst []) (fun target source => source = target ∧ target ≠ []) := by
+  constructor
+  · intro h
+    obtain ⟨_, _, _, hne⟩ := h [] trivial
+    exact hne rfl
+  · intro h
+    obtain ⟨_, _, hsame, hne⟩ := h [] (by intro a _ hmem; nomatch hmem)
+    exact hne hsame.symm
+
+/-- VECTOR (a rule `[any]` edge, PG4): a library that moves `f` to `g` matches the rule: neither ro nor wo. -/
+theorem field_move_rw :
+    ¬ Kind.ro.Holds Whole (Inst []) (fun target source => ∃ rest, target = 2 :: rest ∧ source = 1 :: rest) ∧
+      ¬ Kind.wo.Holds Whole (Inst []) (fun target source => ∃ rest, target = 2 :: rest ∧ source = 1 :: rest) := by
+  constructor
+  · intro h
+    obtain ⟨_, _, _, htarget, _⟩ := h [] trivial
+    cases htarget
+  · intro h
+    obtain ⟨_, _, _, _, hsource⟩ := h [] (by intro a _ hmem; nomatch hmem)
+    cases hsource
+
+/-- VECTOR (PG3 and the restriction above the exit, wo input): a part of a cut value; the part `h` of `b.f` has no
+    source (not ro). -/
+theorem sub_read_cut_not_ro : ¬ Kind.ro.Holds Whole (Inst []) (readConn (shiftConn (starConn []) [7]) [8]) := by
+  intro h
+  obtain ⟨_, _, _, hpath, _⟩ := h [] trivial
+  simp at hpath
+
+/-- The instance of a `$` premise: its root only. -/
+def Root : Region := fun location => location = []
+
+/-- SITE: a `$` fact of a `$` start moved or cut to `[any]` (X4 `$`, LD1 `$`): the root reaches one target location, so
+    the row is wo. -/
+theorem exact_start_wo (dropped : Path) :
+    Kind.wo.Holds Whole Root (shiftConn (fun target source => target = [] ∧ source = []) dropped) := by
+  intro source hsource
+  exact ⟨dropped, trivial, [], (List.append_nil dropped).symm, rfl, hsource⟩
+
+/-- VECTOR: the same row is not ro (a location below the root has no source). -/
+theorem exact_start_not_ro : ¬ Kind.ro.Holds Whole Root (shiftConn (fun target source => target = [] ∧ source = []) []) := by
+  intro h
+  obtain ⟨_, _, inner, hpath, hinner, _⟩ := h [1] trivial
+  subst hinner
+  cases hpath
+
 /-- SITE: the initial fact of an `[any]` premise (`startFact`, `Reference.kt:389`) is the identity of its own instance:
-    ro and wo; the kind is ro (spec §2.4). -/
+    ro and wo; the kind is ro (spec §21 U-K7). -/
 theorem start_identity :
     Kind.ro.Holds Whole Whole (fun target source => source = target) ∧
       Kind.wo.Holds Whole Whole (fun target source => source = target) :=
@@ -436,31 +521,31 @@ theorem must_view_wo (fromExclusion toExclusion : List Nat) (conn : Conn)
 /-! ## §5 The key claim with the premise exclusion; what the requirement bought -/
 
 /-- THE KEY CLAIM: an ro row whose premise instance lies inside a must instance taints every target location. -/
-theorem key_claim (conn : Conn) (premiseInst twinInst : Region) (taint : Path → Prop)
-    (hro : Kind.ro.Holds Whole premiseInst conn) (hinside : ∀ location, premiseInst location → twinInst location)
-    (hmust : ∀ location, twinInst location → taint location) : ∀ target, Image conn taint target := by
+theorem key_claim (conn : Conn) (premiseInst mustInst : Region) (taint : Path → Prop)
+    (hro : Kind.ro.Holds Whole premiseInst conn) (hinside : ∀ location, premiseInst location → mustInst location)
+    (hmust : ∀ location, mustInst location → taint location) : ∀ target, Image conn taint target := by
   intro target
   obtain ⟨source, hinst, hconn⟩ := hro target trivial
   exact ⟨source, hconn, hmust source (hinside source hinst)⟩
 
-/-- T1: the twin at the STAR premise path with `twinExclusion ⊆ premiseExclusion`. -/
-theorem key_sound_T1 (conn : Conn) (premiseExclusion twinExclusion : List Nat) (taint : Path → Prop)
-    (hro : Kind.ro.Holds Whole (Inst premiseExclusion) conn) (hsub : Sub twinExclusion premiseExclusion)
-    (hmust : MustInst taint twinExclusion) : ∀ target, Image conn taint target :=
+/-- At the STAR premise path: a must instance with `mustExclusion ⊆ premiseExclusion` contains the premise instance. -/
+theorem key_sound_at (conn : Conn) (premiseExclusion mustExclusion : List Nat) (taint : Path → Prop)
+    (hro : Kind.ro.Holds Whole (Inst premiseExclusion) conn) (hsub : Sub mustExclusion premiseExclusion)
+    (hmust : MustInst taint mustExclusion) : ∀ target, Image conn taint target :=
   key_claim conn _ _ taint hro (inst_mono hsub) hmust
 
-/-- T1c: the twin at a strict prefix of the STAR premise path, the first accessor below it admitted; the premise
-    exclusion does not matter. -/
-theorem key_sound_T1c (conn : Conn) (premiseExclusion twinExclusion : List Nat) (first : Nat) (rest : Path)
-    (taintTwin : Path → Prop) (hro : Kind.ro.Holds Whole (Inst premiseExclusion) conn)
-    (hmust : MustInst taintTwin twinExclusion) (hfirst : first ∉ twinExclusion) :
-    ∀ target, Image conn (fun source => taintTwin (first :: rest ++ source)) target :=
+/-- Above the STAR premise path: a must instance whose exclusion admits the first accessor below it contains the premise
+    instance; the premise exclusion does not matter. -/
+theorem key_sound_above (conn : Conn) (premiseExclusion mustExclusion : List Nat) (first : Nat) (rest : Path)
+    (taintMust : Path → Prop) (hro : Kind.ro.Holds Whole (Inst premiseExclusion) conn)
+    (hmust : MustInst taintMust mustExclusion) (hfirst : first ∉ mustExclusion) :
+    ∀ target, Image conn (fun source => taintMust (first :: rest ++ source)) target :=
   key_claim conn _ _ _ hro (fun _ _ => trivial) (fun source _ => hmust _ (admits_cons (rest ++ source) hfirst))
 
 /-- A row that reads only the accessor 1 (`f`) below its premise. -/
 def readF : Conn := fun target source => source = 1 :: target
 
-/-- E12 r1 (LOST PRECISION): the twin `x.[any-taint]/{g}` (g = 2) taints every target location of a row that reads only
+/-- E12 r1 (LOST PRECISION): the added fact `x.[any-taint]/{g}` (g = 2) taints every target location of a row that reads only
     `f` (so the round-1 requirement `firstOf{f}` was sound), but it does not contain the premise instance `x.*/∅`. -/
 theorem e12_target_tainted (taint : Path → Prop) (hmust : MustInst taint [2]) : ∀ target, Image readF taint target :=
   fun target => ⟨1 :: target, rfl, hmust _ (admits_cons target (by intro hmem; cases hmem with
@@ -489,7 +574,7 @@ theorem c1_needs_cover :
   subst hrow
   exact hadmits 2 rfl (List.Mem.head _)
 
-/-! ## §6 Transfer inside a forward STAR start, and the twin view -/
+/-! ## §6 Transfer inside a forward STAR start: the NEW kinds; R0; the must-start view (analysis) -/
 
 /-- A fact of a STAR start (FLOW, forward restricted run): a STAR fact with its exclusion and layer (`normal`), or a MAY
     fact (always D) with its kind. -/
@@ -497,8 +582,8 @@ inductive StarRunFact where
   | star (exclusion : List Nat) (normal : Bool)
   | may (kind : Kind)
 
-/-- A fact of the twin (the CURRENT must start) at the same point. -/
-inductive TwinFact where
+/-- ANALYSIS ONLY: a fact of the must start of the same added fact (the CURRENT C2 must start) at the same point. -/
+inductive MustFact where
   | must (exclusion : List Nat)
   | may
   | none
@@ -523,11 +608,11 @@ inductive Step where
   | cut
   /-- a cleaner strictly below the fact; it cleans `accessor` -/
   | clean (accessor : Nat)
-  /-- a D STAR row (the layer becomes D) -/
+  /-- a D STAR row (the layer becomes D; the flows stay) -/
   | demandRow
-  /-- a callee `[any]` row of kind `rowKind` of the callee STAR start `src.*/rowExclusion`; `calleeTwin`: C2 gives the
-      callee a must start for the twin actual -/
-  | callRow (rowKind : Kind) (position : CallPos) (calleeTwin : Bool) (rowExclusion : List Nat)
+  /-- a callee `[any]` row of kind `rowKind` of the callee STAR start `src.*/rowExclusion`; `calleeMustStart` (read only
+      by the analysis): C2 gives the callee a must start for the same added fact -/
+  | callRow (rowKind : Kind) (position : CallPos) (calleeMustStart : Bool) (rowExclusion : List Nat)
 
 /-- `subsetB set1 set2`: every accessor of `set1` is in `set2`. -/
 def subsetB : List Nat → List Nat → Bool
@@ -562,271 +647,51 @@ theorem sub_subsetB : ∀ {set1 set2 : List Nat}, Sub set1 set2 → subsetB set1
       sub_subsetB (fun other hmem => h other (List.Mem.tail _ hmem))]
     rfl
 
-/-- The kind of a callee row applied to a STAR fact at the callee premise (C1). -/
-def callAt (premiseExclusion : List Nat) (rowKind : Kind) (calleeTwin : Bool) (rowExclusion exclusion : List Nat)
-    (normal : Bool) : Kind :=
-  if normal = true ∧ rowKind = .ro ∧ calleeTwin = true ∧ subsetB exclusion rowExclusion = true then .ro
-  else if normal = true ∧ rowKind = .wo ∧ subsetB exclusion premiseExclusion = true ∧
-      subsetB rowExclusion premiseExclusion = true then .wo
+/-- NEW: the kind of a callee row applied to a STAR fact at the callee premise (C1): the maximal sound claim
+    (`call_ro` with `cover_at`; `call_wo` with `into_at`). -/
+def callAt (premiseExclusion : List Nat) (rowKind : Kind) (rowExclusion exclusion : List Nat) : Kind :=
+  if rowKind = .ro ∧ subsetB exclusion rowExclusion = true then .ro
+  else if rowKind = .wo ∧ subsetB exclusion premiseExclusion = true ∧ subsetB rowExclusion premiseExclusion = true then .wo
   else .rw
 
-/-- The kind of a callee row applied to a MAY value (C1). -/
-def callMay (rowKind : Kind) (position : CallPos) (calleeTwin : Bool) (rowExclusion : List Nat) (kind : Kind) : Kind :=
+/-- NEW: the kind of a callee row applied to a MAY value (C1). -/
+def callMay (rowKind : Kind) (position : CallPos) (rowExclusion : List Nat) (kind : Kind) : Kind :=
   match position with
   | .below => if rowKind = .wo ∧ kind = .wo then .wo else .rw
   | .atPremise =>
-    if rowKind = .ro ∧ kind = .ro ∧ calleeTwin = true then .ro
+    if rowKind = .ro ∧ kind = .ro then .ro
     else if rowKind = .wo ∧ kind = .wo ∧ rowExclusion = [] then .wo else .rw
-  | .above _ => if rowKind = .ro ∧ kind = .ro ∧ calleeTwin = true then .ro else .rw
+  | .above _ => if rowKind = .ro ∧ kind = .ro then .ro else .rw
 
-/-- CURRENT transfer with the NEW kind (`none`: no fact). `premiseExclusion`: the exclusion of the STAR premise. -/
-def stepStar (premiseExclusion : List Nat) : Step → StarRunFact → Option StarRunFact
+/-- NEW transfer in a forward restricted run (`none`: no fact): CURRENT with the maximal sound kind. The layer of a STAR
+    fact is not read: no operation of a restricted run drops the exclusion of a FLOW STAR fact (spec §2.6). -/
+def stepKind (premiseExclusion : List Nat) : Step → StarRunFact → Option StarRunFact
   | .move edgeExclusion, .star exclusion normal => some (.star (exclusion ++ edgeExclusion) normal)
   | .moveDeep, .star exclusion normal => some (.star exclusion normal)
-  | .read first edgeExclusion, .star exclusion normal =>
-    if first ∈ exclusion then none
-    else some (.may (if normal = true ∧ edgeExclusion = [] then .ro else .rw))
+  | .read first edgeExclusion, .star exclusion _ =>
+    if first ∈ exclusion then none else some (.may (if edgeExclusion = [] then .ro else .rw))
   | .mayEdge, .star _ _ => some (.may .rw)
-  | .cut, .star exclusion normal =>
-    some (.may (if normal = true ∧ subsetB exclusion premiseExclusion = true then .wo else .rw))
+  | .cut, .star exclusion _ => some (.may (if subsetB exclusion premiseExclusion = true then .wo else .rw))
   | .clean _, .star _ _ => some (.may .rw)
   | .demandRow, .star exclusion _ => some (.star exclusion false)
-  | .callRow rowKind .atPremise calleeTwin rowExclusion, .star exclusion normal =>
-    some (.may (callAt premiseExclusion rowKind calleeTwin rowExclusion exclusion normal))
-  | .callRow rowKind (.above first) calleeTwin _, .star exclusion normal =>
-    if first ∈ exclusion then none
-    else some (.may (if normal = true ∧ rowKind = .ro ∧ calleeTwin = true then .ro else .rw))
-  | .callRow rowKind .below _ _, .star exclusion normal =>
-    some (.may (if normal = true ∧ rowKind = .wo ∧ subsetB exclusion premiseExclusion = true then .wo else .rw))
+  | .callRow rowKind .atPremise _ rowExclusion, .star exclusion _ =>
+    some (.may (callAt premiseExclusion rowKind rowExclusion exclusion))
+  | .callRow rowKind (.above first) _ _, .star exclusion _ =>
+    if first ∈ exclusion then none else some (.may (if rowKind = .ro then .ro else .rw))
+  | .callRow rowKind .below _ _, .star exclusion _ =>
+    some (.may (if rowKind = .wo ∧ subsetB exclusion premiseExclusion = true then .wo else .rw))
   | .move edgeExclusion, .may kind => some (.may (if edgeExclusion = [] then kind else .rw))
   | .moveDeep, .may kind => some (.may kind)
   | .read _ edgeExclusion, .may kind => some (.may (if edgeExclusion = [] ∧ kind = .ro then .ro else .rw))
   | .mayEdge, .may _ => some (.may .rw)
   | .cut, .may kind => some (.may (if kind = .wo then .wo else .rw))
   | .clean _, .may _ => some (.may .rw)
-  | .demandRow, .may _ => some (.may .rw)
-  | .callRow rowKind position calleeTwin rowExclusion, .may kind =>
-    some (.may (callMay rowKind position calleeTwin rowExclusion kind))
+  | .demandRow, .may kind => some (.may kind)
+  | .callRow rowKind position _ rowExclusion, .may kind => some (.may (callMay rowKind position rowExclusion kind))
 
-/-- CURRENT transfer of the twin fact (ap.md §4.1 must rows, §4.4 cut, §4.7 `wholeFlowClean`, `normalize` for a D
-    row; a callee row: the callee twin gives `[any-taint]/∅` when the callee STAR row is ro and the twin instance
-    contains the callee premise instance, by the callee view; otherwise the model keeps no N claim). -/
-def stepTwin : Step → TwinFact → TwinFact
-  | .move edgeExclusion, .must exclusion => .must (exclusion ++ edgeExclusion)
-  | .moveDeep, .must exclusion => .must exclusion
-  | .read first edgeExclusion, .must exclusion => if first ∈ exclusion then .none else .must edgeExclusion
-  | .mayEdge, .must _ => .may
-  | .cut, .must _ => .may
-  | .clean accessor, .must exclusion => .must (exclusion ++ [accessor])
-  | .demandRow, .must _ => .may
-  | .callRow rowKind .atPremise calleeTwin rowExclusion, .must exclusion =>
-    if calleeTwin = true ∧ rowKind = .ro ∧ subsetB exclusion rowExclusion = true then .must [] else .may
-  | .callRow rowKind (.above first) calleeTwin _, .must exclusion =>
-    if first ∈ exclusion then .none else if calleeTwin = true ∧ rowKind = .ro then .must [] else .may
-  | .callRow _ .below _ _, .must _ => .may
-  | _, .may => .may
-  | _, .none => .none
-
-/-- The twin view: an N STAR fact has a must twin fact whose exclusion is inside the STAR exclusion; an ro MAY fact has
-    the twin fact `[any-taint]/∅` N at the same point. -/
-def View : StarRunFact → TwinFact → Prop
-  | .star exclusion true, twinFact => ∃ twinExclusion, twinFact = .must twinExclusion ∧ Sub twinExclusion exclusion
-  | .star _ false, _ => True
-  | .may kind, twinFact => kind = .ro → twinFact = .must []
-
-/-- The STAR start `starPath.*/premiseExclusion` and its T1 twin `starPath.[any-taint]/twinExclusion`. -/
-theorem view_start (premiseExclusion twinExclusion : List Nat) (hsub : Sub twinExclusion premiseExclusion) :
-    View (.star premiseExclusion true) (.must twinExclusion) :=
-  ⟨twinExclusion, rfl, hsub⟩
-
-theorem sub_append {set1 set2 : List Nat} (extra : List Nat) (hsub : Sub set1 set2) :
-    Sub (set1 ++ extra) (set2 ++ extra) := by
-  intro accessor hmem
-  rcases List.mem_append.1 hmem with h | h
-  · exact List.mem_append.2 (Or.inl (hsub accessor h))
-  · exact List.mem_append.2 (Or.inr h)
-
-theorem callAt_d (premiseExclusion : List Nat) (rowKind : Kind) (calleeTwin : Bool)
-    (rowExclusion exclusion : List Nat) : callAt premiseExclusion rowKind calleeTwin rowExclusion exclusion false = .rw := by
-  unfold callAt
-  rw [if_neg (fun h => Bool.false_ne_true h.1), if_neg (fun h => Bool.false_ne_true h.1)]
-
-theorem not_mem_nil_nat (accessor : Nat) : accessor ∉ ([] : List Nat) := fun hmem => nomatch hmem
-
-/-- THE SIMULATION: one step keeps the twin view. -/
-theorem view_step (premiseExclusion : List Nat) (step : Step) (starFact : StarRunFact) (twinFact : TwinFact)
-    (nextFact : StarRunFact) (hview : View starFact twinFact)
-    (hstep : stepStar premiseExclusion step starFact = some nextFact) :
-    View nextFact (stepTwin step twinFact) := by
-  cases starFact with
-  | star E n =>
-    cases n with
-    | false =>
-      cases step with
-      | move e => cases hstep; trivial
-      | moveDeep => cases hstep; trivial
-      | read b e =>
-        simp only [stepStar] at hstep
-        split at hstep
-        · cases hstep
-        · cases hstep; intro h
-          split at h
-          · rename_i hcond; exact absurd hcond.1 Bool.false_ne_true
-          · cases h
-      | mayEdge => cases hstep; intro h; cases h
-      | cut => cases hstep; intro h; split at h <;> cases h
-      | clean c => cases hstep; intro h; cases h
-      | demandRow => cases hstep; trivial
-      | callRow rk pos tw re =>
-        cases pos with
-        | atPremise =>
-          cases hstep; intro h
-          rw [callAt_d] at h; cases h
-        | above d =>
-          simp only [stepStar] at hstep
-          split at hstep
-          · cases hstep
-          · cases hstep; intro h
-            split at h
-            · rename_i hcond; exact absurd hcond.1 Bool.false_ne_true
-            · cases h
-        | below => cases hstep; intro h; split at h <;> cases h
-    | true =>
-      obtain ⟨E', rfl, hsub⟩ := hview
-      cases step with
-      | move e => cases hstep; exact ⟨E' ++ e, rfl, sub_append e hsub⟩
-      | moveDeep => cases hstep; exact ⟨E', rfl, hsub⟩
-      | read b e =>
-        simp only [stepStar] at hstep
-        split at hstep
-        · cases hstep
-        · rename_i hbE
-          cases hstep
-          intro h
-          split at h
-          · rename_i hcond
-            obtain ⟨_, he⟩ := hcond
-            subst he
-            have hb' : b ∉ E' := fun hmem => hbE (hsub b hmem)
-            simp only [stepTwin, if_neg hb']
-          · cases h
-      | mayEdge => cases hstep; intro h; cases h
-      | cut => cases hstep; intro h; split at h <;> cases h
-      | clean c => cases hstep; intro h; cases h
-      | demandRow => cases hstep; trivial
-      | callRow rk pos tw re =>
-        cases pos with
-        | atPremise =>
-          cases hstep
-          intro h
-          unfold callAt at h
-          split at h
-          · rename_i hcond
-            obtain ⟨_, hrk, htw, hsubB⟩ := hcond
-            have hsubB' : subsetB E' re = true := sub_subsetB (sub_trans hsub (subsetB_sub hsubB))
-            simp only [stepTwin]
-            rw [if_pos ⟨htw, hrk, hsubB'⟩]
-          · split at h <;> cases h
-        | above d =>
-          simp only [stepStar] at hstep
-          split at hstep
-          · cases hstep
-          · rename_i hdE
-            cases hstep
-            intro h
-            split at h
-            · rename_i hcond
-              obtain ⟨_, hrk, htw⟩ := hcond
-              have hd' : d ∉ E' := fun hmem => hdE (hsub d hmem)
-              simp only [stepTwin]
-              rw [if_neg hd', if_pos ⟨htw, hrk⟩]
-            · cases h
-        | below => cases hstep; intro h; split at h <;> cases h
-  | may k =>
-    cases step with
-    | move e =>
-      cases hstep
-      intro h
-      split at h
-      · rename_i he
-        subst he
-        rw [hview h]; rfl
-      · cases h
-    | moveDeep => cases hstep; intro h; rw [hview h]; rfl
-    | read b e =>
-      cases hstep
-      intro h
-      split at h
-      · rename_i hcond
-        obtain ⟨he, hk⟩ := hcond
-        subst he
-        rw [hview hk]
-        show (if b ∈ ([] : List Nat) then TwinFact.none else TwinFact.must []) = TwinFact.must []
-        rw [if_neg (not_mem_nil_nat b)]
-      · cases h
-    | mayEdge => cases hstep; intro h; cases h
-    | cut => cases hstep; intro h; split at h <;> cases h
-    | clean c => cases hstep; intro h; cases h
-    | demandRow => cases hstep; intro h; cases h
-    | callRow rk pos tw re =>
-      have hnext : nextFact = .may (callMay rk pos tw re k) := by
-        cases pos <;> (simp only [stepStar] at hstep; exact (Option.some.inj hstep).symm)
-      subst hnext
-      intro h
-      cases pos with
-      | below =>
-        simp only [callMay] at h
-        split at h <;> cases h
-      | atPremise =>
-        simp only [callMay] at h
-        split at h
-        · rename_i hcond
-          obtain ⟨hrk, hk, htw⟩ := hcond
-          rw [hview hk]
-          simp only [stepTwin]
-          rw [if_pos ⟨htw, hrk, rfl⟩]
-        · split at h <;> cases h
-      | above d =>
-        simp only [callMay] at h
-        split at h
-        · rename_i hcond
-          obtain ⟨hrk, hk, htw⟩ := hcond
-          rw [hview hk]
-          simp only [stepTwin]
-          rw [if_neg (not_mem_nil_nat d), if_pos ⟨htw, hrk⟩]
-        · cases h
-
-def runStar (premiseExclusion : List Nat) : List Step → StarRunFact → Option StarRunFact
-  | [], starFact => some starFact
-  | step :: rest, starFact => (stepStar premiseExclusion step starFact).bind (runStar premiseExclusion rest)
-
-def runTwin : List Step → TwinFact → TwinFact
-  | [], twinFact => twinFact
-  | step :: rest, twinFact => runTwin rest (stepTwin step twinFact)
-
-theorem view_run (premiseExclusion : List Nat) :
-    ∀ (steps : List Step) (starFact : StarRunFact) (twinFact : TwinFact) (nextFact : StarRunFact),
-      View starFact twinFact → runStar premiseExclusion steps starFact = some nextFact →
-        View nextFact (runTwin steps twinFact) := by
-  intro steps
-  induction steps with
-  | nil => intro s t s' hv hs; cases hs; exact hv
-  | cons st rest ih =>
-    intro s t s' hv hs
-    simp only [runStar] at hs
-    cases hstep : stepStar premiseExclusion st s with
-    | none => rw [hstep] at hs; cases hs
-    | some s1 =>
-      rw [hstep] at hs
-      exact ih s1 (stepTwin st t) s' (view_step premiseExclusion st s t s1 hv hstep) hs
-
-/-- THE TWIN RESULT (T1): when a STAR start gives an ro MAY row and the twin instance contains the premise instance, the
-    twin gives `[any-taint]/∅` N at the same point. -/
-theorem ro_run_twin_normal (premiseExclusion twinExclusion : List Nat) (steps : List Step)
-    (hrun : runStar premiseExclusion steps (.star premiseExclusion true) = some (.may .ro))
-    (hsub : Sub twinExclusion premiseExclusion) :
-    runTwin steps (.must twinExclusion) = .must [] :=
-  view_run premiseExclusion steps _ _ _ (view_start premiseExclusion twinExclusion hsub) hrun rfl
+def runKind (premiseExclusion : List Nat) : List Step → StarRunFact → Option StarRunFact
+  | [], fact => some fact
+  | step :: rest, fact => (stepKind premiseExclusion step fact).bind (runKind premiseExclusion rest)
 
 /-- The CURRENT fact without the kind. -/
 inductive CurFact where
@@ -853,56 +718,469 @@ def stepCur : Step → CurFact → Option CurFact
 
 /-- R0 for transfer: `forget` commutes with each step; the kinds never add or remove a fact. -/
 theorem step_forget (premiseExclusion : List Nat) (step : Step) (starFact : StarRunFact) :
-    (stepStar premiseExclusion step starFact).map StarRunFact.forget = stepCur step starFact.forget := by
+    (stepKind premiseExclusion step starFact).map StarRunFact.forget = stepCur step starFact.forget := by
   cases starFact with
   | star exclusion normal =>
     cases step with
     | read first edgeExclusion =>
-      simp only [stepStar, stepCur, StarRunFact.forget]
+      simp only [stepKind, stepCur, StarRunFact.forget]
       split <;> rfl
-    | callRow rowKind position calleeTwin rowExclusion =>
+    | callRow rowKind position calleeMustStart rowExclusion =>
       cases position with
       | atPremise => rfl
       | above first =>
-        simp only [stepStar, stepCur, StarRunFact.forget]
+        simp only [stepKind, stepCur, StarRunFact.forget]
         split <;> rfl
       | below => rfl
     | _ => rfl
   | may kind =>
     cases step with
-    | callRow rowKind position calleeTwin rowExclusion => cases position <;> rfl
+    | callRow rowKind position calleeMustStart rowExclusion => cases position <;> rfl
     | _ => rfl
 
-/-- VECTOR: keeping ro through the keep edge of a strong write breaks the twin view (`kill_not_ro`). -/
-theorem write_keep_vector : ¬ View (.may .ro) (stepTwin (.move [5]) (.must [])) := by
-  intro h
-  have hresult := h rfl
-  cases hresult
-
-/-- VECTOR: keeping ro under a cleaner below the value breaks the twin view. -/
-theorem cleaner_vector : ¬ View (.may .ro) (stepTwin (.clean 5) (.must [])) := by
-  intro h
-  have hresult := h rfl
-  cases hresult
-
-/-- VECTOR: keeping ro through a D row breaks the twin view (the twin becomes `[any]` D). -/
-theorem demand_row_vector : ¬ View (.may .ro) (stepTwin .demandRow (.must [])) := by
-  intro h
-  have hresult := h rfl
-  cases hresult
-
-/-- VECTOR: an ro row of a callee without a callee twin gives a D twin, so the result is rw in a forward restricted run. -/
-theorem callee_without_twin_vector :
-    stepTwin (.callRow .ro .atPremise false []) (.must []) = .may ∧
-      stepStar [] (.callRow .ro .atPremise false []) (.may .ro) = some (.may .rw) := by
+/-- The NEW kinds of a D row: the flows of a D STAR row are the flows of the row, so the kind stays (the D layer is not a
+    lost claim); a STAR fact read after a D row is ro. -/
+theorem demand_row_keeps :
+    stepKind [] .demandRow (.may .ro) = some (.may .ro) ∧
+      runKind [] [.demandRow, .read 1 []] (.star [] true) = some (.may .ro) := by
   constructor <;> rfl
 
 /-- The cut of a STAR fact without an extra exclusion is wo; with one, rw. -/
 theorem cut_star_kinds :
-    stepStar [] .cut (.star [] true) = some (.may .wo) ∧ stepStar [] .cut (.star [2] true) = some (.may .rw) := by
+    stepKind [] .cut (.star [] true) = some (.may .wo) ∧ stepKind [] .cut (.star [2] true) = some (.may .rw) := by
   constructor <;> rfl
 
-/-! ## §7 The twin: the C2 must start; the twin condition; A1 -/
+/-! ### The must-start view (ANALYSIS ONLY: when is the produced fact already there) -/
+
+/-- ANALYSIS: the kind of a callee row at the premise when the must start of the same added fact has a covering N
+    result (the CURRENT must start reaches `[any-taint]/∅`). It is not an engine rule. -/
+def coveredCallAt (premiseExclusion : List Nat) (rowKind : Kind) (calleeMustStart : Bool)
+    (rowExclusion exclusion : List Nat) (normal : Bool) : Kind :=
+  if normal = true ∧ rowKind = .ro ∧ calleeMustStart = true ∧ subsetB exclusion rowExclusion = true then .ro
+  else if normal = true ∧ rowKind = .wo ∧ subsetB exclusion premiseExclusion = true ∧
+      subsetB rowExclusion premiseExclusion = true then .wo
+  else .rw
+
+def coveredCallMay (rowKind : Kind) (position : CallPos) (calleeMustStart : Bool) (rowExclusion : List Nat)
+    (kind : Kind) : Kind :=
+  match position with
+  | .below => if rowKind = .wo ∧ kind = .wo then .wo else .rw
+  | .atPremise =>
+    if rowKind = .ro ∧ kind = .ro ∧ calleeMustStart = true then .ro
+    else if rowKind = .wo ∧ kind = .wo ∧ rowExclusion = [] then .wo else .rw
+  | .above _ => if rowKind = .ro ∧ kind = .ro ∧ calleeMustStart = true then .ro else .rw
+
+/-- ANALYSIS: the round-2 transfer; its ro marks the rows whose produced fact the must start already has. -/
+def stepCovered (premiseExclusion : List Nat) : Step → StarRunFact → Option StarRunFact
+  | .move edgeExclusion, .star exclusion normal => some (.star (exclusion ++ edgeExclusion) normal)
+  | .moveDeep, .star exclusion normal => some (.star exclusion normal)
+  | .read first edgeExclusion, .star exclusion normal =>
+    if first ∈ exclusion then none
+    else some (.may (if normal = true ∧ edgeExclusion = [] then .ro else .rw))
+  | .mayEdge, .star _ _ => some (.may .rw)
+  | .cut, .star exclusion normal =>
+    some (.may (if normal = true ∧ subsetB exclusion premiseExclusion = true then .wo else .rw))
+  | .clean _, .star _ _ => some (.may .rw)
+  | .demandRow, .star exclusion _ => some (.star exclusion false)
+  | .callRow rowKind .atPremise calleeMustStart rowExclusion, .star exclusion normal =>
+    some (.may (coveredCallAt premiseExclusion rowKind calleeMustStart rowExclusion exclusion normal))
+  | .callRow rowKind (.above first) calleeMustStart _, .star exclusion normal =>
+    if first ∈ exclusion then none
+    else some (.may (if normal = true ∧ rowKind = .ro ∧ calleeMustStart = true then .ro else .rw))
+  | .callRow rowKind .below _ _, .star exclusion normal =>
+    some (.may (if normal = true ∧ rowKind = .wo ∧ subsetB exclusion premiseExclusion = true then .wo else .rw))
+  | .move edgeExclusion, .may kind => some (.may (if edgeExclusion = [] then kind else .rw))
+  | .moveDeep, .may kind => some (.may kind)
+  | .read _ edgeExclusion, .may kind => some (.may (if edgeExclusion = [] ∧ kind = .ro then .ro else .rw))
+  | .mayEdge, .may _ => some (.may .rw)
+  | .cut, .may kind => some (.may (if kind = .wo then .wo else .rw))
+  | .clean _, .may _ => some (.may .rw)
+  | .demandRow, .may _ => some (.may .rw)
+  | .callRow rowKind position calleeMustStart rowExclusion, .may kind =>
+    some (.may (coveredCallMay rowKind position calleeMustStart rowExclusion kind))
+
+/-- CURRENT transfer of the must start (ap.md §4.1 must rows, §4.4 cut, §4.7 `wholeFlowClean`, `normalize` for a D
+    row; a callee row: the callee must start gives `[any-taint]/∅` when the callee STAR row is ro and the must-start
+    instance contains the callee premise instance, by the callee view; otherwise the model keeps no N claim). -/
+def stepMust : Step → MustFact → MustFact
+  | .move edgeExclusion, .must exclusion => .must (exclusion ++ edgeExclusion)
+  | .moveDeep, .must exclusion => .must exclusion
+  | .read first edgeExclusion, .must exclusion => if first ∈ exclusion then .none else .must edgeExclusion
+  | .mayEdge, .must _ => .may
+  | .cut, .must _ => .may
+  | .clean accessor, .must exclusion => .must (exclusion ++ [accessor])
+  | .demandRow, .must _ => .may
+  | .callRow rowKind .atPremise calleeMustStart rowExclusion, .must exclusion =>
+    if calleeMustStart = true ∧ rowKind = .ro ∧ subsetB exclusion rowExclusion = true then .must [] else .may
+  | .callRow rowKind (.above first) calleeMustStart _, .must exclusion =>
+    if first ∈ exclusion then .none else if calleeMustStart = true ∧ rowKind = .ro then .must [] else .may
+  | .callRow _ .below _ _, .must _ => .may
+  | _, .may => .may
+  | _, .none => .none
+
+/-- The must-start view: an N STAR fact has a must fact whose exclusion is inside the STAR exclusion; a covered ro MAY
+    fact has the must fact `[any-taint]/∅` N at the same point. -/
+def MustView : StarRunFact → MustFact → Prop
+  | .star exclusion true, mustFact => ∃ mustExclusion, mustFact = .must mustExclusion ∧ Sub mustExclusion exclusion
+  | .star _ false, _ => True
+  | .may kind, mustFact => kind = .ro → mustFact = .must []
+
+/-- The STAR start `starPath.*/premiseExclusion` and the must start `starPath.[any-taint]/mustExclusion`. -/
+theorem view_start (premiseExclusion mustExclusion : List Nat) (hsub : Sub mustExclusion premiseExclusion) :
+    MustView (.star premiseExclusion true) (.must mustExclusion) :=
+  ⟨mustExclusion, rfl, hsub⟩
+
+theorem sub_append {set1 set2 : List Nat} (extra : List Nat) (hsub : Sub set1 set2) :
+    Sub (set1 ++ extra) (set2 ++ extra) := by
+  intro accessor hmem
+  rcases List.mem_append.1 hmem with h | h
+  · exact List.mem_append.2 (Or.inl (hsub accessor h))
+  · exact List.mem_append.2 (Or.inr h)
+
+theorem coveredCallAt_d (premiseExclusion : List Nat) (rowKind : Kind) (calleeMustStart : Bool)
+    (rowExclusion exclusion : List Nat) :
+    coveredCallAt premiseExclusion rowKind calleeMustStart rowExclusion exclusion false = .rw := by
+  unfold coveredCallAt
+  rw [if_neg (fun h => Bool.false_ne_true h.1), if_neg (fun h => Bool.false_ne_true h.1)]
+
+theorem not_mem_nil_nat (accessor : Nat) : accessor ∉ ([] : List Nat) := fun hmem => nomatch hmem
+
+/-- THE SIMULATION (analysis): one step keeps the must-start view. -/
+theorem view_step (premiseExclusion : List Nat) (step : Step) (starFact : StarRunFact) (mustFact : MustFact)
+    (nextFact : StarRunFact) (hview : MustView starFact mustFact)
+    (hstep : stepCovered premiseExclusion step starFact = some nextFact) :
+    MustView nextFact (stepMust step mustFact) := by
+  cases starFact with
+  | star E n =>
+    cases n with
+    | false =>
+      cases step with
+      | move e => cases hstep; trivial
+      | moveDeep => cases hstep; trivial
+      | read b e =>
+        simp only [stepCovered] at hstep
+        split at hstep
+        · cases hstep
+        · cases hstep; intro h
+          split at h
+          · rename_i hcond; exact absurd hcond.1 Bool.false_ne_true
+          · cases h
+      | mayEdge => cases hstep; intro h; cases h
+      | cut => cases hstep; intro h; split at h <;> cases h
+      | clean c => cases hstep; intro h; cases h
+      | demandRow => cases hstep; trivial
+      | callRow rk pos tw re =>
+        cases pos with
+        | atPremise =>
+          cases hstep; intro h
+          rw [coveredCallAt_d] at h; cases h
+        | above d =>
+          simp only [stepCovered] at hstep
+          split at hstep
+          · cases hstep
+          · cases hstep; intro h
+            split at h
+            · rename_i hcond; exact absurd hcond.1 Bool.false_ne_true
+            · cases h
+        | below => cases hstep; intro h; split at h <;> cases h
+    | true =>
+      obtain ⟨E', rfl, hsub⟩ := hview
+      cases step with
+      | move e => cases hstep; exact ⟨E' ++ e, rfl, sub_append e hsub⟩
+      | moveDeep => cases hstep; exact ⟨E', rfl, hsub⟩
+      | read b e =>
+        simp only [stepCovered] at hstep
+        split at hstep
+        · cases hstep
+        · rename_i hbE
+          cases hstep
+          intro h
+          split at h
+          · rename_i hcond
+            obtain ⟨_, he⟩ := hcond
+            subst he
+            have hb' : b ∉ E' := fun hmem => hbE (hsub b hmem)
+            simp only [stepMust, if_neg hb']
+          · cases h
+      | mayEdge => cases hstep; intro h; cases h
+      | cut => cases hstep; intro h; split at h <;> cases h
+      | clean c => cases hstep; intro h; cases h
+      | demandRow => cases hstep; trivial
+      | callRow rk pos tw re =>
+        cases pos with
+        | atPremise =>
+          cases hstep
+          intro h
+          unfold coveredCallAt at h
+          split at h
+          · rename_i hcond
+            obtain ⟨_, hrk, htw, hsubB⟩ := hcond
+            have hsubB' : subsetB E' re = true := sub_subsetB (sub_trans hsub (subsetB_sub hsubB))
+            simp only [stepMust]
+            rw [if_pos ⟨htw, hrk, hsubB'⟩]
+          · split at h <;> cases h
+        | above d =>
+          simp only [stepCovered] at hstep
+          split at hstep
+          · cases hstep
+          · rename_i hdE
+            cases hstep
+            intro h
+            split at h
+            · rename_i hcond
+              obtain ⟨_, hrk, htw⟩ := hcond
+              have hd' : d ∉ E' := fun hmem => hdE (hsub d hmem)
+              simp only [stepMust]
+              rw [if_neg hd', if_pos ⟨htw, hrk⟩]
+            · cases h
+        | below => cases hstep; intro h; split at h <;> cases h
+  | may k =>
+    cases step with
+    | move e =>
+      cases hstep
+      intro h
+      split at h
+      · rename_i he
+        subst he
+        rw [hview h]; rfl
+      · cases h
+    | moveDeep => cases hstep; intro h; rw [hview h]; rfl
+    | read b e =>
+      cases hstep
+      intro h
+      split at h
+      · rename_i hcond
+        obtain ⟨he, hk⟩ := hcond
+        subst he
+        rw [hview hk]
+        show (if b ∈ ([] : List Nat) then MustFact.none else MustFact.must []) = MustFact.must []
+        rw [if_neg (not_mem_nil_nat b)]
+      · cases h
+    | mayEdge => cases hstep; intro h; cases h
+    | cut => cases hstep; intro h; split at h <;> cases h
+    | clean c => cases hstep; intro h; cases h
+    | demandRow => cases hstep; intro h; cases h
+    | callRow rk pos tw re =>
+      have hnext : nextFact = .may (coveredCallMay rk pos tw re k) := by
+        cases pos <;> (simp only [stepCovered] at hstep; exact (Option.some.inj hstep).symm)
+      subst hnext
+      intro h
+      cases pos with
+      | below =>
+        simp only [coveredCallMay] at h
+        split at h <;> cases h
+      | atPremise =>
+        simp only [coveredCallMay] at h
+        split at h
+        · rename_i hcond
+          obtain ⟨hrk, hk, htw⟩ := hcond
+          rw [hview hk]
+          simp only [stepMust]
+          rw [if_pos ⟨htw, hrk, rfl⟩]
+        · split at h <;> cases h
+      | above d =>
+        simp only [coveredCallMay] at h
+        split at h
+        · rename_i hcond
+          obtain ⟨hrk, hk, htw⟩ := hcond
+          rw [hview hk]
+          simp only [stepMust]
+          rw [if_neg (not_mem_nil_nat d), if_pos ⟨htw, hrk⟩]
+        · cases h
+
+def runCovered (premiseExclusion : List Nat) : List Step → StarRunFact → Option StarRunFact
+  | [], starFact => some starFact
+  | step :: rest, starFact => (stepCovered premiseExclusion step starFact).bind (runCovered premiseExclusion rest)
+
+def runMust : List Step → MustFact → MustFact
+  | [], mustFact => mustFact
+  | step :: rest, mustFact => runMust rest (stepMust step mustFact)
+
+theorem view_run (premiseExclusion : List Nat) :
+    ∀ (steps : List Step) (starFact : StarRunFact) (mustFact : MustFact) (nextFact : StarRunFact),
+      MustView starFact mustFact → runCovered premiseExclusion steps starFact = some nextFact →
+        MustView nextFact (runMust steps mustFact) := by
+  intro steps
+  induction steps with
+  | nil => intro s t s' hv hs; cases hs; exact hv
+  | cons st rest ih =>
+    intro s t s' hv hs
+    simp only [runCovered] at hs
+    cases hstep : stepCovered premiseExclusion st s with
+    | none => rw [hstep] at hs; cases hs
+    | some s1 =>
+      rw [hstep] at hs
+      exact ih s1 (stepMust st t) s' (view_step premiseExclusion st s t s1 hv hstep) hs
+
+/-- THE MUST-START RESULT (analysis, at the STAR premise path): when the analysis gives an ro row and the must-start
+    instance contains the premise instance, the must start has `[any-taint]/∅` N at the same point. -/
+theorem ro_run_must_start_normal (premiseExclusion mustExclusion : List Nat) (steps : List Step)
+    (hrun : runCovered premiseExclusion steps (.star premiseExclusion true) = some (.may .ro))
+    (hsub : Sub mustExclusion premiseExclusion) :
+    runMust steps (.must mustExclusion) = .must [] :=
+  view_run premiseExclusion steps _ _ _ (view_start premiseExclusion mustExclusion hsub) hrun rfl
+
+/-- The analysis order: the analysis kind is never stronger than the NEW kind (`covered` is rw or equal). -/
+def KindLe (covered kind : Kind) : Prop := covered = .rw ∨ covered = kind
+
+def FactLe : StarRunFact → StarRunFact → Prop
+  | .star exclusion1 _, .star exclusion2 _ => exclusion1 = exclusion2
+  | .may kind1, .may kind2 => KindLe kind1 kind2
+  | _, _ => False
+
+theorem kindLe_ite {c1 c2 : Prop} [Decidable c1] [Decidable c2] (kind : Kind) (h : c1 → c2) :
+    KindLe (if c1 then kind else .rw) (if c2 then kind else .rw) := by
+  by_cases h1 : c1
+  · rw [if_pos h1, if_pos (h h1)]; exact Or.inr rfl
+  · rw [if_neg h1]; exact Or.inl rfl
+
+theorem kindLe_ite2 {c1 c2 d1 d2 : Prop} [Decidable c1] [Decidable c2] [Decidable d1] [Decidable d2]
+    (hc : c1 → c2) (hd : d1 → d2) (hdis : d1 → ¬ c2) :
+    KindLe (if c1 then Kind.ro else if d1 then Kind.wo else Kind.rw)
+      (if c2 then Kind.ro else if d2 then Kind.wo else Kind.rw) := by
+  by_cases h1 : c1
+  · rw [if_pos h1, if_pos (hc h1)]; exact Or.inr rfl
+  · rw [if_neg h1]
+    by_cases h2 : d1
+    · rw [if_pos h2, if_neg (hdis h2), if_pos (hd h2)]; exact Or.inr rfl
+    · rw [if_neg h2]; exact Or.inl rfl
+
+theorem stepCovered_may_rw (premiseExclusion : List Nat) (step : Step) (nextFact : StarRunFact)
+    (hstep : stepCovered premiseExclusion step (.may .rw) = some nextFact) : nextFact = .may .rw := by
+  cases step with
+  | move e => simp only [stepCovered] at hstep; cases hstep; split <;> rfl
+  | moveDeep => cases hstep; rfl
+  | read b e => cases hstep; simp
+  | mayEdge => cases hstep; rfl
+  | cut => cases hstep; rfl
+  | clean c => cases hstep; rfl
+  | demandRow => cases hstep; rfl
+  | callRow rk pos tw re => cases pos <;> (cases hstep; simp [coveredCallMay])
+
+/-- One step: the analysis result is below the NEW result. -/
+theorem covered_step_le (premiseExclusion : List Nat) (step : Step) (coveredFact kindFact nextFact : StarRunFact)
+    (hle : FactLe coveredFact kindFact) (hstep : stepCovered premiseExclusion step coveredFact = some nextFact) :
+    ∃ nextKind, stepKind premiseExclusion step kindFact = some nextKind ∧ FactLe nextFact nextKind := by
+  cases coveredFact with
+  | star E n =>
+    cases kindFact with
+    | may _ => exact absurd hle id
+    | star E' n' =>
+      have hE : E = E' := hle
+      subst hE
+      cases step with
+      | move e => cases hstep; refine ⟨_, rfl, ?_⟩; exact rfl
+      | moveDeep => cases hstep; refine ⟨_, rfl, ?_⟩; exact rfl
+      | read b e =>
+        by_cases hb : b ∈ E
+        · simp only [stepCovered, if_pos hb] at hstep; cases hstep
+        · simp only [stepCovered, if_neg hb] at hstep; cases hstep
+          refine ⟨.may (if e = [] then .ro else .rw), by simp only [stepKind, if_neg hb], ?_⟩
+          exact kindLe_ite .ro (fun h => h.2)
+      | mayEdge => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+      | cut => cases hstep; refine ⟨_, rfl, ?_⟩; exact kindLe_ite .wo (fun h => h.2)
+      | clean c => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+      | demandRow => cases hstep; refine ⟨_, rfl, ?_⟩; exact rfl
+      | callRow rk pos tw re =>
+        cases pos with
+        | atPremise =>
+          cases hstep
+          refine ⟨_, rfl, ?_⟩
+          exact kindLe_ite2 (fun h => ⟨h.2.1, h.2.2.2⟩) (fun h => h.2)
+            (fun h hc => by rw [h.2.1] at hc; cases hc.1)
+        | above d =>
+          by_cases hd : d ∈ E
+          · simp only [stepCovered, if_pos hd] at hstep; cases hstep
+          · simp only [stepCovered, if_neg hd] at hstep; cases hstep
+            refine ⟨.may (if rk = .ro then .ro else .rw), by simp only [stepKind, if_neg hd], ?_⟩
+            exact kindLe_ite .ro (fun h => h.2.1)
+        | below => cases hstep; refine ⟨_, rfl, ?_⟩; exact kindLe_ite .wo (fun h => h.2)
+  | may k =>
+    cases kindFact with
+    | star _ _ => exact absurd hle id
+    | may k' =>
+      rcases hle with hk | hk
+      · subst hk
+        have hrw := stepCovered_may_rw premiseExclusion step nextFact hstep
+        subst hrw
+        cases step with
+        | callRow rk pos tw re => cases pos <;> (refine ⟨_, rfl, ?_⟩; exact Or.inl rfl)
+        | _ => refine ⟨_, rfl, ?_⟩; exact Or.inl rfl
+      · subst hk
+        cases step with
+        | move e => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+        | moveDeep => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+        | read b e => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+        | mayEdge => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+        | cut => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+        | clean c => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+        | demandRow => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inl rfl
+        | callRow rk pos tw re =>
+          cases pos with
+          | below => cases hstep; refine ⟨_, rfl, ?_⟩; exact Or.inr rfl
+          | atPremise =>
+            cases hstep; refine ⟨_, rfl, ?_⟩
+            exact kindLe_ite2 (fun h => ⟨h.1, h.2.1⟩) id (fun h hc => by rw [h.1] at hc; cases hc.1)
+          | above d => cases hstep; refine ⟨_, rfl, ?_⟩; exact kindLe_ite .ro (fun h => ⟨h.1, h.2.1⟩)
+
+theorem covered_run_le (premiseExclusion : List Nat) :
+    ∀ (steps : List Step) (coveredFact kindFact nextFact : StarRunFact), FactLe coveredFact kindFact →
+      runCovered premiseExclusion steps coveredFact = some nextFact →
+        ∃ nextKind, runKind premiseExclusion steps kindFact = some nextKind ∧ FactLe nextFact nextKind := by
+  intro steps
+  induction steps with
+  | nil => intro a b a' hle ha; cases ha; exact ⟨b, rfl, hle⟩
+  | cons st rest ih =>
+    intro a b a' hle ha
+    simp only [runCovered] at ha
+    cases hstep : stepCovered premiseExclusion st a with
+    | none => rw [hstep] at ha; cases ha
+    | some a1 =>
+      rw [hstep] at ha
+      obtain ⟨b1, hb1, hle1⟩ := covered_step_le premiseExclusion st a b a1 hle hstep
+      obtain ⟨b', hb', hle'⟩ := ih a1 b1 a' hle1 ha
+      exact ⟨b', by simp only [runKind, hb1]; exact hb', hle'⟩
+
+/-- EVERY COVERED ROW FIRES: a row that the analysis gives ro is ro under the NEW kinds. -/
+theorem covered_ro_kind_ro (premiseExclusion : List Nat) (steps : List Step)
+    (hrun : runCovered premiseExclusion steps (.star premiseExclusion true) = some (.may .ro)) :
+    runKind premiseExclusion steps (.star premiseExclusion true) = some (.may .ro) := by
+  obtain ⟨nextKind, hnext, hle⟩ :=
+    covered_run_le premiseExclusion steps (.star premiseExclusion true) (.star premiseExclusion true) _ rfl hrun
+  cases nextKind with
+  | star _ _ => exact absurd hle id
+  | may kind =>
+    rcases hle with h | h
+    · cases h
+    · rw [hnext, ← h]
+
+/-- VECTOR (analysis): a write keep below an ro value: the must start has `[any-taint]/{g}`, not `/∅` (the NEW kind is rw,
+    `kill_not_ro`). -/
+theorem write_keep_vector : ¬ MustView (.may .ro) (stepMust (.move [5]) (.must [])) := by
+  intro h
+  have hresult := h rfl
+  cases hresult
+
+/-- VECTOR (analysis): a cleaner below an ro value: the must start has no `/∅` result (the NEW kind is rw). -/
+theorem cleaner_vector : ¬ MustView (.may .ro) (stepMust (.clean 5) (.must [])) := by
+  intro h
+  have hresult := h rfl
+  cases hresult
+
+/-- VECTOR (analysis, DV-N): a D row keeps ro under the NEW kinds, but the must start has only D there: the produced N fact
+    is new. -/
+theorem demand_row_not_covered :
+    stepKind [] .demandRow (.may .ro) = some (.may .ro) ∧ stepMust .demandRow (.must []) = .may := by
+  constructor <;> rfl
+
+/-- VECTOR (analysis, DV-N): an ro callee row of a callee without a must start for the same added fact: ro under the NEW
+    kinds, D in the must start. -/
+theorem callee_without_must_start_not_covered :
+    stepKind [] (.callRow .ro .atPremise false []) (.may .ro) = some (.may .ro) ∧
+      stepMust (.callRow .ro .atPremise false []) (.must []) = .may := by
+  constructor <;> rfl
+
+/-! ## §7 The must start of the added fact (C2); the instance condition; A1 (analysis) -/
 
 /-- `prefixB path1 path2`: the path `path1` is a prefix of the path `path2`. -/
 def prefixB : List Nat → List Nat → Bool
@@ -917,9 +1195,20 @@ theorem prefixB_refl (path : List Nat) : prefixB path path = true := by
     show (decide (accessor = accessor) && prefixB rest rest) = true
     rw [ih, decide_eq_true rfl]; rfl
 
-/-- C2 (ap.md §6.3, `RestrictedInitialPolicy.emit`) for a NORMAL must actual at `actualPath` with `actualExclusion`
-    against an `[any]` entry with the mark `*` at `entryPath`: `some exclusion` is the must premise
-    `entryPath.[any-taint]/exclusion`. -/
+theorem prefixB_append : ∀ (path rest : List Nat), prefixB path (path ++ rest) = true
+  | [], _ => rfl
+  | accessor :: tail, rest => by
+    show (decide (accessor = accessor) && prefixB tail (tail ++ rest)) = true
+    rw [prefixB_append tail rest, decide_eq_true rfl]; rfl
+
+theorem append_cons_ne : ∀ (path rest : List Nat) (first : Nat), path ≠ path ++ first :: rest
+  | [], _, _ => fun h => nomatch h
+  | accessor :: tail, rest, first => fun h =>
+    append_cons_ne tail rest first (List.cons.inj (h : accessor :: tail = accessor :: (tail ++ first :: rest))).2
+
+/-- C2 (ap.md §6.3, `RestrictedInitialPolicy.emit`) for a NORMAL must added fact at `actualPath` with `actualExclusion`
+    against an `[any]` entry with the mark `*` at `entryPath`: `some exclusion` is the must start
+    `entryPath.[any-taint]/exclusion` (the must start of the added fact). -/
 def mustEmission (entryPath actualPath actualExclusion : List Nat) : Option (List Nat) :=
   if actualPath = entryPath then some actualExclusion
   else if prefixB actualPath entryPath = true then
@@ -928,9 +1217,9 @@ def mustEmission (entryPath actualPath actualExclusion : List Nat) : Option (Lis
     | [] => none
   else none
 
-/-- The twin exists only for an actual at or above the entry. -/
-theorem twin_at_or_above (entryPath actualPath actualExclusion twinExclusion : List Nat)
-    (hemission : mustEmission entryPath actualPath actualExclusion = some twinExclusion) :
+/-- The must start exists only for an added fact at or above the entry. -/
+theorem must_start_at_or_above (entryPath actualPath actualExclusion mustExclusion : List Nat)
+    (hemission : mustEmission entryPath actualPath actualExclusion = some mustExclusion) :
     prefixB actualPath entryPath = true := by
   unfold mustEmission at hemission
   by_cases hsame : actualPath = entryPath
@@ -940,16 +1229,16 @@ theorem twin_at_or_above (entryPath actualPath actualExclusion twinExclusion : L
     · exact hprefix
     · rw [if_neg hprefix] at hemission; cases hemission
 
-/-- At the entry path, the twin exclusion is the actual exclusion. -/
-theorem twin_at (path actualExclusion : List Nat) :
+/-- At the entry path, the must start has the exclusion of the added fact. -/
+theorem must_start_at (path actualExclusion : List Nat) :
     mustEmission path path actualExclusion = some actualExclusion := by
   simp [mustEmission]
 
-/-- Above the entry path, the twin exclusion is empty. -/
-theorem twin_above_empty (entryPath actualPath actualExclusion twinExclusion : List Nat)
+/-- Above the entry path, the must start has the empty exclusion. -/
+theorem must_start_above_empty (entryPath actualPath actualExclusion mustExclusion : List Nat)
     (hdiffer : actualPath ≠ entryPath)
-    (hemission : mustEmission entryPath actualPath actualExclusion = some twinExclusion) :
-    twinExclusion = [] := by
+    (hemission : mustEmission entryPath actualPath actualExclusion = some mustExclusion) :
+    mustExclusion = [] := by
   unfold mustEmission at hemission
   rw [if_neg hdiffer] at hemission
   split at hemission
@@ -960,17 +1249,18 @@ theorem twin_above_empty (entryPath actualPath actualExclusion twinExclusion : L
     · cases hemission
   · cases hemission
 
-/-- VECTOR: an actual below the entry has no twin (C2 gives a STAR start at the first field below the entry). -/
-theorem twin_below_none : mustEmission [1] [1, 2] [] = none := by decide
+/-- VECTOR: an added fact below the entry has no must start (C2 gives a STAR start at the first field below the entry). -/
+theorem must_start_below_none : mustEmission [1] [1, 2] [] = none := by decide
 
-/-- The twin condition (spec §3.2): the twin `entryPath.[any-taint]/twinExclusion` and the STAR start
-    `starPath.*/premiseExclusion` of the same demand. T1: the same path, `twinExclusion ⊆ premiseExclusion`. T1c: the
-    twin path is a strict prefix and the first accessor below it is not in `twinExclusion`. -/
-def twinCovers (entryPath starPath twinExclusion premiseExclusion : List Nat) : Bool :=
-  if starPath = entryPath then subsetB twinExclusion premiseExclusion
-  else if prefixB entryPath starPath = true then
-    match starPath.drop entryPath.length with
-    | first :: _ => !decide (first ∈ twinExclusion)
+/-- The instance condition: the instance `upperPath.[any-taint]/upperExclusion` contains the premise instance
+    `lowerPath.*/lowerExclusion`. At the same path: `upperExclusion ⊆ lowerExclusion`. Above: the first accessor below
+    `upperPath` is not in `upperExclusion`. The key rule reads it on the added fact; the analysis reads it on the must
+    start. -/
+def instanceCovers (upperPath lowerPath upperExclusion lowerExclusion : List Nat) : Bool :=
+  if lowerPath = upperPath then subsetB upperExclusion lowerExclusion
+  else if prefixB upperPath lowerPath = true then
+    match lowerPath.drop upperPath.length with
+    | first :: _ => !decide (first ∈ upperExclusion)
     | [] => false
   else false
 
@@ -978,14 +1268,14 @@ theorem drop_self : ∀ path : List Nat, path.drop path.length = []
   | [] => rfl
   | _ :: rest => drop_self rest
 
-/-- THE TWIN CONDITION IS SOUND: every premise-instance location (below `starPath`) is a twin-instance location (below
-    `entryPath`, shifted by the path between them). -/
-theorem twin_covers_instance (entryPath starPath twinExclusion premiseExclusion : List Nat)
-    (hcovers : twinCovers entryPath starPath twinExclusion premiseExclusion = true) :
-    ∀ location, Inst premiseExclusion location →
-      Inst twinExclusion (starPath.drop entryPath.length ++ location) := by
-  unfold twinCovers at hcovers
-  by_cases hsame : starPath = entryPath
+/-- THE INSTANCE CONDITION IS SOUND: every premise-instance location (below `lowerPath`) is an upper-instance location
+    (below `upperPath`, shifted by the path between them). -/
+theorem instance_covers_sound (upperPath lowerPath upperExclusion lowerExclusion : List Nat)
+    (hcovers : instanceCovers upperPath lowerPath upperExclusion lowerExclusion = true) :
+    ∀ location, Inst lowerExclusion location →
+      Inst upperExclusion (lowerPath.drop upperPath.length ++ location) := by
+  unfold instanceCovers at hcovers
+  by_cases hsame : lowerPath = upperPath
   · subst hsame
     rw [if_pos rfl] at hcovers
     intro location hlocation
@@ -997,43 +1287,75 @@ theorem twin_covers_instance (entryPath starPath twinExclusion premiseExclusion 
       · rename_i first rest hdrop
         intro location _
         rw [hdrop]
-        cases hdecide : decide (first ∈ twinExclusion) with
+        cases hdecide : decide (first ∈ upperExclusion) with
         | false => exact admits_cons (rest ++ location) (of_decide_eq_false hdecide)
         | true => rw [hdecide] at hcovers; cases hcovers
       · cases hcovers
     · cases hcovers
 
-/-- THE KEY SOUNDNESS: an ro row of a STAR start and a twin that satisfies the twin condition: every target location is
-    tainted by the twin instance. -/
-theorem key_sound (conn : Conn) (entryPath starPath twinExclusion premiseExclusion : List Nat)
-    (taintTwin : Path → Prop) (hro : Kind.ro.Holds Whole (Inst premiseExclusion) conn)
-    (hcovers : twinCovers entryPath starPath twinExclusion premiseExclusion = true)
-    (hmust : MustInst taintTwin twinExclusion) :
-    ∀ target, Image conn (fun source => taintTwin (starPath.drop entryPath.length ++ source)) target :=
+/-- THE KEY RULE IS SOUND (produce form): an ro row of a STAR start and a NORMAL must added fact that contains the premise
+    instance: every target location is tainted, so `callerDst.[any-taint]/∅` N is sound. No other start is read. -/
+theorem key_produce_sound (conn : Conn) (actualPath starPath actualExclusion premiseExclusion : List Nat)
+    (taintActual : Path → Prop) (hro : Kind.ro.Holds Whole (Inst premiseExclusion) conn)
+    (hcovers : instanceCovers actualPath starPath actualExclusion premiseExclusion = true)
+    (hmust : MustInst taintActual actualExclusion) :
+    ∀ target, Image conn (fun source => taintActual (starPath.drop actualPath.length ++ source)) target :=
   key_claim conn _ _ _ hro (fun location hlocation =>
-    twin_covers_instance entryPath starPath twinExclusion premiseExclusion hcovers location hlocation)
+    instance_covers_sound actualPath starPath actualExclusion premiseExclusion hcovers location hlocation)
     (fun _ h => hmust _ h)
 
-/-- E12 r1: an actual `/{g}` at the entry and a STAR start `/∅` at the entry: no key rule (CURRENT D reply stays). -/
-theorem e12_no_fire : twinCovers [] [] [2] [] = false := by decide
+/-- E12 r1: an added fact `/{g}` at the STAR premise `/∅`: no produced fact (the D reply stays). -/
+theorem e12_no_produce : instanceCovers [] [] [2] [] = false := by decide
 
-/-- T1c does not read the premise exclusion: a twin `/{g}` covers a STAR start one field below through `f`. -/
-theorem t1c_ignores_premise : twinCovers [] [1] [2] [] = true := by decide
+/-- Above the STAR premise, the condition does not read the premise exclusion. -/
+theorem above_ignores_premise : instanceCovers [] [1] [2] [] = true := by decide
 
-/-- VECTOR: a twin whose exclusion has the first accessor below its path does not cover. -/
-theorem cover_excluded_none : twinCovers [] [1] [1] [] = false := by decide
+/-- VECTOR: an added fact whose exclusion has the first accessor below its path does not contain the premise instance. -/
+theorem excluded_first_no_produce : instanceCovers [] [1] [1] [] = false := by decide
 
-/-- ASSUMED engine property A1 (spec §3.3, sub-instance transfer): restricted to the locations below `starPath`, the
-    covering must start has a covering N result at every point where the must start `starPath.[any-taint]/∅` has
+/-- ANALYSIS: where the must start of the added fact contains the premise instance, the added fact does too (so the key
+    rule fires wherever the must start covers). `entryPath = actualPath ++ middle`, `starPath = entryPath ++ lower`. -/
+theorem produce_where_must_start_covers (actualPath middle lower actualExclusion premiseExclusion mustExclusion : List Nat)
+    (hemission : mustEmission (actualPath ++ middle) actualPath actualExclusion = some mustExclusion)
+    (hcovers : instanceCovers (actualPath ++ middle) (actualPath ++ middle ++ lower) mustExclusion premiseExclusion = true) :
+    instanceCovers actualPath (actualPath ++ middle ++ lower) actualExclusion premiseExclusion = true := by
+  cases middle with
+  | nil =>
+    rw [List.append_nil, must_start_at] at hemission
+    cases hemission
+    rw [List.append_nil] at hcovers
+    rw [List.append_nil]
+    exact hcovers
+  | cons first rest =>
+    have hne : actualPath ≠ actualPath ++ first :: rest := append_cons_ne actualPath rest first
+    have hfirst : first ∉ actualExclusion := by
+      intro hmem
+      unfold mustEmission at hemission
+      rw [if_neg hne, if_pos (prefixB_append actualPath (first :: rest)), List.drop_left] at hemission
+      change (if first ∈ actualExclusion then none else some []) = some mustExclusion at hemission
+      rw [if_pos hmem] at hemission
+      cases hemission
+    have hshape : actualPath ++ first :: rest ++ lower = actualPath ++ first :: (rest ++ lower) :=
+      List.append_assoc _ _ _
+    rw [hshape]
+    unfold instanceCovers
+    rw [if_neg (append_cons_ne actualPath (rest ++ lower) first).symm,
+      if_pos (prefixB_append actualPath (first :: (rest ++ lower))), List.drop_left]
+    change (!decide (first ∈ actualExclusion)) = true
+    rw [decide_eq_false hfirst]; rfl
+
+/-- ASSUMED engine property A1 (analysis only, spec §13.2): restricted to the locations below `starPath`, a must start
+    above the STAR premise has a covering N result at every point where the must start `starPath.[any-taint]/∅` has
     `[any-taint]/∅`. `coverResult steps`: the covering must start has such a result after `steps`. -/
 def SubInstance (coverResult : List Step → Prop) : Prop :=
-  ∀ steps, runTwin steps (.must []) = .must [] → coverResult steps
+  ∀ steps, runMust steps (.must []) = .must [] → coverResult steps
 
-/-- THE COVERING TWIN RESULT (T1c): under A1, an ro row of a STAR start has a covering N result of the covering twin. -/
-theorem ro_run_cover_twin (premiseExclusion : List Nat) (steps : List Step) (coverResult : List Step → Prop)
-    (hrun : runStar premiseExclusion steps (.star premiseExclusion true) = some (.may .ro))
+/-- THE COVERING MUST-START RESULT (analysis, above the STAR premise): under A1, a covered ro row has a covering N result
+    of the must start above. -/
+theorem ro_run_cover_must_start (premiseExclusion : List Nat) (steps : List Step) (coverResult : List Step → Prop)
+    (hrun : runCovered premiseExclusion steps (.star premiseExclusion true) = some (.may .ro))
     (hsub : SubInstance coverResult) : coverResult steps :=
-  hsub steps (ro_run_twin_normal premiseExclusion [] steps hrun (sub_nil _))
+  hsub steps (ro_run_must_start_normal premiseExclusion [] steps hrun (sub_nil _))
 
 /-! ## §8 Demand intersection of the exit (ap.md §6.4, `restrictConclusionOnly`) -/
 
@@ -1050,7 +1372,8 @@ inductive ExitPos where
 
 /-- CURRENT restriction of an `[any]` conclusion with the NEW kind: `some kind` when the result keeps the `[any]` tail,
     `none` when it becomes `$`. At the exit the `[any]` stays whole (`meetConclusion`); above it the target region
-    shrinks to the exit path (ro stays, wo becomes rw); below it the row is kept. -/
+    shrinks to the exit path (a read of a part: ro stays, `sub_read_ro`; wo becomes rw, `sub_read_not_wo` and
+    `sub_read_cut_not_ro`); below it the row is kept. -/
 def restrictMay (kind : Kind) : ExitPos → ExitTail → Option Kind
   | .belowExit, _ => some kind
   | .atExit, .exact => none
@@ -1062,7 +1385,7 @@ inductive MustOut where
   | must (exclusion : List Nat)
   | exact
 
-/-- CURRENT restriction of the twin conclusion `[any-taint]/∅`. -/
+/-- ANALYSIS: CURRENT restriction of the must-start result `[any-taint]/∅`. -/
 def restrictMust : ExitPos → ExitTail → MustOut
   | .belowExit, _ => .must []
   | .atExit, .exact => .exact
@@ -1072,8 +1395,8 @@ def restrictMust : ExitPos → ExitTail → MustOut
   | .atExit, .star exitExclusion => .must exitExclusion
   | .aboveExit, .star exitExclusion => .must exitExclusion
 
-/-- The exit guard of the key rule: the restricted twin result keeps `/∅`. -/
-def exitGuard : ExitPos → ExitTail → Bool
+/-- ANALYSIS: the restricted must-start result keeps `/∅`. -/
+def exitKeepsEmpty : ExitPos → ExitTail → Bool
   | .belowExit, _ => true
   | _, .exact => false
   | _, .any => true
@@ -1084,41 +1407,42 @@ theorem restrict_forget (kind : Kind) (position : ExitPos) (tail : ExitTail) :
     (restrictMay kind position tail).isSome = (restrictMay .rw position tail).isSome := by
   cases position <;> cases tail <;> rfl
 
-/-- ro survives every restriction that keeps the `[any]` tail. -/
+/-- ro survives every restriction that keeps the `[any]` tail (the restriction narrows the demand, not the flows). -/
 theorem restrict_ro_kept (position : ExitPos) (tail : ExitTail) (kind : Kind)
     (hrestrict : restrictMay .ro position tail = some kind) : kind = .ro := by
   cases position <;> cases tail <;> simp only [restrictMay] at hrestrict <;>
     first | (cases hrestrict; rfl) | cases hrestrict
 
-/-- Under the exit guard, a restricted ro row has the restricted twin result `[any-taint]/∅`. -/
-theorem restrict_guard_twin (position : ExitPos) (tail : ExitTail) (hguard : exitGuard position tail = true) :
-    restrictMust position tail = .must [] := by
+/-- ANALYSIS: when the restriction keeps `/∅`, the restricted must-start result is `[any-taint]/∅`. -/
+theorem restrict_must_start_empty (position : ExitPos) (tail : ExitTail)
+    (hkeeps : exitKeepsEmpty position tail = true) : restrictMust position tail = .must [] := by
   cases position with
   | belowExit => rfl
   | atExit =>
     cases tail with
-    | exact => cases hguard
+    | exact => cases hkeeps
     | any => rfl
     | star exitExclusion =>
       cases exitExclusion with
       | nil => rfl
-      | cons _ _ => cases hguard
+      | cons _ _ => cases hkeeps
   | aboveExit =>
     cases tail with
-    | exact => cases hguard
+    | exact => cases hkeeps
     | any => rfl
     | star exitExclusion =>
       cases exitExclusion with
       | nil => rfl
-      | cons _ _ => cases hguard
+      | cons _ _ => cases hkeeps
 
-/-- VECTOR: at a concrete-mark exit `*/{f}` ro is kept, but the twin result is `[any-taint]/{f}`: the guard is needed. -/
-theorem restrict_star_needs_guard :
+/-- VECTOR (analysis, DV-N): at a concrete-mark exit `*/{f}` ro is kept, but the must-start result is
+    `[any-taint]/{f}`: the produced `[any-taint]/∅` is new there. -/
+theorem restrict_star_exclusion :
     restrictMay .ro .atExit (.star [5]) = some .ro ∧ restrictMust .atExit (.star [5]) = .must [5] ∧
-      exitGuard .atExit (.star [5]) = false := by
+      exitKeepsEmpty .atExit (.star [5]) = false := by
   refine ⟨rfl, rfl, rfl⟩
 
-/-! ## §9 The key rule (summary application, drop form) -/
+/-! ## §9 The key rule (summary application, produce form) -/
 
 /-- Results at the caller: an N `[any-taint]/exclusion` result at a path, or a D `[any]` reply at a path. -/
 inductive Out where
@@ -1126,7 +1450,11 @@ inductive Out where
   | demandMay (path : List Nat)
   deriving DecidableEq
 
-/-- A STAR-start row read by a NORMAL must actual: its kind and its target at the caller. -/
+def Out.path : Out → List Nat
+  | .normalMust path _ => path
+  | .demandMay path => path
+
+/-- A STAR-start row read by a NORMAL must added fact: its kind and its target at the caller. -/
 structure KeyRow where
   kind : Kind
   callerDst : List Nat
@@ -1139,71 +1467,78 @@ def Covers : Out → List Nat → Prop
       ∀ first, (callerDst.drop path.length).head? = some first → first ∉ exclusion
   | .demandMay _, _ => False
 
-/-- The T1 twin result `callerDst.[any-taint]/∅` covers its own target. -/
+/-- The result `callerDst.[any-taint]/∅` covers its own target. -/
 theorem covers_same (callerDst : List Nat) : Covers (.normalMust callerDst []) callerDst := by
   refine ⟨prefixB_refl callerDst, fun _ => rfl, ?_⟩
   intro first _ hmem
   nomatch hmem
 
-/-- CURRENT: each `[any]` row gives a D reply; the twin adds its results `twinResults`. -/
-def applyCurrent (rows : List KeyRow) (twinResults : List Out) : List Out :=
-  rows.map (fun row => Out.demandMay row.callerDst) ++ twinResults
+/-- CURRENT: each `[any]` row gives a D reply; `others` are the other results at the caller (the results of the must
+    start of the same added fact among them). -/
+def applyCurrent (rows : List KeyRow) (others : List Out) : List Out :=
+  rows.map (fun row => Out.demandMay row.callerDst) ++ others
 
-/-- The key rule fires for an ro row when the twin condition and the exit guard hold (`condition`). -/
-def keyFires (condition : Bool) (kind : Kind) : Bool := condition && decide (kind = .ro)
+/-- The key rule fires for an ro row when the added fact contains the premise instance (`condition`,
+    `instanceCovers`). -/
+def produces (condition : Bool) (kind : Kind) : Bool := condition && decide (kind = .ro)
 
-/-- NEW: a firing row gives no D reply; the twin result stands for it. -/
-def applyNew (condition : Bool) (rows : List KeyRow) (twinResults : List Out) : List Out :=
-  (rows.filter (fun row => !keyFires condition row.kind)).map (fun row => Out.demandMay row.callerDst) ++ twinResults
+/-- NEW: a firing row gives `callerDst.[any-taint]/∅` N INSTEAD OF the D reply `callerDst.[any]`. -/
+def applyNew (condition : Bool) (rows : List KeyRow) (others : List Out) : List Out :=
+  rows.map (fun row => if produces condition row.kind then Out.normalMust row.callerDst [] else Out.demandMay row.callerDst)
+    ++ others
 
-/-- R0 for the summary application: every NEW result is a CURRENT result. -/
-theorem key_rule_R0 (condition : Bool) (rows : List KeyRow) (twinResults : List Out) :
-    ∀ result ∈ applyNew condition rows twinResults, result ∈ applyCurrent rows twinResults := by
-  intro result hresult
-  simp only [applyNew, applyCurrent, List.mem_append, List.mem_map, List.mem_filter] at hresult ⊢
-  rcases hresult with ⟨row, ⟨hrow, _⟩, hvalue⟩ | hresult
-  · exact Or.inl ⟨row, hrow, hvalue⟩
-  · exact Or.inr hresult
-
-/-- R0 for the summary application: no more results than CURRENT (only D replies go away). -/
-theorem key_rule_fewer_demand (condition : Bool) (rows : List KeyRow) (twinResults : List Out) :
-    (applyNew condition rows twinResults).length ≤ (applyCurrent rows twinResults).length := by
+/-- R0 for the summary application: one fact replaces one fact. -/
+theorem key_rule_count (condition : Bool) (rows : List KeyRow) (others : List Out) :
+    (applyNew condition rows others).length = (applyCurrent rows others).length := by
   simp only [applyNew, applyCurrent, List.length_append, List.length_map]
-  exact Nat.add_le_add_right (List.length_filter_le _ _) _
 
-/-- Each dropped D reply is covered by a twin result. The hypothesis is the twin result: `ro_run_twin_normal` with
-    `covers_same` (T1), or `ro_run_cover_twin` under A1 (T1c), after `restrict_guard_twin`. -/
-theorem key_rule_covered (condition : Bool) (rows : List KeyRow) (twinResults : List Out)
-    (htwin : ∀ row ∈ rows, keyFires condition row.kind = true → ∃ result ∈ twinResults, Covers result row.callerDst) :
-    ∀ row ∈ rows, Out.demandMay row.callerDst ∈ applyNew condition rows twinResults ∨
-      ∃ result ∈ applyNew condition rows twinResults, Covers result row.callerDst := by
-  intro row hrow
-  by_cases hfire : keyFires condition row.kind = true
-  · obtain ⟨result, hmem, hcovers⟩ := htwin row hrow hfire
-    exact Or.inr ⟨result, List.mem_append_right _ hmem, hcovers⟩
-  · have hfalse : keyFires condition row.kind = false := by
-      cases h : keyFires condition row.kind
-      · rfl
-      · exact absurd h hfire
-    have hkeep : (!keyFires condition row.kind) = true := by rw [hfalse]; rfl
-    exact Or.inl (List.mem_append_left _ (List.mem_map.2 ⟨row, List.mem_filter.2 ⟨hrow, hkeep⟩, rfl⟩))
+/-- R0 for the summary application: the replacing fact has the same path. -/
+theorem key_rule_paths (condition : Bool) (rows : List KeyRow) (others : List Out) :
+    (applyNew condition rows others).map Out.path = (applyCurrent rows others).map Out.path := by
+  simp only [applyNew, applyCurrent, List.map_append, List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro row _
+  simp only [Function.comp]
+  split <;> rfl
 
-/-- The step-1 prototype rule (V2): every ro row read by an N must actual gives `callerDst.[any-taint]/∅`, with no twin
-    check and no exclusion check. -/
-def applyProto (rows : List KeyRow) (twinResults : List Out) : List Out :=
-  rows.map (fun row => if row.kind = .ro then Out.normalMust row.callerDst [] else Out.demandMay row.callerDst) ++
-    twinResults
+/-- THE PRODUCED FACT IS SUBSUMED where another N result covers its target (the must start of the same added fact, §7):
+    then every NEW result is a CURRENT result, or a produced fact that a CURRENT result covers; only the D reply goes. -/
+theorem key_rule_subsumed (condition : Bool) (rows : List KeyRow) (others : List Out)
+    (hcover : ∀ row ∈ rows, produces condition row.kind = true → ∃ result ∈ others, Covers result row.callerDst) :
+    ∀ result ∈ applyNew condition rows others, result ∈ applyCurrent rows others ∨
+      ∃ cover ∈ others, ∃ path, result = Out.normalMust path [] ∧ Covers cover path := by
+  intro result hresult
+  simp only [applyNew, List.mem_append, List.mem_map] at hresult
+  rcases hresult with ⟨row, hrow, hvalue⟩ | hother
+  · by_cases hfire : produces condition row.kind = true
+    · rw [if_pos hfire] at hvalue
+      obtain ⟨cover, hmem, hcovers⟩ := hcover row hrow hfire
+      exact Or.inr ⟨cover, hmem, row.callerDst, hvalue.symm, hcovers⟩
+    · rw [if_neg hfire] at hvalue
+      exact Or.inl (List.mem_append_left _ (List.mem_map.2 ⟨row, hrow, hvalue⟩))
+  · exact Or.inl (List.mem_append_right _ hother)
 
-/-- VECTOR (V2): the prototype rule gives an N result that CURRENT does not compute. -/
-theorem unguarded_key_adds_fact :
-    Out.normalMust [7] [] ∈ applyProto [⟨.ro, [7]⟩] [] ∧ Out.normalMust [7] [] ∉ applyCurrent [⟨.ro, [7]⟩] [] := by
+/-- VECTOR (DV-N): where no other result covers the target, the produced fact is a layer change D → N. -/
+theorem key_rule_layer_change :
+    Out.normalMust [7] [] ∈ applyNew true [⟨.ro, [7]⟩] [] ∧
+      ∀ result ∈ applyCurrent [⟨.ro, [7]⟩] [], ¬ Covers result [7] := by
   constructor
-  · simp [applyProto]
-  · simp [applyCurrent]
+  · simp [applyNew, produces]
+  · intro result hresult
+    simp only [applyCurrent, List.map, List.append_nil, List.mem_singleton] at hresult
+    subst hresult
+    intro h
+    exact h
 
-/-- VECTOR: a D reply dropped without a twin result leaves its target uncovered (the key rule needs the twin). -/
-theorem drop_without_twin_uncovered : ¬ ∃ result ∈ applyNew true [⟨.ro, [7]⟩] [], Covers result [7] := by
-  have hempty : applyNew true [⟨.ro, [7]⟩] [] = [] := by decide
+/-- REJECTED drop form (round 2): a firing row gives no D reply. -/
+def applyDrop (condition : Bool) (rows : List KeyRow) (others : List Out) : List Out :=
+  (rows.filter (fun row => !produces condition row.kind)).map (fun row => Out.demandMay row.callerDst) ++ others
+
+/-- VECTOR: the drop form without a covering result leaves the target uncovered (so, without a flag, the drop form loses
+    results where the must start is D; the produce form is used). -/
+theorem drop_form_uncovered : ¬ ∃ result ∈ applyDrop true [⟨.ro, [7]⟩] [], Covers result [7] := by
+  have hempty : applyDrop true [⟨.ro, [7]⟩] [] = [] := by decide
   rw [hempty]
   intro h
   obtain ⟨_, hmem, _⟩ := h
@@ -1371,47 +1706,79 @@ theorem emission_forget (tail : NTail) : emitAtNew tail = emitAtCurrent tail.for
 theorem normalized_record_key (conn : Conn) (taint : Path → Prop) (hmust : MustInst taint [])
     (hrecord : MustRec [] [] conn) : ∀ target, Image conn taint target := by
   have hro : RoOn (Inst []) (Inst []) conn := (mustRec_iff_ro [] [] conn).1 hrecord
-  exact key_sound_T1 conn [] [] taint (fun target _ => hro target (by intro a _ hmem; nomatch hmem))
+  exact key_sound_at conn [] [] taint (fun target _ => hro target (by intro a _ hmem; nomatch hmem))
     (sub_refl []) hmust
 
-/-- VECTOR (N2a): a write after a read. The twin gives `[any-taint]/{f}` N; the STAR start gives rw, so without a must
-    start the caller gets D where CURRENT gets N. -/
+/-- VECTOR (N2a): a write after a read. The must start gives `[any-taint]/{f}` N; the STAR start gives rw, so without a
+    must start the caller gets D where CURRENT gets N. -/
 theorem n2_loses_normal_exclusion :
-    stepStar [] (.move [5]) (.may .ro) = some (.may .rw) ∧ stepTwin (.move [5]) (.must []) = .must [5] := by
+    stepKind [] (.move [5]) (.may .ro) = some (.may .rw) ∧ stepMust (.move [5]) (.must []) = .must [5] := by
   constructor <;> rfl
 
 /-- VECTOR (N2b): two derivations at one position, one ro and one rw: the conservative join does not claim; CURRENT has
-    the N result of the ro derivation in the twin. -/
+    the N result of the ro derivation in the must start. -/
 theorem n2_join_loses_disjunction : Kind.join .ro .rw = .rw := rfl
 
 /-- VECTOR (N2c): a STAR start has a fact (the read of an excluded accessor) that the must start does not have. -/
 theorem n2_star_run_extra_fact :
-    runStar [] [.read 1 []] (.star [] true) = some (.may .ro) ∧ runTwin [.read 1 []] (.must [1]) = .none := by
+    runKind [] [.read 1 []] (.star [] true) = some (.may .ro) ∧ runMust [.read 1 []] (.must [1]) = .none := by
   constructor
   · rfl
   · rfl
 
 end ApSpec.AnyKinds
 
+#print axioms ApSpec.AnyKinds.rw_holds
 #print axioms ApSpec.AnyKinds.mustRec_iff_ro
+#print axioms ApSpec.AnyKinds.reverse_ro_iff
+#print axioms ApSpec.AnyKinds.reverse_wo_iff
 #print axioms ApSpec.AnyKinds.Kind.reverse_sound
 #print axioms ApSpec.AnyKinds.Kind.reverse_complete
+#print axioms ApSpec.AnyKinds.Kind.reverse_reverse
+#print axioms ApSpec.AnyKinds.flip_flip
+#print axioms ApSpec.AnyKinds.wo_widen
+#print axioms ApSpec.AnyKinds.ro_narrow
+#print axioms ApSpec.AnyKinds.Kind.join_comm
+#print axioms ApSpec.AnyKinds.Kind.join_assoc
+#print axioms ApSpec.AnyKinds.Kind.join_idem
+#print axioms ApSpec.AnyKinds.Kind.join_rw
+#print axioms ApSpec.AnyKinds.Kind.reverse_join
 #print axioms ApSpec.AnyKinds.Kind.join_holds_left
+#print axioms ApSpec.AnyKinds.Kind.join_holds_right
+#print axioms ApSpec.AnyKinds.Kind.join_change_rw
+#print axioms ApSpec.AnyKinds.changes_rw
 #print axioms ApSpec.AnyKinds.changes_le_one
+#print axioms ApSpec.AnyKinds.join_swap
 #print axioms ApSpec.AnyKinds.fold_perm
 #print axioms ApSpec.AnyKinds.fold_ro_iff
+#print axioms ApSpec.AnyKinds.sub_refl
+#print axioms ApSpec.AnyKinds.sub_trans
+#print axioms ApSpec.AnyKinds.sub_nil
+#print axioms ApSpec.AnyKinds.inst_mono
+#print axioms ApSpec.AnyKinds.admits_cons
+#print axioms ApSpec.AnyKinds.admits_nil_path
 #print axioms ApSpec.AnyKinds.promotion_ro
 #print axioms ApSpec.AnyKinds.promotion_edge_exclusion_not_ro
 #print axioms ApSpec.AnyKinds.demand_star_read_not_ro
 #print axioms ApSpec.AnyKinds.exact_target_not_ro
 #print axioms ApSpec.AnyKinds.sub_read_ro
 #print axioms ApSpec.AnyKinds.sub_read_not_wo
+#print axioms ApSpec.AnyKinds.move_keeps
 #print axioms ApSpec.AnyKinds.kill_not_ro
 #print axioms ApSpec.AnyKinds.kill_not_wo
 #print axioms ApSpec.AnyKinds.cut_star_wo
 #print axioms ApSpec.AnyKinds.cut_not_ro
 #print axioms ApSpec.AnyKinds.cut_star_exclusion_not_wo
 #print axioms ApSpec.AnyKinds.cut_keeps_wo
+#print axioms ApSpec.AnyKinds.demand_star_read_not_wo
+#print axioms ApSpec.AnyKinds.promotion_edge_exclusion_not_wo
+#print axioms ApSpec.AnyKinds.exact_target_not_wo
+#print axioms ApSpec.AnyKinds.empty_conn_rw
+#print axioms ApSpec.AnyKinds.root_clean_rw
+#print axioms ApSpec.AnyKinds.field_move_rw
+#print axioms ApSpec.AnyKinds.sub_read_cut_not_ro
+#print axioms ApSpec.AnyKinds.exact_start_wo
+#print axioms ApSpec.AnyKinds.exact_start_not_ro
 #print axioms ApSpec.AnyKinds.start_identity
 #print axioms ApSpec.AnyKinds.call_ro
 #print axioms ApSpec.AnyKinds.call_wo
@@ -1422,42 +1789,60 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.into_at
 #print axioms ApSpec.AnyKinds.must_view_wo
 #print axioms ApSpec.AnyKinds.key_claim
-#print axioms ApSpec.AnyKinds.key_sound_T1
-#print axioms ApSpec.AnyKinds.key_sound_T1c
+#print axioms ApSpec.AnyKinds.key_sound_at
+#print axioms ApSpec.AnyKinds.key_sound_above
 #print axioms ApSpec.AnyKinds.e12_target_tainted
 #print axioms ApSpec.AnyKinds.e12_premise_not_inside
+#print axioms ApSpec.AnyKinds.e12_no_cover
 #print axioms ApSpec.AnyKinds.c1_lost_precision
 #print axioms ApSpec.AnyKinds.c1_needs_cover
 #print axioms ApSpec.AnyKinds.subsetB_sub
 #print axioms ApSpec.AnyKinds.sub_subsetB
+#print axioms ApSpec.AnyKinds.step_forget
+#print axioms ApSpec.AnyKinds.demand_row_keeps
+#print axioms ApSpec.AnyKinds.cut_star_kinds
+#print axioms ApSpec.AnyKinds.view_start
+#print axioms ApSpec.AnyKinds.sub_append
+#print axioms ApSpec.AnyKinds.coveredCallAt_d
+#print axioms ApSpec.AnyKinds.not_mem_nil_nat
 #print axioms ApSpec.AnyKinds.view_step
 #print axioms ApSpec.AnyKinds.view_run
-#print axioms ApSpec.AnyKinds.ro_run_twin_normal
-#print axioms ApSpec.AnyKinds.step_forget
+#print axioms ApSpec.AnyKinds.ro_run_must_start_normal
+#print axioms ApSpec.AnyKinds.kindLe_ite
+#print axioms ApSpec.AnyKinds.kindLe_ite2
+#print axioms ApSpec.AnyKinds.stepCovered_may_rw
+#print axioms ApSpec.AnyKinds.covered_step_le
+#print axioms ApSpec.AnyKinds.covered_run_le
+#print axioms ApSpec.AnyKinds.covered_ro_kind_ro
 #print axioms ApSpec.AnyKinds.write_keep_vector
 #print axioms ApSpec.AnyKinds.cleaner_vector
-#print axioms ApSpec.AnyKinds.demand_row_vector
-#print axioms ApSpec.AnyKinds.callee_without_twin_vector
-#print axioms ApSpec.AnyKinds.cut_star_kinds
-#print axioms ApSpec.AnyKinds.twin_at_or_above
-#print axioms ApSpec.AnyKinds.twin_at
-#print axioms ApSpec.AnyKinds.twin_above_empty
-#print axioms ApSpec.AnyKinds.twin_below_none
-#print axioms ApSpec.AnyKinds.twin_covers_instance
-#print axioms ApSpec.AnyKinds.key_sound
-#print axioms ApSpec.AnyKinds.e12_no_fire
-#print axioms ApSpec.AnyKinds.t1c_ignores_premise
-#print axioms ApSpec.AnyKinds.cover_excluded_none
-#print axioms ApSpec.AnyKinds.ro_run_cover_twin
+#print axioms ApSpec.AnyKinds.demand_row_not_covered
+#print axioms ApSpec.AnyKinds.callee_without_must_start_not_covered
+#print axioms ApSpec.AnyKinds.prefixB_refl
+#print axioms ApSpec.AnyKinds.prefixB_append
+#print axioms ApSpec.AnyKinds.append_cons_ne
+#print axioms ApSpec.AnyKinds.must_start_at_or_above
+#print axioms ApSpec.AnyKinds.must_start_at
+#print axioms ApSpec.AnyKinds.must_start_above_empty
+#print axioms ApSpec.AnyKinds.must_start_below_none
+#print axioms ApSpec.AnyKinds.drop_self
+#print axioms ApSpec.AnyKinds.instance_covers_sound
+#print axioms ApSpec.AnyKinds.key_produce_sound
+#print axioms ApSpec.AnyKinds.e12_no_produce
+#print axioms ApSpec.AnyKinds.above_ignores_premise
+#print axioms ApSpec.AnyKinds.excluded_first_no_produce
+#print axioms ApSpec.AnyKinds.produce_where_must_start_covers
+#print axioms ApSpec.AnyKinds.ro_run_cover_must_start
 #print axioms ApSpec.AnyKinds.restrict_forget
 #print axioms ApSpec.AnyKinds.restrict_ro_kept
-#print axioms ApSpec.AnyKinds.restrict_guard_twin
-#print axioms ApSpec.AnyKinds.restrict_star_needs_guard
-#print axioms ApSpec.AnyKinds.key_rule_R0
-#print axioms ApSpec.AnyKinds.key_rule_fewer_demand
-#print axioms ApSpec.AnyKinds.key_rule_covered
-#print axioms ApSpec.AnyKinds.unguarded_key_adds_fact
-#print axioms ApSpec.AnyKinds.drop_without_twin_uncovered
+#print axioms ApSpec.AnyKinds.restrict_must_start_empty
+#print axioms ApSpec.AnyKinds.restrict_star_exclusion
+#print axioms ApSpec.AnyKinds.covers_same
+#print axioms ApSpec.AnyKinds.key_rule_count
+#print axioms ApSpec.AnyKinds.key_rule_paths
+#print axioms ApSpec.AnyKinds.key_rule_subsumed
+#print axioms ApSpec.AnyKinds.key_rule_layer_change
+#print axioms ApSpec.AnyKinds.drop_form_uncovered
 #print axioms ApSpec.AnyKinds.insert_forget
 #print axioms ApSpec.AnyKinds.insert_count
 #print axioms ApSpec.AnyKinds.proto_store_grows
@@ -1468,4 +1853,5 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.emission_forget
 #print axioms ApSpec.AnyKinds.normalized_record_key
 #print axioms ApSpec.AnyKinds.n2_loses_normal_exclusion
+#print axioms ApSpec.AnyKinds.n2_join_loses_disjunction
 #print axioms ApSpec.AnyKinds.n2_star_run_extra_fact
