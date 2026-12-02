@@ -100,7 +100,7 @@ can make it; the table DS lists every site that sets the D layer.
 | Input fact | Claim | Source of the claim |
 | --- | --- | --- |
 | `y.*/factExcl` N | identity: `y·rest` holds `premisePath·rest` for `first(rest) ∉ factExcl`; `factExcl ⊇ premiseExcl` | `startFact` gives `premisePath.*/premiseExcl`; moves keep `factExcl`, writes add (`below`, `Reference.kt:274-291`) |
-| `y.*/factExcl` D, FLOW, restricted run | does not occur (DS, verdict 1) | — |
+| `y.*/factExcl` D, FLOW, restricted run | identity, as N (no later-run FLOW widening); no site makes this fact today (DS, verdict 1) | — |
 | `y.*/factExcl` D, run 1 | none | the run-1 covers drop an exclusion and give a D STAR fact (DS4, DS5); no flag tells it from a D STAR start (DS3) |
 | `y.*/factExcl (markT)` D, TAINT, every run | none | every TAINT STAR start is D (DS1); the all-marks cleaner below keeps the fact D and adds no exclusion (DS6); no flag tells them apart |
 | `y.[any-taint]/factExcl` N | `MustRec(premiseExcl, factExcl)`: `ro` on `Inst(factExcl)` | ap.md §4.1 must rows (`mustRec_iff_ro`) |
@@ -138,10 +138,11 @@ Verdict (user question "can we have `.*` at the demand layer on the later runs?"
    drops the claim on the cleaned part; D TAINT STAR rows carry it to callers (DS8).
 3. Run 1: yes, FLOW and TAINT, by the covers (DS4, DS5) and the static and GROUP layers (DS3).
 
-Kinds (U-K10 (b), DECIDED): a read below a D STAR fact is `rw` for TAINT and in run 1 (TR3, TR3a', BR7, CA14;
-`demand_star_read_not_ro`, `demand_star_read_not_wo`). For FLOW in restricted runs the case does not occur, so the step
-machine of the Lean model needs no layer (`demand_row_keeps`). The key rule reads only FLOW rows (§2.3), so the TAINT
-`rw` does not reach it.
+Kinds of a read below a D STAR fact (user, 2 Dec): run 1: `rw` (DS3-DS5: a cover can hide a dropped exclusion; TR3a',
+BR7). Later runs, FLOW: `ro` (TR3c, BR7c; no site makes such a fact today). Later runs, TAINT: `rw` until U-K11 is
+decided: the all-marks cleaner below (DS6, CL10) keeps `x.*(markT)` D with no new exclusion, so `ro` would be false for
+a read of the cleaned part (`clean(x); y = x.f;` with `RemoveAllMarks(arg(0).f[*])`: the elements of `y` lost `markT`).
+The key rule reads only FLOW rows (§2.3).
 
 ### K.3 Reversal
 
@@ -223,7 +224,7 @@ gives `[any]` D.
 | TR3 | `y = x.f;` | `x.*(markT)` D: a TAINT STAR start (DS1), any run | `y.[any](markT)` D | `y.[rw-any]` | the all-marks cleaner below (CL10) can have cleaned a part of `x.f` with no new exclusion; no flag tells | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
 | TR3a | run 1: `x.f = z;` (keep `x.* → x.*/{f}`) | `x.*/∅` N | `x.*/∅` D: the run-1 cover drops `{f}` (DS4) | same | the widening; no `[any]` is made | CURRENT |
 | TR3a' | run 1: `y = x.f;` | `x.*/∅` D (TR3a) | `y.[any]` D | `y.[rw-any]` | `x.f` holds `z` (not `ro`); the old `x.f` is gone (not `wo`) | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
-| TR3c | restricted: `y = x.f;` | `x.*/excl` D, FLOW | — | — | does not occur (K.2 verdict 1) | — |
+| TR3c | restricted: `y = x.f;` | `x.*/excl` D, FLOW | `y.[any]` D | `y.[ro-any]` | no later-run FLOW widening (user, 2 Dec); no site makes the input today (K.2 verdict 1) | CHANGED (`promotion_ro`, `demand_row_keeps`) |
 | TR8 | `y = x;` | `x.*/excl` N | `y.*/excl` N | same | a copy | CURRENT |
 | TR6 | `y = x;`, `y.g = x;`, `z = x;` | `x.[kind]`; `x.g.[kind]` | `y.[any]` D, `y.g.[any]` D; `z.g.[any]` D | `y.[kind]`, `y.g.[kind]`; `z.g.[kind]` | a copy keeps the relation | CHANGED (`move_keeps`) |
 | TR9 | `x.g = z;` | `x.*/excl` N | `x.*/(excl ∪ {g})` N | same | the keep `x.* → x.*/{g}` | CURRENT |
@@ -252,7 +253,7 @@ CT1 and `rw` for CT2).
 | BR5 | `y.f = x;` (the fact above the reversed `y.f.* → x.*`) | `y.[ro-any]`; `y.[wo-any]` or `y.[rw-any]` | `x.[any]` D | `x.[ro-any]`; `x.[rw-any]` | as TR4, TR5 | CHANGED (`sub_read_ro`; `sub_read_cut_not_ro`, `sub_read_not_wo`) |
 | BR6 | `y.f = x;` (keep) | `y.[ro-any]` or `y.[wo-any]` | `y.[any]` D | `y.[rw-any]` | the old `y.f` does not flow into the premise | CHANGED (`kill_not_ro`, `kill_not_wo`) |
 | BR7 | `y.f = x;` | `y.*(markT)` D (TAINT, any run) or `y.*/∅` D (run 1) | `x.[any]` D | `x.[rw-any]` | as TR3, TR3a' | CHANGED (`demand_star_read_not_ro`, `demand_star_read_not_wo`) |
-| BR7c | `y.f = x;` | `y.*/excl` D, FLOW, restricted | — | — | does not occur (K.2 verdict 1) | — |
+| BR7c | `y.f = x;` | `y.*/excl` D, FLOW, restricted | `x.[any]` D | `x.[ro-any]` | as TR3c | CHANGED (`promotion_ro`) |
 | CT8 | `c = b.f; d = c.g;` | B start `d.*/∅` N; or `d.$` N (mark `*`) | `c.g.*/∅` N; `b.f.g.*` cut to `b.f.[any]` D | `b.f.[wo-any]` | every part of `d` comes from below `b.f` | CHANGED (`cut_star_wo`, `cut_not_ro`; `exact_start_wo`) |
 | CT9 | `c = b.f; d = c.g; d.h = z;` | `d.*/∅` N | `d.*/{h}` N; … `b.f.[any]` D | `b.f.[rw-any]` | `d.h` comes from `z`, not from `b` | CHANGED (`cut_star_exclusion_not_wo`, `cut_not_ro`) |
 | CT10 | `c = b.f; d = c.g;` | `d.[ro-any]`; `d.[wo-any]` | `b.f.[any]` D | `b.f.[rw-any]`; `b.f.[wo-any]` | as CT3, CT4 | CHANGED (as CT3, CT4) |
@@ -934,6 +935,7 @@ read branch `tmp = x.f.g`, write branch `tmp = new; tmp.f = x`; `ret = tmp`; sin
 | # | Question | Options (first = recommended) |
 | --- | --- | --- |
 | Q-E1 | Does the MUST added fact emit the STAR start `x.*/excl` instead of the must start (§4)? | (a) yes, with U-K5 (a); (b) no: C2 as now |
+| U-K11 | A read below a TAINT D STAR fact in later runs: `ro` (user, 2 Dec) is false after the all-marks cleaner below (DS6) | (a) `rw` for TAINT (sound, no change to cleaners); (b) `ro`, and the cleaner DS6 adds the cleaned field as an exclusion of the kept fact (a CURRENT change of the cleaner result, like the rejected U-K10) |
 | U-K9' | Accept DV-N? (§8.5) | (a) accept: the produce form as specified; report changes are allowed when sound (`key_produce_sound`); measure B9 first; (b) do not accept: every produced fact must be subsumed; without a flag this needs the conservative kinds (`stepCovered`) and a key-rule condition "the added fact is at or above the entry"; this contradicts R3-4 |
 | U-K3 | Normalization (U-RO2) | (a) N0 (theorem only); (b) N2 (user text; fails R0: N2a-N2e) |
 | U-K5 | `[ro-any]` with an exclusion (keep `ro` through writes and cleaners below: TR7) | (a) add the slot `[ro-any]/excl` (the existing exclusion set, not a flag); needed for Q-E1 to equal the must start; (b) not now |
