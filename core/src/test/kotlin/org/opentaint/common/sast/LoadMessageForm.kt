@@ -10,7 +10,7 @@ private const val MAX_LENGTH = 160
  * The verbs that only a warning starts with: it tells what the loader did or found. A problem of a
  * part that the loader dropped is not such a warning: it has the form of an error under either label.
  */
-private val warningVerbs = setOf("Skipped", "Ignored", "Found")
+private val warningVerbs = setOf("Skipped", "Ignored", "Found", "Treated")
 
 private val forbiddenWords = Regex(
     """\b(will be|should|please|may|try|automata|edges?|action lists?|placeholders?|variants?|cleaners?|sections?|build|built|convert\w*)\b""",

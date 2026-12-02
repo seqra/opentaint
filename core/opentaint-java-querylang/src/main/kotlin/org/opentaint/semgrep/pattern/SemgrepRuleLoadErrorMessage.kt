@@ -60,8 +60,9 @@ class SemgrepStyleRuleIdCollision(semgrepStyleRuleId: String, otherRuleIds: List
     override val causes: List<String> = if (otherRuleIds.size == 1) emptyList() else otherRuleIds
 }
 
-class UnknownRuleIdFilter(ruleId: String) : RuleIssueNonBlockingMessage() {
+class UnknownRuleIdFilter(ruleId: String, validRuleIds: Collection<String>) : RuleIssueNonBlockingMessage() {
     override val message: String = "Found no rule with the rule ID ${backticked(ruleId)}"
+    override val unknownName: UnknownName = UnknownName(ruleId, validRuleIds.sorted())
 }
 
 class SkippedSelectedRuleBySeverity(ruleId: String, severity: String) : RuleIssueNonBlockingMessage() {
@@ -99,13 +100,24 @@ class MissingRuleProperty(property: String, isEmpty: Boolean = false) : RuleIssu
     override val message: String = if (isEmpty) "The property `$property` is empty" else "Missing the property `$property`"
 }
 
+class UnknownSeverity(severity: String, knownSeverities: Collection<String>) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Treated the unknown severity ${backticked(severity)} as note"
+    override val unknownName: UnknownName = UnknownName(severity, knownSeverities.sorted())
+}
+
 /** An override of a rule that is not loaded: [targetRuleId] is unknown, disabled, or failed to load. */
-class RuleOverridesNothing(targetRuleId: String, isKnown: Boolean, isDisabled: Boolean) : RuleIssueNonBlockingMessage() {
+class RuleOverridesNothing(
+    targetRuleId: String,
+    isKnown: Boolean,
+    isDisabled: Boolean,
+    validRuleIds: Collection<String>,
+) : RuleIssueNonBlockingMessage() {
     override val message: String = when {
         !isKnown -> "Ignored the override of the unknown rule ${backticked(targetRuleId)}"
         isDisabled -> "Ignored the override of the disabled rule ${backticked(targetRuleId)}"
         else -> "Ignored the override of the rule ${backticked(targetRuleId)}, which failed to load"
     }
+    override val unknownName: UnknownName? = if (isKnown) null else UnknownName(targetRuleId, validRuleIds.sorted())
 }
 
 class OverriddenByFailedRule(overridingRuleId: String) : RuleIssueBlockingMessage() {
@@ -168,8 +180,9 @@ class JoinedRuleWithoutSources(itemId: String) : RuleIssueBlockingMessage() {
         "The rule joined as ${joinAlias(itemId)} on the left of `->` has no source that can be matched"
 }
 
-class RefRuleNotRegistered(ruleId: String) : RuleIssueBlockingMessage() {
+class RefRuleNotRegistered(ruleId: String, validRuleIds: Collection<String>) : RuleIssueBlockingMessage() {
     override val message: String = "Unknown rule ${backticked(ruleId)} in `refs`"
+    override val unknownName: UnknownName = UnknownName(ruleId, validRuleIds.sorted())
 }
 
 class RefRuleDisabled(ruleId: String) : RuleIssueBlockingMessage() {

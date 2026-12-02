@@ -92,6 +92,9 @@ class SemgrepRuleLoader(
         supportedRules.forEach {
             val ruleId = SemgrepRuleUtils.getRuleId(ruleSetName, it.id)
             val trace = semgrepFileTrace.ruleTrace(ruleId, it.id)
+            if (it.severity.uppercase() !in KNOWN_SEVERITIES) {
+                trace.stepTrace(Step.LOAD_RULESET).error(UnknownSeverity(it.severity, KNOWN_SEVERITIES))
+            }
             registerRule(RegisteredRule(ruleId, it, pathInfo, trace))
         }
 
@@ -223,9 +226,10 @@ class SemgrepRuleLoader(
         }
 
         val ruleIdsBySemgrepStyleId = registeredRules.keys.groupBy(SemgrepRuleUtils::getSemgrepStyleRuleId)
-        val unknownRuleIds = (filters.include + filters.exclude).filterNot { it in registeredRules } +
-            (filters.semgrepStyleInclude + filters.semgrepStyleExclude).filterNot { it in ruleIdsBySemgrepStyleId }
-        unknownRuleIds.forEach { trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter(it)) }
+        (filters.include + filters.exclude).filterNot { it in registeredRules }
+            .forEach { trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter(it, registeredRules.keys)) }
+        (filters.semgrepStyleInclude + filters.semgrepStyleExclude).filterNot { it in ruleIdsBySemgrepStyleId }
+            .forEach { trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter(it, ruleIdsBySemgrepStyleId.keys)) }
     }
 
     /** Why a selected rule does not run, unless it has an error that says it. */
@@ -310,7 +314,14 @@ class SemgrepRuleLoader(
             if (info == null) {
                 registeredRules[overrideId]?.ruleTrace
                     ?.stepTrace(Step.LOAD_RULESET)
-                    ?.error(RuleOverridesNothing(ruleId, isKnown = ruleId in registeredRules, isDisabled = ruleId in disabledRules))
+                    ?.error(
+                        RuleOverridesNothing(
+                            ruleId,
+                            isKnown = ruleId in registeredRules,
+                            isDisabled = ruleId in disabledRules,
+                            validRuleIds = registeredRules.keys,
+                        ),
+                    )
                 continue
             }
             parsedRules[ruleId] = RuleOverride(overrideId, info)
@@ -594,7 +605,7 @@ class SemgrepRuleLoader(
         val parsedRule = parsedRules[ruleId]
         if (parsedRule == null) {
             when (ruleId) {
-                !in registeredRules -> trace.error(RefRuleNotRegistered(ruleId))
+                !in registeredRules -> trace.error(RefRuleNotRegistered(ruleId, registeredRules.keys))
                 in disabledRules -> trace.error(RefRuleDisabled(ruleId))
                 else -> trace.refRuleNotLoaded(ruleId, joinRuleId)
             }
@@ -858,5 +869,8 @@ class SemgrepRuleLoader(
 
     companion object {
         private val cweRegex = Regex("CWE-(\\d+).*", RegexOption.IGNORE_CASE)
+
+        /** The severities of Semgrep and of SARIF, which the rules use. */
+        private val KNOWN_SEVERITIES = listOf("CRITICAL", "HIGH", "ERROR", "MEDIUM", "WARNING", "LOW", "INFO", "NOTE")
     }
 }

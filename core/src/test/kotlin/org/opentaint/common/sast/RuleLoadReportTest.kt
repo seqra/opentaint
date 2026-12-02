@@ -62,7 +62,7 @@ class RuleLoadReportTest {
         val unknownProperty = UnknownProperty("pattern-foo", line = 3, column = 5, validProperties = listOf("pattern"))
         val regex = NotImplementedRegex(RulePart.RULE, "eval", negated = false)
         val trace = SemgrepLoadTrace()
-        trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter("java/a.yaml:x"))
+        trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter("java/a.yaml:x", listOf("java/a.yaml:a")))
         trace.error(Step.LOAD_RULESET, NoRuleSelected())
         trace.fileTrace("/rules/java/clean.yaml").ruleTrace("java/clean.yaml:b", "b").info("Skip disabled rule")
         val fileA = trace.fileTrace("/rules/java/a.yaml")
@@ -80,7 +80,7 @@ class RuleLoadReportTest {
         assertEquals(
             RuleLoadReport(
                 errors = listOf(NoRuleSelected().problem()),
-                warnings = listOf(UnknownRuleIdFilter("java/a.yaml:x").problem()),
+                warnings = listOf(UnknownRuleIdFilter("java/a.yaml:x", listOf("java/a.yaml:a")).problem()),
                 files = listOf(
                     File(
                         "/rules/java/a.yaml",
@@ -138,7 +138,8 @@ class RuleLoadReportTest {
         val report = load(root, ruleIds = listOf("java/a.yaml:good", "java/a.yaml:bad", "java/a.yaml:missing"))
 
         assertEquals(emptyList(), report.errors)
-        assertEquals(listOf(UnknownRuleIdFilter("java/a.yaml:missing").problem()), report.warnings)
+        val ruleIds = listOf("bad", "good", "other", "other-taint").map { "java/a.yaml:$it" }
+        assertEquals(listOf(UnknownRuleIdFilter("java/a.yaml:missing", ruleIds).problem()), report.warnings)
         assertEquals(
             listOf(java.resolve("a.yaml") to listOf("bad"), java.resolve("b.yaml") to emptyList()),
             report.files.map { file -> Path.of(file.path) to file.rules.map { it.id } },

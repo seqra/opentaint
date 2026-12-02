@@ -1,5 +1,7 @@
 package org.opentaint.semgrep.pattern
 
+import org.opentaint.dataflow.configuration.CommonTaintConfigurationSinkMeta
+import org.opentaint.dataflow.configuration.UnknownName
 import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 import org.opentaint.semgrep.pattern.conversion.JavaLanguageStrategy
@@ -172,6 +174,33 @@ class SemgrepLoadTraceTest {
             trace.problemsByRule(),
         )
         assertEquals(setOf("unknown", "disabled", "broken", "override-x", "override-y"), loaded)
+        assertEquals(
+            UnknownName(
+                "java/t.yaml:nothing",
+                listOf(
+                    "base", "broken", "broken-target", "disabled", "disabled-target", "override", "override-x", "override-y",
+                    "twice-overridden", "unknown",
+                ).map { "java/t.yaml:$it" },
+            ),
+            trace.errorEntries().single { it.message.startsWith("Ignored the override of the unknown rule") }.problem.unknownName,
+        )
+    }
+
+    @Test
+    fun `unknown severity is a warning with the known ones and makes the rule a note`() {
+        val trace = SemgrepLoadTrace()
+        val loader = SemgrepRuleLoader(listOf(JavaLanguageStrategy()))
+        val rules = "rules:\n" + rule("typo", "pattern: a()").replace("severity: ERROR", "severity: EROR")
+        loader.registerRuleSet(rules, Path("java/t.yaml"), Path("/rules"), trace)
+        val loaded = loader.loadRules(trace = trace).rulesWithMeta.single().second
+
+        assertEquals(CommonTaintConfigurationSinkMeta.Severity.Note, loaded.severity)
+        val warning = trace.errorEntries().single()
+        assertEquals(Severity.NON_BLOCKING to "Treated the unknown severity `EROR` as note", warning.severity to warning.message)
+        assertEquals(
+            UnknownName("EROR", listOf("CRITICAL", "ERROR", "HIGH", "INFO", "LOW", "MEDIUM", "NOTE", "WARNING")),
+            warning.problem.unknownName,
+        )
     }
 
     @Test
