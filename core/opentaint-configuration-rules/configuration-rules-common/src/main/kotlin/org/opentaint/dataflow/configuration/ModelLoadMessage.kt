@@ -10,9 +10,13 @@ import com.charleskorn.kaml.YamlScalar
 import com.charleskorn.kaml.YamlTaggedNode
 
 /** A problem of a pass-through model file. The loader decides whether it is an error or a warning. */
-sealed class ModelLoadMessage(val message: String, val causes: List<String> = emptyList()) {
+sealed class ModelLoadMessage(
+    val message: String,
+    val causes: List<String> = emptyList(),
+    val unknownName: UnknownName? = null,
+) {
     fun toProblem(location: Location? = null): LoadProblem =
-        LoadProblem(message + location?.let { " at line ${it.line}, column ${it.column}" }.orEmpty(), causes)
+        LoadProblem(message + location?.let { " at line ${it.line}, column ${it.column}" }.orEmpty(), causes, unknownName)
 }
 
 object PathDoesNotExist : ModelLoadMessage("The path does not exist")
@@ -42,12 +46,12 @@ class EmptyProperty(property: String) : ModelLoadMessage("The property `$propert
 class DuplicateProperty(name: String) : ModelLoadMessage("Duplicate property `$name`")
 
 class UnknownProperty(name: String, validNames: Collection<String>) :
-    ModelLoadMessage("Unknown property `$name`", listOfNotNull(validNamesCause(name, validNames, "properties")))
+    ModelLoadMessage("Unknown property `$name`", unknownName = UnknownName(name, validNames.sorted()))
 
 /** A property of a model file that the loader does not read: [validNames] are the ones it reads or ignores. */
 class IgnoredProperty(name: String, validNames: Collection<String>) : ModelLoadMessage(
     if (name in validNames) "Ignored the property `$name`" else "Ignored the unknown property `$name`",
-    if (name in validNames) emptyList() else listOfNotNull(validNamesCause(name, validNames, "properties")),
+    unknownName = UnknownName(name, validNames.sorted()).takeUnless { name in validNames },
 )
 
 /** An invalid value that kaml found, with its [error]. */
@@ -68,22 +72,7 @@ class InvalidAccessPathModifier(modifier: String) : ModelLoadMessage("Invalid ac
 class InvalidSignature(signature: String) : ModelLoadMessage("Invalid signature `$signature`")
 
 class UnknownCondition(name: String, validNames: Collection<String>) :
-    ModelLoadMessage("Unknown condition `$name`", listOfNotNull(validNamesCause(name, validNames, "conditions")))
-
-private const val MAX_LISTED_NAMES = 5
-
-/**
- * The cause for an unknown [name] of [kind]: the closest valid name when one is close, else the
- * valid names when there are few of them, else null.
- */
-fun validNamesCause(name: String, validNames: Collection<String>, kind: String): String? {
-    val closest = closestName(name, validNames)
-    return when {
-        closest != null -> "did you mean `$closest`?"
-        validNames.size <= MAX_LISTED_NAMES -> "valid $kind are ${validNames.sorted().joinWithAnd { "`$it`" }}"
-        else -> null
-    }
-}
+    ModelLoadMessage("Unknown condition `$name`", unknownName = UnknownName(name, validNames.sorted()))
 
 private fun YamlPath.humanReadableOrNull(): String? = toHumanReadableString().takeUnless { it == "<root>" }
 

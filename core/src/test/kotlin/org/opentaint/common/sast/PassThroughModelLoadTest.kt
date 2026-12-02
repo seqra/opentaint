@@ -8,6 +8,7 @@ import org.opentaint.common.sast.rules.PassThroughModelLoadReport.File
 import org.opentaint.common.sast.rules.PassThroughModels
 import org.opentaint.common.sast.rules.loadPassThroughModels
 import org.opentaint.dataflow.configuration.LoadProblem
+import org.opentaint.dataflow.configuration.UnknownName
 import org.opentaint.dataflow.configuration.go.serialized.GoConfigurationLoader
 import org.opentaint.dataflow.configuration.jvm.serialized.JavaConfigurationLoader
 import org.opentaint.go.sast.project.GoProjectAnalysisOptions
@@ -123,15 +124,16 @@ class PassThroughModelLoadTest {
         val cases = mapOf(
             "passThrough: 5\n" to
                 LoadProblem("Invalid value of `passThrough` at line 2, column 14", listOf("Expected a list, but got a scalar value")),
-            "passthrough: []\n" to
-                LoadProblem("Unknown property `passthrough` at line 2, column 1", listOf("did you mean `passThrough`?")),
-            "foo: 1\n" to LoadProblem("Unknown property `foo` at line 2, column 1"),
             "source: []\n" to LoadProblem("Missing the property `passThrough`"),
             "sink: []\npassThrough: []\n" to LoadProblem("The property `passThrough` is empty at line 3, column 1"),
             "passThrough:\n" to LoadProblem("The property `passThrough` is empty at line 2, column 1"),
         )
         for (language in listOf("java", "go")) {
-            cases.forEach { (text, problem) ->
+            val properties = (if (language == "java") javaLoader else goLoader).properties.sorted()
+            val unknown = listOf("passthrough", "foo").associate { name ->
+                "$name: 1\n" to LoadProblem("Unknown property `$name` at line 2, column 1", unknownName = UnknownName(name, properties))
+            }
+            (cases + unknown).forEach { (text, problem) ->
                 assertEquals(
                     File(modelPath, language, models = 0).errors(problem),
                     loadOne("language: $language\n$text", setOf(language)),
@@ -157,21 +159,42 @@ class PassThroughModelLoadTest {
             "  copy: 5\n" to
                 LoadProblem("Invalid value of `passThrough[0].copy` at line 4, column 9", listOf("Expected a list, but got a scalar value")),
             "" to LoadProblem("Missing the property `copy` in `passThrough[0]` at line 3, column 3"),
-            "  cpy: []\n" to LoadProblem("Unknown property `cpy` at line 4, column 3", listOf("did you mean `copy`?")),
         )
         val javaOnly = mapOf(
             "  copy:\n  - from: []\n    to: result\n" to LoadProblem("Invalid position `[]` at line 5, column 11"),
+            "  cpy: []\n" to LoadProblem(
+                "Unknown property `cpy` at line 4, column 3",
+                unknownName = UnknownName(
+                    "cpy",
+                    listOf(
+                        "bypassVerification", "condition", "copy", "function", "info", "overrides", "serializedId",
+                        "signature", "taintCopyOnly",
+                    ),
+                ),
+            ),
             "  signature: int\n  copy: []\n" to LoadProblem("Invalid signature `int` at line 4, column 14"),
             "  condition: false\n  copy: []\n" to
                 LoadProblem("Invalid value of `passThrough[0].condition` at line 4, column 14", listOf("expected `true` or a map")),
-            "  condition: {tainte: x}\n  copy: []\n" to
-                LoadProblem("Unknown condition `tainte` at line 4, column 14", listOf("did you mean `tainted`?")),
+            "  condition: {tainte: x}\n  copy: []\n" to LoadProblem(
+                "Unknown condition `tainte` at line 4, column 14",
+                unknownName = UnknownName(
+                    "tainte",
+                    listOf(
+                        "allOf", "annotatedWith", "anyOf", "constantEq", "constantGt", "constantLt", "constantMatches",
+                        "isConstant", "isNull", "not", "tainted", "typeIs",
+                    ),
+                ),
+            ),
         )
 
         (sameInGo + javaOnly).forEach { (rest, problem) ->
             assertEquals(listOf(problem), loadOne("language: java\n${model("com.foo.Wrapper#wrap", rest)}").errors, rest)
         }
-        sameInGo.forEach { (rest, problem) ->
+        val goModel = mapOf(
+            "  cpy: []\n" to
+                LoadProblem("Unknown property `cpy` at line 4, column 3", unknownName = UnknownName("cpy", listOf("copy", "function", "taintCopyOnly"))),
+        )
+        (sameInGo + goModel).forEach { (rest, problem) ->
             assertEquals(listOf(problem), loadOne("language: go\n${model("{ package: p, name: n }", rest)}", setOf("go")).errors, rest)
         }
         assertEquals(
@@ -263,7 +286,10 @@ class PassThroughModelLoadTest {
         assertEquals(
             File(modelPath, "go", models = 3).warnings(
                 LoadProblem("Ignored the property `source` at line 30, column 1"),
-                LoadProblem("Ignored the unknown property `sinks` at line 31, column 1", listOf("did you mean `sink`?")),
+                LoadProblem(
+                    "Ignored the unknown property `sinks` at line 31, column 1",
+                    unknownName = UnknownName("sinks", goLoader.properties.sorted()),
+                ),
                 LoadProblem("Missing the property `to` in `passThrough[0].copy[1]` at line 6, column 5"),
                 LoadProblem("Invalid value of `passThrough[0].copy[2].from` at line 7, column 13", listOf("expected a position or a list")),
                 LoadProblem("Invalid value of `passThrough[0].copy[3]` at line 8, column 5", objectExpected),
@@ -283,10 +309,13 @@ class PassThroughModelLoadTest {
                     "Invalid value of `passThrough[10].function.receiver` at line 23, column 46",
                     listOf("expected `true` or `false`"),
                 ),
-                LoadProblem("Unknown property `typ` at line 25, column 36", listOf("did you mean `type`?")),
+                LoadProblem(
+                    "Unknown property `typ` at line 25, column 36",
+                    unknownName = UnknownName("typ", listOf("name", "package", "receiver", "type")),
+                ),
                 LoadProblem(
                     "Unknown property `kind` at line 29, column 82",
-                    listOf("valid properties are `from`, `taintKind`, and `to`"),
+                    unknownName = UnknownName("kind", listOf("from", "taintKind", "to")),
                 ),
             ),
             report().single(),
@@ -322,11 +351,12 @@ class PassThroughModelLoadTest {
     }
 
     @Test
-    fun `report has problem lists and writes causes only when there are some`() {
+    fun `report has problem lists and writes causes and the unknown name only when there are some`() {
         load(
             tmp.resolve("missing.yaml"),
             file("python.yaml", "language: python\n"),
             file("schema.yaml", "language: java\npassThrough: 5\n"),
+            file("unknown.yaml", "language: java\nfoo: 1\n"),
             file("good.yaml", javaModels),
         )
 
@@ -337,13 +367,14 @@ class PassThroughModelLoadTest {
                 setOf("path", "models", "errors"),
                 setOf("path", "language", "models", "errors"),
                 setOf("path", "language", "models", "errors"),
+                setOf("path", "language", "models", "errors"),
                 setOf("path", "language", "models"),
             ),
             files.map { it.keys },
         )
         assertEquals(
-            listOf(setOf("message"), setOf("message"), setOf("message", "causes")),
-            files.take(3).map { it.getValue("errors").jsonArray.single().jsonObject.keys },
+            listOf(setOf("message"), setOf("message"), setOf("message", "causes"), setOf("message", "unknownName")),
+            files.take(4).map { it.getValue("errors").jsonArray.single().jsonObject.keys },
         )
     }
 
