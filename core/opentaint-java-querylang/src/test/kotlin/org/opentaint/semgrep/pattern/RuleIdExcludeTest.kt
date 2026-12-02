@@ -177,7 +177,7 @@ class RuleIdExcludeTest {
             val trace = SemgrepLoadTrace()
             loader.registerRuleSet(lib, Path("lib.yaml"), Path("."), trace)
             loader.registerRuleSet(join, Path("j.yaml"), Path("."), trace)
-            return loader.loadRules(ruleIdExclude = exclude) to trace
+            return loader.loadRules(ruleIdExclude = exclude, trace = trace) to trace
         }
 
         val (result, trace) = load(listOf("lib.yaml:source-a"))
@@ -191,5 +191,9 @@ class RuleIdExcludeTest {
         val (emptyResult, emptyTrace) = load(listOf("lib.yaml:source-a", "lib.yaml:source-b"))
         assertTrue(emptyResult.rulesWithMeta.isEmpty())
         assertTrue(emptyTrace.errorMessages().isEmpty(), emptyTrace.errorMessages().toString())
+        assertEquals(
+            "Skipped the rule `j.yaml:joined` because all rules joined as `src` are excluded",
+            emptyTrace.entries.filterIsInstance<SemgrepErrorEntry>().first().message,
+        )
     }
 }

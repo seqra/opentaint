@@ -41,6 +41,34 @@ class RuleFilterSelectionTest {
             message: x
             languages: [java]
             pattern: disabledSink(...)
+          - id: base
+            severity: ERROR
+            message: x
+            languages: [java]
+            pattern: baseSink(...)
+          - id: replacement
+            options: { overrides: base }
+            severity: ERROR
+            message: x
+            languages: [java]
+            pattern: replacementSink(...)
+          - id: joined
+            severity: ERROR
+            message: x
+            languages: [java]
+            mode: join
+            join:
+              rules:
+                - id: inner
+                  severity: ERROR
+                  message: x
+                  languages: [java]
+                  pattern: inner(${'$'}X)
+              refs:
+                - rule: inner
+                  as: a
+              on:
+                - 'a.${'$'}X -> a.${'$'}X'
     """.trimIndent()
 
     private fun load(
@@ -88,56 +116,7 @@ class RuleFilterSelectionTest {
     }
 
     @Test
-    fun `filters that leave no rule report an error`() {
-        listOf(
-            load(semgrepStyleRuleIdFilter = listOf("java.no-such")),
-            load(ruleIdExclude = listOf("java/t.yaml:keep-me")),
-        ).forEach { (result, trace) ->
-            assertTrue(result.rulesWithMeta.isEmpty())
-            assertTrue(result.noRuleSelected)
-            assertEquals(
-                listOf("No rule is left to run"),
-                trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING),
-            )
-        }
-    }
-
-    @Test
-    fun `a selected rule that another filter leaves out gets a warning with the reason`() {
-        val (result, trace) = load(
-            ruleSet = skippedRules,
-            severity = listOf(Severity.Warning, Severity.Error),
-            ruleIdFilter = listOf("java/t.yaml:note-rule", "java/t.yaml:lib-rule"),
-            semgrepStyleRuleIdFilter = listOf("java.disabled-rule", "java.note-rule"),
-        )
-
-        assertTrue(result.rulesWithMeta.isEmpty())
-        assertTrue(result.noRuleSelected)
-        assertEquals(
-            listOf(
-                "Skipped the rule `java/t.yaml:note-rule` of the severity note",
-                "Skipped the library rule `java/t.yaml:lib-rule`",
-                "Skipped the disabled rule `java/t.yaml:disabled-rule`",
-            ),
-            trace.runEntries(SemgrepErrorEntry.Severity.NON_BLOCKING),
-        )
-        assertEquals(listOf("No rule is left to run"), trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING))
-    }
-
-    @Test
-    fun `a selected rule that is loaded or excluded gets no warning`() {
-        val (result, trace) = load(
-            ruleSet = skippedRules,
-            ruleIdFilter = listOf("java/t.yaml:note-rule", "java/t.yaml:lib-rule"),
-            ruleIdExclude = listOf("java/t.yaml:lib-rule"),
-        )
-
-        assertEquals(listOf("note-rule"), result.rulesWithMeta.map { it.second.shortRuleId })
-        assertTrue(trace.entries.isEmpty(), trace.entries.toString())
-    }
-
-    @Test
-    fun `a run with no rule that loads reports an error without any filter`() {
+    fun `a run with no rule to run reports an error with or without filters`() {
         val brokenRules = """
             rules:
               - id: broken
@@ -148,8 +127,10 @@ class RuleFilterSelectionTest {
         """.trimIndent()
 
         listOf(
-            load(ruleSet = brokenRules),
+            load(semgrepStyleRuleIdFilter = listOf("java.no-such")),
+            load(ruleIdExclude = listOf("java/t.yaml:keep-me")),
             load(severity = listOf(Severity.Note)),
+            load(ruleSet = brokenRules),
         ).forEach { (result, trace) ->
             assertTrue(result.rulesWithMeta.isEmpty())
             assertTrue(result.noRuleSelected)
@@ -158,100 +139,39 @@ class RuleFilterSelectionTest {
     }
 
     @Test
-    fun `a selected rule that is overridden or only used inside a join gets a warning with the reason`() {
-        val ruleSet = """
-            rules:
-              - id: base
-                severity: ERROR
-                message: x
-                languages: [java]
-                pattern: baseSink(...)
-              - id: replacement
-                options: { overrides: base }
-                severity: ERROR
-                message: x
-                languages: [java]
-                pattern: replacementSink(...)
-              - id: joined
-                severity: ERROR
-                message: x
-                languages: [java]
-                mode: join
-                join:
-                  rules:
-                    - id: inner
-                      severity: ERROR
-                      message: x
-                      languages: [java]
-                      pattern: inner(${'$'}X)
-                  refs:
-                    - rule: inner
-                      as: a
-                  on:
-                    - 'a.${'$'}X -> a.${'$'}X'
-        """.trimIndent()
-
-        val (result, trace) = load(
-            ruleSet = ruleSet,
-            ruleIdFilter = listOf("java/t.yaml:base", "java/t.yaml:inner"),
+    fun `a selected rule that does not run gets a warning with the reason`() {
+        val (_, trace) = load(
+            ruleSet = skippedRules,
+            severity = listOf(Severity.Warning, Severity.Error),
+            ruleIdFilter = listOf("java/t.yaml:note-rule", "java/t.yaml:lib-rule", "java/t.yaml:base", "java/t.yaml:inner"),
+            semgrepStyleRuleIdFilter = listOf("java.disabled-rule", "java.note-rule"),
         )
 
-        assertTrue(result.rulesWithMeta.isEmpty())
         assertEquals(
             listOf(
+                "Skipped the rule `java/t.yaml:note-rule` of the severity note",
+                "Skipped the library rule `java/t.yaml:lib-rule`",
                 "Skipped the rule `java/t.yaml:base` because the rule `java/t.yaml:replacement` overrides it",
                 "Skipped the rule `java/t.yaml:inner` that is only used inside the join `java/t.yaml:joined`",
+                "Skipped the disabled rule `java/t.yaml:disabled-rule`",
             ),
             trace.runEntries(SemgrepErrorEntry.Severity.NON_BLOCKING),
         )
-        assertEquals(listOf("No rule is left to run"), trace.runEntries(SemgrepErrorEntry.Severity.BLOCKING))
     }
 
     @Test
-    fun `a join whose tag resolves only to excluded rules gets a warning`() {
-        val ruleSet = """
-            rules:
-              - id: source-a
-                options: { lib: true }
-                tags: [src]
-                severity: NOTE
-                message: x
-                languages: [java]
-                pattern: ${'$'}X = sourceA();
-              - id: sink
-                options: { lib: true }
-                severity: NOTE
-                message: x
-                languages: [java]
-                pattern: sink(${'$'}X);
-              - id: joined
-                severity: ERROR
-                message: x
-                languages: [java]
-                mode: join
-                join:
-                  refs:
-                    - tag: src
-                      as: a
-                    - rule: sink
-                      as: b
-                  on:
-                    - 'a.${'$'}X -> b.${'$'}X'
-        """.trimIndent()
-
-        val (result, trace) = load(ruleSet = ruleSet, ruleIdExclude = listOf("java/t.yaml:source-a"))
-
-        assertTrue(result.rulesWithMeta.isEmpty())
-        assertEquals(
-            listOf("Skipped the rule `java/t.yaml:joined` because all rules joined as `a` are excluded"),
-            trace.runEntries(SemgrepErrorEntry.Severity.NON_BLOCKING),
-        )
-    }
-
-    @Test
-    fun `no filter means nothing to check`() {
-        val (result, trace) = load()
-        assertFalse(result.noRuleSelected)
-        assertTrue(trace.entries.isEmpty())
+    fun `no filter, a selected rule that is loaded, and an excluded rule get no warning`() {
+        listOf(
+            load() to listOf("keep-me"),
+            load(
+                ruleSet = skippedRules,
+                ruleIdFilter = listOf("java/t.yaml:note-rule", "java/t.yaml:lib-rule"),
+                ruleIdExclude = listOf("java/t.yaml:lib-rule"),
+            ) to listOf("note-rule"),
+        ).forEach { (run, loaded) ->
+            val (result, trace) = run
+            assertEquals(loaded, result.rulesWithMeta.map { it.second.shortRuleId })
+            assertTrue(trace.entries.isEmpty(), trace.entries.toString())
+        }
     }
 }
