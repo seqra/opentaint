@@ -30,6 +30,11 @@ import ApSpec.RoAny
     (`key_rule_layer_change`, DV-N); the rejected drop form (`drop_form_uncovered`).
   * §10 The store: one row per position, kinds joined (`insert_forget`, `insert_count`); prototype VECTORS (V1).
   * §11 Transports and hand-off; normalization; N2 VECTORS.
+  * §12 Demand kinds (round 8): no kind narrows a start (`every_kind_allows_full_conn`); the pair kind under a wider
+    instance or region (`ro_inst_widen`, `wo_inst_widen_vector`, `ro_region_widen_vector`); PROPOSED P-K5, the pair kind
+    refines an rw row at its exit (`refine_sound`) and its VECTORS.
+  * §13 Cover lift (round 8): a covered row below gives wo or rw to the covering row (`liftBelow_sound`,
+    `liftBelow_ro_vector`, `cover_join_sound`); the store with the lift keeps the CURRENT positions (`insertLift_forget`).
 
   Model differences (spec §22): one premise instance and one target position per row; regions are path sets without
   types; the step machine is the forward restricted STAR start (run 1 and the other starts use the relation-level
@@ -1748,6 +1753,198 @@ theorem n2_star_run_extra_fact :
   · rfl
   · rfl
 
+/-! ## §12 Demand kinds (spec round 8: §4, §5, §7.3) -/
+
+/-- C2 (spec §4, DK1-DK3): every kind holds when every location is connected. So no kind proves that a location of a
+    start does not reach the exit, and the kind of a demand entry cannot narrow or remove a start. -/
+theorem every_kind_allows_full_conn (kind : Kind) (region inst : Region) (hregion : ∃ target, region target)
+    (hinst : ∃ source, inst source) : kind.Holds region inst (fun _ _ => True) := by
+  cases kind with
+  | ro =>
+    intro target _
+    obtain ⟨source, hsource⟩ := hinst
+    exact ⟨source, hsource, trivial⟩
+  | wo =>
+    intro source _
+    obtain ⟨target, htarget⟩ := hregion
+    exact ⟨target, htarget, trivial⟩
+  | rw => trivial
+
+/-- Demand construction (spec §7.3, DC5): a wider premise instance keeps ro (the source is in the smaller instance). -/
+theorem ro_inst_widen {region inst wider : Region} {conn : Conn} (hro : RoOn region inst conn)
+    (hwide : ∀ source, inst source → wider source) : RoOn region wider conn := by
+  intro target htarget
+  obtain ⟨source, hsource, hconn⟩ := hro target htarget
+  exact ⟨source, hwide source hsource, hconn⟩
+
+/-- VECTOR (spec §7.3 DC6, §5.1 NZ1): a wider premise instance loses wo. The root of a `$` premise reaches a target; the
+    other locations of the STAR instance reach nothing. -/
+theorem wo_inst_widen_vector :
+    Kind.wo.Holds Whole Root (fun target source => target = [] ∧ source = []) ∧
+      ¬ Kind.wo.Holds Whole (Inst []) (fun target source => target = [] ∧ source = []) := by
+  constructor
+  · intro source hsource
+    exact ⟨[], trivial, rfl, hsource⟩
+  · intro h
+    obtain ⟨_, _, _, hsource⟩ := h [1] (by intro a _ hmem; nomatch hmem)
+    cases hsource
+
+/-- VECTOR (spec §7.3 DC3, §5 condition R2): a wider target region loses ro. The region `Inst [2]` is connected; the
+    location `[2]` is not. -/
+theorem ro_region_widen_vector :
+    Kind.ro.Holds (Inst [2]) Whole (fun target source => source = target ∧ Admits [2] target) ∧
+      ¬ Kind.ro.Holds Whole Whole (fun target source => source = target ∧ Admits [2] target) := by
+  constructor
+  · intro target htarget
+    exact ⟨target, trivial, rfl, htarget⟩
+  · intro h
+    obtain ⟨_, _, _, hadmits⟩ := h [2] trivial
+    exact hadmits 2 rfl (List.Mem.head _)
+
+/-- PROPOSED P-K5 (spec §5, U-K14): a restricted row of kind rw at the exit of its pair takes the reversed pair kind. -/
+def refine (rowKind pairKind : Kind) : Kind := if rowKind = .rw then pairKind.reverse else rowKind
+
+/-- P-K5 is sound when the row and the pair are about the same flows. The row relates the entry region (its premise
+    instance) to the exit instance (its target region); the pair kind is the claim of the producer about the same flows
+    in the other direction (`flip`). -/
+theorem refine_sound (rowKind pairKind : Kind) (entryRegion exitInst : Region) (conn : Conn)
+    (hrow : rowKind.Holds exitInst entryRegion conn) (hpair : pairKind.Holds entryRegion exitInst (flip conn)) :
+    (refine rowKind pairKind).Holds exitInst entryRegion conn := by
+  unfold refine
+  by_cases hrw : rowKind = .rw
+  · rw [if_pos hrw]
+    exact Kind.reverse_sound pairKind entryRegion exitInst (flip conn) hpair
+  · rw [if_neg hrw]
+    exact hrow
+
+/-- VECTOR (P-K5 condition R1): the start lies below the entry. ro about the whole entry region does not hold for the
+    smaller premise instance. -/
+theorem refine_start_below_not_ro :
+    Kind.ro.Holds Whole Whole (fun target source => source = target) ∧
+      ¬ Kind.ro.Holds Whole (fun location => ∃ rest, location = 1 :: rest) (fun target source => source = target) := by
+  constructor
+  · intro target _
+    exact ⟨target, trivial, rfl⟩
+  · intro h
+    obtain ⟨_, ⟨_, hpath⟩, hsame⟩ := h [] trivial
+    subst hsame
+    cases hpath
+
+/-- VECTOR (P-K5 condition R2, a row below the exit): wo of the whole exit instance does not hold for a smaller target
+    region. (ro does: `ro_narrow`.) -/
+theorem refine_below_exit_not_wo :
+    Kind.wo.Holds Whole Whole (fun target source => source = target) ∧
+      ¬ Kind.wo.Holds (fun location => ∃ rest, location = 1 :: rest) Whole (fun target source => source = target) := by
+  constructor
+  · intro source _
+    exact ⟨source, trivial, rfl⟩
+  · intro h
+    obtain ⟨_, ⟨_, hpath⟩, hsame⟩ := h [] trivial
+    subst hsame
+    cases hpath
+
+/-- VECTOR (P-K5, A2; spec RF1): the pair kind holds on the derivation of the producer row (identity, ro). A consumer
+    derivation that the producer row does not have (only the root is connected) breaks the refined kind wo. -/
+theorem refine_other_derivation_vector :
+    Kind.ro.Holds Whole Whole (flip (fun target source => source = target)) ∧ refine .rw .ro = .wo ∧
+      ¬ Kind.wo.Holds Whole Whole (fun target source => target = [] ∧ source = []) := by
+  refine ⟨?_, rfl, ?_⟩
+  · intro target _
+    exact ⟨target, trivial, rfl⟩
+  · intro h
+    obtain ⟨_, _, _, hsource⟩ := h [1] trivial
+    cases hsource
+
+/-! ## §13 Cover lift (spec round 8: §6) -/
+
+/-- The kind that a covered row below gives to the region of the covering row (spec §6, `lift`). -/
+def liftBelow : Kind → Kind
+  | .wo => .wo
+  | _ => .rw
+
+/-- The lift is sound: the covered row read on the region of the covering row is a shift by the path between them. -/
+theorem liftBelow_sound (kind : Kind) (inst : Region) (conn : Conn) (rest : Path)
+    (hkind : kind.Holds Whole inst conn) : (liftBelow kind).Holds Whole inst (shiftConn conn rest) := by
+  cases kind with
+  | wo => exact cut_keeps_wo inst conn rest hkind
+  | ro => exact rw_holds _ _ _
+  | rw => exact rw_holds _ _ _
+
+/-- VECTOR (ST6, ST7): an ro row below is not ro on the region of the covering row. -/
+theorem liftBelow_ro_vector :
+    Kind.ro.Holds Whole (Inst []) (starConn []) ∧ ¬ Kind.ro.Holds Whole (Inst []) (shiftConn (starConn []) [7]) := by
+  refine ⟨?_, cut_not_ro⟩
+  intro target _
+  exact ⟨target, (by intro a _ hmem; nomatch hmem), rfl, (by intro a _ hmem; nomatch hmem)⟩
+
+/-- The cover join (spec §6): the covering row takes `kind ⊔ liftBelow(covered kind)`. It holds on the derivations of
+    the covering row and on the covered derivation read on the region of the covering row. -/
+theorem cover_join_sound (coveringKind coveredKind : Kind) (inst : Region) (coveringConn coveredConn : Conn)
+    (rest : Path) (hcovering : coveringKind.Holds Whole inst coveringConn)
+    (hcovered : coveredKind.Holds Whole inst coveredConn) :
+    (coveringKind.join (liftBelow coveredKind)).Holds Whole inst coveringConn ∧
+      (coveringKind.join (liftBelow coveredKind)).Holds Whole inst (shiftConn coveredConn rest) :=
+  ⟨Kind.join_holds_left _ _ _ _ _ hcovering,
+    Kind.join_holds_right _ _ _ _ _ (liftBelow_sound coveredKind inst coveredConn rest hcovered)⟩
+
+/-- The kind of a new row that covers stored rows: its kind joined with the lifted kinds of the covered rows. -/
+def liftFold {Pos : Type} (covers : Pos → Pos → Bool) (lift : Kind → Kind) (store : List (Row Pos)) (newRow : Row Pos) :
+    Kind :=
+  (store.filter (fun stored => covers newRow.position stored.position)).foldl
+    (fun kind stored => kind.join (lift stored.kind)) newRow.kind
+
+/-- NEW insertion with the cover lift (round 8): positions as CURRENT. A covered new row joins its lifted kind into each
+    stored row that covers it; a new row that covers stored rows joins their lifted kinds. -/
+def insertLift {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos → Bool) (lift : Kind → Kind)
+    (store : List (Row Pos)) (newRow : Row Pos) : List (Row Pos) :=
+  if store.any (fun stored => decide (stored.position = newRow.position)) then
+    store.map (fun stored =>
+      if stored.position = newRow.position then { stored with kind := stored.kind.join newRow.kind } else stored)
+  else if store.any (fun stored => covers stored.position newRow.position) then
+    store.map (fun stored =>
+      if covers stored.position newRow.position then { stored with kind := stored.kind.join (lift newRow.kind) }
+      else stored)
+  else
+    { newRow with kind := liftFold covers lift store newRow } ::
+      store.filter (fun stored => !covers newRow.position stored.position)
+
+/-- R0 for the store with the cover lift: the positions are the CURRENT positions. -/
+theorem insertLift_forget {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos → Bool) (lift : Kind → Kind)
+    (hreflexive : ∀ position, covers position position = true) (store : List (Row Pos)) (newRow : Row Pos) :
+    (insertLift covers lift store newRow).map Row.position =
+      insertCurrent covers (store.map Row.position) newRow.position := by
+  unfold insertLift insertCurrent
+  have hany : (store.map Row.position).any (fun stored => covers stored newRow.position) =
+      store.any (fun stored => covers stored.position newRow.position) := by
+    rw [List.any_map]; rfl
+  by_cases h1 : store.any (fun stored => decide (stored.position = newRow.position)) = true
+  · have hc : store.any (fun stored => covers stored.position newRow.position) = true := by
+      rw [List.any_eq_true] at h1 ⊢
+      obtain ⟨stored, hmem, heq⟩ := h1
+      refine ⟨stored, hmem, ?_⟩
+      rw [of_decide_eq_true heq]; exact hreflexive _
+    rw [if_pos h1, if_pos (hany.trans hc), List.map_map]
+    apply List.map_congr_left
+    intro stored _
+    simp only [Function.comp]
+    split <;> rfl
+  · rw [if_neg h1]
+    by_cases h2 : store.any (fun stored => covers stored.position newRow.position) = true
+    · rw [if_pos h2, if_pos (hany.trans h2), List.map_map]
+      apply List.map_congr_left
+      intro stored _
+      simp only [Function.comp]
+      split <;> rfl
+    · rw [if_neg h2, if_neg (by rw [hany]; exact h2), List.map_cons, List.filter_map]
+      rfl
+
+/-- R0 for the store with the cover lift: the row count is the CURRENT row count. -/
+theorem insertLift_count {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos → Bool) (lift : Kind → Kind)
+    (hreflexive : ∀ position, covers position position = true) (store : List (Row Pos)) (newRow : Row Pos) :
+    (insertLift covers lift store newRow).length =
+      (insertCurrent covers (store.map Row.position) newRow.position).length := by
+  rw [← insertLift_forget covers lift hreflexive store newRow, List.length_map]
+
 end ApSpec.AnyKinds
 
 #print axioms ApSpec.AnyKinds.rw_holds
@@ -1878,3 +2075,16 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.n2_loses_normal_exclusion
 #print axioms ApSpec.AnyKinds.n2_join_loses_disjunction
 #print axioms ApSpec.AnyKinds.n2_star_run_extra_fact
+#print axioms ApSpec.AnyKinds.every_kind_allows_full_conn
+#print axioms ApSpec.AnyKinds.ro_inst_widen
+#print axioms ApSpec.AnyKinds.wo_inst_widen_vector
+#print axioms ApSpec.AnyKinds.ro_region_widen_vector
+#print axioms ApSpec.AnyKinds.refine_sound
+#print axioms ApSpec.AnyKinds.refine_start_below_not_ro
+#print axioms ApSpec.AnyKinds.refine_below_exit_not_wo
+#print axioms ApSpec.AnyKinds.refine_other_derivation_vector
+#print axioms ApSpec.AnyKinds.liftBelow_sound
+#print axioms ApSpec.AnyKinds.liftBelow_ro_vector
+#print axioms ApSpec.AnyKinds.cover_join_sound
+#print axioms ApSpec.AnyKinds.insertLift_forget
+#print axioms ApSpec.AnyKinds.insertLift_count
