@@ -5,9 +5,10 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
- * A problem in a rule or a model file. [message] is one sentence for the author of the file,
- * [causes] are the texts of the underlying errors as they are.
- * Own causes are lowercase, but Go's `Expected …, but got …` is capitalized like kaml's text for Java.
+ * A problem in a rule or a model file, for its author. A report lists it under what it is about:
+ * a file or a model. An error means that the thing it is listed under was not loaded, a warning
+ * that the thing was loaded and a part of it was dropped or ignored. [causes] are the underlying
+ * errors, one short line each; the text of another library is kept as it is, see [foreignCauses].
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -15,13 +16,11 @@ data class LoadProblem(
     val message: String,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val causes: List<String> = emptyList(),
-) {
-    companion object {
-        /** A problem with the texts of errors from other libraries as [causes], each on one short line. */
-        fun withForeignCauses(message: String, causes: List<String?>): LoadProblem =
-            LoadProblem(message, causes.mapNotNull { it?.oneLine()?.ifEmpty { null }?.shortened() })
-    }
-}
+)
+
+/** The text of an error from another library or of an exception as the causes: on one short line, none when it is blank. */
+fun foreignCauses(text: String?): List<String> =
+    listOfNotNull(text?.oneLine()?.ifEmpty { null }?.shortened())
 
 private const val MAX_CAUSE_LENGTH = 160
 

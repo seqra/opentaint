@@ -13,8 +13,8 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import org.opentaint.dataflow.configuration.InvalidModelValueException
-import org.opentaint.dataflow.configuration.invalidValueShape
-import org.opentaint.dataflow.configuration.validNamesCause
+import org.opentaint.dataflow.configuration.UnexpectedValue
+import org.opentaint.dataflow.configuration.UnknownCondition
 
 @Serializable(with = SerializedConditionSerializer::class)
 sealed interface SerializedCondition {
@@ -219,17 +219,18 @@ class SerializedConditionSerializer :
                 throw unknownCondition(node)
             }
 
-            else -> throw invalidValueShape(node, "expected `true` or a map")
+            else -> throw InvalidModelValueException(UnexpectedValue(node.path, "`true` or a map"), node.path)
         }
     }
 
     private fun unknownCondition(node: YamlMap): InvalidModelValueException {
         val name = node.entries.keys.singleOrNull()?.content
-            ?: return invalidValueShape(node, "expected one condition")
-        val validNames = serializerByProperty.keys
-        return InvalidModelValueException(
-            "Unknown condition `$name`", node.path, listOfNotNull(validNamesCause(name, validNames, "conditions")),
-        )
+        val problem = if (name != null) {
+            UnknownCondition(name, serializerByProperty.keys)
+        } else {
+            UnexpectedValue(node.path, "one condition")
+        }
+        return InvalidModelValueException(problem, node.path)
     }
 
     companion object {

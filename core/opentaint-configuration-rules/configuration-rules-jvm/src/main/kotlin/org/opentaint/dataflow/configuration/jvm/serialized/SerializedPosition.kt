@@ -18,8 +18,10 @@ import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.buildSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import org.opentaint.dataflow.configuration.InvalidAccessPathModifier
 import org.opentaint.dataflow.configuration.InvalidModelValueException
-import org.opentaint.dataflow.configuration.invalidValueShape
+import org.opentaint.dataflow.configuration.InvalidPosition
+import org.opentaint.dataflow.configuration.UnexpectedValue
 import org.opentaint.dataflow.configuration.locateInvalidValue
 
 @Serializable(with = PositionBaseSerializer::class)
@@ -60,7 +62,7 @@ sealed interface PositionBase {
                         return AnyArgument(classifier)
                     }
 
-                    throw InvalidModelValueException("Invalid position `$str`")
+                    throw InvalidModelValueException(InvalidPosition(str))
                 }
             }
         }
@@ -126,7 +128,7 @@ class PositionBaseWithModifiersSerializer :
     override fun selectDeserializer(node: YamlNode): DeserializationStrategy<PositionBaseWithModifiers> = when (node) {
         is YamlScalar -> PositionBaseWithModifiers.BaseOnly.serializer()
         is YamlList -> PositionBaseWithModifiers.WithModifiers.serializer()
-        else -> throw invalidValueShape(node, "expected a position or a list")
+        else -> throw InvalidModelValueException(UnexpectedValue(node.path, "a position or a list"), node.path)
     }
 }
 
@@ -151,7 +153,7 @@ class WithModifiersSerializer: KSerializer<PositionBaseWithModifiers.WithModifie
     override fun deserialize(decoder: Decoder): PositionBaseWithModifiers.WithModifiers {
         return decoder.locateInvalidValue {
             val stringValue = stringListSerializer.deserialize(decoder)
-            if (stringValue.isEmpty()) throw InvalidModelValueException("Invalid position `[]`")
+            if (stringValue.isEmpty()) throw InvalidModelValueException(InvalidPosition("[]"))
 
             val base = PositionBase.deserialize(stringValue.first())
             val modifiers = stringValue.drop(1).map { PositionModifier.deserialize(it) }
@@ -185,7 +187,7 @@ sealed interface PositionModifier {
             ".*" -> AnyField
             else -> {
                 val fieldMatch = fieldMatcher.matchEntire(str)
-                    ?: throw InvalidModelValueException("Invalid access-path modifier `$str`")
+                    ?: throw InvalidModelValueException(InvalidAccessPathModifier(str))
 
                 val (className, fieldName, fieldType) = fieldMatch.destructured
                 Field(className, fieldName, fieldType)
