@@ -360,10 +360,10 @@ The Row cell gives the callee row; a start that another call site made is named 
 | K4 | `r = m2(a);` | `a.[any-taint]/{f}` N above `x.f` | the same | `f ∈ {f}`: no read | none | none | CURRENT (`excluded_first_no_produce`) |
 | K5 | `r = m(p);` | `p.f.[any-taint]/∅` N below `x` (reads by overlap) | `x.*/∅ → ret.[ro-any]`; start `x.*/∅` exists (another call) | below: no | `r.[any]` D | `r.[rw-any]` D | CHANGED (CA12) |
 | K6 | any code, run 1 | any | any | not in scope | as now | kind by §2.1 | CHANGED, no key rule |
-| K7 | `r = m(a);` | `a.[any-taint](markT)` D (TAINT) | `ro` | D: no produce | `r.[any]` D | `r.[rw-any]` D | CHANGED, no key rule |
+| K7 | `r = m(a);` | `a.[any-taint](markT)/∅` D, TAINT (`normalize` keeps a concrete-mark must fact in D, `Reference.kt:375-380`; e.g. the KI2 result, or a run-1 cleaner cover `Clean.kt:191`) | `x.*/∅ → ret.[ro-any]` D (the K1 row: FLOW, mark `*`) | D: no produce (the key rule needs N) | `r.[any](markT)` D | `r.[rw-any](markT)` D: a D must fact claims nothing (K.2), so `callKind` gives `rw` | CHANGED, no key rule |
 | K8 | `r = m3(a);` | `a.[any-taint]/∅` N | `x.*/∅ → ret.f.[wo-any]` (a cut, CT1) | not `ro` | `r.f.[any]` D | `r.f.[rw-any]` D | CHANGED (CA12) |
-| K9 | n/a (an exit pattern, §5): K1 with the row at a concrete-mark exit `*/exitExcl` | `a.[any-taint]/∅` N | `ro` (kept, §5) | at | `r.[any]` D | `r.[any-taint]/∅` N | NEW (the exit is not read) |
-| K10 | `y = m(x);` | `x.*/∅` N or `x.[kind]` (in a STAR start of `x`) | `ro` | not a must added fact | `y.[any]` D | `y.[kind']` (§2.1) | CHANGED, no key rule |
+| K9 | n/a (an exit pattern, §5) | `a.[any-taint]/∅` N | `x.*/∅ → ret.[ro-any]` D restricted by the concrete-mark exit demand `ret.*(markT)/exitExcl` (§5): the kind is kept | at | `r.[any]` D | `r.[any-taint]/∅` N | NEW (`restrict_ro_kept`; the exit is not read) |
+| K10 | `y = m(x);` | `x.*/∅` N; or `x.[wo-any]` (not a must added fact) | `x.*/∅ → ret.[ro-any]` D | not a must added fact | `y.[any]` D | `y.[ro-any]` (`cover_at`); `y.[rw-any]` (a `wo` caller under an `ro` row) | CHANGED, no key rule (§2.1) |
 | K11 | `r = n(a);` | `a.[any-taint]/∅` N | `x.*/∅ → ret.*/∅` N | — | `r.[any-taint]/∅` N | same | CURRENT |
 | K12 | `r = m(a);` | `a.[any-taint]/∅` N | the row of the must start `x.[any-taint]/∅ → ret.[any-taint]/∅` N | — | `r.[any-taint]/∅` N | same | CURRENT |
 | K13 | B: any | — | any | no `[any-taint]` in B | as now | kind by §2.1 | CHANGED, no key rule (P-K1) |
