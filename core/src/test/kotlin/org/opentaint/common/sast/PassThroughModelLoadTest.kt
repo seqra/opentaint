@@ -36,6 +36,7 @@ class PassThroughModelLoadTest {
           - from: arg(0)
             to: result
         - function: com.foo.Wrapper#unwrap
+          condition: true
           copy:
           - from: this
             to: result
@@ -103,6 +104,10 @@ class PassThroughModelLoadTest {
                 "language: java\npassThrough: a: b\n", null,
                 LoadProblem("Invalid YAML at line 2, column 15", listOf("mapping values are not allowed here")),
             ),
+            Triple(
+                "language: java\n---\nlanguage: java\n", null,
+                LoadProblem("Invalid YAML", listOf("Unexpected DocumentStart, expected StreamEnd")),
+            ),
             Triple("", null, LoadProblem("The file is empty")),
             Triple("- language: java\n", null, LoadProblem("The file is not a map")),
             Triple("language: java\nlanguage: java\n", null, LoadProblem("Duplicate property `language` at line 2, column 1")),
@@ -157,6 +162,8 @@ class PassThroughModelLoadTest {
             "  copy:\n  - from: []\n    to: result\n" to LoadProblem("Invalid position `[]` at line 5, column 11"),
             "  cpy: []\n" to LoadProblem("Unknown property `cpy` at line 4, column 3", listOf("did you mean `copy`?")),
             "  signature: int\n  copy: []\n" to LoadProblem("Invalid signature `int` at line 4, column 14"),
+            "  condition: false\n  copy: []\n" to
+                LoadProblem("Invalid value of `passThrough[0].condition` at line 4, column 14", listOf("expected `true` or a map")),
             "  condition: {tainte: x}\n  copy: []\n" to
                 LoadProblem("Unknown condition `tainte` at line 4, column 14", listOf("did you mean `tainted`?")),
         )
@@ -208,8 +215,8 @@ class PassThroughModelLoadTest {
     fun `java file ignores the properties other than passThrough one by one`() {
         assertEquals(
             File(modelPath, "java", models = 2).warnings(
-                LoadProblem("Ignored the property `source` at line 11, column 1"),
-                LoadProblem("Ignored the property `sink` at line 12, column 1"),
+                LoadProblem("Ignored the property `source` at line 12, column 1"),
+                LoadProblem("Ignored the property `sink` at line 13, column 1"),
             ),
             loadOne("$javaModels\nsource: []\nsink: []\n"),
         )
@@ -238,6 +245,10 @@ class PassThroughModelLoadTest {
             - function: { name: Decode }
               copy: [{ from: arg(0), to: result }]
             - function: { package: p, name: Split }
+            - function: { package: p, name: Kept }
+              copy: [{ from: foo, to: result }, { from: arg(0), to: result }]
+            - function: { package: p, name: n, receiver: yes }
+              copy: [{ from: arg(0), to: result }]
             source: []
             sinks: []
         """.trimIndent()
@@ -245,9 +256,9 @@ class PassThroughModelLoadTest {
 
         val objectExpected = listOf("Expected an object, but got a scalar value")
         assertEquals(
-            File(modelPath, "go", models = 1).warnings(
-                LoadProblem("Ignored the property `source` at line 21, column 1"),
-                LoadProblem("Ignored the unknown property `sinks` at line 22, column 1", listOf("did you mean `sink`?")),
+            File(modelPath, "go", models = 2).warnings(
+                LoadProblem("Ignored the property `source` at line 25, column 1"),
+                LoadProblem("Ignored the unknown property `sinks` at line 26, column 1", listOf("did you mean `sink`?")),
                 LoadProblem("Missing the property `to` in `passThrough[0].copy[1]` at line 6, column 5"),
                 LoadProblem("Invalid value of `passThrough[0].copy[2].from` at line 7, column 13", listOf("expected a position or a list")),
                 LoadProblem("Invalid value of `passThrough[0].copy[3]` at line 8, column 5", objectExpected),
@@ -262,10 +273,15 @@ class PassThroughModelLoadTest {
                 LoadProblem("The property `passThrough[6].copy` is empty at line 17, column 3"),
                 LoadProblem("Missing the property `package` in `passThrough[7].function` at line 18, column 13"),
                 LoadProblem("Missing the property `copy` in `passThrough[8]` at line 20, column 3"),
+                LoadProblem("Invalid position `foo` at line 22, column 18"),
+                LoadProblem(
+                    "Invalid value of `passThrough[10].function.receiver` at line 23, column 46",
+                    listOf("expected `true` or `false`"),
+                ),
             ),
             report().single(),
         )
-        assertEquals(2, models.of(goLoader).single().passThrough.size)
+        assertEquals(3, models.of(goLoader).single().passThrough.size)
     }
 
     @Test

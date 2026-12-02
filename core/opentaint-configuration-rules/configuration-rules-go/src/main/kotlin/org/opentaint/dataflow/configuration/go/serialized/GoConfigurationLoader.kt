@@ -13,7 +13,6 @@ import org.opentaint.dataflow.configuration.LoadedModels
 import org.opentaint.dataflow.configuration.MissingProperty
 import org.opentaint.dataflow.configuration.UnexpectedValue
 import org.opentaint.dataflow.configuration.UnexpectedValueKind
-import org.opentaint.dataflow.configuration.locateInvalidValue
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionBase
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionBaseWithModifiers
 import org.opentaint.dataflow.configuration.jvm.serialized.PositionModifier
@@ -126,7 +125,10 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         val pkg = string("package") ?: return null
         val name = string("name") ?: return null
         val type = (field("type") as? YamlScalar)?.content
-        val receiver = (field("receiver") as? YamlScalar)?.toBoolean() ?: false
+        val receiver = (field("receiver") as? YamlScalar)?.let { node ->
+            runCatching { node.toBoolean() }.getOrNull()
+                ?: return drop(UnexpectedValue(node.path, "`true` or `false`").toProblem(node.location))
+        } ?: false
         return GoConfigFunction(pkg, type, name, receiver)
     }
 
@@ -139,8 +141,12 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         val map = this as? YamlMap ?: return drop(notAMap())
         fun position(name: String): PositionBaseWithModifiers? {
             val node = map.field(name) ?: return drop(map.missing(name))
-            return node.toPositionBaseWithModifiers()
-                ?: drop(UnexpectedValue(node.path, "a position or a list").toProblem(node.location))
+            val position = try {
+                node.toPositionBaseWithModifiers()
+            } catch (e: InvalidModelValueException) {
+                return drop(e.problem.toProblem(node.location))
+            }
+            return position ?: drop(UnexpectedValue(node.path, "a position or a list").toProblem(node.location))
         }
 
         val from = position("from") ?: return null
@@ -148,27 +154,25 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
         return GoSerializedPassAction(from = from, to = to)
     }
 
-    private fun YamlNode.toPositionBaseWithModifiers(): PositionBaseWithModifiers? = locateInvalidValue {
-        when (this) {
-            is YamlScalar -> {
-                val (base, tupleSlot) = resolveResultPositionBase(content)
-                createPosition(base, listOfNotNull(tupleSlot))
-            }
+    private fun YamlNode.toPositionBaseWithModifiers(): PositionBaseWithModifiers? = when (this) {
+        is YamlScalar -> {
+            val (base, tupleSlot) = resolveResultPositionBase(content)
+            createPosition(base, listOfNotNull(tupleSlot))
+        }
 
-            is YamlList -> {
-                val strings = items.mapNotNull { (it as? YamlScalar)?.content }
-                if (strings.size != items.size || strings.isEmpty()) {
-                    return null
-                }
-
+        is YamlList -> {
+            val strings = items.mapNotNull { (it as? YamlScalar)?.content }
+            if (strings.size != items.size || strings.isEmpty()) {
+                null
+            } else {
                 val (base, tupleSlot) = resolveResultPositionBase(strings.first())
                 val parsed = strings.drop(1).flatMap { parseGoPositionModifier(it) }
                 val mods = listOfNotNull(tupleSlot) + parsed
                 createPosition(base, mods)
             }
-
-            else -> null
         }
+
+        else -> null
     }
 
     private fun createPosition(base: PositionBase, modifiers: List<PositionModifier>): PositionBaseWithModifiers {

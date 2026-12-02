@@ -193,11 +193,8 @@ class TrueConditionSerializer : KSerializer<SerializedCondition.True> {
     override val descriptor: SerialDescriptor
         get() = PrimitiveSerialDescriptor("true.condition", PrimitiveKind.BOOLEAN)
 
-    override fun deserialize(decoder: Decoder): SerializedCondition.True {
-        val value = decoder.decodeBoolean()
-        check(value) { "Only true value allowed" }
-        return SerializedCondition.True
-    }
+    /** [SerializedConditionSerializer] checks the value: kaml gives it here as a string. */
+    override fun deserialize(decoder: Decoder): SerializedCondition.True = SerializedCondition.True
 
     override fun serialize(encoder: Encoder, value: SerializedCondition.True) {
         encoder.encodeBoolean(true)
@@ -208,7 +205,9 @@ class SerializedConditionSerializer :
     YamlContentPolymorphicSerializer<SerializedCondition>(SerializedCondition::class) {
     override fun selectDeserializer(node: YamlNode): DeserializationStrategy<SerializedCondition> {
         when (node) {
-            is YamlScalar -> return SerializedCondition.True.serializer()
+            is YamlScalar -> if (runCatching { node.toBoolean() }.getOrNull() == true) {
+                return SerializedCondition.True.serializer()
+            }
 
             is YamlMap -> {
                 for ((property, serializer) in serializerByProperty) {
@@ -219,8 +218,9 @@ class SerializedConditionSerializer :
                 throw unknownCondition(node)
             }
 
-            else -> throw InvalidModelValueException(UnexpectedValue(node.path, "`true` or a map"), node.path)
+            else -> {}
         }
+        throw InvalidModelValueException(UnexpectedValue(node.path, "`true` or a map"), node.path)
     }
 
     private fun unknownCondition(node: YamlMap): InvalidModelValueException {
