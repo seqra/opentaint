@@ -128,7 +128,7 @@ class SemgrepLoadTraceTest {
             trace.problemsByRule(),
         )
         assertEquals(
-            listOf("`java/t.yaml:cyc-a`", "`java/t.yaml:cyc-b`", "`java/t.yaml:cyc-c`"),
+            listOf("java/t.yaml:cyc-a", "java/t.yaml:cyc-b", "java/t.yaml:cyc-c"),
             trace.errorEntries().first { it.message == cycleOfThree.second }.causes,
         )
         assertEquals(listOf("No rule is left to run"), trace.entries.problems().map { it.message })

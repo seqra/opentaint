@@ -55,7 +55,7 @@ class SemgrepStyleRuleIdCollision(semgrepStyleRuleId: String, otherRuleIds: List
         "Found ${otherRuleIds.singleOrNull()?.let { "the rule ${backticked(it)}" } ?: "${otherRuleIds.size} other rules"} " +
             "with the same Semgrep-style rule ID ${backticked(semgrepStyleRuleId)}"
 
-    override val causes: List<String> = if (otherRuleIds.size == 1) emptyList() else otherRuleIds.map(::backticked)
+    override val causes: List<String> = if (otherRuleIds.size == 1) emptyList() else otherRuleIds
 }
 
 class UnknownRuleIdFilter(ruleId: String) : RuleIssueNonBlockingMessage() {
@@ -116,7 +116,7 @@ class OverrideLoop(ruleIds: List<String>) : RuleIssueBlockingMessage() {
         2 -> "The overrides of the rules ${ruleIds.joinWithAnd(::backticked)} form a cycle"
         else -> "The overrides of ${ruleIds.size} rules form a cycle"
     }
-    override val causes: List<String> = if (ruleIds.size > 2) ruleIds.map(::backticked) else emptyList()
+    override val causes: List<String> = if (ruleIds.size > 2) ruleIds else emptyList()
 }
 
 class JoinRuleWithoutJoinSection : RuleIssueBlockingMessage() {
