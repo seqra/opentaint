@@ -107,9 +107,22 @@ can make it; the table DS lists every site that sets the D layer.
 | `y.*/factExcl` D, run 1 | none | the run-1 covers drop an exclusion and give a D STAR fact (DS4, DS5); no flag tells it from a D STAR start (DS3) |
 | `y.*/factExcl (markT)` D, TAINT, restricted run | identity, as N (U-K11 (b)) | every TAINT STAR start is D by construction (DS1), not by a widening; the only later-run widening, the array-element cleaner (DS6), now adds the exclusion and a residual `[rw-any]` (CL10) |
 | `y.[any-taint]/factExcl` N | `MustRec(premiseExcl, factExcl)`: `ro` on `Inst(factExcl)` | ap.md §4.1 must rows (`mustRec_iff_ro`) |
-| `y.[any-taint]` D | FLOW: does not occur (`normalize` makes it `[any]` D, `Reference.kt:376-377`); TAINT: none | — |
+| `y.[any-taint]` D | FLOW: does not occur (`normalize` makes it `[any]` D, `Reference.kt:376-377`); TAINT: the must shape is kept, but the fact is a may fact: conditional or widened (table MD), and nothing is confirmed from it | MD1-MD6 |
 | `y.$` | its root: in a `$` start, the premise root; in a STAR start, one premise location | — |
 | `y.[kind]` | the kind | §1-§3 |
+
+**Where a TAINT `[any-taint]` D fact comes from (VERIFIED in code).** After it exists it moves like any fact; at a call it
+keeps its layer through a must-start row (K7).
+
+| # | Run | Statement | Fact before | Result | Claim | Code |
+| --- | --- | --- | --- | --- | --- | --- |
+| MD1 | every | `a = src(x);` `// rule: AssignMark(markT, result.<any>) if IsMarked(markS, arg(0))` | `x.[any](markS)` D | `a.[any-taint](markT)` D | conditional: holds if the condition fact is confirmed | the source edge takes the layer of the condition fact (`RunMethodLocalServices.kt:179-191`); several conditions: their joined layer (`:248`); target `<any>` gives `[any-taint]` (`JIRRuleForms.kt:109`) |
+| MD2 | 1 | `C.f = a;` | `a.[any-taint](markT)` N | `static.C.f.[any-taint](markT)` D | conditional: a run-1 static fact is D (DS3) | `run1Layer` `BlockRunState.kt:311-313`; static result `:897-899` |
+| MD3 | 1 | `a.f = z;` | `a.[any-taint](markT)/∅` N | `a.[any-taint](markT)/∅` D: the run-1 cover drops `{f}` | widened: claims `a.f`, which holds `z` | `put` `EdgeApplication.kt:175-177` (DS4) |
+| MD4 | 1 | `clean(a);` `// rule: RemoveAllMarks(arg(0)[*])` | `a.[any-taint](markT)/∅` N | `a.[any-taint](markT)/∅` D (later runs: `/{[*]}` N) | widened: claims the cleaned elements | `Clean.kt:191` (DS5) |
+| MD5 | every | `clean(a);` `// rule: RemoveAllMarks(arg(0).f[*])` | `a.[any-taint](markT)/E` N | `a.[any-taint](markT)/E` D | widened: claims the cleaned elements of `a.f` | `Clean.kt:202` (KI2) |
+| MD6 | restricted F | `r = m(a);` | `a.[any-taint](markT)/{g}` N; saved must record `x.[any-taint]/∅ → ret.[any-taint]/∅` N of `m` | `r.[any-taint](markT)/∅` D | widened: the input is not inside the record premise (`a.g` excluded), so `r` can hold an untainted part | `nativeRecordLanes` `LocalRelationApplication.kt:21-29` (the residual lane), `toDemand` `RunMethodCallServices.kt:623-629` (DS12) |
+| MD7 | 1, GROUP only | `a = src();` `// rule: AssignMark(markT, result.<any>)` | ZERO | `a.[any-taint](markT)` D | conditional: in the GROUP mark mode every run-1 TAINT fact is D; the default mode is FULL (`readRun1MarkMode` `RunConfig.kt:52-56`) | `run1Layer` `BlockRunState.kt:312`; `ApManager.kt:83`; `MarkCheck.kt:33` |
 
 **Sites that set the D layer (VERIFIED, grep of `Layer.DEMAND`, `withLayer(Layer.DEMAND)`, `or edgeDemand`,
 `demand = true` in `bidi/ap` and `bidi/engine`).**
