@@ -341,6 +341,9 @@ row (different layers of one premise group), and a STAR row does not cover a MAY
 (`normalize_iff`), so it does not change the Stirling-PDF replay. A record-level cover would need a new cross-layer law
 with its own proof.
 
+Follow-up (2 Dec 2026): the complete spec of the kinds as a pure replacement of `[any]` (R0: no new fact, edge, start
+or demand) is `spec/any-kinds.md` (Lean `ApSpec/AnyKinds.lean`). It supersedes the step-1 prototype rules RO4 and RO5.
+
 Answer to the hypothesis: the lost read-only information is one maker of harmful DEMAND (the OWASP cycle), not the
 general one. The replay order (§2.2) stays the maker of F1-Stirling-PDF, and the O1 fixture and L1 are made by writes,
 limit cuts and breadth.
