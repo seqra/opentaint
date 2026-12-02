@@ -151,7 +151,12 @@ class GoConfigurationLoader : ConfigurationLoader<GoSerializedTaintConfig> {
 
         val from = position("from") ?: return null
         val to = position("to") ?: return null
-        return GoSerializedPassAction(from = from, to = to)
+        val taintKind = when (val node = map.field("taintKind")) {
+            null -> null
+            is YamlScalar -> node.content
+            else -> return drop(node.unexpectedKind("a string"))
+        }
+        return GoSerializedPassAction(taintKind = taintKind, from = from, to = to)
     }
 
     private fun YamlNode.toPositionBaseWithModifiers(): PositionBaseWithModifiers? = when (this) {

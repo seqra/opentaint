@@ -249,6 +249,8 @@ class PassThroughModelLoadTest {
               copy: [{ from: foo, to: result }, { from: arg(0), to: result }]
             - function: { package: p, name: n, receiver: yes }
               copy: [{ from: arg(0), to: result }]
+            - function: { package: p, name: Marked }
+              copy: [{ from: arg(0), to: result, taintKind: k }]
             source: []
             sinks: []
         """.trimIndent()
@@ -256,9 +258,9 @@ class PassThroughModelLoadTest {
 
         val objectExpected = listOf("Expected an object, but got a scalar value")
         assertEquals(
-            File(modelPath, "go", models = 2).warnings(
-                LoadProblem("Ignored the property `source` at line 25, column 1"),
-                LoadProblem("Ignored the unknown property `sinks` at line 26, column 1", listOf("did you mean `sink`?")),
+            File(modelPath, "go", models = 3).warnings(
+                LoadProblem("Ignored the property `source` at line 27, column 1"),
+                LoadProblem("Ignored the unknown property `sinks` at line 28, column 1", listOf("did you mean `sink`?")),
                 LoadProblem("Missing the property `to` in `passThrough[0].copy[1]` at line 6, column 5"),
                 LoadProblem("Invalid value of `passThrough[0].copy[2].from` at line 7, column 13", listOf("expected a position or a list")),
                 LoadProblem("Invalid value of `passThrough[0].copy[3]` at line 8, column 5", objectExpected),
@@ -281,7 +283,9 @@ class PassThroughModelLoadTest {
             ),
             report().single(),
         )
-        assertEquals(3, models.of(goLoader).single().passThrough.size)
+        val rules = models.of(goLoader).single().passThrough
+        assertEquals(4, rules.size)
+        assertEquals("k", rules.last().copy.single().taintKind)
     }
 
     @Test
