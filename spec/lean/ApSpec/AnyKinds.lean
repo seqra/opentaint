@@ -1855,6 +1855,18 @@ theorem refine_other_derivation_vector :
     obtain ⟨_, _, _, hsource⟩ := h [1] trivial
     cases hsource
 
+/-- VECTOR (spec §5.1 NZE6, round 9): NZ4 widens an `[any]` row restricted at a `$` exit to a D STAR fact. TR3c reads it
+    as the identity (`starConn []`, `promotion_ro`). On the execution only the root of the target is connected, to the
+    premise location `[1]` (`ret = x.f`), so a read below it (`y = r.g`) has no source: not ro. -/
+theorem nz4_read_not_ro :
+    Kind.ro.Holds Whole (Inst []) (readConn (starConn []) [2]) ∧
+      ¬ Kind.ro.Holds Whole (Inst []) (readConn (fun target source => target = [] ∧ source = [1]) [2]) := by
+  constructor
+  · exact promotion_ro [] [] 2 [] (sub_refl []) (fun hmem => nomatch hmem)
+  · intro h
+    obtain ⟨_, _, htarget, _⟩ := h [] trivial
+    simp at htarget
+
 /-! ## §13 Cover lift (spec round 8: §6) -/
 
 /-- The kind that a covered row below gives to the region of the covering row (spec §6, `lift`). -/
@@ -2083,6 +2095,7 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.refine_start_below_not_ro
 #print axioms ApSpec.AnyKinds.refine_below_exit_not_wo
 #print axioms ApSpec.AnyKinds.refine_other_derivation_vector
+#print axioms ApSpec.AnyKinds.nz4_read_not_ro
 #print axioms ApSpec.AnyKinds.liftBelow_sound
 #print axioms ApSpec.AnyKinds.liftBelow_ro_vector
 #print axioms ApSpec.AnyKinds.cover_join_sound
