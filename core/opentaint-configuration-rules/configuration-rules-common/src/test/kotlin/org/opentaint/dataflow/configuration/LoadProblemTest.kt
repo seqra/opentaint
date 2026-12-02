@@ -23,19 +23,4 @@ class LoadProblemTest {
         assertEquals("`a` or `b`", listOf("a", "b").joinWithOr { "`$it`" })
         assertEquals("`a`, `b`, and `c`", listOf("a", "b", "c").joinWithAnd { "`$it`" })
     }
-
-    @Test
-    fun `unknown name gets the closest valid name, or the valid names when they are few`() {
-        val manyNames = listOf("cleaner", "language", "passThrough", "sink", "source", "staticFieldSource")
-        assertEquals(
-            mapOf(
-                ("sorce" to manyNames) to "did you mean `source`?",
-                ("languages" to manyNames) to "did you mean `language`?",
-                ("foo" to listOf("to", "from")) to "valid properties are `from` and `to`",
-                ("foo" to manyNames) to null,
-            ),
-            listOf("sorce" to manyNames, "languages" to manyNames, "foo" to listOf("to", "from"), "foo" to manyNames)
-                .associateWith { (name, validNames) -> validNamesCause(name, validNames, "properties") },
-        )
-    }
 }

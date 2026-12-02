@@ -7,6 +7,7 @@ import org.opentaint.semgrep.pattern.conversion.syntaxErrorCauses
 import kotlin.io.path.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SemgrepLoadTraceTest {
     @Test
@@ -14,7 +15,7 @@ class SemgrepLoadTraceTest {
         val trace = SemgrepLoadTrace()
         val fileTrace = trace.fileTrace("rules/java/a.yaml")
 
-        fileTrace.error(Step.LOAD_RULESET, UnknownProperty("pattern-foo", 3, 5, "did you mean `pattern`?"))
+        fileTrace.error(Step.LOAD_RULESET, UnknownProperty("pattern-foo", 3, 5, listOf("pattern")))
         fileTrace.ruleTrace("java.a", "a").stepTrace(Step.BUILD_PARSE_SEMGREP_RULE).error(UnsupportedMode("extract"))
 
         assertEquals(
@@ -23,7 +24,7 @@ class SemgrepLoadTraceTest {
                     Step.LOAD_RULESET,
                     Severity.NON_BLOCKING,
                     "Ignored the unknown property `pattern-foo` at line 3, column 5",
-                    listOf("did you mean `pattern`?"),
+                    emptyList<String>(),
                 ),
                 listOf(
                     Step.BUILD_PARSE_SEMGREP_RULE,
@@ -47,7 +48,7 @@ class SemgrepLoadTraceTest {
             "rules:\n$rule  - message: m\n    pattern: a()\n" to
                 listOf("Missing the properties `id` and `severity` in `rules[1]` at line 5, column 5" to emptyList()),
             "rules:\n$rule    patern: a()\n    pattern: a()\n" to
-                listOf("Ignored the unknown property `patern` at line 5, column 5" to listOf("did you mean `pattern`?")),
+                listOf("Ignored the unknown property `patern` at line 5, column 5" to emptyList()),
             "rules:\n$rule    mode: taint\n    pattern-sources: a()\n" to listOf(
                 "Invalid value of `rules[0].pattern-sources` at line 6, column 22" to listOf("Expected a list, but got a scalar value"),
             ),
@@ -57,6 +58,12 @@ class SemgrepLoadTraceTest {
             parseSemgrepYaml(yaml, trace.fileTrace("a.yaml"))
             assertEquals(expected, trace.errorEntries().map { it.message to it.causes }, yaml)
         }
+
+        val trace = SemgrepLoadTrace()
+        parseSemgrepYaml("rules:\n$rule    mode: taint\n    pattern-sources:\n      - patern: a()\n", trace.fileTrace("a.yaml"))
+        val unknownName = trace.errorEntries().first().problem.unknownName
+        assertEquals("patern", unknownName?.name)
+        assertTrue("pattern" in unknownName!!.validNames && "pattern-sources" !in unknownName.validNames, "$unknownName")
     }
 
     private fun rule(id: String, body: String) = """

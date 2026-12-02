@@ -38,7 +38,7 @@ class SemgrepRuleLoadMessageFormTest {
         JoinRuleWithoutJoinOn(isMissing = true), JoinRuleWithoutJoinOn(isMissing = false),
         JoinRuleMetavarExpected("foo()", inRenames = false), JoinRuleMetavarExpected("foo()", inRenames = true),
         FailedToLoadRuleSetFromYaml(LoadProblem("Failed to load the rules", listOf("Unexpected end of input"))),
-        UnknownProperty("patern", 5, 5, "did you mean `pattern`?"), JoinOnConditionParseFailed("src.\$X sink.\$Y"),
+        UnknownProperty("patern", 5, 5, listOf("pattern")), JoinOnConditionParseFailed("src.\$X sink.\$Y"),
         UnsupportedPattern(), UnexpectedComplexPattern("an item of `patterns`"),
         TaintItemWithoutOperator(RulePart.SANITIZER, null), TaintItemWithoutOperator(RulePart.SOURCE, "an item of `pattern-either`"),
         PatternInsideIsNotLeaf(RulePart.SINK, negated = true), NotImplementedNegatedMetavarFocus(RulePart.RULE, "\$X"),

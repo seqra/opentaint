@@ -70,7 +70,7 @@ fun SemgrepLoadTrace.toReport(): RuleLoadReport {
 }
 
 private fun List<SemgrepRuleLoadErrorMessage>.of(severity: Severity): List<LoadProblem> =
-    filter { it.severity == severity }.map { LoadProblem(it.message, it.causes) }.distinct()
+    filter { it.severity == severity }.map { LoadProblem(it.message, it.causes, it.unknownName) }.distinct()
 
 private fun CommonAnalysisOptions.parseSemgrepRules(
     strategies: List<LanguageStrategy<*, *>>,

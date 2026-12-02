@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
  * the run, a file, a rule, or a model. An error means that the thing it is listed under was not
  * loaded or used, a warning that the thing was loaded and a part of it was dropped or ignored.
  * [causes] are the underlying errors, one short line each; the text of another library is kept as
- * it is, see [foreignCauses].
+ * it is, see [foreignCauses]. [unknownName] is there for a problem about a name that is not valid in
+ * its place.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -17,7 +18,13 @@ data class LoadProblem(
     val message: String,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val causes: List<String> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val unknownName: UnknownName? = null,
 )
+
+/** A [name] and all the names valid in its place, sorted, so that a reader can suggest the one meant. */
+@Serializable
+data class UnknownName(val name: String, val validNames: List<String>)
 
 /** The text of an error from another library or of an exception as the causes: on one short line, none when it is blank. */
 fun foreignCauses(text: String?): List<String> =

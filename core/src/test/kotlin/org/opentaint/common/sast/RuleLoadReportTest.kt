@@ -55,11 +55,11 @@ class RuleLoadReportTest {
         return report
     }
 
-    private fun SemgrepRuleLoadErrorMessage.problem() = LoadProblem(message, causes)
+    private fun SemgrepRuleLoadErrorMessage.problem() = LoadProblem(message, causes, unknownName)
 
     @Test
     fun `report has the problems of the run, the files, and the rules, and nothing else`() {
-        val unknownProperty = UnknownProperty("pattern-foo", line = 3, column = 5, validProperties = "did you mean `pattern`?")
+        val unknownProperty = UnknownProperty("pattern-foo", line = 3, column = 5, validProperties = listOf("pattern"))
         val regex = NotImplementedRegex(RulePart.RULE, "eval", negated = false)
         val trace = SemgrepLoadTrace()
         trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter("java/a.yaml:x"))

@@ -18,7 +18,6 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.elementNames
 import org.opentaint.dataflow.configuration.LoadProblem
 import org.opentaint.dataflow.configuration.toYamlProblem
-import org.opentaint.dataflow.configuration.validNamesCause
 import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 import org.opentaint.semgrep.pattern.conversion.cartesianProductMapTo
 import java.util.Optional
@@ -355,8 +354,10 @@ private fun tryParseRuleSetYaml(yml: String, trace: SemgrepFileLoadTrace): Semgr
     val rootCause = ex.rootCause()
     if (rootCause !is UnknownPropertyException) throw ex
 
-    val validProperties = validNamesCause(rootCause.propertyName, rootCause.validPropertyNames, "properties")
-    trace.error(Step.LOAD_RULESET, UnknownProperty(rootCause.propertyName, rootCause.line, rootCause.column, validProperties))
+    trace.error(
+        Step.LOAD_RULESET,
+        UnknownProperty(rootCause.propertyName, rootCause.line, rootCause.column, rootCause.validPropertyNames),
+    )
 
     yaml.decodeFromString(SemgrepYamlRuleSet.serializer(), yml)
 }

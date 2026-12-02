@@ -1,6 +1,7 @@
 package org.opentaint.semgrep.pattern
 
 import org.opentaint.dataflow.configuration.LoadProblem
+import org.opentaint.dataflow.configuration.UnknownName
 import org.opentaint.dataflow.configuration.foreignCauses
 import org.opentaint.dataflow.configuration.joinWithAnd
 import org.opentaint.dataflow.configuration.oneLine
@@ -20,6 +21,7 @@ import org.opentaint.semgrep.pattern.conversion.MetavarAtom
 sealed class SemgrepRuleLoadErrorMessage(val category: Category, val severity: Severity) {
     abstract val message: String
     open val causes: List<String> get() = emptyList()
+    open val unknownName: UnknownName? get() = null
 }
 
 sealed class RuleIssueBlockingMessage : SemgrepRuleLoadErrorMessage(Category.RULE_ISSUE, Severity.BLOCKING)
@@ -195,12 +197,13 @@ class JoinRuleMetavarExpected(metaVarStr: String, inRenames: Boolean) : RuleIssu
 class FailedToLoadRuleSetFromYaml(problem: LoadProblem) : RuleIssueBlockingMessage() {
     override val message: String = problem.message
     override val causes: List<String> = problem.causes
+    override val unknownName: UnknownName? = problem.unknownName
 }
 
 /** Listed under the rules file, not the rule: kaml stops at the first unknown property of the file and names only it. */
-class UnknownProperty(propertyName: String, line: Int, column: Int, validProperties: String?) : RuleIssueNonBlockingMessage() {
+class UnknownProperty(propertyName: String, line: Int, column: Int, validProperties: Collection<String>) : RuleIssueNonBlockingMessage() {
     override val message: String = "Ignored the unknown property ${backticked(propertyName)} at line $line, column $column"
-    override val causes: List<String> = listOfNotNull(validProperties)
+    override val unknownName: UnknownName = UnknownName(propertyName, validProperties.sorted())
 }
 
 class JoinOnConditionParseFailed(condition: String) : RuleIssueBlockingMessage() {
