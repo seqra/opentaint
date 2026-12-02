@@ -306,6 +306,45 @@ So there are three launch-independent choices of which facts are sent. Union kee
 with OWASP and Stirling-PDF in their worst forms. SO-min keeps the facts of one CURRENT order. SO keeps the fewest
 facts: OWASP ends, and 26 covered or deep routes are dropped. Only the last one removes the O1 maker.
 
+### 2.12 Experiment: read-only MAY (`[ro-any]`), user design of 1 Dec 2026
+
+Hypothesis (user): the order is a symptom. The cause is that a MAY result cannot say "read only". A read below a STAR
+fact (`y = x.f` under `x.*`) gives `y.[any]` DEMAND (`ap/Reference.kt` `above()`: "a `*` fact loses its correlation").
+NEW tail `y.[ro-any](R)`: every location below `y` has a source below the premise, through a first accessor in R.
+Key rule (RO4): `x.* → y.[ro-any](R)` applied to `x.[any-taint]/E` NORMAL, with R admitting E, gives `y.[any-taint]`
+NORMAL instead of `y.[any]` DEMAND. Normalization (RO8, user): store the FLOW must record `x.[any-taint] → y.[any-taint]`
+as `x.* → y.[ro-any](ALL)`. Record: [ro-any] design record
+(`docs/design/next-iteration-ro-any-20261202.md`); prototype `proto/ro-any-20261201` (`af5e1ad4a`, flag
+`-Dopentaint.protoRoAny=census|on`); Lean `spec/lean/ApSpec/RoAny.lean` (`key_rule_sound`, `normalize_iff`,
+`read_makes_ro`, `move_keeps_ro`, `compose_ro`, `compose_star`, `cover_sound`, `prefix_ro`; vectors
+`excluded_first_no_image`, `write_breaks_ro`, `plain_not_ro`; no classical axioms).
+
+Step 1 (RO1-RO7: the tail, the key rule, the store law "a plain `[any]` does not cover `[ro-any]`") was measured.
+Step 2 (RO8) was not built (U-RO2).
+
+| Item | Is "read-only lost" the maker of the harmful DEMAND? (census, after a transport bug was fixed) | Effect of step 1 | Verdict |
+| --- | --- | --- | --- |
+| F1-OWASP / OWASP cycle | Yes: the `doSomething` row `arg(1).String#bytes.* → ret.[any]` is read-only; 80 of 427 DEMAND replies at must offers are removed (16 per forward run). | `NO_DEMAND_EDGE` at run 7 in 2 of 2 launches, the same routes in both (CURRENT: run limit 11; 5 route sets in 5 launches); SARIF equal (2,633); b7 0 rows | Fixed, at the cost of 50 routes that every CURRENT launch serves (40 covered by a kept route; 10 deep EXACT NORMAL leaves at `BenchmarkTest01009#doPost:45`, not covered by the law; every sink stays NORMAL-reached). The same class as SO. |
+| O1 fixture `arrayLoopDoSome2` | No: 1 of 9 DEMAND replies per run is read-only; 8 come from writes and field-limit cuts (wo / rw by definition). | unchanged (`POLICY` run 13) | Not this class. The fixture is not a faithful reduction of the OWASP cycle (U-RO4). |
+| F1-Stirling-PDF | No: the slow backward runs 8 / 10 have no site for the key rule (0 NORMAL; 52,390 / 30,323 must × plain applications, about 520,000 limit cuts). | still launch-dependent (slow in launch 1, fast in launch 2); reports and routes equal | Not this class; the replay order (§2.2) stays the maker. |
+| L1 (Conductor `replace*`) | No: the breadth is in plain rows; at run 7 the key rule removes 1,281 of 24,084 DEMAND applications (at most 4% of the 30,779 replies that SA-P removed). | still times out at run 8; run 6 4m47s → 5m34s, run 7 23 s → 1m16s, b7 rows +16% (the new NORMAL `[any-taint]` results make new MUST starts) | Not this class; slower. |
+
+Gates (step 1): reports equal on every project; rule suite 786 / 0 / 0; dataflow suite 2,837 with 3 pinned end runs
+earlier (`rootMayRenewal` 9 → 7 with equal routes; `globalCutGrowth` 5 → 3, 2 DEMAND routes covered by a NORMAL route;
+pair test T22 two runs earlier). SA1 and RO4 remove disjoint replies; no landed rule becomes redundant. WI: **not WI as
+is** (route loss, Conductor cost, no effect on three of four items).
+
+Correction (my answer of 1 Dec): I claimed that after RO8 the Stirling-PDF record R_s (`<this>.filename.* → ret.*`)
+would cover R_d at the record level. That is wrong. The normalized row is a DEMAND `[ro-any]` row and R_s is a NORMAL
+row (different layers of one premise group), and a STAR row does not cover a MAY row per premise instance (PROVED
+`O1FlowStar.star_not_cover_may`). For a must input RO8 gives the same NORMAL results as the must record
+(`normalize_iff`), so it does not change the Stirling-PDF replay. A record-level cover would need a new cross-layer law
+with its own proof.
+
+Answer to the hypothesis: the lost read-only information is one maker of harmful DEMAND (the OWASP cycle), not the
+general one. The replay order (§2.2) stays the maker of F1-Stirling-PDF, and the O1 fixture and L1 are made by writes,
+limit cuts and breadth.
+
 ## 3. L1: Conductor backward runs
 
 ### 3.1 Real trace (OBSERVED, standard configuration, census-only flag)
@@ -613,6 +652,7 @@ INFERENCE (argument + fixture). User question U4.
 | U3 | L1: bound the recursive growth? | (i) L1-O + L1-R only (Conductor still times out); (ii) + L1-W, an explicit scope switch for recursion (Conductor completes in 222 s; the rejected class); (iii) + L1-B (no bound; close its barrier-2 gap first) | (i) now (WI). (ii) only if the user accepts a scope switch for recursion. (iii) after its barrier-2 gap is closed. |
 | U4 | Landed SA and cleaners (§4) | (a) accept (at most a provisional entry at the run limit); (b) pin a fixture first | (b): pin the `cleanZero*` fixtures, then (a). |
 | U5 | Pins | `rootMayRenewal` 9 → 7 only with SO (U2a); the 11 L1 width fixtures and the O1 cleaner / ND / `crossCaller` fixtures as new native pins | Add the new fixtures with any landing. |
+| U6 | `[ro-any]` (§2.12): (a) accept RO4 + RO5 under "a reached sink stays reached" (OWASP ends at run 7; 50 every-launch routes lost; Conductor run 7 23 s → 76 s); (b) withdraw; (c) first decide the behavior of RO8 (the normalized row for STAR inputs, callers of the must premise, its hand-off) and build step 2; (d) replace the O1 fixture by a reduction of the OWASP read-only row; (e) a fresh reviewer on `af5e1ad4a` | — | (b) for now: it fixes one of four items, slows Conductor, and has the same route question as SO (U2). Keep the census and the Lean model. |
 
 D2 (SA only under ZERO) stays: the O1 investigation no longer needs to reverse it.
 
