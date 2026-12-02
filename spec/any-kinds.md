@@ -428,7 +428,7 @@ is its own reversal (ap.md §9.2), so each row holds in F and B.
 | CL4 | F, B | the CL3 code | `y.*/excl` N | `y.*/(excl ∪ {f})` N + residual `y.f.[any]` D | residual `y.f.[rw-any]` | as CL3 | CHANGED (`kill_not_ro`, `kill_not_wo`) |
 | CL5 | F, B | `clean(y);` `// rule: RemoveMark(markT, arg(0).<any>)` (reach `BELOW`) | `y.[any](markT)` or `y.*(markT)` | `y.$(markT)` in the layer | same | no `[any]` | CURRENT |
 | CL6 | F, B | `clean(y);` `// rule: RemoveMark(markT, arg(0))` | `y.[any](markT)` | `y.[any](markT)` D | `y.[rw-any]` | the root of `y` loses `markT`; the parts below keep it | CHANGED (`root_clean_rw`) |
-| CL7 | F, B | the CL6 code | `y.*(markT)` D | `y.[any](markT)` D (`concPart` `Reference.kt:504-505`, `Clean.kt:200-201`) | `y.[rw-any]` | as CL6 | CHANGED (`root_clean_rw`) |
+| CL7 | F, B | the CL6 code, or `RemoveMark(markT, arg(0).f[*])` (strictly below; KI1) | `y.*(markT)` D | `y.[any](markT)` D (`concPart` `Reference.kt:504-505`, `Clean.kt:200-201`) | `y.[rw-any]` | the cleaned part loses `markT` (not `ro`); the premise there reaches no tainted location (not `wo`) | CHANGED (`root_clean_rw`; below: `kill_not_ro`, `kill_not_wo`) |
 | CL8 | F, B | the CL3 code | `y.$` (mark `*`, a `$` start) | `y.$` + residual `y.f.[any]` D (`Reference.kt:479-480`) | residual `y.f.[rw-any]` | no location below `y.f` is the premise root | CHANGED (`empty_conn_rw`) |
 | CL9 | F | the CL3 code | `y.[any-taint]/excl` N | `y.[any-taint]/(excl ∪ {f})` N + chain `y.f.[any-taint]/{[*]}` N | same | no `[any]` | CURRENT |
 | CL10 | F, B | `clean(x);` `// rule: RemoveAllMarks(arg(0).f[*])` (TAINT; a path that ends in a field is S16, CL11) | `x.*(markT)/excl` D | `x.*(markT)/excl` D: the elements of `x.f` lose `markT`, no exclusion is added (`concPart` `Reference.kt:506`, `Clean.kt:202`) | `x.*(markT)/(excl ∪ {f})` D + residual `x.f.[rw-any](markT)` D: the FLOW rule `wholeFlowClean` (CL4); no residual when the cleaner is one accessor below; run 1: the cover then drops `{f}` (DS5) | the kept fact keeps the identity; the residual: elements cleaned (not `ro`), premise elements reach nothing (not `wo`) | FIX of a CURRENT gap (user, 2 Dec): the catch-all `else c.copy(demand = true)` (f2c7392f6, 16 Oct) predates concrete-mark STAR facts (W2 banned them; f5093d6a0, 31 Oct, added them and kept "the current partial-cleaning approximation", run1-correlated-concrete-initials.md §4.1); DV5 (`taint_clean_kept_ro`; `kill_not_ro`, `kill_not_wo`) |
@@ -925,6 +925,7 @@ read branch `tmp = x.f.g`, write branch `tmp = new; tmp.f = x`; `ret = tmp`; sin
 | U-K4 | keep `wo` in the implementation | computed, carried, reversed (K.5); no reader yet |
 | U-K10 | (b) keep CURRENT: a widening keeps the D STAR fact (user, round 5) | a read below a D STAR fact is `rw` in run 1 (TR3a', BR7a); later runs: U-K11 |
 | U-K11 | (b) (user, 2 Dec): a read below a D STAR fact is `ro` in later runs; the TAINT array-element cleaner takes the FLOW rule | TR3, BR7, CA14, CL10; DV5; `taint_clean_kept_ro` |
+| U-K12 | (a) fix only CL10 (user, 2 Dec); the other TAINT cleaner rows that differ from FLOW are known issues KI1, KI2 (§12.1) | no decision depends on them: they give `[any]` or `[any-taint]` D facts, not D STAR facts (U-K11 holds), and the key rule reads only FLOW rows |
 | round 2 (1) | no requirement `req` | premise-instance meaning (K.1); loss Q1, Q5 (§8.4) |
 | round 2 (2) | kinds by the `*` promotion policy, no kind by place | the maximal sound kind at every creation site; F and B rows in every table |
 | R3-1, R3-3 | code samples with facts before and after | every table of §1-§3 |
@@ -937,7 +938,6 @@ read branch `tmp = x.f.g`, write branch `tmp = new; tmp.f = x`; `ret = tmp`; sin
 | # | Question | Options (first = recommended) |
 | --- | --- | --- |
 | Q-E1 | Does the MUST added fact emit the STAR start `x.*/excl` instead of the must start (§4)? | (a) yes, with U-K5 (a); (b) no: C2 as now |
-| U-K12 | Align the other TAINT cleaner rows with FLOW (same class as CL10)? (1) `RemoveMark(markT, arg(0).f[*])` on `x.*(markT)` gives `x.[any](markT)` D (`Clean.kt:200-201`, 44065531e: "loses suffix correlation"); (2) an `[any-taint](markT)/E` N fact under a cleaner two or more accessors below goes to D (ap.md §4.7 W8), where FLOW keeps the N chain (CL9, `wholeFlowClean` `Reference.kt:467-470`) | (a) only CL10 now; (b) also (1): kinds only, no report change expected; (c) also (2): N instead of D after such cleaners, a report change (precision gain) |
 | U-K9' | Accept DV-N? (§8.5) | (a) accept: the produce form as specified; report changes are allowed when sound (`key_produce_sound`); measure B9 first; (b) do not accept: every produced fact must be subsumed; without a flag this needs the conservative kinds (`stepCovered`) and a key-rule condition "the added fact is at or above the entry"; this contradicts R3-4 |
 | U-K3 | Normalization (U-RO2) | (a) N0 (theorem only); (b) N2 (user text; fails R0: N2a-N2e) |
 | U-K5 | `[ro-any]` with an exclusion (keep `ro` through writes and cleaners below: TR7) | (a) add the slot `[ro-any]/excl` (the existing exclusion set, not a flag); needed for Q-E1 to equal the must start; (b) not now |
@@ -1011,6 +1011,16 @@ has its own section numbers (§1 Meaning to §11 Transports); its comments cite 
 | B11 | The comments of `AnyKinds.lean` cite round-4 section numbers (`spec §2.6`, `§9`, `§12`, `§13.2`, `§21`, `§22`) | update the comments at the next Lean change; no theorem name changed |
 | B12 | The DS table is a grep of `bidi/ap` and `bidi/engine`; `bidi/interp`, `bidi/store` and `bidi/driver` were read only at the named sites | a full grep of the three packages for the same four patterns |
 | B13 | DV5: extra starts and D rows from the CL10 residual | count CL10 applications on TAINT STAR facts and the starts the residual makes (proto branch only) |
+
+### 12.1 Known issues (not in scope; U-K12 (a))
+
+TAINT cleaner rows that differ from the FLOW rule for the same locations. Sound (the result is D), but less precise
+than FLOW. Kinds: the CURRENT shapes have the kinds of CL7 and K.2.
+
+| # | Code | Fact before | TAINT, CURRENT | FLOW rule for the same locations | Effect of an alignment |
+| --- | --- | --- | --- | --- | --- |
+| KI1 | `clean(x);` `// rule: RemoveMark(markT, arg(0).f[*])` | `x.*(markT)/excl` D | `x.[any](markT)` D, `rw` (`Clean.kt:200-201`, 44065531e: "loses suffix correlation") | `x.*(markT)/(excl ∪ {f})` D + `x.f.[rw-any](markT)` D, as CL10 | kinds only (`ro` reads outside `x.f`); no report change expected |
+| KI2 | `a = src(); clean(a);` `// rule: RemoveAllMarks(arg(0).f[*])`, then `sink(a.g);` | `a.[any-taint](markT)/E` N, cleaner two or more accessors below | `a.[any-taint](markT)/E` D (ap.md §4.7 W8; `Clean.kt:202`); `sink(a.g)` is reached in D: a provisional finding | `a.[any-taint]/(E ∪ {f})` N + chain `a.f.[any-taint]/{[*]}` N (CL9, `wholeFlowClean` `Reference.kt:467-470`); `sink(a.g)` in N | N instead of D after such cleaners: a report change (precision gain), needs a gate decision |
 
 ## 13. Id map (round 4 → round 5)
 
