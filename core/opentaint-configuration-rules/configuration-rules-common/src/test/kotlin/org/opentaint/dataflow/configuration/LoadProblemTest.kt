@@ -5,16 +5,10 @@ import kotlin.test.assertEquals
 
 class LoadProblemTest {
     @Test
-    fun `foreign cause is collapsed to one line and a blank one is dropped`() {
-        assertEquals(listOf("expected a list, but got a scalar value"), foreignCauses("  expected a list,\n  but got\ta scalar value\n"))
+    fun `foreign cause is kept as it is and a blank one is dropped`() {
+        val text = "while parsing a flow sequence\n at line 3, column 14:\n" + "a".repeat(200)
+        assertEquals(listOf(text), foreignCauses(text))
         assertEquals(emptyList(), foreignCauses(null) + foreignCauses(" \n"))
-    }
-
-    @Test
-    fun `foreign cause is shortened to 160 characters`() {
-        val cause = foreignCauses("a".repeat(100) + " " + "b".repeat(100)).single()
-        assertEquals(160, cause.length)
-        assertEquals("a".repeat(100) + " " + "b".repeat(58) + "…", cause)
     }
 
     @Test

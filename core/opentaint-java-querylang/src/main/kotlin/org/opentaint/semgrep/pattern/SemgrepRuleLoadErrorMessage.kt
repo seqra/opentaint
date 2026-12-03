@@ -4,8 +4,6 @@ import org.opentaint.dataflow.configuration.LoadProblem
 import org.opentaint.dataflow.configuration.UnknownName
 import org.opentaint.dataflow.configuration.foreignCauses
 import org.opentaint.dataflow.configuration.joinWithAnd
-import org.opentaint.dataflow.configuration.oneLine
-import org.opentaint.dataflow.configuration.shortened
 import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Category
 import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 import org.opentaint.semgrep.pattern.conversion.MetavarAtom
@@ -32,6 +30,11 @@ sealed class InternalWarningNonBlockingMessage : SemgrepRuleLoadErrorMessage(Cat
 
 private const val MAX_PATTERN_LENGTH = 50
 
+private val whitespace = Regex("""\s+""")
+
+/** The text with every run of whitespace, line breaks included, as one space. */
+private fun String.oneLine(): String = trim().replace(whitespace, " ")
+
 /** A value as the author wrote it, in backticks: double ones when the value has a backtick. */
 fun backticked(value: String): String {
     val text = value.oneLine()
@@ -39,7 +42,10 @@ fun backticked(value: String): String {
 }
 
 /** A pattern as a value of a message: on one line and shortened. */
-fun backtickedPattern(pattern: String): String = backticked(pattern.oneLine().shortened(MAX_PATTERN_LENGTH))
+fun backtickedPattern(pattern: String): String {
+    val text = pattern.oneLine()
+    return backticked(if (text.length <= MAX_PATTERN_LENGTH) text else text.take(MAX_PATTERN_LENGTH - 1).trimEnd() + "…")
+}
 
 private fun joinAlias(itemId: String): String = backticked(itemId.substringBefore('#'))
 
