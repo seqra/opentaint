@@ -35,6 +35,9 @@ import ApSpec.RoAny
     refines an rw row at its exit (`refine_sound`) and its VECTORS.
   * §13 Cover lift (round 8): a covered row below gives wo or rw to the covering row (`liftBelow_sound`,
     `liftBelow_ro_vector`, `cover_join_sound`); the store with the lift keeps the CURRENT positions (`insertLift_forget`).
+  * §14 The `$` start at an `[ro-any]` entry (round 11, PROPOSED ES1): a `$` start serves a moved leaf
+    (`dollar_serves_moved`); a read below a STAR fact and a join are moved (`read_star_moved`, `moved_join`); `ro` alone
+    is not moved (`ro_not_moved_vector`).
 
   Model differences (spec §22): one premise instance and one target position per row; regions are path sets without
   types; the step machine is the forward restricted STAR start (run 1 and the other starts use the relation-level
@@ -1957,6 +1960,75 @@ theorem insertLift_count {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos �
       (insertCurrent covers (store.map Row.position) newRow.position).length := by
   rw [← insertLift_forget covers lift hreflexive store newRow, List.length_map]
 
+/-! ## §14 The `$` start at an `[ro-any]` entry (round 11, PROPOSED ES1)
+
+  A `$` start tracks the root of the entry fact; NZ1 extends its rows by object identity. It serves the flows of a
+  MOVED leaf: every flow into a location below the fact is the flow of the root, extended by that location, and no flow
+  enters a written first accessor. The K.1 `ro` claim alone does not give it (`ro_not_moved_vector`). -/
+
+/-- The flows that a `$` start serves after NZ1: `target` below the fact is connected to `root ++ target` for each
+    source `root` of the root of the fact, unless the run wrote the first accessor of `target`. -/
+def dollarConn (rootSource : Path → Prop) (written : List Nat) : Conn :=
+  fun target source => ∃ root, rootSource root ∧ source = root ++ target ∧ Admits written target
+
+/-- moved: every flow of the leaf is the flow of its root, extended by the location below the root. -/
+def Moved (conn : Conn) (written : List Nat) : Prop :=
+  ∀ target source, conn target source → ∃ root, conn [] root ∧ source = root ++ target ∧ Admits written target
+
+/-- A `$` start serves every flow of a moved leaf. -/
+theorem dollar_serves_moved (conn : Conn) (written : List Nat) (hmoved : Moved conn written) :
+    ∀ target source, conn target source → dollarConn (conn []) written target source :=
+  fun target source hconn => hmoved target source hconn
+
+/-- The read below a STAR fact (TR1, TR3, TR3c: `y = x.f;`) is moved: `y` is the object at the premise path `f`. -/
+theorem read_star_moved (factExclusion : List Nat) (first : Nat) (rest : Path) :
+    Moved (readConn (starConn factExclusion) (first :: rest)) [] := by
+  intro target source hconn
+  obtain ⟨hsource, hadmits⟩ := hconn
+  have hfirst : first ∉ factExclusion := hadmits first (by simp)
+  refine ⟨first :: rest, ?_, hsource, ?_⟩
+  · show starConn factExclusion ((first :: rest) ++ []) (first :: rest)
+    refine ⟨by simp, ?_⟩
+    intro a ha
+    simp at ha
+    subst ha
+    exact hfirst
+  · intro a _ hmem
+    simp at hmem
+
+/-- Two moved derivations of one leaf give a moved leaf (the join `ro ⊔ ro = ro`). -/
+theorem moved_join (conn1 conn2 : Conn) (written : List Nat) (h1 : Moved conn1 written)
+    (h2 : Moved conn2 written) : Moved (fun target source => conn1 target source ∨ conn2 target source) written := by
+  rintro target source (hconn | hconn)
+  · obtain ⟨root, hroot, hsource, hadmits⟩ := h1 target source hconn
+    exact ⟨root, Or.inl hroot, hsource, hadmits⟩
+  · obtain ⟨root, hroot, hsource, hadmits⟩ := h2 target source hconn
+    exact ⟨root, Or.inr hroot, hsource, hadmits⟩
+
+/-- `ret = j.s;` then `ret.q = j.r;`: the root of the leaf came from `0`, its location `1` from `2`. -/
+def wroteConn : Conn := fun target source =>
+  (target.head? ≠ some 1 ∧ source = 0 :: target) ∨ (∃ rest, target = 1 :: rest ∧ source = 2 :: rest)
+
+/-- VECTOR (ES-S1): every location is connected (`ro`), but no `$` start serves the flow `1 ← 2`. -/
+theorem ro_not_moved_vector :
+    Kind.ro.Holds Whole (Inst []) wroteConn ∧ wroteConn [1] [2] ∧
+      ∀ written, ¬ dollarConn (wroteConn []) written [1] [2] := by
+  refine ⟨?_, Or.inr ⟨[], rfl, rfl⟩, ?_⟩
+  · intro target _
+    by_cases h : target.head? = some 1
+    · cases target with
+      | nil => simp at h
+      | cons a rest =>
+        simp at h
+        subst h
+        exact ⟨2 :: rest, fun _ _ hmem => by simp at hmem, Or.inr ⟨rest, rfl, rfl⟩⟩
+    · exact ⟨0 :: target, fun _ _ hmem => by simp at hmem, Or.inl ⟨h, rfl⟩⟩
+  · rintro written ⟨root, hroot, hsource, _⟩
+    rcases hroot with ⟨_, hroot⟩ | ⟨rest, hnil, _⟩
+    · subst hroot
+      simp at hsource
+    · simp at hnil
+
 end ApSpec.AnyKinds
 
 #print axioms ApSpec.AnyKinds.rw_holds
@@ -2101,3 +2173,7 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.cover_join_sound
 #print axioms ApSpec.AnyKinds.insertLift_forget
 #print axioms ApSpec.AnyKinds.insertLift_count
+#print axioms ApSpec.AnyKinds.dollar_serves_moved
+#print axioms ApSpec.AnyKinds.read_star_moved
+#print axioms ApSpec.AnyKinds.moved_join
+#print axioms ApSpec.AnyKinds.ro_not_moved_vector
