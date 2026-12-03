@@ -540,6 +540,42 @@ theorem into_at (callerPremiseExclusion factExclusion rowExclusion : List Nat)
       ∃ middle, Inst rowExclusion middle ∧ starConn factExclusion middle source :=
   fun source hsource => ⟨source, inst_mono hrow source hsource, rfl, inst_mono hfact source hsource⟩
 
+/-- PROPOSED C1 for wo with a `$` caller fact of a `$` start (spec §2.1 `exact_into`, round 17, VG13): the caller
+    instance is `Root`, the root sits at `offset` below the callee premise, and an admitted `offset` (`[]`, or a first
+    accessor outside the row exclusion) maps it into the callee instance. -/
+theorem exact_into (rowExclusion : List Nat) (offset : Path) (hadmit : Admits rowExclusion offset) :
+    ∀ source, Root source →
+      ∃ middle, Inst rowExclusion middle ∧
+        shiftConn (fun target source => target = [] ∧ source = []) offset middle source := by
+  intro source hsource
+  exact ⟨offset, hadmit, [], (List.append_nil offset).symm, rfl, hsource⟩
+
+/-- PROPOSED SITE C1 (CA15, CA16): a wo callee row applied to a `$` caller fact of a `$` start is wo on `Root`. -/
+theorem exact_call_wo (rowExclusion : List Nat) (offset : Path) (row : Conn)
+    (hrow : Kind.wo.Holds Whole (Inst rowExclusion) row) (hadmit : Admits rowExclusion offset) :
+    Kind.wo.Holds Whole Root (compose row (shiftConn (fun target source => target = [] ∧ source = []) offset)) :=
+  call_wo (Inst rowExclusion) Root row (shiftConn (fun target source => target = [] ∧ source = []) offset) hrow
+    (exact_into rowExclusion offset hadmit)
+
+/-- VECTOR (CA17): a `$` caller fact of a STAR start holds one premise location, so a wo row does not give wo on the
+    instance (the location `[1]` reaches no target). -/
+theorem exact_star_call_not_wo :
+    ¬ Kind.wo.Holds Whole (Inst []) (compose (starConn []) (fun middle source => middle = [] ∧ source = [])) := by
+  intro h
+  obtain ⟨_, _, _, _, _, hsource⟩ := h [1] (by intro a _ hmem; nomatch hmem)
+  cases hsource
+
+/-- VECTOR (CA18): an identity row on a `$` caller fact of a `$` start is not ro (the target `[1]` has no source in
+    `Root`). -/
+theorem exact_call_not_ro :
+    ¬ Kind.ro.Holds Whole Root
+      (compose (starConn []) (shiftConn (fun target source => target = [] ∧ source = []) [])) := by
+  intro h
+  obtain ⟨_, _, middle, ⟨hmid, _⟩, inner, hpath, hinner, _⟩ := h [1] trivial
+  subst hinner
+  subst hmid
+  simp at hpath
+
 /-- SITE `mustRecordReadView` (`Reference.kt:92-97`) and the native must view (`Reference.kt:111`): the reversed view
     of a must record is wo in the reading direction, for every pair of record exclusions. -/
 theorem must_view_wo (fromExclusion toExclusion : List Nat) (conn : Conn)
@@ -2032,6 +2068,10 @@ theorem ro_not_moved_vector :
 end ApSpec.AnyKinds
 
 #print axioms ApSpec.AnyKinds.rw_holds
+#print axioms ApSpec.AnyKinds.exact_into
+#print axioms ApSpec.AnyKinds.exact_call_wo
+#print axioms ApSpec.AnyKinds.exact_star_call_not_wo
+#print axioms ApSpec.AnyKinds.exact_call_not_ro
 #print axioms ApSpec.AnyKinds.mustRec_iff_ro
 #print axioms ApSpec.AnyKinds.reverse_ro_iff
 #print axioms ApSpec.AnyKinds.reverse_wo_iff
