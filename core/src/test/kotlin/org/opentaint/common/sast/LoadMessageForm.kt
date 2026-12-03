@@ -68,14 +68,13 @@ fun messageFormViolations(message: String, startsWithVerb: Boolean?): List<Strin
 }
 
 /**
- * The rules of [LoadProblem.causes]: one short line each. [ownCauses] are the causes in the words
+ * The rules of [LoadProblem.causes]: one line each. [ownCauses] are the causes in the words
  * of the analyzer, not texts of other libraries: lowercase and with no final period.
  */
 fun causeFormViolations(causes: List<String>, ownCauses: Boolean): List<String> = causes.flatMap { cause ->
     listOfNotNull(
         "has a blank cause".takeIf { cause.isBlank() },
         "has a cause of several lines".takeIf { '\n' in cause },
-        "has a cause longer than $MAX_LENGTH characters".takeIf { cause.length > MAX_LENGTH },
         "has a cause that starts with a capital".takeIf { ownCauses && cause.first().isUpperCase() },
         "has a cause that ends with a period".takeIf { ownCauses && cause.endsWith(".") },
     )

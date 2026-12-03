@@ -7,19 +7,15 @@ sealed interface PatternResult<out T : Any> {
     data class Ok<T : Any>(val value: T) : PatternResult<T>
 
     /**
-     * The pattern failed to parse or uses what the analyzer does not support. [causes] are short
-     * lowercase phrases in the words of the rule author or the texts of other libraries.
+     * The pattern failed to parse or uses what the analyzer does not support. [causes] are lowercase
+     * phrases in the words of the rule author or the texts of other libraries.
      */
     data class Failure(val isSyntaxError: Boolean, val causes: List<String> = emptyList()) : PatternResult<Nothing>
 }
 
 fun <T : Any> PatternResult<T>.valueOrNull(): T? = (this as? PatternResult.Ok)?.value
 
-private const val MAX_SYNTAX_ERRORS = 3
-private const val MAX_EXPECTED_TOKENS = 4
-
 private val antlrError = Regex("""^line (\d+):(\d+) (.*)$""")
-private val expectedTokens = Regex(""" expecting \{([^}]*)}""")
 
 /**
  * The ANTLR [errors] of [pattern] as causes. A message shows the pattern on one line, so a
@@ -30,13 +26,9 @@ fun syntaxErrorCauses(pattern: String, errors: List<String>): List<String> {
     return errors.map { error ->
         val match = antlrError.matchEntire(error.trim()) ?: return@map error
         val (line, column, text) = match.destructured
-        val shortText = text.replace(expectedTokens) { set ->
-            val tokens = set.groupValues[1].split(',')
-            if (tokens.size > MAX_EXPECTED_TOKENS) "" else set.value
-        }
         val position = if (isOneLine) "at column ${column.toInt() + 1}" else "at line $line of the pattern"
-        "$shortText $position"
-    }.distinct().take(MAX_SYNTAX_ERRORS)
+        "$text $position"
+    }.distinct()
 }
 
 /** The cause for an unsupported [element] of [pattern], or none when the element is the whole pattern. */

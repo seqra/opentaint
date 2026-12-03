@@ -460,7 +460,7 @@ class SemgrepLoadTraceTest {
     }
 
     @Test
-    fun `syntax error causes are short and name the column of a one-line pattern or the line of a longer one`() {
+    fun `syntax error causes are all the errors of the parser with the column of a one-line pattern or the line of a longer one`() {
         val (trace, _) = load(rule("broken", "pattern: a(b c)"))
         val manyTokens = "{'a', 'b', 'c', 'd', 'e'}"
 
@@ -469,8 +469,8 @@ class SemgrepLoadTraceTest {
             trace.errorEntries().first { it.message.startsWith("Failed to parse") }.causes,
         )
         assertEquals(
-            listOf("mismatched input '<EOF>' at column 3"),
-            syntaxErrorCauses("a(", listOf("line 1:2 mismatched input '<EOF>' expecting $manyTokens")),
+            (2..5).map { "mismatched input '<EOF>' expecting $manyTokens at column $it" },
+            syntaxErrorCauses("a(", (1..4).map { "line 1:$it mismatched input '<EOF>' expecting $manyTokens" }),
         )
         assertEquals(
             listOf("extraneous input ')' expecting {';', ','} at line 2 of the pattern"),
