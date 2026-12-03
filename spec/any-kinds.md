@@ -489,48 +489,87 @@ A FLOW fact with a selected-mark cleaner gets a mark exclusion (`*∖markT`) and
 
 Blurb: C2 meets an added fact with a demand entry of the callee and gives the start (ap.md §6.3,
 `RestrictedInitialPolicy.emit` `:15-64`, `emitAdmissions` `:73-87`). Only the added fact and the demand entry matter. An
-`[any]` demand entry has a kind, the pair kind (§7.3); C2 reads `forget` of the entry and of the added fact (CURRENT;
-ES1 §4.1 and ES2 §4.2, PROPOSED, read the kind of an `[ro-any]` entry).
+`[any]` demand entry has a kind, the pair kind (§7.3). C2 reads `forget` of the added fact. It reads `forget` of the
+entry too, except at an `[ro-any]` entry: there it reads `entryKind` and gives the start of a STAR entry (ES2, TAINT
+entry, DECIDED U-K18 (a), §4.2; ES1, FLOW entry, PROPOSED U-K17, §4.1). The tables below show both; **bold** marks a
+changed start.
 
 Status (user, round 11): Notation, Kinds and §1-§3 are VERIFIED; this spec does not change them. A rule from §4 on that
-needs a change there names it as a conflict for the user (§4.1: K.5 NK1).
+needs a change there names it as a conflict for the user (K.5 NK1: ESD2, U-K19).
 
 No F/B split: `emit` is one function for both directions. It reads the direction only in `legalInitial` (`:147`): a B run
 has no `[any-taint]` start. A B run has no must added fact either, so the MUST rows are F only by their input; every other
 cell is the same in F and B. An entry with a kind exists in F runs (from a B row) and in B runs (from an F row).
 
 ```
-emitNEW(entry, addedFact) := emitCURRENT(forget(entry), forget(addedFact))     -- NEW = CURRENT start in every cell
-                                                                               -- emission_forget; DK1-DK4
+entryKind(x.p.[any](mark)) := ⊔ pairKind of the pairs with this entry pattern          -- PD5; the C2 index: U-K19
+
+emitNEW(entry, added) :=
+  -- ES2, DECIDED (U-K18 (a)), §4.2: a TAINT [ro-any] entry
+  emitCURRENT(x.p.*(markT)/∅, forget(added)) = x.p.$(boundMark)   if entry = x.p.[ro-any](markT), entryKind = ro,
+                                                                     added at or above x.p
+  none                                                             if entry = x.p.[ro-any](markT), entryKind = ro,
+                                                                     added below x.p
+  -- ES1, PROPOSED (U-K17), §4.1: a FLOW [ro-any] entry
+  emitCURRENT(x.p.*/∅, forget(added)) = x.p.$                      if entry = x.p.[ro-any], entryKind = ro,
+                                                                     added at or above x.p
+  x.p.$ N (the CURRENT companion only)                             if entry = x.p.[ro-any], entryKind = ro,
+                                                                     added below x.p
+  -- every other entry: [wo-any], [rw-any], entryKind ≠ ro, x.p.*, x.p.$
+  emitCURRENT(forget(entry), forget(added))                        otherwise          -- emission_forget; DK1-DK4
 ```
 
-Matrix at equal paths, demand entries with mark `*` (VERIFIED, `:30-39`). Cells: CURRENT start → NEW start. The three
-kind columns replace the CURRENT column `x.[any]`; each has the start of that column.
+Matrix at equal paths, FLOW demand entries (mark `*`; VERIFIED for CURRENT, `:30-39`). The added fact has any mark
+(`markSub(*, m)`); the start has mark `*` (`boundMark`). Cells: CURRENT start → NEW start. The three kind columns replace
+the CURRENT column `x.[any]`. The `x.[ro-any]` column is ES1 (PROPOSED, U-K17); the other columns are CURRENT.
 
-| Added fact ↓ \ demand entry → | `x.$` | `x.[ro-any]` | `x.[wo-any]` | `x.[rw-any]` | `x.*/demandExcl` |
+| Added fact ↓ \ demand entry → | `x.$` | `x.[ro-any]` (ES1, PROPOSED) | `x.[wo-any]` | `x.[rw-any]` | `x.*/demandExcl` |
 | --- | --- | --- | --- | --- | --- |
-| `a.$` (N or D) | `x.$` | `x.$` | `x.$` | `x.$` | `x.$` |
-| `a.*/excl` (N or D) | `x.$` | `x.*/∅` | `x.*/∅` | `x.*/∅` | `x.$` |
-| `a.[ro-any]`, `a.[wo-any]`, `a.[rw-any]` (D) | none (`:22`) | `x.*/∅` (C2 reads `forget`) | `x.*/∅` | `x.*/∅` | `x.$` |
-| `a.[any-taint]/excl` (F) | `x.$` | must start `x.[any-taint]/excl` → **STAR start `x.*/excl`** (Q-E1) | must start `x.[any-taint]/excl` → **`x.*/excl`** (Q-E1) | must start `x.[any-taint]/excl` → **`x.*/excl`** (Q-E1) | `x.$` |
+| `a.$` (N or D) | `x.$` | `x.$` (ES1a) | `x.$` | `x.$` | `x.$` |
+| `a.*/excl` (N or D) | `x.$` | `x.*/∅` N → **`x.$` N** (ES1b) | `x.*/∅` | `x.*/∅` | `x.$` |
+| `a.[ro-any]`, `a.[wo-any]`, `a.[rw-any]` (D) | none (`:22`) | `x.*/∅` N → **`x.$` N** (ES1c) | `x.*/∅` | `x.*/∅` | `x.$` |
+| `a.[any-taint]/excl` (F) | `x.$` | must start `x.[any-taint]/excl` → **`x.$` N** (ES1d; Q-E1 does not apply) | must start `x.[any-taint]/excl` → **`x.*/excl`** (Q-E1) | must start `x.[any-taint]/excl` → **`x.*/excl`** (Q-E1) | `x.$` |
 
-| Position | Demand `x.p.[ro-any]` | Demand `x.p.[wo-any]` | Demand `x.p.[rw-any]` | Demand `x.p.*/demandExcl` | Demand `x.p.$` |
+Matrix at equal paths, TAINT demand entries (mark `markT`; an added fact whose mark `markSub` admits; VERIFIED for
+CURRENT, `:30-39`, `emitAdmissions` `:73-87`, layers `admissionLayer` `AdmittedInitial.kt:25-30`). The
+`x.[ro-any](markT)` column is ES2 (DECIDED, U-K18 (a)); the other columns are CURRENT. "Layer of the added fact": N for
+an N added fact, D for a D one.
+
+| Added fact ↓ \ demand entry → | `x.$(markT)` | `x.[ro-any](markT)` (ES2, DECIDED) | `x.[wo-any](markT)` | `x.[rw-any](markT)` | `x.*(markT)/demandExcl` |
 | --- | --- | --- | --- | --- | --- |
-| above: added fact at `x`, tail `[any]` or `[any-taint]` that admits `first(p)` (`:53-61`) | `[any]`: `x.p.*/∅`; `[any-taint]/excl`: must start `x.p.[any-taint]/∅` → **`x.p.*/∅`** (Q-E1) | `[any]`: `x.p.*/∅`; `[any-taint]/excl`: must start `x.p.[any-taint]/∅` → **`x.p.*/∅`** (Q-E1) | `[any]`: `x.p.*/∅`; `[any-taint]/excl`: must start `x.p.[any-taint]/∅` → **`x.p.*/∅`** (Q-E1) | `x.p.$` | `x.p.$` |
+| `a.$(markT)` (N or D) | `x.$(markT)`, layer of the added fact | `x.$(markT)`, layer of the added fact (ES2a) | `x.$(markT)` | `x.$(markT)` | `x.$(markT)` |
+| `a.*(markT)/excl` | `x.$(markT)`, layer of the added fact | `x.*(markT)/∅` D and its FLOW form `x.*/∅` N → **`x.$(markT)`, layer of the added fact** (ES2b) | `x.*(markT)/∅` D and `x.*/∅` N | `x.*(markT)/∅` D and `x.*/∅` N | `x.$(markT)`, layer of the added fact |
+| `a.[ro-any](markT)`, `a.[wo-any](markT)`, `a.[rw-any](markT)` (D) | `x.$(markT)` D (`:22` is for mark `*` only; D: an `[any]` added fact gives a D `$` start) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.$(markT)` D** (ES2c) | `x.*(markT)/∅` D and `x.*/∅` N | `x.*(markT)/∅` D and `x.*/∅` N | `x.$(markT)` D |
+| `a.[any-taint](markT)/excl` (F) | `x.$(markT)`, layer of the added fact | must start `x.[any-taint](markT)/excl` → **`x.$(markT)`, layer of the added fact** (ES2d; the must result: §4.2.1) | must start `x.[any-taint](markT)/excl` | must start `x.[any-taint](markT)/excl` | `x.$(markT)`, layer of the added fact |
+
+Other positions, FLOW demand entries (mark `*`):
+
+| Position | Demand `x.p.[ro-any]` (ES1, PROPOSED) | Demand `x.p.[wo-any]` | Demand `x.p.[rw-any]` | Demand `x.p.*/demandExcl` | Demand `x.p.$` |
+| --- | --- | --- | --- | --- | --- |
+| above: added fact at `x`, tail `[any]` or `[any-taint]` that admits `first(p)` (`:53-61`) | `[any]`: `x.p.*/∅` → **`x.p.$` N**; `[any-taint]/excl`: must start `x.p.[any-taint]/∅` → **`x.p.$` N** (ES1e) | `[any]`: `x.p.*/∅`; `[any-taint]/excl`: must start `x.p.[any-taint]/∅` → **`x.p.*/∅`** (Q-E1) | `[any]`: `x.p.*/∅`; `[any-taint]/excl`: must start `x.p.[any-taint]/∅` → **`x.p.*/∅`** (Q-E1) | `x.p.$` | `x.p.$` |
 | above: added tail `*` or `$` | none | none | none | none | none |
-| below: added fact at `x.p.q` (`:40-51`) | `x.p.f.*/∅` at the first field end (`firstFieldEnd`), or `x.p.f.$` (concrete mark, a `$` added fact, the end is the added path); companion `x.p.$` (mark `*`, N, `:80-84`) | `x.p.f.*/∅` or `x.p.f.$`, as for `[ro-any]`; companion `x.p.$` | `x.p.f.*/∅` or `x.p.f.$`, as for `[ro-any]`; companion `x.p.$` | run 2 only: `x.p.*/demandExcl`; later runs: none | none |
+| below: added fact at `x.p.q` (`:40-51`) | `x.p.f.*/∅` at the first field end (`firstFieldEnd`; a FLOW entry binds mark `*`, so the start is never `$` here) and the companion `x.p.$` N (`:80-84`) → **the companion `x.p.$` N only** (ES1f) | `x.p.f.*/∅` at the first field end; companion `x.p.$` N | as `[wo-any]` | run 2 only: `x.p.*/demandExcl`; later runs: none | none |
 | another base, apart | none | none | none | none | none |
+
+Other positions, TAINT demand entries (mark `markT`):
+
+| Position | Demand `x.p.[ro-any](markT)` (ES2, DECIDED) | Demand `x.p.[wo-any](markT)` or `x.p.[rw-any](markT)` | Demand `x.p.*(markT)/demandExcl` | Demand `x.p.$(markT)` |
+| --- | --- | --- | --- | --- |
+| above: added fact at `x`, tail `[any]` or `[any-taint]` that admits `first(p)` (`:53-61`) | `[any](markT)` D: `x.p.*(markT)/∅` D and its FLOW form `x.p.*/∅` N → **`x.p.$(markT)` D** (ES2e); `[any-taint](markT)/excl`: must start `x.p.[any-taint](markT)/∅` → **`x.p.$(markT)`, layer of the added fact** (ES2d) | `[any](markT)` D: `x.p.*(markT)/∅` D and `x.p.*/∅` N; `[any-taint](markT)/excl`: must start `x.p.[any-taint](markT)/∅` | `x.p.$(markT)` | `x.p.$(markT)` |
+| above: added tail `*` or `$` | none | none | none | none |
+| below: added fact at `x.p.q` (`:40-51`) | `x.p.f.*(markT)/∅` D at the first field end and its FLOW form `x.p.f.*/∅` N, or `x.p.f.$(markT)` (a `$` added fact whose path ends there); the companion `x.p.$` N → **none** (ES2f) | as CURRENT for `[ro-any](markT)` | run 2 only: `x.p.*(markT)/demandExcl` D and its FLOW form `x.p.*/demandExcl` N; later runs: none | none |
+| another base, apart | none | none | none | none |
 
 A demand entry with a concrete mark emits the bound mark (`boundMark`); a concrete-mark STAR start also emits its FLOW
 form `x.*` N (`:77-79`). A start is a premise: it has no kind.
 
-Why the kind of a demand entry changes no start (each cell of the three kind columns):
+Where the kind of a demand entry changes the start (round 14: the cells of ES1 and ES2 above):
 
-| # | Could the entry kind … | `x.[ro-any]` | `x.[wo-any]` | `x.[rw-any]` | Why not | Lean |
+| # | Could the entry kind … | `x.[ro-any]` (FLOW) | `x.[ro-any](markT)` (TAINT) | `x.[wo-any]`, `x.[rw-any]` (any mark) | Why | Lean |
 | --- | --- | --- | --- | --- | --- | --- |
-| DK1 | remove the start | no | no | no | a start can go only if none of its locations reaches the exit; no kind says that a location is not connected (every kind holds when every location is connected). With `[ro-any]` (consumer: `wo` on the entry region) every entry location reaches the exit. A removed start also removes the demand of its routes (serve every route) | `every_kind_allows_full_conn` |
-| DK2 | give a narrower start (`x.*/{g}`, `x.f.*/∅` or `x.$` for `x.*/∅`) | `x.$`: yes for a moved leaf (ES1, PROPOSED, §4.1); the others: no | no | no | as DK1, for the locations that the narrower start leaves out; a `$` start leaves out no location of a moved region (ES-S3) | `every_kind_allows_full_conn`; `dollar_serves_moved` |
-| DK3 | give a wider or another start | no | no | no | a new start (R0) | — |
+| DK1 | remove a start | below the entry: the STAR start at the first field end goes; the companion `x.$` N stays (ES1f, PROPOSED) | below the entry: every start goes (ES2f, DECIDED) | no | `wo`, `rw`: a start can go only if none of its locations reaches the exit; no kind says that a location is not connected (every kind holds when every location is connected), and a removed start also removes the demand of its routes (serve every route). `ro`: the region below the entry is moved (INV-M, PO-E2-1), so the root start at the entry serves it (ES-S3); for a TAINT entry the FLOW pair serves the value flow (E2-S2, PO-E2-4, PO-E2-8) and the events that only a TAINT fact meets have their own demand edges (E2-S3, PO-E2-6) | `every_kind_allows_full_conn`; `dollar_serves_moved` |
+| DK2 | give a narrower start (`x.$` for `x.*/∅` or for a must start; `x.*/{g}`; `x.f.*/∅`) | `x.$` N: yes (ES1b-ES1e, PROPOSED); the others: no | `x.$(markT)`: yes (ES2b-ES2e, DECIDED); the others: no | no | as DK1 for the locations that the narrower start leaves out; a `$` start leaves out no location of a moved region (ES-S3, PO-E2-3) | `every_kind_allows_full_conn`; `dollar_serves_moved` |
+| DK3 | give a wider or another start | no | no | no | a new start (R0); ES1 and ES2 give the start of a STAR entry, which CURRENT already gives | — |
 | DK4 | give the start facts a kind | no | no | no | a start fact is its own premise (identity, S1, U-K7); the pair kind is a claim about the producer flows, not about the start | `start_identity` |
 
 Start layer (`admissionLayer` `AdmittedInitial.kt:25-30`, `BlockRunState.kt:266`): mark `*`: the intrinsic layer (STAR N,
@@ -546,13 +585,14 @@ Kinds made at a start:
 | W3' | run 1, mark mode GROUP | `r = m(a);` | the start `x.*(markT)/∅` (the same site: a concrete mark in GROUP mode is D in run 1) | `x.*(markT)/∅` D | same | as W3 | CURRENT |
 | W8 | restricted | `r = m(a);` | added fact `a.*/{g}` at the entry `x.[any]` | start `x.*/∅` | same | kinds are relative to `∅`; the call reads the caller exclusion (CA2) | CURRENT |
 
-No B form of S1 was found: C2 turns every `[any]` demand entry into a STAR start.
+No B form of S1 was found: C2 turns every `[any]` demand entry into a STAR start (CURRENT; at an `[ro-any]` entry ES2 and ES1 give a `$` start, which is no `[any]` fact either).
 
 Q-E1 (PROPOSED, to confirm; user: "it is not true that nothing changes in initial emission"):
 
 | Item | Content |
 | --- | --- |
 | rule | a MUST added fact `a.[any-taint]/excl` emits the STAR start `x.*/excl` (the start keeps the exclusion of the added fact), not the must start |
+| scope (round 14) | FLOW `[wo-any]` and `[rw-any]` entries; at an `[ro-any]` entry ES1d (FLOW, PROPOSED) and ES2d (TAINT, DECIDED) give the `$` start instead |
 | starts | one start for one start; with `excl = ∅` it is the FLOW STAR start that other added facts already use, so the must start goes away |
 | results | the added fact reads the rows of `x.*/excl`: a STAR row gives `[any-taint]/…` N (CURRENT, K12); an `[ro-any]` row gives `[any-taint]/∅` N (key rule); an `[rw-any]` or `[wo-any]` row gives the D reply |
 | key rule | `actualExcl ⊆ premiseExcl` holds by construction, so the losses Q1 and Q5 (§8.4) go away (U-K8) |
@@ -639,7 +679,7 @@ Dependencies and conflicts:
 | ESD3 | R0 | ES1 changes starts, not kinds: a consumer run has fewer facts (no reads below the start). Results can change only through ES-S5. Needs a gate before it lands (reports equal; the analysis tests) |
 | ESD4 | the key rule (§2.3) | not changed: at an `ro` entry the must added fact reads STAR rows (ES1d), so the key rule fires there only on `[ro-any]` rows that the consumer run makes below its `$` start |
 
-### 4.2 A TAINT `[ro-any]` entry (ES2, PROPOSED, round 12)
+### 4.2 A TAINT `[ro-any]` entry (ES2, round 12; DECIDED round 13, U-K18 (a))
 
 Blurb: user, round 12: "`[ro-any]` after forward means we only read from location, but have no missed writes.
 Therefore, if we have a T demand for the next iteration, the only suitable fact is `$` (otherwise write required). Also,
@@ -686,7 +726,7 @@ Cells, entry `x.p.[ro-any](markT)` (CURRENT start → ES2 start):
 | # | Added fact | Position | CURRENT start | ES2 start | Label |
 | --- | --- | --- | --- | --- | --- |
 | ES2a | `a.$(markT)` (the user's 2.2) | at | `x.p.$(markT)`, the layer of the added fact | same | CURRENT |
-| ES2b | `a.*(markT)/excl` | at | `x.p.*(markT)/∅` D and its FLOW form `x.p.*/∅` N | `x.p.$(markT)` D | CHANGED start |
+| ES2b | `a.*(markT)/excl` | at | `x.p.*(markT)/∅` D and its FLOW form `x.p.*/∅` N | `x.p.$(markT)`, the layer of the added fact (`admissionLayer`; round 14: round 12 said D) | CHANGED start |
 | ES2c | `a.[ro-any](markT)`, `a.[wo-any](markT)`, `a.[rw-any](markT)` D | at | `x.p.*(markT)/∅` D and `x.p.*/∅` N | `x.p.$(markT)` D (`admissionLayer`: an `[any]` added fact that gives a `$` start is D) | CHANGED start |
 | ES2d | `a.[any-taint](markT)/excl` (F; the user's 2.3) | at, or above and admits `p` | the must start `x.p.[any-taint](markT)/excl` (above: `/∅`) | `x.p.$(markT)`, the layer of the added fact; the must result below the target comes from the FLOW pair (§4.2.1, PO-E2-8) | CHANGED start; U-K18 (a) DECIDED |
 | ES2e | `a.[any](markT)` D | above, admits `p` | `x.p.*(markT)/∅` D and `x.p.*/∅` N | `x.p.$(markT)` D | CHANGED start |
@@ -1070,7 +1110,7 @@ Payload and dedup (VERIFIED in code: a pattern key never holds a kind):
 | PD2 | `controlRows`, `scopedControls` `DemandStore.kt:498` | equal control pairs | join (`rw ⊔ rw = rw`) | DC11 from two B ZERO rows |
 | PD3 | H1S `HandoffLaneNormalization` (before projection) | a TAINT row covers another row of its lane | the covering row gets `kind ⊔ lift(covered)` (LJ8) | `x.*(markT)/∅ → ret.[ro-any](markT)` D covers `x.*(markT)/∅ → ret.f.*(markT)/∅` D: pair kind `rw` (LF4) |
 | PD4 | HZ `crossLayerRemainingAny` (`RunSummaries.kt:33-43`) | N rows cover a part of a D row | the kept part keeps its kind; the covered part leaves (LJ9) | — |
-| PD5 | the C2 entry index `entries.add(demand.entry, demand.entry)` `DemandStore.kt:550` | many pairs, one entry pattern | no kind: C2 reads `forget` (§4); ES1 (PROPOSED, §4.1): the index keeps `entryKind`, the join of the pair kinds (ESD2) | `ret.[ro-any]` and `ret.[wo-any]` of two pairs: one entry `ret.[any]` |
+| PD5 | the C2 entry index `entries.add(demand.entry, demand.entry)` `DemandStore.kt:550` | many pairs, one entry pattern | CURRENT: no kind, C2 reads `forget` (§4). ES2 (DECIDED, §4.2) and ES1 (PROPOSED, §4.1) need `entryKind`, the join of the pair kinds, in the index (ESD2; a K.5 NK1 conflict: U-K19) | `ret.[ro-any]` and `ret.[wo-any]` of two pairs: one entry `ret.[any]` |
 | PD6 | `byEntry`, `byExit` `DemandStore.kt:551-552` | a pair id per pair | the pair keeps its kind | — |
 | PD7 | C5 keys, guidance and cleaner patterns, request answers, sink literals, `meet`, `HandoffServiceKeys.kt:72,77` | patterns | no kind (NK1) | — |
 
@@ -1095,7 +1135,7 @@ keyRule:  resultsNEW = resultsCURRENT − { callerDst.[any] D } + { callerDst.[a
 | calls (§2.1, §2.2, §2.4, §2.5) | F, B | equal | equal | none | `step_forget` |
 | key rule (§2.3) | F | one D reply replaced by one N fact at the same path | equal | subsumed (§8.3) or DV-N | `key_rule_count`, `key_rule_paths`, `key_rule_subsumed`; vector `key_rule_layer_change` |
 | rules (§3) | F, B | equal | equal | none | `step_forget` |
-| emission (§4) | F, B | equal: C2 reads `forget` of the entry (DK1-DK4) | equal | none | `emission_forget`, `every_kind_allows_full_conn` |
+| emission (§4) | F, B | equal, except at an `[ro-any]` entry: ES2 (TAINT, DECIDED) and ES1 (FLOW, PROPOSED) give the `$` start of a STAR entry at or above it, and below it no start (ES2) or the companion only (ES1); DV-E | fewer: a `$` start for a STAR start and its FLOW form or for a must start; below: none or one | ES2b: an N STAR added fact gives an N `$` start for a D STAR start | `emission_forget` (other entries), `every_kind_allows_full_conn`, `dollar_serves_moved` |
 | demand intersection (§5) | F, B | equal: the exit kind and the pair kind are not read | equal | none | `restrict_forget` |
 | summary edge normalization (§5.1) | F, B | equal (NZ1 changes a kind, NZ4 a claim) | equal | none | `restrict_forget`, `wo_inst_widen_vector` |
 | storage (§6) | F, B | equal | equal (DV1: one more delivery per change of a stored kind, also by a cover lift) | none | `insert_forget`, `insert_count`, `insertLift_forget`, `insertLift_count`, `changes_le_one` |
@@ -1186,6 +1226,7 @@ Q1 and Q5 need a STAR start with the exclusion of the added fact; C2 gives `x.*/
 | --- | --- | --- | --- |
 | DV1 | Kind decay (conservative join): when a join or a cover lift changes a stored kind, the row is delivered again to the callers that applied it. `ro → rw` (ST2, ST6, ST6a, ST6c, ST9a, ST10, ST11): there the key rule no longer fires, so they get the D reply; the produced fact of the first delivery stays (sound on its derivation), so such a caller has one fact more than CURRENT. `wo → rw` (ST5; round 8, user: as ST2): the caller kinds made from the row (`wo` of CA7-CA9, `ro` after a reversal, RV1) become `rw`. No new edge, start or demand row. | at most one re-delivery per row (`changes_le_one`) | U-K1 DECIDED; re-delivery on `wo → rw` and the cover lift: round 8 (user) |
 | DV-N | Layer change: a produced fact that no N result of the must start of the same added fact covers (§8.3) | see below | U-K9' |
+| DV-E | Starts at an `[ro-any]` entry (§4): ES2 (TAINT) and ES1 (FLOW) give the `$` start of a STAR entry at or above the entry, and below it no start (ES2) or the companion `x.p.$` N only (ES1). The consumer run has fewer facts: no reads below the start. Results stay equal only with PO-E2-1..8 (ES2) and ES-S2..S5 (ES1); none is discharged yet | fewer starts and consumer facts; not measured | ES2: U-K18 (a) DECIDED; ES1: U-K17; both need a gate before they land (ESD3) |
 | DV3 | Memory: one kind field per `[any]` leaf, both directions | bytes, not counts | none |
 | DV5 | CL10: the TAINT array-element cleaner gives two D facts (`x.*(markT)/(excl ∪ {f})`, `x.f.[rw-any](markT)`) where CURRENT has one; in run 1 the kept fact equals CURRENT and the residual is extra. Reads give the same facts as CURRENT (the residual gives what the STAR fact gave at `f`). INFERENCE, not traced: at a call the residual is one more added fact (a start below the entry, §4) and at the exit one more D row | one more D fact per such cleaner on a TAINT STAR fact; not measured (B13) | U-K11 (b) DECIDED; the user classifies the CURRENT rule as a bug |
 | N2 | §8.7 N2a-N2e | — | U-K3 |
@@ -1440,7 +1481,7 @@ statement of each row is read from the fixture source (INFERENCE); field limits 
 | R3-1, R3-3 | code samples with facts before and after | every table of §1-§3 |
 | round 6 | one statement per example row (user, 2 Dec): earlier statements become facts before; callees are rows | §K, §1-§4, §9, §12.1 |
 | R3-4 | avoid `rw` where a kind is sound; no new flags | the maximal sound kind; the key rule in the produce form (§2.3); the round-2 `twinCovered` bit is withdrawn |
-| R3-5 | no new entity for the MUST added fact in the initial emission | §4 shows C2 as now; §2.3 reads only the added fact and the row; §8.3 is the analysis |
+| R3-5 | no new entity for the MUST added fact in the initial emission | §4 shows C2 as now, except at an `[ro-any]` entry, where the must added fact gets the `$` start of a STAR entry (ES2d DECIDED, ES1d PROPOSED): not a new entity; §2.3 reads only the added fact and the row; §8.3 is the analysis |
 | round 5 | structure: statements, calls, rules, emission, intersection, storage, hand-off | §1-§7; id map §13 |
 | round 8 (1) | a demand entry has a kind (user, 2 Dec: "it is not [any] but [any-ro]") | §4 and §5 kind columns (no cell changes); §7.3: the pair kind, its construction (HN1-HN6, DC1-DC14) and dedup (PD1-PD7); K.5 NK1 CHANGED |
 | round 8 (2) | the summary edge normalization is a part of the spec (user) | §5.1 NZ1-NZ6; NZ1 changes a kind (U-K15); NZ4 makes a FLOW D STAR row (U-K16) |
@@ -1637,3 +1678,7 @@ Round 12 (TAINT `[ro-any]` entry): §4.2 ES2, E2-S1-E2-S3, PO-E2-1-PO-E2-7, ES2a
 Round 13 (U-K18 (a) DECIDED): ES2d `x.p.$(markT)` for a must added fact; §4.2.1 C1-C5 (a `$` premise row applies to a
 must fact; CURRENT at a TAINT STAR entry), MA1-MA6; PO-E2-8; the ES2 rule block names the TAINT STAR-entry start (a
 correction, no cell change); U-K19 (K.5 NK1 conflict) open.
+Round 14 (user: "revisit the section 4. I see no updates in the tables"): the §4 rule block, the FLOW matrix (ES1
+column), a new TAINT matrix and TAINT position table (ES2 column), the FLOW position table (ES1 cells) and DK1-DK4 now
+show the ES1 and ES2 starts; Q-E1 scope; ES2b layer = the layer of the added fact; §8.1 emission row, §8.5 DV-E, PD5,
+R3-5.
