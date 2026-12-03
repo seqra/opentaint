@@ -977,13 +977,20 @@ the facts as they are (`BlockRunState.kt:904-909`); the cuts are the CT rows (§
 
 | # | Step | Code | Edge in | Edge out: OLD | Edge out: NEW | Label, Lean |
 | --- | --- | --- | --- | --- | --- | --- |
-| NZ1 | the complete FLOW pair gets the STAR key: premise `$` → `*`, a `$` conclusion tree → `*` | `normalizeFlowSummary` `FlowSummaryNormalization.kt:6-16`, at `BlockRunState.kt:921` and `LoopConsumerObservation.kt:77` | `x.$ → ret.f.[wo-any]` D (CT6: `ret.f = c;` `// field limit 1` with `c.g.$` N in the `$` start `x.$`, mark `*`) | `x.*/∅ → ret.f.[any]` D | `x.*/∅ → ret.f.[rw-any]` D | UNDER DESIGN (U-K15, NZ-R2). The NEW cell shows the round-8 option (a): the premise instance widens from `Root` to `Inst(∅)`, so `wo` is lost (`wo_inst_widen_vector`); `ro` stays (`ro_inst_widen`). NZE4, NZE5 |
+| NZ1 | the complete FLOW pair gets the STAR key: premise `$` → `*`, a `$` conclusion tree → `*` | `normalizeFlowSummary` `FlowSummaryNormalization.kt:6-16`, at `BlockRunState.kt:921` and `LoopConsumerObservation.kt:77` | `x.$ → ret.f.[wo-any]` D (CT6: `ret.f = c;` `// field limit 1`, `c.g.$/∅` N) | `x.*/∅ → ret.f.[any]` D | (a) `x.*/∅ → ret.f.[rw-any]` D; (c) `x.*/∅ → ret.f.[wo-any]` D | UNDER DESIGN (U-K15). (a): `wo` on `Root` does not give `wo` on `Inst(∅)` (`wo_inst_widen_vector`); (c): `wo` holds on `Inst(∅)` (`cut_star_wo`), PROPOSED below |
+| NZ1b | as NZ1 | as NZ1 | `x.$ → ret.f.[wo-any]` D (CT6 with `c.g.$/{h}` N: `x.h` was written before) | `x.*/∅ → ret.f.[any]` D | (a) `x.*/∅ → ret.f.[rw-any]` D; (c) the cut gives `x.$ → ret.f.[rw-any]` D, so `x.*/∅ → ret.f.[rw-any]` D | (b) `[wo-any]` would be false (NZE5) |
 | NZ1' | as NZ1 | as NZ1 | `x.$ → ret.$` N (`ret = x;` in the `$` start `x.$`, mark `*`) | `x.*/∅ → ret.*/∅` N | same | CURRENT: no `[any]` |
 | NZ2 | the exit pattern: a FLOW STAR exit loses its exclusion (W7) | `normalizeDemandFieldExclusion` `Reference.kt:148-151` in `restrictConclusionOnly` `:237` | the exit `ret.*/∅` of a stored pair; the row `x.*/∅ → ret.g.[ro-any]` D | the exit `ret.*/∅`; the row is kept: `x.*/∅ → ret.g.[any]` D | `x.*/∅ → ret.g.[ro-any]` D | CURRENT: no change, `DemandStore.add` already normalized the exit (`DemandStore.kt:443-444`; §7.3) |
-| NZ3 | the restriction of each leaf | `restrict`, `restrictConclusionOnly` `Reference.kt:222-260` (via `restrictRaw` `Demand.kt:59` or `EntryRestrictionTicket.restrict` `Demand.kt:83-95`) | §5 | §5 | §5 | §5 |
-| NZ4 | a FLOW `$` conclusion becomes `*` | `normalizeFlowSummaryConclusion` `FlowSummaryNormalization.kt:18-20` in `packRestrictedSelections` `Demand.kt:126` | the FLOW-form row `a.*/∅ → ret.[rw-any]` D (the start `a.*/∅` N, the FLOW form (`RestrictedInitialPolicy.kt:77-79`) of the TAINT STAR start at the entry `a.[rw-any](markT)` or `a.[wo-any](markT)`; round 16: an `a.[ro-any](markT)` entry gives no STAR start (ES2, §4.2), so DS15 shows a case that does not occur, VG8; admitted by `canStoreInitial` `RestrictedInitialPolicy.kt:123-126`) restricted at the exit `ret.$(markS)` (`marksMeet` `Reference.kt:215-220` lets a concrete exit meet `*`): `a.*/∅ → ret.$` D | `a.*/∅ → ret.*/∅` D | `a.*/∅ → ret.*/∅` D, no kind | CURRENT shape: a gap, a FLOW D STAR row of a restricted run made by a widening (DS15). The NZ fix removes it (NZ-R1, U-K16); NZE6-NZE8 |
-| NZ5 | one tree per group key: equal positions join | `mergeAddDelta` `Demand.kt:128-130` | the leaves of one restricted tree | one tree | one tree; equal positions: kinds join (K.4) | CHANGED (join) |
-| NZ6 | the store | `addAdmittedAll` `BlockRunState.kt:963`; §6 | §6 | §6 | §6 | §6 |
+| NZ3a | the restriction of a leaf, at the exit | `restrict`, `restrictConclusionOnly` `Reference.kt:222-260` | `x.*/∅ → ret.[ro-any]` D; exit `ret.*/∅` | `x.*/∅ → ret.[any]` D | `x.*/∅ → ret.[ro-any]` D | CHANGED (`restrict_forget`) |
+| NZ3b | above the exit, `ro` | as NZ3a | `x.*/∅ → ret.[ro-any]` D; exit `ret.g.*/∅` | `x.*/∅ → ret.g.[any]` D | `x.*/∅ → ret.g.[ro-any]` D | CHANGED (`ro_narrow`) |
+| NZ3c | above the exit, `wo` | as NZ3a | `x.*/∅ → ret.[wo-any]` D; exit `ret.g.*/∅` | `x.*/∅ → ret.g.[any]` D | `x.*/∅ → ret.g.[rw-any]` D | CHANGED (`sub_read_not_wo`, `sub_read_cut_not_ro`) |
+| NZ3d | below the exit | as NZ3a | `x.*/∅ → ret.f.[wo-any]` D; exit `ret.*/∅` | `x.*/∅ → ret.f.[any]` D | `x.*/∅ → ret.f.[wo-any]` D | CHANGED (kind kept) |
+| NZ3e | below the exit, excluded | as NZ3a | `x.*(markT)/∅ → ret.f.[ro-any](markT)` D; exit `ret.*(markT)/{f}` | none | none | CURRENT |
+| NZ3f | a `$` exit | as NZ3a; `marksMeet` `Reference.kt:215-220` | `x.*/∅ → ret.[rw-any]` D; exit `ret.$(markT)` | `x.*/∅ → ret.$` D | `x.*/∅ → ret.$` D, no kind | CURRENT; then NZ4 |
+| NZ4 | a FLOW `$` conclusion becomes `*` | `normalizeFlowSummaryConclusion` `FlowSummaryNormalization.kt:18-20` in `packRestrictedSelections` `Demand.kt:126` | `x.*/∅ → ret.$` D (NZ3f) | `x.*/∅ → ret.*/∅` D | `x.*/∅ → ret.*/∅` D, no kind | gap: a FLOW D STAR row made by a widening (U-K16, NZ-R1); NZE6-NZE8 |
+| NZ5 | one tree per group key | `mergeAddDelta` `Demand.kt:128-130` | `x.*/∅ → ret.g.[ro-any]` D and `x.*/∅ → ret.h.[ro-any]` D (NZ3b at the exits `ret.g.*/∅` and `ret.h.*/∅`) | one tree: `x.*/∅ → ret.g.[any]`, `ret.h.[any]` D | one tree: `x.*/∅ → ret.g.[ro-any]`, `ret.h.[ro-any]` D | CHANGED (kinds kept) |
+| NZ6a | the store, equal position | `addAdmittedAll` `BlockRunState.kt:963` | `x.*/∅ → ret.[wo-any]` D; stored `x.*/∅ → ret.[ro-any]` D | one row `x.*/∅ → ret.[any]` D | one row `x.*/∅ → ret.[rw-any]` D (`ro ⊔ wo`); one re-delivery | CHANGED (ST2) |
+| NZ6b | the store, a covered row | as NZ6a | `x.*/∅ → ret.f.[ro-any]` D; stored `x.*/∅ → ret.[ro-any]` D | the new row is dropped | the new row is dropped; the stored row becomes `x.*/∅ → ret.[rw-any]` D (`ro ⊔ lift(ro)`); one re-delivery | CHANGED (ST6a) |
 
 Does not occur:
 
@@ -1004,6 +1011,39 @@ Does not occur:
 | NZ-R2 | the NZ1 re-key keeps a decided kind only where it holds on `Inst(∅)`: it neither makes a `wo` false (NZE5) nor needs a statement rule to change | CT6 stays `wo` |
 | NZ-R3 | R0: one row in, one row out at the same position, unless the user accepts a shape change | the C2 effect at the next call (NZE6c, B21) |
 
+#### NZ1 option (c): kinds on the re-keyed instance (PROPOSED, round 19)
+
+User, round 19: "NZ1 -- why new out is not wo-any? NZE4 -- why not wo-any?". Option (a) gives `rw` because NZ1 sees
+only the stored row: NZE4 and NZE5 store the same row `x.$ → ret.f.[wo-any]` D (the cut drops E, and an `[any]` leaf
+has no exclusion slot, U-K5 (b)), and `wo` is true for NZE4 and false for NZE5. Option (c) decides the kind at the cut,
+where E is still known:
+
+```
+-- NZ1 re-keys every FLOW $ premise before the store (premise.isFlow = mark *, Premise.kt:19;
+-- assertCanonicalFlowSummary forbids a FLOW $ premise in the store). So in a FLOW $ start x.$:
+kind of a result := its kind on Inst(∅), with a $/E fact read as the STAR fact */E of x.*/∅   -- the NZ1 reading
+NZ1(x.$ → leaf.[kind]) := x.*/∅ → leaf.[kind]                                                -- the kind is kept
+-- a TAINT $ start (ES2: x.p.$(markT)) is not re-keyed: its kinds stay on Root
+```
+
+| # | Code | Fact before | `$` start | Result: (a) | Result: (c) | After NZ1: (a) / (c) | Lean |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| NC1 | `ret.f = c;` `// field limit 1` | `c.g.$/∅` N | `x.$`, FLOW | `ret.f.[wo-any]` D (CT6) | `ret.f.[wo-any]` D (as CT1) | `x.*/∅ → ret.f.[rw-any]` D / `x.*/∅ → ret.f.[wo-any]` D | `cut_star_wo` |
+| NC2 | `ret.f = c;` `// field limit 1` | `c.g.$/{h}` N | `x.$`, FLOW | `ret.f.[wo-any]` D (CT6) | `ret.f.[rw-any]` D (as CT2) | `x.*/∅ → ret.f.[rw-any]` D / same | `cut_star_exclusion_not_wo` |
+| NC3 | `ret = w(c);` | `c.$/∅` N at `a` | `x.$`, FLOW | `ret.f.[wo-any]` D (as CA15, U-K22 (a)) | `ret.f.[wo-any]` D (as CA7, `into_at`) | `x.*/∅ → ret.f.[rw-any]` D / `x.*/∅ → ret.f.[wo-any]` D | `call_wo`, `into_at` |
+| NC4 | `ret = w(c);` | `c.$/{h}` N at `a` | `x.$`, FLOW | `ret.f.[wo-any]` D (as CA15, U-K22 (a)) | `ret.f.[rw-any]` D (`{h} ⊄ ∅`) | `x.*/∅ → ret.f.[rw-any]` D / same | `cut_star_exclusion_not_wo` |
+| NC5 | `ret.f = c;` `// field limit 1` | `c.g.$(markT)/{h}` | `x.$(markT)`, TAINT (ES2) | `ret.f.[wo-any](markT)` D (as CT6, on `Root`) | same | no re-key: `x.$(markT) → ret.f.[wo-any](markT)` D | `exact_start_wo` |
+
+The callee row of NC3 and NC4 is `a.*/∅ → ret.f.[wo-any]` D (CT1).
+
+| # | Item | Content |
+| --- | --- | --- |
+| NC-S1 | soundness | the NZ1 reading is the reason NZ1 itself is sound (the rows follow the root object; writes below add to E; alias writes as in a STAR start, NZE3). Under it a `$/E` fact is the STAR fact `*/E`, so CT1, CT2, CA7-CA9 give the kinds on `Inst(∅)` |
+| NC-S2 | effect | NZE4: `wo` (true); NZE5: `rw`; no result changes: only ES3 reads `wo` (pair kinds), so (c) drops more companions than (a) |
+| NC-C1 | conflict: VERIFIED part | Notation `instance` and K.2 `y.$` say that a `$` premise has the instance `Root`; with (c) that holds only for TAINT `$` starts |
+| NC-C2 | conflict: round 10 ("fix NZ, never the statement rules") | CT6 and CT8 (`$/∅`) keep `wo`; (c) adds the case `$/E`, `E ≠ ∅`, which gives `rw` (NC2) where CT6 on `Root` gives `wo` |
+| NC-C3 | U-K22 | for a FLOW `$` start `exact_into` is not needed (NC3, NC4: `into_at`, `into_below` with the NZ1 reading); it stays for TAINT `$` starts |
+
 #### Examples (NZE, round 9)
 
 Blurb: principal cases of NZ1 and NZ4, one edge per row (user, round 9: "we should fix NZ. Provide an examples for the
@@ -1022,8 +1062,8 @@ Edges (`m` is the method of the step; `o1`-`o5` are objects, `v1`-`v5` are value
 | NZE1 | NZ1, premise and conclusion | `ret = x;` with the input `x.$` N (mark `*`, the C2 companion, `RestrictedInitialPolicy.kt:80-84`) | `x.$ → ret.$/∅` N, no kind | `x.*/∅ → ret.*/∅` N, no kind | `x = o1`, `o1.f = v1` → `ret = o1`, `o1.f = v1` | identity `ret.q = x.q`: holds |
 | NZE2 | NZ1, conclusion with E | `ret = x;` with the input `x.$/{f}` N (made by `x.f = w;`) | `x.$ → ret.$/{f}` N | `x.*/∅ → ret.*/{f}` N | `x = o1`, `o1.f = v1`, `o1.g = v2` → `ret = o1`, `o1.f = w`, `o1.g = v2` | identity except `f`: holds |
 | NZE3 | NZ1, an alias write | `ret = x;` with `x.$` N; an earlier write of `o2.h` through an alias of `x.g` is not in the fact (a `$` fact is not read below, `above` `Reference.kt:299`) | `x.$ → ret.$/∅` N | `x.*/∅ → ret.*/∅` N | `x = o1`, `o1.g = o2`, `o2.h = v1` → `ret = o1`, `o2.h = w` | `ret.g.h = x.g.h`: false. The STAR start `x.*/∅` gives the same row: the access-path model, not NZ1 |
-| NZE4 | NZ1, premise re-key, a cut | `ret.f = c;` `// field limit 1` with `c.g.$/∅` N in the `$` start `x.$` (after `c.g = x;`; CT6) | `x.$ → ret.f.[wo-any]` D: the cut drops E (`limit` `Reference.kt:396-403`) | `x.*/∅ → ret.f.[any]` D; U-K15 (a): `[rw-any]`, (b): `[wo-any]` | `x = o1`, `o1.h = v1`, `c = o3` → `ret.f = o3`, `o3.g = o1`, `o1.h = v1` | `wo` on `Inst(∅)`: every `x.q` is at `ret.f.g.q`: holds (`cut_star_wo`) |
-| NZE5 | NZ1, premise re-key, a cut | as NZE4, the input `c.g.$/{h}` N (the `$` fact of `x` after a write of `x.h` (TR7), stored at `c.g` (TR6')) | `x.$ → ret.f.[wo-any]` D: `wo` on `Root` holds (`o1` is at `ret.f.g`); the cut drops `{h}` | as NZE4 | `x = o1`, `o1.h = v1` → `ret.f = o3`, `o3.g = o1`, `o1.h = w` | `wo` on `Inst(∅)`: `x.h` (`v1`) is at no location: false (`cut_star_exclusion_not_wo`) |
+| NZE4 | NZ1, premise re-key, a cut | `ret.f = c;` `// field limit 1` with `c.g.$/∅` N in the `$` start `x.$` (after `c.g = x;`; CT6) | `x.$ → ret.f.[wo-any]` D: the cut drops E (`limit` `Reference.kt:396-403`) | `x.*/∅ → ret.f.[any]` D; U-K15 (a): `[rw-any]`, (b): `[wo-any]`, (c): `[wo-any]` | `x = o1`, `o1.h = v1`, `c = o3` → `ret.f = o3`, `o3.g = o1`, `o1.h = v1` | `wo` on `Inst(∅)`: every `x.q` is at `ret.f.g.q`: holds (`cut_star_wo`) |
+| NZE5 | NZ1, premise re-key, a cut | as NZE4, the input `c.g.$/{h}` N (the `$` fact of `x` after a write of `x.h` (TR7), stored at `c.g` (TR6')) | `x.$ → ret.f.[wo-any]` D: `wo` on `Root` holds (`o1` is at `ret.f.g`); the cut drops `{h}`. (c): the cut gives `x.$ → ret.f.[rw-any]` D | `x.*/∅ → ret.f.[any]` D; (a): `[rw-any]`, (b): `[wo-any]`, (c): `[rw-any]` | `x = o1`, `o1.h = v1` → `ret.f = o3`, `o3.g = o1`, `o1.h = w` | `wo` on `Inst(∅)`: `x.h` (`v1`) is at no location: false (`cut_star_exclusion_not_wo`) |
 | NZE6 | NZ4, at the exit | the FLOW-form row `x.*/∅ → ret.[rw-any]` D (the read TR1 at `ret = x.f;`, then the write TR7 at `ret.g = w;`; the start `x.*/∅` N is the FLOW form of the TAINT start `x.*(markT)/∅` at an `x.[rw-any](markT)` or `x.[wo-any](markT)` entry, not at `x.[ro-any](markT)`: ES2) restricted at the exit `ret.$(markT)` (`marksMeet` `Reference.kt:215-220`) | `x.*/∅ → ret.$/∅` D: `ret` may hold a value from `x` | `x.*/∅ → ret.*/∅` D, no kind; reads below it: `ro` (TR3c, decided) | `x = o1`, `o1.f = o2`, `o1.g = v4`, `o2.g = v5`, `w = v3` → `ret = o2`, `o2.g = v3` | identity `ret.q = x.q` (a D STAR fact keeps it, K.2): false (`ret = o2`, not `o1`; `ret.g = v3`, `x.g = v4`). The `$` before it holds (`o2` is `x.f`) |
 | NZE7 | NZ4, above the exit | the row of NZE6 restricted at the exit `ret.g.$(markT)` | `x.*/∅ → ret.g.$/∅` D | `x.*/∅ → ret.g.*/∅` D, no kind | as NZE6 | identity `ret.g.q = x.q`: false (`ret.g = v3`) |
 | NZE8 | NZ4 not applied (contrast) | the TAINT row `x.*(markT)/∅ → ret.[rw-any](markT)` D of the same code, at the exit `ret.$(markT)` | `x.*(markT)/∅ → ret.$(markT)` D | same: a concrete mark stays `$` (`FlowSummaryNormalization.kt:18-20`) | as NZE6 | `ret` may hold `markT` from `x`: holds as a may |
@@ -1034,8 +1074,8 @@ Readers of the edges after the step (one statement at a caller `k` of `m`):
 | --- | --- | --- | --- | --- | --- |
 | NZE1 | `r = m(p);` | `p.f.*/∅` N, below the premise | `r.f.*/∅` N (the `x.$` premise would not read it: `premiseAdmits` `Reference.kt:266-267`) | same | correct |
 | NZE2 | `y = r.g;` | `r.*/{f}` N (from `r = m(p);` with `p.*/∅` N) | `y.[any]` D | `y.[ro-any]` (TR1): holds (`y = v2`) | correct |
-| NZE4 | `y = m(p);` | `p.*/∅` N (CA7) | `y.f.[any]` D | (a) `y.f.[rw-any]`; (b) `y.f.[wo-any]`, holds | (a) imprecise: a true `wo` is lost; no reader of `wo` today |
-| NZE5 | `y = m(p);` | `p.*/∅` N (CA7) | `y.f.[any]` D | (a) `y.f.[rw-any]`; (b) `y.f.[wo-any]`, false; the pair kind of the row is `wo` (§7.3 `k0`), so the B run reads `ro`: false | (b) a false claim with no reader today (P-K2, P-K5 would read it); (a) sound |
+| NZE4 | `y = m(p);` | `p.*/∅` N (CA7) | `y.f.[any]` D | (a) `y.f.[rw-any]`; (b), (c) `y.f.[wo-any]`, holds | (a) imprecise: a true `wo` is lost, so ES3 keeps a companion it could drop; (b), (c) exact |
+| NZE5 | `y = m(p);` | `p.*/∅` N (CA7) | `y.f.[any]` D | (a), (c) `y.f.[rw-any]`; (b) `y.f.[wo-any]`, false; the pair kind of the row is `wo` (§7.3 `k0`), so the B run reads `ro`: false | (b) a false claim: ES3 reads it (its starts stay sound: E3-S1, E3-S2), P-K2 and P-K5 would read it; (a), (c) sound |
 | NZE6a | `y = r.g;` | `r.*/∅` D, FLOW (from `r = m(p);` with `p.*/∅` N; INFERENCE: the caller FLOW fact needs a subscription to the FLOW-form rows and no covering FLOW `ret.[any]` row, B14) | `y.[any]` D | `y.[ro-any]` (TR3c): false, `y = v3` (from `w`) has no source in `p` (`nz4_read_not_ro`). If `k` returns `y`, K1 at `res = k(q);` with `q.[any-taint]/∅` N produces `res.[any-taint]/∅` N: false | CURRENT NZ4 with the decided TR3c `ro`: unsound (a false N must fact). The NZ fix removes the input fact (NZ-R1); TR3c stays |
 | NZE6b | `y = r.g;` | `r.*(markT)/∅` D (the FLOW row composed with `p.*(markT)/∅`, `compose` `Reference.kt:367-372`) | `y.[any](markT)` D | `y.[ro-any](markT)` (TR3): false | a false TAINT claim; no reader (the key rule reads FLOW rows only) |
 | NZE6c | `n(r);` with the callee entry `z.g.[any]` (below the added fact) | `r.*/∅` D (CURRENT); the `$` D edge would give `r.[any]` D (`normalize` `Reference.kt:375-377`, LD1) | no start: a STAR added fact above the entry gives none (`RestrictedInitialPolicy.kt:53-61`); from `r.[any]` D: `z.g.*/∅` | same | CURRENT shape difference: the flow of `r.g` into `n` may be lost; not traced whether another start serves it (B21) |
@@ -1648,7 +1688,7 @@ statement of each row is read from the fixture source (INFERENCE); field limits 
 | U-RO1 | Route criterion for DV-N | (a) every reached sink stays reached (reports equal or a sound precision gain under U-K9' (a)); (b) all CURRENT routes stay | — (no example in §1-§4) |
 | U-RO4 | O1 fixture is wo/rw-fed (E9) | (a) keep it as the O1 case and add a reduction of E5; (b) replace it | — (no example in §1-§4) |
 | U-K14 | Does the pair kind refine the kind of a restricted row (P-K5, §5)? | (a) no: keep the row kind; the pair kind is a payload with no reader (as `wo`, U-K4); (b) adopt P-K5 under R1-R4 after a proto-branch check of A2 (B19); RF1 is a vector where A2 fails | (a): K9 (the restriction keeps the row kind, `restrict_ro_kept`); NZE5 (P-K5 would read a false `wo`) |
-| U-K15 | NZ1 (§5.1): a FLOW `x.$` premise becomes `x.*/∅` | DECIDED direction (user, round 10): fix NZ, keep the statement rules (CT6 `wo`); the fix must meet NZ-R2. Open: the NZ1 rule (§5.1); examples NZE1-NZE5 | the re-key with `[rw-any]` (round-8 option (a), the NZ1 NEW cell): NZE5 (`wo` on `Inst(∅)` is false); the re-key itself stays: ESE1, ESE2, ES3E1 and PO-E2-8 read the NZ1 STAR row; CT6 stays `wo` |
+| U-K15 | NZ1 (§5.1): a FLOW `x.$` premise becomes `x.*/∅` | DECIDED direction (user, round 10): fix NZ, keep the statement rules (CT6 `wo`); the fix must meet NZ-R2. Options: (a) the re-key gives `[rw-any]`; (c) (round 19) kinds in a FLOW `$` start are taken on `Inst(∅)` at the cut, and the re-key keeps them (NC1-NC5; conflicts NC-C1, NC-C2); (b) keep `wo` (false in NZE5) | (c): exact on NZE4 (`wo` holds) and NZE5 (`wo` false), and the same as CT6, CT8 for `$/∅`; (a) if NC-C2 is not accepted. The re-key itself stays: ESE1, ESE2, ES3E1 and PO-E2-8 read the NZ1 STAR row |
 | U-K16 | NZ4 (§5.1): CURRENT makes a FLOW `$` D result of the restriction `*/∅` D, a widening, in a restricted run | DECIDED direction (user, round 10): fix NZ, keep the statement rules (TR3c, BR7c `ro`); the fix must meet NZ-R1. Open: the NZ4 shape (§5.1); round-8 options (a) `rw` reads and (c) keep the widening are withdrawn | keep the FLOW `$` D conclusion after a restriction (no `$` → `*`), as NZE8 does for TAINT: TR3c, BR7c, NZE6a; NZ4 meets no identity `$` (NZ1 runs first, §5.1); INFERENCE |
 | U-K17 | ES1 (§4.1): a `$` start at a FLOW `[ro-any]` entry, as at a STAR entry | (a) adopt ES1a-ES1g: the C2 index keeps `entryKind` (PD5, ESD2); accept ES-S5 as at a STAR entry; a gate before it lands (ESD3); (b) as (a), but below the entry keep the CURRENT starts (ES1f CURRENT); (c) as (a), and concrete marks after B23; (d) do not adopt | (d): ESE5 (ES1 loses `a.h → r.g`; INFERENCE, B23); ESE1, ESE2 give the same rows. (a) if B23 shows that ESE5 does not occur |
 | U-K19 | The C2 entry index has no kind today (PD5); ES2 (U-K18 (a)), ES3 (U-K20 (a)) and ES1 need `entryKind` = ⊔ of the pair kinds of an entry pattern (ESD2, PO-E2-7). Round 17: K.5 NK1 is dropped, so no VERIFIED text conflicts | (a) the C2 entry index keeps `entryKind` as a payload outside the key (as PD1); the other patterns keep no kind (PD7). VERIFIED (round 17, K.4): the store of a run is frozen before the run starts, so `entryKind` does not change during it and C2 needs no re-emission; (b) other | (a): ES2a-ES2f, ES3a-ES3c, ES3E3, ESE4 and VK1-VK4 read `entryKind` per entry pattern |
@@ -1878,3 +1918,6 @@ questions get the column "Preferred by the examples".
 Round 18 (user: "Q-E1 -- b, U-K5 -- b, U-K9' -- a"): the three DECIDED; U-K8 (a) void, so (b) is recorded as their
 consequence. §4: the Q-E1 cells go back to the must start; the Q-E1 table is a record. TR7 label (U-K5 (b)); §8.4 Q1,
 Q5 stay; §8.5 DV-N accepted with B9 first and U-RO1 open.
+Round 19 (user: "NZ1 -- why new out is not wo-any? NZE4 -- why not wo-any?"; "NZ3-6 -- provide a concrete edges"):
+§5.1 NZ1 option (c), PROPOSED (NC1-NC5, NC-S1, NC-S2, conflicts NC-C1-NC-C3; U-K15); NZ1b; NZ3a-NZ3f, NZ4, NZ5, NZ6a,
+NZ6b with one concrete edge each; NZE4, NZE5 cells with (c) and the ES3 reader.
