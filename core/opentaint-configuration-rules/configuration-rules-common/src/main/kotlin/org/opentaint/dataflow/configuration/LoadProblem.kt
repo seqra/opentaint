@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * A problem in a rule or a model file, for its author. A report lists it under what it is about:
  * a file or a model. An error means that the thing it is listed under was not loaded, a warning
  * that the thing was loaded and a part of it was dropped or ignored. [causes] are the underlying
- * errors, one short line each; the text of another library is kept as it is, see [foreignCauses].
+ * errors: an own one is one short line, the text of another library is as it is, see [foreignCauses].
  * [unknownName] is there for a problem about a name that is not valid in its place.
  */
 @OptIn(ExperimentalSerializationApi::class)
@@ -25,19 +25,8 @@ data class LoadProblem(
 @Serializable
 data class UnknownName(val name: String, val validNames: List<String>)
 
-/** The text of an error from another library or of an exception as the causes: on one short line, none when it is blank. */
-fun foreignCauses(text: String?): List<String> =
-    listOfNotNull(text?.oneLine()?.ifEmpty { null }?.shortened())
-
-private const val MAX_CAUSE_LENGTH = 160
-
-private fun String.shortened(): String =
-    if (length <= MAX_CAUSE_LENGTH) this else take(MAX_CAUSE_LENGTH - 1).trimEnd() + "…"
-
-private val whitespace = Regex("""\s+""")
-
-/** The text with every run of whitespace, line breaks included, as one space. */
-fun String.oneLine(): String = trim().replace(whitespace, " ")
+/** The text of an error from another library or of an exception as the cause, as it is; none when it is blank. */
+fun foreignCauses(text: String?): List<String> = listOfNotNull(text?.takeUnless { it.isBlank() })
 
 fun List<String>.joinWithAnd(transform: (String) -> String): String = joinWith("and", transform)
 
