@@ -76,3 +76,22 @@ func TestUsageOfACommandThatAlsoHasSubcommands(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpOfAnUnknownCommandFails(t *testing.T) {
+	requireKnownSubcommands(rootCmd)
+	requireKnownHelpTopic(rootCmd)
+	help, _, err := rootCmd.Find([]string{"help"})
+	if err != nil {
+		t.Fatalf("Find: %v", err)
+	}
+	for args, want := range map[string]string{
+		"scna":     "unknown command `scna` for `opentaint`",
+		"test rul": "unknown command `rul` for `opentaint test`",
+	} {
+		err := help.RunE(help, strings.Fields(args))
+		var unknown *unknownCommandError
+		if !errors.As(err, &unknown) || err.Error() != want {
+			t.Errorf("help %s: error = %v, want %q", args, err, want)
+		}
+	}
+}

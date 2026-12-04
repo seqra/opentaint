@@ -84,11 +84,14 @@ var rootCmd = &cobra.Command{
 
 func Execute() {
 	requireKnownSubcommands(rootCmd)
+	requireKnownHelpTopic(rootCmd)
 	cmd, err := rootCmd.ExecuteC()
 	if err != nil {
 		out.ErrorErr(err)
 		var unknown *unknownCommandError
 		if errors.As(err, &unknown) {
+			// `opentaint help <typo>` fails in the help command, and the usage is the one of the group.
+			cmd = unknown.group
 			if commands := unknown.suggestions(); len(commands) > 0 {
 				fmt.Fprintf(os.Stderr, "Did you mean %s?\n", output.JoinOr(commands))
 			}
