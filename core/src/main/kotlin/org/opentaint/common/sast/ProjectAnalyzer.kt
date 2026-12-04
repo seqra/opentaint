@@ -30,11 +30,8 @@ abstract class ProjectAnalyzer<
     abstract fun initializeProjectAnalysisContext(): Ctx
 
     open fun analyze(): ProjectAnalysisStatus {
-        if (loadedRules.noRuleSelected) {
-            results.analysisSarifReport += project to
-                options.sarifGenerationOptions.toolRunReport(project.sourceRoot(), emptyList(), emptySequence())
-            return ProjectAnalysisStatus.OK
-        }
+        // No report: an empty one would read as a scan that found nothing.
+        if (loadedRules.noRuleSelected) return ProjectAnalysisStatus.OK
 
         val rules = preloadRules()
         val projectAnalysisContext = initializeProjectAnalysisContext()
