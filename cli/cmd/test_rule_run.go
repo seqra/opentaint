@@ -220,6 +220,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	// The analyzer skips every sample when the rule loading stops the run.
 	if len(ruleLoadReport.Errors) > 0 {
 		loadreport.PrintErrors(out, ruleLoadReport.Errors)
+		out.FailureSuggestions(stoppedRunSuggestions(ruleLoadReport, ruleLoadReportPath)...)
 		os.Exit(1)
 	}
 

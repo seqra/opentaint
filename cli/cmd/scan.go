@@ -466,7 +466,9 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	loadreport.PrintErrors(out, runErrors)
 
 	var suggestions []output.Suggestion
-	if analyzerFail != nil && !runStopped {
+	if runStopped {
+		suggestions = stoppedRunSuggestions(ruleLoadReport, ruleLoadReportPath)
+	} else if analyzerFail != nil {
 		suggestions = analyzerFailureSuggestions(analyzerFail, nativeBuilder.LogsFile(), globals.Config.Scan.Timeout, globals.Config.Scan.MaxMemory)
 	}
 	if report != nil {
