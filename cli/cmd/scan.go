@@ -444,11 +444,13 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if report != nil || showRuleLoading || passthroughReport != nil {
 		out.Blank()
 	}
+	readFailed := false
 	if ruleLoadErr != nil {
 		output.LogInfof("Failed to read the rule load report: %v", ruleLoadErr)
 		if analyzerFail == nil {
 			out.Error("Failed to read the rule load report", ruleLoadErr)
 			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "rule load report read failed"}
+			readFailed = true
 		}
 	}
 	if showRuleLoading {
@@ -483,7 +485,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		if passthroughReport != nil && (passthroughReport.HasProblems() || globals.Config.Output.Debug) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Pass-through model load report", passthroughReportPath))
 		}
-		if showRuleLoading || passthroughReport != nil {
+		if showRuleLoading || passthroughReport != nil || readFailed {
 			out.Blank()
 		}
 		summary, _ := printSarifSummary(report, absSarifReportPath, sarif.Filters{}, sarif.ListingOptions{MaxNestingLevel: -1}, extraOutputs...)

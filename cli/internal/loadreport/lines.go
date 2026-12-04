@@ -31,7 +31,7 @@ func (p Problem) lines(width int) []string {
 	var lines []any
 	for _, cause := range p.Causes {
 		for _, line := range strings.Split(cause, "\n") {
-			if strings.TrimSpace(line) != "" {
+			if line = strings.TrimRight(line, "\r"); strings.TrimSpace(line) != "" {
 				lines = append(lines, line)
 			}
 		}
