@@ -22,10 +22,11 @@ func deprecatedCommand(cmd *cobra.Command, oldPath, newPath string) *cobra.Comma
 	}
 	annotations[renamedTo] = newPath
 	alias := &cobra.Command{
-		Use:    lastWord(oldPath) + strings.TrimPrefix(cmd.Use, cmd.Name()),
-		Short:  cmd.Short,
-		Long:   cmd.Long,
-		Hidden: true,
+		Use:     lastWord(oldPath) + strings.TrimPrefix(cmd.Use, cmd.Name()),
+		Short:   cmd.Short,
+		Long:    cmd.Long,
+		Example: cmd.Example,
+		Hidden:  true,
 		// Cobra checks the arguments before the run hooks, which warn. An error in the arguments
 		// comes with the warning too.
 		Args: func(c *cobra.Command, args []string) error {
