@@ -55,3 +55,43 @@ func TestCommandGroupsCheckTheirSubcommand(t *testing.T) {
 	}
 	visit(rootCmd)
 }
+
+// A command that runs without a subcommand takes arguments of its own, so its usage shows them.
+func TestUsageOfACommandThatAlsoHasSubcommands(t *testing.T) {
+	requireKnownSubcommands(rootCmd)
+	for _, tc := range []struct {
+		cmd      *cobra.Command
+		wantOwn  bool
+		wantLine string
+	}{
+		{compileCmd, true, "  opentaint compile <source-path> [flags]\n  opentaint compile <command>\n"},
+		{testCmd, false, "Usage:\n  opentaint test <command>\n"},
+		{rootCmd, false, "Usage:\n  opentaint <command>\n"},
+	} {
+		if got := runsAlone(tc.cmd); got != tc.wantOwn {
+			t.Errorf("runsAlone(%s) = %v, want %v", tc.cmd.CommandPath(), got, tc.wantOwn)
+		}
+		if usage := tc.cmd.UsageString(); !strings.Contains(usage, tc.wantLine) {
+			t.Errorf("usage of %s lacks %q:\n%s", tc.cmd.CommandPath(), tc.wantLine, usage)
+		}
+	}
+}
+
+func TestHelpOfAnUnknownCommandFails(t *testing.T) {
+	requireKnownSubcommands(rootCmd)
+	requireKnownHelpTopic(rootCmd)
+	help, _, err := rootCmd.Find([]string{"help"})
+	if err != nil {
+		t.Fatalf("Find: %v", err)
+	}
+	for args, want := range map[string]string{
+		"scna":     "unknown command `scna` for `opentaint`",
+		"test rul": "unknown command `rul` for `opentaint test`",
+	} {
+		err := help.RunE(help, strings.Fields(args))
+		var unknown *unknownCommandError
+		if !errors.As(err, &unknown) || err.Error() != want {
+			t.Errorf("help %s: error = %v, want %q", args, err, want)
+		}
+	}
+}

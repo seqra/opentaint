@@ -10,8 +10,10 @@ import (
 
 	"github.com/seqra/opentaint/internal/analyzer"
 	"github.com/seqra/opentaint/internal/globals"
+	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
+	"github.com/spf13/cobra"
 )
 
 const (
@@ -71,7 +73,7 @@ func joinUserPath(base string, elems ...string) string {
 }
 
 // rerun returns the command line of this run for a next step: without the flag drop and its
-// value, and with add at the end. A renamed command is named by its new path.
+// value, and with add at the end. A renamed command or flag is named by its new name.
 func rerun(drop string, add ...string) string {
 	cmd, rest, _ := rootCmd.Find(os.Args[1:])
 	names := []string{"--" + drop}
@@ -96,12 +98,46 @@ func rerun(drop string, add ...string) string {
 			}
 			continue
 		}
-		words = append(words, utils.ShellQuote(args[i]))
+		words = append(words, utils.ShellQuote(currentFlagArg(cmd, args[i])))
 	}
 	for _, arg := range add {
 		words = append(words, utils.ShellQuote(arg))
 	}
 	return strings.Join(words, " ")
+}
+
+// confirm asks the user before a change and reports whether to make it. When the user declines,
+// it prints cancelled. Without a terminal there is nobody to ask: it warns that the command
+// skipped the change, and gives the run with --yes as the step to goal.
+func confirm(prompt, change, goal, cancelled string) bool {
+	if !out.IsInteractive() {
+		out.Blank()
+		out.Warn("Skipped "+change, "there is no terminal to confirm on")
+		out.Suggest(goal, rerun("yes", "--yes"))
+		return false
+	}
+	if !out.Confirm(prompt, false) {
+		out.Print(cancelled)
+		return false
+	}
+	return true
+}
+
+// currentFlagArg returns arg, --name or --name=value, with the new name of a renamed flag.
+func currentFlagArg(cmd *cobra.Command, arg string) string {
+	name, value, hasValue := strings.Cut(arg, "=")
+	if !strings.HasPrefix(name, "--") {
+		return arg
+	}
+	flag := cmd.Flags().Lookup(strings.TrimPrefix(name, "--"))
+	if flag == nil || len(flag.Annotations[renamedTo]) == 0 {
+		return arg
+	}
+	arg = "--" + flag.Annotations[renamedTo][0]
+	if hasValue {
+		arg += "=" + value
+	}
+	return arg
 }
 
 // doubledMemory returns twice maxMemory, up to maxRetryMemory GiB, for a retry after the analyzer
@@ -146,10 +182,24 @@ func withLogSuggestion(suggestions ...output.Suggestion) []output.Suggestion {
 	return append([]output.Suggestion{logFile}, suggestions...)
 }
 
+// stoppedRunSuggestions returns the next steps after an error of the rule loading stopped the
+// run: the log of the run, and the rule load report when the output shows its problems, whose
+// causes it cuts.
+func stoppedRunSuggestions(report *loadreport.RuleLoadReport, reportPath string) []output.Suggestion {
+	var suggestions []output.Suggestion
+	if report.HasProblems() {
+		suggestions = append(suggestions, output.Suggestion{
+			Description: "To see the full text of the problems, open the rule load report:",
+			Command:     reportPath,
+		})
+	}
+	return withLogSuggestion(suggestions...)
+}
+
 // fail prints the error with its causes from err, which may be nil, and the next steps, and exits
 // with code 1.
 func fail(message string, err error, suggestions ...output.Suggestion) {
 	out.Error(message, err)
-	out.Suggestions(withLogSuggestion(suggestions...)...)
+	out.FailureSuggestions(withLogSuggestion(suggestions...)...)
 	os.Exit(1)
 }

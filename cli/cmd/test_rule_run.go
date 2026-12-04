@@ -114,6 +114,9 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if err != nil {
 		out.FatalErr(fmt.Errorf("invalid --max-memory value `%s`: %w", opts.maxMemory, err))
 	}
+	if err := checkTimeout(opts.timeout); err != nil {
+		out.FatalErr(err)
+	}
 	config, err := project.LoadConfig(projectPath)
 	if err != nil {
 		out.Fatal(fmt.Sprintf("Failed to read the project model `%s`", projectModelArg), err)
@@ -149,17 +152,12 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		}
 	}
 
-	timeoutSeconds := int64(opts.timeout / time.Second)
-	if timeoutSeconds <= 0 {
-		timeoutSeconds = 600
-	}
-
 	ruleLoadReportPath := filepath.Join(outputDir, "rule-load-report.json")
 	builder := NewAnalyzerBuilder().
 		SetProject(nativeProjectPath).
 		SetOutputDir(outputDir).
 		SetSarifFileName(testSarifFile).
-		SetIfdsAnalysisTimeout(timeoutSeconds).
+		SetIfdsAnalysisTimeout(int64(opts.timeout / time.Second)).
 		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnableRunRuleTests()
 
@@ -218,7 +216,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	}
 
 	if analyzerFail := runAnalyzer("Running "+string(opts.kind)+" tests", builder, javaRunner); analyzerFail != nil {
-		out.Suggestions(analyzerFailureSuggestions(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir), opts.timeout, opts.maxMemory)...)
+		out.FailureSuggestions(analyzerFailureSuggestions(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir), opts.timeout, opts.maxMemory)...)
 		os.Exit(analyzerFail.ExitCode)
 	}
 
@@ -244,22 +242,26 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	// The analyzer skips every sample when the rule loading stops the run.
 	if len(ruleLoadReport.Errors) > 0 {
 		loadreport.PrintErrors(out, ruleLoadReport.Errors)
+		out.FailureSuggestions(stoppedRunSuggestions(ruleLoadReport, ruleLoadReportPath)...)
 		os.Exit(1)
 	}
 
+	if tr.Failed() > 0 || len(tr.Skipped) > 0 {
+		printTestResults(opts, tr, resultPath, shownRuleLoadReportPath)
+		out.Blank()
+	}
 	if tr.Failed() == 0 && len(tr.Success) == 0 {
 		out.Warnf("No %s tests ran", opts.kind)
 		return
 	}
 	if tr.Failed() == 0 {
-		out.Successf("%s", passedLine(opts.kind, len(tr.Success), len(tr.Disabled)))
+		out.Successf("%s", passedLine(opts.kind, len(tr.Success), len(tr.Skipped), len(tr.Disabled)))
 		return
 	}
 
-	printFailedTests(opts, tr, resultPath, shownRuleLoadReportPath)
+	out.Printf("%s tests failed: %d of %d", opts.kind.title(), tr.Failed(), tr.Failed()+len(tr.Success))
 	suggestions := withLogSuggestion()
-	// The analyzer writes no SARIF report when no sample ran, for example when every sample is
-	// skipped.
+	// The analyzer writes no SARIF report when no sample ran.
 	if utils.PathExists(sarifPath) {
 		userSarifPath := sarifPath
 		if opts.outputDir != "" {
@@ -312,9 +314,10 @@ func samplesLanguage(config *project.Config, projectModelArg string) (language.L
 	return "", fmt.Errorf("`%s` has no samples", projectModelArg)
 }
 
-// printFailedTests prints the number of passed tests, the failed samples by category, and the
-// outputs. ruleLoadReportPath is empty when the rule load report is not among them.
-func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPath, ruleLoadReportPath string) {
+// printTestResults prints the number of passed tests, the failed and the skipped samples by
+// category, and the outputs. ruleLoadReportPath is empty when the rule load report is not among
+// them.
+func printTestResults(opts testProjectOptions, tr *analyzer.TestResult, resultPath, ruleLoadReportPath string) {
 	sb := out.Section(opts.kind.title()+" Test Results").
 		Field("Passed", len(tr.Success))
 	for _, category := range []struct {
@@ -327,14 +330,10 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 		if len(category.samples) == 0 {
 			continue
 		}
-		names := make([]any, len(category.samples))
-		for i, sample := range category.samples {
-			names[i] = sample.Name
-		}
-		sb.Child(out.GroupItem(out.FieldItem(category.name, len(category.samples)), names...))
+		sb.Child(out.GroupItem(out.FieldItem(category.name, len(category.samples)), sampleItems(opts.kind, category.samples)...))
 	}
 	if len(tr.Skipped) > 0 {
-		sb.Child(out.GroupItem(out.FieldItem("Skipped", len(tr.Skipped)), skippedByRule(tr.Skipped)...))
+		sb.Child(out.GroupItem(out.FieldItem("Skipped", len(tr.Skipped)), samplesByRule(tr.Skipped)...))
 	}
 	if len(tr.Disabled) > 0 {
 		sb.Field("Disabled", len(tr.Disabled))
@@ -344,14 +343,24 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 		sb.Field("Rule load report", ruleLoadReportPath)
 	}
 	sb.Render()
-
-	out.Blank()
-	out.Printf("%s tests failed: %d of %d", opts.kind.title(), tr.Failed(), tr.Failed()+len(tr.Success))
 }
 
-// skippedByRule groups the skipped samples under their rule, in the order in which the rules first
+// sampleItems lists the failed samples: under their rule in rule tests, where one sample can pass
+// for one rule and fail for another, and by name in model tests, which have one harness rule.
+func sampleItems(kind testKind, samples []analyzer.TestSampleInfo) []any {
+	if kind == ruleTests {
+		return samplesByRule(samples)
+	}
+	names := make([]any, len(samples))
+	for i, sample := range samples {
+		names[i] = sample.Name
+	}
+	return names
+}
+
+// samplesByRule groups the samples under their rule, in the order in which the rules first
 // appear. A sample is skipped when the analyzer loaded no rule or several rules with that ID.
-func skippedByRule(samples []analyzer.TestSampleInfo) []any {
+func samplesByRule(samples []analyzer.TestSampleInfo) []any {
 	var ruleIDs []string
 	byRule := map[string][]any{}
 	for _, sample := range samples {
@@ -368,10 +377,13 @@ func skippedByRule(samples []analyzer.TestSampleInfo) []any {
 	return groups
 }
 
-func passedLine(kind testKind, passed, disabled int) string {
+func passedLine(kind testKind, passed, skipped, disabled int) string {
 	line := fmt.Sprintf("All %d %s tests passed", passed, kind)
 	if passed == 1 {
 		line = fmt.Sprintf("1 %s test passed", kind)
+	}
+	if skipped > 0 {
+		line += fmt.Sprintf(", %d skipped", skipped)
 	}
 	if disabled > 0 {
 		line += fmt.Sprintf(", %d disabled", disabled)

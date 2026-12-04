@@ -27,11 +27,12 @@ const helpTemplate = `{{with (or .Long .Short)}}{{. | wrapHelp | trimTrailingWhi
 {{end}}Learn more at ` + docsURL + `
 `
 
-// usageTemplate is the default cobra usage template with three changes. A command group shows
-// <command> in place of [command]: it does nothing without one. The commands, the flags, and the
-// global flags start their descriptions in one column. The last line has the form of the line
-// after a usage error.
-const usageTemplate = `Usage:{{if .HasAvailableSubCommands}}
+// usageTemplate is the default cobra usage template with four changes. A command group shows
+// <command> in place of [command]: it does nothing without one. A command that also runs without
+// a subcommand shows its own use line first. The commands, the flags, and the global flags start
+// their descriptions in one column. The last line has the form of the line after a usage error.
+const usageTemplate = `Usage:{{if .HasAvailableSubCommands}}{{if runsAlone .}}
+  {{.UseLine}}{{end}}
   {{.CommandPath}} <command>{{else if .Runnable}}
   {{.UseLine}}{{end}}{{if gt (len .Aliases) 0}}
 
@@ -60,6 +61,7 @@ func configureHelpWrap() {
 	cobra.AddTemplateFunc("helpColumn", helpColumn)
 	cobra.AddTemplateFunc("commandRow", commandRow)
 	cobra.AddTemplateFunc("flagRows", flagRows)
+	cobra.AddTemplateFunc("runsAlone", runsAlone)
 	rootCmd.SetHelpTemplate(helpTemplate)
 	rootCmd.SetUsageTemplate(usageTemplate)
 }

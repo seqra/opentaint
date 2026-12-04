@@ -84,11 +84,14 @@ var rootCmd = &cobra.Command{
 
 func Execute() {
 	requireKnownSubcommands(rootCmd)
+	requireKnownHelpTopic(rootCmd)
 	cmd, err := rootCmd.ExecuteC()
 	if err != nil {
 		out.ErrorErr(err)
 		var unknown *unknownCommandError
 		if errors.As(err, &unknown) {
+			// `opentaint help <typo>` fails in the help command, and the usage is the one of the group.
+			cmd = unknown.group
 			if commands := unknown.suggestions(); len(commands) > 0 {
 				fmt.Fprintf(os.Stderr, "Did you mean %s?\n", output.JoinOr(commands))
 			}
@@ -236,12 +239,12 @@ func (f stringArrayFlag) ValueType() string   { return "stringSlice" }
 func addConfigFields(cmd *cobra.Command, sb *output.SectionBuilder) {
 	if cmd.Annotations != nil && cmd.Annotations["PrintConfig"] == "true" {
 		if globals.Config.Output.Debug {
-			sb.Field("Log level", "debug")
+			sb.FieldNode("Log level", "debug")
 			if viper.ConfigFileUsed() != "" {
-				sb.Field("Config file", viper.ConfigFileUsed())
+				sb.FieldNode("Config file", viper.ConfigFileUsed())
 			}
 			if globals.LogPath != "" {
-				sb.Field("Log", globals.LogPath)
+				sb.FieldNode("Log", globals.LogPath)
 			}
 		}
 	}

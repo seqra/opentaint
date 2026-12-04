@@ -26,6 +26,11 @@ func TestProblemLines(t *testing.T) {
 			[]string{"first", "  second"},
 		},
 		{
+			"a line that ends with a carriage return loses it",
+			Problem{Causes: []string{"first\r\n  second\r\n"}}, 100,
+			[]string{"first", "  second"},
+		},
+		{
 			"more lines than the limit end with a count",
 			Problem{Causes: []string{"1\n2\n3", "4\n5\n6\n7"}}, 100,
 			[]string{"1", "2", "3", "4", "5", "... and 2 more"},
