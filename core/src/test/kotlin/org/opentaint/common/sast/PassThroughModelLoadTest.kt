@@ -175,7 +175,7 @@ class PassThroughModelLoadTest {
             "  signature: int\n  copy: []\n" to LoadProblem("Invalid signature `int` at line 4, column 14"),
             "  condition: false\n  copy: []\n" to
                 LoadProblem("Invalid value of `passThrough[0].condition` at line 4, column 14", listOf("expected `true` or a map")),
-            "  condition: {tainte: x}\n  copy: []\n" to LoadProblem(
+            "  condition: {tainte: x, pos: arg(0)}\n  copy: []\n" to LoadProblem(
                 "Unknown condition `tainte` at line 4, column 14",
                 unknownName = UnknownName(
                     "tainte",
@@ -185,6 +185,8 @@ class PassThroughModelLoadTest {
                     ),
                 ),
             ),
+            "  condition: {tainte: x, typ: y}\n  copy: []\n" to
+                LoadProblem("Invalid value of `passThrough[0].condition` at line 4, column 14", listOf("expected one condition")),
         )
 
         (sameInGo + javaOnly).forEach { (rest, problem) ->

@@ -224,7 +224,8 @@ class SerializedConditionSerializer :
     }
 
     private fun unknownCondition(node: YamlMap): InvalidModelValueException {
-        val name = node.entries.keys.singleOrNull()?.content
+        // Most conditions have `pos` besides the property that names them.
+        val name = node.entries.keys.map { it.content }.singleOrNull { it != "pos" }
         val problem = if (name != null) {
             UnknownCondition(name, serializerByProperty.keys)
         } else {
