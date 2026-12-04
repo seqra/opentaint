@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/seqra/opentaint/internal/load_trace"
+	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
@@ -104,11 +104,11 @@ func addPassthroughModels(b *AnalyzerBuilder, paths []string, reportPath string)
 
 // readPassthroughLoadReport returns the report that the analyzer wrote about the pass-through
 // models, or nil when there is none: no models were given, or the analyzer failed before it.
-func readPassthroughLoadReport(path string) *load_trace.PassThroughLoadReport {
+func readPassthroughLoadReport(path string) *loadreport.PassThroughLoadReport {
 	if path == "" {
 		return nil
 	}
-	report, err := load_trace.ReadPassThroughLoadReport(path)
+	report, err := loadreport.ReadPassThroughLoadReport(path)
 	if err != nil {
 		output.LogInfof("No pass-through model load report: %v", err)
 		return nil

@@ -13,6 +13,16 @@ import (
 // causeIndent indents the causes under the message of an error.
 const causeIndent = "  "
 
+// CauseWidth is the width that a cause line fits in: under an error of the command at depth 0,
+// or under a problem at depth in a block, 1 for an item of the block itself.
+func (p *Printer) CauseWidth(depth int) int {
+	indent := len(causeIndent)
+	if depth > 0 {
+		indent += len(blockIndent) + depth*treeLevelWidth
+	}
+	return p.lineWidth() - indent
+}
+
 // Error prints `Error: <message>` and, under it, the causes from err, one on each line.
 // err may be nil.
 func (p *Printer) Error(message string, err error) {
