@@ -1,5 +1,6 @@
 package org.opentaint.common.sast.rules
 
+import com.charleskorn.kaml.UnknownPropertyException
 import com.charleskorn.kaml.YamlMap
 import com.charleskorn.kaml.parseToYamlNode
 import kotlinx.serialization.Serializable
@@ -15,6 +16,7 @@ import org.opentaint.dataflow.configuration.PathDoesNotExist
 import org.opentaint.dataflow.configuration.UnknownProperty
 import org.opentaint.dataflow.configuration.UnsupportedFileExtension
 import org.opentaint.dataflow.configuration.UnsupportedLanguage
+import org.opentaint.dataflow.configuration.jvm.serialized.SerializedItem
 import org.opentaint.dataflow.configuration.toYamlProblem
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
@@ -108,7 +110,11 @@ private fun loadModelFile(
         val warnings = ignoredProperties + loaded.problems
         file.copy(language = language, models = loaded.count, warnings = warnings)
     } catch (e: Exception) {
-        file.copy(language = language, errors = listOf(e.toYamlProblem(text, "models")))
+        // kaml's text of an unknown property lists the engine properties too; the report leaves them out.
+        generateSequence<Throwable>(e) { it.cause }.filterIsInstance<UnknownPropertyException>().firstOrNull()
+            ?.let { logger.info { it.message } }
+        val problem = e.toYamlProblem(text, "models", hiddenProperties = SerializedItem.engineProperties)
+        file.copy(language = language, errors = listOf(problem))
     }
 }
 
