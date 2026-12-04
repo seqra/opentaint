@@ -158,3 +158,12 @@ func TestJoinUserPathKeepsTheDotSlash(t *testing.T) {
 		}
 	}
 }
+
+func TestRerunNamesARenamedFlagByItsNewName(t *testing.T) {
+	withOSArgs(t, []string{"opentaint", "scan", ".", "--dry-run", "--dataflow-approximations", "models", "--passthrough-approximations=pass.yaml"})
+	got := rerun("dry-run")
+	want := "opentaint scan . --dataflow-models models --passthrough-models=pass.yaml"
+	if got != want {
+		t.Fatalf("rerun() = %q, want %q", got, want)
+	}
+}

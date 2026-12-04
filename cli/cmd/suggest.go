@@ -13,6 +13,7 @@ import (
 	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
+	"github.com/spf13/cobra"
 )
 
 const (
@@ -72,7 +73,7 @@ func joinUserPath(base string, elems ...string) string {
 }
 
 // rerun returns the command line of this run for a next step: without the flag drop and its
-// value, and with add at the end. A renamed command is named by its new path.
+// value, and with add at the end. A renamed command or flag is named by its new name.
 func rerun(drop string, add ...string) string {
 	cmd, rest, _ := rootCmd.Find(os.Args[1:])
 	names := []string{"--" + drop}
@@ -97,12 +98,29 @@ func rerun(drop string, add ...string) string {
 			}
 			continue
 		}
-		words = append(words, utils.ShellQuote(args[i]))
+		words = append(words, utils.ShellQuote(currentFlagArg(cmd, args[i])))
 	}
 	for _, arg := range add {
 		words = append(words, utils.ShellQuote(arg))
 	}
 	return strings.Join(words, " ")
+}
+
+// currentFlagArg returns arg, --name or --name=value, with the new name of a renamed flag.
+func currentFlagArg(cmd *cobra.Command, arg string) string {
+	name, value, hasValue := strings.Cut(arg, "=")
+	if !strings.HasPrefix(name, "--") {
+		return arg
+	}
+	flag := cmd.Flags().Lookup(strings.TrimPrefix(name, "--"))
+	if flag == nil || len(flag.Annotations[renamedTo]) == 0 {
+		return arg
+	}
+	arg = "--" + flag.Annotations[renamedTo][0]
+	if hasValue {
+		arg += "=" + value
+	}
+	return arg
 }
 
 // doubledMemory returns twice maxMemory, up to maxRetryMemory GiB, for a retry after the analyzer
