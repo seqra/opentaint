@@ -2,6 +2,7 @@ package output
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -18,17 +19,13 @@ import (
 //	out.Section("OpenTaint Scan").
 //	    Field("Project", projectPath).
 //	    Field("Output", outputPath).
-//	    Group("Rules",
-//	        out.Item("builtin"),
-//	        out.Item("custom.yaml"),
-//	    ).
+//	    Group("Rules", "builtin", "custom.yaml").
 //	    Render()
 
 // SectionBuilder builds and renders a titled tree section.
 type SectionBuilder struct {
 	printer *Printer
 	title   string
-	style   lipgloss.Style
 	items   []any // tree children: strings, *tree.Tree, or TreeItem
 }
 
@@ -37,14 +34,7 @@ func (p *Printer) Section(title string) *SectionBuilder {
 	return &SectionBuilder{
 		printer: p,
 		title:   title,
-		style:   lipgloss.NewStyle(),
 	}
-}
-
-// WithStyle sets a lipgloss style for the section title.
-func (sb *SectionBuilder) WithStyle(s lipgloss.Style) *SectionBuilder {
-	sb.style = s
-	return sb
 }
 
 // Field adds a "Key: Value" node to the section.
@@ -53,17 +43,17 @@ func (sb *SectionBuilder) Field(key string, value any) *SectionBuilder {
 	return sb
 }
 
-// StyledField adds a "Key: Value" node with a custom style for the value.
-func (sb *SectionBuilder) StyledField(key string, value any, valueStyle lipgloss.Style) *SectionBuilder {
-	sb.items = append(sb.items, sb.printer.StyledFieldItem(key, value, valueStyle))
-	return sb
-}
-
 func (sb *SectionBuilder) FieldNode(key string, value any) *SectionBuilder {
 	th := sb.printer.theme
 	root := th.FieldKey.Render(key)
 	leaf := th.FieldValue.Render(fmt.Sprint(value))
 	sb.items = append(sb.items, sb.printer.GroupItem(root, leaf))
+	return sb
+}
+
+// FieldGroup adds a key with items under it.
+func (sb *SectionBuilder) FieldGroup(key string, items ...any) *SectionBuilder {
+	sb.items = append(sb.items, sb.printer.GroupItem(sb.printer.theme.FieldKey.Render(key), items...))
 	return sb
 }
 
@@ -119,7 +109,7 @@ func (sb *SectionBuilder) Render() {
 	th := p.theme
 
 	// Render header
-	header := renderHeader(sb.title, sb.style, th)
+	header := renderHeader(sb.title, th)
 	fmt.Fprintln(p.w, header) //nolint:errcheck
 	p.writeMirroredLine(header)
 
@@ -137,7 +127,7 @@ func (sb *SectionBuilder) String() string {
 
 	var buf strings.Builder
 
-	header := renderHeader(sb.title, sb.style, th)
+	header := renderHeader(sb.title, th)
 	buf.WriteString(header)
 	buf.WriteString("\n")
 
@@ -187,6 +177,13 @@ func (sb *SectionBuilder) buildTree(th *Theme) *tree.Tree {
 	return t
 }
 
+// blockIndent indents the tree of a block under its header, and treeLevelWidth is the width of
+// one level of the tree: `├─ ` or `│  `.
+const (
+	blockIndent    = "  "
+	treeLevelWidth = 3
+)
+
 func indentTreeBlock(s string) string {
 	if s == "" {
 		return s
@@ -197,20 +194,30 @@ func indentTreeBlock(s string) string {
 		if lines[i] == "" {
 			continue
 		}
-		lines[i] = "  " + lines[i]
+		// The tree pads the lines of a multi-line item to one width, and the padding would
+		// wrap a narrow terminal.
+		lines[i] = blockIndent + trimTrailingSpaces(lines[i])
 	}
 
 	return strings.Join(lines, "\n")
 }
 
+// trailingSpaces matches the spaces at the end of a line, before the color codes that may close
+// it.
+var trailingSpaces = regexp.MustCompile(`[ ]+((?:\x1b\[[0-9;]*m)*)$`)
+
+// trimTrailingSpaces removes the spaces at the end of a line and keeps the color codes after them.
+func trimTrailingSpaces(line string) string {
+	return trailingSpaces.ReplaceAllString(line, "$1")
+}
+
 // ── Header rendering ─────────────────────────────────────────────────
 
-func renderHeader(title string, titleStyle lipgloss.Style, th *Theme) string {
-	styledTitle := titleStyle.Render(title)
+func renderHeader(title string, th *Theme) string {
 	titleLen := lipgloss.Width(title)
 	boxWidth := titleLen + 4
 	topLine := th.HeaderBorder.Render("╭─") +
-		th.HeaderTitle.Render(styledTitle) +
+		th.HeaderTitle.Render(title) +
 		th.HeaderBorder.Render(strings.Repeat("─", max(boxWidth-titleLen-4, 0))+"─╮")
 
 	bottomLine := th.HeaderBorder.Render("╰─┬" + strings.Repeat("─", max(boxWidth-4, 0)) + "╯")
@@ -220,21 +227,60 @@ func renderHeader(title string, titleStyle lipgloss.Style, th *Theme) string {
 
 // ── Convenience helpers ──────────────────────────────────────────────
 
-// Item wraps a value as a plain tree child. Useful inside Group() calls.
-func (p *Printer) Item(value any) string {
-	return fmt.Sprint(value)
-}
-
 // FieldItem creates a "Key: Value" string for use inside Group() calls.
 func (p *Printer) FieldItem(key string, value any) string {
 	th := p.theme
 	return th.FieldKey.Render(key+":") + " " + th.FieldValue.Render(fmt.Sprint(value))
 }
 
-// StyledFieldItem creates a "Key: Value" string with custom value style.
-func (p *Printer) StyledFieldItem(key string, value any, valueStyle lipgloss.Style) string {
-	th := p.theme
-	return th.FieldKey.Render(key+":") + " " + valueStyle.Render(fmt.Sprint(value))
+// Plural returns n with noun, with an s after a number other than 1: "1 file", "3 files".
+func Plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// JoinOr joins the items as a list in a sentence: "a", "a or b", "a, b, or c".
+func JoinOr(items []string) string {
+	switch len(items) {
+	case 0:
+		return ""
+	case 1:
+		return items[0]
+	case 2:
+		return items[0] + " or " + items[1]
+	}
+	return strings.Join(items[:len(items)-1], ", ") + ", or " + items[len(items)-1]
+}
+
+// Truncated returns the first limit items and, for the rest, the item `... and N more`. A limit of
+// 0 keeps every item, and so does one item past the limit: `... and 1 more` would take its line.
+func Truncated(items []any, limit int) []any {
+	if limit <= 0 || len(items) <= limit+1 {
+		return items
+	}
+	return append(items[:limit:limit], fmt.Sprintf("... and %d more", len(items)-limit))
+}
+
+// ErrorLabel returns label, such as `Error:`, in the color of an error, for a problem inside a
+// block.
+func (p *Printer) ErrorLabel(label string) string {
+	return p.theme.Error.Render(label)
+}
+
+func (p *Printer) WarningLabel(label string) string {
+	return p.theme.Warning.Render(label)
+}
+
+// ProblemItem returns a problem inside a block: `Error: <message>`, or `Warning: <message>` when
+// isError is false, with the causes under it, one on each line.
+func (p *Printer) ProblemItem(isError bool, message string, causes ...string) string {
+	label := p.WarningLabel("Warning:")
+	if isError {
+		label = p.ErrorLabel("Error:")
+	}
+	return strings.TrimSuffix(label+" "+message+"\n"+formatCauses(causes), "\n")
 }
 
 // ── Suggestion ───────────────────────────────────────────────────────
@@ -266,6 +312,15 @@ func (p *Printer) Suggestions(items ...Suggestion) {
 		}
 	}
 	sb.Render()
+}
+
+// FailureSuggestions prints the next steps of a failure where its error is, so that a user who
+// redirects the output still sees them with the error.
+func (p *Printer) FailureSuggestions(items ...Suggestion) {
+	w := p.w
+	p.w = p.errW
+	defer func() { p.w = w }()
+	p.Suggestions(items...)
 }
 
 // Suggest prints a single suggestion. Thin wrapper over Suggestions.

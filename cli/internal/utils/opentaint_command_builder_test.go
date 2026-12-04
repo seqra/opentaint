@@ -11,21 +11,12 @@ func TestNewCompileCommand(t *testing.T) {
 		name        string
 		projectPath string
 		outputPath  string
-		compileType string
 		expected    string
 	}{
 		{
 			name:        "basic compile command",
 			projectPath: "/path/to/project",
 			outputPath:  "/path/to/output",
-			compileType: "native",
-			expected:    "opentaint compile /path/to/project --output /path/to/output",
-		},
-		{
-			name:        "native compile command",
-			projectPath: "/path/to/project",
-			outputPath:  "/path/to/output",
-			compileType: "native",
 			expected:    "opentaint compile /path/to/project --output /path/to/output",
 		},
 	}
@@ -34,7 +25,6 @@ func TestNewCompileCommand(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cmd := NewCompileCommand(tt.projectPath).
 				WithOutput(tt.outputPath).
-				WithCompileType(tt.compileType).
 				Build()
 
 			if !contains(cmd, tt.expected) {
@@ -52,12 +42,8 @@ func TestNewScanCommand(t *testing.T) {
 		outputPath           string
 		timeout              time.Duration
 		rulesetPath          []string
-		rulesetLoadErrors    string
 		semgrepCompatibility bool
-		scanType             string
-		compileType          string
 		expectTimeout        bool
-		expectScanType       bool
 		expectSemgrep        bool
 		expectProjectModel   bool
 	}{
@@ -67,10 +53,7 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              defaultTimeout,
 			semgrepCompatibility: true,
-			scanType:             "native",
-			compileType:          "native",
 			expectTimeout:        false,
-			expectScanType:       false,
 			expectSemgrep:        false,
 		},
 		{
@@ -79,8 +62,6 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              defaultTimeout,
 			semgrepCompatibility: true,
-			scanType:             "native",
-			compileType:          "native",
 			expectProjectModel:   true,
 		},
 		{
@@ -89,10 +70,7 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              1200 * time.Second,
 			semgrepCompatibility: true,
-			scanType:             "native",
-			compileType:          "native",
 			expectTimeout:        true,
-			expectScanType:       false,
 			expectSemgrep:        false,
 		},
 		{
@@ -101,12 +79,8 @@ func TestNewScanCommand(t *testing.T) {
 			outputPath:           "/path/to/output.sarif",
 			timeout:              defaultTimeout,
 			rulesetPath:          []string{"/path/to/ruleset"},
-			rulesetLoadErrors:    "/path/to/errors.json",
 			semgrepCompatibility: false,
-			scanType:             "docker",
-			compileType:          "docker",
 			expectTimeout:        false,
-			expectScanType:       true,
 			expectSemgrep:        true,
 		},
 	}
@@ -118,10 +92,7 @@ func TestNewScanCommand(t *testing.T) {
 				WithOutput(tt.outputPath).
 				WithTimeout(tt.timeout).
 				WithRuleset(tt.rulesetPath).
-				WithRulesetLoadErrors(tt.rulesetLoadErrors).
 				WithSemgrepCompatibility(tt.semgrepCompatibility).
-				WithScanType(tt.scanType).
-				WithCompileType(tt.compileType).
 				Build()
 
 			// Check required parts
@@ -138,9 +109,6 @@ func TestNewScanCommand(t *testing.T) {
 			// Check conditional parts
 			if tt.expectTimeout && !contains(cmd, "--timeout") {
 				t.Errorf("Command should contain --timeout flag")
-			}
-			if tt.expectScanType && !contains(cmd, "--scan-type") {
-				t.Errorf("Command should contain --scan-type flag")
 			}
 			if tt.expectSemgrep && !contains(cmd, "--semgrep-compatibility-sarif=false") {
 				t.Errorf("Command should contain --semgrep-compatibility-sarif=false")
@@ -206,6 +174,18 @@ func TestNewSummaryCommand(t *testing.T) {
 	}
 }
 
+func TestScanCommandKeepsAnalyzerLimits(t *testing.T) {
+	cmd := NewScanCommand(".").WithMaxMemory("16G").WithCodeFlowLimit(3).Build()
+	expected := "opentaint scan . --code-flow-limit 3 --max-memory 16G"
+	if cmd != expected {
+		t.Errorf("Build() = %q, want %q", cmd, expected)
+	}
+	defaults := NewScanCommand(".").WithMaxMemory("8G").WithCodeFlowLimit(0).Build()
+	if defaults != "opentaint scan ." {
+		t.Errorf("Build() with default limits = %q, want %q", defaults, "opentaint scan .")
+	}
+}
+
 func TestScanCommandWithoutArgument(t *testing.T) {
 	cmd := NewScanCommand("").WithProjectModel("/path/to/model").Build()
 	expected := "opentaint scan --project-model /path/to/model"
@@ -246,7 +226,7 @@ func TestBuildScanCommandWithDocker(t *testing.T) {
 			projectPath:     "/path/to/project",
 			sarifReportPath: "/path/to/output/results.sarif",
 			rulesetPaths:    []string{"builtin"},
-			expected:        "docker run --rm -v /path/to/project:/project -v /path/to/output:/output ghcr.io/seqra/opentaint:latest opentaint scan /project --output /output/results.sarif --timeout 20m0s --semgrep-compatibility-sarif=false",
+			expected:        "docker run --rm -v /path/to/project:/project -v /path/to/output:/output ghcr.io/seqra/opentaint:latest opentaint scan /project --output /output/results.sarif --timeout 20m --semgrep-compatibility-sarif=false",
 		},
 		{
 			name:            "custom ruleset with volume mount",
@@ -268,6 +248,31 @@ func TestBuildScanCommandWithDocker(t *testing.T) {
 	}
 }
 
+func TestBuildScanCommandWithDockerMountsModelInputs(t *testing.T) {
+	base := NewScanCommand("").
+		WithDataflowModels([]string{"/host/dataflow"}).
+		WithPassthroughModels([]string{"/host/passthrough.yaml"})
+
+	cmd := BuildScanCommandWithDocker(
+		base,
+		"/host/project",
+		"/host/output/results.sarif",
+		[]string{"builtin"},
+	)
+	expected := "docker run --rm " +
+		"-v /host/project:/project -v /host/output:/output " +
+		"-v /host/dataflow:/dataflow-models/input0 " +
+		"-v /host/passthrough.yaml:/passthrough-models/input0 " +
+		"ghcr.io/seqra/opentaint:latest opentaint scan /project " +
+		"--output /output/results.sarif " +
+		"--dataflow-models /dataflow-models/input0 " +
+		"--passthrough-models /passthrough-models/input0"
+
+	if cmd != expected {
+		t.Fatalf("Docker model inputs = %q, want %q", cmd, expected)
+	}
+}
+
 func TestCopyFlagsFrom(t *testing.T) {
 	base := NewScanCommand("/original").
 		WithTimeout(1200 * time.Second).
@@ -280,7 +285,7 @@ func TestCopyFlagsFrom(t *testing.T) {
 		WithOutput("/docker/output.sarif").
 		Build()
 
-	expected := "opentaint scan /docker/project --output /docker/output.sarif --timeout 20m0s --semgrep-compatibility-sarif=false"
+	expected := "opentaint scan /docker/project --output /docker/output.sarif --timeout 20m --semgrep-compatibility-sarif=false"
 	if result != expected {
 		t.Errorf("CopyFlagsFrom() = %q, want %q", result, expected)
 	}
@@ -319,7 +324,7 @@ func TestSummaryFilterFlags(t *testing.T) {
 
 	for _, want := range []string{
 		"opentaint summary /r.sarif",
-		"--path src/main/**",
+		"--path 'src/main/**'",
 		"--severity error",
 		"--rule-id sql-injection",
 		"--partial-fingerprint abc123",
@@ -350,7 +355,7 @@ func TestSummaryRepeatableFlagMultiValue(t *testing.T) {
 	cmd := NewSummaryCommand("/r.sarif").
 		WithPath([]string{"src/**", "test/**"}).
 		Build()
-	if !contains(cmd, "--path src/**") || !contains(cmd, "--path test/**") {
+	if !contains(cmd, "--path 'src/**'") || !contains(cmd, "--path 'test/**'") {
 		t.Errorf("expected both --path values, got %q", cmd)
 	}
 }

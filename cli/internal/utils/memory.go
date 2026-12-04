@@ -7,28 +7,30 @@ import (
 	"strings"
 )
 
-func ParseMemoryValue(memory string) (string, error) {
+var memoryPattern = regexp.MustCompile(`^(\d+)([kmgKMG]?)$`)
+
+// SplitMemoryValue splits a memory size such as 8G into its number and its unit: k, m, or g in
+// either case, or "" for bytes.
+func SplitMemoryValue(memory string) (int64, string, error) {
 	if memory == "" {
-		return "", errors.New("memory value cannot be empty")
+		return 0, "", errors.New("memory value cannot be empty")
 	}
-
-	// Check if it's just a number (bytes)
-	if value, err := strconv.ParseInt(memory, 10, 64); err == nil {
-		return "-Xmx" + strconv.FormatInt(value, 10), nil
+	matches := memoryPattern.FindStringSubmatch(memory)
+	if matches == nil {
+		return 0, "", errors.New("invalid memory format, expected format like 1024m, 81920k, 8G, or 83886080")
 	}
-
-	pattern := regexp.MustCompile(`^(\d+)([kmgKMG])$`)
-	matches := pattern.FindStringSubmatch(memory)
-
-	if len(matches) != 3 {
-		return "", errors.New("invalid memory format, expected format like 1024m, 81920k, 8G, or 83886080")
-	}
-
 	value, err := strconv.ParseInt(matches[1], 10, 64)
+	if err != nil {
+		return 0, "", err
+	}
+	return value, matches[2], nil
+}
+
+// ParseMemoryValue returns the -Xmx option of Java for a memory size such as 8G.
+func ParseMemoryValue(memory string) (string, error) {
+	value, unit, err := SplitMemoryValue(memory)
 	if err != nil {
 		return "", err
 	}
-
-	unit := strings.ToLower(matches[2])
-	return "-Xmx" + strconv.FormatInt(value, 10) + unit, nil
+	return "-Xmx" + strconv.FormatInt(value, 10) + strings.ToLower(unit), nil
 }

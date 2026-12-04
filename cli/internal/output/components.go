@@ -117,22 +117,52 @@ func (h *SpinnerHandle) StopError(finalMessage string) {
 	fmt.Fprintf(h.printer.w, "%s%s %s in %s\n", clearLine, fail, finalMessage, th.Muted.Render(elapsed)) //nolint:errcheck
 }
 
-// RunWithSpinner wraps a function with a spinner animation.
-// If the terminal is non-interactive, the function runs without visual feedback.
+// RunWithSpinner runs run as one step named phase.
 func (p *Printer) RunWithSpinner(phase string, run func() error) error {
-	if !p.IsInteractiveUI() {
-		return run()
-	}
-
-	p.InteractiveBlank()
-	spinner := p.StartSpinner(phase)
+	step := p.NewStep(phase)
+	step.Start()
 	err := run()
-	if err != nil {
-		spinner.StopError(phase)
-		return err
+	step.Finish(err)
+	return err
+}
+
+// Step is a spinner that starts only when there is work, so that a step with nothing to do
+// prints nothing. It shows one spinner however many times the work starts. Without interactive
+// UI it shows nothing.
+type Step struct {
+	printer *Printer
+	phase   string
+	spinner *SpinnerHandle
+}
+
+// NewStep returns a step that shows phase once it starts.
+func (p *Printer) NewStep(phase string) *Step {
+	return &Step{printer: p, phase: phase}
+}
+
+// Start shows the spinner, unless it already shows.
+func (s *Step) Start() {
+	if s.spinner != nil || !s.printer.IsInteractiveUI() {
+		return
 	}
-	spinner.Stop(phase)
-	return nil
+	s.printer.InteractiveBlank()
+	s.spinner = s.printer.StartSpinner(s.phase)
+}
+
+// Finish ends the spinner with ✓, or with ✗ on an error. Without a spinner, a blank line sets
+// the error that follows apart from the output above.
+func (s *Step) Finish(err error) {
+	if s.spinner == nil {
+		if err != nil {
+			s.printer.Blank()
+		}
+		return
+	}
+	if err != nil {
+		s.spinner.StopError(s.phase)
+		return
+	}
+	s.spinner.Stop(s.phase)
 }
 
 // ── Progress bar ─────────────────────────────────────────────────────
@@ -250,11 +280,6 @@ func (p *Printer) Confirm(prompt string, defaultYes bool) bool {
 }
 
 // ── Duration formatting ──────────────────────────────────────────────
-
-// FormatDuration returns a human-readable duration string.
-func FormatDuration(d time.Duration) string {
-	return formatDuration(d)
-}
 
 func formatDuration(d time.Duration) string {
 	d = d.Round(time.Second)

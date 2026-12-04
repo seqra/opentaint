@@ -35,6 +35,12 @@ func PathExists(p string) bool {
 	return err == nil
 }
 
+// IsFile reports whether path is a file and not a directory.
+func IsFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
 // exeDir returns the directory containing the current executable, resolved through symlinks.
 // Returns empty string if the path cannot be determined.
 func exeDir() string {

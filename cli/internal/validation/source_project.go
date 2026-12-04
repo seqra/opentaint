@@ -1,6 +1,7 @@
 package validation
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -128,13 +129,13 @@ func allMarkerNames() string {
 func validateDirectoryExists(absPath string) error {
 	info, err := os.Stat(absPath)
 	if os.IsNotExist(err) {
-		return fmt.Errorf("project directory does not exist: %s", absPath)
+		return fmt.Errorf("project directory `%s` does not exist", absPath)
 	}
 	if err != nil {
-		return fmt.Errorf("cannot access project directory: %s", err)
+		return fmt.Errorf("failed to access project directory `%s`: %w", absPath, err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("path is not a directory: %s", absPath)
+		return fmt.Errorf("`%s` is not a directory", absPath)
 	}
 	return nil
 }
@@ -146,43 +147,14 @@ func IsProjectModel(absProjectRoot string) bool {
 	return err == nil
 }
 
-// validateSourceDir checks that absProjectRoot looks like a supported source
-// project. When checkProjectModel is true it also rejects directories that
-// contain project.yaml (compiled project models).
-func validateSourceDir(absProjectRoot string, checkProjectModel bool) error {
+// ValidateSourceProject checks that absProjectRoot is a directory with a build file of a
+// supported language, at most maxMarkerSearchDepth levels down.
+func ValidateSourceProject(absProjectRoot string) error {
 	if err := validateDirectoryExists(absProjectRoot); err != nil {
 		return err
 	}
-
-	if checkProjectModel && IsProjectModel(absProjectRoot) {
-		return fmt.Errorf(
-			"the path %s appears to be a compiled project model (contains project.yaml), not a source project",
-			absProjectRoot,
-		)
-	}
-
 	if langs := detectLanguages(absProjectRoot); len(langs) > 0 {
 		return nil
 	}
-
-	return fmt.Errorf(
-		"no supported build files found in %s\n  expected one of: %s",
-		absProjectRoot, allMarkerNames(),
-	)
-}
-
-// ValidateSourceProject checks that absProjectRoot looks like a supported
-// source project. It returns an error if the directory does not exist, if it
-// contains project.yaml (a compiled project model), or if no build-system
-// markers are found.
-func ValidateSourceProject(absProjectRoot string) error {
-	return validateSourceDir(absProjectRoot, true)
-}
-
-// ValidateSourceProjectForCompile checks that absProjectRoot looks like a
-// supported source project by looking for build-system markers. Unlike
-// ValidateSourceProject, it does not check for project.yaml since compile
-// always operates on source directories.
-func ValidateSourceProjectForCompile(absProjectRoot string) error {
-	return validateSourceDir(absProjectRoot, false)
+	return fmt.Errorf("no build file in `%s`: %w", absProjectRoot, errors.New("expected one of: "+allMarkerNames()))
 }

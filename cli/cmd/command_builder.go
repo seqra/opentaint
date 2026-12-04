@@ -59,11 +59,12 @@ type AnalyzerBuilder struct {
 	iterationLimit                        int64
 	severities                            []string
 	ruleSetPaths                          []string
-	ruleLoadTracePath                     string
+	ruleLoadReportPath                    string
 	jarPath                               string
 	maxMemory                             string
 	ruleIDs                               []string
 	passthroughApproximations             []string
+	passthroughLoadReportPath             string
 	dataflowApproximations                []string
 	trackExternalMethods                  bool
 	debugFactReachabilitySarif            bool
@@ -143,8 +144,8 @@ func (a *AnalyzerBuilder) AddRuleSet(ruleSetPath string) *AnalyzerBuilder {
 	return a
 }
 
-func (a *AnalyzerBuilder) SetRuleLoadTracePath(tracePath string) *AnalyzerBuilder {
-	a.ruleLoadTracePath = tracePath
+func (a *AnalyzerBuilder) SetRuleLoadReportPath(reportPath string) *AnalyzerBuilder {
+	a.ruleLoadReportPath = reportPath
 	return a
 }
 
@@ -165,6 +166,11 @@ func (a *AnalyzerBuilder) AddRuleID(ruleID string) *AnalyzerBuilder {
 
 func (a *AnalyzerBuilder) AddPassthroughApproximations(path string) *AnalyzerBuilder {
 	a.passthroughApproximations = append(a.passthroughApproximations, path)
+	return a
+}
+
+func (a *AnalyzerBuilder) SetPassthroughLoadReportPath(reportPath string) *AnalyzerBuilder {
+	a.passthroughLoadReportPath = reportPath
 	return a
 }
 
@@ -263,8 +269,8 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 		flags = append(flags, "--semgrep-rule-set", ruleSetPath)
 	}
 
-	if a.ruleLoadTracePath != "" {
-		flags = append(flags, "--semgrep-rule-load-trace", a.ruleLoadTracePath)
+	if a.ruleLoadReportPath != "" {
+		flags = append(flags, "--semgrep-rule-load-report", a.ruleLoadReportPath)
 	}
 
 	for _, ruleID := range a.ruleIDs {
@@ -273,6 +279,10 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 
 	for _, passthrough := range a.passthroughApproximations {
 		flags = append(flags, "--passthrough-approximations", passthrough)
+	}
+
+	if a.passthroughLoadReportPath != "" {
+		flags = append(flags, "--passthrough-approximation-load-report", a.passthroughLoadReportPath)
 	}
 
 	for _, approxPath := range a.dataflowApproximations {

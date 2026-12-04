@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/seqra/opentaint/internal/analyzer"
-	"github.com/seqra/opentaint/internal/load_trace"
+	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/rules"
 	"github.com/seqra/opentaint/internal/sarif"
 	"github.com/seqra/opentaint/internal/validation"
@@ -52,14 +54,16 @@ type RulesetType struct {
 }
 
 const (
-	dryRunScanProjectModelPath  = "opentaint-scan-dry-run/project-model"
-	dryRunRuleLoadTraceFileName = "opentaint-rule-load-trace.dry-run.json"
+	dryRunScanProjectModelPath   = "opentaint-scan-dry-run/project-model"
+	dryRunRuleLoadReportFileName = "opentaint-rule-load-report.dry-run.json"
 )
 
 type scanPlan struct {
-	absProjectModel  string // absolute path to the project model (always the cache dir when projectCachePath is set)
-	projectCachePath string // cache dir for this project (empty for explicit model / dry-run)
-	needsCompilation bool   // true when compilation is needed before scanning
+	absProjectModel string
+	// projectCachePath is the cache of the project, which holds absProjectModel. It is empty for
+	// --project-model and for a dry run that finds no cached project model.
+	projectCachePath string
+	needsCompilation bool
 	cacheLock        *utils.FileLock
 }
 
@@ -70,22 +74,24 @@ func (p scanPlan) title() string {
 	return "OpenTaint Scan"
 }
 
-// scanCmd represents the scan command
 var scanCmd = &cobra.Command{
-	Use:   "scan [source-path]",
-	Short: "Scan your Java or Kotlin project",
-	Args:  cobra.MaximumNArgs(1),
-	Long: `This command automatically detects Java/Kotlin build systems, builds the project, and analyzes it
+	Use:   "scan [<source-path>]",
+	Short: "Scan a Java or Kotlin project for vulnerabilities",
+	Long:  "Build a Java or Kotlin project and scan it for vulnerabilities.\n\nArguments:\n  [<source-path>]  Project root (default: the current directory)",
+	Example: `  # Scan the project in the current directory
+  opentaint scan . -o .opentaint/results/report.sarif
 
-Arguments:
-  source-path  - Path to the project sources (default: current directory)
+  # Scan a large project with more memory and time
+  opentaint scan . --max-memory 16G --timeout 20m
 
-Use --project-model to scan a pre-compiled project model instead of compiling from sources.
-`,
+  # Add your own rules and dataflow models to the built-in ones
+  opentaint scan . --ruleset builtin --ruleset .opentaint/rules \
+    --dataflow-models .opentaint/dataflow`,
+	Args:        cobra.MaximumNArgs(1),
 	Annotations: map[string]string{"PrintConfig": "true"},
 	Run: func(cmd *cobra.Command, args []string) {
 		if scanFlags.DebugRunAnalysisOnSelectedEntryPoints != "" {
-			out.Warn("on Spring projects this method is added to the auto-discovered entry points, not used to restrict them")
+			out.Warn("On Spring projects, this method is added to the auto-discovered entry points, not used to restrict them")
 		}
 		runScan(cmd, prepareScanConfig(scanFlags, args))
 	},
@@ -93,13 +99,16 @@ Use --project-model to scan a pre-compiled project model instead of compiling fr
 
 func prepareScanConfig(cfg ScanConfig, args []string) ScanConfig {
 	if len(args) > 0 && cfg.ProjectModelPath != "" {
-		out.Error("Cannot use both a source path argument and --project-model flag")
-		suggest("Use either a source path or --project-model",
-			utils.NewScanCommand("<source-path>").Build()+"\n  "+utils.NewScanCommand("").WithProjectModel("<model-path>").Build())
-		os.Exit(1)
+		fail("Cannot use both <source-path> and --project-model", nil, scanSteps(cfg,
+			output.Suggestion{Description: "To scan the sources, run:", Command: currentScanBuilder(cfg, args[0]).Build()},
+			output.Suggestion{
+				Description: "To scan the project model, run:",
+				Command:     currentScanBuilder(cfg, "").WithProjectModel(cfg.ProjectModelPath).Build(),
+			},
+		)...)
 	}
 	if cfg.Recompile && cfg.ProjectModelPath != "" {
-		out.Fatalf("Cannot use --recompile with --project-model; the flag only applies when compiling from sources")
+		out.Fatalf("Cannot use --recompile with --project-model")
 	}
 	if len(args) > 0 {
 		cfg.UserProjectPath = args[0]
@@ -116,31 +125,33 @@ func init() {
 	addEntryPointsFlag(scanCmd)
 }
 
+// entryPointsUsage describes the --entry-points flag of scan and test rule reachability.
+const entryPointsUsage = "Start analysis from a fully qualified method such as com.example.Class#method, or '*' for every method"
+
 func addEntryPointsFlag(cmd *cobra.Command) {
-	cmd.Flags().StringVar(&scanFlags.DebugRunAnalysisOnSelectedEntryPoints, "entry-points", "",
-		"Start analysis from a fully qualified method such as com.example.Class#method, or '*' for every method")
+	cmd.Flags().StringVar(&scanFlags.DebugRunAnalysisOnSelectedEntryPoints, "entry-points", "", entryPointsUsage)
 	_ = cmd.Flags().MarkHidden("entry-points")
 }
 
 func addRuleIDFlag(cmd *cobra.Command) {
-	cmd.Flags().StringArrayVar(&scanFlags.RuleID, "rule-id", nil, "Filter active rules by ID (repeatable)")
+	cmd.Flags().StringArrayVar(&scanFlags.RuleID, "rule-id", nil, "Run only the rule with this ID (repeatable)")
 }
 
 func addScanFlags(cmd *cobra.Command) {
-	cmd.Flags().DurationVarP(&globals.Config.Scan.Timeout, "timeout", "t", 900*time.Second, "Timeout for analysis")
+	cmd.Flags().DurationVarP(&globals.Config.Scan.Timeout, "timeout", "t", 900*time.Second, "Analysis timeout (e.g. 30m, 1h)")
 
-	cmd.Flags().StringArrayVar(&scanFlags.Ruleset, "ruleset", []string{"builtin"}, "YAML rules file, directory of YAML rules files ending in .yml or .yaml, or `builtin` to scan with built-in rules")
+	cmd.Flags().StringArrayVar(&scanFlags.Ruleset, "ruleset", []string{"builtin"}, "Rules file or directory, or builtin for the built-in ruleset (repeatable)")
 
-	cmd.Flags().BoolVar(&scanFlags.SemgrepCompatibilitySarif, "semgrep-compatibility-sarif", true, "Use Semgrep compatible ruleId")
-	cmd.Flags().StringVarP(&scanFlags.SarifReportPath, "output", "o", "", "Path to the SARIF-report output file")
+	cmd.Flags().BoolVar(&scanFlags.SemgrepCompatibilitySarif, "semgrep-compatibility-sarif", true, "Use Semgrep-style dotted rule IDs in the SARIF report")
+	cmd.Flags().StringVarP(&scanFlags.SarifReportPath, "output", "o", "", "Path to the SARIF report (default: .opentaint/results/report.sarif in the project)")
 
-	cmd.Flags().StringArrayVar(&scanFlags.Severity, "severity", []string{"warning", "error"}, "Report findings only from rules matching the supplied severity level. By default only warning and error rules are run (note, warning, error)")
-	cmd.Flags().StringVar(&globals.Config.Scan.MaxMemory, "max-memory", "8G", "Maximum memory for the analyzer (e.g., 1024m, 8G, 81920k, 83886080)")
-	cmd.Flags().Int64Var(&globals.Config.Scan.CodeFlowLimit, "code-flow-limit", 0, "Maximum number of code flows to include in the report (0 = unlimited)")
+	cmd.Flags().StringArrayVar(&scanFlags.Severity, "severity", []string{"warning", "error"}, "Run only the rules of this severity: note, warning, or error (repeatable)")
+	cmd.Flags().StringVar(&globals.Config.Scan.MaxMemory, "max-memory", "8G", "Maximum analyzer heap size (e.g. 8G, 1024m)")
+	cmd.Flags().Int64Var(&globals.Config.Scan.CodeFlowLimit, "code-flow-limit", 0, "Maximum number of code flows per finding (0 = unlimited)")
 	cmd.Flags().BoolVar(&scanFlags.DryRun, "dry-run", false, "Validate inputs and show what would run without compiling or scanning")
-	cmd.Flags().BoolVar(&scanFlags.Recompile, "recompile", false, "Force recompilation even if a cached project model exists")
-	cmd.Flags().StringVar(&scanFlags.ProjectModelPath, "project-model", "", "Path to a pre-compiled project model (skips compilation)")
-	cmd.Flags().StringVar(&scanFlags.LogFile, "log-file", "", "Path to the log file (default: <cache-dir>/logs/<timestamp>.log)")
+	cmd.Flags().BoolVar(&scanFlags.Recompile, "recompile", false, "Rebuild the project even if a cached project model exists")
+	cmd.Flags().StringVar(&scanFlags.ProjectModelPath, "project-model", "", "Path to a compiled project model to scan")
+	cmd.Flags().StringVar(&scanFlags.LogFile, "log-file", "", logFileUsage)
 
 	addPassthroughModelsFlag(cmd, &scanFlags.PassthroughModels)
 
@@ -148,7 +159,7 @@ func addScanFlags(cmd *cobra.Command) {
 
 	cmd.Flags().BoolVar(&scanFlags.TrackExternalMethods, "track-external-methods", false, "Write external-method coverage files next to the SARIF report")
 
-	cmd.Flags().IntVar(&scanFlags.IterationLimit, "iteration-limit", 0, "Cap the iterative-deepening fact depth at N field accessors and drop facts over it (0 = unlimited)")
+	cmd.Flags().IntVar(&scanFlags.IterationLimit, "iteration-limit", 0, "Cap the iterative-deepening fact depth at N field accessors (0 = unlimited)")
 }
 
 // currentScanBuilder returns a builder pre-populated with the user's current scan flags.
@@ -156,6 +167,8 @@ func currentScanBuilder(cfg ScanConfig, sourcePath string) *utils.OpentaintComma
 	b := utils.NewScanCommand(sourcePath).
 		WithOutput(cfg.SarifReportPath).
 		WithTimeout(globals.Config.Scan.Timeout).
+		WithMaxMemory(globals.Config.Scan.MaxMemory).
+		WithCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
 		WithRuleset(cfg.Ruleset).
 		WithSemgrepCompatibility(cfg.SemgrepCompatibilitySarif).
 		WithRuleID(cfg.RuleID).
@@ -173,12 +186,13 @@ func isDefaultSeverity(sev []string) bool {
 	return len(sev) == 2 && sev[0] == "warning" && sev[1] == "error"
 }
 
-// dockerScanSuggestion builds the "try Docker-based scan" fallback hint.
-func dockerScanSuggestion(cfg ScanConfig, projectRoot, sarifReportPath string) output.Suggestion {
-	return output.Suggestion{
-		Description: dockerFallbackHintPrefix + "scan:",
-		Command:     utils.BuildScanCommandWithDocker(currentScanBuilder(cfg, ""), projectRoot, sarifReportPath, cfg.Ruleset),
+// scanSteps returns steps, the next steps that run scan, for a scan. Test rule reachability runs
+// a scan too, and there such a step would run another command.
+func scanSteps(cfg ScanConfig, steps ...output.Suggestion) []output.Suggestion {
+	if cfg.DebugFactReachabilitySarif {
+		return nil
 	}
+	return steps
 }
 
 func runScan(cmd *cobra.Command, cfg ScanConfig) {
@@ -186,17 +200,19 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	absUserProjectRoot := log.AbsPathOrExit(userProjectPath, "project path")
 
 	if !utils.IsSupportedArch() {
-		out.Fatalf("Unsupported architecture found: %s! Only arm64 and amd64 are supported.", utils.GetArch())
+		out.Fatalf("Unsupported architecture `%s`, OpenTaint runs on amd64 and arm64", utils.GetArch())
 	}
 
-	// When compiling from sources, validate the source folder looks like a Java/Kotlin project
 	if cfg.ProjectModelPath == "" {
-		if err := validation.ValidateSourceProject(absUserProjectRoot); err != nil {
-			if validation.IsProjectModel(absUserProjectRoot) {
-				out.ErrorErr(err)
-				suggest("Use --project-model to scan a pre-compiled model", currentScanBuilder(cfg, "").WithProjectModel(absUserProjectRoot).Build())
-				os.Exit(1)
-			}
+		if validation.IsProjectModel(absUserProjectRoot) {
+			fail(fmt.Sprintf("`%s` is a project model, not a source project", userProjectPath), nil, scanSteps(cfg, output.Suggestion{
+				Description: "To scan the project model, run:",
+				Command:     currentScanBuilder(cfg, "").WithProjectModel(cfg.UserProjectPath).Build(),
+			})...)
+		}
+		// The check names the path as the user wrote it. It resolves it against the current
+		// directory, as the absolute path is.
+		if err := validation.ValidateSourceProject(userProjectPath); err != nil {
 			out.FatalErr(err)
 		}
 	}
@@ -207,118 +223,106 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			plan.cacheLock.Unlock()
 		}
 	}()
+	if cfg.ProjectModelPath != "" && !validation.IsProjectModel(plan.absProjectModel) {
+		out.Fatalf("No project model at `%s`", cfg.ProjectModelPath)
+	}
 
-	// Activate logging
 	if !cfg.DryRun {
 		activateLoggingForProject(cfg.LogFile, absUserProjectRoot)
 	}
 
 	absProjectModelPath := plan.absProjectModel
 
-	var absRuleSetPaths []RulesetType
-	var userRuleSetPath = cfg.Ruleset
-
-	for _, ruleset := range userRuleSetPath {
-		switch ruleset {
-		case "builtin":
-			rulesPath, err := utils.GetRulesPath(globals.Config.Rules.Version)
-			if err != nil {
-				out.Fatalf("Unexpected error occurred while trying to construct path to the ruleset: %s", err)
+	// rulesetPaths are the absolute paths of the rulesets, and customRulesets are the paths of the
+	// custom ones as the user wrote them.
+	var rulesets []RulesetType
+	var rulesetPaths, customRulesets []string
+	for _, ruleset := range cfg.Ruleset {
+		r := RulesetType{Builtin: ruleset == "builtin"}
+		if r.Builtin {
+			var err error
+			if r.Path, err = utils.GetRulesPath(globals.Config.Rules.Version); err != nil {
+				fail("Failed to find the built-in ruleset", err)
 			}
-
-			absRuleSetPaths = append(absRuleSetPaths, RulesetType{Path: rulesPath, Builtin: true})
-		default:
-			rulesPath := log.AbsPathOrExit(ruleset, "ruleset")
-			absRuleSetPaths = append(absRuleSetPaths, RulesetType{Path: rulesPath, Builtin: false})
-		}
-
-	}
-
-	var absSarifReportPath string
-	if cfg.SarifReportPath != "" {
-		absSarifReportPath = log.AbsPathOrExit(cfg.SarifReportPath, "output")
-	} else {
-		absSarifReportPath = utils.DefaultSarifReportPath(absProjectModelPath)
-	}
-
-	sarifReportName := filepath.Base(absSarifReportPath)
-
-	localVersion := utils.ArtifactDisplayVersion(globals.ArtifactByKind("analyzer"))
-	localSemanticVersion := version.GetVersion()
-
-	var sourceRoot string
-	if !plan.needsCompilation {
-		if parsedSourceRoot, err := project.GetSourceRoot(absProjectModelPath); err != nil {
-			out.Fatalf("Failed to parse sourceRoot from project.yaml: %v", err)
 		} else {
-			sourceRoot = parsedSourceRoot
+			r.Path = log.AbsPathOrExit(ruleset, "ruleset")
+			customRulesets = append(customRulesets, ruleset)
 		}
-	} else {
-		sourceRoot = absUserProjectRoot
+		rulesets = append(rulesets, r)
+		rulesetPaths = append(rulesetPaths, r.Path)
 	}
 
-	uriBase := fmt.Sprintf("%s%s", sourceRoot, string(filepath.Separator))
-
-	ruleLoadTraceDir, err := utils.GetProjectLogPath(absUserProjectRoot)
-	if err != nil {
-		out.Fatalf("Failed to resolve rule load trace directory: %v", err)
+	sarifReportPath := cfg.SarifReportPath
+	switch {
+	case sarifReportPath != "":
+	case cfg.ProjectModelPath != "":
+		sarifReportPath = utils.ProjectModelSarifReportPath(cfg.ProjectModelPath)
+	default:
+		sarifReportPath = utils.DefaultSarifReportPath(userProjectPath)
 	}
+	absSarifReportPath := log.AbsPathOrExit(sarifReportPath, "output")
 
-	var absSemgrepRuleLoadTracePath string
-	if cfg.DryRun {
-		absSemgrepRuleLoadTracePath = filepath.Join(ruleLoadTraceDir, dryRunRuleLoadTraceFileName)
-	} else {
-		absSemgrepRuleLoadTracePath = setupSemgrepRuleLoadTrace(ruleLoadTraceDir)
-	}
-
-	// Display scan information in tree format
-	printScanInfo(cmd, plan, absSemgrepRuleLoadTracePath, absUserProjectRoot, absRuleSetPaths)
-
-	var nonBuiltinRulesetPaths []string
-	for _, r := range absRuleSetPaths {
-		if !r.Builtin {
-			nonBuiltinRulesetPaths = append(nonBuiltinRulesetPaths, r.Path)
+	sourceRoot := absUserProjectRoot
+	if !plan.needsCompilation {
+		var err error
+		if sourceRoot, err = project.GetSourceRoot(absProjectModelPath); err != nil {
+			fail("Failed to read the source root of the project model", err)
 		}
 	}
 
-	maxMemory, err := validation.ValidateScanInputs(absUserProjectRoot, absProjectModelPath, absSarifReportPath, nonBuiltinRulesetPaths, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
+	loadReportDir, err := utils.GetProjectLogPath(absUserProjectRoot)
 	if err != nil {
-		out.Fatalf("Input validation failed: %s", err)
+		fail("Failed to prepare the rule load report", err)
+	}
+	ruleLoadReportPath := filepath.Join(loadReportDir, dryRunRuleLoadReportFileName)
+	if !cfg.DryRun {
+		if ruleLoadReportPath, err = loadreport.RuleLoadReportPathIn(loadReportDir); err != nil {
+			fail("Failed to prepare the rule load report", err)
+		}
+		if err = utils.RemoveIfExists(ruleLoadReportPath); err != nil {
+			fail(fmt.Sprintf("Failed to remove the old rule load report `%s`", ruleLoadReportPath), err)
+		}
 	}
 
+	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets)
+
+	maxMemory, err := validation.ValidateScanInputs(userProjectPath, absProjectModelPath, customRulesets, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
+	if err == nil {
+		err = checkTimeout(globals.Config.Scan.Timeout)
+	}
+	if err != nil {
+		out.Blank()
+		out.FatalErr(err)
+	}
+	checkModelInputs(cfg.DataflowModels)
+
 	if cfg.DryRun {
-		runDryRun("Compilation and analysis")
+		out.Blank()
+		skipped := "the scan"
+		if plan.needsCompilation {
+			skipped = "the build and scan"
+		}
+		runDryRun(skipped, "scan the project")
 		return
 	}
 
-	hasBuiltin := false
-	for _, ruleSetPath := range absRuleSetPaths {
-		if ruleSetPath.Builtin {
-			hasBuiltin = true
-			break
-		}
-	}
-	if hasBuiltin {
+	if slices.Contains(cfg.Ruleset, "builtin") {
 		if _, err := utils.EnsureRulesPath(out); err != nil {
-			out.Fatalf("Failed to prepare built-in rules: %s", err)
+			fail("Failed to prepare the built-in ruleset", err)
 		}
 	}
+
+	analyzerJarPath := requireAnalyzer()
+	// The models compile in less time than the project, so an error in them comes first.
+	dataflowClassDirs := compileDataflowModels(cfg.DataflowModels, analyzerJarPath)
 
 	if plan.needsCompilation {
-		autobuilderJarPath, err := ensureAutobuilderAvailable()
-		if err != nil {
-			out.Fatalf("Native compile preparation failed: %s", err)
-		}
-
-		compileJavaRunner := newAutobuilderJavaRunner()
-		if _, err := compileJavaRunner.EnsureJava(); err != nil {
-			out.Fatalf("Failed to resolve Java for compilation: %s", err)
-		}
+		autobuilderJarPath, compileJavaRunner := requireAutobuilder()
 
 		// Wipe any residue from a prior crashed compile before writing new output.
 		if plan.projectCachePath != "" {
 			if err := os.RemoveAll(plan.absProjectModel); err != nil {
-				out.Fatalf("Failed to prepare cache directory: %s", err)
+				fail("Failed to prepare the project model cache", err)
 			}
 		}
 
@@ -328,42 +332,39 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			if plan.projectCachePath != "" {
 				_ = os.RemoveAll(plan.absProjectModel)
 			}
-			failWith(1, "Native compile has failed: "+err.Error(), dockerScanSuggestion(cfg, absUserProjectRoot, absSarifReportPath))
+			fail("Failed to compile the project", err, scanSteps(cfg, output.Suggestion{
+				Description: "If the required Java is missing, set JAVA_HOME or scan in a container instead:",
+				Command:     utils.BuildScanCommandWithDocker(currentScanBuilder(cfg, ""), absUserProjectRoot, absSarifReportPath, cfg.Ruleset),
+			})...)
 		}
-		out.Blank()
 
 		// Mark the cache as valid, then downgrade to a reader so other scans
 		// can run the analyzer against the freshly-compiled model in parallel.
 		if plan.projectCachePath != "" {
 			if err := utils.MarkCompileComplete(plan.projectCachePath); err != nil {
 				_ = os.RemoveAll(plan.absProjectModel)
-				out.Fatalf("Failed to mark model complete: %s", err)
+				fail("Failed to mark the project model as complete", err)
 			}
 			if err := plan.cacheLock.Downgrade(); err != nil {
 				output.LogInfof("Cache lock downgrade failed, continuing under exclusive: %v", err)
 			}
 		}
-
-		printCompileSummary(absProjectModelPath)
 	}
 
 	if err := utils.EnsureParentDir(absSarifReportPath); err != nil {
-		out.Fatalf("Failed to create output directory: %s", err)
+		fail("Failed to create the output directory", err)
 	}
 
-	// Update builder with native paths for native execution
-	nativeProjectPath := filepath.Join(absProjectModelPath, "project.yaml")
-	nativeOutputDir := filepath.Dir(absSarifReportPath)
 	nativeBuilder := NewAnalyzerBuilder().
-		SetProject(nativeProjectPath).
-		SetOutputDir(nativeOutputDir).
-		SetSarifFileName(sarifReportName).
+		SetProject(filepath.Join(absProjectModelPath, "project.yaml")).
+		SetOutputDir(filepath.Dir(absSarifReportPath)).
+		SetSarifFileName(filepath.Base(absSarifReportPath)).
 		SetSarifCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
-		SetSarifToolVersion(localVersion).
-		SetSarifToolSemanticVersion(localSemanticVersion).
-		SetSarifUriBase(uriBase).
+		SetSarifToolVersion(utils.ArtifactDisplayVersion(globals.ArtifactByKind("analyzer"))).
+		SetSarifToolSemanticVersion(version.GetVersion()).
+		SetSarifUriBase(sourceRoot + string(filepath.Separator)).
 		SetIfdsAnalysisTimeout(int64(globals.Config.Scan.Timeout / time.Second)).
-		SetRuleLoadTracePath(absSemgrepRuleLoadTracePath).
+		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnablePartialFingerprints()
 	if cfg.SemgrepCompatibilitySarif {
 		nativeBuilder.EnableSemgrepCompatibility()
@@ -371,24 +372,26 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	for _, severity := range cfg.Severity {
 		nativeBuilder.AddSeverity(severity)
 	}
-	for _, absRuleSetPath := range absRuleSetPaths {
-		nativeBuilder.AddRuleSet(absRuleSetPath.Path)
+	for _, path := range rulesetPaths {
+		nativeBuilder.AddRuleSet(path)
 	}
 	if maxMemory != "" {
 		nativeBuilder.SetMaxMemory(maxMemory)
 	}
 	ruleIDs := cfg.RuleID
 	if cfg.ExpandRuleRefs && len(ruleIDs) > 0 {
-		var roots []string
-		for _, r := range absRuleSetPaths {
-			roots = append(roots, r.Path)
-		}
-		ruleIDs = rules.ExpandRuleIDs(ruleIDs, roots)
+		ruleIDs = rules.ExpandRuleIDs(ruleIDs, rulesetPaths)
 	}
 	for _, ruleID := range ruleIDs {
 		nativeBuilder.AddRuleID(ruleID)
 	}
-	addPassthroughModels(nativeBuilder, cfg.PassthroughModels)
+	var passthroughReportPath string
+	if len(cfg.PassthroughModels) > 0 {
+		if passthroughReportPath, err = loadreport.PassthroughLoadReportPathIn(loadReportDir); err != nil {
+			fail("Failed to prepare the pass-through model load report", err)
+		}
+		addPassthroughModels(nativeBuilder, cfg.PassthroughModels, passthroughReportPath)
+	}
 	if cfg.TrackExternalMethods {
 		nativeBuilder.SetTrackExternalMethods(true)
 	}
@@ -402,89 +405,134 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		nativeBuilder.SetDebugRunAnalysisOnSelectedEntryPoints(cfg.DebugRunAnalysisOnSelectedEntryPoints)
 	}
 
-	analyzerJarPath, err := ensureAnalyzerAvailable()
-	if err != nil {
-		out.Fatalf("Native scan preparation failed: %s", err)
-	}
 	nativeBuilder.SetJarPath(analyzerJarPath)
-
-	addDataflowModels(nativeBuilder, cfg.DataflowModels, analyzerJarPath)
-
-	analyzerJavaRunner := newAnalyzerJavaRunner()
-	if _, err := analyzerJavaRunner.EnsureJava(); err != nil {
-		out.Fatalf("Failed to resolve Java for analyzer: %s", err)
+	for _, classDir := range dataflowClassDirs {
+		nativeBuilder.AddDataflowApproximations(classDir)
 	}
 
-	var analyzerFail *analyzer.Error
-	var scanCmdErr *java.JavaCommandError
-	if err := out.RunWithSpinner("Analyzing project", func() error {
-		var scanErr error
-		scanCmdErr, scanErr = scanProject(nativeBuilder, analyzerJavaRunner)
-		return scanErr
-	}); err != nil {
-		failf("Native scan has failed: %s", err)
-	}
-	if analyzerFail = analyzer.Classify(scanCmdErr); analyzerFail != nil {
-		out.Error(analyzerFail.Message)
+	analyzerJavaRunner := requireAnalyzerJava()
+
+	// A report left by an earlier scan would pass for the result of this one when the analyzer
+	// fails before it writes a report.
+	if err := utils.RemoveIfExists(absSarifReportPath); err != nil {
+		fail("Failed to remove the old SARIF report", err)
 	}
 
-	report, err := validation.ValidateSarifOutput(absSarifReportPath)
-	if err != nil {
+	analyzerFail := runAnalyzer("Analyzing project", nativeBuilder, analyzerJavaRunner)
+
+	ruleLoadReport, ruleLoadErr := loadreport.ReadRuleLoadReport(ruleLoadReportPath)
+	var runErrors []loadreport.Problem
+	if ruleLoadReport != nil {
+		runErrors = ruleLoadReport.Errors
+	}
+	// The analyzer skips the analysis and writes no SARIF report after an error of the run.
+	runStopped := len(runErrors) > 0 && analyzerFail == nil
+	var report *sarif.Report
+	if runStopped {
+		analyzerFail = &analyzer.Error{ExitCode: 1, Message: runErrors[0].Message}
+	} else if report, err = validation.ValidateSarifOutput(absSarifReportPath); err != nil {
 		output.LogInfof("Scan output validation failed: %v", err)
 		if analyzerFail == nil {
 			// Analyzer reported success but produced no valid SARIF — treat as failure.
-			out.Error("There was a problem during the scan step")
+			out.Error("The analyzer wrote no valid SARIF report", err)
 			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "scan output validation failed"}
 		}
 	}
-
-	out.Blank()
-
-	el, err := validation.ValidateRuleLoadTraceOutput(absSemgrepRuleLoadTracePath)
-	if err != nil {
-		output.LogInfof("Rule load trace validation failed: %v", err)
+	// The run errors are the last lines, so a block that would show nothing else is left out.
+	showRuleLoading := ruleLoadReport != nil && (len(runErrors) == 0 || ruleLoadReport.HasProblems())
+	passthroughReport := readPassthroughLoadReport(passthroughReportPath)
+	if report != nil || showRuleLoading || passthroughReport != nil {
+		out.Blank()
+	}
+	readFailed := false
+	if ruleLoadErr != nil {
+		output.LogInfof("Failed to read the rule load report: %v", ruleLoadErr)
 		if analyzerFail == nil {
-			out.Error(fmt.Sprintf("Failed to validate rule load trace output: %s", err))
-			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "rule load trace validation failed"}
+			out.Error("Failed to read the rule load report", ruleLoadErr)
+			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "rule load report read failed"}
+			readFailed = true
 		}
 	}
-
-	if el != nil {
-		ruleLoadTraceSummary := load_trace.CollectRuleLoadTraceSummary(el, nonBuiltinRulesetPaths)
-
-		res := load_trace.CollectRulesetLoadErrorsSummary(ruleLoadTraceSummary)
-		ruleLoadErrorsResult := &res
-
-		var sarifSummary sarif.Summary
-		if report != nil {
-			sarifSummary = sarif.GenerateSummary(report)
-		}
-		load_trace.PrintRuleStatisticsTree(out, ruleLoadErrorsResult, absSemgrepRuleLoadTracePath, sarifSummary)
-
-		load_trace.PrintSyntaxErrorReport(out, ruleLoadTraceSummary)
+	if showRuleLoading {
+		ruleLoadReport.Print(out)
 	}
+	if passthroughReport != nil {
+		if showRuleLoading {
+			out.Blank()
+		}
+		passthroughReport.Print(out)
+	}
+	if len(runErrors) > 0 {
+		out.Blank()
+	}
+	loadreport.PrintErrors(out, runErrors)
 
 	var suggestions []output.Suggestion
-	if analyzerFail != nil {
-		suggestions = appendLogSuggestion(suggestions)
-		if analyzerLog, ok := analyzerLogSuggestion(analyzerFail, nativeBuilder.LogsFile()); ok {
-			suggestions = append(suggestions, analyzerLog)
-		}
+	if runStopped {
+		suggestions = stoppedRunSuggestions(ruleLoadReport, ruleLoadReportPath)
+	} else if analyzerFail != nil {
+		suggestions = analyzerFailureSuggestions(analyzerFail, nativeBuilder.LogsFile(), globals.Config.Scan.Timeout, globals.Config.Scan.MaxMemory)
 	}
 	if report != nil {
-		// Scan does not expose summary's filter/group flags, so pass zero values:
-		// no filtering, default group dimension, first-flow code-flow selection.
-		printSarifSummary(report, absSarifReportPath, sarif.Filters{}, sarif.ListingOptions{MaxNestingLevel: -1})
-		suggestions = append(suggestions, output.Suggestion{
-			Description: "To view findings run",
-			Command:     utils.NewSummaryCommand(absSarifReportPath).WithShowFindings().Build(),
-		})
+		var extraOutputs []any
+		reachabilityTracePath := filepath.Join(filepath.Dir(absSarifReportPath), "debug-ifds-fact-reachability.sarif")
+		if cfg.DebugFactReachabilitySarif && utils.PathExists(reachabilityTracePath) {
+			extraOutputs = append(extraOutputs, out.FieldItem("Reachability trace", reachabilityTracePath))
+		}
+		if ruleLoadReport != nil && (ruleLoadReport.HasProblems() || globals.Config.Output.Debug) {
+			extraOutputs = append(extraOutputs, out.FieldItem("Rule load report", ruleLoadReportPath))
+		}
+		if passthroughReport != nil && (passthroughReport.HasProblems() || globals.Config.Output.Debug) {
+			extraOutputs = append(extraOutputs, out.FieldItem("Pass-through model load report", passthroughReportPath))
+		}
+		if showRuleLoading || passthroughReport != nil || readFailed {
+			out.Blank()
+		}
+		summary, _ := printSarifSummary(report, absSarifReportPath, sarif.Filters{}, sarif.ListingOptions{MaxNestingLevel: -1}, extraOutputs...)
+		if analyzerFail == nil {
+			out.Blank()
+			switch {
+			case cfg.DebugFactReachabilitySarif:
+				out.Successf("Reachability analysis completed")
+			case summary.TotalFindings > 0:
+				out.Successf("Scan completed")
+			default:
+				out.Successf("Scan completed with no %s findings", strings.Join(cfg.Severity, " or "))
+			}
+		}
+		switch {
+		case cfg.DebugFactReachabilitySarif:
+		case summary.TotalFindings > 0:
+			suggestions = append(suggestions, output.Suggestion{
+				Description: "To view the findings, run:",
+				Command:     utils.NewSummaryCommand(sarifReportPath).WithShowFindings().Build(),
+			})
+		case analyzerFail == nil && isDefaultSeverity(cfg.Severity):
+			suggestions = append(suggestions, output.Suggestion{
+				Description: "To also check note-level rules, run:",
+				Command:     noteSeverityScanCommand(cfg),
+			})
+		}
 	}
-	out.Suggestions(suggestions...)
-
 	if analyzerFail != nil {
+		out.FailureSuggestions(suggestions...)
 		os.Exit(analyzerFail.ExitCode)
 	}
+	out.Suggestions(suggestions...)
+}
+
+// noteSeverityScanCommand returns the scan that also runs the note-level rules. It keeps the
+// default severities, so that its report holds every finding of this scan too.
+func noteSeverityScanCommand(cfg ScanConfig) string {
+	sourcePath := cfg.UserProjectPath
+	if cfg.ProjectModelPath != "" {
+		sourcePath = ""
+	}
+	b := currentScanBuilder(cfg, sourcePath).WithSeverity([]string{"note", "warning", "error"})
+	if cfg.ProjectModelPath != "" {
+		b.WithProjectModel(cfg.ProjectModelPath)
+	}
+	return b.Build()
 }
 
 func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
@@ -495,16 +543,24 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 	}
 
 	if cfg.DryRun {
-		dryRunPath := filepath.Join(os.TempDir(), dryRunScanProjectModelPath)
+		// A dry run reuses the cache as the scan does, but it neither creates nor locks it.
+		if !cfg.Recompile {
+			if cachePath, err := utils.ProjectCachePath(absUserProjectRoot); err == nil && utils.IsCachedModelComplete(cachePath) {
+				return scanPlan{
+					absProjectModel:  utils.CachedProjectModelPath(cachePath),
+					projectCachePath: cachePath,
+				}
+			}
+		}
 		return scanPlan{
-			absProjectModel:  dryRunPath,
+			absProjectModel:  filepath.Join(os.TempDir(), dryRunScanProjectModelPath),
 			needsCompilation: true,
 		}
 	}
 
 	projectCachePath, err := utils.GetProjectCachePath(absUserProjectRoot)
 	if err != nil {
-		out.Fatalf("Failed to create model cache directory: %s", err)
+		out.Fatal("Failed to create the project model cache", err)
 	}
 
 	cachedModelPath := utils.CachedProjectModelPath(projectCachePath)
@@ -527,7 +583,7 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 			// (writer raced ahead of us). Fall through to compile path.
 			sharedLock.Unlock()
 		} else if sharedErr != utils.ErrLocked {
-			out.Fatalf("Failed to acquire cache read lock: %s", sharedErr)
+			out.Fatal("Failed to lock the project model cache", sharedErr)
 		}
 		// sharedErr == ErrLocked means a writer holds the cache; we're about
 		// to ask for exclusive below, which will also fail with ErrLocked —
@@ -542,15 +598,12 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 		// Readers don't stamp metadata (empty LockMeta); writers do. Use that
 		// to distinguish an in-progress compile from an in-progress analyze.
 		if meta, _ := utils.ReadLockMeta(cacheLockPath); meta.PID != 0 {
-			out.Error("Compilation already in progress for this project")
-		} else {
-			out.Error("Another scan is currently analyzing this project")
+			out.Fatalf("Another command is compiling this project")
 		}
-		suggest("To scan an existing model instead", utils.NewScanCommand("").WithProjectModel("<model-path>").Build())
-		os.Exit(1)
+		out.Fatalf("Another scan is analyzing this project")
 	}
 	if lockErr != nil {
-		out.Fatalf("Failed to acquire cache lock: %s", lockErr)
+		out.Fatal("Failed to lock the project model cache", lockErr)
 	}
 
 	return scanPlan{
@@ -561,11 +614,11 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 	}
 }
 
-func printScanInfo(cmd *cobra.Command, plan scanPlan, absSemgrepRuleLoadTracePath string, absUserProjectRoot string, absRuleSetPaths []RulesetType) {
+func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType) {
 	sb := out.Section(plan.title())
 	addConfigFields(cmd, sb)
 	if globals.Config.Output.Debug {
-		sb.FieldNode("Rule load trace", absSemgrepRuleLoadTracePath)
+		sb.FieldNode("Rule load report", ruleLoadReportPath)
 		sb.Line()
 	}
 	if plan.needsCompilation {
@@ -573,45 +626,48 @@ func printScanInfo(cmd *cobra.Command, plan scanPlan, absSemgrepRuleLoadTracePat
 		if plan.projectCachePath != "" {
 			sb.FieldNode("Project model", plan.absProjectModel)
 		}
-		sb.FieldNode("Autobuilder", utils.ArtifactVersionWithPath(globals.ArtifactByKind("autobuilder")))
 	} else {
 		sb.FieldNode("Project model", plan.absProjectModel)
 	}
-	sb.FieldNode("Analyzer", utils.ArtifactVersionWithPath(globals.ArtifactByKind("analyzer")))
-	for _, r := range absRuleSetPaths {
+	for _, r := range rulesets {
 		if r.Builtin {
-			sb.FieldNode("Bundled ruleset", utils.ArtifactVersionWithPath(globals.ArtifactByKind("rules")))
+			rules := healthComponent{
+				version: utils.ArtifactVersion(globals.ArtifactByKind("rules")),
+				path:    r.Path,
+				present: utils.PathExists(r.Path),
+			}
+			sb.FieldGroup(globals.BuiltinRulesetLabel, componentItems(rules, false)...)
 		} else {
-			sb.FieldNode("User ruleset", r.Path)
+			sb.FieldNode("Custom ruleset", r.Path)
 		}
 	}
 	sb.Render()
 }
 
-func setupSemgrepRuleLoadTrace(traceDir string) string {
-	absSemgrepRuleLoadTracePath, err := load_trace.RuleLoadTracePathIn(traceDir)
-	if err != nil {
-		out.Fatalf("Failed to generate rule load trace file path: \"%s\": %v", absSemgrepRuleLoadTracePath, err)
-	}
-
-	if err = utils.RemoveIfExists(absSemgrepRuleLoadTracePath); err != nil {
-		out.Fatalf("Failed to remove existing rule load trace file: \"%s\": %v", absSemgrepRuleLoadTracePath, err)
-	}
-
-	// Rule load trace path is now displayed in the tree format
-	return absSemgrepRuleLoadTracePath
-}
-
-func scanProject(analyzerBuilder *AnalyzerBuilder, javaRunner java.JavaRunner) (*java.JavaCommandError, error) {
-	analyzerCommand := analyzerBuilder.BuildNativeCommand()
-
-	commandSucceeded := func(err error) bool {
-		if err != nil {
-			output.LogDebugf("Analyzer failed: %v", err)
-			return false
+// runAnalyzer runs the analyzer under a spinner named phase, and prints the error of a failed run.
+// An analyzer that does not start stops the command.
+func runAnalyzer(phase string, builder *AnalyzerBuilder, javaRunner java.JavaRunner) *analyzer.Error {
+	var cmdErr *java.JavaCommandError
+	// The spinner shows a failed analyzer run as failed, and the error is printed below.
+	if err := out.RunWithSpinner(phase, func() error {
+		var runErr error
+		cmdErr, runErr = javaRunner.ExecuteJavaCommand(builder.BuildNativeCommand(), func(err error) bool {
+			if err != nil {
+				output.LogDebugf("Analyzer failed: %v", err)
+				return false
+			}
+			return true
+		})
+		if runErr == nil && cmdErr != nil {
+			return cmdErr
 		}
-		return true
+		return runErr
+	}); err != nil && cmdErr == nil {
+		fail("Failed to run the analyzer", err)
 	}
-
-	return javaRunner.ExecuteJavaCommand(analyzerCommand, commandSucceeded)
+	analyzerFail := analyzer.Classify(cmdErr)
+	if analyzerFail != nil {
+		out.Errorf("%s", analyzerFail.Message)
+	}
+	return analyzerFail
 }

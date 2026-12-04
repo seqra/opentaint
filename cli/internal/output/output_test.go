@@ -2,11 +2,36 @@ package output
 
 import (
 	"bytes"
+	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestTruncated(t *testing.T) {
+	items := func(n int) []any {
+		var list []any
+		for i := range n {
+			list = append(list, i)
+		}
+		return list
+	}
+	for _, tc := range []struct {
+		items, limit int
+		want         []any
+	}{
+		{3, 0, []any{0, 1, 2}},
+		{3, 3, []any{0, 1, 2}},
+		{3, 2, []any{0, 1, 2}},
+		{4, 2, []any{0, 1, "... and 2 more"}},
+	} {
+		if got := Truncated(items(tc.items), tc.limit); !slices.Equal(got, tc.want) {
+			t.Errorf("Truncated(%d items, %d) = %v, want %v", tc.items, tc.limit, got, tc.want)
+		}
+	}
+}
 
 func TestPrinterPrint(t *testing.T) {
 	var buf bytes.Buffer
@@ -33,7 +58,7 @@ func TestPrinterPrintf(t *testing.T) {
 func TestPrinterQuietDoesNotSuppressTextOutput(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
 	p.Print("hello")
 	p.Printf("value %d", 42)
@@ -54,9 +79,9 @@ func TestPrinterQuietDoesNotSuppressTextOutput(t *testing.T) {
 func TestPrinterErrorNotSuppressedByQuiet(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
-	p.Error("fatal problem")
+	p.Error("fatal problem", nil)
 
 	got := buf.String()
 	if !strings.Contains(got, "fatal problem") {
@@ -67,7 +92,7 @@ func TestPrinterErrorNotSuppressedByQuiet(t *testing.T) {
 func TestSectionRender(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Section("Test Section").
 		Field("Key1", "Value1").
@@ -89,12 +114,12 @@ func TestSectionRender(t *testing.T) {
 func TestSectionWithGroup(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Section("Grouped").
 		Group("Items",
-			p.Item("Alpha"),
-			p.Item("Beta"),
+			"Alpha",
+			"Beta",
 		).
 		Render()
 
@@ -110,7 +135,7 @@ func TestSectionWithGroup(t *testing.T) {
 func TestSectionFieldNodeRendersValueAsLeaf(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Section("Paths").
 		FieldNode("Project", "/home/me/projects/hertzbeat").
@@ -142,7 +167,7 @@ func TestSectionMirroredToLogWriter(t *testing.T) {
 	var buf bytes.Buffer
 	var logBuf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("always", false)
+	_ = p.Configure("always", false)
 	p.SetLogWriter(&logBuf)
 
 	p.Section("Mirrored Section").
@@ -165,7 +190,7 @@ func TestSectionMirroredToLogWriter(t *testing.T) {
 func TestSectionQuietStillRenders(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
 	p.Section("Should Appear").
 		Field("Key", "Value").
@@ -190,9 +215,9 @@ func TestFormatDuration(t *testing.T) {
 
 	for _, tt := range tests {
 		d := time.Duration(tt.seconds) * time.Second
-		got := FormatDuration(d)
+		got := formatDuration(d)
 		if got != tt.expected {
-			t.Errorf("FormatDuration(%ds) = %q, want %q", tt.seconds, got, tt.expected)
+			t.Errorf("formatDuration(%ds) = %q, want %q", tt.seconds, got, tt.expected)
 		}
 	}
 }
@@ -221,7 +246,7 @@ func TestFormatSize(t *testing.T) {
 func TestSuggest(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggest("Try this approach", "opentaint scan --output result.sarif /project")
 
@@ -237,34 +262,48 @@ func TestSuggest(t *testing.T) {
 	}
 }
 
-func TestSuggestQuietHasLeadingBlankLine(t *testing.T) {
+func TestSuggestQuietSeparatesWithBlankLine(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", true)
+	_ = p.Configure("never", true)
 
+	p.Print("Scan completed")
 	p.Suggest("Try this approach", "opentaint scan --output result.sarif /project")
 
 	got := buf.String()
-	if !strings.HasPrefix(got, "\n") {
-		t.Errorf("expected leading blank line in quiet mode, got %q", got)
+	if !strings.HasPrefix(got, "Scan completed\n\n") {
+		t.Errorf("expected a blank line before the suggestions in quiet mode, got %q", got)
+	}
+}
+
+func TestBlankBeforeAnyOutputIsSkipped(t *testing.T) {
+	var buf bytes.Buffer
+	p := NewWithWriter(&buf)
+	_ = p.Configure("never", false)
+
+	p.Blank()
+	p.Print("first")
+	p.Blank()
+	if got, want := buf.String(), "first\n\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
 func TestSuggestionsRendersMultipleItemsInOneSection(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggestions(
 		Suggestion{Description: "First hint", Command: "opentaint scan ."},
-		Suggestion{Description: "For full details, check the log file:", Command: "/tmp/run.log"},
+		Suggestion{Description: "To see the full details, open the log:", Command: "/tmp/run.log"},
 	)
 
 	got := buf.String()
 	if n := strings.Count(got, "Suggestions"); n != 1 {
 		t.Errorf("expected exactly one 'Suggestions' header, got %d in %q", n, got)
 	}
-	for _, want := range []string{"First hint", "opentaint scan .", "For full details, check the log file:", "/tmp/run.log"} {
+	for _, want := range []string{"First hint", "opentaint scan .", "To see the full details, open the log:", "/tmp/run.log"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("expected output to contain %q, got %q", want, got)
 		}
@@ -274,7 +313,7 @@ func TestSuggestionsRendersMultipleItemsInOneSection(t *testing.T) {
 func TestSuggestionsDescriptionOnly(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggestions(Suggestion{Description: "Just a note"})
 
@@ -287,7 +326,7 @@ func TestSuggestionsDescriptionOnly(t *testing.T) {
 func TestSuggestionsEmptyRendersNothing(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.Suggestions()
 
@@ -299,7 +338,7 @@ func TestSuggestionsEmptyRendersNothing(t *testing.T) {
 func TestInteractiveBlank(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 
 	p.InteractiveBlank()
 	if buf.String() != "" {
@@ -307,8 +346,9 @@ func TestInteractiveBlank(t *testing.T) {
 	}
 
 	p.isTTY = true
+	p.Print("first")
 	p.InteractiveBlank()
-	if buf.String() != "\n" {
+	if buf.String() != "first\n\n" {
 		t.Errorf("expected single blank line for interactive UI, got %q", buf.String())
 	}
 }
@@ -325,7 +365,7 @@ func TestFileLinkNonTTY(t *testing.T) {
 func TestIsInteractiveUIDisabledOnDebug(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 	p.isTTY = true
 	p.SetDebug(true)
 
@@ -337,11 +377,60 @@ func TestIsInteractiveUIDisabledOnDebug(t *testing.T) {
 func TestIsInteractiveUIEnabledByDefault(t *testing.T) {
 	var buf bytes.Buffer
 	p := NewWithWriter(&buf)
-	p.Configure("never", false)
+	_ = p.Configure("never", false)
 	p.isTTY = true
 	p.SetDebug(false)
 
 	if !p.IsInteractiveUI() {
 		t.Fatal("expected interactive UI to be enabled in default (non-debug) mode")
+	}
+}
+
+func TestStepWithoutTerminal(t *testing.T) {
+	var buf bytes.Buffer
+	p := NewWithWriter(&buf)
+	_ = p.Configure("never", false)
+	p.Print("header")
+
+	step := p.NewStep("Compiling model projects")
+	step.Start()
+	step.Start()
+	step.Finish(nil)
+	if got, want := buf.String(), "header\n"; got != want {
+		t.Errorf("a finished step without a terminal printed %q, want %q", got, want)
+	}
+
+	p.NewStep("Compiling model projects").Finish(errors.New("failed"))
+	if got, want := buf.String(), "header\n\n"; got != want {
+		t.Errorf("a failed step printed %q, want a blank line before the error: %q", got, want)
+	}
+}
+
+func TestTrimTrailingSpacesKeepsColorCodes(t *testing.T) {
+	for in, want := range map[string]string{
+		"│  ":                        "│",
+		"\x1b[2m│  \x1b[m":           "\x1b[2m│\x1b[m",
+		"\x1b[2m├─ \x1b[mKey: value": "\x1b[2m├─ \x1b[mKey: value",
+		"value":                      "value",
+	} {
+		if got := trimTrailingSpaces(in); got != want {
+			t.Errorf("trimTrailingSpaces(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestJoinOr(t *testing.T) {
+	for _, tc := range []struct {
+		items []string
+		want  string
+	}{
+		{nil, ""},
+		{[]string{"a"}, "a"},
+		{[]string{"a", "b"}, "a or b"},
+		{[]string{"a", "b", "c"}, "a, b, or c"},
+	} {
+		if got := JoinOr(tc.items); got != tc.want {
+			t.Errorf("JoinOr(%v) = %q, want %q", tc.items, got, tc.want)
+		}
 	}
 }

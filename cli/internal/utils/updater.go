@@ -35,20 +35,26 @@ func DetectInstallMethod() (InstallMethod, string) {
 	return classifyExePath(exe), exe
 }
 
-func npmUpdateHint(latestVersion string) string {
-	return fmt.Sprintf("A new version is available: v%s. Run \"npm install -g @seqra/opentaint@latest\" to update.", latestVersion)
-}
-
+// UpdateHint returns the one-line notice about a newer release, with the update command of the
+// install method.
 func UpdateHint(latestVersion string) string {
 	method, _ := DetectInstallMethod()
+	return updateHint(latestVersion, method)
+}
+
+func updateHint(latestVersion string, method InstallMethod) string {
+	return fmt.Sprintf("A new version is available: v%s. To update, run `%s`", latestVersion, UpdateCommand(method))
+}
+
+// UpdateCommand returns the command that updates opentaint installed by method.
+func UpdateCommand(method InstallMethod) string {
 	switch method {
 	case InstallMethodHomebrew:
-		return fmt.Sprintf("A new version is available: v%s. Run \"brew upgrade --cask opentaint\" to update.", latestVersion)
+		return "brew upgrade --cask opentaint"
 	case InstallMethodNpm:
-		return npmUpdateHint(latestVersion)
-	default:
-		return fmt.Sprintf("A new version is available: v%s. Run \"opentaint update\" to update.", latestVersion)
+		return "npm install -g @seqra/opentaint@latest"
 	}
+	return "opentaint update"
 }
 
 func classifyExePath(exePath string) InstallMethod {
