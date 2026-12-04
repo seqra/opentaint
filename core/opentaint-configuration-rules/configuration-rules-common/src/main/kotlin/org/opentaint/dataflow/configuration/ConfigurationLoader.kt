@@ -7,10 +7,27 @@ import com.charleskorn.kaml.YamlNode
 import com.charleskorn.kaml.parseToYamlNode
 import java.io.InputStream
 
+/**
+ * [problems] are of the models and of their parts that the loader dropped: the warnings of a file
+ * that loads other models, the errors of a file that loads none.
+ */
+class LoadedModels<Rules>(
+    val config: Rules,
+    val count: Int,
+    val problems: List<LoadProblem> = emptyList(),
+)
+
 interface ConfigurationLoader<Rules> {
     val language: String
 
+    /** The top-level properties of a model file, used or not. */
+    val properties: Set<String>
+
     fun load(node: YamlNode): Rules
+
+    /** [LoadedModels.count] counts the loaded passThrough entries, not the rules produced from them. */
+    fun loadModels(node: YamlNode): LoadedModels<Rules>
+
     fun join(config: List<Rules>): Rules
 
     fun load(stream: InputStream): Rules? {

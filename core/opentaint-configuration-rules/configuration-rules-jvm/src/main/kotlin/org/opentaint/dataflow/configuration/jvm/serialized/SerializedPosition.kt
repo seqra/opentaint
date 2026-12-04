@@ -18,6 +18,11 @@ import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.buildSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import org.opentaint.dataflow.configuration.InvalidAccessPathModifier
+import org.opentaint.dataflow.configuration.InvalidModelValueException
+import org.opentaint.dataflow.configuration.InvalidPosition
+import org.opentaint.dataflow.configuration.UnexpectedValue
+import org.opentaint.dataflow.configuration.locateInvalidValue
 
 @Serializable(with = PositionBaseSerializer::class)
 sealed interface PositionBase {
@@ -57,7 +62,7 @@ sealed interface PositionBase {
                         return AnyArgument(classifier)
                     }
 
-                    error("Unexpected position: $str")
+                    throw InvalidModelValueException(InvalidPosition(str))
                 }
             }
         }
@@ -69,7 +74,7 @@ object PositionBaseSerializer : KSerializer<PositionBase> {
         get() = PrimitiveSerialDescriptor("position", PrimitiveKind.STRING)
 
     override fun deserialize(decoder: Decoder): PositionBase =
-        PositionBase.deserialize(decoder.decodeString())
+        decoder.locateInvalidValue { PositionBase.deserialize(decoder.decodeString()) }
 
     override fun serialize(encoder: Encoder, value: PositionBase) {
         encoder.encodeString(value.serializedStr())
@@ -123,7 +128,7 @@ class PositionBaseWithModifiersSerializer :
     override fun selectDeserializer(node: YamlNode): DeserializationStrategy<PositionBaseWithModifiers> = when (node) {
         is YamlScalar -> PositionBaseWithModifiers.BaseOnly.serializer()
         is YamlList -> PositionBaseWithModifiers.WithModifiers.serializer()
-        else -> error("Unexpected node: $node")
+        else -> throw InvalidModelValueException(UnexpectedValue(node.path, "a position or a list"), node.path)
     }
 }
 
@@ -146,13 +151,15 @@ class WithModifiersSerializer: KSerializer<PositionBaseWithModifiers.WithModifie
         get() = stringListSerializer.descriptor
 
     override fun deserialize(decoder: Decoder): PositionBaseWithModifiers.WithModifiers {
-        val stringValue = stringListSerializer.deserialize(decoder)
-        check(stringValue.isNotEmpty()) { "Incorrect modifiers: $stringValue" }
+        return decoder.locateInvalidValue {
+            val stringValue = stringListSerializer.deserialize(decoder)
+            if (stringValue.isEmpty()) throw InvalidModelValueException(InvalidPosition("[]"))
 
-        val base = PositionBase.deserialize(stringValue.first())
-        val modifiers = stringValue.drop(1).map { PositionModifier.deserialize(it) }
+            val base = PositionBase.deserialize(stringValue.first())
+            val modifiers = stringValue.drop(1).map { PositionModifier.deserialize(it) }
 
-        return PositionBaseWithModifiers.WithModifiers(base, modifiers)
+            PositionBaseWithModifiers.WithModifiers(base, modifiers)
+        }
     }
 
     override fun serialize(encoder: Encoder, value: PositionBaseWithModifiers.WithModifiers) {
@@ -180,7 +187,7 @@ sealed interface PositionModifier {
             ".*" -> AnyField
             else -> {
                 val fieldMatch = fieldMatcher.matchEntire(str)
-                    ?: error("Unexpected position modifier: $str")
+                    ?: throw InvalidModelValueException(InvalidAccessPathModifier(str))
 
                 val (className, fieldName, fieldType) = fieldMatch.destructured
                 Field(className, fieldName, fieldType)

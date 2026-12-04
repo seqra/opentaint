@@ -12,6 +12,9 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import org.opentaint.dataflow.configuration.InvalidModelValueException
+import org.opentaint.dataflow.configuration.UnexpectedValue
+import org.opentaint.dataflow.configuration.UnknownCondition
 
 @Serializable(with = SerializedConditionSerializer::class)
 sealed interface SerializedCondition {
@@ -190,11 +193,8 @@ class TrueConditionSerializer : KSerializer<SerializedCondition.True> {
     override val descriptor: SerialDescriptor
         get() = PrimitiveSerialDescriptor("true.condition", PrimitiveKind.BOOLEAN)
 
-    override fun deserialize(decoder: Decoder): SerializedCondition.True {
-        val value = decoder.decodeBoolean()
-        check(value) { "Only true value allowed" }
-        return SerializedCondition.True
-    }
+    /** [SerializedConditionSerializer] checks the value: kaml gives it here as a string. */
+    override fun deserialize(decoder: Decoder): SerializedCondition.True = SerializedCondition.True
 
     override fun serialize(encoder: Encoder, value: SerializedCondition.True) {
         encoder.encodeBoolean(true)
@@ -205,7 +205,9 @@ class SerializedConditionSerializer :
     YamlContentPolymorphicSerializer<SerializedCondition>(SerializedCondition::class) {
     override fun selectDeserializer(node: YamlNode): DeserializationStrategy<SerializedCondition> {
         when (node) {
-            is YamlScalar -> return SerializedCondition.True.serializer()
+            is YamlScalar -> if (runCatching { node.toBoolean() }.getOrNull() == true) {
+                return SerializedCondition.True.serializer()
+            }
 
             is YamlMap -> {
                 for ((property, serializer) in serializerByProperty) {
@@ -213,11 +215,23 @@ class SerializedConditionSerializer :
                         return serializer
                     }
                 }
-                error("Unexpected node: $node")
+                throw unknownCondition(node)
             }
 
-            else -> error("Unexpected node: $node")
+            else -> {}
         }
+        throw InvalidModelValueException(UnexpectedValue(node.path, "`true` or a map"), node.path)
+    }
+
+    private fun unknownCondition(node: YamlMap): InvalidModelValueException {
+        // Most conditions have `pos` besides the property that names them.
+        val name = node.entries.keys.map { it.content }.singleOrNull { it != "pos" }
+        val problem = if (name != null) {
+            UnknownCondition(name, serializerByProperty.keys)
+        } else {
+            UnexpectedValue(node.path, "one condition")
+        }
+        return InvalidModelValueException(problem, node.path)
     }
 
     companion object {

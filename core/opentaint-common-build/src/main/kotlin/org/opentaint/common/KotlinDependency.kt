@@ -10,6 +10,7 @@ object KotlinDependency {
         const val kotlinx_coroutines = "1.10.0"
         const val kotlinx_serialization = "1.7.3"
         const val kaml = "0.73.0"
+        const val snakeyaml_engine_kmp = "3.1.1"
     }
 
     object Libs {
@@ -56,6 +57,13 @@ object KotlinDependency {
             group = "com.charleskorn.kaml",
             name = "kaml",
             version = Versions.kaml
+        )
+
+        // The YAML parser under kaml, for the problem of a syntax error that kaml folds into its message
+        val snakeyaml_engine_kmp = dep(
+            group = "it.krzeminski",
+            name = "snakeyaml-engine-kmp",
+            version = Versions.snakeyaml_engine_kmp
         )
     }
 

@@ -12,6 +12,8 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import org.opentaint.dataflow.configuration.InvalidModelValueException
+import org.opentaint.dataflow.configuration.UnexpectedValue
 
 @Serializable(with = SerializedFunctionNameSerializer::class)
 sealed interface SerializedFunctionNameMatcher {
@@ -52,7 +54,7 @@ class SerializedFunctionNameSerializer :
         when (node) {
             is YamlScalar -> SerializedFunctionNameMatcher.Simple.serializer()
             is YamlMap -> SerializedFunctionNameMatcher.Complex.serializer()
-            else -> error("Unexpected node: $node")
+            else -> throw InvalidModelValueException(UnexpectedValue(node.path, "a string or a map"), node.path)
         }
 }
 

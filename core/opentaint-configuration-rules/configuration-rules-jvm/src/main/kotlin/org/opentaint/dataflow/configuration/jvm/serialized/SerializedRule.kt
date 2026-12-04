@@ -8,6 +8,11 @@ interface ItemInfo
 sealed interface SerializedItem {
     val info: ItemInfo?
     val serializedId: String?
+
+    companion object {
+        /** The properties that the engine sets, not the author of a model file. */
+        val engineProperties: Set<String> = setOf("info", "serializedId")
+    }
 }
 
 sealed interface SourceRule: SerializedItem {
