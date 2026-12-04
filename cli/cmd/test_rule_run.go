@@ -196,7 +196,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	}
 
 	if analyzerFail := runAnalyzer("Running "+string(opts.kind)+" tests", builder, javaRunner); analyzerFail != nil {
-		out.Suggestions(analyzerFailureSuggestions(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir), opts.timeout, opts.maxMemory)...)
+		out.FailureSuggestions(analyzerFailureSuggestions(analyzerFail, keepAnalyzerLog(builder.LogsFile(), outputDir), opts.timeout, opts.maxMemory)...)
 		os.Exit(analyzerFail.ExitCode)
 	}
 

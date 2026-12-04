@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -69,5 +70,26 @@ func TestConfigureRejectsAnUnknownColorMode(t *testing.T) {
 	err := p.Configure("sometimes", false)
 	if want := "invalid --color value `sometimes`, use auto, always, or never"; err == nil || err.Error() != want {
 		t.Fatalf("Configure = %v, want %q", err, want)
+	}
+}
+
+func TestFailureSuggestionsGoWhereTheErrorIs(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	p := newPrinter(&stdout, &stderr)
+	p.Error("Failed to run", nil)
+	p.FailureSuggestions(Suggestion{Description: "To see the full details, open the log:", Command: "run.log"})
+
+	if stdout.Len() != 0 {
+		t.Errorf("stdout = %q, want nothing", stdout.String())
+	}
+	for _, want := range []string{"Error: Failed to run\n\n", "Suggestions", "run.log"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+		}
+	}
+
+	p.Suggestions(Suggestion{Description: "To scan, run:", Command: "opentaint scan"})
+	if !strings.Contains(stdout.String(), "opentaint scan") {
+		t.Errorf("stdout lacks the next step of a success:\n%s", stdout.String())
 	}
 }
