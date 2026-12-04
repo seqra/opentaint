@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -29,6 +30,28 @@ func requireKnownSubcommands(cmd *cobra.Command) {
 	}
 	for _, sub := range cmd.Commands() {
 		requireKnownSubcommands(sub)
+	}
+}
+
+// requireKnownHelpTopic makes `help <command>` fail on an unknown command. Cobra's help looks the
+// command up with Find, which reports an unknown one only in a root without Args.
+func requireKnownHelpTopic(root *cobra.Command) {
+	root.InitDefaultHelpCmd()
+	help, _, err := root.Find([]string{"help"})
+	if err != nil || help.Name() != "help" || help.Run == nil {
+		return
+	}
+	showHelp := help.Run
+	help.Run = nil
+	help.RunE = func(c *cobra.Command, args []string) error {
+		if topic, rest, err := c.Root().Find(args); err == nil {
+			var unknown *unknownCommandError
+			if err := topic.ValidateArgs(rest); errors.As(err, &unknown) {
+				return unknown
+			}
+		}
+		showHelp(c, args)
+		return nil
 	}
 }
 
