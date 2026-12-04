@@ -5,6 +5,7 @@ import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 
 abstract class SemgrepRuleLoadErrorMessage(val category: Category, val severity: Severity) {
     abstract val message: String
+    open val causes: List<String> get() = emptyList()
 }
 
 sealed class RuleIssueBlockingMessage : SemgrepRuleLoadErrorMessage(Category.RULE_ISSUE, Severity.BLOCKING)
@@ -27,6 +28,49 @@ class DuplicateRule(ruleId: String) : RuleIssueBlockingMessage() {
 
 class AmbiguousOverride(currentRuleId: String, previousRuleId: String) : RuleIssueNonBlockingMessage() {
     override val message: String = "Ambiguous override: both '$currentRuleId' and '$previousRuleId' declare an override of the same rule; only the first will be applied"
+}
+
+class SemgrepStyleRuleIdCollision(semgrepStyleRuleId: String, otherRuleIds: List<String>) : RuleIssueNonBlockingMessage() {
+    override val message: String =
+        "Found ${otherRuleIds.singleOrNull()?.let { "the rule `$it`" } ?: "${otherRuleIds.size} other rules"} " +
+            "with the same Semgrep-style rule ID `$semgrepStyleRuleId`"
+
+    override val causes: List<String> = if (otherRuleIds.size == 1) emptyList() else otherRuleIds
+}
+
+class UnknownRuleIdFilter(ruleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Found no rule with the rule ID `$ruleId`"
+}
+
+class SkippedSelectedRuleBySeverity(ruleId: String, severity: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the rule `$ruleId` of the severity $severity"
+}
+
+class SkippedSelectedLibraryRule(ruleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the library rule `$ruleId`"
+}
+
+class SkippedSelectedDisabledRule(ruleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the disabled rule `$ruleId`"
+}
+
+class SkippedSelectedJoinItem(ruleId: String, joinRuleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the rule `$ruleId` that is only used inside the join `$joinRuleId`"
+}
+
+class SkippedSelectedOverriddenRule(ruleId: String, overridingRuleId: String) : RuleIssueNonBlockingMessage() {
+    override val message: String = "Skipped the rule `$ruleId` because the rule `$overridingRuleId` overrides it"
+}
+
+class SkippedJoinOfExcludedRule(joinRuleId: String, alias: String, isTag: Boolean) : RuleIssueNonBlockingMessage() {
+    override val message: String = if (isTag)
+        "Skipped the rule `$joinRuleId` because all rules joined as `$alias` are excluded"
+    else
+        "Skipped the rule `$joinRuleId` because the rule joined as `$alias` is excluded"
+}
+
+class NoRuleSelected : RuleIssueBlockingMessage() {
+    override val message: String = "No rule is left to run"
 }
 
 class RuleOverridesNothing(targetRuleId: String) : RuleIssueBlockingMessage() {

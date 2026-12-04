@@ -39,8 +39,6 @@ class SemgrepRuleLoader(
     private fun strategyFor(rule: SemgrepYamlRule): LanguageStrategy<*, *>? =
         rule.languages.orEmpty().firstNotNullOfOrNull { strategies[it.lowercase()] }
 
-    private fun strategyFor(ruleInfo: RuleInfo): LanguageStrategy<*, *>? =
-        ruleInfo.language?.let { strategies[it.lowercase()] }
 
     private fun <P : Any, R> automataBuilder(strategy: LanguageStrategy<P, R>) = SemgrepRuleAutomataBuilder(strategy)
 
@@ -48,7 +46,8 @@ class SemgrepRuleLoader(
         val ruleId: String,
         val rule: SemgrepYamlRule,
         val pathInfo: RuleSetPathInfo,
-        val ruleTrace: SemgrepRuleLoadTrace
+        val ruleTrace: SemgrepRuleLoadTrace,
+        val joinRuleId: String? = null,
     )
 
     private data class RuleSetPathInfo(
@@ -111,53 +110,160 @@ class SemgrepRuleLoader(
     }
 
     data class RuleLoadResult(
-        val rulesWithMeta: List<Pair<TaintRuleFromSemgrep<*>, RuleMetadata>>,
+        val rulesByLanguage: Map<String, List<Pair<TaintRuleFromSemgrep<*>, RuleMetadata>>>,
         val disabledRules: Set<String>,
-    )
+        val noRuleSelected: Boolean,
+    ) {
+        val rulesWithMeta: List<Pair<TaintRuleFromSemgrep<*>, RuleMetadata>>
+            get() = rulesByLanguage.values.flatten()
+
+        fun forLanguage(language: String): RuleLoadResult =
+            copy(rulesByLanguage = rulesByLanguage.filterKeys { it == language })
+    }
 
     fun loadRules(
         severity: List<Severity> = emptyList(),
         ruleIdFilter: List<String> = emptyList(),
         ruleIdExclude: List<String> = emptyList(),
+        semgrepStyleRuleIdFilter: List<String> = emptyList(),
+        semgrepStyleRuleIdExclude: List<String> = emptyList(),
+        useSemgrepStyleRuleId: Boolean = false,
+        trace: SemgrepLoadTrace = SemgrepLoadTrace(),
     ): RuleLoadResult {
+        val ruleIdFilters = RuleIdFilters(ruleIdFilter, ruleIdExclude, semgrepStyleRuleIdFilter, semgrepStyleRuleIdExclude)
+
         fun Rule<*>.skip(): Boolean =
             info.isDisabled || info.isLibraryRule
                 || !ruleSeverityAllow(this, severity)
-                || !ruleIdAllow(this, ruleIdFilter)
-                || ruleIdExcluded(this, ruleIdExclude)
+                || !ruleIdFilters.allows(info.ruleId)
+                || ruleIdFilters.excludes(info.ruleId)
 
         registeredRules.values.toList()
             .forEach { parseRule(it, forceLibraryMode = false) }
 
         resolveRuleOverrides()
 
-        parsedRules.values
-            .filterIsInstance<NormalRule<Formula>>()
-            .forEach { buildNormalRule(it) }
+        reportRuleIdIssues(ruleIdFilters, severity, useSemgrepStyleRuleId, trace)
 
-        val loaded = mutableListOf<Pair<TaintRuleFromSemgrep<*>, RuleMetadata>>()
-        builtNormalRules.values
-            .filterNot { it.skip() }
-            .forEach {
-                loaded += loadNormalRule(it) ?: return@forEach
-            }
-
+        val loaded = linkedMapOf<String, MutableList<Pair<TaintRuleFromSemgrep<*>, RuleMetadata>>>()
         val tagIndex = buildTagIndex()
-        val excludedRuleIds = ruleIdExclude.toSet()
-        parsedRules.values
-            .filterIsInstance<JoinRule<*>>()
-            .filterNot { it.skip() }
-            .forEach {
-                loaded += loadJoinRule(it, tagIndex, excludedRuleIds) ?: return@forEach
+        val excludedRuleIds = registeredRules.keys.filterTo(hashSetOf(), ruleIdFilters::excludes)
+
+        // A rule runs for every language of the run that it lists, so it is built once per language.
+        for (language in strategies.keys) {
+            fun addLoaded(rule: Pair<TaintRuleFromSemgrep<*>, RuleMetadata>?) {
+                if (rule != null) loaded.getOrPut(language, ::mutableListOf) += rule
             }
 
-        return RuleLoadResult(loaded, disabledRules)
+            val languageRules = parsedRules.values.filter { language in it.info.languages }
+
+            builtNormalRules.clear()
+            languageRules
+                .filterIsInstance<NormalRule<Formula>>()
+                .forEach { buildNormalRule(it, language) }
+
+            builtNormalRules.values
+                .filterNot { it.skip() }
+                .forEach { addLoaded(loadNormalRule(it, language)) }
+
+            languageRules
+                .filterIsInstance<JoinRule<*>>()
+                .filterNot { it.skip() }
+                .forEach { addLoaded(loadJoinRule(it, language, tagIndex, excludedRuleIds, trace)) }
+        }
+
+        val noRuleSelected = loaded.isEmpty()
+        if (noRuleSelected) {
+            trace.error(Step.LOAD_RULESET, NoRuleSelected())
+        }
+
+        return RuleLoadResult(loaded, disabledRules, noRuleSelected)
+    }
+
+    private class RuleIdFilters(
+        val include: List<String>,
+        val exclude: List<String>,
+        val semgrepStyleInclude: List<String>,
+        val semgrepStyleExclude: List<String>,
+    ) {
+        val usesSemgrepStyleRuleId: Boolean
+            get() = semgrepStyleInclude.isNotEmpty() || semgrepStyleExclude.isNotEmpty()
+
+        fun allows(ruleId: String): Boolean =
+            (include.isEmpty() && semgrepStyleInclude.isEmpty()) || selects(ruleId)
+
+        fun selects(ruleId: String): Boolean =
+            ruleId in include || SemgrepRuleUtils.getSemgrepStyleRuleId(ruleId) in semgrepStyleInclude
+
+        fun excludes(ruleId: String): Boolean =
+            ruleId in exclude || SemgrepRuleUtils.getSemgrepStyleRuleId(ruleId) in semgrepStyleExclude
+    }
+
+    private fun reportRuleIdIssues(
+        filters: RuleIdFilters,
+        severity: List<Severity>,
+        useSemgrepStyleRuleId: Boolean,
+        trace: SemgrepLoadTrace,
+    ) {
+        if (useSemgrepStyleRuleId || filters.usesSemgrepStyleRuleId) {
+            reportSemgrepStyleRuleIdCollisions()
+        }
+
+        val ruleIdsBySemgrepStyleId = registeredRules.keys.groupBy(SemgrepRuleUtils::getSemgrepStyleRuleId)
+        val unknownRuleIds = (filters.include + filters.exclude).filterNot { it in registeredRules } +
+            (filters.semgrepStyleInclude + filters.semgrepStyleExclude).filterNot { it in ruleIdsBySemgrepStyleId }
+        unknownRuleIds.forEach { trace.error(Step.LOAD_RULESET, UnknownRuleIdFilter(it)) }
+
+        val selectedRuleIds = filters.include.filter { it in registeredRules } +
+            filters.semgrepStyleInclude.flatMap { ruleIdsBySemgrepStyleId[it].orEmpty().sorted() }
+        selectedRuleIds.distinct()
+            .filterNot(filters::excludes)
+            .forEach { ruleId ->
+                val skipReason = registeredRules.getValue(ruleId).skipReason(severity) ?: return@forEach
+                trace.error(Step.LOAD_RULESET, skipReason)
+            }
+    }
+
+    private fun RegisteredRule.skipReason(severity: List<Severity>): SemgrepRuleLoadErrorMessage? {
+        notReportingReason()?.let { return it }
+        val ruleSeverity = rule.ruleSeverity()
+        if (severity.isNotEmpty() && ruleSeverity !in severity) {
+            return SkippedSelectedRuleBySeverity(ruleId, ruleSeverity.name.lowercase())
+        }
+        return null
+    }
+
+    /** Why the rule never reports under its own ID, whatever the filters are. */
+    private fun RegisteredRule.notReportingReason(): SemgrepRuleLoadErrorMessage? {
+        val override = parsedRules[ruleId] as? RuleOverride<*>
+        return when {
+            rule.isDisabled() -> SkippedSelectedDisabledRule(ruleId)
+            rule.isLibraryRule() -> SkippedSelectedLibraryRule(ruleId)
+            joinRuleId != null -> SkippedSelectedJoinItem(ruleId, joinRuleId)
+            override != null -> SkippedSelectedOverriddenRule(ruleId, override.refId)
+            else -> null
+        }
+    }
+
+    private fun reportSemgrepStyleRuleIdCollisions() {
+        val ruleIdsBySemgrepStyleId = registeredRules.values
+            .filter { it.notReportingReason() == null }
+            .map { it.ruleId }
+            .groupBy(SemgrepRuleUtils::getSemgrepStyleRuleId)
+        for ((semgrepStyleRuleId, ruleIds) in ruleIdsBySemgrepStyleId) {
+            if (ruleIds.size < 2) continue
+            for (ruleId in ruleIds) {
+                registeredRules.getValue(ruleId).ruleTrace
+                    .stepTrace(Step.LOAD_RULESET)
+                    .error(SemgrepStyleRuleIdCollision(semgrepStyleRuleId, (ruleIds - ruleId).sorted()))
+            }
+        }
     }
 
     private data class RuleInfo(
         val ruleId: String,
         val shortRuleId: String,
-        val language: String?,
+        val languages: List<String>,
         val primitiveTracking: Boolean,
         val overridesRuleId: String?,
         val isLibraryRule: Boolean,
@@ -252,7 +358,8 @@ class SemgrepRuleLoader(
                     val ruleSetName = registeredRule.pathInfo.ruleSetName()
                     val nestedRuleId = SemgrepRuleUtils.getRuleId(ruleSetName, nestedRule.id)
                     val nestedRegistered = RegisteredRule(
-                        nestedRuleId, nestedRule, registeredRule.pathInfo, ruleInfo.ruleTrace
+                        nestedRuleId, nestedRule, registeredRule.pathInfo, ruleInfo.ruleTrace,
+                        joinRuleId = ruleInfo.ruleId,
                     )
                     registerRule(nestedRegistered)
                     parseRule(nestedRegistered, forceLibraryMode = true)
@@ -288,10 +395,10 @@ class SemgrepRuleLoader(
 
     private val builtNormalRules = hashMapOf<String, NormalRule<BuiltRule>>()
 
-    private fun buildNormalRule(rule: NormalRule<Formula>) {
+    private fun buildNormalRule(rule: NormalRule<Formula>, language: String) {
         val trace = rule.info.ruleTrace
 
-        val strategy =  strategyFor(rule.info) ?: return
+        val strategy = strategies.getValue(language)
         val ruleAutomataBuilder = automataBuilder(strategy)
         val ruleAutomata = runCatching {
             ruleAutomataBuilder.build(rule.rule, trace)
@@ -316,11 +423,11 @@ class SemgrepRuleLoader(
         builtNormalRules[rule.info.ruleId] = NormalRule(taintAutomata, rule.info)
     }
 
-    private fun loadNormalRule(rule: NormalRule<BuiltRule>): Pair<TaintRuleFromSemgrep<*>, RuleMetadata>? {
+    private fun loadNormalRule(rule: NormalRule<BuiltRule>, language: String): Pair<TaintRuleFromSemgrep<*>, RuleMetadata>? {
         val trace = rule.info.ruleTrace
 
         val a2trTrace = trace.stepTrace(Step.AUTOMATA_TO_TAINT_RULE)
-        val strategy = strategyFor(rule.info) ?: return null
+        val strategy = strategies.getValue(language)
         val typeOps = strategy.typeOps
         return runCatching {
             val ctx = RuleConversionCtx(rule.info.ruleId, rule.modeModifier(), rule.info.sinkMeta, a2trTrace, typeOps)
@@ -342,16 +449,18 @@ class SemgrepRuleLoader(
 
     private fun loadJoinRule(
         rule: JoinRule<*>,
+        language: String,
         tagIndex: Map<String, List<String>>,
         excludedRuleIds: Set<String>,
+        runTrace: SemgrepLoadTrace,
     ): Pair<TaintRuleFromSemgrep<*>, RuleMetadata>? {
         val trace = rule.info.ruleTrace
 
-        val taintAutomata = buildJoinRule(rule, tagIndex, excludedRuleIds, trace.stepTrace(Step.BUILD))
+        val taintAutomata = buildJoinRule(rule, language, tagIndex, excludedRuleIds, runTrace, trace.stepTrace(Step.BUILD))
             ?: return null
 
         val a2trTrace = trace.stepTrace(Step.AUTOMATA_TO_TAINT_RULE)
-        val strategy = strategyFor(rule.info) ?: return null
+        val strategy = strategies.getValue(language)
         val typeOps = strategy.typeOps
         return runCatching {
             val ctx = RuleConversionCtx(rule.info.ruleId, rule.modeModifier(), rule.info.sinkMeta, a2trTrace, typeOps)
@@ -403,15 +512,17 @@ class SemgrepRuleLoader(
 
     private fun buildJoinRule(
         rule: JoinRule<*>,
+        language: String,
         tagIndex: Map<String, List<String>>,
         excludedRuleIds: Set<String>,
+        runTrace: SemgrepLoadTrace,
         trace: SemgrepRuleLoadStepTrace
     ): TaintAutomataJoinRule? {
         val items = hashMapOf<String, TaintAutomataJoinRuleItem>()
         val aliasItemIds = hashMapOf<String, List<String>>()
         val itemRenames = hashMapOf<String, List<Pair<MetavarAtom, MetavarAtom>>>()
 
-        val strategy = strategyFor(rule.info) ?: return null
+        val strategy = strategies.getValue(language)
 
         for (ref in rule.refs) {
             if (ref.`as` in aliasItemIds) {
@@ -419,12 +530,9 @@ class SemgrepRuleLoader(
                 return null
             }
 
-            val refIds = resolveRefTargets(ref, rule.info, tagIndex, excludedRuleIds, trace)
+            val refIds = resolveRefTargets(ref, rule.info, language, tagIndex, excludedRuleIds, runTrace, trace)
                 ?: return null
-            if (refIds.isEmpty()) {
-                trace.info("Skip join because ref '${ref.`as`}' resolves only to excluded rules")
-                return null
-            }
+            if (refIds.isEmpty()) return null
 
             val renames = ref.renames.map {
                 val from = strategy.parseMetaVar(it.from, trace) ?: return null
@@ -476,8 +584,10 @@ class SemgrepRuleLoader(
     private fun resolveRefTargets(
         ref: SemgrepYamlJoinRuleRef,
         joinInfo: RuleInfo,
+        language: String,
         tagIndex: Map<String, List<String>>,
         excludedRuleIds: Set<String>,
+        runTrace: SemgrepLoadTrace,
         trace: SemgrepRuleLoadStepTrace
     ): List<String>? {
         val hasRule = ref.rule != null
@@ -493,26 +603,38 @@ class SemgrepRuleLoader(
                 return null
             }
             val ruleId = resolveRefRuleId(ref.rule!!, joinInfo.pathInfo.ruleRelativePath)
-            return if (ruleId in excludedRuleIds) emptyList() else listOf(ruleId)
+            if (ruleId in excludedRuleIds) {
+                runTrace.error(Step.LOAD_RULESET, SkippedJoinOfExcludedRule(joinInfo.ruleId, ref.`as`, isTag = false))
+                return emptyList()
+            }
+            return listOf(ruleId)
         }
 
         // A tag names an open union: disabled rules and rules of other languages narrow it
         // silently instead of failing the join.
         val matched = tagIndex[ref.tag].orEmpty().filter { taggedId ->
             val taggedInfo = parsedRules[taggedId]?.info
-            taggedInfo != null && !taggedInfo.isDisabled && taggedInfo.language == joinInfo.language
+            taggedInfo != null && !taggedInfo.isDisabled && language in taggedInfo.languages
         }
         if (matched.isEmpty()) {
-            trace.error(EmptyTagExpansion(ref.tag!!, joinInfo.language))
+            trace.error(EmptyTagExpansion(ref.tag!!, language))
             return null
         }
         val locallyExcludedRuleIds = ref.exclude.mapTo(hashSetOf()) {
             resolveRefRuleId(it, joinInfo.pathInfo.ruleRelativePath)
         }
-        return matched
+        val refIds = matched
             .filterNot { it in excludedRuleIds || it in locallyExcludedRuleIds }
             .distinct()
             .sorted()
+        if (refIds.isEmpty()) {
+            if (matched.any { it in excludedRuleIds }) {
+                runTrace.error(Step.LOAD_RULESET, SkippedJoinOfExcludedRule(joinInfo.ruleId, ref.`as`, isTag = true))
+            } else {
+                trace.info("Skip join because ref '${ref.`as`}' resolves only to excluded rules")
+            }
+        }
+        return refIds
     }
 
     private fun LanguageStrategy<*, *>.parseJoinMetaVarWithRenames(
@@ -535,26 +657,28 @@ class SemgrepRuleLoader(
     private fun parseRuleInfo(rule: RegisteredRule, forceLibraryMode: Boolean): RuleInfo {
         val semgrepRule = rule.rule
         val ruleCwe = semgrepRule.cweInfo()
-        val severity = when (semgrepRule.severity.lowercase()) {
-            "high", "critical", "error" -> Severity.Error
-            "medium", "warning" -> Severity.Warning
-            else -> Severity.Note
-        }
+        val severity = semgrepRule.ruleSeverity()
 
         val sinkMeta = SinkMetaData(ruleCwe, semgrepRule.message, severity, rule.ruleId)
         val metadata = RuleMetadata(rule.ruleId, semgrepRule.id, semgrepRule.message, severity, semgrepRule.metadata)
         val overrides = semgrepRule.overrides(rule.pathInfo.ruleRelativePath)
-        val language = strategyFor(semgrepRule)?.language
+        val languages = semgrepRule.languages.orEmpty().map { it.lowercase() }.filter { it in strategies }.distinct()
         val primitiveTracking = semgrepRule.primitiveTrackingEnabled()
         return RuleInfo(
             rule.ruleId, semgrepRule.id,
-            language = language,
+            languages = languages,
             primitiveTracking = primitiveTracking,
             overridesRuleId = overrides,
             isLibraryRule = forceLibraryMode || semgrepRule.isLibraryRule(),
             isDisabled = semgrepRule.isDisabled(),
             metadata, sinkMeta, rule.ruleTrace, rule.pathInfo
         )
+    }
+
+    private fun SemgrepYamlRule.ruleSeverity(): Severity = when (severity.lowercase()) {
+        "high", "critical", "error" -> Severity.Error
+        "medium", "warning" -> Severity.Warning
+        else -> Severity.Note
     }
 
     private fun SemgrepYamlRule.isSupportedRule(): Boolean = strategyFor(this) != null
@@ -602,12 +726,6 @@ class SemgrepRuleLoader(
 
     private fun ruleSeverityAllow(rule: Rule<*>, severity: List<Severity>): Boolean =
         severity.isEmpty() || severity.contains(rule.info.metadata.severity)
-
-    private fun ruleIdAllow(rule: Rule<*>, ruleIdFilter: List<String>): Boolean =
-        ruleIdFilter.isEmpty() || rule.info.ruleId in ruleIdFilter
-
-    private fun ruleIdExcluded(rule: Rule<*>, ruleIdExclude: List<String>): Boolean =
-        rule.info.ruleId in ruleIdExclude
 
     private fun Rule<*>.modeModifier(): String? {
         if (!info.primitiveTracking) return null

@@ -1,5 +1,7 @@
 package org.opentaint.semgrep.pattern
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Polymorphic
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -10,13 +12,24 @@ import org.opentaint.semgrep.pattern.SemgrepTraceEntry.Step
 @Serializable
 data class SemgrepLoadTrace(
     val fileTraces: MutableList<SemgrepFileLoadTrace> = mutableListOf(),
-) {
+    val entries: MutableList<SemgrepTraceEntry> = mutableListOf(),
+) : SemgrepTraceLogger {
+    override val logMessagePrefix: String
+        get() = "rule selection"
+
+    override fun format(message: SemgrepRuleLoadErrorMessage): String =
+        (listOf(message.message) + message.causes).joinToString(": ")
+
+    override fun addEntry(entry: SemgrepTraceEntry) {
+        entries += entry
+    }
+
     fun fileTrace(path: String): SemgrepFileLoadTrace =
         SemgrepFileLoadTrace(path).also { fileTraces.add(it) }
 
     fun compressed(): SemgrepLoadTrace {
         val compressedFileTraces = fileTraces.mapTo(mutableListOf()) { it.compressed() }
-        return SemgrepLoadTrace(compressedFileTraces)
+        return copy(fileTraces = compressedFileTraces)
     }
 }
 
@@ -24,6 +37,13 @@ sealed interface SemgrepTraceLogger {
     fun addEntry(entry: SemgrepTraceEntry)
 
     val logMessagePrefix: String
+
+    fun format(message: SemgrepRuleLoadErrorMessage): String = SemgrepLoadIssueMessages.format(
+        category = message.category,
+        severity = message.severity,
+        message = message.message,
+        causes = message.causes,
+    )
 
     fun info(message: String) {
         addEntry(SemgrepInfoEntry(message))
@@ -35,13 +55,9 @@ sealed interface SemgrepTraceLogger {
         message: SemgrepRuleLoadErrorMessage,
     ) {
         val location = logMessagePrefix
-        val enrichedMessage = SemgrepLoadIssueMessages.format(
-            category = message.category,
-            severity = message.severity,
-            message = message.message,
-        )
+        val enrichedMessage = format(message)
 
-        addEntry(SemgrepErrorEntry(step, enrichedMessage, message.category, message.severity))
+        addEntry(SemgrepErrorEntry(step, message.message, message.category, message.severity, message.causes))
 
         when {
             message.category == SemgrepErrorEntry.Category.INTERNAL_WARNING -> logger.warn { "$location | $enrichedMessage" }
@@ -141,6 +157,7 @@ data class SemgrepInfoEntry(
     val message: String,
 ) : SemgrepTraceEntry()
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @SerialName("Error")
 data class SemgrepErrorEntry(
@@ -148,6 +165,8 @@ data class SemgrepErrorEntry(
     val message: String,
     val category: Category,
     val severity: Severity,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val causes: List<String> = emptyList(),
 ) : SemgrepTraceEntry() {
     enum class Category {
         RULE_ISSUE,
