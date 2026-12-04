@@ -90,6 +90,25 @@ func newPrinter(w, errW io.Writer) *Printer {
 	return p
 }
 
+// defaultLineWidth is the width of a line of the output when stdout is not a terminal.
+// minLineWidth keeps a narrow terminal from cutting lines that are short enough to read.
+const (
+	defaultLineWidth = 160
+	minLineWidth     = 100
+)
+
+// lineWidth is the width that a line of the output fits in: the width of the terminal, or
+// defaultLineWidth when stdout is not one, and not less than minLineWidth.
+func (p *Printer) lineWidth() int {
+	width := defaultLineWidth
+	if f, ok := p.baseW.(*os.File); ok && p.isTTY {
+		if w, _, err := term.GetSize(int(f.Fd())); err == nil && w > 0 {
+			width = w
+		}
+	}
+	return max(width, minLineWidth)
+}
+
 // Configure sets the color mode, auto, always, or never, and the quiet mode.
 func (p *Printer) Configure(colorMode string, quiet bool) error {
 	switch strings.ToLower(strings.TrimSpace(colorMode)) {

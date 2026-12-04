@@ -1,5 +1,5 @@
-analyzer: "analyzer/2026.11.26.6a71233"
-autobuilder: "autobuilder/2026.11.26.aac02b0"
+analyzer: "analyzer/2026.12.04.a3586a5"
+autobuilder: "autobuilder/2026.12.04.a3586a5"
 rules: "rules/v0.3.0"
 go-server: "go-server/2026.11.26.6a71233"
 java: 21

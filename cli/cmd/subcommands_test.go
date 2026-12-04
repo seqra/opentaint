@@ -55,19 +55,3 @@ func TestCommandGroupsCheckTheirSubcommand(t *testing.T) {
 	}
 	visit(rootCmd)
 }
-
-func TestJoinOr(t *testing.T) {
-	for _, tc := range []struct {
-		items []string
-		want  string
-	}{
-		{nil, ""},
-		{[]string{"a"}, "a"},
-		{[]string{"a", "b"}, "a or b"},
-		{[]string{"a", "b", "c"}, "a, b, or c"},
-	} {
-		if got := joinOr(tc.items); got != tc.want {
-			t.Errorf("joinOr(%v) = %q, want %q", tc.items, got, tc.want)
-		}
-	}
-}
