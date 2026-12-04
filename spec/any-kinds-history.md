@@ -153,6 +153,13 @@ rules? If so, yes, it is ok that some examples are still not fixed, especially t
 U-RO4 (a) DECIDED; P-K5 and B19 removed; U-K16 gives the reason for the FLOW twin (TW1-TW5, E19 of 8 Nov) and option
 (c); U-K6 gives an example that needs SA1 (a covered reply of an `rw` row) and B26.
 
+Round 24 (user, 4 Dec: "U-K6 - a"; "U-K16 -- is this a run-1 (run-2) statics handling special behaviour? Or this is a
+general case? We need to clarify (prove) first: when we must to emit a flow twin for the taint demand, and when we
+don't need it"): U-K6 (a) DECIDED. U-K16 rewritten: claim TN (when the twin is needed), the C2 cells C1-C16, Role 1
+(same call, N actual) and Role 2 (N FLOW records of a D actual), and the measurements of proto/flow-twin-20261204: the
+only measured need is the twin of a static D actual in backward run 2 (E19, E20, the B2/F3 test, 4 Stirling results);
+option (d) added (the twin only for static actuals in backward run 2).
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -677,3 +684,89 @@ CURRENT and the prototype). OWASP (E5) is fed by `ro` rows, and the prototype en
 | (b) replace the fixture by a reduction of E5 | one fixture, and the key rule ends it | the cycle fed by `wo` and `rw` rows has no test |
 
 Preferred: no example decides; E9 shows that the fixture is not a key-rule case.
+
+#### U-K6. Is SA still needed next to the key rule (§8.7)?
+
+SA1 (landed: `spec/must-cover-apply-implementation.md` I.2) and the key rule (§2.3) both remove a D reply at a call. They
+use different proofs.
+
+| | Key rule | SA1 (with SA3, SA7; SA2, SA4 for blocks) |
+| --- | --- | --- |
+| Caller premise | any; an N must added fact | ZERO; a restricted forward run |
+| Proof | the row is `ro`: each target location is read from the must region | another result of the same input leaf covers the reply: a saved must-record result (SA3) |
+| Row kinds | `ro` only | every kind |
+| From | the run where the `ro` row exists (run 1 too) | the run where the saved record exists |
+
+```
+k():                       // caller premise ZERO
+  m = source();            // m.[any-taint]/∅ N
+  r = pass(m);
+  sink(r.g);
+pass(x):
+  if (c2) return x;        // copy: the must record x.[any-taint]/∅ → ret.[any-taint]/∅ N
+  t = x.f;                 // ret.[ro-any] D (TR1)
+  t.g = c;                 // ret.[rw-any] D (TR7): the row x.*/∅ → ret.[rw-any] D
+  return t;
+```
+
+CURRENT at the call: the record result `r.[any-taint]/∅` N and the D reply `r.[any]` D of the `rw` row. The reply is
+covered by the record result (the same leaf `m.[any-taint]/∅`).
+
+| Option | `r.[any]` D | For | Against |
+| --- | --- | --- | --- |
+| (a) keep SA next to the key rule (landed) | removed by SA1 (the row is `rw`; the key rule does not act) | removes covered replies of every kind; measured: ends the acyclic baselines `rootMayRenewal` (run 9) and `globalCutGrowth` (run 5), with the key rule at runs 7 and 3; on the projects SA1 and the key rule removed disjoint replies (prototype: at the SA1 leaves the key rule removed 0 on OWASP and Conductor, 2 on Stirling, both also removed by SA1) | two rules remove D replies; where both act (an `ro` row under ZERO) the result is the same: the cover is in the fact set (SB1) |
+| (b) drop SA; the key rule only | stays: one more D reply, its witness and its demand rows in each later run | one rule fewer | loses each SA1 removal of a reply that is not `ro` (this example; the project replies above); the baselines without SA are not measured (B26) |
+
+Preferred: (a): the example above needs SA1.
+
+#### U-K16 (round 23 form). The NZ4 shape and the FLOW form (§5.1)
+
+**Why a TAINT demand has a FLOW twin (CURRENT, code VERIFIED).** The twin is the FLOW form: C2 adds `x.*/∅` N next to
+each concrete-mark STAR start (`emitAdmissions` `RestrictedInitialPolicy.kt:77-79`). Source of the rule:
+`spec/edge-subsumption-initial-emission-demand-intersection.md` §4 and example E19 of
+`spec/subsumption-principal-examples-20261107.md` (8 Nov 2026).
+
+| # | Fact | Source |
+| --- | --- | --- |
+| TW1 | a concrete-mark STAR start is D, so its rows are D: an N TAINT value that goes through them comes out D (not confirmed) | `intrinsicInitialLayer` `AdmittedInitial.kt:12-17` (`Tail.STAR`, `Concrete` → `DEMAND`); the 8 Nov design: no NORMAL promotion of a `T` identity (E19) |
+| TW2 | a FLOW start is N, so its rows are N; a concrete-mark N fact reads them (`markSub(*, markT)`, C4) | `intrinsicInitialLayer` (otherwise `NORMAL`); `emitAdmissions` gives the twin `Layer.NORMAL` |
+| TW3 | the FLOW demand at the same entry is not guaranteed: a demand is a requirement of the producer run, and a concrete-mark requirement (a sink with mark `T`, a run-1 mark answer) stays concrete; only a `*` pattern gives a `*` requirement | F72 (`spec/ap-history.md`) |
+| TW4 | a FLOW demand next to each TAINT demand ("FLOW demand completion") was considered and not selected; the twin was selected | closing ledger of the 8 Nov examples |
+| TW5 | other uses: a NORMAL FLOW row can cover the concrete rows of the same start (FLOW-backed cover); no other example in the 8 Nov record needs the twin; on Conductor (E29) it gave a FLOW start that was already there | design §3.3; E29 |
+
+```
+// E19: the only demand on clearF is the TAINT demand C.g.[any](T) from sinkT; there is no FLOW demand
+void main() { sourceT(C.g.h); clearF(); sinkT(C.g.h); }   // the source gives C.g.h.$(T) N
+void clearF() { C.f = null; }
+// C2 at clearF: the TAINT STAR start C.g.*(T)/∅ D and its twin C.g.*/∅ N
+//   TAINT row C.g.*(T)/∅ → C.g.*(T)/∅ D: C.g.h.$(T) N comes out D at sinkT: not confirmed
+//   twin row  C.g.*/∅ → C.g.*/∅ N:       C.g.h.$(T) N comes out N at sinkT: confirmed
+```
+
+**Where the twin meets NZ4.** The rows of the twin are restricted at the exit of the TAINT pair. A FLOW row meets a
+`$` exit only there: a FLOW pair has no `$` exit, because NZ1 re-keys a FLOW `$` premise to `*` in the producer run
+(`normalizeFlowSummary` `FlowSummaryNormalization.kt:6-16`; INFERENCE: the exits are the premises of the stored
+producer rows). So the NZ4 gap (NZE6) occurs only at twin rows.
+
+```
+// the pair of m: (x.[rw-any](markT), ret.$(markT)), from a B row of m with the TAINT $ premise ret.$(markT)
+k(p):
+  r = m(p);       // caller facts p.*(markT)/∅ D and p.*/∅ N; C2 at the entry x.[rw-any](markT):
+                  //   the TAINT STAR start x.*(markT)/∅ D and its twin x.*/∅ N
+  y = r.g;
+m(x):             // the twin x.*/∅ N
+  ret = x.f;      // ret.[ro-any] D (TR1)
+  ret.g = w;      // ret.[rw-any] D (TR7)
+  return ret;     // row x.*/∅ → ret.[rw-any] D; at the exit ret.$(markT): x.*/∅ → ret.$ D (NZ3f)
+```
+
+Values: `x = o1`, `o1.f = o2`, `w = v` → `ret = o2`, `o2.g = v`. The row `x.*/∅ → ret.$` D says "`ret` may hold a value
+of `x`": true (`o2` is `x.f`).
+
+| Option | Stored row of `m` | `r`, then `y`, at `k` | For | Against |
+| --- | --- | --- | --- | --- |
+| (a) keep the twin; a FLOW `$` conclusion made at a TAINT `$` exit stays `$` (no NZ4), as the TAINT row (NZE8) | `x.*/∅ → ret.$` D | `r.[rw-any]` D (`normalize`, DS14), then `y.[rw-any]`: sound | meets NZ-R1; no new demand (R0); TR3c, BR7c stay `ro` | a new shape in the store (a FLOW `$` D conclusion); the C2 difference at the next call (NZE6c, B21) |
+| (b) keep the twin; CURRENT NZ4: `$` → `*` | `x.*/∅ → ret.*/∅` D: claims `ret·q = x·q` (false: `ret = o2`, not `o1`) | `r.*/∅` D, then `y.[ro-any]` (TR3c): false, `y = v` has no source in `p` | no shape change | a D STAR fact made by a widening; K1 at a caller can produce a false N must fact (NZE6a, `nz4_read_not_ro`) |
+| (c) drop the twin; the hand-off gives each TAINT demand a FLOW demand | a FLOW pair with the exit `ret.*/∅` (NZ1): `x.*/∅ → ret.[rw-any]` D (NZ3a) | `r.[rw-any]` D, then `y.[rw-any]`: sound | no FLOW `$` conclusion; the FLOW demand is explicit | a new demand and a wider exit (`ret.*/∅` keeps rows that `ret.$` cuts): against R0; the FLOW demand admits added facts of every mark; a hand-off and C2 change outside this spec; not selected on 8 Nov (TW4) |
+
+Preferred: (a): NZE6a, NZE8; (c) is a separate design.
