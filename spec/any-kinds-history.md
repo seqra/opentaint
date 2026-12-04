@@ -79,6 +79,7 @@ User words that started rules (the spec states the rules without them):
 | 28 | U-K25: only a run-2 carry answer; the code read shows that NZ4 has no carry input (spec SC-C3) | "U-k25 -- this is a special run-2 case, which result from a special run-1 rules. So, it shoudn't touch any rules which may affect later runs" |
 | 29 | EA1 (spec §4.4) | "The most important part is initial fact emission. Consider x.f.[rw] demand and x.* added fact. What fact is emited?"; "I think that we need a new emission rule: if we have a x.f.something demand and we have x.* (strictly below) added fact, we should emit x.*" |
 | 29 | IA1-IA4 (spec §5.2) | "Note that if we update emission rules, we also need to update summary intersection rules"; "Yes, write the rules to the spec" |
+| 30 | U-K26 (d): EA1 alone; ES2 takes no extra condition | "U-K26 -- select d" |
 | 11 | ES1 | "it is always sound to start with `x.$` whenever we have a `x.[ro-any]`" |
 | 12 | ES2 | "`[ro-any]` after forward means we only read from location, but have no missed writes. Therefore, if we have a T demand for the next iteration, the only suitable fact is `$` (otherwise write required). Also, if we have some flow, the Flow demand would exist (or a corresponding Flow summary record)." The cells ES2a, ES2d, ES2f were the user's cases 2.2, 2.3, 2.1 |
 | 13 | §4.2.1 | "check that `$` premise summary can be applied to the MUST fact" |
@@ -269,6 +270,17 @@ summary intersection rules"; "Yes, write the rules to the spec"):
   MEASURED on E2V1).
 * New rows: DV-A (§8.5), the §8.1 emission and intersection rows, B27-B29 (§12). No engine change on
   `saloed/bidirectional`; no Lean change (150 theorems).
+
+Round 30 (user, 4 Dec: "U-K26 -- select d"):
+
+* U-K26 is closed with (d): EA1 alone (spec §4.4) gives the consumer TAINT STAR start of an uncovered TAINT `[any]`
+  pair its FLOW cover, from the same added fact, so ES2 takes no extra condition. (a1) (the C2 index reads `ro` only
+  from a covered TAINT pair), (b) (withdraw ES2) and (c) (accept the E2V1 loss) are not adopted.
+* Spec changes: the U-K26 section leaves §10 (G1 is now spec §10.1); the header, the §4.2 status, NF1f, DK1, PO-E2-4,
+  the §4.2.2 blurb, EAD3, DV-E and B24 cite the decision; the E2V1 arm row "NF1 with ES2 and U-K26 (a1)" is removed.
+  B24 now counts the TAINT STAR starts from an uncovered TAINT `[ro-any]` pair that get no FLOW start from the same
+  added fact (expect 0): the general cover claim of spec §4.2.2 is still INFERENCE. The removed text: §10.10 here.
+* No engine change; no Lean change (150 theorems).
 
 ## 4. Rejected and superseded options
 
@@ -1433,3 +1445,35 @@ Preferred: (b): it changes only kinds, and the key rule never fires on these row
 | NZ-R1 | no FLOW D STAR fact in a restricted run: NZ4 does not turn a `$` cut from a may region into `*` | TR3c, BR7c, DS8, DS15 and K.2 verdict 1 rely on it (NZE6a). Met at the FLOW-form rows by NF1; OPEN at the static carry rows (SC-C3, U-K25) |
 
 | SC-C3 | NZ4 at the carry rows | SC1b makes a FLOW `$` start with the FLOW `$` exit `S.p.$` (SC2): an `[any]` conclusion at `S.p` becomes `$` (NZ3f) and then `*` (NZ4). CURRENT has the same input for a FLOW `$` static fact; SC1b adds the `$(markT)` facts | INFERENCE; open: U-K25 |
+
+### 10.10 Text moved out of the spec (round 30, 4 Dec 2026)
+
+Blurb: round 30 answered U-K26 with (d) (§3). The blocks below are the spec text before round 30, word for word.
+
+#### Spec §10.1 U-K26 (round 29 form)
+
+##### 10.1 U-K26. A TAINT `[ro-any]` pair without a FLOW cover (§4.2.2)
+
+Blurb: ES2 stays (round 28). Without the FLOW form PO-E2-4 holds for every TAINT pair with a FLOW cover (§4.2.2). A
+TAINT-only edge with the same mark can make a TAINT `[any]` pair with no FLOW entry at or above it. A STAR added fact at
+that entry then gets a TAINT STAR start and no FLOW start, and the `ro` pairs of that start have no cover: ES2 loses
+their route (E2V1, §4.2.2). The question: how does ES2 meet these pairs? Round 29 adds EA1 (§4.4), which gives that
+added fact a FLOW start from the FLOW entry below it; the question is now whether (a1) is still needed.
+
+The example is E2V1 (§4.2.2): the route `a.h.q` → `r.f.q` is lost with ES2 as written, and kept with (a1) and with EA1.
+
+| Option | Rule | For | Against |
+| --- | --- | --- | --- |
+| (a1) ES2 reads a covered `ro` | for a TAINT entry the C2 entry index (PD5) joins `ro` only from a TAINT `[ro-any]` pair with a cover in the same store (a FLOW pair at or above its entry whose exit covers its exit); an uncovered `[ro-any]` pair joins as `rw`. The pair kind stays `ro`; only the C2 join changes, and `entryKind` is already a payload (no new field) | PO-E2-4 holds by PO4-4 and PO4-5 (VERIFIED code steps) for every pair that ES2 reads; E2V1 gets the CURRENT starts; PO-E2-8 and E3D1 get their FLOW pair by construction; R0 holds (no start beyond CURRENT) | one look-up per TAINT `[ro-any]` pair when the store is built (the FLOW entries at the prefixes of the entry path, `byEntry`, then the exit check); a pair that only a FLOW record covers gets the CURRENT starts |
+| (b) withdraw ES2 | a TAINT `[ro-any]` entry gives the starts of a `[rw-any](markT)` entry | no proof obligation | loses the ES2 gain everywhere; the user kept ES2 (round 28) |
+| (c) keep ES2 as written | — | no change | E2V1 loses a route, and no other route of the same source/sink pair is shown; PO-E2-4 stays false there |
+| (d) EA1 alone (§4.4, round 29) | no ES2 change: the TAINT STAR added fact at the uncovered TAINT entry gets the FLOW start at its own path from the FLOW entry below (EA1), which covers the TAINT start (§4.2.2) | removes the break at its cause; E2V1 kept (MEASURED, proto, without ES1); no extra look-up; EA1 is needed anyway for the CURRENT loss EAE1 | the general claim (a FLOW entry below every uncovered TAINT entry with an `ro` consumer leaf) is INFERENCE (§4.2.2); EA1 with ES1 is not traced (B28) |
+
+Preferred: (d), with (a1) as a fallback if B28 or the EA1 gate (B27) finds a TAINT `ro` pair that EA1 does not cover.
+B24 sizes E2V1 on a proto branch.
+
+#### Spec §4.2.2, the E2V1 arm row of (a1) (round 28-29 form)
+
+| Arm | Starts at `m` in F run k+1 for `a.h.q` | The route `a.h.q` → `r.f.q` |
+| --- | --- | --- |
+| NF1 with ES2 and U-K26 (a1) | the TAINT pair has no cover, so C2 reads it as `rw`: as "NF1 without ES2" | kept |
