@@ -485,6 +485,28 @@ The direct shape (`entry` calls `m`, and the sink reads `r`) keeps the route in 
 then a MAY fact, not STAR, so C2 gives the FLOW start `ret.f.*/∅` and its record `m: ret.f.*/∅ → y.h.*/∅` N in run
 2. E2V1 needs the STAR added fact that `k`'s `w.f = r` produces.
 
+## A shape that CURRENT loses: E2V1 without the `cond` rule
+
+CURRENT keeps the wrapped route only through need 1, and need 1 comes from the TAINT-only `cond` edge. Without it,
+CURRENT loses the route. The sample is `entry3` → `k3` → `m3`: the same code with `Obj ret = new Obj();` in place
+of `cond(y)` (proto `401e9f1e6`, test `e2v1Plain`, output `e2v1/current-plain.txt`).
+
+```text
+run 1 F, limit 1  m3: y.*/∅ -> ret.f.[any] D; k3: a.*/∅ -> ret.f.[any] D; sink: x.f.[any](T) D hit.
+                  No REQUEST for T: m3 and k3 get no TAINT start, so both pairs are FLOW only:
+                  k3 (ret.f.[any]; a.*/∅), m3 (ret.f.[any]; y.*/∅).
+run 2 B, limit 1  k3 start ret.f.*/∅ N (the [any] added fact ret.f.[any](T) at the entry).
+                  w.f = r reversed: r.*/∅ N at r = m3(a). The added fact ret.*/∅ is above m3's entry ret.f
+                  and has tail *: C2 gives no start, and the engine prints no LINK k3 -> m3.
+                  k3 produces no row at a; entry3 gets no fact at a.h, and there is no SOURCE_HIT.
+run 3 F, limit 2  src() is off: no fact, no D row. End NO_DEMAND_EDGE, report empty.
+```
+
+The real route `a.h.q` → `x.f.f.q` holds `T` at the sink. CURRENT drops a true finding here. Its run-1 D hit
+is never confirmed. The cut is the cell "a STAR added fact above an entry: none" (`RestrictedInitialPolicy.kt:53-62`),
+together with the rule that a STAR caller fact does not read a deeper premise (`satisfies`, `Reference.kt:189-190`).
+NF1 + ES2 lose it at the same cell: there is no TAINT start, so neither the FLOW form nor ES2 acts.
+
 ## Validation
 
 **Source.**
