@@ -38,7 +38,7 @@ var updateCmd = &cobra.Command{
 
 		currentVersion := version.GetVersion()
 		if currentVersion == "dev" || currentVersion == "" {
-			out.Warn("Cannot update a development build")
+			out.Warn("Skipped the update of a development build")
 			return
 		}
 
@@ -73,6 +73,8 @@ var updateCmd = &cobra.Command{
 				out.Suggest("To proceed anyway, run:", rerun("yes", "--yes"))
 				return
 			}
+			// With --yes the update goes on to a version that cannot be compared.
+			cmp = -1
 		}
 
 		if cmp == 0 {
@@ -81,7 +83,8 @@ var updateCmd = &cobra.Command{
 		}
 
 		if cmp > 0 {
-			out.Warnf("Version v%s is older than the installed v%s. Downgrades are not supported.", targetVersion, currentVersion)
+			out.Warn(fmt.Sprintf("Skipped the update to v%s", targetVersion),
+				fmt.Sprintf("it is older than the installed v%s, and downgrades are not supported", currentVersion))
 			return
 		}
 
@@ -95,7 +98,8 @@ var updateCmd = &cobra.Command{
 		}
 
 		out.Section("OpenTaint Update").
-			Text(fmt.Sprintf("Updating v%s -> v%s", currentVersion, targetVersion)).
+			Field("Current version", fmt.Sprintf("v%s", currentVersion)).
+			Field("New version", fmt.Sprintf("v%s", targetVersion)).
 			Render()
 
 		if !updateYes {
