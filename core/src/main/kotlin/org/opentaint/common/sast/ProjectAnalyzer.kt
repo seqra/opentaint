@@ -1,7 +1,6 @@
 package org.opentaint.common.sast
 
 import org.opentaint.common.sast.dataflow.TaintAnalyzer
-import org.opentaint.common.sast.sarif.toolRunReport
 import org.opentaint.dataflow.ap.ifds.taint.ExternalMethodTracker
 import org.opentaint.ir.api.common.CommonMethod
 import org.opentaint.ir.api.common.cfg.CommonInst
