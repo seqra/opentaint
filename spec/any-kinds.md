@@ -1,6 +1,6 @@
 # `[any]` kinds: `[ro-any]`, `[wo-any]`, `[rw-any]`
 
-Status: SPEC, 4 Dec 2026 (round 25), branch `saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean`
+Status: SPEC, 4 Dec 2026 (round 26), branch `saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean`
 (namespace `ApSpec.AnyKinds`, on top of `ApSpec.RoAny`), 150 theorems; `lake build` passes; axioms: `propext`,
 `Quot.sound` only. Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later section names its conflicts with
 them. History (the requests and decisions per round, rejected options, the prototype defects, the review of the
@@ -12,7 +12,7 @@ No new propagations or edges or demand."
 In short: every CURRENT `[any]` gets the maximal sound kind of its flows. NEW rules read the kinds: the key rule (§2.3)
 reads `ro` and replaces one D reply by one N fact; ES1, ES2 and ES3 (§4) read the kind of a demand entry and give
 fewer starts. Round 25 (U-K16): C2 gives no FLOW form (NF1, §4), and C2 reads the run-1 → run-2 static carry with the
-mark `*` (SC, §7.4); NF1 waits for the Stirling storm G1 (§7.4).
+mark `*` (SC, §7.4). Round 26: both stand; the Stirling run-7 storm G1 (§7.4) is fixed later.
 
 ## Notation
 
@@ -598,7 +598,7 @@ Other positions, TAINT demand entries (mark `markT`):
 A demand entry with a concrete mark emits the bound mark (`boundMark`). CURRENT: a concrete-mark STAR start also emits its
 FLOW form `x.*` N (`:77-79`); NEW: no FLOW form (NF1). A start is a premise: it has no kind.
 
-NF1 (NEW, U-K16 DECIDED, round 25; it lands after G1, §7.4): C2 gives no FLOW form. `emitAdmissions` returns the primary and the companion
+NF1 (NEW, U-K16 DECIDED, rounds 25-26): C2 gives no FLOW form. `emitAdmissions` returns the primary and the companion
 only (the twin, `RestrictedInitialPolicy.kt:77-79`, goes), and `canStoreInitial` has no twin clause (`:123-126` go): a
 FLOW start is admitted only under a FLOW entry. In the matrices a cell "`X` D and `Y` N → **`X` D** (NF1)" shows it.
 
@@ -613,7 +613,7 @@ canStoreInitialNEW(entry, start)         := validDemand(entry) ∧ primaryImage(
 | NF1b | Role 2: N FLOW records of a static D actual in backward run 2 (U-K16 TW6, history §9) | the C2 static carry with the mark `*` gives the FLOW start (SC1, §7.4) | MEASURED: E19, E20 |
 | NF1c | Role 1: an N result for an N actual below the entry at the same call (U-K16 cells C5, C6, C12, history §9) | the D result of the primary; an N result when a deeper demand of a later run gives an EXACT or MUST start | MEASURED: no report change on `TwinProbeTest` (96 cases), OWASP, Conductor, Stirling to run 5; INFERENCE in general |
 | NF1d | NZ4 input: the twin rows at a TAINT `$` exit (NZE6) | none at TAINT exits; the FLOW `$` exits of the static carry stay an input (SC-C3) | INFERENCE |
-| NF1e | LJ4: the FLOW row of the twin removes TAINT `[any]` leaves that it covers (§6) | LJ4 acts only where a FLOW start of the same path runs (a FLOW pair, the static carry) | G1 (§7.4): a Stirling run-7 storm in 3 of 11 twin-off launches (0 of 13 twin-on, a weak link); NF1 waits for it |
+| NF1e | LJ4: the FLOW row of the twin removes TAINT `[any]` leaves that it covers (§6) | LJ4 acts only where a FLOW start of the same path runs (a FLOW pair, the static carry) | G1 (§7.4): a Stirling run-7 storm in 3 of 13 twin-off launches against 0 of 13 twin-on (a weak link); fixed later (round 26) |
 | NF1f | PO-E2-4: "a TAINT STAR start has its FLOW form" (ES2) | the discharge goes | U-K24 (§10.2) |
 
 Where the kind of a demand entry changes the start (the cells of ES1, ES2 and ES3 above):
@@ -1343,10 +1343,10 @@ Gate (twin off unless said; `cen` = CURRENT launches):
 | Stirling to run 5 | see the full launches | SARIF and routes equal to CURRENT (34 results, 2 provisional; 1,317 routes, the same digest); 57 s (CURRENT 1 min 9 s); run-2 demand 20,473 (CURRENT 265,840) | 4 results lost (U-K16) | equal; run-2 demand 21,283 |
 | OWASP | SARIF equal (2,633), run 11 complete in 3 min 6 s (CURRENT 3 min 2 s, the same run-1 control); 3,149 sinks; run-2 demand 13,645 | SARIF equal (2,633), run 11 complete; 3,149 sinks (CURRENT 3,149); routes 8,979 (CURRENT launches 8,930-8,975); run-2 demand 13,658 (CURRENT 18,974) | SARIF equal; routes 8,930 | SARIF equal; routes 8,958; run-2 demand 13,658 |
 | Conductor | SARIF byte-equal to CURRENT (7 results), routes equal (90, the same digest); run-8 timeout as CURRENT; run-2 demand 45,334 (CURRENT 477,920) | — | SARIF and routes byte-equal to CURRENT; run-8 timeout as CURRENT; run-2 demand 275,016 (CURRENT 477,920) | SARIF and routes byte-equal; run-8 timeout; run-2 demand 44,932 |
-| Stirling, full | SARIF and routes byte-equal to CURRENT (34 results, 2 provisional; 1,320 routes, the same digest); run 11 in 1 min 21 s (CURRENT 1 min 26 s); run-2 demand 20,485 (CURRENT 265,857) | 4 results lost when G1 stops run 9 | 4 results lost (U-K16) and G1 | — |
-| Stirling, run-7 storm (G1) | 0 of 6 launches | 1 of 5 launches | 2 of 6 launches | run 6 times out, 2 of 2 |
+| Stirling, full | SARIF and routes byte-equal to CURRENT (34 results, 2 provisional; 1,320 routes, the same digest); run 11 in 1 min 21 s (CURRENT 1 min 26 s); run-2 demand 20,485 (CURRENT 265,857) | 2 of 3 launches end at run 11 with SARIF and routes byte-equal to CURRENT (the same digest), 1 min 15 s and 1 min 52 s; the G1 launch stops at the time limit in run 9 and loses 2 results (UserController:753, :768) and the 2 provisional ones | 4 results lost (U-K16) and G1 | — |
+| Stirling, run-7 storm (G1) | 0 of 6 launches | 1 of 7 launches | 2 of 6 launches | run 6 times out, 2 of 2 |
 
-G1 (open; NF1 waits for it): with the twin off, C2 sometimes gets about 1.4 M offers in Stirling run 7 (CURRENT about
+G1 (open, fixed later; round 26: SC1 and NF1 stand without it): with the twin off, C2 sometimes gets about 1.4 M offers in Stirling run 7 (CURRENT about
 3-8 k); then run 7 takes 2 min (CURRENT 1-2 s) and run 9 times out (17 min). The offers are D `[any]` actuals below
 `[any]` entries of instance values. The queries are at `EmlProcessingUtils#decodeMimeHeader` (1,586,012; CURRENT about
 20,000), in a loop block that replays saved records (`LoopOutputRestriction`, thread dump).
@@ -1355,14 +1355,15 @@ G1 (open; NF1 waits for it): with the twin off, C2 sometimes gets about 1.4 M of
 | --- | --- | --- |
 | G1a | the storm is one event of run 7 with a fixed size: 1,401,956-1,410,259 offers in all 3 storms; runs 2-6 of a storm launch have the offers and demand edges of a clean twin-off launch | MEASURED |
 | G1b | the twin adds work in every run: run-2 demand 265,8xx (twin on) against 171,5xx (twin off); run 6: 781-858 against 459-542 demand edges; C2 offers in run 6: 63 against 43 | MEASURED |
-| G1c | twin off: 3 storms in 11 launches; twin on, the same code (CURRENT and SC1 alone): 0 in 13 (Fisher p ≈ 0.08). The link to the twin is weak | MEASURED |
+| G1c | twin off: 3 storms in 13 launches; twin on, the same code (CURRENT and SC1 alone): 0 in 13 (Fisher p ≈ 0.11). The link to the twin is weak | MEASURED |
 | G1d | older twin-on code (30 Nov - 1 Dec, 28 launches to run 11) had one stall: `stirling-parent-3`, run 9 3 min, run 11 timeout with no new events; its method is not known (no per-method count in that build) | MEASURED; same defect: unknown |
 | G1e | a twin row removes other rows only through LJ4 (§6): `removeFlowCovered` drops from a TAINT summary the `[any]` leaves that the FLOW summary of the same path covers, and all marks at one path share one FLOW start | VERIFIED (code read, `FlowBackedCoverage.kt:39-55`); its role in G1: INFERENCE, not checked |
+| G1f | effect on results: the SC1 + NF1 storm launch `off-flow-st-1` ends with 32 results and 0 provisional (CURRENT 34 and 2); lost: UserController:753, :768. A time-limit effect, not a rule effect: the 2 full SC1 + NF1 launches without a storm (`off-flow-st-2`, `-3`) keep all results and routes | MEASURED |
 
-So G1 is an order-dependent trigger inside run 7, not more steady work without the twin (G1a, G1b). Next: catch a storm
-with a count of distinct and repeated offers at `decodeMimeHeader`, and more twin-on replicates. SC1 alone (the twin on)
-has no storm in 6 launches (two under load 45: run 6 36 s, run 7 8.5 s, 8,327 offers) and changes no result: it can
-land alone.
+So G1 is an order-dependent trigger inside run 7, not more steady work without the twin (G1a, G1b). Its effect today:
+a storm launch stops at the time limit in run 9 and loses the results that later runs confirm (G1f). Later work: catch
+a storm with a count of distinct and repeated offers at `decodeMimeHeader`, and more twin-on replicates. SC1 alone (the
+twin on): no storm in 6 launches (two under load 45: run 6 36 s, run 7 8.5 s, 8,327 offers), no result change.
 
 # Part B. Analysis, examples, decisions
 
@@ -1729,7 +1730,7 @@ statement of each row is read from the fixture source (INFERENCE); field limits 
 | U-RO4 | (a) an example that the kinds do not fix is accepted (loop cases first): the O1 fixture stays a loop case; the key rule has its own test (a reduction of E5) | E9 |
 | U-K6 | (a) keep SA (SA1-SA4, SA7) next to the key rule; SA1 first | §8.7; SA1 removes covered replies of every row kind, the key rule only of `ro` rows |
 | Q-E1 | (b) C2 as CURRENT: a MUST added fact keeps the must start at `[wo-any]` and `[rw-any]` entries; so Q1 and Q5 stay (U-K8) | §4 matrices; §8.4 |
-| U-K16 | drop the FLOW twin; fix its measured need at the run-1 → run-2 hand-off (user, round 25: "properly design the fix during the 1->2 handoff"; "we don't need to emit such twins anymore") | §4 NF1; §7.4 SC1-SC3 (SC' rejected: run-6 timeout); NZ4 stays only at the static carry rows (SC-C3); ES2: U-K24; NF1 waits for G1 |
+| U-K16 | drop the FLOW twin; fix its measured need at the run-1 → run-2 hand-off (user, round 25: "properly design the fix during the 1->2 handoff"; "we don't need to emit such twins anymore") | §4 NF1; §7.4 SC1-SC3 (SC' rejected: run-6 timeout); NZ4 stays only at the static carry rows (SC-C3); ES2: U-K24; G1 fixed later (round 26) |
 
 ### 10.2 Open questions
 

@@ -73,6 +73,7 @@ User words that started rules (the spec states the rules without them):
 | 9 | §5.1 NZE | "we should fix NZ. Provide an examples for the NZ section, which will highlight the discovered gaps" |
 | 10 | NZ-R1-NZ-R3 | fix NZ, never the statement rules |
 | 25 | U-K16: NF1, SC1-SC3 | "Ok, thus: 1) Let's properly design the fix during the 1->2 handoff 2) Fix the initial emission rules, since we don't need to emit such twins anymore" |
+| 26 | U-K16: NF1 and SC1 stand; G1 later | "Ok, my decision is: pick fix and remove twins. We will fix stirling issues later"; "Not implement. We are writing a spec now" |
 | 11 | ES1 | "it is always sound to start with `x.$` whenever we have a `x.[ro-any]`" |
 | 12 | ES2 | "`[ro-any]` after forward means we only read from location, but have no missed writes. Therefore, if we have a T demand for the next iteration, the only suitable fact is `$` (otherwise write required). Also, if we have some flow, the Flow demand would exist (or a corresponding Flow summary record)." The cells ES2a, ES2d, ES2f were the user's cases 2.2, 2.3, 2.1 |
 | 13 | §4.2.1 | "check that `$` premise summary can be applied to the MUST fact" |
@@ -174,6 +175,12 @@ built first and rejected: Stirling run 6 times out at the static configuration s
 twin-off launches, 0 of 13 twin-on launches of the same code, p ≈ 0.08): NF1 waits for it. Correction (user
 question, round 25): a twin adds work in every run (G1b); the storm is a fixed-size run-7 event (G1a), so the twin is
 not shown to cause it.
+
+Round 26 (user, 4 Dec: "Ok, my decision is: pick fix and remove twins. We will fix stirling issues later"; "Not
+implement. We are writing a spec now"): NF1 and SC1 stand in the spec without G1; G1 stays open as later work (spec
+§7.4 G1a-G1f). G1f records the effect of a storm launch today: run 9 stops at the time limit and 2 results and 2
+provisional ones are lost; 2 more full SC1 + NF1 launches had no storm and kept every result and route (twin off: 3
+storms in 13 launches). No engine change.
 
 ## 4. Rejected and superseded options
 
