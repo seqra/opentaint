@@ -473,6 +473,10 @@ class SemgrepLoadTraceTest {
             syntaxErrorCauses("a(", (1..4).map { "line 1:$it mismatched input '<EOF>' expecting $manyTokens" }),
         )
         assertEquals(
+            listOf("mismatched input '<EOF>' expecting ')' at column 3"),
+            syntaxErrorCauses("a(\n", listOf("line 2:0 mismatched input '<EOF>' expecting ')'")),
+        )
+        assertEquals(
             listOf("extraneous input ')' expecting {';', ','} at line 2 of the pattern"),
             syntaxErrorCauses("a(\n  b))", listOf("line 2:3 extraneous input ')' expecting {';', ','}")),
         )

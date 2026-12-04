@@ -22,12 +22,19 @@ private val antlrError = Regex("""^line (\d+):(\d+) (.*)$""")
  * position is a column of a one-line pattern or a line of the pattern as the author wrote it.
  */
 fun syntaxErrorCauses(pattern: String, errors: List<String>): List<String> {
-    val isOneLine = pattern.trim().lines().size == 1
+    val text = pattern.trim()
+    val isOneLine = text.lines().size == 1
+    val textLine = pattern.lines().indexOfFirst { it.isNotBlank() } + 1
     return errors.map { error ->
         val match = antlrError.matchEntire(error.trim()) ?: return@map error
-        val (line, column, text) = match.destructured
-        val position = if (isOneLine) "at column ${column.toInt() + 1}" else "at line $line of the pattern"
-        "$text $position"
+        val (line, column, message) = match.destructured
+        val position = when {
+            !isOneLine -> "at line $line of the pattern"
+            // A line break after a one-line pattern, as in a block scalar, puts its end on the next line.
+            line.toInt() > textLine -> "at column ${text.length + 1}"
+            else -> "at column ${column.toInt() + 1}"
+        }
+        "$message $position"
     }.distinct()
 }
 
