@@ -10,6 +10,7 @@ import (
 
 	"github.com/seqra/opentaint/internal/analyzer"
 	"github.com/seqra/opentaint/internal/globals"
+	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
 )
@@ -144,6 +145,20 @@ func withLogSuggestion(suggestions ...output.Suggestion) []output.Suggestion {
 	}
 	logFile := output.Suggestion{Description: "To see the full details, open the log:", Command: globals.LogPath}
 	return append([]output.Suggestion{logFile}, suggestions...)
+}
+
+// stoppedRunSuggestions returns the next steps after an error of the rule loading stopped the
+// run: the log of the run, and the rule load report when the output shows its problems, whose
+// causes it cuts.
+func stoppedRunSuggestions(report *loadreport.RuleLoadReport, reportPath string) []output.Suggestion {
+	var suggestions []output.Suggestion
+	if report.HasProblems() {
+		suggestions = append(suggestions, output.Suggestion{
+			Description: "To see the full text of the problems, open the rule load report:",
+			Command:     reportPath,
+		})
+	}
+	return withLogSuggestion(suggestions...)
 }
 
 // fail prints the error with its causes from err, which may be nil, and the next steps, and exits
