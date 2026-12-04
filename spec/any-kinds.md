@@ -1691,13 +1691,21 @@ Two roles follow:
 
 ```
 // E19 (8 Nov): Role 2, static. The only demand on clearF is the TAINT demand C.g.[any](T) from sinkT.
-void main() { sourceT(C.g.h); clearF(); sinkT(C.g.h); }   // the source gives C.g.h.$(T) N
-void clearF() { C.f = null; }
-// B2 at clearF: the actual C.g.* is D (TW5); the TAINT STAR start C.g.*(T)/∅ D and its twin C.g.*/∅ N
-//   the twin row C.g.*/∅ → C.g.*/∅ N is saved as a record
-// F3 at clearF: the actual C.g.h.$(T) is N; the saved twin record gives C.g.h.$(T) N at sinkT: confirmed
-//   without the twin: no N record; the finding is lost (E20 and Stirling, below)
+void main() { C.g.h = sourceT(); clearF(); sinkT(C.g.h); }   // main@0, main@1, main@2
+void clearF() { C.f = null; }                                  // does not touch C.g
 ```
+
+Trace (MEASURED: `TwinProbeStaticCopyTest`, the program of the `Run1StaticDriverSafetyTest` B2/F3 case, field limits
+1, 1, 2, run 1 in GROUP mark mode; prototype `proto/flow-twin-20261204`):
+
+| Run | With the twin (CURRENT) | Without the twin |
+| --- | --- | --- |
+| F1, limit 1 | the source is cut to `C.g.[any](G)` D (group mark); at `sinkT` a provisional candidate; demand pair of `main`: `C.g.[any](G) → ZERO` | the same |
+| B2, limit 1 | at `main@2` the demand fact `C.g.[any](T)` D; C2 at `clearF`: the TAINT STAR start `C.g.*(T)` D (C3) and the twin `C.g.*` N; both reach the end of `clearF`. The static carry gives each start the identity pair (`DemandStore.staticCarry` `:403-408`). C5 rejects the TAINT row `C.g.*(T) → C.g.*(T)` D: a STAR start under a STAR entry needs a path shorter than the field limit in run 2 (`canEmitInitial` `:102-103`; `C.g` has 1 counted field, the limit is 1). C5 admits the twin row `C.g.* → C.g.*` N (`canStoreInitial` `:117`, the EXACT image). The twin row carries `C.g.[any](T)` D back over the call to `main@0`: the source is hit; run-3 demand of `main`: `C.g.[any](T) → ZERO` | C5 rejects the TAINT row; `clearF` has no row; the demand fact stops at `main@1`; the source is not hit; run-3 demand of `main`: `ZERO → ZERO` only |
+| F3, limit 2 | the source gives `C.g.h.$(T)` N at `main@0`; `clearF` is not analyzed; the saved twin row is applied as a record view (`C.g.* → C.g.*` N): `C.g.h.$(T)` N at `sinkT`: confirmed | no source permission: no fact in `main`; no finding |
+
+So the twin row is the only row of `clearF` in run 2, and the only record of `clearF` in run 3. In run 2 it carries the
+demand to the source; in run 3 it carries the N fact to the sink.
 
 **Measurements (MEASURED, 4 Dec 2026, prototype `proto/flow-twin-20261204` `1cdcb7b20` and the partial switch
 `opentaint.protoTwin`).** "off" = no twin emission and no C5 image of a twin; the partial arms drop the emission only.
