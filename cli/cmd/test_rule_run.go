@@ -266,14 +266,10 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 		if len(category.samples) == 0 {
 			continue
 		}
-		names := make([]any, len(category.samples))
-		for i, sample := range category.samples {
-			names[i] = sample.Name()
-		}
-		sb.Child(out.GroupItem(out.FieldItem(category.name, len(category.samples)), names...))
+		sb.Child(out.GroupItem(out.FieldItem(category.name, len(category.samples)), sampleItems(opts.kind, category.samples)...))
 	}
 	if len(tr.Skipped) > 0 {
-		sb.Child(out.GroupItem(out.FieldItem("Skipped", len(tr.Skipped)), skippedByRule(tr.Skipped)...))
+		sb.Child(out.GroupItem(out.FieldItem("Skipped", len(tr.Skipped)), samplesByRule(tr.Skipped)...))
 	}
 	if len(tr.Disabled) > 0 {
 		sb.Field("Disabled", len(tr.Disabled))
@@ -288,9 +284,22 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 	out.Printf("%s tests failed: %d of %d", opts.kind.title(), tr.Failed(), tr.Failed()+len(tr.Success))
 }
 
-// skippedByRule groups the skipped samples under their rule, in the order in which the rules first
+// sampleItems lists the failed samples: under their rule in rule tests, where one sample can pass
+// for one rule and fail for another, and by name in model tests, which have one harness rule.
+func sampleItems(kind testKind, samples []analyzer.TestSampleInfo) []any {
+	if kind == ruleTests {
+		return samplesByRule(samples)
+	}
+	names := make([]any, len(samples))
+	for i, sample := range samples {
+		names[i] = sample.Name()
+	}
+	return names
+}
+
+// samplesByRule groups the samples under their rule, in the order in which the rules first
 // appear. A sample is skipped when the analyzer loaded no rule or several rules with that ID.
-func skippedByRule(samples []analyzer.TestSampleInfo) []any {
+func samplesByRule(samples []analyzer.TestSampleInfo) []any {
 	var ruleIDs []string
 	byRule := map[string][]any{}
 	for _, sample := range samples {

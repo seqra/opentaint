@@ -24,10 +24,10 @@ func TestPassedLine(t *testing.T) {
 	}
 }
 
-func TestSkippedByRule(t *testing.T) {
+func TestSamplesByRule(t *testing.T) {
 	sqli := analyzer.TestRuleInfo{RulePath: "java/security/sqli.yaml", RuleID: "sql-injection"}
 	xss := analyzer.TestRuleInfo{RulePath: "java/security/xss.yaml", RuleID: "xss"}
-	groups := skippedByRule([]analyzer.TestSampleInfo{
+	groups := samplesByRule([]analyzer.TestSampleInfo{
 		{ClassName: "com.example.Xss", MethodName: "echo", Rule: xss},
 		{ClassName: "com.example.Sqli", MethodName: "concat", Rule: sqli},
 		{ClassName: "com.example.Xss", MethodName: "escaped", Rule: xss},
@@ -39,10 +39,23 @@ func TestSkippedByRule(t *testing.T) {
 	text := strings.Join(got, "\n")
 	for _, want := range []string{"java/security/xss.yaml#xss", "com.example.Xss#echo", "com.example.Xss#escaped", "java/security/sqli.yaml#sql-injection"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("skippedByRule() has no %q:\n%s", want, text)
+			t.Errorf("samplesByRule() has no %q:\n%s", want, text)
 		}
 	}
 	if len(groups) != 2 || strings.Index(text, "xss.yaml") > strings.Index(text, "sqli.yaml") {
-		t.Errorf("skippedByRule() = %d groups in the wrong order:\n%s", len(groups), text)
+		t.Errorf("samplesByRule() = %d groups in the wrong order:\n%s", len(groups), text)
+	}
+}
+
+func TestSampleItemsNameTheRuleOnlyInRuleTests(t *testing.T) {
+	samples := []analyzer.TestSampleInfo{{
+		ClassName: "com.example.Sqli", MethodName: "concat",
+		Rule: analyzer.TestRuleInfo{RulePath: "java/security/sqli.yaml", RuleID: "sql-injection"},
+	}}
+	if got := fmt.Sprint(sampleItems(ruleTests, samples)...); !strings.Contains(got, "java/security/sqli.yaml#sql-injection") {
+		t.Errorf("rule tests: %q does not name the rule", got)
+	}
+	if got := fmt.Sprint(sampleItems(modelTests, samples)...); got != "com.example.Sqli#concat" {
+		t.Errorf("model tests: got %q, want the sample alone", got)
 	}
 }
