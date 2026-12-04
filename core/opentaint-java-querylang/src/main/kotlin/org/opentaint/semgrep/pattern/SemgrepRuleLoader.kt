@@ -39,8 +39,6 @@ class SemgrepRuleLoader(
     private fun strategyFor(rule: SemgrepYamlRule): LanguageStrategy<*, *>? =
         rule.languages.orEmpty().firstNotNullOfOrNull { strategies[it.lowercase()] }
 
-    private fun strategyFor(ruleInfo: RuleInfo): LanguageStrategy<*, *>? =
-        ruleInfo.language?.let { strategies[it.lowercase()] }
 
     private fun <P : Any, R> automataBuilder(strategy: LanguageStrategy<P, R>) = SemgrepRuleAutomataBuilder(strategy)
 
@@ -147,26 +145,32 @@ class SemgrepRuleLoader(
 
         reportRuleIdIssues(ruleIdFilters, severity, useSemgrepStyleRuleId, trace)
 
-        parsedRules.values
-            .filterIsInstance<NormalRule<Formula>>()
-            .forEach { buildNormalRule(it) }
-
         val loaded = linkedMapOf<String, MutableList<Pair<TaintRuleFromSemgrep<*>, RuleMetadata>>>()
-        fun Rule<*>.addLoaded(rule: Pair<TaintRuleFromSemgrep<*>, RuleMetadata>?) {
-            rule ?: return
-            loaded.getOrPut(info.language ?: return, ::mutableListOf) += rule
-        }
-
-        builtNormalRules.values
-            .filterNot { it.skip() }
-            .forEach { it.addLoaded(loadNormalRule(it)) }
-
         val tagIndex = buildTagIndex()
         val excludedRuleIds = registeredRules.keys.filterTo(hashSetOf(), ruleIdFilters::excludes)
-        parsedRules.values
-            .filterIsInstance<JoinRule<*>>()
-            .filterNot { it.skip() }
-            .forEach { it.addLoaded(loadJoinRule(it, tagIndex, excludedRuleIds, trace)) }
+
+        // A rule runs for every language of the run that it lists, so it is built once per language.
+        for (language in strategies.keys) {
+            fun addLoaded(rule: Pair<TaintRuleFromSemgrep<*>, RuleMetadata>?) {
+                if (rule != null) loaded.getOrPut(language, ::mutableListOf) += rule
+            }
+
+            val languageRules = parsedRules.values.filter { language in it.info.languages }
+
+            builtNormalRules.clear()
+            languageRules
+                .filterIsInstance<NormalRule<Formula>>()
+                .forEach { buildNormalRule(it, language) }
+
+            builtNormalRules.values
+                .filterNot { it.skip() }
+                .forEach { addLoaded(loadNormalRule(it, language)) }
+
+            languageRules
+                .filterIsInstance<JoinRule<*>>()
+                .filterNot { it.skip() }
+                .forEach { addLoaded(loadJoinRule(it, language, tagIndex, excludedRuleIds, trace)) }
+        }
 
         val noRuleSelected = loaded.isEmpty()
         if (noRuleSelected) {
@@ -259,7 +263,7 @@ class SemgrepRuleLoader(
     private data class RuleInfo(
         val ruleId: String,
         val shortRuleId: String,
-        val language: String?,
+        val languages: List<String>,
         val primitiveTracking: Boolean,
         val overridesRuleId: String?,
         val isLibraryRule: Boolean,
@@ -391,10 +395,10 @@ class SemgrepRuleLoader(
 
     private val builtNormalRules = hashMapOf<String, NormalRule<BuiltRule>>()
 
-    private fun buildNormalRule(rule: NormalRule<Formula>) {
+    private fun buildNormalRule(rule: NormalRule<Formula>, language: String) {
         val trace = rule.info.ruleTrace
 
-        val strategy =  strategyFor(rule.info) ?: return
+        val strategy = strategies.getValue(language)
         val ruleAutomataBuilder = automataBuilder(strategy)
         val ruleAutomata = runCatching {
             ruleAutomataBuilder.build(rule.rule, trace)
@@ -419,11 +423,11 @@ class SemgrepRuleLoader(
         builtNormalRules[rule.info.ruleId] = NormalRule(taintAutomata, rule.info)
     }
 
-    private fun loadNormalRule(rule: NormalRule<BuiltRule>): Pair<TaintRuleFromSemgrep<*>, RuleMetadata>? {
+    private fun loadNormalRule(rule: NormalRule<BuiltRule>, language: String): Pair<TaintRuleFromSemgrep<*>, RuleMetadata>? {
         val trace = rule.info.ruleTrace
 
         val a2trTrace = trace.stepTrace(Step.AUTOMATA_TO_TAINT_RULE)
-        val strategy = strategyFor(rule.info) ?: return null
+        val strategy = strategies.getValue(language)
         val typeOps = strategy.typeOps
         return runCatching {
             val ctx = RuleConversionCtx(rule.info.ruleId, rule.modeModifier(), rule.info.sinkMeta, a2trTrace, typeOps)
@@ -445,17 +449,18 @@ class SemgrepRuleLoader(
 
     private fun loadJoinRule(
         rule: JoinRule<*>,
+        language: String,
         tagIndex: Map<String, List<String>>,
         excludedRuleIds: Set<String>,
         runTrace: SemgrepLoadTrace,
     ): Pair<TaintRuleFromSemgrep<*>, RuleMetadata>? {
         val trace = rule.info.ruleTrace
 
-        val taintAutomata = buildJoinRule(rule, tagIndex, excludedRuleIds, runTrace, trace.stepTrace(Step.BUILD))
+        val taintAutomata = buildJoinRule(rule, language, tagIndex, excludedRuleIds, runTrace, trace.stepTrace(Step.BUILD))
             ?: return null
 
         val a2trTrace = trace.stepTrace(Step.AUTOMATA_TO_TAINT_RULE)
-        val strategy = strategyFor(rule.info) ?: return null
+        val strategy = strategies.getValue(language)
         val typeOps = strategy.typeOps
         return runCatching {
             val ctx = RuleConversionCtx(rule.info.ruleId, rule.modeModifier(), rule.info.sinkMeta, a2trTrace, typeOps)
@@ -507,6 +512,7 @@ class SemgrepRuleLoader(
 
     private fun buildJoinRule(
         rule: JoinRule<*>,
+        language: String,
         tagIndex: Map<String, List<String>>,
         excludedRuleIds: Set<String>,
         runTrace: SemgrepLoadTrace,
@@ -516,7 +522,7 @@ class SemgrepRuleLoader(
         val aliasItemIds = hashMapOf<String, List<String>>()
         val itemRenames = hashMapOf<String, List<Pair<MetavarAtom, MetavarAtom>>>()
 
-        val strategy = strategyFor(rule.info) ?: return null
+        val strategy = strategies.getValue(language)
 
         for (ref in rule.refs) {
             if (ref.`as` in aliasItemIds) {
@@ -524,7 +530,7 @@ class SemgrepRuleLoader(
                 return null
             }
 
-            val refIds = resolveRefTargets(ref, rule.info, tagIndex, excludedRuleIds, runTrace, trace)
+            val refIds = resolveRefTargets(ref, rule.info, language, tagIndex, excludedRuleIds, runTrace, trace)
                 ?: return null
             if (refIds.isEmpty()) return null
 
@@ -578,6 +584,7 @@ class SemgrepRuleLoader(
     private fun resolveRefTargets(
         ref: SemgrepYamlJoinRuleRef,
         joinInfo: RuleInfo,
+        language: String,
         tagIndex: Map<String, List<String>>,
         excludedRuleIds: Set<String>,
         runTrace: SemgrepLoadTrace,
@@ -607,10 +614,10 @@ class SemgrepRuleLoader(
         // silently instead of failing the join.
         val matched = tagIndex[ref.tag].orEmpty().filter { taggedId ->
             val taggedInfo = parsedRules[taggedId]?.info
-            taggedInfo != null && !taggedInfo.isDisabled && taggedInfo.language == joinInfo.language
+            taggedInfo != null && !taggedInfo.isDisabled && language in taggedInfo.languages
         }
         if (matched.isEmpty()) {
-            trace.error(EmptyTagExpansion(ref.tag!!, joinInfo.language))
+            trace.error(EmptyTagExpansion(ref.tag!!, language))
             return null
         }
         val locallyExcludedRuleIds = ref.exclude.mapTo(hashSetOf()) {
@@ -655,11 +662,11 @@ class SemgrepRuleLoader(
         val sinkMeta = SinkMetaData(ruleCwe, semgrepRule.message, severity)
         val metadata = RuleMetadata(rule.ruleId, semgrepRule.id, semgrepRule.message, severity, semgrepRule.metadata)
         val overrides = semgrepRule.overrides(rule.pathInfo.ruleRelativePath)
-        val language = strategyFor(semgrepRule)?.language
+        val languages = semgrepRule.languages.orEmpty().map { it.lowercase() }.filter { it in strategies }.distinct()
         val primitiveTracking = semgrepRule.primitiveTrackingEnabled()
         return RuleInfo(
             rule.ruleId, semgrepRule.id,
-            language = language,
+            languages = languages,
             primitiveTracking = primitiveTracking,
             overridesRuleId = overrides,
             isLibraryRule = forceLibraryMode || semgrepRule.isLibraryRule(),
