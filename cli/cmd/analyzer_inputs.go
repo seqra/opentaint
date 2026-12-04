@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/models"
@@ -22,6 +23,15 @@ func addPassthroughModelsFlag(cmd *cobra.Command, paths *[]string) {
 	cmd.Flags().StringArrayVar(paths, "passthrough-models", nil,
 		"Pass-through models: a YAML file or a directory of them (repeatable)")
 	addDeprecatedFlagAlias(cmd.Flags(), "passthrough-models", "passthrough-approximations")
+}
+
+// checkTimeout rejects a timeout under one second. The analyzer takes the timeout in whole
+// seconds, and none of them as no limit.
+func checkTimeout(timeout time.Duration) error {
+	if timeout < time.Second {
+		return fmt.Errorf("invalid --timeout value `%s`, use 1s or more", utils.ShortDuration(timeout))
+	}
+	return nil
 }
 
 // checkModelInputs stops the command when a dataflow model path holds no models. It builds

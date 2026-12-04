@@ -287,6 +287,9 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets)
 
 	maxMemory, err := validation.ValidateScanInputs(userProjectPath, absProjectModelPath, customRulesets, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
+	if err == nil {
+		err = checkTimeout(globals.Config.Scan.Timeout)
+	}
 	if err != nil {
 		out.Blank()
 		out.FatalErr(err)

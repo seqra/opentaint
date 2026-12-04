@@ -111,6 +111,9 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if err != nil {
 		out.FatalErr(fmt.Errorf("invalid --max-memory value `%s`: %w", opts.maxMemory, err))
 	}
+	if err := checkTimeout(opts.timeout); err != nil {
+		out.FatalErr(err)
+	}
 
 	outputDir := opts.outputDir
 	if outputDir == "" {
@@ -126,17 +129,12 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		}
 	}
 
-	timeoutSeconds := int64(opts.timeout / time.Second)
-	if timeoutSeconds <= 0 {
-		timeoutSeconds = 600
-	}
-
 	ruleLoadReportPath := filepath.Join(outputDir, "rule-load-report.json")
 	builder := NewAnalyzerBuilder().
 		SetProject(nativeProjectPath).
 		SetOutputDir(outputDir).
 		SetSarifFileName(testSarifFile).
-		SetIfdsAnalysisTimeout(timeoutSeconds).
+		SetIfdsAnalysisTimeout(int64(opts.timeout / time.Second)).
 		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnableRunRuleTests()
 
