@@ -206,12 +206,12 @@ func bindScanFlags(cmd *cobra.Command) {
 func addConfigFields(cmd *cobra.Command, sb *output.SectionBuilder) {
 	if cmd.Annotations != nil && cmd.Annotations["PrintConfig"] == "true" {
 		if globals.Config.Output.Debug {
-			sb.Field("Log level", "debug")
+			sb.FieldNode("Log level", "debug")
 			if viper.ConfigFileUsed() != "" {
-				sb.Field("Config file", viper.ConfigFileUsed())
+				sb.FieldNode("Config file", viper.ConfigFileUsed())
 			}
 			if globals.LogPath != "" {
-				sb.Field("Log", globals.LogPath)
+				sb.FieldNode("Log", globals.LogPath)
 			}
 		}
 	}
