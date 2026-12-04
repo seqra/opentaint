@@ -185,7 +185,10 @@ func initConfig(cmd *cobra.Command) {
 	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	viper.AutomaticEnv() // read in environment variables that match
 
-	_ = viper.ReadInConfig()
+	// Without --config there is no config file to read.
+	if err := viper.ReadInConfig(); err != nil && globals.ConfigFile != "" {
+		out.Fatal(fmt.Sprintf("Failed to read the config file `%s`", globals.ConfigFile), err)
+	}
 	_ = viper.Unmarshal(&globals.Config)
 }
 
