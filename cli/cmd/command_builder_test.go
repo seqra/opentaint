@@ -138,3 +138,37 @@ func TestAutobuilderBuildNativeCommandRoutesDependenciesToDependencyFlag(t *test
 		t.Fatalf("package com.example not passed as --pkg; command was %v", cmd)
 	}
 }
+
+func TestAnalyzerBuilderEmitsRuleIDIncludeAndExclude(t *testing.T) {
+	cmd := NewAnalyzerBuilder().
+		SetProject("p.yaml").
+		AddRuleID("a.yaml:keep").
+		AddRuleID("java.security.keep").
+		AddRuleIDExclude("a.yaml:drop").
+		AddRuleIDExclude("java.security.drop").
+		BuildNativeCommand()
+
+	for _, pair := range [][2]string{
+		{"--semgrep-rule-id", "a.yaml:keep"},
+		{"--semgrep-style-rule-id", "java.security.keep"},
+		{"--semgrep-rule-id-exclude", "a.yaml:drop"},
+		{"--semgrep-style-rule-id-exclude", "java.security.drop"},
+	} {
+		if !containsFlagPair(cmd, pair[0], pair[1]) {
+			t.Errorf("missing %s %s: %v", pair[0], pair[1], cmd)
+		}
+	}
+}
+
+func TestAnalyzerBuilderExclusionOnlyEmitsNoInclusionFlags(t *testing.T) {
+	cmd := NewAnalyzerBuilder().
+		SetProject("p.yaml").
+		AddRuleIDExclude("a.yaml:drop").
+		BuildNativeCommand()
+
+	for i, arg := range cmd {
+		if arg == "--semgrep-rule-id" {
+			t.Errorf("unexpected inclusion flag at %d: %v", i, cmd)
+		}
+	}
+}

@@ -59,7 +59,7 @@ func (f Filters) matches(r *Result) bool {
 	if len(f.Paths) > 0 && !matchPath(r, f.Paths) {
 		return false
 	}
-	if len(f.Severities) > 0 && !matchSeverity(r, f.Severities) {
+	if len(f.Severities) > 0 && !MatchesSeverity(r, f.Severities) {
 		return false
 	}
 	if len(f.RuleIDs) > 0 && !matchRuleID(r, f.RuleIDs) {
@@ -90,9 +90,9 @@ func matchPath(r *Result, patterns []string) bool {
 	return false
 }
 
-// matchSeverity reports whether the result's level equals any supplied level
+// MatchesSeverity reports whether the result's level equals any supplied level
 // (case-insensitive). A nil/empty level is treated as "note".
-func matchSeverity(r *Result, levels []string) bool {
+func MatchesSeverity(r *Result, levels []string) bool {
 	actual := strings.ToLower(string(findingLevel(r)))
 	for _, l := range levels {
 		if strings.ToLower(strings.TrimSpace(l)) == actual {
@@ -115,13 +115,13 @@ func ruleLeaf(id string) string {
 	return id
 }
 
-// matchRuleID reports whether the result's rule-id matches any supplied value as
-// a full-id exact match, a leaf exact match, or a doublestar glob over the full id.
 func matchRuleID(r *Result, values []string) bool {
-	if r.RuleID == nil {
-		return false
-	}
-	full := *r.RuleID
+	return r.RuleID != nil && MatchesRuleID(*r.RuleID, values)
+}
+
+// MatchesRuleID reports whether the rule ID full matches any supplied value as a full-id exact
+// match, a leaf exact match, or a doublestar glob over the full id.
+func MatchesRuleID(full string, values []string) bool {
 	leaf := ruleLeaf(full)
 	for _, v := range values {
 		// skip blank values (cobra StringArrayVar can yield them) so an empty

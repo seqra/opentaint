@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"github.com/seqra/opentaint/internal/globals"
 	"github.com/spf13/cobra"
 )
 
@@ -23,15 +24,14 @@ var testRuleReachabilityCmd = &cobra.Command{
 		if reachabilityEntryPoint != "" {
 			out.Warn("On Spring projects, this method is added to the auto-discovered entry points, not used to restrict them")
 		}
-		cfg := reachabilityScanConfig(scanFlags, args[0], reachabilityEntryPoint)
+		globals.Config.Rules.Only = []string{args[0]}
+		cfg := reachabilityScanConfig(scanFlags, reachabilityEntryPoint)
 		runScan(cmd, prepareScanConfig(cfg, args[1:]))
 	},
 }
 
-func reachabilityScanConfig(base ScanConfig, ruleID, entryPoint string) ScanConfig {
-	base.RuleID = []string{ruleID}
+func reachabilityScanConfig(base ScanConfig, entryPoint string) ScanConfig {
 	base.DebugFactReachabilitySarif = true
-	base.ExpandRuleRefs = true
 	if entryPoint != "" {
 		base.DebugRunAnalysisOnSelectedEntryPoints = entryPoint
 	}

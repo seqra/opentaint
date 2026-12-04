@@ -84,6 +84,10 @@ type Autobuilder struct {
 
 type Rules struct {
 	Version string `mapstructure:"version"`
+	// Only and Exclude select the rules that the analyzer runs by the full ID <path>:<id> or by the
+	// dotted ID of the SARIF report.
+	Only    []string `mapstructure:"only"`
+	Exclude []string `mapstructure:"exclude"`
 }
 
 type GoServer struct {
