@@ -10,16 +10,17 @@ import (
 
 func TestPassedLine(t *testing.T) {
 	for _, tc := range []struct {
-		kind             testKind
-		passed, disabled int
-		want             string
+		kind                      testKind
+		passed, skipped, disabled int
+		want                      string
 	}{
-		{modelTests, 2, 0, "All 2 model tests passed"},
-		{ruleTests, 1, 0, "1 rule test passed"},
-		{ruleTests, 3, 1, "All 3 rule tests passed, 1 disabled"},
+		{modelTests, 2, 0, 0, "All 2 model tests passed"},
+		{ruleTests, 1, 0, 0, "1 rule test passed"},
+		{ruleTests, 3, 0, 1, "All 3 rule tests passed, 1 disabled"},
+		{ruleTests, 3, 2, 1, "All 3 rule tests passed, 2 skipped, 1 disabled"},
 	} {
-		if got := passedLine(tc.kind, tc.passed, tc.disabled); got != tc.want {
-			t.Errorf("passedLine(%q, %d, %d) = %q, want %q", tc.kind, tc.passed, tc.disabled, got, tc.want)
+		if got := passedLine(tc.kind, tc.passed, tc.skipped, tc.disabled); got != tc.want {
+			t.Errorf("passedLine(%q, %d, %d, %d) = %q, want %q", tc.kind, tc.passed, tc.skipped, tc.disabled, got, tc.want)
 		}
 	}
 }
