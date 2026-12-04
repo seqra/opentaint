@@ -112,6 +112,9 @@ func prepareScanConfig(cfg ScanConfig, args []string) ScanConfig {
 	if cfg.Recompile && cfg.ProjectModelPath != "" {
 		out.Fatalf("Cannot use --recompile with --project-model")
 	}
+	if cfg.ErrorOnFindings && len(cfg.ErrorOnSeverity) > 0 {
+		out.Fatalf("Cannot use --error-on-findings with --error-on-severity")
+	}
 	if len(args) > 0 {
 		cfg.UserProjectPath = args[0]
 	} else {
