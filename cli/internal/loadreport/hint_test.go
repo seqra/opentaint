@@ -30,6 +30,17 @@ func TestHint(t *testing.T) {
 		},
 		{"java/refs.yaml:tant", []string{"java/refs.yaml:join", "java/taint.yaml:taint"}, "did you mean `java/taint.yaml:taint`?"},
 		{"bar", []string{"bat", "baz", "foo"}, "did you mean `bat` or `baz`?"},
+		{"sql-injection", []string{"java.security.sql-injection", "java.security.xss"}, "did you mean `java.security.sql-injection`?"},
+		{
+			"sql-injection",
+			[]string{"java/security/sqli.yaml:sql-injection", "java/security/xss.yaml:xss"},
+			"did you mean `java/security/sqli.yaml:sql-injection`?",
+		},
+		{"java/security/sqli.yaml", []string{"java/security/sqli.yaml:jdbc", "java/security/sqli.yaml:jpa"}, "did you mean `java/security/sqli.yaml:jdbc` or `java/security/sqli.yaml:jpa`?"},
+		{"java", []string{"java.a", "java.b", "java.c", "java.d"}, "use java.a, java.b, java.c, or java.d"},
+		{"java", []string{"java.a", "java.b", "java.c", "java.d", "java.e", "java.f", "java.g", "java.h", "java.i"}, ""},
+		{"", []string{"from", "taintKind", "to"}, "use from, taintKind, or to"},
+		{"foo", []string{"from", "taintKind", "to"}, "use from, taintKind, or to"},
 		{"BLOCKER", severities, "use CRITICAL, ERROR, HIGH, INFO, LOW, MEDIUM, NOTE, or WARNING"},
 		{"confidence", ruleKeys, ""},
 	} {

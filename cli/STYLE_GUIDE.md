@@ -141,7 +141,10 @@ steps go in the output.
   `Total: 3 models loaded, 1 file skipped, 2 warnings`
 
 - The analyzer writes the messages of its reports in the form of this guide, and the CLI prints
-  them as they are. It does not cut, split, or join them
+  them as they are. A cause that is the text of another program, such as a parser or an
+  exception, is not in this form. Each line of it takes one line, cut at the width of the
+  terminal with `…`, and past 5 lines the causes of one problem are cut as a long list is. The
+  output names the file that holds the full text
 
 - A usage error, such as an unknown flag or command, ends with ``Run `<command> --help` for
   usage``, the help of the command that the user ran. A mistyped command comes with
