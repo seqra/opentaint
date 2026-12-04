@@ -507,6 +507,42 @@ is never confirmed. The cut is the cell "a STAR added fact above an entry: none"
 together with the rule that a STAR caller fact does not read a deeper premise (`satisfies`, `Reference.kt:189-190`).
 NF1 + ES2 lose it at the same cell: there is no TAINT start, so neither the FLOW form nor ES2 acts.
 
+## The above-entry rule (proto, the user's proposal)
+
+Rule: at a demand entry `x.p`, an added STAR fact `x.q.*/E`, where `q` is a strict prefix of `p` and the first
+accessor of `p` after `q` is not in `E`, gives the start `x.q.*/∅`, at the added fact's own path. The caller then
+reads the rows at its own premise, so `satisfies` does not change.
+
+The proto `AboveProto` (`-Dopentaint.protoAbove=1`, proto `96a8a7cbb`) needed four changes:
+
+| # | Place | Change |
+| --- | --- | --- |
+| A1 | emission, `emit` | the new cell |
+| A2 | emission, the entry trie (`FrozenDemandTrie.kt:129-133`) | a STAR added fact visits entries below it; CURRENT stops at its own path |
+| A3 | intersection, the C5 image (`canStoreInitial` → `insideDemand`) | it accepts a STAR `/∅` start strictly above the entry |
+| A4 | intersection, the pair lookup by start path (`DemandStore.kt:79`, `:251`, `lookupPrefixes`) | entries below the start are found too (`around`) |
+
+Without A3 and A4, `m3` gets the start `ret.*/∅` and derives `y.h.[any]` D, but no row is stored. The rows of the
+new start keep their premise (`x.q.*`) and are restricted by the pair exit only. A D row of the new start hands off
+the pair `(conclusion; x.q.*/∅)`, whose exit is wider than the old entry: `m: (y.h.[any]; ret.*/∅)`.
+
+| Arm | direct | wrapped | plain |
+| --- | --- | --- | --- |
+| CURRENT + rule | confirmed | confirmed, run 5 | confirmed, run 5 (was empty) |
+| NF1 + rule | confirmed | confirmed, run 5 (was empty) | confirmed, run 5 |
+| NF1 + ES2 + rule | confirmed | confirmed, run 5 (was empty) | confirmed, run 5 |
+
+NF1 + ES2, wrapped:
+- In run 2, `k`'s FLOW fact `r.*/∅` gets the start `m: ret.*/∅` N, and `k` stores `ret.f.*/∅ → a.h.[any]` D. `k` now
+  has the FLOW pair `(a.h.[any]; ret.f.*/∅)`, so PO-E2-4 holds at `k`.
+- The TAINT leaf `a.h.[any](T)` joins the FLOW row (LJ4: a FLOW start of the same path runs).
+- In run 3, `k`'s entry `a.h` is FLOW only, so ES2f does not act at `k`. The route goes through the record
+  `k: a.h.*/∅ → ret.f.f.*/∅` N, as in CURRENT.
+
+The proto has no ES1. ES1f, at the `ro` FLOW entry `a.h`, would keep only the companion `a.h.$`. That would drop
+the run-3 D row `a.h.q.*/∅ → ret.f.f.[any]`, the source of the run-4 pair. Whether the cut of the record read at
+the sink still hands off demand is not traced.
+
 ## Validation
 
 **Source.**
