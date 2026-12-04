@@ -77,6 +77,8 @@ User words that started rules (the spec states the rules without them):
 | 27 | compaction; U-K25 opened | "We need to compact and condence the spec: 1) Remove all staled/resolved/non-needed anymore references/blocks 2) Move out all historical background into a separate file. Keep here an actual spec only" |
 | 28 | U-K24 (a): ES2 stays; PO-E2-4 without the FLOW form (spec §4.2.2); U-K26 opened | "U-k24 -- select a. ES2 stays and must be proven (we definitely can prove it)" |
 | 28 | U-K25: only a run-2 carry answer; the code read shows that NZ4 has no carry input (spec SC-C3) | "U-k25 -- this is a special run-2 case, which result from a special run-1 rules. So, it shoudn't touch any rules which may affect later runs" |
+| 29 | EA1 (spec §4.4) | "The most important part is initial fact emission. Consider x.f.[rw] demand and x.* added fact. What fact is emited?"; "I think that we need a new emission rule: if we have a x.f.something demand and we have x.* (strictly below) added fact, we should emit x.*" |
+| 29 | IA1-IA4 (spec §5.2) | "Note that if we update emission rules, we also need to update summary intersection rules"; "Yes, write the rules to the spec" |
 | 11 | ES1 | "it is always sound to start with `x.$` whenever we have a `x.[ro-any]`" |
 | 12 | ES2 | "`[ro-any]` after forward means we only read from location, but have no missed writes. Therefore, if we have a T demand for the next iteration, the only suitable fact is `$` (otherwise write required). Also, if we have some flow, the Flow demand would exist (or a corresponding Flow summary record)." The cells ES2a, ES2d, ES2f were the user's cases 2.2, 2.3, 2.1 |
 | 13 | §4.2.1 | "check that `$` premise summary can be applied to the MUST fact" |
@@ -236,6 +238,37 @@ runs"):
 * New open question U-K26 (spec §10.1): (a1) ES2 reads `ro` only from a TAINT pair with a FLOW cover in the same store
   (preferred); (b) withdraw ES2; (c) keep ES2 as written and accept E2V1.
 * The spec text before this round: §10.9 here. No engine change; no Lean change (150 theorems).
+
+Round 29 (user, 4 Dec: "I think that we need a new emission rule: if we have a x.f.something demand and we have x.*
+(strictly below) added fact, we should emit x.*"; "Note that if we update emission rules, we also need to update
+summary intersection rules"; "Yes, write the rules to the spec"):
+
+* Evidence before the rule (`docs/design/any-kinds-e2v1-trace-20261204.md`; `proto/flow-twin-20261204`):
+  * The E2V1 engine trace (a wrapped variant: `k` stores `m`'s result in `w.f`; limits `1,1,2,3,4`). CURRENT keeps the
+    route only through the FLOW form of `m`'s TAINT start, which comes from the TAINT-only `cond` edge. `k` has no FLOW
+    pair in CURRENT either: in B run 2 its FLOW fact `r.*/∅` lies above `m`'s FLOW entry `ret.f`, and C2 gives a STAR
+    added fact above an entry no start. NF1 + ES2: ES2f at `k` in F run 3, the report is empty. NF1 alone: empty too.
+  * The plain shape (the same code without `cond`, `401e9f1e6`): CURRENT loses a true route (empty report), and so does
+    NF1 + ES2. The cut: `emit` gives none above an entry (`:53-63`), and `satisfies` does not let a STAR caller fact read
+    a deeper premise (`Reference.kt:189-191`).
+* The rule (the user's words above; "strictly below" = the entry is strictly below the added fact): EA1 (spec §4.4).
+  A STAR added fact `x.q.*/excl` above an entry `x.p` (any tail except `[any-taint]`, any kind) whose exclusion admits
+  `first(p after q)` gets the start `x.q.*/∅` at its own path. It reads no kind: a `$` start at `x.q` would miss a write
+  below `x.q` (EAV1). The caller reads the rows at its own premise, so §2.1 does not change.
+* The intersection (spec §5.2): IA1 the C5 image accepts the start above its entry; IA2 the row keeps its premise, and
+  the conclusion is restricted by the exit only; IA3 the pair lookup by start path takes the entries below the start
+  too; IA4 (CURRENT code) the hand-off exit is the start. A narrowed premise (`x.p.*`) would not be read by the caller
+  (CA13). The proto needed four code sites: the `emit` cell, the entry trie DFS for a STAR added fact
+  (`FrozenDemandTrie.kt:131`), `canEmitInitial`/`canStoreInitial`, and `byEntry.around` at `DemandStore.kt:79`,
+  `:247`. With the emission part only, the start ran and derived `y.h.[any]` D, but no row was stored.
+* Measured (`96a8a7cbb`, `-Dopentaint.protoAbove=1`; arms CURRENT, NF1, NF1 + ES2; shapes direct, wrapped, plain): all
+  nine runs confirm the route. Without the rule: CURRENT loses plain; NF1 loses wrapped; NF1 + ES2 loses wrapped and
+  plain. The proto has no ES1 (B28).
+* U-K26 (spec §10.1): option (d) EA1 alone is added and preferred; (a1) stays as a fallback. The §4.2.2 induction
+  break ("a STAR added fact at `e` meets no FLOW entry strictly below `e`") is gone with EA1 (INFERENCE in general;
+  MEASURED on E2V1).
+* New rows: DV-A (§8.5), the §8.1 emission and intersection rows, B27-B29 (§12). No engine change on
+  `saloed/bidirectional`; no Lean change (150 theorems).
 
 ## 4. Rejected and superseded options
 
