@@ -1,8 +1,5 @@
 package org.opentaint.common.sast
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import org.opentaint.common.sast.sarif.SarifGenerationOptions
 import org.opentaint.go.sast.project.GoProjectAnalysisOptions
 import org.opentaint.jvm.sast.project.ProjectAnalysisOptions
@@ -11,16 +8,17 @@ import org.opentaint.project.Project
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
-import kotlin.io.path.readText
+import kotlin.io.path.exists
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class EmptyRuleSelectionTest {
     private val tmp: Path = Files.createTempDirectory("empty-rule-selection-test")
 
     @Test
-    fun `selection without rules skips the analysis and writes an empty report`() {
+    fun `selection without rules skips the analysis and writes no report`() {
         val rulesRoot = tmp.resolve("rules").createDirectories()
         rulesRoot.resolve("rules.yaml").writeText(
             """
@@ -51,9 +49,6 @@ class EmptyRuleSelectionTest {
         val status = CommonProjectAnalyzer(project, outputDir, runInTestMode = false, options).run()
 
         assertEquals(ProjectAnalysisStatus.OK, status)
-        val runs = Json.parseToJsonElement(outputDir.resolve(SarifGenerationOptions.DEFAULT_FILE_NAME).readText())
-            .jsonObject.getValue("runs").jsonArray
-        assertEquals(1, runs.size)
-        assertEquals(0, runs.single().jsonObject.getValue("results").jsonArray.size)
+        assertFalse(outputDir.resolve(SarifGenerationOptions.DEFAULT_FILE_NAME).exists())
     }
 }
