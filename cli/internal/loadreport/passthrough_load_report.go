@@ -1,10 +1,6 @@
-package load_trace
+package loadreport
 
 import (
-	"encoding/json"
-	"fmt"
-	"os"
-
 	"github.com/seqra/opentaint/internal/output"
 )
 
@@ -16,29 +12,14 @@ type PassThroughLoadReport struct {
 
 // PassThroughModelFile is a pass-through model file. The analyzer skips a file with an error.
 type PassThroughModelFile struct {
-	Path     string               `json:"path"`
-	Language string               `json:"language,omitempty"`
-	Models   int                  `json:"models"`
-	Errors   []PassThroughProblem `json:"errors,omitempty"`
-	Warnings []PassThroughProblem `json:"warnings,omitempty"`
-}
-
-// PassThroughProblem is an error or a warning about a pass-through model file.
-type PassThroughProblem struct {
-	Message string   `json:"message"`
-	Causes  []string `json:"causes,omitempty"`
+	Path     string `json:"path"`
+	Language string `json:"language,omitempty"`
+	Models   int    `json:"models"`
+	Problems
 }
 
 func ReadPassThroughLoadReport(path string) (*PassThroughLoadReport, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var report PassThroughLoadReport
-	if err := json.Unmarshal(data, &report); err != nil {
-		return nil, fmt.Errorf("failed to parse `%s`: %w", path, err)
-	}
-	return &report, nil
+	return readReport[PassThroughLoadReport](path)
 }
 
 // HasProblems reports whether a file has an error or a warning.
@@ -55,14 +36,7 @@ func (r *PassThroughLoadReport) HasProblems() bool {
 func (r *PassThroughLoadReport) Print(out *output.Printer) {
 	var files []any
 	for _, file := range r.Files {
-		var items []any
-		for _, problem := range file.Errors {
-			items = append(items, out.ProblemItem(true, problem.Message, problem.Causes...))
-		}
-		for _, problem := range file.Warnings {
-			items = append(items, out.ProblemItem(false, problem.Message, problem.Causes...))
-		}
-		if len(items) > 0 {
+		if items := file.items(out, 2); len(items) > 0 {
 			files = append(files, out.GroupItem(file.Path, items...))
 		}
 	}

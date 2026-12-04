@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/seqra/opentaint/internal/analyzer"
+	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/testmodel"
 	"github.com/seqra/opentaint/internal/utils"
@@ -130,11 +131,13 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		timeoutSeconds = 600
 	}
 
+	ruleLoadReportPath := filepath.Join(outputDir, "rule-load-report.json")
 	builder := NewAnalyzerBuilder().
 		SetProject(nativeProjectPath).
 		SetOutputDir(outputDir).
 		SetSarifFileName(testSarifFile).
 		SetIfdsAnalysisTimeout(timeoutSeconds).
+		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnableRunRuleTests()
 
 	if opts.kind == ruleTests {
@@ -186,7 +189,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	// Results left by an earlier run would pass for the results of this one.
 	resultPath := filepath.Join(outputDir, testResultFile)
 	sarifPath := filepath.Join(outputDir, testSarifFile)
-	for _, path := range []string{resultPath, sarifPath, passthroughReportPath} {
+	for _, path := range []string{resultPath, sarifPath, ruleLoadReportPath, passthroughReportPath} {
 		if err := utils.RemoveIfExists(path); err != nil {
 			fail("Failed to remove the old test results", err)
 		}
@@ -201,10 +204,25 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if err != nil {
 		fail("Failed to read the test results", err)
 	}
+	ruleLoadReport, err := loadreport.ReadRuleLoadReport(ruleLoadReportPath)
+	if err != nil {
+		fail("Failed to read the rule load report", err)
+	}
 	out.Blank()
-	if report := readPassthroughLoadReport(passthroughReportPath); report != nil {
+	shownRuleLoadReportPath := ""
+	if ruleLoadReport.HasProblems() {
+		ruleLoadReport.Print(out)
+		out.Blank()
+		shownRuleLoadReportPath = ruleLoadReportPath
+	}
+	if report := readPassthroughLoadReport(passthroughReportPath); report != nil && report.HasProblems() {
 		report.Print(out)
 		out.Blank()
+	}
+	// The analyzer skips every sample when the rule loading stops the run.
+	if len(ruleLoadReport.Errors) > 0 {
+		loadreport.PrintErrors(out, ruleLoadReport.Errors)
+		os.Exit(1)
 	}
 
 	if tr.Failed() == 0 && len(tr.Success) == 0 {
@@ -216,7 +234,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		return
 	}
 
-	printFailedTests(opts, tr, resultPath)
+	printFailedTests(opts, tr, resultPath, shownRuleLoadReportPath)
 	suggestions := withLogSuggestion()
 	// The analyzer writes no SARIF report when no sample ran, for example when every sample is
 	// skipped.
@@ -234,8 +252,9 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	os.Exit(2)
 }
 
-// printFailedTests prints the number of passed tests and the failed samples by category.
-func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPath string) {
+// printFailedTests prints the number of passed tests, the failed samples by category, and the
+// outputs. ruleLoadReportPath is empty when the rule load report is not among them.
+func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPath, ruleLoadReportPath string) {
 	sb := out.Section(opts.kind.title()+" Test Results").
 		Field("Passed", len(tr.Success))
 	for _, category := range []struct {
@@ -260,7 +279,11 @@ func printFailedTests(opts testProjectOptions, tr *analyzer.TestResult, resultPa
 	if len(tr.Disabled) > 0 {
 		sb.Field("Disabled", len(tr.Disabled))
 	}
-	sb.Field("Results", resultPath).Render()
+	sb.Field("Results", resultPath)
+	if ruleLoadReportPath != "" {
+		sb.Field("Rule load report", ruleLoadReportPath)
+	}
+	sb.Render()
 
 	out.Blank()
 	out.Printf("%s tests failed: %d of %d", opts.kind.title(), tr.Failed(), tr.Failed()+len(tr.Success))

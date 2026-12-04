@@ -1,4 +1,4 @@
-package load_trace
+package loadreport
 
 import (
 	"os"
@@ -14,8 +14,8 @@ func timestampedPath(dir, prefix string) (string, error) {
 	return filepath.Join(dir, prefix+time.Now().Format("2006-01-02_15-04-05")+".json"), nil
 }
 
-func RuleLoadTracePathIn(dir string) (string, error) {
-	return timestampedPath(dir, "rule-load-trace-")
+func RuleLoadReportPathIn(dir string) (string, error) {
+	return timestampedPath(dir, "rule-load-report-")
 }
 
 func PassthroughLoadReportPathIn(dir string) (string, error) {

@@ -1,12 +1,9 @@
 package validation
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 
-	"github.com/seqra/opentaint/internal/load_trace"
 	"github.com/seqra/opentaint/internal/sarif"
 	"github.com/seqra/opentaint/internal/utils/project"
 )
@@ -42,22 +39,4 @@ func ValidateSarifOutput(absSarifPath string) (*sarif.Report, error) {
 	}
 
 	return report, nil
-}
-
-func ValidateRuleLoadTraceOutput(absSemgrepRuleLoadTracePath string) (*load_trace.SemgrepLoadTrace, error) {
-	if _, err := requireFileExists(absSemgrepRuleLoadTracePath, "rule load trace file"); err != nil {
-		return nil, err
-	}
-
-	data, err := os.ReadFile(absSemgrepRuleLoadTracePath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read rule load trace `%s`: %w", absSemgrepRuleLoadTracePath, err)
-	}
-
-	var trace load_trace.SemgrepLoadTrace
-	if err := json.Unmarshal(data, &trace); err != nil {
-		return nil, fmt.Errorf("failed to parse rule load trace `%s`: %w", absSemgrepRuleLoadTracePath, err)
-	}
-
-	return &trace, nil
 }
