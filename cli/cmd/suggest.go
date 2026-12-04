@@ -106,6 +106,23 @@ func rerun(drop string, add ...string) string {
 	return strings.Join(words, " ")
 }
 
+// confirm asks the user before a change and reports whether to make it. When the user declines,
+// it prints cancelled. Without a terminal there is nobody to ask: it warns that the command
+// skipped the change, and gives the run with --yes as the step to goal.
+func confirm(prompt, change, goal, cancelled string) bool {
+	if !out.IsInteractive() {
+		out.Blank()
+		out.Warn("Skipped "+change, "there is no terminal to confirm on")
+		out.Suggest(goal, rerun("yes", "--yes"))
+		return false
+	}
+	if !out.Confirm(prompt, false) {
+		out.Print(cancelled)
+		return false
+	}
+	return true
+}
+
 // currentFlagArg returns arg, --name or --name=value, with the new name of a renamed flag.
 func currentFlagArg(cmd *cobra.Command, arg string) string {
 	name, value, hasValue := strings.Cut(arg, "=")

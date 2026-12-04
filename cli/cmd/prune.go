@@ -112,11 +112,8 @@ var pruneCmd = &cobra.Command{
 			return
 		}
 
-		if !pruneYes {
-			if !out.Confirm("Delete these artifacts?", false) {
-				out.Print("Prune cancelled")
-				return
-			}
+		if !pruneYes && !confirm("Delete these artifacts?", "the deletion", "To delete these artifacts, run:", "Prune cancelled") {
+			return
 		}
 
 		if err := utils.DeleteArtifacts(result.Stale); err != nil {
