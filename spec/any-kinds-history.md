@@ -3,7 +3,7 @@
 Companion of `spec/any-kinds.md`. The spec holds the current rules and the open questions. This file holds the
 background: where the work came from, the requests and decisions of each review round, the rejected and superseded
 options, the prototype defects, the review of the VERIFIED part, the id map of round 5, and (§10) the spec text that
-round 27 moved out. Ids refer to the spec of the round named in each entry; the current ids are in the spec.
+rounds 27 and 28 moved out. Ids refer to the spec of the round named in each entry; the current ids are in the spec.
 
 ## 1. Origin
 
@@ -75,6 +75,8 @@ User words that started rules (the spec states the rules without them):
 | 25 | U-K16: NF1, SC1-SC3 | "Ok, thus: 1) Let's properly design the fix during the 1->2 handoff 2) Fix the initial emission rules, since we don't need to emit such twins anymore" |
 | 26 | U-K16: NF1 and SC1 stand; G1 later | "Ok, my decision is: pick fix and remove twins. We will fix stirling issues later"; "Not implement. We are writing a spec now" |
 | 27 | compaction; U-K25 opened | "We need to compact and condence the spec: 1) Remove all staled/resolved/non-needed anymore references/blocks 2) Move out all historical background into a separate file. Keep here an actual spec only" |
+| 28 | U-K24 (a): ES2 stays; PO-E2-4 without the FLOW form (spec §4.2.2); U-K26 opened | "U-k24 -- select a. ES2 stays and must be proven (we definitely can prove it)" |
+| 28 | U-K25: only a run-2 carry answer; the code read shows that NZ4 has no carry input (spec SC-C3) | "U-k25 -- this is a special run-2 case, which result from a special run-1 rules. So, it shoudn't touch any rules which may affect later runs" |
 | 11 | ES1 | "it is always sound to start with `x.$` whenever we have a `x.[ro-any]`" |
 | 12 | ES2 | "`[ro-any]` after forward means we only read from location, but have no missed writes. Therefore, if we have a T demand for the next iteration, the only suitable fact is `$` (otherwise write required). Also, if we have some flow, the Flow demand would exist (or a corresponding Flow summary record)." The cells ES2a, ES2d, ES2f were the user's cases 2.2, 2.3, 2.1 |
 | 13 | §4.2.1 | "check that `$` premise summary can be applied to the MUST fact" |
@@ -207,6 +209,33 @@ met by "the NZ fix" in K.2 verdict 1, TR3c, BR7c, DS8, DS15, NZE6a, DV-N3 and M1
 goes, but the static carry keeps one (SC-C3): a FLOW `$` start of run 2 with the carry exit `S.p.$`. The spec rows now
 name this exception and point to U-K25 (spec §10.2): (a) NZ4 gives `[rw-any]` D; (b) a read below a FLOW D STAR fact of
 a restricted run is `rw`. Preferred (b). The question waits for the user.
+
+Round 28 (user, 4 Dec: "U-k24 -- select a. ES2 stays and must be proven (we definitely can prove it)"; "U-k25 -- this
+is a special run-2 case, which result from a special run-1 rules. So, it shoudn't touch any rules which may affect later
+runs"):
+
+* U-K25 is closed without a rule. The code read shows that the case does not occur. C5 builds the carry pair from the
+  premise after NZ1: `retainSummary` normalizes the FLOW pair at `BlockRunState.kt:921` before C5 at `:946-951` (the
+  loop path at `LoopConsumerObservation.kt:77`), and a FLOW premise has a FLOW tree (K6, `checkKinds` `:731`). So a
+  FLOW `$` carry start reaches `staticCarry` (`DemandStore.kt:253`) as `S.p.*/∅`, and the carry exit is STAR. The
+  round-27 SC-C3 (the exit `S.p.$`) was an INFERENCE from the C2 side, and it was wrong. NZ-R1 holds in every
+  restricted run (spec §5.1; SC-C3 VERIFIED). No rule changed, so no rule of a later run changed. The U-K25 notes in
+  K.2, DS8, DS15, TR3c, NZ4, NZE, LF6, DV-N3 and M10 are gone; B21 is removed; B14 is now a count (expect 0).
+* Before the code read, a carry-local rule was designed for the user's U-K25 words (SC4, §4.9 here). It is not needed.
+* U-K24 (a) is applied: ES2 stays. Spec §4.2.2 derives PO-E2-4 without the FLOW form by induction over the runs
+  (PO4-1..PO4-7): the run-1 FLOW policy start covers every run-1 TAINT start (VERIFIED); statement edges keep the cover
+  (INFERENCE); HZ1, the pair exits, C2 and C5 keep it (VERIFIED); a `$` exit and a mark change give no `ro` consumer
+  pair (VERIFIED). The induction breaks at the TAINT-only edges. E2V1 is the shape: a same-mark conditional source
+  with a sub-path condition gives a TAINT `[any]` pair at `ret` and no FLOW entry at or above it. A STAR added fact at
+  `ret` gets a TAINT start and no FLOW start, its `ro` pair at `y.h` has no cover, and ES2f loses the route
+  `a.h.q` → `r.f.q` (INFERENCE, not traced). A selected-mark cleaner (CL7) also breaks PO4-2, but its consumer passes
+  the same cleaner and joins its `ro` leaves into `rw` (INFERENCE).
+* Considered and not used for E2V1: a CL7 shape (the consumer re-widens, see above); a conversion (the exit mark drops
+  the consumer leaf, PO4-7); a `$` producer start (a `$` exit leaves no `[any]` leaf, PO4-6); a FLOW must record after
+  HZ1 (the TAINT D leaf goes too, PO4-3).
+* New open question U-K26 (spec §10.1): (a1) ES2 reads `ro` only from a TAINT pair with a FLOW cover in the same store
+  (preferred); (b) withdraw ES2; (c) keep ES2 as written and accept E2V1.
+* The spec text before this round: §10.9 here. No engine change; no Lean change (150 theorems).
 
 ## 4. Rejected and superseded options
 
@@ -362,6 +391,25 @@ about 650,000 C2 queries at `GeneralUtils#saveKeyToSettings` and about 140,000 a
 `ApplicationProperties$Security$OAUTH2` setter (the static configuration objects of the Spring bean registry). Run 4
 already analyzed 427 methods (CURRENT 95) with 16,395 demand edges (CURRENT 4,587). INFERENCE: row 2 and row 3 widen
 every FLOW `$` static start to the whole slot, so each configuration setter that writes the slot becomes a start.
+
+### 4.9 SC4: a carry-local restriction for U-K25 (not needed, round 28)
+
+Blurb: the round-28 answer to the user's U-K25 words, made before the code read. It acted only at C5 route 3 of run 2
+(the carry), so no rule of a later run changed. The code read then showed that the carry exit is already STAR (spec
+SC-C3): NZ4 has no input there, and SC4 is not needed.
+
+```
+SC4 (NEW, run 2): the carry restriction of a FLOW $ start S.p.$ uses the exit S.p.*/∅ and keeps no leaf strictly below S.p
+```
+
+| Conclusion of the carry start | Round 27: the assumed exit `S.p.$` | SC4 |
+| --- | --- | --- |
+| `[any]` at `S.p` | `S.p.$` D (NZ3f), then `S.p.*/∅` D (NZ4) | `S.p.[kind]` D |
+| `[any]` above `S.p` | `S.p.$` D, then NZ4 | `S.p.[ro-any]` for `ro`, else `S.p.[rw-any]` |
+| a leaf below `S.p` | none | none |
+| `$`, `*` | CURRENT | CURRENT |
+
+The code restricts at `S.p.*/∅` and keeps the rows below the slot: that is CURRENT (SC-C3), not an added row.
 
 ## 5. Prototype `proto/ro-any-20261201`
 
@@ -1279,3 +1327,76 @@ The fix changes the NZ steps, not the statement rules of §1-§3 (user).
 ### 10.8 §12 B26 (U-K6 (b), not adopted)
 
 | B26 | U-K6 (b): do the acyclic baselines end with the key rule and without SA? | run `AcyclicTerminationBaselineTest` on the proto branch with the key rule on and SA off |
+
+### 10.9 Text moved out of the spec (round 28, 4 Dec 2026)
+
+Blurb: round 28 answered U-K24 and U-K25 (§3). The blocks below are the spec text before round 28, word for word.
+
+#### Spec §10.1 U-K24 and §10.2 U-K25 (round 27 form)
+
+##### 10.1 U-K24. ES2 without the FLOW form (§4.2)
+
+Blurb: ES2 gives a TAINT `[ro-any]` entry only the `$` start at or above it, and none below it: the FLOW side serves
+the value flow below the entry (E2-S2). PO-E2-4 was discharged by the FLOW form: "a TAINT STAR start has its FLOW
+form". NF1 removes the FLOW form, so this discharge goes. The question: does ES2 stay, and on which proof?
+
+```
+// producer, F run k-1: the TAINT pair (x.*(markT)/∅, …) at m gives the start x.*(markT)/∅ D
+m(x):
+  ret = x.f;        // row x.*(markT)/∅ → ret.[ro-any](markT) D (TR3) → B pair (ret.[ro-any](markT), x.*(markT)/∅)
+  return ret;       // CURRENT: also the FLOW form x.*/∅ N → row x.*/∅ → ret.[ro-any] D → FLOW pair (ret.[ro-any], x.*/∅)
+// consumer, B run k:
+k(a):
+  r = m(a);         // the B added fact r.g.*(markT)/∅ D: below the entry ret (ES2f)
+  sink(r.g);
+```
+
+Values: `a.f = o2`, `o2.g = v` (`v` has `markT`) → `r = o2`, the sink reads `v`.
+
+| Arm | Starts at `m` for `r.g.*(markT)/∅` | The route `a.f.g` → sink |
+| --- | --- | --- |
+| CURRENT | `ret.g.*(markT)/∅` D, its FLOW form `ret.g.*/∅` N, the companion `ret.$` N | kept |
+| ES2 with the FLOW form | none from the TAINT entry; the FLOW pair of the FLOW form gives `ret.$` N (ES1f), its row `ret.*/∅ → x.f.*/∅` N | kept |
+| ES2 with NF1, a FLOW pair or a FLOW record of `m` at `ret` or above (for example from the run-1 FLOW start of `m`) | as the line above | kept |
+| ES2 with NF1, no FLOW pair and no FLOW record | none | lost: the demand does not reach `a.f.g` |
+| NF1 without ES2 | `ret.g.*(markT)/∅` D | kept |
+
+| Option | Rule | For | Against |
+| --- | --- | --- | --- |
+| (a) keep ES2; discharge PO-E2-4 again without the FLOW form | the FLOW side of a TAINT pair comes from the FLOW start of the same callee: run 1 starts every reached call with a FLOW start, and its D rows cross as FLOW pairs and its N rows as records (F70); a FLOW pair at or above the entry serves a deeper TAINT entry. Then the PO-E2-4 check on a proto branch (count the TAINT `[ro-any]` pairs with no FLOW pair at or above the entry and no FLOW record; expect 0) | keeps ES2 and its argument E2-S2; the check is already planned (B24) | the induction over runs is INFERENCE (a FLOW start that is not reached again in a later run leaves only its old records); a count above 0 sends ES2 to (b) |
+| (b) withdraw ES2, ES2d included | a TAINT `[ro-any]` entry gives the starts of a `[rw-any](markT)` entry (CURRENT without the FLOW form) | no proof obligation; R0 holds (no start added) | loses the ES2 gain (fewer TAINT starts, the `$` start of a must fact); §4.2.1 and E3D1 go with it |
+| (c) ES2 only where C2 finds a FLOW entry at or above the TAINT entry | a run-time check at the C2 offer | ES2 acts only where its premise holds | the FLOW pair must also cover the exit of the TAINT pair (another premise gives other rows); a new lookup per offer; a new proof |
+
+Preferred: (a), with (b) as the fallback when the check counts above 0.
+
+##### 10.2 U-K25. NZ4 at the static carry rows (§5.1, §7.4)
+
+Blurb: NZ-R1 asks for no FLOW D STAR fact in a restricted run; TR3c, BR7c, DS8, DS15, K.2 verdict 1 and DV-N3 rely on
+it. NF1 removes the NZ4 input at the FLOW-form rows (NF1d). The static carry keeps one (SC-C3): a FLOW `$` start of run
+2 has the carry exit `S.p.$` (SC2); an `[any]` conclusion at `S.p` is restricted to `S.p.$` D (NZ3f), and NZ4 makes it
+`S.p.*/∅` D. CURRENT has this input for a FLOW `$` static fact; SC1 adds it for a `$(markT)` fact (SC1b).
+
+```
+// B run 2; the static fact S.p.$ (mark *) at the call n() gives the start S.p.$ N and the carry pair (S.p.$, S.p.$)
+n():
+  S.p = wrap(S.p);  // rule: CopyAllMarks(arg(0) → result.<any>): the B row S.p.$ → S.p.[rw-any] D (BR9)
+// restricted at the exit S.p.$: S.p.$ D (NZ3f); NZ4: S.p.*/∅ D, a FLOW D STAR fact that claims identity
+// a B read below it before the call, e.g. S.p.g = v; (BR7c): v.[ro-any], false when wrap returns another object
+```
+
+The shape is INFERENCE, not traced (B14).
+
+| Option | Rule | For | Against |
+| --- | --- | --- | --- |
+| (a) NZ4 gives `[rw-any]` D | a FLOW `$` made by a restriction becomes `[rw-any]` D, not `*/∅` D | NZ-R1 holds everywhere; one row in, one row out (NZ-R3) | a shape change at the next call: an `[any]` D added fact gives C2 starts that a STAR D fact does not (NZE6c, B21) |
+| (b) a read below a FLOW D STAR fact of a restricted run is `rw` (TR3c, BR7c) | NZ4 stays; the reads below its output claim nothing | no engine shape change; exact by the vector `nz4_read_not_ro`; by K.2 no other site makes such a fact | changes two VERIFIED rows of §1 and the K.2 claim of the FLOW D STAR fact |
+
+Preferred: (b): it changes only kinds, and the key rule never fires on these rows.
+
+#### Spec rows PO-E2-4 (§4.2), SC-C3 (§7.4) and NZ-R1 (§5.1) (round 27 form)
+
+| PO-E2-4 | FLOW side: for every TAINT `[ro-any]` pair there is a FLOW pair at the entry path or above, or a FLOW summary record, for the same flow. A must start gives no TAINT `ro` pair (the FLOW STAR N row of the callee gives an N must leaf at the same path through K12, and HZ1 drops the D leaf: `crossLayerRemaining` `CrossLayerCover.kt`, VERIFIED; the K12 step INFERENCE); the run-1 static start S1 has the FLOW STAR entry of W3 in run 2 (ASSUMED); a TAINT `$` start gives no `ro` leaf (INFERENCE). A TAINT STAR start: OPEN without the FLOW form | OPEN (U-K24) | U-K24 (a): the FLOW start of the same callee, and a proto-branch check at the hand-off: count the TAINT `[ro-any]` pairs that have no FLOW pair at or above the entry and no FLOW record (expect 0) |
+
+| NZ-R1 | no FLOW D STAR fact in a restricted run: NZ4 does not turn a `$` cut from a may region into `*` | TR3c, BR7c, DS8, DS15 and K.2 verdict 1 rely on it (NZE6a). Met at the FLOW-form rows by NF1; OPEN at the static carry rows (SC-C3, U-K25) |
+
+| SC-C3 | NZ4 at the carry rows | SC1b makes a FLOW `$` start with the FLOW `$` exit `S.p.$` (SC2): an `[any]` conclusion at `S.p` becomes `$` (NZ3f) and then `*` (NZ4). CURRENT has the same input for a FLOW `$` static fact; SC1b adds the `$(markT)` facts | INFERENCE; open: U-K25 |
