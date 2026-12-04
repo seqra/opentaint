@@ -72,6 +72,10 @@ class PassThroughModelLoadTest {
 
     private fun report(): List<File> =
         Json.decodeFromString<PassThroughModelLoadReport>(reportFile.readText()).files
+            .onEach { file ->
+                file.errors.forEach { assertMessageForm(it, isWarning = false) }
+                file.warnings.forEach { assertMessageForm(it, isWarning = true) }
+            }
 
     private fun loadOne(text: String, languages: Set<String> = setOf("java")): File {
         load(file("model.yaml", text), languages = languages)

@@ -7,15 +7,19 @@ import org.opentaint.semgrep.pattern.JoinIsImpossibleNoLabelFound
 import org.opentaint.semgrep.pattern.JoinMetavarNotReferenced
 import org.opentaint.semgrep.pattern.JoinOnTaintRuleWithNonEmptySources
 import org.opentaint.semgrep.pattern.JoinRuleWithChainedOperations
-import org.opentaint.semgrep.pattern.JoinRuleWithNoOperations
 import org.opentaint.semgrep.pattern.JoinRuleWithUnsupportedOperation
+import org.opentaint.semgrep.pattern.JoinedRuleWithoutSources
 import org.opentaint.semgrep.pattern.JoinSinkMetavarConflict
 import org.opentaint.semgrep.pattern.LeftTaintRuleMustHaveSources
 import org.opentaint.semgrep.pattern.LeftTaintRuleShouldNotHaveSinks
 import org.opentaint.semgrep.pattern.Mark.GeneratedMark
 import org.opentaint.semgrep.pattern.Mark.RuleUniqueMarkPrefix
+import org.opentaint.semgrep.pattern.PatternProblem
+import org.opentaint.semgrep.pattern.ReportedPatternProblem
 import org.opentaint.semgrep.pattern.ResolvedMetaVarInfo
+import org.opentaint.semgrep.pattern.RulePart
 import org.opentaint.semgrep.pattern.RuleWithMetaVars
+import org.opentaint.semgrep.pattern.SemgrepErrorEntry
 import org.opentaint.semgrep.pattern.SemgrepJoinOnOperation
 import org.opentaint.semgrep.pattern.SemgrepMatchingRule
 import org.opentaint.semgrep.pattern.SemgrepRule
@@ -59,13 +63,9 @@ fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertTaintAutomataJoinToTain
         return null
     }
 
-    if (rule.operations.isEmpty()) {
-        trace.error(JoinRuleWithNoOperations())
-        return null
-    }
-
-    if (!validateNoChainedOperations(rule.operations)) {
-        trace.error(JoinRuleWithChainedOperations())
+    val chainedItemId = chainedItemIds(rule.operations).minOrNull()
+    if (chainedItemId != null) {
+        trace.error(JoinRuleWithChainedOperations(chainedItemId))
         return null
     }
 
@@ -93,10 +93,10 @@ fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertTaintAutomataJoinToTain
     return TaintRuleFromSemgrep(ruleId, TaintRuleFromSemgrep.Structure.Join(branches))
 }
 
-private fun validateNoChainedOperations(operations: List<TaintAutomataJoinOperation>): Boolean {
+private fun chainedItemIds(operations: List<TaintAutomataJoinOperation>): Set<String> {
     val leftItems = operations.map { it.lhs.itemId }.toSet()
     val rightItems = operations.map { it.rhs.itemId }.toSet()
-    return leftItems.intersect(rightItems).isEmpty()
+    return leftItems.intersect(rightItems)
 }
 
 private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionJoinOperations(
@@ -159,11 +159,11 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionLeft
     automata: SemgrepMatchingRule<RuleWithMetaVars<TaintRegisterStateAutomata, ResolvedMetaVarInfo>>,
     finalVar: MetavarAtom,
 ): Pair<TaintRuleFromSemgrep.Structure<Item>, Set<GeneratedMark>>? {
-    val leftEdges = automata.flatMap { r ->
+    val leftEdges = automata.flatMap { _, r ->
         val automataWithVars = TaintRegisterStateAutomataWithStateVars(
             r.rule, initialStateVars = emptySet(), acceptStateVars = setOf(finalVar)
         )
-        val taintEdges = safeConvertToTaintRules {
+        val taintEdges = safeConvertToTaintRules(RulePart.SOURCE) {
             generateTaintAutomataEdges(automataWithVars, r.metaVarInfo)
         }
         listOfNotNull(taintEdges)
@@ -183,7 +183,7 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionLeft
     }
 
     val leftRules = leftCtx.mapNotNull {
-        safeConvertToTaintRules {
+        safeConvertToTaintRules(RulePart.SOURCE) {
             val generatedRules = strategy.generateTaintRules(it, this, SinkDiscardMode.NONE)
             it.createRuleGroup(generatedRules)
         }
@@ -213,11 +213,11 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionRigh
     initialVar: MetavarAtom,
     leftFinalMarks: Set<GeneratedMark>,
 ): TaintRuleFromSemgrep.Structure<Item> {
-    val rightEdges = automata.flatMap { r ->
+    val rightEdges = automata.flatMap { _, r ->
         val automataWithVars = TaintRegisterStateAutomataWithStateVars(
             r.rule, initialStateVars = setOf(initialVar), acceptStateVars = emptySet()
         )
-        val taintEdges = safeConvertToTaintRules {
+        val taintEdges = safeConvertToTaintRules(RulePart.SINK) {
             generateTaintAutomataEdges(automataWithVars, r.metaVarInfo)
         }
         listOfNotNull(taintEdges)
@@ -228,7 +228,7 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionRigh
     }
 
     val rightRules = rightCtx.mapNotNull {
-        safeConvertToTaintRules {
+        safeConvertToTaintRules(RulePart.SINK) {
             val generatedRules = strategy.generateTaintRules(it, this, SinkDiscardMode.TRIVIAL_CONDITION)
 
             val joinVarReferenced = (it.compositionStrategy as JoinRightCompositionStrategy).joinVarReferenced
@@ -263,7 +263,7 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionRigh
     leftFinalMarks: Set<GeneratedMark>,
 ): TaintRuleFromSemgrep.Structure<Item>? {
     if (automata.sources.isNotEmpty()) {
-        trace.error(JoinOnTaintRuleWithNonEmptySources())
+        trace.error(JoinOnTaintRuleWithNonEmptySources(itemId))
         return null
     }
 
@@ -293,7 +293,7 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionRigh
         sources = emptyList(),
         taintMarks = sourceMarks.mapTo(hashSetOf()) { GeneratedTaintMark(it) }
     )
-    return convertTaintRuleToTaintRules(strategy, preparedRules, ignoreEmptySources = true).root
+    return convertTaintRuleToTaintStructure(strategy, preparedRules)
 }
 
 private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionLeftTaintRule(
@@ -303,17 +303,17 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionLeft
     finalVar: MetavarAtom,
 ): Pair<TaintRuleFromSemgrep.Structure<Item>, Set<GeneratedMark>>? {
     if (automata.sinks.isNotEmpty()) {
-        trace.error(LeftTaintRuleShouldNotHaveSinks())
+        trace.error(LeftTaintRuleShouldNotHaveSinks(itemId))
         return null
     }
 
     if (automata.sources.isEmpty()) {
-        trace.error(LeftTaintRuleMustHaveSources())
+        trace.error(LeftTaintRuleMustHaveSources(itemId))
         return null
     }
 
     if (finalVar !is MetavarAtom.Basic) {
-        trace.error(ComplexMetavarInJoin())
+        trace.error(ComplexMetavarInJoin(finalVar.toString()))
         return null
     }
 
@@ -326,14 +326,15 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionLeft
         return null
     }
 
-    return convertCompositionLeftTaintRule(strategy, automata, finalLabels)
+    return convertCompositionLeftTaintRule(itemId, strategy, automata, finalLabels)
 }
 
 private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionLeftTaintRule(
+    itemId: String,
     strategy: TaintRuleStrategy<Item, Cond, Assign, Clean>,
     automata: SemgrepTaintRule<RuleWithMetaVars<TaintRegisterStateAutomata, ResolvedMetaVarInfo>>,
     finalLabels: List<SemgrepTaintLabel>,
-): Pair<TaintRuleFromSemgrep.Structure<Item>, Set<GeneratedMark>> {
+): Pair<TaintRuleFromSemgrep.Structure<Item>, Set<GeneratedMark>>? {
     val (sources, taintMarks) = prepareTaintSourceRules(automata)
 
     val preparedRules = prepareTaintNonSourceRules(
@@ -342,8 +343,16 @@ private fun <Item, Cond, Assign, Clean> RuleConversionCtx.convertCompositionLeft
         taintMarks = taintMarks
     )
 
-    val result = convertTaintRuleToTaintRules(strategy, preparedRules, ignoreEmptySources = false)
+    val entriesBefore = trace.entries.size
+    val structure = convertTaintRuleToTaintStructure(strategy, preparedRules)
+    if (structure.sources.all { it.rules.isEmpty() }) {
+        val reasons = trace.entries.drop(entriesBefore).filterIsInstance<SemgrepErrorEntry>()
+            .map { it.problem }.filterIsInstance<PatternProblem>().filter { it.part == RulePart.SOURCE }
+        reasons.forEach { trace.error(ReportedPatternProblem(it, isError = true, joinedAs = itemId.substringBefore('#'))) }
+        if (reasons.isEmpty()) trace.error(JoinedRuleWithoutSources(itemId))
+        return null
+    }
 
     val finalMarks = finalLabels.mapTo(hashSetOf()) { taintMark(it) }
-    return result.root to finalMarks
+    return structure to finalMarks
 }

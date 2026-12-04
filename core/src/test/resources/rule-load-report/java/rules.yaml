@@ -1,0 +1,72 @@
+rules:
+  - id: loads
+    severity: ERROR
+    message: m
+    languages: [java]
+    pattern: a.Src.sink(...)
+
+  - id: skips-an-alternative
+    severity: ERROR
+    message: m
+    languages: [java]
+    pattern-either:
+      - pattern: a.Src.sink(...)
+      - pattern: a.Src.sink(
+
+  - id: no-source-left
+    severity: ERROR
+    message: m
+    languages: [java]
+    mode: taint
+    pattern-sources:
+      - pattern: a.Src.src(
+      - pattern-regex: src
+    pattern-sinks:
+      - pattern: a.Src.sink(...)
+
+  - id: lib-source
+    options: { lib: true }
+    severity: NOTE
+    message: m
+    languages: [java]
+    pattern: $X = a.Src.src();
+
+  - id: lib-broken
+    options: { lib: true }
+    severity: NOTE
+    message: m
+    languages: [java]
+    pattern: a.Src.sink($X
+
+  - id: join-on-broken
+    severity: ERROR
+    message: m
+    languages: [java]
+    mode: join
+    join:
+      refs:
+        - rule: lib-source
+          as: a
+        - rule: lib-broken
+          as: b
+      on:
+        - 'a.$X -> b.$X'
+
+  - id: overridden
+    severity: ERROR
+    message: m
+    languages: [java]
+    pattern: a.Src.old(...)
+
+  - id: override
+    options: { overrides: overridden }
+    severity: ERROR
+    message: m
+    languages: [java]
+    pattern: a.Src.replacement(...)
+
+  - id: python
+    severity: ERROR
+    message: m
+    languages: [python]
+    pattern: sink(...)

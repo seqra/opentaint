@@ -6,11 +6,10 @@ import org.opentaint.semgrep.go.pattern.Metavar
 import org.opentaint.semgrep.go.pattern.SemgrepGoPattern
 import org.opentaint.semgrep.go.pattern.SemgrepGoPatternParser
 import org.opentaint.semgrep.go.pattern.TopList
-import org.opentaint.semgrep.pattern.JoinRuleMetavarExpected
 import org.opentaint.semgrep.pattern.MetaVarConstraint
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
 import org.opentaint.semgrep.pattern.conversion.LanguageStrategy
 import org.opentaint.semgrep.pattern.conversion.MetavarAtom
+import org.opentaint.semgrep.pattern.conversion.valueOrNull
 
 class GoLanguageStrategy : LanguageStrategy<SemgrepGoPattern, GoSerializedItem> {
     override val language = "go"
@@ -23,16 +22,12 @@ class GoLanguageStrategy : LanguageStrategy<SemgrepGoPattern, GoSerializedItem> 
     /** v1: Go metavar pattern-constraints are not extracted (treated as unconstrained). */
     override fun extractMetaVarConstraint(pattern: SemgrepGoPattern): MetaVarConstraint? = null
 
-    override fun parseMetaVar(
-        metaVar: String,
-        trace: SemgrepRuleLoadStepTrace
-    ): MetavarAtom? {
-        val parsedPattern = parser.parseOrNull(metaVar, trace) ?: return null
+    override val unsupportedMetaVarConstraintCause = "a `metavariable-pattern` with a pattern is not supported in Go rules"
+
+    override fun parseMetaVar(metaVar: String): MetavarAtom? {
+        val parsedPattern = parser.parse(metaVar).valueOrNull()
         val parsed = parsedPattern.let { it as? TopList }?.items?.firstOrNull()?.let { it as? ExprStmt }?.expr
-        if (parsed !is Metavar) {
-            trace.error(JoinRuleMetavarExpected(metaVar))
-            return null
-        }
+        if (parsed !is Metavar) return null
         return MetavarAtom.create(parsed.name)
     }
 

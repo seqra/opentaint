@@ -52,7 +52,6 @@ import org.opentaint.semgrep.go.pattern.conversion.GoLanguageStrategy.Companion.
 import org.opentaint.semgrep.go.pattern.conversion.GoLanguageStrategy.Companion.FIELD_READ_AUX_CLASS
 import org.opentaint.semgrep.go.pattern.conversion.GoLanguageStrategy.Companion.INDEX_AUX_FIELD_NAME
 import org.opentaint.semgrep.go.pattern.conversion.go.dropFieldResultModifier
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
 import org.opentaint.semgrep.pattern.conversion.ActionListBuilder
 import org.opentaint.semgrep.pattern.conversion.IsMetavar
 import org.opentaint.semgrep.pattern.conversion.MetavarAtom
@@ -60,6 +59,7 @@ import org.opentaint.semgrep.pattern.conversion.ParamCondition
 import org.opentaint.semgrep.pattern.conversion.ParamConstraint
 import org.opentaint.semgrep.pattern.conversion.ParamPattern
 import org.opentaint.semgrep.pattern.conversion.ParamPosition
+import org.opentaint.semgrep.pattern.conversion.PatternResult
 import org.opentaint.semgrep.pattern.conversion.SemgrepPatternAction
 import org.opentaint.semgrep.pattern.conversion.SemgrepPatternAction.ConstructorCall
 import org.opentaint.semgrep.pattern.conversion.SemgrepPatternAction.MethodCall
@@ -87,12 +87,12 @@ class GoPatternToActionListConverter : ActionListBuilder<SemgrepGoPattern> {
     private class TransformationFailed(override val message: String) : Exception(message)
     private fun transformationFailed(reason: String): Nothing = throw TransformationFailed(reason)
 
-    override fun createActionList(pattern: SemgrepGoPattern, semgrepTrace: SemgrepRuleLoadStepTrace): SemgrepPatternActionList? = try {
-        transformPatternToActionList(pattern, isRoot = true)
+    override fun createActionList(pattern: SemgrepGoPattern): PatternResult<SemgrepPatternActionList> = try {
+        PatternResult.Ok(transformPatternToActionList(pattern, isRoot = true))
     } catch (ex: TransformationFailed) {
         val reason = ex.message
         failedTransformations[reason] = (failedTransformations[reason] ?: 0) + 1
-        null
+        PatternResult.Failure(isSyntaxError = false)
     }
 
     // Go functions may have multiple return values; v1 collapses them into a single TypeConstraint

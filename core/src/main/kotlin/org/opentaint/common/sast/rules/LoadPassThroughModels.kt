@@ -1,25 +1,15 @@
 package org.opentaint.common.sast.rules
 
-import com.charleskorn.kaml.DuplicateKeyException
-import com.charleskorn.kaml.EmptyYamlDocumentException
-import com.charleskorn.kaml.MalformedYamlException
-import com.charleskorn.kaml.MissingRequiredPropertyException
 import com.charleskorn.kaml.UnknownPropertyException
-import com.charleskorn.kaml.YamlException
 import com.charleskorn.kaml.YamlMap
 import com.charleskorn.kaml.parseToYamlNode
 import kotlinx.serialization.Serializable
 import mu.KLogging
 import org.opentaint.common.sast.CommonAnalysisOptions
 import org.opentaint.dataflow.configuration.ConfigurationLoader
-import org.opentaint.dataflow.configuration.DuplicateProperty
-import org.opentaint.dataflow.configuration.EmptyFile
 import org.opentaint.dataflow.configuration.EmptyProperty
-import org.opentaint.dataflow.configuration.FailedToLoad
 import org.opentaint.dataflow.configuration.FileIsNotAMap
 import org.opentaint.dataflow.configuration.IgnoredProperty
-import org.opentaint.dataflow.configuration.InvalidModelValueException
-import org.opentaint.dataflow.configuration.InvalidValue
 import org.opentaint.dataflow.configuration.LoadProblem
 import org.opentaint.dataflow.configuration.MissingProperty
 import org.opentaint.dataflow.configuration.PathDoesNotExist
@@ -27,7 +17,7 @@ import org.opentaint.dataflow.configuration.UnknownProperty
 import org.opentaint.dataflow.configuration.UnsupportedFileExtension
 import org.opentaint.dataflow.configuration.UnsupportedLanguage
 import org.opentaint.dataflow.configuration.jvm.serialized.SerializedItem
-import org.opentaint.dataflow.configuration.toSyntaxProblem
+import org.opentaint.dataflow.configuration.toYamlProblem
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.exists
@@ -120,7 +110,11 @@ private fun loadModelFile(
         val warnings = ignoredProperties + loaded.problems
         file.copy(language = language, models = loaded.count, warnings = warnings)
     } catch (e: Exception) {
-        file.copy(language = language, errors = listOf(e.toLoadProblem(text)))
+        // kaml's text of an unknown property lists the engine properties too; the report leaves them out.
+        generateSequence<Throwable>(e) { it.cause }.filterIsInstance<UnknownPropertyException>().firstOrNull()
+            ?.let { logger.info { it.message } }
+        val problem = e.toYamlProblem(text, "models", hiddenProperties = SerializedItem.engineProperties)
+        file.copy(language = language, errors = listOf(problem))
     }
 }
 
@@ -129,34 +123,6 @@ private fun YamlMap.noModels(): LoadProblem {
     val key = entries.keys.firstOrNull { it.content == "passThrough" }
         ?: return MissingProperty("passThrough").toProblem()
     return EmptyProperty("passThrough").toProblem(key.location)
-}
-
-private fun Exception.toLoadProblem(text: String): LoadProblem {
-    val invalidValue = generateSequence<Throwable>(this) { it.cause }.firstNotNullOfOrNull { it as? InvalidModelValueException }
-    return when {
-        invalidValue != null -> invalidValue.problem.toProblem(invalidValue.path?.endLocation)
-        this is MalformedYamlException -> toSyntaxProblem(text)
-        this is YamlException -> innermost().toLoadProblem()
-        else -> FailedToLoad("models", message ?: toString()).toProblem()
-    }
-}
-
-private fun YamlException.toLoadProblem(): LoadProblem = when (this) {
-    // kaml quotes the key: 'language'
-    is DuplicateKeyException -> DuplicateProperty(key.removeSurrounding("'")).toProblem(location)
-    is EmptyYamlDocumentException -> EmptyFile.toProblem()
-    is UnknownPropertyException -> {
-        // kaml's text lists the engine properties too; the report leaves them out.
-        logger.info { message }
-        UnknownProperty(propertyName, validPropertyNames - SerializedItem.engineProperties).toProblem(location)
-    }
-    is MissingRequiredPropertyException -> MissingProperty(propertyName, path).toProblem(location)
-    else -> InvalidValue(path, message).toProblem(location)
-}
-
-private tailrec fun YamlException.innermost(): YamlException {
-    val cause = cause as? YamlException ?: return this
-    return cause.innermost()
 }
 
 private fun PassThroughModelLoadReport.File.log() {

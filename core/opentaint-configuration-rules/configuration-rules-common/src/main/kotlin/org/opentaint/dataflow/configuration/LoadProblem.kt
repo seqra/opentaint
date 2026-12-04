@@ -6,10 +6,11 @@ import kotlinx.serialization.Serializable
 
 /**
  * A problem in a rule or a model file, for its author. A report lists it under what it is about:
- * a file or a model. An error means that the thing it is listed under was not loaded, a warning
- * that the thing was loaded and a part of it was dropped or ignored. [causes] are the underlying
- * errors: an own one is one short line, the text of another library is as it is, see [foreignCauses].
- * [unknownName] is there for a problem about a name that is not valid in its place.
+ * the run, a file, a rule, or a model. An error means that the thing it is listed under was not
+ * loaded or used, a warning that the thing was loaded and a part of it was dropped or ignored.
+ * [causes] are the underlying errors: an own one is one short line, the text of another library is
+ * as it is, see [foreignCauses]. [unknownName] is there for a problem about a name that is not valid
+ * in its place.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

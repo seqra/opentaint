@@ -1,0 +1,11 @@
+rules:
+  - id: in-a-broken-file
+    severity: ERROR
+    message: m
+    languages: [java]
+    patern: a.Src.sink(...)
+    pattern: a.Src.sink(...)
+  - severity: ERROR
+    message: m
+    languages: [java]
+    pattern: a.Src.sink(...)

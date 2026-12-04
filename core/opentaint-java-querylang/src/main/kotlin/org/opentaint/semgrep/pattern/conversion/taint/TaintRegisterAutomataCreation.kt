@@ -3,9 +3,10 @@ package org.opentaint.semgrep.pattern.conversion.taint
 import org.opentaint.dataflow.util.forEach
 import org.opentaint.semgrep.pattern.conversion.automata.OperationCancelation
 import org.opentaint.semgrep.pattern.ResolvedMetaVarInfo
+import org.opentaint.semgrep.pattern.RulePart
 import org.opentaint.semgrep.pattern.RuleWithMetaVars
 import org.opentaint.semgrep.pattern.EmptyAutomataAfterGeneratedEdgeElimination
-import org.opentaint.semgrep.pattern.TaintAutomataCreationFailure
+import org.opentaint.semgrep.pattern.FailedToLoadPart
 import org.opentaint.semgrep.pattern.SemgrepRule
 import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
 import org.opentaint.semgrep.pattern.conversion.LanguageTypeOps
@@ -37,9 +38,9 @@ fun createTaintAutomata(
     typeOps: LanguageTypeOps,
 ): SemgrepRule<RuleWithMetaVars<TaintRegisterStateAutomata, ResolvedMetaVarInfo>> {
     val ctx = TaintAutomataConversionCtx(semgrepRuleTrace, automataCreationTimeout, typeOps)
-    return rule.flatMap {
+    return rule.flatMap { part, it ->
         val taintAutomata = ctx.createAutomataWithEdgeElimination(
-            it.rule.formulaManager, it.metaVarInfo, it.rule.initialNode
+            part, it.rule.formulaManager, it.metaVarInfo, it.rule.initialNode
         )
         if (taintAutomata == null) return@flatMap emptyList()
 
@@ -48,17 +49,19 @@ fun createTaintAutomata(
 }
 
 private fun TaintAutomataConversionCtx.createAutomataWithEdgeElimination(
+    part: RulePart,
     formulaManager: MethodFormulaManager,
     metaVarInfo: ResolvedMetaVarInfo,
     initialNode: AutomataNode,
 ): TaintRegisterStateAutomata? =
     runCatching {
-        createAutomataWithEdgeEliminationUnsafe(formulaManager, metaVarInfo, initialNode)
+        createAutomataWithEdgeEliminationUnsafe(part, formulaManager, metaVarInfo, initialNode)
     }.onFailure { ex ->
-        semgrepRuleTrace.error(TaintAutomataCreationFailure(ex.message))
+        semgrepRuleTrace.error(FailedToLoadPart(part, ex.message))
     }.getOrNull()
 
 private fun TaintAutomataConversionCtx.createAutomataWithEdgeEliminationUnsafe(
+    part: RulePart,
     formulaManager: MethodFormulaManager,
     metaVarInfo: ResolvedMetaVarInfo,
     initialNode: AutomataNode,
@@ -80,7 +83,7 @@ private fun TaintAutomataConversionCtx.createAutomataWithEdgeEliminationUnsafe(
     )
 
     if (result.successors[result.initial].isNullOrEmpty()) {
-        semgrepRuleTrace.error(EmptyAutomataAfterGeneratedEdgeElimination())
+        semgrepRuleTrace.error(EmptyAutomataAfterGeneratedEdgeElimination(part))
         return null
     }
 

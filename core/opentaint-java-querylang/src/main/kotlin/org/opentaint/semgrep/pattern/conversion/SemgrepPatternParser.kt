@@ -1,21 +1,14 @@
 package org.opentaint.semgrep.pattern.conversion
 
-import org.opentaint.semgrep.pattern.PatternParsingAstFailed
-import org.opentaint.semgrep.pattern.PatternParsingFailure
-import org.opentaint.semgrep.pattern.PatternParsingFailureWithElement
+import org.opentaint.dataflow.configuration.foreignCauses
+import org.opentaint.semgrep.pattern.ControlFlowStatementNotSupported
 import org.opentaint.semgrep.pattern.SemgrepJavaPattern
 import org.opentaint.semgrep.pattern.SemgrepJavaPatternParser
 import org.opentaint.semgrep.pattern.SemgrepJavaPatternParsingResult
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
-import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.jvm.optionals.getOrNull
 
 interface SemgrepPatternParser<P : Any> {
-    fun parseOrNull(
-        pattern: String,
-        semgrepTrace: SemgrepRuleLoadStepTrace,
-    ): P?
+    fun parse(pattern: String): PatternResult<P>
 
     fun cached(): SemgrepPatternParser<P> = CachedSemgrepPatternParser(this)
 
@@ -27,48 +20,30 @@ interface SemgrepPatternParser<P : Any> {
 class DefaultSemgrepPatternParser(
     private val parser: SemgrepJavaPatternParser = SemgrepJavaPatternParser()
 ) : SemgrepPatternParser<SemgrepJavaPattern> {
-    override fun parseOrNull(
-        pattern: String,
-        semgrepTrace: SemgrepRuleLoadStepTrace,
-    ): SemgrepJavaPattern? {
-        return when (val result = parser.parseSemgrepJavaPattern(pattern)) {
-            is SemgrepJavaPatternParsingResult.FailedASTParsing -> {
-                semgrepTrace.error(PatternParsingAstFailed(result.errorMessages))
-                null
-            }
+    override fun parse(pattern: String): PatternResult<SemgrepJavaPattern> =
+        when (val result = parser.parseSemgrepJavaPattern(pattern)) {
+            is SemgrepJavaPatternParsingResult.Ok -> PatternResult.Ok(result.pattern)
 
-            is SemgrepJavaPatternParsingResult.Ok -> {
-                result.pattern
-            }
+            is SemgrepJavaPatternParsingResult.FailedASTParsing ->
+                PatternResult.Failure(isSyntaxError = true, syntaxErrorCauses(pattern, result.errorMessages))
 
             is SemgrepJavaPatternParsingResult.ParserFailure -> {
-                semgrepTrace.error(
-                    PatternParsingFailureWithElement(
-                        result.exception.message,
-                        result.exception.element.text,
-                    )
-                )
-                null
+                val causes = when (val exception = result.exception) {
+                    is ControlFlowStatementNotSupported -> listOf("control flow statements are not supported")
+                    else -> unsupportedElementCauses(pattern, exception.element.text)
+                }
+                PatternResult.Failure(isSyntaxError = false, causes)
             }
 
-            is SemgrepJavaPatternParsingResult.OtherFailure -> {
-                semgrepTrace.error(PatternParsingFailure(result.exception.message))
-                null
-            }
+            is SemgrepJavaPatternParsingResult.OtherFailure ->
+                PatternResult.Failure(isSyntaxError = false, foreignCauses(result.exception.message))
         }
-    }
 }
 
 class CachedSemgrepPatternParser<P : Any>(
     private val parser: SemgrepPatternParser<P>,
 ) : SemgrepPatternParser<P> {
-    private val cache = ConcurrentHashMap<String, Optional<P>>()
+    private val cache = ConcurrentHashMap<String, PatternResult<P>>()
 
-    override fun parseOrNull(
-        pattern: String,
-        semgrepTrace: SemgrepRuleLoadStepTrace,
-    ): P? =
-        cache.computeIfAbsent(pattern) {
-            Optional.ofNullable(parser.parseOrNull(pattern, semgrepTrace))
-        }.getOrNull()
+    override fun parse(pattern: String): PatternResult<P> = cache.computeIfAbsent(pattern, parser::parse)
 }

@@ -12,7 +12,7 @@ data class CommonAnalysisOptions(
     val customApproximationConfig: List<Path> = emptyList(),
     val passthroughApproximationLoadReport: Path? = null,
     val semgrepRuleSet: List<Path> = emptyList(),
-    val semgrepRuleLoadTrace: Path? = null,
+    val semgrepRuleLoadReport: Path? = null,
     val semgrepSeverity: List<CommonTaintConfigurationSinkMeta.Severity> = emptyList(),
     val semgrepRuleId: List<String> = emptyList(),
     val semgrepRuleIdExclude: List<String> = emptyList(),

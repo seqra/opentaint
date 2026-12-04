@@ -1,9 +1,15 @@
 package org.opentaint.common.sast.rules
 
+import kotlinx.serialization.Serializable
 import mu.KLogging
 import org.opentaint.common.sast.CommonAnalysisOptions
+import org.opentaint.dataflow.configuration.LoadProblem
+import org.opentaint.semgrep.pattern.SemgrepErrorEntry.Severity
 import org.opentaint.semgrep.pattern.SemgrepLoadTrace
+import org.opentaint.semgrep.pattern.SemgrepRuleLoadErrorMessage
 import org.opentaint.semgrep.pattern.SemgrepRuleLoader
+import org.opentaint.semgrep.pattern.problems
+import org.opentaint.semgrep.pattern.reportedProblems
 import org.opentaint.semgrep.pattern.conversion.LanguageStrategy
 import kotlin.io.path.extension
 import kotlin.io.path.readText
@@ -12,14 +18,59 @@ import kotlin.io.path.walk
 
 private val logger = object : KLogging() {}.logger
 
+/** The run-level problems are the ones of the rule selection. */
+@Serializable
+data class RuleLoadReport(
+    val errors: List<LoadProblem> = emptyList(),
+    val warnings: List<LoadProblem> = emptyList(),
+    val files: List<File> = emptyList(),
+) {
+    @Serializable
+    data class File(
+        val path: String,
+        val errors: List<LoadProblem> = emptyList(),
+        val warnings: List<LoadProblem> = emptyList(),
+        val rules: List<Rule> = emptyList(),
+    )
+
+    @Serializable
+    data class Rule(
+        val id: String,
+        val errors: List<LoadProblem> = emptyList(),
+        val warnings: List<LoadProblem> = emptyList(),
+    )
+}
+
 fun CommonAnalysisOptions.loadSemgrepRules(
     strategies: List<LanguageStrategy<*, *>>,
 ): SemgrepRuleLoader.RuleLoadResult {
     val trace = SemgrepLoadTrace()
     val rules = parseSemgrepRules(strategies, trace)
-    semgrepRuleLoadTrace?.let { writeJson(it, SemgrepLoadTrace.serializer(), trace.compressed(), "semgrep load trace") }
+    semgrepRuleLoadReport?.let { writeJson(it, RuleLoadReport.serializer(), trace.toReport(), "rule load report") }
     return rules
 }
+
+/**
+ * The files are sorted by path. The traces of two rules with one ID, such as a rule and its
+ * duplicate, make one rule of the report, and a problem that repeats is listed once.
+ */
+fun SemgrepLoadTrace.toReport(): RuleLoadReport {
+    val files = fileTraces.sortedBy { it.path }.mapNotNull { file ->
+        val rules = file.ruleTraces.groupBy { it.ruleIdInFile }.mapNotNull { (ruleId, traces) ->
+            val problems = traces.reportedProblems()
+            RuleLoadReport.Rule(ruleId, problems.of(Severity.BLOCKING), problems.of(Severity.NON_BLOCKING))
+                .takeIf { it.errors.isNotEmpty() || it.warnings.isNotEmpty() }
+        }
+        val problems = file.entries.reportedProblems()
+        RuleLoadReport.File(file.path, problems.of(Severity.BLOCKING), problems.of(Severity.NON_BLOCKING), rules)
+            .takeIf { it.errors.isNotEmpty() || it.warnings.isNotEmpty() || it.rules.isNotEmpty() }
+    }
+    val problems = entries.problems()
+    return RuleLoadReport(problems.of(Severity.BLOCKING), problems.of(Severity.NON_BLOCKING), files)
+}
+
+private fun List<SemgrepRuleLoadErrorMessage>.of(severity: Severity): List<LoadProblem> =
+    filter { it.severity == severity }.map { LoadProblem(it.message, it.causes, it.unknownName) }.distinct()
 
 private fun CommonAnalysisOptions.parseSemgrepRules(
     strategies: List<LanguageStrategy<*, *>>,

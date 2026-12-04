@@ -9,7 +9,10 @@ import com.charleskorn.kaml.YamlPath
 import com.charleskorn.kaml.YamlScalar
 import com.charleskorn.kaml.YamlTaggedNode
 
-/** A problem of a pass-through model file. The loader decides whether it is an error or a warning. */
+/**
+ * A problem of a pass-through model file; the YAML ones are of rules files too. The loader decides
+ * whether it is an error or a warning.
+ */
 sealed class ModelLoadMessage(
     val message: String,
     val causes: List<String> = emptyList(),
@@ -40,6 +43,9 @@ class MissingProperty(name: String, parent: YamlPath? = null, requiredWith: Stri
     "Missing the property `$name`${parent?.inProperty().orEmpty()}",
     listOfNotNull(requiredWith?.let { "required with $it" }),
 )
+
+class MissingProperties(names: List<String>, parent: YamlPath?) :
+    ModelLoadMessage("Missing the properties ${names.joinWithAnd { "`$it`" }}${parent?.inProperty().orEmpty()}")
 
 class EmptyProperty(property: String) : ModelLoadMessage("The property `$property` is empty")
 
@@ -74,7 +80,7 @@ class InvalidSignature(signature: String) : ModelLoadMessage("Invalid signature 
 class UnknownCondition(name: String, validNames: Collection<String>) :
     ModelLoadMessage("Unknown condition `$name`", unknownName = UnknownName(name, validNames.sorted()))
 
-private fun YamlPath.humanReadableOrNull(): String? = toHumanReadableString().takeUnless { it == "<root>" }
+internal fun YamlPath.humanReadableOrNull(): String? = toHumanReadableString().takeUnless { it == "<root>" }
 
 private fun YamlPath.inProperty(): String = humanReadableOrNull()?.let { " in `$it`" }.orEmpty()
 

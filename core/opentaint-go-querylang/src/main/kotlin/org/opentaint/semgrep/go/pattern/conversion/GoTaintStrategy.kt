@@ -41,7 +41,7 @@ data object GoTaintStrategy :
                 if (!r.function.matchAnything()) return@filter true
             }
 
-            ruleCtx.trace.error(TaintRuleMatchAnything())
+            ruleCtx.trace.error(TaintRuleMatchAnything(sinkDiscardMode.part))
             false
         }
     }

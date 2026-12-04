@@ -8,10 +8,11 @@ import org.antlr.v4.runtime.ParserRuleContext
 import org.antlr.v4.runtime.RecognitionException
 import org.antlr.v4.runtime.Recognizer
 import org.antlr.v4.runtime.tree.TerminalNode
-import org.opentaint.semgrep.pattern.PatternParsingAstFailed
-import org.opentaint.semgrep.pattern.PatternParsingFailure
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
+import org.opentaint.dataflow.configuration.foreignCauses
+import org.opentaint.semgrep.pattern.conversion.PatternResult
 import org.opentaint.semgrep.pattern.conversion.SemgrepPatternParser
+import org.opentaint.semgrep.pattern.conversion.syntaxErrorCauses
+import org.opentaint.semgrep.pattern.conversion.unsupportedElementCauses
 import org.opentaint.semgrep.pattern.go.antlr.GoLexer
 import org.opentaint.semgrep.pattern.go.antlr.GoParser
 import org.opentaint.semgrep.pattern.go.antlr.GoParserBaseVisitor
@@ -34,21 +35,15 @@ class UnsupportedGoElement(element: ParserRuleContext) :
 class SemgrepGoPatternParser : SemgrepPatternParser<SemgrepGoPattern> {
     private val visitor = SemgrepGoPatternParserVisitor()
 
-    override fun parseOrNull(pattern: String, semgrepTrace: SemgrepRuleLoadStepTrace): SemgrepGoPattern? =
+    override fun parse(pattern: String): PatternResult<SemgrepGoPattern> =
         when (val r = parseSemgrepGoPattern(pattern)) {
-            is SemgrepGoPatternParsingResult.Ok -> r.pattern
-            is SemgrepGoPatternParsingResult.FailedASTParsing -> {
-                semgrepTrace.error(PatternParsingAstFailed(r.errorMessages))
-                null
-            }
-            is SemgrepGoPatternParsingResult.ParserFailure -> {
-                semgrepTrace.error(PatternParsingFailure(r.exception.message))
-                null
-            }
-            is SemgrepGoPatternParsingResult.OtherFailure -> {
-                semgrepTrace.error(PatternParsingFailure(r.exception.message))
-                null
-            }
+            is SemgrepGoPatternParsingResult.Ok -> PatternResult.Ok(r.pattern)
+            is SemgrepGoPatternParsingResult.FailedASTParsing ->
+                PatternResult.Failure(isSyntaxError = true, syntaxErrorCauses(pattern, r.errorMessages))
+            is SemgrepGoPatternParsingResult.ParserFailure ->
+                PatternResult.Failure(isSyntaxError = false, unsupportedElementCauses(pattern, r.exception.element.text))
+            is SemgrepGoPatternParsingResult.OtherFailure ->
+                PatternResult.Failure(isSyntaxError = false, foreignCauses(r.exception.message))
         }
 
     fun parseSemgrepGoPattern(pattern: String): SemgrepGoPatternParsingResult {

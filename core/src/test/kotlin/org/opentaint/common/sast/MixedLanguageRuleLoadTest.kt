@@ -1,9 +1,7 @@
 package org.opentaint.common.sast
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import org.opentaint.common.sast.rules.RuleLoadReport
 import org.opentaint.common.sast.rules.loadSemgrepRules
 import org.opentaint.go.sast.project.GoProjectAnalysisOptions
 import org.opentaint.jvm.sast.project.ProjectAnalysisOptions
@@ -28,13 +26,15 @@ class MixedLanguageRuleLoadTest {
         root.resolve("go").createDirectories().resolve("rules.yaml").writeText(rule("go-rule", "go"))
     }
 
-    private fun rule(id: String, language: String) = """
+    private fun root(language: String): Path = rulesRoot.resolve(language).toAbsolutePath()
+
+    private fun rule(id: String, language: String, mode: String = "taint") = """
         rules:
           - id: $id
             severity: ERROR
             message: m
             languages: [$language]
-            mode: taint
+            mode: $mode
             pattern-sources:
               - pattern: source(...)
             pattern-sinks:
@@ -52,12 +52,14 @@ class MixedLanguageRuleLoadTest {
     }
 
     @Test
-    fun `mixed run writes one trace with the rules of every language`() {
-        val traceFile = tmp.resolve("trace.json")
+    fun `mixed run writes one report with the rules of every language`() {
+        root("java").resolve("broken.yaml").writeText(rule("java-broken", "java", mode = "foo"))
+        root("go").resolve("broken.yaml").writeText(rule("go-broken", "go", mode = "foo"))
+        val reportFile = tmp.resolve("report.json")
         val options = object : CommonProjectAnalyzer.OptionProvider {
             override fun commonOptions() = CommonAnalysisOptions(
                 semgrepRuleSet = listOf(rulesRoot),
-                semgrepRuleLoadTrace = traceFile,
+                semgrepRuleLoadReport = reportFile,
             )
             override fun javaOptions() = ProjectAnalysisOptions(common = commonOptions())
             override fun goOptions() = GoProjectAnalysisOptions(common = commonOptions())
@@ -70,11 +72,14 @@ class MixedLanguageRuleLoadTest {
         val status = CommonProjectAnalyzer(project, tmp.resolve("out"), runInTestMode = false, options).run()
 
         assertEquals(ProjectAnalysisStatus.OK, status)
-        val tracedRuleIds = Json.parseToJsonElement(traceFile.readText()).jsonObject
-            .getValue("fileTraces").jsonArray
-            .flatMap { it.jsonObject.getValue("ruleTraces").jsonArray }
-            .map { it.jsonObject.getValue("ruleId").jsonPrimitive.content }
-        assertEquals(setOf("java/rules.yaml:java-rule", "go/rules.yaml:go-rule"), tracedRuleIds.toSet())
+        val report = Json.decodeFromString<RuleLoadReport>(reportFile.readText())
+        assertEquals(
+            mapOf(
+                root("java").resolve("broken.yaml").toString() to listOf("java-broken"),
+                root("go").resolve("broken.yaml").toString() to listOf("go-broken"),
+            ),
+            report.files.associate { file -> file.path to file.rules.map { it.id } },
+        )
     }
 
     private fun SemgrepRuleLoader.RuleLoadResult.ruleIds() =

@@ -1,16 +1,10 @@
 package org.opentaint.semgrep.pattern.conversion
 
 import org.opentaint.semgrep.pattern.SemgrepJavaPattern
-import org.opentaint.semgrep.pattern.SemgrepRuleLoadStepTrace
-import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.jvm.optionals.getOrNull
 
 interface ActionListBuilder<P : Any> {
-    fun createActionList(
-        pattern: P,
-        semgrepTrace: SemgrepRuleLoadStepTrace,
-    ): SemgrepPatternActionList?
+    fun createActionList(pattern: P): PatternResult<SemgrepPatternActionList>
 
     fun cached(): ActionListBuilder<P> = CachedActionListBuilder(this)
 
@@ -22,13 +16,8 @@ interface ActionListBuilder<P : Any> {
 class CachedActionListBuilder<P : Any>(
     private val builder: ActionListBuilder<P>
 ) : ActionListBuilder<P> {
-    private val cache = ConcurrentHashMap<P, Optional<SemgrepPatternActionList>>()
+    private val cache = ConcurrentHashMap<P, PatternResult<SemgrepPatternActionList>>()
 
-    override fun createActionList(
-        pattern: P,
-        semgrepTrace: SemgrepRuleLoadStepTrace,
-    ): SemgrepPatternActionList? =
-        cache.computeIfAbsent(pattern) {
-            Optional.ofNullable(builder.createActionList(pattern, semgrepTrace))
-        }.getOrNull()
+    override fun createActionList(pattern: P): PatternResult<SemgrepPatternActionList> =
+        cache.computeIfAbsent(pattern, builder::createActionList)
 }
