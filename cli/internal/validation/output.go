@@ -22,7 +22,7 @@ func ValidateProjectModelOutput(outputDir string) (*project.Config, error) {
 }
 
 func ValidateSarifOutput(absSarifPath string) (*sarif.Report, error) {
-	info, err := requireFileExists(absSarifPath, "sarif output file")
+	info, err := requireFileExists(absSarifPath, "SARIF report")
 	if err != nil {
 		return nil, err
 	}

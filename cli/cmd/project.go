@@ -108,7 +108,7 @@ func (c *JavaAutobuilderConfig) validate() error {
 		return fmt.Errorf("output directory is required")
 	}
 	if _, err := os.Stat(c.outputDir); err == nil {
-		return fmt.Errorf("output directory `%s` already exists", c.outputDir)
+		return fmt.Errorf("output directory `%s` already exists", c.userOutputDir)
 	}
 	if c.sourceRoot == "" {
 		return fmt.Errorf("source root is required")
@@ -287,9 +287,9 @@ func init() {
 	projectCmd.Flags().StringVar(&SourceRoot, "source-root", "", "Project source directory (required)")
 	_ = projectCmd.MarkFlagRequired("source-root")
 	projectCmd.Flags().StringArrayVar(&Dependencies, "dependency", []string{}, "Library JAR the project depends on (repeatable)")
-	projectCmd.Flags().StringArrayVar(&Packages, "package", []string{}, "Package of the project's own code (repeatable, required)")
+	projectCmd.Flags().StringArrayVar(&Packages, "package", []string{}, "Package of the project's own code (repeatable) (required)")
 	_ = projectCmd.MarkFlagRequired("package")
-	projectCmd.Flags().StringArrayVar(&Classpaths, "classpath", []string{}, "Class directory or JAR of the project (repeatable, required)")
+	projectCmd.Flags().StringArrayVar(&Classpaths, "classpath", []string{}, "Class directory or JAR of the project (repeatable) (required)")
 	_ = projectCmd.MarkFlagRequired("classpath")
 	projectCmd.Flags().BoolVar(&DryRunProject, "dry-run", false, "Validate inputs and show what would run without generating the project model")
 	projectCmd.Flags().StringVar(&ProjectLogFile, "log-file", "", logFileUsage)

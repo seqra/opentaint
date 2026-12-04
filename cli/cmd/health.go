@@ -75,7 +75,7 @@ func runHealth() {
 			if c.path == "" {
 				out.Fatalf("%s could not be resolved", c.name)
 			}
-			out.Fatalf("%s missing at %s", c.name, c.path)
+			out.Fatalf("%s missing at `%s`", c.name, c.path)
 		}
 		return
 	}
