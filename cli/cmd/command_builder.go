@@ -61,11 +61,13 @@ type AnalyzerBuilder struct {
 	ruleSetPaths                          []string
 	ruleLoadReportPath                    string
 	jarPath                               string
+	goServerBinary                        string
 	maxMemory                             string
 	ruleIDs                               []string
 	passthroughApproximations             []string
 	passthroughLoadReportPath             string
 	dataflowApproximations                []string
+	goModels                              []string
 	trackExternalMethods                  bool
 	debugFactReachabilitySarif            bool
 	runRuleTests                          bool
@@ -154,6 +156,11 @@ func (a *AnalyzerBuilder) SetJarPath(jarPath string) *AnalyzerBuilder {
 	return a
 }
 
+func (a *AnalyzerBuilder) SetGoServerBinary(path string) *AnalyzerBuilder {
+	a.goServerBinary = path
+	return a
+}
+
 func (a *AnalyzerBuilder) SetMaxMemory(maxMemory string) *AnalyzerBuilder {
 	a.maxMemory = maxMemory
 	return a
@@ -176,6 +183,11 @@ func (a *AnalyzerBuilder) SetPassthroughLoadReportPath(reportPath string) *Analy
 
 func (a *AnalyzerBuilder) AddDataflowApproximations(approxPath string) *AnalyzerBuilder {
 	a.dataflowApproximations = append(a.dataflowApproximations, approxPath)
+	return a
+}
+
+func (a *AnalyzerBuilder) AddGoModel(modelPath string) *AnalyzerBuilder {
+	a.goModels = append(a.goModels, modelPath)
 	return a
 }
 
@@ -212,8 +224,11 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 		a.maxMemory,
 		"-Dorg.opentaint.ir.impl.storage.defaultBatchSize=2000",
 		"-Djdk.util.jar.enableMultiRelease=false",
-		"-jar",
 	}
+	if a.goServerBinary != "" {
+		command = append(command, "-Dgoir.server.binary="+a.goServerBinary)
+	}
+	command = append(command, "-jar")
 
 	// Add jar path if it's set
 	if a.jarPath != "" {
@@ -287,6 +302,10 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 
 	for _, approxPath := range a.dataflowApproximations {
 		flags = append(flags, "--java-dataflow-approximations", approxPath)
+	}
+
+	for _, modelPath := range a.goModels {
+		flags = append(flags, "--go-models", modelPath)
 	}
 
 	if a.trackExternalMethods {

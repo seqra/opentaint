@@ -206,7 +206,8 @@ func resolveArtifactPath(def globals.ArtifactDef) (string, error) {
 	return path, err
 }
 
-func ResolveJarPath(def globals.ArtifactDef) (string, error) {
+// ArtifactPath returns the override of the artifact or its path in the tiers.
+func ArtifactPath(def globals.ArtifactDef) (string, error) {
 	if def.Override != "" {
 		return def.Override, nil
 	}

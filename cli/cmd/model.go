@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/models"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/utils"
@@ -10,7 +11,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var initModelDeps []string
+var (
+	initModelDeps     []string
+	initModelLanguage string
+)
 
 var modelCmd = &cobra.Command{
 	Use:   "model",
@@ -22,18 +26,32 @@ var modelInitCmd = &cobra.Command{
 	Short: "Create a dataflow model project",
 	Long:  "Create a dataflow model project.\n\nArguments:\n  <model-project>  Directory of the new model project",
 	Example: `  # Create a model project for the Jackson version that the app uses
-  opentaint model init .opentaint/dataflow \
-    --dependency com.fasterxml.jackson.core:jackson-databind:2.17.2`,
+  opentaint model init .opentaint/dataflow --language java \
+    --dependency com.fasterxml.jackson.core:jackson-databind:2.17.2
+
+  # Create a model project for the Gin version that a Go app uses
+  opentaint model init .opentaint/dataflow --language go \
+    --dependency github.com/gin-gonic/gin@v1.10.0`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
+		lang := parseLanguage(initModelLanguage)
+		var initModel func(projectPath string)
+		switch lang {
+		case language.Java:
+			initModel = initJavaModel
+		case language.Go:
+			checkGoDependencies(initModelDeps)
+			initModel = initGoModel
+		default:
+			failUnsupportedLanguage(lang)
+		}
 		projectPath := log.AbsPathOrExit(args[0], "model-project")
-
-		analyzerJarPath := requireAnalyzer()
-
-		existing := models.IsProject(projectPath)
-		if err := models.Scaffold(projectPath, initModelDeps, analyzerJarPath); err != nil {
+		existing, err := existingProject(args[0], lang, "model project")
+		if err != nil {
 			out.Fatal("Failed to create the model project", err)
 		}
+
+		initModel(projectPath)
 
 		printInitResult(existing, "the model project", args[0])
 		out.Suggestions(
@@ -43,12 +61,29 @@ var modelInitCmd = &cobra.Command{
 	},
 }
 
+// initJavaModel creates or updates a Java model project.
+func initJavaModel(projectPath string) {
+	analyzerJarPath := requireAnalyzer()
+	if err := models.Scaffold(projectPath, initModelDeps, analyzerJarPath); err != nil {
+		out.Fatal("Failed to create the model project", err)
+	}
+}
+
+// initGoModel creates or updates a Go model project.
+func initGoModel(projectPath string) {
+	if err := models.ScaffoldGo(projectPath, initModelDeps); err != nil {
+		out.Fatal("Failed to create the model project", err)
+	}
+}
+
 func init() {
 	rootCmd.AddCommand(modelCmd)
 	modelCmd.AddCommand(modelInitCmd)
 
 	modelInitCmd.Flags().StringArrayVar(&initModelDeps, "dependency", nil,
-		"Library that the models refer to, as group:artifact:version (repeatable)")
+		"Library that the models refer to, as group:artifact:version or module@version (repeatable)")
+	modelInitCmd.Flags().StringVar(&initModelLanguage, "language", "", "Language of the models: java or go (required)")
+	_ = modelInitCmd.MarkFlagRequired("language")
 
 	approximationCmd := deprecatedGroup(modelCmd, "opentaint approximation", "opentaint model")
 	approximationCmd.AddCommand(deprecatedCommand(modelInitCmd, "opentaint approximation init", "opentaint model init"))

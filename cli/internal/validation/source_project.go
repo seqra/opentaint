@@ -58,6 +58,10 @@ var supportedLanguages = []LanguageMarkers{
 			"gradlew.bat",
 		},
 	},
+	{
+		Name:    "Go",
+		Markers: []string{"go.mod"},
+	},
 }
 
 // markerToLanguage builds a lookup from marker name to language name.
@@ -157,4 +161,10 @@ func ValidateSourceProject(absProjectRoot string) error {
 		return nil
 	}
 	return fmt.Errorf("no build file in `%s`: %w", absProjectRoot, errors.New("expected one of: "+allMarkerNames()))
+}
+
+// DetectLanguages returns the languages, such as "Go" and "Java/Kotlin", whose build markers are
+// within maxMarkerSearchDepth of absProjectRoot. A directory that cannot be read has none.
+func DetectLanguages(absProjectRoot string) []string {
+	return detectLanguages(absProjectRoot)
 }

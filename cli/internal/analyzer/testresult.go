@@ -4,34 +4,64 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+
+	"github.com/seqra/opentaint/internal/language"
 )
 
+// TestSampleInfo is a test sample in test-result.json.
 type TestSampleInfo struct {
-	ClassName  string       `json:"className"`
-	MethodName string       `json:"methodName"`
-	Rule       TestRuleInfo `json:"rule"`
+	// Name is the function of a Go sample, and class#method of a Java sample, or the class alone
+	// when the sample names no method.
+	Name string
+	// RuleID is the rule of the sample as rule-test.yaml names it: <rule-path>#<rule-id>, or the
+	// rule path alone when the test names no rule in the file.
+	RuleID string
 }
 
-// TestRuleInfo is the rule that a test sample checks.
-type TestRuleInfo struct {
-	RulePath string `json:"rulePath"`
-	RuleID   string `json:"ruleId"`
-}
-
-// Name returns the rule as rule-test.yaml names it: <rule-path>#<rule-id>, or the rule path alone.
-func (r TestRuleInfo) Name() string {
-	if r.RuleID == "" {
-		return r.RulePath
+// UnmarshalJSON decodes a sample in the form of its language. A Java sample has a class, a
+// method, and a rule. A Go sample has a function and a rule ID in the form <rule-path>#<rule-id>.
+func (s *TestSampleInfo) UnmarshalJSON(data []byte) error {
+	var sample struct {
+		Language language.Language `json:"language"`
 	}
-	return r.RulePath + "#" + r.RuleID
-}
-
-// Name returns the sample as class#method, or as the class alone when the sample names no method.
-func (s TestSampleInfo) Name() string {
-	if s.MethodName == "" {
-		return s.ClassName
+	if err := json.Unmarshal(data, &sample); err != nil {
+		return err
 	}
-	return s.ClassName + "#" + s.MethodName
+	switch sample.Language {
+	case language.Java:
+		var javaSample struct {
+			ClassName  string `json:"className"`
+			MethodName string `json:"methodName"`
+			Rule       struct {
+				RulePath string `json:"rulePath"`
+				RuleID   string `json:"ruleId"`
+			} `json:"rule"`
+		}
+		if err := json.Unmarshal(data, &javaSample); err != nil {
+			return err
+		}
+		s.Name = javaSample.ClassName
+		if javaSample.MethodName != "" {
+			s.Name += "#" + javaSample.MethodName
+		}
+		s.RuleID = javaSample.Rule.RulePath
+		if javaSample.Rule.RuleID != "" {
+			s.RuleID += "#" + javaSample.Rule.RuleID
+		}
+	case language.Go:
+		var goSample struct {
+			Function string `json:"function"`
+			RuleID   string `json:"ruleId"`
+		}
+		if err := json.Unmarshal(data, &goSample); err != nil {
+			return err
+		}
+		s.Name = goSample.Function
+		s.RuleID = goSample.RuleID
+	default:
+		return fmt.Errorf("a test sample has the unknown language `%s`", sample.Language)
+	}
+	return nil
 }
 
 type TestResult struct {

@@ -101,10 +101,10 @@ func checkStale(def globals.ArtifactDef, name, fullPath string) *StaleArtifact {
 		size = fileSize(fullPath)
 	}
 	category := PruneCategoryArtifacts
-	if def.Kind() == StaleKindRules {
+	if def.Kind == StaleKindRules {
 		category = PruneCategoryRules
 	}
-	return &StaleArtifact{Path: fullPath, Size: size, Kind: def.Kind(), Category: category}
+	return &StaleArtifact{Path: fullPath, Size: size, Kind: def.Kind, Category: category}
 }
 
 // ScanForStaleArtifacts scans ~/.opentaint/ for artifacts that are not current and returns them.
@@ -143,7 +143,7 @@ func ScanForStaleArtifacts(categories PruneCategory) (*PruneResult, error) {
 				// Check against artifact definitions
 				matched := false
 				for _, def := range artifacts {
-					isRules := def.Kind() == StaleKindRules
+					isRules := def.Kind == StaleKindRules
 					categoryEnabled := (isRules && categories.has(PruneCategoryRules)) ||
 						(!isRules && categories.has(PruneCategoryArtifacts))
 

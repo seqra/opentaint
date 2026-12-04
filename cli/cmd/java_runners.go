@@ -8,7 +8,7 @@ import (
 // requireAnalyzer returns the path of the analyzer JAR, which it downloads when it is missing, or
 // stops the command.
 func requireAnalyzer() string {
-	path, err := ensureArtifactJar(globals.ArtifactByKind("analyzer"))
+	path, err := ensureArtifact(globals.ArtifactByKind("analyzer"))
 	if err != nil {
 		fail("Failed to get the analyzer", err)
 	}

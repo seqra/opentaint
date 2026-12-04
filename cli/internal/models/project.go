@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/utils"
 )
 
@@ -24,8 +25,7 @@ const (
 	classesDirName = "classes"
 	descriptorName = "approximation.yaml"
 
-	stampFileName   = "stamp.json"
-	gradleBuildFile = "build.gradle.kts"
+	stampFileName = "stamp.json"
 )
 
 // opentaintDirName contains the local build output.
@@ -38,11 +38,6 @@ var skippedDirs = map[string]bool{
 	"build":          true,
 	".gradle":        true,
 	".git":           true,
-}
-
-// IsProject reports whether dir is a model project root.
-func IsProject(dir string) bool {
-	return utils.IsFile(filepath.Join(dir, gradleBuildFile))
 }
 
 // isBuiltOutput reports whether dir contains a model build.
@@ -114,7 +109,7 @@ func scanSubtree(dir string) subtreeFacts {
 		switch {
 		case isClassFileName(entry.Name()):
 			facts.classFiles = true
-		case entry.Name() == gradleBuildFile:
+		case entry.Name() == language.GradleBuildFile, entry.Name() == language.GoModuleFile:
 			facts.unitSource = true
 		case entry.Name() == descriptorName && isDir(filepath.Join(filepath.Dir(path), classesDirName)):
 			facts.unitSource = true
