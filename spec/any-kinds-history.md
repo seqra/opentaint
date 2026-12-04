@@ -171,7 +171,9 @@ is a second case, not a null/const overwrite. U-K16 DECIDED: NF1 (C2 gives no FL
 the static carry with the mark `*`; C5 as CURRENT). The slot pair SC' (one abstract pair per slot for C2 and C5) was
 built first and rejected: Stirling run 6 times out at the static configuration setters. U-K16 (round 24 form) moved to
 §9. New: U-K24 (ES2 lost the twin discharge of PO-E2-4); G1 (a Stirling run-7 storm at `decodeMimeHeader` in 3 of 11
-twin-off launches, 0 of 35 twin-on launches): NF1 waits for it.
+twin-off launches, 0 of 13 twin-on launches of the same code, p ≈ 0.08): NF1 waits for it. Correction (user
+question, round 25): a twin adds work in every run (G1b); the storm is a fixed-size run-7 event (G1a), so the twin is
+not shown to cause it.
 
 ## 4. Rejected and superseded options
 
