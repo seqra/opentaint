@@ -1,53 +1,24 @@
-# E2V1: how ES2 loses a route, facts inside the code
+# E2V1 under NF1 + ES2: facts inside the code
 
-Date: 4 December 2026. Spec: `spec/any-kinds.md` round 28 (`43fc42075`): ES2 (§4.2), E2V1 and PO-E2-4 (§4.2.2),
-U-K26 (§10.1). Engine: `proto/flow-twin-20261204` at `7c4884e04`; its engine code equals `saloed/bidirectional`,
-plus proto toggles that the CURRENT arm does not switch on. Field limits: `1,1,2,3,4` (REPEAT_RUN1).
+Date: 4 December 2026. Spec: `spec/any-kinds.md` round 28 (`43fc42075`): kinds (K, §1-§3, §7.3), C2 (§4), ES2
+(§4.2), E2V1 and PO-E2-4 (§4.2.2), U-K26 (§10.1). Field limits: `1,1,2,3,4` (REPEAT_RUN1).
 
-This is an engine trace, not a model. Every fact, start, link, summary, record, pair and hit below was printed by
-the engine (`E2V1TraceDiagTest`, Validation). Two things are applied by hand. First, the kinds: the engine computes
-none, so the `[ro-any]` labels come from the §1-§3 rules (Run-2). Second, ES2: a proto toggle applies ES2f at the
-TAINT `[any]` entries that end at field `h`. In this program those are exactly the entries that the rules make
-`[ro-any]`.
+**Configuration: the NEW rules.**
+- C2 gives no FLOW form (NF1).
+- A TAINT `[ro-any]` entry gives the ES2 starts.
+- ES1, ES3, the key rule and the static carry are also in force. In this program they give no start other than
+  CURRENT (the C2 table below).
 
-## Result
+**Engine run.** `proto/flow-twin-20261204` at `7c4884e04`, arm `-Dopentaint.protoTwin=off -Dopentaint.protoEs2=h`.
+The engine computes no kinds. The arm runs NF1 and applies ES2f at the TAINT entries that end at field `h`.
 
-The same program has two shapes, and five arms run on each:
+**What is applied by hand.** Every fact, start, link, row, pair, record and hit below was printed by the engine.
+The kinds were applied by hand, with the rule named at each fact. The C2 table checks each C2 offer of the run
+against the NEW matrix: exactly one offer hits a changed cell, ES2f at `k` in run 3, the cell the arm applies. So for
+this program the engine arm is the NEW run.
 
-| Arm | Properties | direct: `entry` → `m` | wrapped: `entry2` → `k` → `m` |
-| --- | --- | --- | --- |
-| CURRENT | `protoTwin=census` (counts only) | confirmed, run 3 | confirmed, run 5 |
-| CURRENT+ES2 | `protoTwin=census`, `protoEs2=h` | confirmed, run 3 (no skip) | **empty**, ends at run 3 (`NO_DEMAND_EDGE`); 1 skip, at `k` |
-| NF1 | `protoTwin=off` | confirmed, run 3 | **empty**, ends at run 5 |
-| NF1, C5 CURRENT | `protoTwin=offE` | confirmed, run 3 | **empty**, ends at run 5 |
-| NF1+ES2 | `protoTwin=off`, `protoEs2=h` | confirmed, run 3 (1 skip, at `m`) | **empty**, ends at run 3; 1 skip, at `k` |
-
-In the wrapped shape, CURRENT and CURRENT+ES2 are line-for-line equal through run 2. In run 3 the only
-difference is the ES2f skip at `k`, and the route is lost. This isolates ES2 with the FLOW form still present.
-
-The mechanism, in four steps (details in the listings):
-
-1. **Run 1.** The `cond` rule is a TAINT-only edge. It puts `m`'s TAINT entry at `ret`, above `m`'s FLOW entry
-   `ret.f`.
-2. **Run 2.** `k`'s backward STAR fact `r.*` reaches `m`:
-   - The TAINT copy meets `m`'s TAINT entry, which returns the `ro` leaf `y.h`.
-   - The FLOW copy meets only the FLOW entry `ret.f`, which lies below a STAR added fact. C2 gives no start, so
-     `k`'s FLOW start gets no row.
-   - `k`'s run-3 pair `(a.h.[ro-any](T); ret.f.*(T)/∅)` therefore has no FLOW pair at `a.h` or above, and no FLOW
-     record. The FLOW form does not help: it gives `m` a FLOW start of its own, but `k`'s FLOW fact is not linked
-     to it.
-3. **Run 3, CURRENT.** C2 below an `[any]` entry gives `k` the primary start `a.h.q.$(T)` and the companion
-   `a.h.$` N. The companion's N row becomes the FLOW record `k: a.h.*/∅ → ret.f.f.*/∅` N, which carries the
-   route to the N hit in run 5.
-4. **Run 3, ES2.** ES2f gives `k` no start below its `ro` entry: no record and no D row. With no D row there is no
-   run-4 demand. The analysis stops, and the run-1 D hit is never confirmed.
-
-So PO-E2-4 ("a FLOW pair at the entry path or above, or a FLOW summary record") is false at `k` in CURRENT too.
-The cover breaks one call below `k`, at `m`, where the TAINT-only edge sits. "Every TAINT STAR start has its FLOW
-form" does not discharge it: `k`'s TAINT start had its FLOW start, and that FLOW start's route was cut at the call.
-
-**NF1 alone loses the wrapped route too, for another reason (last section).** U-K26 (a1) gives an uncovered `ro`
-entry the CURRENT starts. On this program that is exactly the NF1 arm, which loses.
+**Result.** The route `a.h.q` → `x.f.f.q` is real. The engine's CURRENT arm confirms it in run 5. Under NF1 + ES2
+the analysis stops after run 3 with `NO_DEMAND_EDGE`, and the report is empty.
 
 ## Notation
 
@@ -56,28 +27,29 @@ T                  the concrete mark of the rules
 (T) / no mark      TAINT fact / FLOW fact (mark *)
 N / D              NORMAL / DEMAND layer
 * / $              STAR / EXACT tail
-[any]              MAY tail; [ro-any] is its kind from the §1-§3 rules (the engine has no kinds)
+[ro-any], [wo-any], [rw-any]   the kinds of a MAY leaf (K.1); every MAY leaf below has one
+[any-taint]        MUST tail
 /∅, /{f}           the exclusion of a STAR fact
 ret                return coordinate. In m, before `return ret`, `ret` is the local of that name
-(entry X; exit Y)  a demand pair handed to the next run
+(entry X; exit Y)  a demand pair handed to the next run; the kind on its entry is the pair kind (§7.3)
+entryKind          the join of the pair kinds of one entry pattern, read by C2 (PD5)
 record             an N summary row kept at the run barrier and applied at calls in later runs
-ES2_SKIP           the proto toggle dropped every C2 start of an added fact below the entry (ES2f)
 ```
 
 Each run has one listing. Above a method:
-- **Previous demand:** the pairs handed to it.
+- **Previous demand:** the pairs handed to it, with their pair kinds.
 - **Submitted:** the added facts at its calls (engine `LINK`).
-- **Emitted initials:** its starts (engine `START`).
+- **Emitted initials:** the C2 starts.
 
 After its closing brace:
-- the summaries, split by layer;
-- the records kept at the barrier;
+- the rows, split by layer;
+- the records;
 - the next run's pairs.
 
 A forward comment gives the facts after the statement. A backward comment gives the backward step of the statement,
 so read a backward listing from bottom to top. The rows `ZERO → ZERO` and `x.*/∅ → x.*/∅` are not shown. The
 engine's local indices are replaced by Java names:
-- `entry2`: v1 `a`, v3 `g`, v6 `h`, v9 `x`.
+- `entry2`: v1 `a`, v3 `g`, v4 `%4`, v6 `h`, v7 `%7`, v9 `x`.
 - `k`: arg0 `a`, v1 `r`, v3 `w`.
 - `m`: arg0 `y`, v1 local `ret`, v3 `t`.
 
@@ -104,10 +76,24 @@ The real route:
 - So `x.f.f.q` holds `T`, and `sink(x)` reads it.
 
 The `cond` rule needs `T` at the root of `a.g`, and no real value has it: `src()` marks `a.g.p`. The rule fires
-only on the run-1 abstract TAINT start `y.*(T)/∅`. Its one role in this trace is the run-1 TAINT leaf `ret.[any](T)`
-of `m`. It is a TAINT-only edge: a FLOW premise takes no conditional-source edge (PO4-2).
+only on the run-1 abstract TAINT start `y.*(T)/∅`. There it makes `m`'s TAINT leaf `ret.[rw-any](T)`, above `m`'s
+FLOW leaf `ret.f.[ro-any]`. A FLOW premise takes no conditional-source edge (PO4-2).
 
-## Run-1: forward, field limit 1 (all arms equal)
+## C2 offers and their cells
+
+Run 1 has no C2: its starts are the policy starts and the answers to the REQUEST for `T`.
+
+| Run | Call | Added fact | Callee entry, `entryKind` | Cell (§4) | Start |
+| --- | --- | --- | --- | --- | --- |
+| 2 | `entry2` → `k` | `ret.f.[ro-any](T)` D | `ret.f.[rw-any](T)`, `rw` | TAINT, at: a kinded added fact at `x.[rw-any](markT)` gives `x.*(markT)/∅` D (NF1) | `ret.f.*(T)/∅` D |
+| 2 | `entry2` → `k` | the same | `ret.f.[rw-any]`, `rw` | FLOW, at (`markSub(*, T)`): `x.*/∅` | `ret.f.*/∅` N |
+| 2 | `k` → `m` | `ret.*(T)/∅` D | `ret.[rw-any](T)`, `rw` | TAINT, at, STAR added fact: `x.*(markT)/∅` D (NF1) | `ret.*(T)/∅` D |
+| 2 | `k` → `m` | `ret.*(T)/∅` D; `ret.*/∅` N | `ret.f.[ro-any]`, `ro` (the ES1 column) | FLOW, above, added tail `*`: none in every column (`:53-62`) | none |
+| 2 | `k` → `m` | `ret.*/∅` N | `ret.[rw-any](T)` | mark `*` does not admit `T` | none |
+| 3 | `entry2` → `k` | `a.h.q.$(T)` N | `a.h.[ro-any](T)`, `ro` | TAINT, below: **ES2f, none**. CURRENT gives `a.h.q.$(T)` and the companion `a.h.$` N | none (ES2_SKIP) |
+| 3 | `entry2` → `k` | `a.h.q.$(T)` N | `a.g.$(T)` | apart | none |
+
+## Run-1: forward, field limit 1
 
 ```java
 // Previous demand: none; this is the unrestricted first run.
@@ -115,42 +101,49 @@ of `m`. It is a TAINT-only edge: a FLOW premise takes no conditional-source edge
 public static void entry2() {
     Obj a = new Obj();
     Inner g = new Inner();
-    g.p = src();          // ZERO -> g.p.$(T) [N].
-    a.g = g;              // Limit 1: ZERO -> a.g.[any](T) [D].
+    g.p = src();          // ZERO -> g.p.$(T) [N] (SR1).
+    a.g = g;
+    // Limit 1: ZERO -> a.g.[wo-any](T) [D]. The cut of a $ fact (CT6, the ZERO start
+    //   as the $ start; INFERENCE: §1 has no ZERO row). The kind is not read.
     Inner h = new Inner();
     h.q = src();          // ZERO -> h.q.$(T) [N].
-    a.h = h;              // Limit 1: ZERO -> a.h.[any](T) [D].
+    a.h = h;              // Limit 1: ZERO -> a.h.[wo-any](T) [D] (as a.g).
 
     Obj x = k(a);
-    // Submitted to k: a.g.[any](T) [D], a.h.[any](T) [D].
-    // k's row a.*(T)/∅ -> ret.f.[any](T) gives ZERO -> x.f.[any](T) [D].
+    // Submitted to k: a.g.[wo-any](T) [D], a.h.[wo-any](T) [D]. They read k's run-1 rows.
+    // k's row a.*(T)/∅ -> ret.f.[rw-any](T) [D] gives ZERO -> x.f.[rw-any](T) [D]
+    //   (callKind: an rw row gives rw).
 
-    sink(x);              // D hit (run 1), requirement x.[any](T).
+    sink(x);              // D hit (run 1). The sink literal is a pattern with no kind (SK1).
 }
 
 
 // Previous demand: none.
-// Submitted: a.g.[any](T) [D], a.h.[any](T) [D], from entry2.
-// Emitted initials: a.*/∅ [N], the FLOW policy start; a.*(T)/∅ [D], the concrete answer
-//   to the REQUEST for T (REQUEST lines in m and k; m's cond rule needs the mark).
+// Submitted: a.g.[wo-any](T) [D], a.h.[wo-any](T) [D], from entry2.
+// Emitted initials: a.*/∅ [N], the FLOW policy start; a.*(T)/∅ [D], the answer to the REQUEST for T
+//   (REQUEST lines in m and k; m's cond rule needs the mark). A run-1 D STAR fact claims nothing (K.2).
 static Obj k(Obj a) {
     Obj r = m(a);
     // Submit a.*/∅ [N] and a.*(T)/∅ [D] to m.
-    // FLOW:  a.*/∅ -> r.f.[any] [D].
-    // TAINT: a.*(T)/∅ -> r.[any](T) [D] and r.f.[any](T) [D].
+    // FLOW:  m's row y.*/∅ -> ret.f.[ro-any] [D] on the N caller fact a.*/∅ at its premise:
+    //        r.f.[ro-any] [D] (CA1, cover_at; K6).
+    // TAINT: m's row y.*(T)/∅ -> ret.[rw-any](T) [D] on a run-1 D STAR caller fact:
+    //        r.[rw-any](T) [D] and r.f.[rw-any](T) [D] (CA14, run 1: rw).
 
     Obj w = new Obj();
     w.f = r;
-    // Limit 1: FLOW a.*/∅ -> w.f.[any] [D]; TAINT a.*(T)/∅ -> w.f.[any](T) [D].
+    // FLOW:  w.f.f exceeds limit 1, so r.f.[ro-any] is cut to w.f.[rw-any] [D]
+    //        (CT3: the cut adds parts with no source).
+    // TAINT: w.f.[rw-any](T) [D] (TR6 for r.[rw-any](T); CT5 for r.f.[rw-any](T)).
 
     return w;
 }
 // Produced DEMAND:
-//   a.*/∅ -> ret.f.[any].
-//   a.*(T)/∅ -> ret.f.[any](T).
+//   a.*/∅ -> ret.f.[rw-any].
+//   a.*(T)/∅ -> ret.f.[rw-any](T).
 // Run-2 demand:
-//   (entry ret.f.[any]; exit a.*/∅)         FLOW
-//   (entry ret.f.[any](T); exit a.*(T)/∅)   TAINT, covered by the FLOW pair at the same entry.
+//   (entry ret.f.[rw-any]; exit a.*/∅)         pair kind rw (DC1, k0)
+//   (entry ret.f.[rw-any](T); exit a.*(T)/∅)   pair kind rw.
 
 
 // Previous demand: none.
@@ -159,117 +152,116 @@ static Obj k(Obj a) {
 static Obj m(Obj y) {
     Obj ret = cond(y);
     // The cond rule reads ContainsMark(T, y.g).
-    // TAINT y.*(T)/∅ satisfies it: y.*(T)/∅ -> ret.[any](T) [D].
-    // FLOW y.*/∅ cannot: it raises the REQUEST for T and gets no ret fact.  <-- the TAINT-only edge
-    // cond's record y.*/∅ -> y.*/∅ [N] passes y.
+    // TAINT y.*(T)/∅ satisfies it: ret.[rw-any](T) [D].
+    //   MD1: the target result.<any> gives a conditional must fact (D), which claims nothing (K.2).
+    //   The engine stores this fact with no must tail; it is rw either way.
+    // FLOW y.*/∅ cannot satisfy it: it raises the REQUEST for T and gets no ret fact.  <-- the TAINT-only edge
+    // cond's record y.*/∅ -> y.*/∅ [N] passes y (CA11).
 
     Object t = y.h;
-    // FLOW y.*/∅ -> t.[any] [D]; TAINT y.*(T)/∅ -> t.[any](T) [D].
+    // FLOW:  t.[ro-any] [D] (TR1: y.*/∅ is N).
+    // TAINT: t.[rw-any](T) [D] (TR3a': a read below a run-1 D STAR fact).
 
     ret.f = t;
-    // FLOW:  y.*/∅ -> ret.f.[any] [D].
-    // TAINT: y.*(T)/∅ -> ret.[any](T) [D] and ret.f.[any](T) [D].
+    // FLOW:  ret.f.[ro-any] [D] (TR6': the whole value moves).
+    // TAINT: ret.f.[rw-any](T) [D] (TR6); ret.[rw-any](T) stays.
 
     return ret;
 }
 // Produced DEMAND:
-//   y.*/∅ -> ret.f.[any].
-//   y.*(T)/∅ -> ret.[any](T)              (ret.f.[any](T) lies under it).
+//   y.*/∅ -> ret.f.[ro-any].
+//   y.*(T)/∅ -> ret.[rw-any](T). The leaf ret.f.[rw-any](T) lies under it and joins it (LJ3).
 // Run-2 demand:
-//   (entry ret.f.[any]; exit y.*/∅)       FLOW
-//   (entry ret.[any](T); exit y.*(T)/∅)   TAINT. No FLOW pair at ret or above: not covered.
+//   (entry ret.f.[ro-any]; exit y.*/∅)         pair kind ro (DC1)
+//   (entry ret.[rw-any](T); exit y.*(T)/∅)     pair kind rw (HN1, DC9). No FLOW pair at ret or above.
 ```
 
 ## Run-2: backward, field limit 1
 
-CURRENT and CURRENT+ES2 are equal in this run. NF1 differs only in `m`: no FLOW form. The NF1 lines are marked.
-
 ```java
-// Seed: the run-1 D hit, x.f.[any](T) [D] at sink(x).
+// Seed: the run-1 D hit. Its tree leaf is x.f.[ro-any](T) [D] (S3: the seed is its own premise; premise ZERO, B10).
 public static void entry2() {
     Obj a = new Obj();
     Inner g = new Inner();
     g.p = src();
-    // g.$(T) is the root of g, not g.p: no source hit. src() at g.p stays off in run 3.
+    // g.$(T) is the root of g, not g.p: no source hit. src() at g.p is off in run 3.
     a.g = g;              // Backward: a.g.$(T) -> g.$(T) [D].
     Inner h = new Inner();
-    h.q = src();          // Backward: h.[any](T) reaches src() at h.q: SOURCE_HIT. src() at h.q is on for run 3.
-    a.h = h;              // Backward: a.h.[any](T) -> h.[any](T) [D]; a.g.$(T) passes.
+    // Backward: h.[rw-any](T) ends at the allocation.
+    h.q = src();
+    // Backward: h.[ro-any](T) lies above the reversed edge h.q.* -> %7.*:
+    //   %7.[ro-any](T) [D] (BR5), which meets src(): SOURCE_HIT. src() at h.q is on in run 3.
+    //   The keep gives h.[rw-any](T) [D] (BR6: the old h.q does not flow into the premise).
+    a.h = h;
+    // Backward: the reversed move a.h.* -> h.* gives h.[ro-any](T) [D] (the kind is kept, as BR4).
+    // a.g.$(T) passes.
 
     Obj x = k(a);
-    // Submitted to k: ret.f.[any](T) [D].
-    // k's rows return a.g.$(T) [D] and a.h.[any](T) [D].
+    // Submitted to k: ret.f.[ro-any](T) [D].
+    // k's rows: ret.f.*(T)/∅ -> a.h.[ro-any](T) on the caller fact x.f.[ro-any](T) at its premise:
+    //   a.h.[ro-any](T) [D] (CA4, cover_may).
+    //   ret.f.*(T)/∅ -> a.g.$(T): a.g.$(T) [D].
 
     sink(x);
 }
 
 
 // Previous demand from run-1:
-//   (entry ret.f.[any]; exit a.*/∅), (entry ret.f.[any](T); exit a.*(T)/∅).
-// Submitted: ret.f.[any](T) [D], from entry2.
-// Emitted initials (all arms):
-//   ret.f.*(T)/∅ [D], from the TAINT entry at the same path.
-//   ret.f.*/∅ [N], from the FLOW entry ret.f.[any]: a concrete mark meets *.
+//   (entry ret.f.[rw-any]; exit a.*/∅) rw, (entry ret.f.[rw-any](T); exit a.*(T)/∅) rw.
+// Submitted: ret.f.[ro-any](T) [D], from entry2.
+// Emitted initials, by C2 (table above): ret.f.*(T)/∅ [D] and ret.f.*/∅ [N]. Both are CURRENT cells (rw).
 static Obj k(Obj a) {
     Obj r = m(a);
-    // TAINT: submit ret.*(T)/∅ [D] to m, a STAR added fact (engine LINK).
-    //   m's TAINT rows return a.g.$(T) [D] and a.h.[any](T) [D].
-    // FLOW: r.*/∅ [N] meets m's FLOW entry ret.f.[any], which lies below a STAR added fact.
-    //   C2 gives no start (RestrictedInitialPolicy.kt:53-62): no LINK, and this FLOW row ends here.
-    //   It does not reach m's FLOW-form start ret.*/∅ (CURRENT): that start belongs to the TAINT link.
+    // TAINT: submit ret.*(T)/∅ [D] to m. m's rows (below) on r.*(T)/∅ [D]:
+    //   a restricted TAINT STAR fact keeps its identity (K.2), and it lies at the row premise.
+    //   ret.*(T)/∅ -> y.h.[ro-any](T) gives a.h.[ro-any](T) [D] (CA1, cover_at).
+    //   ret.*(T)/∅ -> y.g.$(T)        gives a.g.$(T) [D].
+    // FLOW: submit ret.*/∅ [N]. m's FLOW entry ret.f.[ro-any] lies below a STAR added fact:
+    //   no start (table above), so this FLOW row ends here.
 
     Obj w = new Obj();
-    w.f = r;              // Backward: w.f.*(T)/∅ -> r.*(T)/∅ [D]; w.f.*/∅ -> r.*/∅ [N].
+    w.f = r;              // Backward: w.f.*(T)/∅ -> r.*(T)/∅ [D]; w.f.*/∅ -> r.*/∅ [N] (identity).
     return w;             // Backward: ret.f.*(T)/∅ -> w.f.*(T)/∅ [D]; ret.f.*/∅ -> w.f.*/∅ [N].
 }
 // Produced DEMAND:
+//   ret.f.*(T)/∅ -> a.h.[ro-any](T).
 //   ret.f.*(T)/∅ -> a.g.$(T).
-//   ret.f.*(T)/∅ -> a.h.[any](T).   Kind by the rules: a.h.[ro-any](T). In m, ret.f = t gives
-//     t.[ro-any] (BR7) and t = y.h gives y.h.[ro-any] (BR4'). At this call the caller fact
-//     r.*(T)/∅ covers the row instance (CA1).
 // Produced NORMAL at the entry: none. The FLOW start reaches no entry fact.
+// Records: k a.*/∅ -> a.*/∅ [N] only (run 1).
 // Run-3 demand:
-//   (entry a.h.[any](T); exit ret.f.*(T)/∅)  TAINT ro. No FLOW pair at a.h or above,
-//                                             and no FLOW record of k: not covered.
-//   (entry a.g.$(T); exit ret.f.*(T)/∅).
+//   (entry a.h.[ro-any](T); exit ret.f.*(T)/∅)   pair kind ro (k0: one premise, STAR exit, no HN widening).
+//       No FLOW pair at a.h or above, and no FLOW record of k for a.h: PO-E2-4 fails here.
+//   (entry a.g.$(T); exit ret.f.*(T)/∅)          no kind ($ entry).
 
 
 // Previous demand from run-1:
-//   (entry ret.f.[any]; exit y.*/∅), (entry ret.[any](T); exit y.*(T)/∅).
-// Submitted: ret.*(T)/∅ [D], from k (STAR).
-// Emitted initials:
-//   ret.*(T)/∅ [D], from the TAINT entry ret.[any](T) at the same path.
-//   ret.*/∅ [N]: CURRENT only, the FLOW form of that TAINT start.  NF1: none.
-//   From the FLOW entry ret.f.[any]: none, because it lies below a STAR added fact.
+//   (entry ret.f.[ro-any]; exit y.*/∅) ro, (entry ret.[rw-any](T); exit y.*(T)/∅) rw.
+// Submitted: ret.*(T)/∅ [D] and ret.*/∅ [N], from k (STAR).
+// Emitted initial, by C2 (table above): ret.*(T)/∅ [D] only.
+//   The FLOW entry ret.f.[ro-any] gets no start: it lies below a STAR added fact.
 static Obj m(Obj y) {
     Obj ret = cond(y);
-    // Backward TAINT: local ret.*(T)/{f} reaches the reversed cond rule: SOURCE_HIT,
-    //   requirement y.g.$(T) [D]. y.h.[any](T) passes.
-    // Backward FLOW (CURRENT): local ret.*/{f} [N] ends (cond's result is no y value); y.h.[any] passes.
+    // Backward: local ret.*(T)/{f} reaches the reversed cond rule: SOURCE_HIT,
+    //   requirement y.g.$(T) [D] (a $ literal: no kind).
+    // y.h.[ro-any](T) passes; cond's identity record keeps its kind.
 
-    Object t = y.h;       // Backward: t.[any](T) -> y.h.[any](T) [D]; FLOW t.[any] -> y.h.[any] [D].
+    Object t = y.h;       // Backward: t.[ro-any](T) -> y.h.[ro-any](T) [D] (BR4').
 
     ret.f = t;
-    // Backward: local ret.*(T)/∅ -> t.[any](T) [D] and local ret.*(T)/{f} [D].
-    //           FLOW: t.[any] [D] and local ret.*/{f} [N].
+    // Backward: local ret.*(T)/∅ gives t.[ro-any](T) [D] (BR7: a restricted TAINT STAR fact,
+    //   f not excluded), and the keep gives local ret.*(T)/{f} [D] (BR2).
 
-    return ret;           // Backward: ret.*(T)/∅ -> local ret.*(T)/∅ [D]; FLOW ret.*/∅ -> local ret.*/∅ [N].
+    return ret;           // Backward: ret.*(T)/∅ -> local ret.*(T)/∅ [D].
 }
-// Produced DEMAND, TAINT:
+// Produced DEMAND:
+//   ret.*(T)/∅ -> y.h.[ro-any](T).
 //   ret.*(T)/∅ -> y.g.$(T).
-//   ret.*(T)/∅ -> y.h.[any](T)   applied at k above; kind by the rules: ro.
-// Produced DEMAND, FLOW (CURRENT): ret.*/∅ -> y.h.[any].
-//   The store keeps this FLOW row and drops the TAINT h leaf under it (LJ4).
 // Run-3 demand:
-//   CURRENT: (entry y.h.[any]; exit ret.*/∅)         FLOW
-//            (entry y.g.$(T); exit ret.*(T)/∅)
-//   NF1:     (entry y.h.[any](T); exit ret.*(T)/∅)   TAINT ro, not covered
-//            (entry y.g.$(T); exit ret.*(T)/∅)
+//   (entry y.h.[ro-any](T); exit ret.*(T)/∅)   pair kind ro
+//   (entry y.g.$(T); exit ret.*(T)/∅)
 ```
 
 ## Run-3: forward, field limit 2
-
-This is where CURRENT and CURRENT+ES2 diverge. Each ES2 line is marked `ES2:`.
 
 ```java
 // Previous guidance: SOURCE_HIT at h.q = src() (run 2). g.p = src() is off.
@@ -284,191 +276,83 @@ public static void entry2() {
     a.h = h;              // ZERO -> a.h.q.$(T) [N]. Two fields fit limit 2.
 
     Obj x = k(a);
-    // Submitted to k: a.h.q.$(T) [N], below k's TAINT entry a.h.[ro-any](T).
-    // k's D row a.h.q.$(T) -> ret.f.f.[any](T) gives ZERO -> x.f.f.[any](T) [D].
-    // k's N row a.h.$ -> ret.f.f.$ does not apply here: its premise is the root of a.h, not a.h.q.
-    //   It is kept as a record (below).
-    // ES2: k has no start. x gets no fact.
+    // Submitted to k: a.h.q.$(T) [N], below k's entry a.h.[ro-any](T), entryKind ro.
+    // C2: ES2f gives no start (ES2_SKIP run=3 entry=arg0.h actual=arg0.h.q.$(T)).
+    //   CURRENT would give a.h.q.$(T) [N] and the companion a.h.$ [N].
+    // k's only record is a.*/∅ -> a.*/∅ [N]. x gets no fact.
 
-    sink(x);
-    // D hit (run 3), x.f.f.[any](T).
-    // ES2: no fact, no hit.
+    sink(x);              // No fact, no hit.
 }
 
 
 // Previous demand from run-2:
-//   (entry a.h.[any](T); exit ret.f.*(T)/∅)   TAINT ro, not covered
+//   (entry a.h.[ro-any](T); exit ret.f.*(T)/∅) ro
 //   (entry a.g.$(T); exit ret.f.*(T)/∅)
-// Submitted: a.h.q.$(T) [N], from entry2. It lies below the entry a.h.
-// Emitted initials, C2 below an [any] entry (RestrictedInitialPolicy.kt:40-52):
-//   a.h.q.$(T) [N]: the first field end; the $ added fact's path ends there.
-//   a.h.$ [N]: the companion.
-// ES2: none. ES2f, "below the entry: every start goes".
-//   Logged: ES2_SKIP run=3 entry=arg0.h.[any](T) actual=arg0.h.q.$(T).
-//   k is not analyzed for this input. The lines below are CURRENT only.
+// Submitted: a.h.q.$(T) [N], from entry2.
+// Emitted initials: none (ES2f).
 static Obj k(Obj a) {
+    // Not analyzed in run 3.
     Obj r = m(a);
-    // Submit a.h.q.$(T) [N] and a.h.$ [N] to m (two LINKs; m's entry is FLOW, y.h.[any]).
-    // m's rows:
-    //   a.h.q.$(T) -> r.f.q.$(T) [N] and r.f.[any](T) [D].
-    //   a.h.$ -> r.f.$ [N].
-
     Obj w = new Obj();
     w.f = r;
-    // a.h.q.$(T) -> w.f.f.[any](T) [D]: three fields exceed limit 2.
-    // a.h.$ -> w.f.f.$ [N].
-
     return w;
 }
-// Produced DEMAND: a.h.q.$(T) -> ret.f.f.[any](T).
-// Produced NORMAL: a.h.$ -> ret.f.f.$, stored as a.h.*/∅ -> ret.f.f.*/∅.
-// Record kept: k  a.h.*/∅ -> ret.f.f.*/∅ [N].   <-- carries the route; it serves run 5.
-// Run-4 demand: (entry ret.f.f.[any](T); exit a.h.q.$(T)).
-// ES2: no summary, no record, no run-4 demand.
+// Produced: nothing. Run-4 demand: none.
 
 
-// Previous demand from run-2 (CURRENT): (entry y.h.[any]; exit ret.*/∅) FLOW, ...
-// Submitted: a.h.q.$(T) [N] and a.h.$ [N], from k.
-// Emitted initials: y.h.q.*/∅ [N] (the first field end of a FLOW entry) and the companion y.h.$ [N].
-//   The toggle does not touch this entry: it is FLOW (mark *). ES2 is for TAINT entries.
-// ES2: k makes no call, so m gets no start.
+// Previous demand from run-2:
+//   (entry y.h.[ro-any](T); exit ret.*(T)/∅) ro
+//   (entry y.g.$(T); exit ret.*(T)/∅)
+// Submitted: nothing. k makes no call.
 static Obj m(Obj y) {
-    Obj ret = cond(y);    // y.h.q.*/∅ and y.h.$ pass: cond's record y.*/∅ -> y.*/∅ [N].
-    Object t = y.h;       // y.h.q.*/∅ -> t.q.*/∅ [N]; y.h.$ -> t.$ [N].
-    ret.f = t;            // -> ret.f.q.*/∅ [N]; -> ret.f.$ [N].
-    return ret;
+    // Not analyzed in run 3.
 }
-// Produced DEMAND, as stored: y.h.q.*/∅ -> ret.f.[any]. The exit fact is ret.f.q.*/∅ [N].
-// Produced NORMAL: y.h.$ -> ret.f.$, stored as y.h.*/∅ -> ret.f.*/∅.
-// Record kept: m  y.h.*/∅ -> ret.f.*/∅ [N].
-// Run-4 demand: (entry ret.f.[any]; exit y.h.q.*/∅).
+// Produced: nothing. Run-4 demand: none.
 ```
 
-CURRENT+ES2 ends here. Run 3 hands off no D row, so run 4 has no demand. The driver stops with `NO_DEMAND_EDGE` at
-run 3, and the report is empty.
+Run 3 makes no D row, so the store of run 4 is empty. The driver stops with `NO_DEMAND_EDGE` at run 3. The run-1 D
+hit is never confirmed, and the report is empty.
 
-## Run-4: backward, field limit 3 (CURRENT)
+## Why ES2 loses the route here
 
-```java
-// Seed: the run-3 D hit, x.f.f.[any](T) [D].
-public static void entry2() {
-    ...
-    h.q = src();          // Backward: SOURCE_HIT at h.q again; src() is on for run 5.
-    a.h = h;              // Backward: a.h.[any](T) -> h.[any](T) [D].
+ES2f gives an `ro` TAINT entry no start below it. It relies on E2-S2 and PO-E2-4: the flow below the entry is served
+by a FLOW pair at the entry path or above, or by a FLOW summary record. At `k` after run 2 there is neither.
 
-    Obj x = k(a);
-    // Submitted to k: ret.f.f.[any](T) [D].
-    // k's rows return a.h.[any](T) [D].
+1. **Run 1.** The `cond` rule is a TAINT-only edge. It makes `m`'s TAINT pair `(ret.[rw-any](T); y.*(T)/∅)`, with
+   no FLOW pair at `ret` or above. `m`'s FLOW pair is `(ret.f.[ro-any]; y.*/∅)`, which is lower.
+2. **Run 2.** `k`'s backward STAR fact `r.*` reaches `m` in both marks:
+   - The TAINT copy meets the TAINT entry at `ret`, and `m` returns the `ro` leaf `y.h` (BR7, BR4').
+   - The FLOW copy meets only the FLOW entry `ret.f`, which lies below a STAR added fact, so it gets no start.
+   - `k`'s TAINT start was covered: its FLOW start `ret.f.*/∅` comes from the `rw` FLOW pair at the same entry. The
+     cover is lost at the call to `m`. `m`'s TAINT pair is not covered, so its TAINT row reaches `k` and no FLOW
+     row does. This is the PO4-2 call step breaking at `m`.
+3. **Run 3.** `k`'s pair `(a.h.[ro-any](T); ret.f.*(T)/∅)` is TAINT `ro` with no cover. ES2f drops its only starts,
+   including the companion `a.h.$` N. In CURRENT, that companion makes the FLOW record
+   `k: a.h.*/∅ → ret.f.f.*/∅` N, which confirms the route in run 5.
 
-    sink(x);
-}
+The kinds that decide the trace:
 
+| Entry | Pair kind | Rule chain | Effect |
+| --- | --- | --- | --- |
+| `k`, run 3: `a.h.[ro-any](T)` | `ro` | `m`: BR7 at `ret.f = t`, BR4' at `t = y.h`; `k`: CA1 at `r = m(a)` (a restricted TAINT STAR caller fact at the row premise) | ES2f applies: no start |
+| `m`, run 2: `ret.[rw-any](T)` | `rw` | MD1 (the `cond` rule), HN1/DC9 | C2 gives the STAR start `ret.*(T)/∅` D, whose `ro` row makes the `k` leaf |
+| `k`, run 2: `ret.f.[rw-any](T)`, `ret.f.[rw-any]` | `rw` | run-1 TAINT rows (CA14); FLOW: CT3, the cut at `w.f = r` | CURRENT starts at the same path |
+| `m`, run 2: `ret.f.[ro-any]` | `ro` | TR1, TR6', CA1 | ES1 column; a STAR added fact above it gets no start in any column |
 
-// Previous demand from run-3: (entry ret.f.f.[any](T); exit a.h.q.$(T)).
-// Submitted: ret.f.f.[any](T) [D], from entry2.
-// Emitted initials: ret.f.f.*(T)/∅ [D] and its FLOW form ret.f.f.*/∅ [N].
-static Obj k(Obj a) {
-    Obj r = m(a);
-    // Submit ret.f.*(T)/∅ [D] and ret.f.*/∅ [N]. Both meet m's FLOW entry ret.f.[any] at the same path.
-    // m's row ret.f.*/∅ -> y.h.*/∅ [N] gives a.h.*(T)/∅ [D] and a.h.*/∅ [N].
+## Other configurations (engine, not traced here)
 
-    Obj w = new Obj();
-    w.f = r;              // Backward: w.f.f.* -> r.f.*, for both marks.
-    return w;             // Backward: ret.f.f.* -> w.f.f.*, for both marks.
-}
-// Produced NORMAL: ret.f.f.*/∅ -> a.h.*/∅. The TAINT D row to a.h.*(T)/∅ lies under it
-//   and is not kept as a summary.
-// Record kept: k (backward) ret.f.f.*/∅ -> a.h.*/∅ [N].
-// Run-5 demand: none.
+| Arm | Wrapped result |
+| --- | --- |
+| CURRENT (`protoTwin=census`) | confirmed in run 5, through the record from `k`'s run-3 companion `a.h.$` |
+| CURRENT + ES2 toggle | empty; equal to CURRENT through run 2, then the same ES2f skip at `k` |
+| NF1 alone (`protoTwin=off`, and `offE`) | empty, run 5. `k`'s companion `a.h.$` (FLOW) does not meet `m`'s TAINT entry `y.h`, and C2 `:43` gives no run-5 start below a STAR entry |
 
+These arms apply no kinds. U-K26 (a1) would join `k`'s uncovered `ro` pair as `rw` and give the CURRENT starts below
+it. In the engine that is the NF1 arm, which also loses the route.
 
-// Previous demand from run-3: (entry ret.f.[any]; exit y.h.q.*/∅).
-// Submitted: ret.f.*(T)/∅ [D] and ret.f.*/∅ [N], from k.
-// Emitted initial: ret.f.*/∅ [N].
-static Obj m(Obj y) {
-    Obj ret = cond(y);    // y.h.*/∅ passes.
-    Object t = y.h;       // Backward: t.*/∅ -> y.h.*/∅ [N].
-    ret.f = t;            // Backward: local ret.f.*/∅ -> t.*/∅ [N].
-    return ret;           // Backward: ret.f.*/∅ -> local ret.f.*/∅ [N].
-}
-// Produced NORMAL: ret.f.*/∅ -> y.h.*/∅.
-// Record kept: m (backward) ret.f.*/∅ -> y.h.*/∅ [N].
-// Run-5 demand: none.
-```
-
-## Run-5: forward, field limit 4 (CURRENT)
-
-```java
-// Previous demand: none. Run 4 handed off no pair, so k and m get no starts.
-// Initial: ZERO.
-public static void entry2() {
-    ...
-    h.q = src();          // ZERO -> h.q.$(T) [N].
-    a.h = h;              // ZERO -> a.h.q.$(T) [N].
-
-    Obj x = k(a);
-    // k has no pair, so it gets no start. The k record a.h.*/∅ -> ret.f.f.*/∅ [N] applies
-    //   (kept in run 3; run 4 keeps the same row backward):
-    //   a.h.q lies inside a.h.*, giving ZERO -> x.f.f.q.$(T) [N]. Three fields fit limit 4.
-
-    sink(x);              // N hit: the finding is confirmed.
-}
-// End: NO_DEMAND_EDGE at run 5. Report: e2v1-sink confirmed.
-```
-
-## NF1 without ES2: the wrapped route is lost too
-
-Runs 1-2 are as above, with the NF1 lines. Under NF1 both TAINT `h` pairs, at `k` and at `m`, are TAINT and
-uncovered. No ES2 skip occurs in this arm, so these are the CURRENT C2 starts. U-K26 (a1) would give the same
-starts here.
-
-```java
-// Run 3, forward, limit 2.
-// k, previous demand: (entry a.h.[any](T); exit ret.f.*(T)/∅).
-// Submitted: a.h.q.$(T) [N]. Initials: a.h.q.$(T) [N] and the companion a.h.$ [N], as in CURRENT.
-static Obj k(Obj a) {
-    Obj r = m(a);
-    // a.h.q.$(T): LINK to m. m's TAINT entry y.h.[any](T) lies above it: m starts y.h.q.$(T) and y.h.$.
-    // a.h.$ [N] is FLOW, and m's only h entry is TAINT, y.h.[any](T). A FLOW added fact does not meet mark T.
-    //   No LINK: the companion's row ends at this call.
-    //   (In CURRENT, m's entry is FLOW, y.h.[any], and the row goes on to the k record.)
-    Obj w = new Obj();
-    w.f = r;              // a.h.q.$(T) -> w.f.f.[any](T) [D].
-    return w;
-}
-// Produced DEMAND: a.h.q.$(T) -> ret.f.f.[any](T). Produced NORMAL: none. No k record.
-// m produced DEMAND: y.h.q.$(T) -> ret.f.[any](T).
-// m's own companion row y.h.$ -> ret.f.$ [N] reaches the exit:
-//   NF1 (off):          not stored.
-//   NF1, C5 CURRENT:    stored as the record m y.h.*/∅ -> ret.f.*/∅ [N]. k does not read it in this run.
-// Run-4 demand: k (entry ret.f.f.[any](T); exit a.h.q.$(T)), m (entry ret.f.[any](T); exit y.h.q.$(T)).
-
-// Run 4, backward, limit 3. TAINT starts only: k ret.f.f.*(T)/∅ [D], m ret.f.*(T)/∅ [D].
-//   m: ret.f.*(T)/∅ -> y.h.*(T)/∅ [D]. k: ret.f.f.*(T)/∅ -> a.h.*(T)/∅ [D].
-// Run-5 demand: k (entry a.h.*(T)/∅; exit ret.f.f.*(T)/∅), m (entry y.h.*(T)/∅; exit ret.f.*(T)/∅).
-//   Both entries are STAR.
-
-// Run 5, forward, limit 4. In entry2, x = k(a) submits a.h.q.$(T) [N], below the STAR entry a.h.*(T)/∅.
-//   C2 gives a start below a STAR entry only in run 2 (RestrictedInitialPolicy.kt:43): none.
-//   No k record covers a.h. x gets no fact, and there is no hit. End: NO_DEMAND_EDGE at run 5, report empty.
-```
-
-In CURRENT, the FLOW form gave `m` the FLOW pair `(y.h.[any]; ret.*/∅)`. That pair is what let `k`'s FLOW companion
-`a.h.$` through the call to `m` and made the `k` record. NF1 removes the pair, and the `:43` rule then closes run 5.
-
-## The direct shape: no loss
-
-`entry` calls `m` directly, and the sink seed at `r` is `r.[any](T)`. In run 2 the added fact at `m` is
-`ret.[any](T)`, an `[any]` fact. It lies above the FLOW entry `ret.f.[any]`, so C2 gives the FLOW start `ret.f.*/∅`
-(`:53-62`) next to the TAINT start `ret.*(T)/∅`. The FLOW start's row `ret.f.*/∅ → y.h.*/∅` N is kept as the record
-`m (backward) ret.f.*/∅ → y.h.*/∅` N.
-
-In run 3, NF1+ES2 drops `m`'s starts below its TAINT entry `y.h` (one ES2_SKIP). The record still applies at
-`entry`: `a.h.q.$(T)` gives `r.f.q.$(T)` N, an N hit, and the finding is confirmed. All five arms confirm.
-
-Here E2-S2 holds through a FLOW summary record. E2V1 needs a STAR added fact at `m`. §4.2.2 takes it from the B
-start of `k` at its exit (`return r`); in this program it comes from `k`'s `w.f = r`. When the sink seed reaches `m`
-directly, the added fact is `[any]`, C2 gives the FLOW start, and the route is kept.
+The direct shape (`entry` calls `m`, and the sink reads `r`) keeps the route in every arm. The added fact at `m` is
+then a kinded MAY fact, not STAR, so C2 gives the FLOW start `ret.f.*/∅` and its record
+`m: ret.f.*/∅ → y.h.*/∅` N. E2V1 needs the STAR added fact that `k`'s `w.f = r` produces.
 
 ## Validation
 
@@ -477,45 +361,30 @@ directly, the added fact is `[any]`, C2 gives the FLOW start, and the route is k
   `7c4884e04`.
 - Its engine code equals `saloed/bidirectional` (`git diff 9b7934531 saloed/bidirectional -- core` is empty).
 - Program: `core/samples/src/main/java/test/samples/bidi/E2V1Sample.java`.
-- Test: `core/src/test/kotlin/org/opentaint/jvm/sast/dataflow/E2V1TraceDiagTest.kt`. It uses the observed driver
-  bridge `runBidiAcceptance` and prints, per run: LINK, REQUEST, START, the facts per statement, SUMMARY,
-  HANDOFF, NEXT_PAIR, RECORD, SOURCE_HIT and SINK_HIT, for `entry`, `entry2`, `k`, `m` and `cond`.
+- Test: `core/src/test/kotlin/org/opentaint/jvm/sast/dataflow/E2V1TraceDiagTest.kt`. It uses `runBidiAcceptance`
+  and prints, per run: LINK, REQUEST, START, the facts per statement, SUMMARY, HANDOFF, NEXT_PAIR, RECORD,
+  SOURCE_HIT and SINK_HIT.
 - ES2 toggle: `Es2Proto.kt`, called first in `InitialDemandResults.offer` (`DemandResultCoverage.kt`).
-  - It acts in a forward run only, at a TAINT `[any]` entry whose last field is in `-Dopentaint.protoEs2`, for an
-    added fact strictly below the entry.
-  - It drops the whole offer: the primary start and the companion (ES2f, DK1).
-  - It does not model ES2a-ES2e (an added fact at or above the entry). No such fact meets these entries in this
-    trace.
+  - It acts in a forward run, at a TAINT entry with a MAY tail whose last field is `h`, for an added fact strictly
+    below it.
+  - It drops the primary start and the companion (ES2f, DK1).
   - The loop path `DemandStore.kt:146` is not hooked. The program has no loops.
 
-**Commands.** The data are in `/drive-testcomp/opentaint-go-rules/flow-twin-20261204/e2v1`.
+**Command.** The data are in `/drive-testcomp/opentaint-go-rules/flow-twin-20261204/e2v1`.
 
 ```text
-ARMS="current cures2 nf1 nf1e es2" ./run.sh
-  current: -Dopentaint.protoTwin=census
-  cures2:  -Dopentaint.protoTwin=census -Dopentaint.protoEs2=h
-  nf1:     -Dopentaint.protoTwin=off
-  nf1e:    -Dopentaint.protoTwin=offE
-  es2:     -Dopentaint.protoTwin=off -Dopentaint.protoEs2=h
-gradle: core/gradlew -p core --offline :cleanTest :test --tests 'org.opentaint.jvm.sast.dataflow.E2V1TraceDiagTest'
-output: e2v1/<arm>-direct.txt, e2v1/<arm>-wrapped.txt; ES2_SKIP lines in e2v1/<arm>.xml
+ARMS="es2" ./run.sh        # -Dopentaint.protoTwin=off -Dopentaint.protoEs2=h
+output: e2v1/es2-wrapped.txt (this trace), e2v1/es2-direct.txt; ES2_SKIP lines in e2v1/es2.xml
 ```
 
 **Checks.**
-- CURRENT and CURRENT+ES2, wrapped: runs 1 and 2 have 0 differing lines; run 3 differs.
-- ES2_SKIP count per test:
+- The wrapped test logs one ES2_SKIP, in run 3, with the entry `arg0.h` (TAINT, MAY tail) and the added fact
+  `arg0.h.q.$(T)`.
+- The end is `NO_DEMAND_EDGE` at run 3, with an empty report.
 
-  | Arm | direct | wrapped |
-  | --- | --- | --- |
-  | CURRENT+ES2 | 0 | 1 |
-  | NF1+ES2 | 1 | 1 |
-  | NF1 (`offE`)+ES2 | 1 | 1 |
+**By hand.**
+- Every kind, by the rule named at the fact.
+- The C2 table, against the §4 matrices.
+- The equality of this arm with the NEW run, which follows from the C2 table.
 
-  Every skip has the entry `arg0.h.[any](T)` and the added fact `arg0.h.q.$(T)`.
-- The RUN_INDEX schedule was not run: the test's fixed limits are checked against REPEAT_RUN1.
-
-**Applied by hand, not by the engine.** The kinds (`[ro-any]` at `k`'s and NF1 `m`'s `h` entries, by BR7, BR4' and
-CA1 as in §4.2.2) and the choice of the toggled field `h`.
-
-**Not checked.** No other program. No ES2 at or above an entry. No U-K26 (a1) run; on this program it equals the
-NF1 arm (both `h` pairs are uncovered, so (a1) gives the CURRENT starts).
+The run-1 kinds in `entry2` (CT6 with the ZERO start) are an INFERENCE, and no rule reads them.
