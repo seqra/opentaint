@@ -507,11 +507,11 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			})
 		}
 	}
-	out.Suggestions(suggestions...)
-
 	if analyzerFail != nil {
+		out.FailureSuggestions(suggestions...)
 		os.Exit(analyzerFail.ExitCode)
 	}
+	out.Suggestions(suggestions...)
 }
 
 // noteSeverityScanCommand returns the scan that also runs the note-level rules. It keeps the

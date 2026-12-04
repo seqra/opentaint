@@ -150,6 +150,6 @@ func withLogSuggestion(suggestions ...output.Suggestion) []output.Suggestion {
 // with code 1.
 func fail(message string, err error, suggestions ...output.Suggestion) {
 	out.Error(message, err)
-	out.Suggestions(withLogSuggestion(suggestions...)...)
+	out.FailureSuggestions(withLogSuggestion(suggestions...)...)
 	os.Exit(1)
 }

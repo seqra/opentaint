@@ -314,6 +314,15 @@ func (p *Printer) Suggestions(items ...Suggestion) {
 	sb.Render()
 }
 
+// FailureSuggestions prints the next steps of a failure where its error is, so that a user who
+// redirects the output still sees them with the error.
+func (p *Printer) FailureSuggestions(items ...Suggestion) {
+	w := p.w
+	p.w = p.errW
+	defer func() { p.w = w }()
+	p.Suggestions(items...)
+}
+
 // Suggest prints a single suggestion. Thin wrapper over Suggestions.
 func (p *Printer) Suggest(description string, command string) {
 	p.Suggestions(Suggestion{Description: description, Command: command})
