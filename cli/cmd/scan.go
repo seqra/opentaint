@@ -203,6 +203,10 @@ func scanSteps(cfg ScanConfig, steps ...output.Suggestion) []output.Suggestion {
 }
 
 func runScan(cmd *cobra.Command, cfg ScanConfig) {
+	// A wrong --severity value would otherwise be reported as a level that the gate cannot use.
+	if err := validation.ValidateSeverities(cfg.Severity); err != nil {
+		out.FatalErr(err)
+	}
 	gateSeverities, err := triage.ParseGateSeverities(cfg.ErrorOnSeverity, cfg.Severity)
 	if err != nil {
 		out.FatalErr(err)
