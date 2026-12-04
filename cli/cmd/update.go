@@ -102,11 +102,8 @@ var updateCmd = &cobra.Command{
 			Field("New version", fmt.Sprintf("v%s", targetVersion)).
 			Render()
 
-		if !updateYes {
-			if !out.Confirm("Proceed with update?", false) {
-				out.Print("Update cancelled")
-				return
-			}
+		if !updateYes && !confirm("Proceed with update?", "the update", "To update, run:", "Update cancelled") {
+			return
 		}
 
 		tmpDir, err := os.MkdirTemp("", "opentaint-update-*")
