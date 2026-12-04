@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/seqra/opentaint/internal/analyzer"
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/sarif"
 	"github.com/seqra/opentaint/internal/triage"
@@ -307,10 +308,13 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
+	var buildStatus *project.BuildStatus
 	if cfg.ProjectModelPath != "" {
-		checkBuildStatus(loadBuildStatus(absProjectModelPath), "")
+		buildStatus = loadBuildStatus(absProjectModelPath)
+		checkBuildStatus(buildStatus, "")
 	} else if !plan.needsCompilation {
-		checkBuildStatus(loadBuildStatus(absProjectModelPath), userProjectPath)
+		buildStatus = loadBuildStatus(absProjectModelPath)
+		checkBuildStatus(buildStatus, userProjectPath)
 	}
 
 	if cfg.DryRun {
@@ -343,21 +347,20 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			}
 		}
 
-		var status *project.BuildStatus
 		err = out.RunWithSpinner("Compiling project model", func() (err error) {
-			status, err = compile(absUserProjectRoot, plan.absProjectModel, autobuilderJarPath, compileJavaRunner)
+			buildStatus, err = compile(absUserProjectRoot, plan.absProjectModel, autobuilderJarPath, compileJavaRunner)
 			return err
 		})
 		if err != nil {
 			if plan.projectCachePath != "" {
 				_ = os.RemoveAll(plan.absProjectModel)
 			}
-			failCompile(err, status, userProjectPath, scanSteps(cfg, output.Suggestion{
+			failCompile(err, buildStatus, userProjectPath, scanSteps(cfg, output.Suggestion{
 				Description: "If the required Java is missing, set JAVA_HOME or scan in a container instead:",
 				Command:     utils.BuildScanCommandWithDocker(currentScanBuilder(cfg, ""), absUserProjectRoot, absSarifReportPath, cfg.Ruleset),
 			})...)
 		}
-		warnSkippedProjects(status, userProjectPath)
+		warnSkippedProjects(buildStatus, userProjectPath)
 
 		// Mark the cache as valid, then downgrade to a reader so other scans
 		// can run the analyzer against the freshly-compiled model in parallel.
@@ -432,7 +435,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if err != nil {
 		fail("Failed to read the project model", err)
 	}
-	nativeBuilder.SetGoServerBinary(goServerBinary(config))
+	nativeBuilder.SetGoServerBinary(goServerBinary(config, buildStatus))
 	analyzerJavaRunner := requireAnalyzerJava()
 
 	// A report left by an earlier scan would pass for the result of this one when the analyzer
@@ -706,9 +709,10 @@ func requireGoToolchain() {
 }
 
 // goServerBinary returns the path of the Go server for the Go projects of a project model, or ""
-// for a model without Go projects.
-func goServerBinary(config *project.Config) string {
-	if len(config.GoProjects) == 0 {
+// for a model with no Go project to analyze. The autobuilder also lists a Go project that it
+// failed to build in the model, and the analyzer skips it.
+func goServerBinary(config *project.Config, status *project.BuildStatus) string {
+	if len(config.GoProjects) == 0 || (status != nil && !status.HasBuilt(language.Go)) {
 		return ""
 	}
 	requireGoToolchain()

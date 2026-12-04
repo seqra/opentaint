@@ -118,7 +118,8 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if err != nil {
 		out.Fatal(fmt.Sprintf("Failed to read the project model `%s`", projectModelArg), err)
 	}
-	checkBuildStatus(loadBuildStatus(projectPath), "")
+	buildStatus := loadBuildStatus(projectPath)
+	checkBuildStatus(buildStatus, "")
 	lang, err := samplesLanguage(config, projectModelArg)
 	if err != nil {
 		out.Fatal(fmt.Sprintf("Failed to run the %s tests", opts.kind), err)
@@ -204,7 +205,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		addPassthroughModels(builder, opts.passthroughModels, passthroughReportPath)
 	}
 
-	builder.SetGoServerBinary(goServerBinary(config))
+	builder.SetGoServerBinary(goServerBinary(config, buildStatus))
 	javaRunner := requireAnalyzerJava()
 
 	// Results left by an earlier run would pass for the results of this one.

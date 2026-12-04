@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/seqra/opentaint/internal/language"
 )
@@ -33,12 +34,12 @@ func (p ProjectStatus) Failed() bool {
 
 // HasBuiltProject reports whether a project is in the project model.
 func (s *BuildStatus) HasBuiltProject() bool {
-	for _, p := range s.Projects {
-		if !p.Failed() {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(s.Projects, func(p ProjectStatus) bool { return !p.Failed() })
+}
+
+// HasBuilt reports whether a project of the language is in the project model.
+func (s *BuildStatus) HasBuilt(lang language.Language) bool {
+	return slices.ContainsFunc(s.Projects, func(p ProjectStatus) bool { return p.Language == lang && !p.Failed() })
 }
 
 type BuildError struct {
