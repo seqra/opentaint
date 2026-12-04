@@ -39,6 +39,9 @@ func TestLoadBuildStatus(t *testing.T) {
 	if (&BuildStatus{Projects: status.Projects[:2]}).HasBuiltProject() {
 		t.Error("HasBuiltProject() = true for failed projects only")
 	}
+	if !status.HasBuilt("go") || (&BuildStatus{Projects: status.Projects[:2]}).HasBuilt("java") {
+		t.Error("HasBuilt() does not follow the built projects of the language")
+	}
 	if got := status.Projects[2].Toolchain; got != "/usr/local/go" {
 		t.Errorf("Toolchain = %q, want /usr/local/go", got)
 	}
