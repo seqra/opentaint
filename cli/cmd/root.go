@@ -90,7 +90,7 @@ func Execute() {
 		var unknown *unknownCommandError
 		if errors.As(err, &unknown) {
 			if commands := unknown.suggestions(); len(commands) > 0 {
-				fmt.Fprintf(os.Stderr, "Did you mean %s?\n", joinOr(commands))
+				fmt.Fprintf(os.Stderr, "Did you mean %s?\n", output.JoinOr(commands))
 			}
 		}
 		fmt.Fprintf(os.Stderr, "Run `%s --help` for usage\n", usageCommandPath(cmd))

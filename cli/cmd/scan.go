@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/seqra/opentaint/internal/analyzer"
-	"github.com/seqra/opentaint/internal/load_trace"
+	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/rules"
 	"github.com/seqra/opentaint/internal/sarif"
 	"github.com/seqra/opentaint/internal/validation"
@@ -54,8 +54,8 @@ type RulesetType struct {
 }
 
 const (
-	dryRunScanProjectModelPath  = "opentaint-scan-dry-run/project-model"
-	dryRunRuleLoadTraceFileName = "opentaint-rule-load-trace.dry-run.json"
+	dryRunScanProjectModelPath   = "opentaint-scan-dry-run/project-model"
+	dryRunRuleLoadReportFileName = "opentaint-rule-load-report.dry-run.json"
 )
 
 type scanPlan struct {
@@ -270,21 +270,21 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
-	ruleLoadTraceDir, err := utils.GetProjectLogPath(absUserProjectRoot)
+	loadReportDir, err := utils.GetProjectLogPath(absUserProjectRoot)
 	if err != nil {
-		fail("Failed to prepare the rule load trace", err)
+		fail("Failed to prepare the rule load report", err)
 	}
-	absSemgrepRuleLoadTracePath := filepath.Join(ruleLoadTraceDir, dryRunRuleLoadTraceFileName)
+	ruleLoadReportPath := filepath.Join(loadReportDir, dryRunRuleLoadReportFileName)
 	if !cfg.DryRun {
-		if absSemgrepRuleLoadTracePath, err = load_trace.RuleLoadTracePathIn(ruleLoadTraceDir); err != nil {
-			fail("Failed to prepare the rule load trace", err)
+		if ruleLoadReportPath, err = loadreport.RuleLoadReportPathIn(loadReportDir); err != nil {
+			fail("Failed to prepare the rule load report", err)
 		}
-		if err = utils.RemoveIfExists(absSemgrepRuleLoadTracePath); err != nil {
-			fail(fmt.Sprintf("Failed to remove the old rule load trace `%s`", absSemgrepRuleLoadTracePath), err)
+		if err = utils.RemoveIfExists(ruleLoadReportPath); err != nil {
+			fail(fmt.Sprintf("Failed to remove the old rule load report `%s`", ruleLoadReportPath), err)
 		}
 	}
 
-	printScanInfo(cmd, plan, absSemgrepRuleLoadTracePath, absUserProjectRoot, rulesets)
+	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets)
 
 	maxMemory, err := validation.ValidateScanInputs(userProjectPath, absProjectModelPath, customRulesets, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
 	if err != nil {
@@ -361,7 +361,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		SetSarifToolSemanticVersion(version.GetVersion()).
 		SetSarifUriBase(sourceRoot + string(filepath.Separator)).
 		SetIfdsAnalysisTimeout(int64(globals.Config.Scan.Timeout / time.Second)).
-		SetRuleLoadTracePath(absSemgrepRuleLoadTracePath).
+		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnablePartialFingerprints()
 	if cfg.SemgrepCompatibilitySarif {
 		nativeBuilder.EnableSemgrepCompatibility()
@@ -384,7 +384,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 	var passthroughReportPath string
 	if len(cfg.PassthroughModels) > 0 {
-		if passthroughReportPath, err = load_trace.PassthroughLoadReportPathIn(ruleLoadTraceDir); err != nil {
+		if passthroughReportPath, err = loadreport.PassthroughLoadReportPathIn(loadReportDir); err != nil {
 			fail("Failed to prepare the pass-through model load report", err)
 		}
 		addPassthroughModels(nativeBuilder, cfg.PassthroughModels, passthroughReportPath)
@@ -417,8 +417,17 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 
 	analyzerFail := runAnalyzer("Analyzing project", nativeBuilder, analyzerJavaRunner)
 
-	report, err := validation.ValidateSarifOutput(absSarifReportPath)
-	if err != nil {
+	ruleLoadReport, ruleLoadErr := loadreport.ReadRuleLoadReport(ruleLoadReportPath)
+	var runErrors []loadreport.Problem
+	if ruleLoadReport != nil {
+		runErrors = ruleLoadReport.Errors
+	}
+	// The analyzer skips the analysis and writes no SARIF report after an error of the run.
+	runStopped := len(runErrors) > 0 && analyzerFail == nil
+	var report *sarif.Report
+	if runStopped {
+		analyzerFail = &analyzer.Error{ExitCode: 1, Message: runErrors[0].Message}
+	} else if report, err = validation.ValidateSarifOutput(absSarifReportPath); err != nil {
 		output.LogInfof("Scan output validation failed: %v", err)
 		if analyzerFail == nil {
 			// Analyzer reported success but produced no valid SARIF — treat as failure.
@@ -426,34 +435,35 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "scan output validation failed"}
 		}
 	}
-
-	el, err := validation.ValidateRuleLoadTraceOutput(absSemgrepRuleLoadTracePath)
+	// The run errors are the last lines, so a block that would show nothing else is left out.
+	showRuleLoading := ruleLoadReport != nil && (len(runErrors) == 0 || ruleLoadReport.HasProblems())
 	passthroughReport := readPassthroughLoadReport(passthroughReportPath)
-	if report != nil || el != nil || passthroughReport != nil {
+	if report != nil || showRuleLoading || passthroughReport != nil {
 		out.Blank()
 	}
-	if err != nil {
-		output.LogInfof("Rule load trace validation failed: %v", err)
+	if ruleLoadErr != nil {
+		output.LogInfof("Failed to read the rule load report: %v", ruleLoadErr)
 		if analyzerFail == nil {
-			out.Error("Failed to read the rule load trace", err)
-			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "rule load trace validation failed"}
+			out.Error("Failed to read the rule load report", ruleLoadErr)
+			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "rule load report read failed"}
 		}
 	}
-
-	var ruleLoadIssues load_trace.RuleLoadIssues
-	if el != nil {
-		ruleLoadIssues = load_trace.CollectRuleLoadIssues(el, rulesetPaths)
-		ruleLoadIssues.Print(out)
+	if showRuleLoading {
+		ruleLoadReport.Print(out)
 	}
 	if passthroughReport != nil {
-		if el != nil {
+		if showRuleLoading {
 			out.Blank()
 		}
 		passthroughReport.Print(out)
 	}
+	if len(runErrors) > 0 {
+		out.Blank()
+	}
+	loadreport.PrintErrors(out, runErrors)
 
 	var suggestions []output.Suggestion
-	if analyzerFail != nil {
+	if analyzerFail != nil && !runStopped {
 		suggestions = analyzerFailureSuggestions(analyzerFail, nativeBuilder.LogsFile(), globals.Config.Scan.Timeout, globals.Config.Scan.MaxMemory)
 	}
 	if report != nil {
@@ -462,13 +472,13 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		if cfg.DebugFactReachabilitySarif && utils.PathExists(reachabilityTracePath) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Reachability trace", reachabilityTracePath))
 		}
-		if el != nil && (ruleLoadIssues.HasProblems() || globals.Config.Output.Debug) {
-			extraOutputs = append(extraOutputs, out.FieldItem("Rule load trace", absSemgrepRuleLoadTracePath))
+		if ruleLoadReport != nil && (ruleLoadReport.HasProblems() || globals.Config.Output.Debug) {
+			extraOutputs = append(extraOutputs, out.FieldItem("Rule load report", ruleLoadReportPath))
 		}
 		if passthroughReport != nil && (passthroughReport.HasProblems() || globals.Config.Output.Debug) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Pass-through model load report", passthroughReportPath))
 		}
-		if el != nil || passthroughReport != nil {
+		if showRuleLoading || passthroughReport != nil {
 			out.Blank()
 		}
 		summary, _ := printSarifSummary(report, absSarifReportPath, sarif.Filters{}, sarif.ListingOptions{MaxNestingLevel: -1}, extraOutputs...)
@@ -597,11 +607,11 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 	}
 }
 
-func printScanInfo(cmd *cobra.Command, plan scanPlan, absSemgrepRuleLoadTracePath string, absUserProjectRoot string, rulesets []RulesetType) {
+func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType) {
 	sb := out.Section(plan.title())
 	addConfigFields(cmd, sb)
 	if globals.Config.Output.Debug {
-		sb.FieldNode("Rule load trace", absSemgrepRuleLoadTracePath)
+		sb.FieldNode("Rule load report", ruleLoadReportPath)
 		sb.Line()
 	}
 	if plan.needsCompilation {

@@ -418,3 +418,19 @@ func TestTrimTrailingSpacesKeepsColorCodes(t *testing.T) {
 		}
 	}
 }
+
+func TestJoinOr(t *testing.T) {
+	for _, tc := range []struct {
+		items []string
+		want  string
+	}{
+		{nil, ""},
+		{[]string{"a"}, "a"},
+		{[]string{"a", "b"}, "a or b"},
+		{[]string{"a", "b", "c"}, "a, b, or c"},
+	} {
+		if got := JoinOr(tc.items); got != tc.want {
+			t.Errorf("JoinOr(%v) = %q, want %q", tc.items, got, tc.want)
+		}
+	}
+}

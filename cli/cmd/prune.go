@@ -47,7 +47,7 @@ func resolveCategories() (utils.PruneCategory, error) {
 	}
 	switch {
 	case pruneAll && selected != 0:
-		return 0, fmt.Errorf("cannot use --all with %s", joinOr(flags))
+		return 0, fmt.Errorf("cannot use --all with %s", output.JoinOr(flags))
 	case pruneAll:
 		return utils.PruneCategoriesAll, nil
 	case selected == 0:

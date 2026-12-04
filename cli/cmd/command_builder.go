@@ -59,7 +59,7 @@ type AnalyzerBuilder struct {
 	iterationLimit                        int64
 	severities                            []string
 	ruleSetPaths                          []string
-	ruleLoadTracePath                     string
+	ruleLoadReportPath                    string
 	jarPath                               string
 	maxMemory                             string
 	ruleIDs                               []string
@@ -144,8 +144,8 @@ func (a *AnalyzerBuilder) AddRuleSet(ruleSetPath string) *AnalyzerBuilder {
 	return a
 }
 
-func (a *AnalyzerBuilder) SetRuleLoadTracePath(tracePath string) *AnalyzerBuilder {
-	a.ruleLoadTracePath = tracePath
+func (a *AnalyzerBuilder) SetRuleLoadReportPath(reportPath string) *AnalyzerBuilder {
+	a.ruleLoadReportPath = reportPath
 	return a
 }
 
@@ -269,8 +269,8 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 		flags = append(flags, "--semgrep-rule-set", ruleSetPath)
 	}
 
-	if a.ruleLoadTracePath != "" {
-		flags = append(flags, "--semgrep-rule-load-trace", a.ruleLoadTracePath)
+	if a.ruleLoadReportPath != "" {
+		flags = append(flags, "--semgrep-rule-load-report", a.ruleLoadReportPath)
 	}
 
 	for _, ruleID := range a.ruleIDs {

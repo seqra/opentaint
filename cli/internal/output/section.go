@@ -177,6 +177,13 @@ func (sb *SectionBuilder) buildTree(th *Theme) *tree.Tree {
 	return t
 }
 
+// blockIndent indents the tree of a block under its header, and treeLevelWidth is the width of
+// one level of the tree: `├─ ` or `│  `.
+const (
+	blockIndent    = "  "
+	treeLevelWidth = 3
+)
+
 func indentTreeBlock(s string) string {
 	if s == "" {
 		return s
@@ -189,7 +196,7 @@ func indentTreeBlock(s string) string {
 		}
 		// The tree pads the lines of a multi-line item to one width, and the padding would
 		// wrap a narrow terminal.
-		lines[i] = "  " + trimTrailingSpaces(lines[i])
+		lines[i] = blockIndent + trimTrailingSpaces(lines[i])
 	}
 
 	return strings.Join(lines, "\n")
@@ -232,6 +239,19 @@ func Plural(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// JoinOr joins the items as a list in a sentence: "a", "a or b", "a, b, or c".
+func JoinOr(items []string) string {
+	switch len(items) {
+	case 0:
+		return ""
+	case 1:
+		return items[0]
+	case 2:
+		return items[0] + " or " + items[1]
+	}
+	return strings.Join(items[:len(items)-1], ", ") + ", or " + items[len(items)-1]
 }
 
 // Truncated returns the first limit items and, for the rest, the item `... and N more`. A limit of
