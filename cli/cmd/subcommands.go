@@ -6,6 +6,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// commandGroup annotates a command that does nothing without a subcommand.
+const commandGroup = "opentaint/group"
+
 // requireKnownSubcommands makes cmd and every command group under it fail on an unknown
 // subcommand. Cobra checks for one only in a root without Args, and a group with no Run of its own
 // shows its help instead, with exit code 0. A group run with no subcommand still shows its help.
@@ -13,6 +16,10 @@ func requireKnownSubcommands(cmd *cobra.Command) {
 	if cmd.HasSubCommands() {
 		if cmd.Args == nil {
 			cmd.Args = knownSubcommand
+			if cmd.Annotations == nil {
+				cmd.Annotations = map[string]string{}
+			}
+			cmd.Annotations[commandGroup] = "true"
 		}
 		if !cmd.Runnable() {
 			cmd.Run = func(c *cobra.Command, _ []string) {
@@ -58,4 +65,10 @@ func (e *unknownCommandError) suggestions() []string {
 		commands = append(commands, "`"+e.group.CommandPath()+" "+name+"`")
 	}
 	return commands
+}
+
+// runsAlone reports whether cmd, which has subcommands, also runs without one, as
+// `opentaint compile <source-path>` does.
+func runsAlone(cmd *cobra.Command) bool {
+	return cmd.Runnable() && cmd.Annotations[commandGroup] == ""
 }

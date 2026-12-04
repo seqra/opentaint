@@ -55,3 +55,24 @@ func TestCommandGroupsCheckTheirSubcommand(t *testing.T) {
 	}
 	visit(rootCmd)
 }
+
+// A command that runs without a subcommand takes arguments of its own, so its usage shows them.
+func TestUsageOfACommandThatAlsoHasSubcommands(t *testing.T) {
+	requireKnownSubcommands(rootCmd)
+	for _, tc := range []struct {
+		cmd      *cobra.Command
+		wantOwn  bool
+		wantLine string
+	}{
+		{compileCmd, true, "  opentaint compile <source-path> [flags]\n  opentaint compile <command>\n"},
+		{testCmd, false, "Usage:\n  opentaint test <command>\n"},
+		{rootCmd, false, "Usage:\n  opentaint <command>\n"},
+	} {
+		if got := runsAlone(tc.cmd); got != tc.wantOwn {
+			t.Errorf("runsAlone(%s) = %v, want %v", tc.cmd.CommandPath(), got, tc.wantOwn)
+		}
+		if usage := tc.cmd.UsageString(); !strings.Contains(usage, tc.wantLine) {
+			t.Errorf("usage of %s lacks %q:\n%s", tc.cmd.CommandPath(), tc.wantLine, usage)
+		}
+	}
+}
