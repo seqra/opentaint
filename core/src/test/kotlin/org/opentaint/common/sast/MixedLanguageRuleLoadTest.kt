@@ -26,6 +26,7 @@ class MixedLanguageRuleLoadTest {
     private val rulesRoot = tmp.resolve("rules").also { root ->
         root.resolve("java").createDirectories().resolve("rules.yaml").writeText(rule("java-rule", "java"))
         root.resolve("go").createDirectories().resolve("rules.yaml").writeText(rule("go-rule", "go"))
+        root.resolve("shared").createDirectories().resolve("rules.yaml").writeText(rule("both-rule", "go, java"))
     }
 
     private fun rule(id: String, language: String) = """
@@ -42,13 +43,12 @@ class MixedLanguageRuleLoadTest {
     """.trimIndent()
 
     @Test
-    fun `each language gets only its own rules`() {
+    fun `each language gets its own rules and the rules that list it`() {
         val rules = CommonAnalysisOptions(semgrepRuleSet = listOf(rulesRoot))
             .loadSemgrepRules(listOf(JavaLanguageStrategy(), GoLanguageStrategy()))
 
-        assertEquals(setOf("java/rules.yaml:java-rule", "go/rules.yaml:go-rule"), rules.ruleIds())
-        assertEquals(setOf("java/rules.yaml:java-rule"), rules.forLanguage("java").ruleIds())
-        assertEquals(setOf("go/rules.yaml:go-rule"), rules.forLanguage("go").ruleIds())
+        assertEquals(setOf("java/rules.yaml:java-rule", "shared/rules.yaml:both-rule"), rules.forLanguage("java").ruleIds())
+        assertEquals(setOf("go/rules.yaml:go-rule", "shared/rules.yaml:both-rule"), rules.forLanguage("go").ruleIds())
     }
 
     @Test
@@ -74,7 +74,10 @@ class MixedLanguageRuleLoadTest {
             .getValue("fileTraces").jsonArray
             .flatMap { it.jsonObject.getValue("ruleTraces").jsonArray }
             .map { it.jsonObject.getValue("ruleId").jsonPrimitive.content }
-        assertEquals(setOf("java/rules.yaml:java-rule", "go/rules.yaml:go-rule"), tracedRuleIds.toSet())
+        assertEquals(
+            setOf("java/rules.yaml:java-rule", "go/rules.yaml:go-rule", "shared/rules.yaml:both-rule"),
+            tracedRuleIds.toSet(),
+        )
     }
 
     private fun SemgrepRuleLoader.RuleLoadResult.ruleIds() =
