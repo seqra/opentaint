@@ -72,8 +72,10 @@ type TestResult struct {
 	Disabled      []TestSampleInfo `json:"disabled"`
 }
 
+// Failed is the number of samples with a wrong result. A skipped sample has no result: the
+// analyzer loaded no rule for it, for example because the rule selection left the rule out.
 func (tr *TestResult) Failed() int {
-	return len(tr.FalseNegative) + len(tr.FalsePositive) + len(tr.Skipped)
+	return len(tr.FalseNegative) + len(tr.FalsePositive)
 }
 
 func LoadTestResult(path string) (*TestResult, error) {

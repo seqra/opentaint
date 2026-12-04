@@ -31,8 +31,8 @@ func TestLoadTestResult(t *testing.T) {
 	if want := (TestSampleInfo{Name: "test.Missed", RuleID: "java/missed.yaml"}); tr.FalseNegative[0] != want {
 		t.Errorf("FalseNegative = %+v, want %+v", tr.FalseNegative, want)
 	}
-	if got := tr.Failed(); got != 2 {
-		t.Errorf("Failed() = %d, want 2 (1 falseNegative + 1 skipped)", got)
+	if got := tr.Failed(); got != 1 {
+		t.Errorf("Failed() = %d, want 1: the falseNegative, and not the skipped sample", got)
 	}
 }
 

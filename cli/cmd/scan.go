@@ -287,6 +287,9 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets, hasGo)
 
 	maxMemory, err := validation.ValidateScanInputs(userProjectPath, absProjectModelPath, customRulesets, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
+	if err == nil {
+		err = checkTimeout(globals.Config.Scan.Timeout)
+	}
 	if err != nil {
 		out.Blank()
 		out.FatalErr(err)
@@ -455,11 +458,13 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if report != nil || showRuleLoading || passthroughReport != nil {
 		out.Blank()
 	}
+	readFailed := false
 	if ruleLoadErr != nil {
 		output.LogInfof("Failed to read the rule load report: %v", ruleLoadErr)
 		if analyzerFail == nil {
 			out.Error("Failed to read the rule load report", ruleLoadErr)
 			analyzerFail = &analyzer.Error{ExitCode: 1, Message: "rule load report read failed"}
+			readFailed = true
 		}
 	}
 	if showRuleLoading {
@@ -477,7 +482,9 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	loadreport.PrintErrors(out, runErrors)
 
 	var suggestions []output.Suggestion
-	if analyzerFail != nil && !runStopped {
+	if runStopped {
+		suggestions = stoppedRunSuggestions(ruleLoadReport, ruleLoadReportPath)
+	} else if analyzerFail != nil {
 		suggestions = analyzerFailureSuggestions(analyzerFail, nativeBuilder.LogsFile(), globals.Config.Scan.Timeout, globals.Config.Scan.MaxMemory)
 	}
 	if report != nil {
@@ -492,7 +499,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		if passthroughReport != nil && (passthroughReport.HasProblems() || globals.Config.Output.Debug) {
 			extraOutputs = append(extraOutputs, out.FieldItem("Pass-through model load report", passthroughReportPath))
 		}
-		if showRuleLoading || passthroughReport != nil {
+		if showRuleLoading || passthroughReport != nil || readFailed {
 			out.Blank()
 		}
 		summary, _ := printSarifSummary(report, absSarifReportPath, sarif.Filters{}, sarif.ListingOptions{MaxNestingLevel: -1}, extraOutputs...)
@@ -521,11 +528,11 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			})
 		}
 	}
-	out.Suggestions(suggestions...)
-
 	if analyzerFail != nil {
+		out.FailureSuggestions(suggestions...)
 		os.Exit(analyzerFail.ExitCode)
 	}
+	out.Suggestions(suggestions...)
 }
 
 // noteSeverityScanCommand returns the scan that also runs the note-level rules. It keeps the
