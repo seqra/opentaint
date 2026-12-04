@@ -167,8 +167,7 @@ class PassThroughModelLoadTest {
                 unknownName = UnknownName(
                     "cpy",
                     listOf(
-                        "bypassVerification", "condition", "copy", "function", "info", "overrides", "serializedId",
-                        "signature", "taintCopyOnly",
+                        "bypassVerification", "condition", "copy", "function", "overrides", "signature", "taintCopyOnly",
                     ),
                 ),
             ),

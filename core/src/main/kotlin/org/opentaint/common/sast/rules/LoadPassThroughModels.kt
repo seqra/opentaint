@@ -26,6 +26,7 @@ import org.opentaint.dataflow.configuration.PathDoesNotExist
 import org.opentaint.dataflow.configuration.UnknownProperty
 import org.opentaint.dataflow.configuration.UnsupportedFileExtension
 import org.opentaint.dataflow.configuration.UnsupportedLanguage
+import org.opentaint.dataflow.configuration.jvm.serialized.SerializedItem
 import org.opentaint.dataflow.configuration.toSyntaxProblem
 import java.nio.file.Path
 import kotlin.io.path.absolutePathString
@@ -144,7 +145,11 @@ private fun YamlException.toLoadProblem(): LoadProblem = when (this) {
     // kaml quotes the key: 'language'
     is DuplicateKeyException -> DuplicateProperty(key.removeSurrounding("'")).toProblem(location)
     is EmptyYamlDocumentException -> EmptyFile.toProblem()
-    is UnknownPropertyException -> UnknownProperty(propertyName, validPropertyNames).toProblem(location)
+    is UnknownPropertyException -> {
+        // kaml's text lists the engine properties too; the report leaves them out.
+        logger.info { message }
+        UnknownProperty(propertyName, validPropertyNames - SerializedItem.engineProperties).toProblem(location)
+    }
     is MissingRequiredPropertyException -> MissingProperty(propertyName, path).toProblem(location)
     else -> InvalidValue(path, message).toProblem(location)
 }
