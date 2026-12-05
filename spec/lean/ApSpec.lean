@@ -215,3 +215,5 @@ import ApSpec.SortOnly
 import ApSpec.RoAny
 import ApSpec.AnyKinds
 import ApSpec.AnyKindsEmission
+import ApSpec.AnyKindsOps
+import ApSpec.AnyKindsOpsExamples

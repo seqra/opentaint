@@ -1,0 +1,1225 @@
+import ApSpec.AnyKinds
+
+/-!
+  ApSpec.AnyKindsOps — the facts, the summary edges and the demand edges of spec/any-kinds.md, and its three
+  operations, as executable definitions:
+
+  1. initial fact emission (C2, spec §4, §4.4, §7.4): a demand entry and an added fact give the starts;
+  2. summary intersection with the summary normalization (C5, spec §5, §5.1, §5.2, §6): a raw summary edge and the
+     demand pairs of the method give the published rows, and the store keeps them;
+  3. summary application (spec §2): a caller fact and a summary edge give the result facts.
+
+  Each operation has a CURRENT form, a transcription of the reference semantics of the engine (`Reference.kt`,
+  `RestrictedInitialPolicy.kt`, `AdmittedInitial.kt`, `FlowSummaryNormalization.kt`, `Demand.kt`,
+  `DemandStore.intersect`, `StaticGuidance.guidancePattern`), and a NEW form, the rules of the spec. The NEW form
+  computes the CURRENT shape on `forget` of its inputs and then adds what the spec adds: the kinds, EA1, ES1-ES3, NF1,
+  IA1-IA4, the key rule.
+
+  The fact (`Fact`) has every component that an engine fact has at one leaf: the base (a variable, the static base,
+  ZERO), the path of accessors (a field, the array element `[*]`, a class accessor), the tail (`$`, `*`, `[any]` with
+  its kind, `[any-taint]`), the mark (`*∖X` or a concrete mark), the field exclusion (a set) and the layer (N or D).
+  A pattern (`Pat`) is a fact without a layer (a premise, a demand entry or exit, an added fact before its layer).
+
+  The engine keeps the facts of one base and layer as a tree (`Facts`: `Reach`, `FlowTree`, `TaintTree`, with the
+  exclusion, the mark exclusion, the tail and the protection class of the tree, and the kind of each `[any]` leaf);
+  `Facts.leafFacts` gives its leaves (`leafViews`), `factsOf` builds one leaf, `Facts.groupKey` and `mergeFacts` are
+  the group key and `mergeAddDelta`, and `packFacts` is NZ5 (`packRestrictedSelections`).
+
+  Model limits (named again where they act): the operations act on leaves (a tree is the set of its leaves); a summary
+  edge has one premise member (multi-member TAINT premises are not modeled); the mark catalog is a parameter
+  (`Catalog.plain`: no group marks); the run-1 static service, the mark requests of run 1 and the routes 1-3 of
+  `DemandStore.intersect` other than the entry index (seed pairs, the static carry pairs of C5) are not modeled.
+-/
+
+namespace ApSpec.AnyKindsOps
+
+open ApSpec.AnyKinds (Kind)
+
+/-! ## 1. Accessors, exclusion sets, marks -/
+
+/-- An accessor (`AccessorIdx`): a field, the array element `[*]`, or a class accessor (the first accessor of a static
+    path). -/
+inductive Acc where
+  | fld (name : Nat)
+  | elem
+  | cls (name : Nat)
+  deriving DecidableEq, Repr
+
+/-- `isCounted`: fields and array elements count against the field limit; a class accessor does not
+    (`AccessorTable.kt:58`). -/
+def Acc.counted : Acc → Bool
+  | .fld _ => true
+  | .elem => true
+  | .cls _ => false
+
+def Acc.isClass : Acc → Bool
+  | .cls _ => true
+  | _ => false
+
+def Acc.isField : Acc → Bool
+  | .fld _ => true
+  | _ => false
+
+/-- An injective key; exclusion sets are sorted by it. -/
+def Acc.key : Acc → Nat
+  | .elem => 0
+  | .fld n => 2 * n + 1
+  | .cls n => 2 * n + 2
+
+abbrev Path := List Acc
+
+/-- An `ExclusionSet`: the first accessors that a `*`, `[any-taint]` or FLOW `$` fact does not cover. Kept sorted by
+    `Acc.key` without repeats, so that list equality is set equality. `[]` is `∅`. -/
+abbrev Excl := List Acc
+
+def exclInsert (accessor : Acc) : Excl → Excl
+  | [] => [accessor]
+  | head :: rest =>
+    if accessor.key < head.key then accessor :: head :: rest
+    else if accessor.key = head.key then head :: rest
+    else head :: exclInsert accessor rest
+
+/-- The canonical set of a list of accessors. -/
+def exclOf (accessors : List Acc) : Excl := accessors.foldr exclInsert []
+
+def exclUnion (set1 set2 : Excl) : Excl := set2.foldr exclInsert set1
+
+def exclSub (set1 set2 : Excl) : Bool := set1.all (set2.contains ·)
+
+/-- `ExclusionSet.admits`: the empty suffix, or a suffix whose first accessor is not excluded. -/
+def exclAdmits (set : Excl) : Path → Bool
+  | [] => true
+  | first :: _ => !set.contains first
+
+/-- Sorted sets of mark ids (`MarkSet`). -/
+def natInsert (n : Nat) : List Nat → List Nat
+  | [] => [n]
+  | head :: rest => if n < head then n :: head :: rest else if n = head then head :: rest else head :: natInsert n rest
+
+def natUnion (set1 set2 : List Nat) : List Nat := set2.foldr natInsert set1
+
+def natSub (set1 set2 : List Nat) : Bool := set1.all (set2.contains ·)
+
+def natInter (set1 set2 : List Nat) : List Nat := set1.filter (set2.contains ·)
+
+/-- A mark slot: the abstract mark `*∖X` (`*` is `star []`), or a concrete mark. The mark id `0` is ZERO. -/
+inductive Mark where
+  | star (excluded : List Nat)
+  | conc (mark : Nat)
+  deriving DecidableEq, Repr
+
+def Mark.STAR : Mark := .star []
+
+def Mark.isStar : Mark → Bool
+  | .star _ => true
+  | .conc _ => false
+
+def zeroMark : Nat := 0
+
+/-- The mark catalog (`MarkTable`): group marks and the atom cover. `Catalog.plain` is the engine without a catalog
+    (`coversAtom` is equality, no group mark). -/
+structure Catalog where
+  isGroup : Nat → Bool
+  coversAtom : Nat → Nat → Bool
+
+def Catalog.plain : Catalog := ⟨fun _ => false, fun required actual => actual == required⟩
+
+/-- `markSub(i, c)`: the mark `i` admits the mark `c` (`Reference.kt:38-44`). -/
+def markSub (cat : Catalog) : Mark → Mark → Bool
+  | .star excluded1, .star excluded2 => natSub excluded1 excluded2
+  | .star excluded, .conc mark => !excluded.contains mark
+  | .conc required, .conc mark => cat.coversAtom required mark
+  | .conc _, .star _ => false
+
+/-- `marksMeet` of the restriction (`Reference.kt:215-220`). -/
+def marksMeet (cat : Catalog) : Mark → Mark → Bool
+  | .conc exitMark, .conc mark => cat.coversAtom exitMark mark || cat.coversAtom mark exitMark
+  | .conc exitMark, .star excluded => !excluded.contains exitMark
+  | .star excluded, .conc mark => !excluded.contains mark
+  | .star _, .star _ => true
+
+/-- `markSubsumes` of the store (`Reference.kt:599-602`). -/
+def markSubsumes : Mark → Mark → Bool
+  | .conc mark, other => other == .conc mark
+  | .star excluded1, .star excluded2 => natSub excluded1 excluded2
+  | .star _, .conc _ => false
+
+/-- `compose(to, c)`: the mark of a result (`Reference.kt:367-372`). -/
+def compose (to c : Mark) : Option Mark :=
+  match to, c with
+  | .conc mark, _ => some (.conc mark)
+  | .star excluded1, .star excluded2 => some (.star (natUnion excluded1 excluded2))
+  | .star excluded, .conc mark => if excluded.contains mark then none else some (.conc mark)
+
+/-! ## 2. Tails, facts, edges -/
+
+/-- The tail. `any kind` is `[any]`: CURRENT and a pattern carry `none`; NEW carries `[ro-any]`, `[wo-any]` or
+    `[rw-any]`. The kind is a payload: no CURRENT function reads it (`forget`). -/
+inductive Tail where
+  | exact
+  | star
+  | any (kind : Option Kind)
+  | must
+  deriving DecidableEq, Repr
+
+/-- `Tail.ANY`. -/
+def Tail.isMay : Tail → Bool
+  | .any _ => true
+  | _ => false
+
+/-- `Tail.isAny`: `[any]` or `[any-taint]` (`Facts.kt:9`). -/
+def Tail.isAny : Tail → Bool
+  | .any _ => true
+  | .must => true
+  | _ => false
+
+def Tail.forget : Tail → Tail
+  | .any _ => .any none
+  | tail => tail
+
+inductive Base where
+  | var (name : Nat)
+  | static
+  | zero
+  deriving DecidableEq, Repr
+
+inductive Layer where
+  | N
+  | D
+  deriving DecidableEq, Repr
+
+/-- `Layer.or(demand)`. -/
+def Layer.orD (layer : Layer) (demand : Bool) : Layer := if demand then .D else layer
+
+inductive Dir where
+  | F
+  | B
+  deriving DecidableEq, Repr
+
+/-- A pattern (`Pattern`): `base.path.tail/excl (mark)`. A premise, a demand entry or exit, an added fact. -/
+structure Pat where
+  base : Base
+  path : Path
+  tail : Tail
+  mark : Mark
+  excl : Excl
+  deriving DecidableEq, Repr
+
+/-- A fact (`Conclusion`): a pattern in a layer. A start (`InitialEmission`) is a fact too: its pattern and its
+    admitted layer. -/
+structure Fact extends Pat where
+  layer : Layer
+  deriving DecidableEq, Repr
+
+/-- A summary edge (a row): one premise member and one conclusion leaf; the layer of the row is the layer of its
+    conclusion. -/
+structure Row where
+  premise : Pat
+  concl : Fact
+  deriving DecidableEq, Repr
+
+/-- A demand edge (a demand pair): an entry pattern, an exit pattern, and the pair kind (a payload outside the key,
+    spec §7.3). -/
+structure Pair where
+  entry : Pat
+  exit : Pat
+  kind : Kind
+  deriving DecidableEq, Repr
+
+def Pat.forget (pattern : Pat) : Pat := { pattern with tail := pattern.tail.forget }
+
+def Fact.forget (fact : Fact) : Fact := { fact with tail := fact.tail.forget }
+
+def Row.forget (row : Row) : Row := ⟨row.premise.forget, row.concl.forget⟩
+
+/-- The kind of an `[any]` fact. -/
+def Fact.kind (fact : Fact) : Option Kind :=
+  match fact.tail with
+  | .any kind => kind
+  | _ => none
+
+/-- Put a kind on an `[any]` fact; other tails have no kind. -/
+def Fact.withKind (kind : Kind) (fact : Fact) : Fact :=
+  if fact.tail.isMay then { fact with tail := .any (some kind) } else fact
+
+def Fact.withKindOpt (kind : Option Kind) (fact : Fact) : Fact :=
+  match kind with
+  | some kind => fact.withKind kind
+  | none => fact
+
+/-! ### The engine trees (`Facts`, `Conclusions.kt:5-62`, `Trie.kt`, `LeafViews.kt`)
+
+  The engine keeps the facts of one base and layer in a tree: `Reach` (the ZERO base), `FlowTree` (mark `*∖X`) or
+  `TaintTree` (concrete marks). A trie (`TrieNode`) is a canonical form of a finite map from paths to nonempty leaf
+  payloads; the model keeps the map as a list. `Fact` above is one leaf view (`leafViews`); every operation of this
+  file reads leaves (`ops.leaves`), so a tree is the set of its leaf facts. NEW: the kind is a payload of each `[any]`
+  leaf: per path in a FLOW tree, per path and mark in a TAINT tree. -/
+
+/-- `TaintLeaves`: the marks of the `$` leaves and of the `anyTail` leaves at one trie node. -/
+structure TaintLeaf where
+  exact : List Nat
+  any : List Nat
+  deriving DecidableEq, Repr
+
+inductive Facts where
+  /-- `Reach`: the canonical zero fact `zero.$(ZERO)` in a layer. -/
+  | reach (layer : Layer)
+  /-- `FlowTree(base, layer, exclusion, markExclusion, root, tail)`: every leaf is `base.path.tail/excl (*∖markExcl)`;
+      `kinds` gives the kind of each `[any]` leaf path. -/
+  | flow (base : Base) (layer : Layer) (excl : Excl) (markExcl : List Nat) (tail : Tail) (leaves : List Path)
+      (kinds : List (Path × Kind))
+  /-- `TaintTree(base, layer, root, exclusion, anyTail, nonSubsumable)`: a node at `path` with `⟨exact, any⟩` gives the
+      leaves `base.path.$(m)/∅` for `m ∈ exact` and `base.path.anyTail/excl (m)` for `m ∈ any`; `isProtected` is
+      `nonSubsumable ≠ null` (`protectionClass`); `kinds` gives the kind of each `[any]` leaf (path, mark). -/
+  | taint (base : Base) (layer : Layer) (excl : Excl) (anyTail : Tail) (leaves : List (Path × TaintLeaf))
+      (isProtected : Bool) (kinds : List ((Path × Nat) × Kind))
+  deriving DecidableEq, Repr
+
+def kindAt {κ : Type} [BEq κ] (kinds : List (κ × Kind)) (key : κ) : Option Kind :=
+  (kinds.find? (·.1 == key)).map (·.2)
+
+/-- `leafViews`: the leaf facts of a tree, in its layer. -/
+def Facts.leafFacts : Facts → List Fact
+  | .reach layer => [⟨⟨.zero, [], .exact, .conc zeroMark, []⟩, layer⟩]
+  | .flow base layer excl markExcl tail leaves kinds =>
+    leaves.map fun path => (⟨⟨base, path, tail, .star markExcl, excl⟩, layer⟩ : Fact).withKindOpt (kindAt kinds path)
+  | .taint base layer excl anyTail leaves _ kinds =>
+    leaves.flatMap fun (path, leaf) =>
+      leaf.exact.map (fun mark => (⟨⟨base, path, .exact, .conc mark, []⟩, layer⟩ : Fact)) ++
+      leaf.any.map fun mark =>
+        (⟨⟨base, path, anyTail, .conc mark, excl⟩, layer⟩ : Fact).withKindOpt (kindAt kinds (path, mark))
+
+/-- The `init` checks of the trees: a nonempty root; a FLOW `[any]` leaf is D with `∅`; a TAINT exclusion needs an
+    `[any-taint]` or `*` tail and an `any` mark; `anyTail ∈ {*, [any], [any-taint]}`; no ZERO base in a tree. -/
+def Facts.wf : Facts → Bool
+  | .reach _ => true
+  | .flow base layer excl _ tail leaves _ =>
+    base != .zero && !leaves.isEmpty && (!tail.isMay || (layer == .D && excl.isEmpty))
+  | .taint base _ excl anyTail leaves _ _ =>
+    base != .zero && leaves.any (fun (_, leaf) => !leaf.exact.isEmpty || !leaf.any.isEmpty) &&
+      (anyTail == .star || anyTail.isAny) &&
+      (excl.isEmpty || (!anyTail.isMay && leaves.any fun (_, leaf) => !leaf.any.isEmpty))
+
+/-- `GroupKey`: trees of one key merge into one (`mergeAddDelta`); `kind`: 0 REACH, 1 FLOW, 2 TAINT. -/
+structure GroupKey where
+  kind : Nat
+  layer : Layer
+  base : Base
+  excl : Excl
+  markExcl : List Nat
+  tail : Tail
+  isProtected : Bool
+  deriving DecidableEq, Repr
+
+def Facts.groupKey : Facts → GroupKey
+  | .reach layer => ⟨0, layer, .zero, [], [], .exact, false⟩
+  | .flow base layer excl markExcl tail _ _ => ⟨1, layer, base, excl, markExcl, tail, false⟩
+  | .taint base layer excl anyTail _ isProtected _ => ⟨2, layer, base, excl, [], anyTail, isProtected⟩
+
+def countCounted (path : Path) : Nat := path.countP Acc.counted
+
+/-- `tailAdmits`: the suffix `rest` below the pattern path is a location of the pattern. -/
+def Pat.tailAdmits (pattern : Pat) (rest : Path) : Bool :=
+  match pattern.tail with
+  | .star | .must => exclAdmits pattern.excl rest
+  | .any _ => true
+  | .exact => rest.isEmpty
+
+def dedup {α : Type} [BEq α] (list : List α) : List α :=
+  list.foldl (fun acc item => if acc.contains item then acc else acc ++ [item]) []
+
+/-! ## 3. Reference geometry (`Reference.kt`) -/
+
+/-- `tailSub(i, c)`. -/
+def tailSub (i c : Pat) : Bool :=
+  match i.tail with
+  | .any _ => true
+  | .exact => c.tail == .exact
+  | .star | .must =>
+    match c.tail with
+    | .exact => true
+    | .any _ => i.excl.isEmpty
+    | .star | .must => exclSub i.excl c.excl
+
+/-- `covers(i, c)`: every location of `c`, with its mark, is a location of `i`. -/
+def covers (cat : Catalog) (i c : Pat) : Bool :=
+  i.base == c.base && markSub cat i.mark c.mark && i.path.isPrefixOf c.path &&
+    (if c.path.length == i.path.length then tailSub i c else i.tailAdmits (c.path.drop i.path.length))
+
+def overlap (a b : Pat) : Bool :=
+  if a.base != b.base then false
+  else if a.path.isPrefixOf b.path then a.tailAdmits (b.path.drop a.path.length)
+  else if b.path.isPrefixOf a.path then b.tailAdmits (a.path.drop b.path.length)
+  else false
+
+def applicable (j a : Pat) : Bool := covers Catalog.plain j a && (!j.tail.isAny || a.tail.isAny)
+
+def inside (j a : Pat) : Bool := covers Catalog.plain { a with mark := .STAR } j && markSub Catalog.plain j.mark a.mark
+
+/-- `SummaryReadRole`. -/
+inductive Role where
+  | current
+  | savedDirect
+  | savedOpposite
+  deriving DecidableEq, Repr
+
+/-- `satisfies(j, a)`: the caller fact `a` reads the premise `j` (`Reference.kt:185-201`). -/
+def satisfies (j a : Pat) (restricted : Bool) (role : Role) : Bool :=
+  if a.tail == .star && j.path.length > a.path.length && a.path.isPrefixOf j.path && role != .savedOpposite then false
+  else if j.tail == .star && (a.tail == .star || a.tail == .must) && j.base == a.base && j.path == a.path &&
+    markSub Catalog.plain j.mark a.mark then true
+  else if j.tail == .must && j.mark.isStar then
+    a.tail == .must && markSub Catalog.plain j.mark a.mark &&
+      covers Catalog.plain { a with mark := .STAR } { j with mark := .STAR }
+  else if !restricted then applicable j a || inside j a
+  else if j.tail == .star && j.excl.isEmpty && j.mark == .STAR then overlap j a
+  else inside j a || ((j.mark == .STAR || j.tail == .star) && applicable j a)
+
+/-- `normalizeDemandFieldExclusion`: a FLOW STAR demand pattern has no exclusion (W7, NZ2, HN5). -/
+def normalizeDemandFieldExclusion (pattern : Pat) : Pat :=
+  if pattern.mark.isStar && pattern.tail == .star && !pattern.excl.isEmpty then { pattern with excl := [] }
+  else pattern
+
+def insideLoc (j d : Pat) : Bool := covers Catalog.plain { d with mark := .STAR } { j with mark := .STAR }
+
+def insideDemand (cat : Catalog) (j d : Pat) : Bool :=
+  let entry := normalizeDemandFieldExclusion d
+  insideLoc j entry && markSub cat entry.mark j.mark
+
+/-- `meetConclusion` (`Reference.kt:222-228`). -/
+def meetConclusion (sc : Fact) (dp : Pat) : Fact :=
+  if !sc.tail.isAny then sc
+  else if dp.tail == .exact then
+    { sc with tail := .exact, excl := if sc.mark.isStar && sc.tail == .must then sc.excl else [] }
+  else if sc.tail == .must && dp.tail == .star then { sc with excl := exclUnion sc.excl dp.excl }
+  else sc
+
+/-- `restrictConclusionOnly(sc, exit)`: the restriction of a conclusion by the exit pattern (`Reference.kt:236-262`). -/
+def restrictConclusionOnly (cat : Catalog) (sc : Fact) (exit : Pat) : Option Fact :=
+  let dp := normalizeDemandFieldExclusion exit
+  if !marksMeet cat dp.mark sc.mark then none
+  else if sc.base != dp.base then none
+  else
+    let p := dp.path
+    let q := sc.path
+    if q == p then some (meetConclusion sc dp)
+    else if p.isPrefixOf q then (if dp.tailAdmits (q.drop p.length) then some sc else none)
+    else if q.isPrefixOf p then
+      match sc.tail with
+      | .any _ | .must =>
+        if !exclAdmits sc.excl (p.drop q.length) then none
+        else if dp.tail == .exact then some { sc with path := p, tail := .exact, excl := [] }
+        else some { sc with path := p, excl := if sc.tail == .must && dp.tail == .star then dp.excl else [] }
+      | .star => if exclAdmits sc.excl (p.drop q.length) then some sc else none
+      | .exact => none
+    else none
+
+/-- `PathEdge`: `from → to` with the shared exclusion and the must exclusions of the premise and the target. The `excl`
+    fields of `frm` and `to` are not read. -/
+structure Edge where
+  frm : Pat
+  to : Pat
+  excl : Excl
+  fromExcl : Excl
+  toExcl : Excl
+  deriving DecidableEq, Repr
+
+/-- `summaryEdge(j, g)` (`Reference.kt:82-89`). -/
+def summaryEdge (j g : Pat) : Edge :=
+  let jOwn := j.tail == .must
+  let gOwn := g.tail == .must
+  { frm := { j with excl := [] }, to := { g with excl := [] },
+    excl := exclUnion (if jOwn then [] else j.excl) (if gOwn then [] else g.excl),
+    fromExcl := if jOwn then j.excl else [],
+    toExcl := if gOwn then g.excl else [] }
+
+def Edge.premiseAdmits (edge : Edge) (rest : Path) : Bool :=
+  match edge.frm.tail with
+  | .exact => rest.isEmpty
+  | .must => exclAdmits edge.fromExcl rest
+  | _ => exclAdmits edge.excl rest
+
+structure Shape where
+  path : Path
+  tail : Tail
+  excl : Excl
+  demand : Bool
+
+/-- `below(c, edge, r)`: the fact is at or below the premise, `r` is the suffix (`Reference.kt:271-291`). -/
+def below (c : Fact) (edge : Edge) (rest : Path) : Option Shape :=
+  if !edge.premiseAdmits rest then none
+  else
+    let to := edge.to
+    if to.tail == .star && !rest.isEmpty && !exclAdmits edge.excl rest then none
+    else
+      match to.tail with
+      | .star =>
+        if !rest.isEmpty then some ⟨to.path ++ rest, c.tail, c.excl, false⟩
+        else if c.tail == .exact then
+          some ⟨to.path, .exact, if c.mark.isStar then exclUnion c.excl edge.excl else [], false⟩
+        else if c.tail.isMay then some ⟨to.path, .any none, [], true⟩
+        else some ⟨to.path, c.tail, exclUnion c.excl edge.excl, false⟩
+      | .any _ => some ⟨to.path, .any none, [], true⟩
+      | .must => some ⟨to.path, .must, edge.toExcl, false⟩
+      | .exact => some ⟨to.path, .exact, [], false⟩
+
+def Edge.isExcludedIdentityKeep (edge : Edge) : Bool :=
+  edge.frm.base == edge.to.base && edge.frm.path == edge.to.path && edge.frm.tail == .star &&
+    edge.to.tail == .star && !edge.excl.isEmpty
+
+/-- `above(c, edge, r)`: the fact is strictly above the premise, `r` is the rest of the premise path
+    (`Reference.kt:297-319`). -/
+def above (c : Fact) (edge : Edge) (rest : Path) : Option Shape :=
+  let admitted := match c.tail with
+    | .star | .must => exclAdmits c.excl rest
+    | .any _ => true
+    | .exact => false
+  if !admitted then
+    if c.tail == .exact && c.mark.isStar && edge.isExcludedIdentityKeep && exclAdmits c.excl rest then
+      some ⟨edge.to.path, .any none, [], true⟩
+    else none
+  else
+    let to := edge.to
+    if c.tail != .must then some ⟨to.path, if to.tail == .exact then .exact else .any none, [], true⟩
+    else
+      match to.tail with
+      | .exact => some ⟨to.path, .exact, if c.mark.isStar && rest.isEmpty then c.excl else [], false⟩
+      | .must => some ⟨to.path, .must, edge.toExcl, false⟩
+      | .any _ => some ⟨to.path, .any none, [], true⟩
+      | .star => some ⟨to.path, .must, edge.excl, false⟩
+
+/-- `normalize(f, excl, demand)`: the layer, LD1 (a FLOW `$` or must fact in D is `[any]`) and W6 (`[any]` is D)
+    (`Reference.kt:374-383`). -/
+def normalize (fact : Pat) (excl : Excl) (demand : Bool) : Fact :=
+  let layer := if demand then Layer.D else .N
+  if demand && fact.mark.isStar && (fact.tail == .exact || fact.tail == .must) then
+    ⟨{ fact with tail := .any none, excl := [] }, .D⟩
+  else if fact.tail.isMay then ⟨{ fact with excl := [] }, .D⟩
+  else if fact.tail == .must then ⟨{ fact with excl := excl }, layer⟩
+  else ⟨{ fact with excl := if fact.tail == .exact && !fact.mark.isStar then [] else excl }, layer⟩
+
+inductive Outcome where
+  | noFact
+  | fact (fact : Fact)
+  | request (mark : Nat)
+  | positionRequest (path : Path)
+  deriving DecidableEq, Repr
+
+def rootOrClass (path : Path) : Bool :=
+  match path with
+  | [] => true
+  | [accessor] => accessor.isClass
+  | _ => false
+
+/-- `concat(c, edge)`: one edge on one fact (`Reference.kt:330-365`). -/
+def concat (c : Fact) (edge : Edge) (edgeDemand staticIdentity restricted run1 : Bool) : Outcome :=
+  let frm := edge.frm
+  if c.base != frm.base then .noFact
+  else
+    let p := frm.path
+    let q := c.path
+    let isAbove := p.length > q.length && q.isPrefixOf p
+    let shape := if p.isPrefixOf q then below c edge (q.drop p.length)
+      else if isAbove then above c edge (p.drop q.length) else none
+    match shape with
+    | none => .noFact
+    | some shape =>
+      if staticIdentity && frm.base == .static && isAbove && rootOrClass q then .positionRequest (p.take 2)
+      else
+        let gate : Option Outcome := match frm.mark with
+          | .conc premiseMark =>
+            match c.mark with
+            | .conc mark => if mark != premiseMark then some .noFact else none
+            | .star excluded =>
+              if excluded.contains premiseMark then some .noFact
+              else if restricted then some .noFact
+              else some (.request premiseMark)
+          | .star _ => none
+        match gate with
+        | some outcome => outcome
+        | none =>
+          match compose edge.to.mark c.mark with
+          | none => .noFact
+          | some mark =>
+            let cover := run1 && !shape.excl.isEmpty
+            .fact (normalize ⟨edge.to.base, shape.path, shape.tail, mark, []⟩ (if cover then [] else shape.excl)
+              (c.layer == .D || edgeDemand || shape.demand || cover))
+
+/-- The index of the first counted accessor beyond `budget` counted accessors. -/
+def cutIndex (budget : Nat) : Nat → Nat → Path → Option Nat
+  | _, _, [] => none
+  | counted, index, accessor :: rest =>
+    if accessor.counted then
+      if counted + 1 > budget then some index else cutIndex budget (counted + 1) (index + 1) rest
+    else cutIndex budget counted (index + 1) rest
+
+/-- `limit(c, fieldLimit)`: the cut before the counted accessor past the budget: `[any]` D with `∅`
+    (`Reference.kt:396-403`). -/
+def limit (c : Fact) (budget : Nat) : Fact :=
+  match cutIndex budget 0 0 c.path with
+  | none => c
+  | some index => ⟨{ c.toPat with path := c.path.take index, tail := .any none, excl := [] }, .D⟩
+
+/-- `subsumes(s, n)`: the store cover, one layer (`Reference.kt:587-597`). -/
+def subsumes (s n : Fact) : Bool :=
+  if s.base != n.base || s.layer != n.layer || !markSubsumes s.mark n.mark then false
+  else
+    match s.tail with
+    | .any _ => s.path.isPrefixOf n.path
+    | .must =>
+      n.tail == .must && s.path.isPrefixOf n.path &&
+        (if n.path.length == s.path.length then exclSub s.excl n.excl
+         else exclAdmits s.excl (n.path.drop s.path.length))
+    | .star => n.tail == .star && s.path == n.path && exclSub s.excl n.excl
+    | .exact => n.tail == .exact && s.path == n.path
+
+/-- `guidancePattern`: the pattern that a leaf or a premise gives a demand pair (`StaticGuidance.kt:50-57`). -/
+def guidancePattern (pattern : Pat) : Pat :=
+  let located := if pattern.tail == .must then { pattern with tail := .any none, excl := [] } else pattern
+  let mark := if located.mark.isStar then Mark.STAR else located.mark
+  normalizeDemandFieldExclusion { located with mark := mark }
+
+/-! ## 4. The C2 policy (`RestrictedInitialPolicy.kt`, `AdmittedInitial.kt`) -/
+
+/-- One run's C2 policy: the run index (≥ 2), the field limit, the direction, the mark catalog. -/
+structure Policy where
+  run : Nat
+  fieldLimit : Nat
+  dir : Dir
+  cat : Catalog
+
+def Policy.fitsBudget (policy : Policy) (pattern : Pat) : Bool := countCounted pattern.path ≤ policy.fieldLimit
+
+def canonicalZero (pattern : Pat) : Bool :=
+  pattern.path.isEmpty && pattern.tail == .exact && pattern.excl.isEmpty && pattern.mark == .conc zeroMark
+
+def validDemand (pattern : Pat) : Bool :=
+  !(pattern.tail == .exact && !pattern.mark.isStar && !pattern.excl.isEmpty) &&
+    (pattern.base != .zero || canonicalZero pattern)
+
+def Policy.legalInitial (policy : Policy) (pattern : Pat) : Bool :=
+  if !policy.fitsBudget pattern || pattern.tail.isMay || (pattern.tail == .must && policy.dir == .B) then false
+  else if (match pattern.mark with | .conc mark => policy.cat.isGroup mark | .star _ => false) then false
+  else if pattern.tail != .star && pattern.tail != .must && !pattern.excl.isEmpty then false
+  else if (match pattern.mark with | .star excluded => !excluded.isEmpty | .conc _ => false) then false
+  else if pattern.base == .zero then canonicalZero pattern
+  else if pattern.base != .static || pattern.mark.isStar then true
+  else
+    match pattern.path with
+    | [first] => first.isClass && pattern.tail == .exact
+    | first :: second :: _ => first.isClass && second.isField
+    | [] => false
+
+def firstCountedFrom : Nat → Path → Option Nat
+  | _, [] => none
+  | index, accessor :: rest => if accessor.counted then some index else firstCountedFrom (index + 1) rest
+
+/-- `firstFieldEnd(base, prefix, path)`: the end of the first counted accessor below the prefix; a static path keeps its
+    class and field anchor (`:160-165`). -/
+def firstFieldEnd (base : Base) (pre path : Path) : Option Nat :=
+  match firstCountedFrom pre.length (path.drop pre.length) with
+  | none => none
+  | some index =>
+    let finish := index + 1
+    let anchored := match path with
+      | first :: second :: _ => first.isClass && second.isField
+      | _ => false
+    if base == .static && (finish < 2 || !anchored) then none else some finish
+
+def Policy.boundMark (policy : Policy) (required actual : Mark) : Mark :=
+  match required, actual with
+  | .conc mark, .conc _ => if policy.cat.isGroup mark then actual else required
+  | _, _ => required
+
+def Policy.renderedMark (policy : Policy) (required rendered : Mark) : Bool :=
+  if required.isStar then rendered == required
+  else !rendered.isStar && markSub policy.cat required rendered
+
+/-- `emit(demand, actual)`: the primary start of C2 (`RestrictedInitialPolicy.emit`, `:15-64`). -/
+def Policy.emit (policy : Policy) (demand actual : Pat) : Option Pat :=
+  if !validDemand demand then none
+  else
+    let d := normalizeDemandFieldExclusion demand
+    if d.base != actual.base || !markSub policy.cat d.mark actual.mark then none
+    else if d.base == .zero && !canonicalZero actual then none
+    else if !policy.fitsBudget d || !policy.fitsBudget actual then none
+    else if d.tail == .exact && actual.tail.isMay && d.mark.isStar then none
+    else
+      let p := d.path
+      let q := actual.path
+      let mark := policy.boundMark d.mark actual.mark
+      let result : Path → Tail → Excl → Option Pat := fun path tail excl =>
+        let value : Pat := ⟨d.base, path, tail, mark, excl⟩
+        if policy.legalInitial value then some value else none
+      if q == p then
+        match d.tail with
+        | .any _ =>
+          match actual.tail with
+          | .star => result p .star []
+          | .exact => result p .exact []
+          | .any _ => result p .star []
+          | .must => result p .must actual.excl
+        | .star | .exact => result p .exact []
+        | .must => none
+      else if p.isPrefixOf q then
+        if !d.tailAdmits (q.drop p.length) then none
+        else
+          match d.tail with
+          | .star => if policy.run == 2 then result p .star d.excl else none
+          | .any _ =>
+            match firstFieldEnd d.base p q with
+            | none => none
+            | some finish =>
+              let tail := if !mark.isStar && actual.tail == .exact && finish == q.length then Tail.exact else Tail.star
+              result (q.take finish) tail []
+          | _ => none
+      else if q.isPrefixOf p && actual.tail.isAny && actual.tailAdmits (p.drop q.length) then
+        match d.tail with
+        | .any _ =>
+          match actual.tail with
+          | .any _ => result p .star []
+          | .must => result p .must d.excl
+          | _ => none
+        | .star | .exact => result p .exact []
+        | .must => none
+      else none
+
+def intrinsicLayer (tail : Tail) (mark : Mark) (zero : Bool) : Layer :=
+  if zero then .N
+  else if tail.isMay then .D
+  else if tail == .star && !mark.isStar then .D
+  else .N
+
+/-- `admissionLayer(emitted, actual, supplied)`: the layer of a start (`AdmittedInitial.kt:25-30`). -/
+def admissionLayer (emitted actual : Pat) (supplied : Layer) : Layer :=
+  let intrinsic := intrinsicLayer emitted.tail emitted.mark (emitted.base == .zero)
+  if emitted.base == .zero || emitted.mark.isStar then intrinsic
+  else intrinsic.orD (supplied == .D || (emitted.tail == .exact && actual.tail.isMay))
+
+def Policy.emitAdmission (policy : Policy) (demand actual : Pat) (layer : Layer) : Option Fact :=
+  (policy.emit demand actual).map fun start => ⟨start, admissionLayer start actual layer⟩
+
+/-- The companion `x.p.$` N (mark `*`) of an `[any]` entry `x.p` (`:80-84`). -/
+def companion (demand : Pat) : Fact := ⟨⟨demand.base, demand.path, .exact, .STAR, []⟩, .N⟩
+
+def companionApplies (demand actual : Pat) : Bool :=
+  demand.tail.isMay && actual.path.length > demand.path.length && demand.path.isPrefixOf actual.path
+
+/-- CURRENT `emitAdmissions`: the primary, its FLOW form (a concrete STAR primary with the mark `*`, N), the companion
+    (`:73-87`). -/
+def Policy.emitAdmissions (policy : Policy) (demand actual : Pat) (layer : Layer) : List Fact :=
+  match policy.emitAdmission demand actual layer with
+  | none => []
+  | some primary =>
+    let flowForm : List Fact :=
+      if primary.tail == .star && !primary.mark.isStar then [⟨{ primary.toPat with mark := .STAR }, .N⟩] else []
+    dedup ([primary] ++ flowForm ++ (if companionApplies demand actual then [companion demand] else []))
+
+/-- `canEmitInitial(demand, initial)`: the C2 image (`:90-111`). -/
+def Policy.canEmitInitial (policy : Policy) (demand initial : Pat) : Bool :=
+  if !validDemand demand then false
+  else
+    let d := normalizeDemandFieldExclusion demand
+    if !policy.legalInitial initial || !policy.fitsBudget d || d.base != initial.base ||
+      !policy.renderedMark d.mark initial.mark then false
+    else
+      let p := d.path
+      let q := initial.path
+      if q == p then
+        match initial.tail with
+        | .exact => initial.excl.isEmpty && d.tail != .must
+        | .any _ => false
+        | .must => d.tail.isMay
+        | .star =>
+          (initial.excl.isEmpty && d.tail.isMay) ||
+            (policy.run == 2 && d.tail == .star && initial.excl == d.excl && decide (countCounted p < policy.fieldLimit) &&
+              !(initial.base == .static && p.length == 1))
+      else if !d.tail.isMay || !p.isPrefixOf q || !d.tailAdmits (q.drop p.length) then false
+      else
+        match firstFieldEnd d.base p q with
+        | none => false
+        | some finish =>
+          finish == q.length && initial.excl.isEmpty &&
+            (initial.tail == .star || (initial.tail == .exact && !initial.mark.isStar))
+
+/-- CURRENT `canStoreInitial(entry, stored)`: C5 binds a start to a pair only inside the C2 image of its entry; the
+    FLOW-form clause admits a FLOW STAR start under a TAINT entry (`:113-127`). -/
+def Policy.canStoreInitial (policy : Policy) (entry stored : Pat) : Bool :=
+  let fits : Pat → Bool := fun raw => policy.canEmitInitial entry raw && insideDemand policy.cat raw entry
+  let primaryImage : Pat → Bool := fun candidate =>
+    fits candidate ||
+      (candidate.mark.isStar && candidate.tail == .star && candidate.excl.isEmpty &&
+        fits { candidate with tail := .exact })
+  if !validDemand entry then false
+  else if primaryImage stored then true
+  else if stored.mark != .STAR || stored.tail != .star || entry.mark.isStar then false
+  else primaryImage { stored with mark := entry.mark }
+
+/-! ## 5. Operation 1: initial fact emission (C2), CURRENT and NEW (spec §4, §4.4, §7.4) -/
+
+/-- CURRENT C2 of one entry and one added fact. -/
+def Policy.c2CurCell (policy : Policy) (entry : Pat) (added : Fact) : List Fact :=
+  policy.emitAdmissions entry.forget added.toPat.forget added.layer
+
+/-- NF1: `emitAdmissions` without the FLOW form: the primary and the companion. -/
+def Policy.emitAdmissionsNF1 (policy : Policy) (demand actual : Pat) (layer : Layer) : List Fact :=
+  match policy.emitAdmission demand actual layer with
+  | none => []
+  | some primary => primary :: (if companionApplies demand actual then [companion demand] else [])
+
+/-- EA1 (§4.4): a STAR added fact strictly above the entry, whose exclusion admits the first accessor of the rest of
+    the entry path, gets the start `x.q.*(boundMark)/∅` at its own path. The guards of `emit` before the position test
+    apply (EX1, EX3); `legalInitial` applies to the start (EX2, EX4). -/
+def Policy.ea1 (policy : Policy) (demand actual : Pat) : Option Pat :=
+  if !validDemand demand then none
+  else
+    let d := normalizeDemandFieldExclusion demand
+    if d.base != actual.base || !markSub policy.cat d.mark actual.mark then none
+    else if d.base == .zero && !canonicalZero actual then none
+    else if !policy.fitsBudget d || !policy.fitsBudget actual then none
+    else
+      let p := d.path
+      let q := actual.path
+      if actual.tail == .star && q.length < p.length && q.isPrefixOf p && actual.tailAdmits (p.drop q.length) &&
+        d.tail != .must then
+        let start : Pat := ⟨d.base, q, .star, policy.boundMark d.mark actual.mark, []⟩
+        if policy.legalInitial start then some start else none
+      else none
+
+/-- NEW C2 of one entry, its `entryKind` and one added fact (`emitNEW`, spec §4). The first case that applies:
+    EA1; at an `[any]` entry with `entryKind = ro`: ES1 (mark `*`) and ES2 (concrete mark), the `$` start of a STAR entry
+    at or above the entry, below it the companion only (ES1f) or nothing (ES2f); at an `[any]` entry with
+    `entryKind = wo`, below it: the primary only (ES3); otherwise NF1. The companion of ES1f needs the CURRENT primary,
+    as every companion (E3-S2), so EX1 and EX2 keep their CURRENT result. -/
+def Policy.emitNew (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact) : List Fact :=
+  let d := entry.forget
+  let a := added.toPat.forget
+  match policy.ea1 d a with
+  | some start => [⟨start, admissionLayer start a added.layer⟩]
+  | none =>
+    let isBelow := d.path.length < a.path.length && d.path.isPrefixOf a.path
+    if d.tail.isMay && entryKind == .ro then
+      if isBelow then
+        if !d.mark.isStar then []
+        else if (policy.emitAdmission d a added.layer).isSome then [companion d] else []
+      else (policy.emitAdmission { d with tail := .star, excl := [] } a added.layer).toList
+    else if d.tail.isMay && entryKind == .wo && isBelow then (policy.emitAdmission d a added.layer).toList
+    else policy.emitAdmissionsNF1 d a added.layer
+
+/-- `entryKind`: the join of the pair kinds of the pairs with this entry pattern (PD5). -/
+def entryKindOf (pairs : List Pair) (entry : Pat) : Kind :=
+  match (pairs.filter fun pair => pair.entry.forget == entry.forget).map (·.kind) with
+  | [] => .rw
+  | kind :: kinds => kinds.foldl Kind.join kind
+
+def entriesOf (pairs : List Pair) : List Pat := dedup (pairs.map fun pair => pair.entry.forget)
+
+/-- C2 of one added fact against every entry of the store: the starts, without repeats (the start key). -/
+def Policy.c2Cur (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
+  dedup ((entriesOf pairs).flatMap fun entry => policy.c2CurCell entry added)
+
+def Policy.c2New (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
+  dedup ((entriesOf pairs).flatMap fun entry => policy.emitNew entry (entryKindOf pairs entry) added)
+
+/-- The run-2 static carry entry of a static added fact: CURRENT `guidancePattern(a)`; NEW (SC1) the same with the
+    mark `*` (§7.4). The carry has no producer row, so its kind is `rw`. -/
+def carryEntryCur (added : Pat) : Pat := guidancePattern added
+
+def carryEntryNew (added : Pat) : Pat := { guidancePattern added with mark := .STAR }
+
+/-! ## 6. Operation 2: summary intersection and normalization (C5), CURRENT and NEW (spec §5, §5.1, §5.2, §6) -/
+
+/-- NZ1 (`normalizeFlowSummary`): a FLOW premise `x.$` becomes `x.*` and a FLOW `$` conclusion becomes `*`; the kind
+    of an `[any]` conclusion is kept (spec §5.1). A TAINT premise is not re-keyed. -/
+def nz1 (row : Row) : Row :=
+  if !row.premise.mark.isStar || !row.concl.mark.isStar then row
+  else
+    { premise := if row.premise.tail == .exact then { row.premise with tail := .star } else row.premise,
+      concl := if row.concl.tail == .exact then { row.concl with tail := .star } else row.concl }
+
+/-- NZ4 (`normalizeFlowSummaryConclusion`): a FLOW `$` conclusion becomes `*`, no kind. -/
+def nz4 (c : Fact) : Fact := if c.mark.isStar && c.tail == .exact then { c with tail := .star } else c
+
+/-- NEW restriction (§5): `restrictConclusionOnly` on `forget`; an `[any]` result keeps the row kind at or below the
+    exit, and above the exit `ro` stays `ro` and the other kinds give `rw`; a `$` result has no kind. The pair kind is
+    not read. -/
+def restrictNew (cat : Catalog) (sc : Fact) (exit : Pat) : Option Fact :=
+  match restrictConclusionOnly cat sc.forget exit.forget with
+  | none => none
+  | some result =>
+    match sc.tail, result.tail with
+    | .any kind, .any _ =>
+      let atOrBelow := (normalizeDemandFieldExclusion exit).path.isPrefixOf sc.path
+      some (result.withKind (if atOrBelow then kind.getD .rw else if kind == some .ro then .ro else .rw))
+    | _, _ => some result
+
+/-- The kind of a field-limit cut (the CT rows of §1): an `[any]` fact keeps `wo` and gives `rw` otherwise (CT3-CT5);
+    a STAR fact that keeps its identity claim gives `wo` if its exclusion lies in the premise exclusion, else `rw`
+    (CT1, CT2; a run-1 D STAR fact claims nothing); a `$` fact gives `wo` in a TAINT `$` start (Root, LX6) and in a
+    FLOW `$` start without an exclusion (CT6), else `rw` (CT6x, CT6'); a must fact gives `rw` (CT7). -/
+def cutKind (premise : Pat) (run1 : Bool) (c : Fact) : Kind :=
+  match c.tail with
+  | .any kind => if kind == some .wo then .wo else .rw
+  | .star =>
+    if (c.layer == .N || !run1) && premise.tail == .star && exclSub c.excl premise.excl then .wo else .rw
+  | .exact => if premise.tail == .exact && (!premise.mark.isStar || c.excl.isEmpty) then .wo else .rw
+  | .must => .rw
+
+/-- The NEW cut: `limit` with the cut kind. -/
+def limitNew (budget : Nat) (premise : Pat) (run1 : Bool) (c : Fact) : Fact :=
+  match cutIndex budget 0 0 c.path with
+  | none => c
+  | some index =>
+    ⟨{ c.toPat with path := c.path.take index, tail := .any (some (cutKind premise run1 c)), excl := [] }, .D⟩
+
+/-- The C5 cut (`DemandStore.offerDataPair`): a restricted row is cut at the counted depth of its exit plus one, at
+    most the field limit. -/
+def Policy.c5Budget (policy : Policy) (exit : Pat) : Nat :=
+  let depth := countCounted exit.path
+  if depth ≥ policy.fieldLimit then policy.fieldLimit else depth + 1
+
+/-- CURRENT pair lookup (`byEntry.lookupPrefixes`): the entries at or above the start path. -/
+def lookupPrefixes (entry start : Pat) : Bool := entry.base == start.base && entry.path.isPrefixOf start.path
+
+/-- NEW pair lookup (IA3, `byEntry.around`): the entries at, above or below the start path. -/
+def around (entry start : Pat) : Bool :=
+  entry.base == start.base && (entry.path.isPrefixOf start.path || start.path.isPrefixOf entry.path)
+
+/-- IA1: the EA1 image, a STAR `/∅` start of the same base at a strict prefix of the entry path, with a rendered mark;
+    the guards of `canEmitInitial` apply, `insideDemand` is not asked. -/
+def Policy.aboveImage (policy : Policy) (entry raw : Pat) : Bool :=
+  let d := normalizeDemandFieldExclusion entry
+  validDemand entry && policy.legalInitial raw && policy.fitsBudget d && d.base == raw.base &&
+    policy.renderedMark d.mark raw.mark && raw.tail == .star && raw.excl.isEmpty &&
+    raw.path.length < d.path.length && raw.path.isPrefixOf d.path && d.tail != .must
+
+/-- NEW `canStoreInitial`: no FLOW-form clause (NF1), and the EA1 image (IA1). -/
+def Policy.canStoreInitialNew (policy : Policy) (entry stored : Pat) : Bool :=
+  let fits : Pat → Bool := fun raw =>
+    (policy.canEmitInitial entry raw && insideDemand policy.cat raw entry) || policy.aboveImage entry raw
+  let primaryImage : Pat → Bool := fun candidate =>
+    fits candidate ||
+      (candidate.mark.isStar && candidate.tail == .star && candidate.excl.isEmpty &&
+        fits { candidate with tail := .exact })
+  validDemand entry && primaryImage stored
+
+/-- CURRENT intersection: NZ1, then for each pair that the entry index finds and whose entry admits the start (C5):
+    `restrictConclusionOnly`, NZ4, the C5 cut. The premise is kept (`restrict`). -/
+def Policy.publishCur (policy : Policy) (pairs : List Pair) (row : Row) : List Row :=
+  let normal := nz1 row.forget
+  pairs.flatMap fun pair =>
+    let entry := pair.entry.forget
+    if lookupPrefixes entry normal.premise && policy.canStoreInitial entry normal.premise then
+      match restrictConclusionOnly policy.cat normal.concl pair.exit.forget with
+      | none => []
+      | some c => [⟨normal.premise, limit (nz4 c) (policy.c5Budget pair.exit)⟩]
+    else []
+
+/-- NEW intersection: NZ1 with the kind kept, the pair lookup `around` (IA3), the NEW image (NF1, IA1), the premise
+    kept (IA2), the NEW restriction kinds (§5), NZ4, the C5 cut with its cut kind. -/
+def Policy.publishNew (policy : Policy) (pairs : List Pair) (row : Row) : List Row :=
+  let normal := nz1 row
+  pairs.flatMap fun pair =>
+    let entry := pair.entry.forget
+    if around entry normal.premise && policy.canStoreInitialNew entry normal.premise then
+      match restrictNew policy.cat normal.concl pair.exit with
+      | none => []
+      | some c => [⟨normal.premise, limitNew (policy.c5Budget pair.exit) normal.premise false (nz4 c)⟩]
+    else []
+
+/-- `lift(covered)` on the region of the covering row (§6 LF1-LF9); `none`: the covered derivation is both `ro` and
+    `wo` (LF5 with `∅`), so the covering kind stays. -/
+def lift (run1 : Bool) (premise : Pat) (covering covered : Fact) : Option Kind :=
+  let atPosition := covered.path == covering.path
+  if covering.mark.isStar && covered.mark != covering.mark then some .rw
+  else
+    match covered.tail with
+    | .any kind => if atPosition then kind else if kind == some .wo then some .wo else some .rw
+    | .star =>
+      if run1 then some .rw
+      else if atPosition then (if covered.excl.isEmpty then none else some .rw)
+      else if exclSub covered.excl premise.excl then some .wo else some .rw
+    | .exact => some .rw
+    | .must => some .rw
+
+def joinOpt : Option Kind → Option Kind → Option Kind
+  | some kind1, some kind2 => some (kind1.join kind2)
+  | some kind, none => some kind
+  | none, kind => kind
+
+/-- The position of a row in the store: the premise and the conclusion without kind; FLOW `[any]` leaves of one root
+    and tail meet whatever their mark exclusions (`FlowGroup.insert`, LJ2). -/
+def posKey (c : Fact) : Fact :=
+  let g := c.forget
+  if g.tail.isMay && g.mark.isStar then { g with mark := .STAR } else g
+
+def samePos (stored row : Row) : Bool := stored.premise == row.premise && posKey stored.concl == posKey row.concl
+
+def rowCovers (stored row : Row) : Bool := stored.premise == row.premise && subsumes stored.concl.forget row.concl.forget
+
+/-- Two rows at one position: the kinds join; FLOW `[any]` mark exclusions intersect, and a derivation that loses a
+    mark gives `rw` (LF9, ST10). -/
+def mergeEqual (stored row : Row) : Row :=
+  match stored.concl.mark, row.concl.mark with
+  | .star excluded1, .star excluded2 =>
+    let merged := natInter excluded1 excluded2
+    let kind1 := if excluded1 == merged then stored.concl.kind else some .rw
+    let kind2 := if excluded2 == merged then row.concl.kind else some .rw
+    { stored with concl := { stored.concl with mark := .star merged }.withKindOpt (joinOpt kind1 kind2) }
+  | _, _ => { stored with concl := stored.concl.withKindOpt (joinOpt stored.concl.kind row.concl.kind) }
+
+/-- NEW store insert (§6 `insertNEW`): an equal position joins; a covered row is dropped and lift-joins into each
+    covering row; a new row removes the rows it covers and lift-joins their kinds. -/
+def insertNew (run1 : Bool) (store : List Row) (row : Row) : List Row :=
+  if store.any (samePos · row) then store.map fun stored => if samePos stored row then mergeEqual stored row else stored
+  else if store.any (rowCovers · row) then
+    store.map fun stored =>
+      if rowCovers stored row then
+        { stored with
+          concl := stored.concl.withKindOpt (joinOpt stored.concl.kind (lift run1 stored.premise stored.concl row.concl)) }
+      else stored
+  else
+    let kind := (store.filter (rowCovers row ·)).foldl
+      (fun acc covered => joinOpt acc (lift run1 row.premise row.concl covered.concl)) row.concl.kind
+    store.filter (fun stored => !rowCovers row stored) ++ [{ row with concl := row.concl.withKindOpt kind }]
+
+def insertCur (store : List Row) (row : Row) : List Row :=
+  (insertNew false (store.map Row.forget) row.forget).map Row.forget
+
+/-- The published summary: the restricted rows inserted into the store. -/
+def Policy.storeNew (policy : Policy) (pairs : List Pair) (store : List Row) (row : Row) : List Row :=
+  (policy.publishNew pairs row).foldl (insertNew false) store
+
+def Policy.storeCur (policy : Policy) (pairs : List Pair) (store : List Row) (row : Row) : List Row :=
+  (policy.publishCur pairs row).foldl insertCur store
+
+/-! ### The engine trees of a published summary (`factsOf`, `packRestrictedSelections`, `mergeAddDelta`) -/
+
+def kindList {κ : Type} (key : κ) : Option Kind → List (κ × Kind)
+  | some kind => [(key, kind)]
+  | none => []
+
+/-- `ApManager.factsOf(f, exclusion, layer)` (`ApManager.kt:164-185`): one leaf as a tree, after `normalize`. A TAINT
+    `$` leaf goes to `exact` with the default `anyTail` `[any-taint]`. -/
+def factsOf (c : Fact) : Facts :=
+  if c.base == .zero then .reach c.layer
+  else
+    let n := normalize c.toPat c.excl (c.layer == .D)
+    match n.mark with
+    | .star markExcl => .flow n.base n.layer n.excl markExcl n.tail.forget [n.path] (kindList n.path n.kind)
+    | .conc mark =>
+      if n.tail == .exact then .taint n.base n.layer n.excl .must [(n.path, ⟨[mark], []⟩)] false []
+      else .taint n.base n.layer n.excl n.tail.forget [(n.path, ⟨[], [mark]⟩)] false (kindList (n.path, mark) n.kind)
+
+def joinKinds {κ : Type} [BEq κ] (old new : List (κ × Kind)) : List (κ × Kind) :=
+  new.foldl (fun acc (key, kind) =>
+    if acc.any (·.1 == key) then acc.map fun (key', kind') => if key' == key then (key', kind'.join kind) else (key', kind')
+    else acc ++ [(key, kind)]) old
+
+def mergeTaintLeaves (old new : List (Path × TaintLeaf)) : List (Path × TaintLeaf) :=
+  new.foldl (fun acc (path, leaf) =>
+    if acc.any (·.1 == path) then
+      acc.map fun (path', leaf') =>
+        if path' == path then (path', ⟨natUnion leaf'.exact leaf.exact, natUnion leaf'.any leaf.any⟩) else (path', leaf')
+    else acc ++ [(path, leaf)]) old
+
+/-- `mergeAddDelta(old, new)` for one group key (`TrieOps.kt:149-165`): the union of the tries; NEW: the kinds of a
+    leaf join (K.4). -/
+def mergeFacts : Facts → Facts → Facts
+  | .flow base layer excl markExcl tail leaves kinds, .flow _ _ _ _ _ leaves' kinds' =>
+    .flow base layer excl markExcl tail (dedup (leaves ++ leaves')) (joinKinds kinds kinds')
+  | .taint base layer excl anyTail leaves isProtected kinds, .taint _ _ _ _ leaves' _ kinds' =>
+    .taint base layer excl anyTail (mergeTaintLeaves leaves leaves') isProtected (joinKinds kinds kinds')
+  | old, _ => old
+
+/-- `packRestrictedSelections` (`Demand.kt:122-132`): NZ4 on each selected leaf, then one tree per group key (NZ5). -/
+def packFacts (selected : List Fact) : List Facts :=
+  selected.foldl (fun acc c =>
+    let tree := factsOf (nz4 c)
+    if acc.any (·.groupKey == tree.groupKey) then
+      acc.map fun old => if old.groupKey == tree.groupKey then mergeFacts old tree else old
+    else acc ++ [tree]) []
+
+/-- The published summary of one raw row as engine trees, per pair (`offerDataPair`): the NEW rows of the pair, packed. -/
+def Policy.publishFactsNew (policy : Policy) (pairs : List Pair) (row : Row) : List (Pat × List Facts) :=
+  pairs.filterMap fun pair =>
+    match policy.publishNew [pair] row with
+    | [] => none
+    | rows@(first :: _) => some (first.premise, packFacts (rows.map (·.concl)))
+
+/-! ## 7. Operation 3: summary application, CURRENT and NEW (spec §2) -/
+
+/-- The caller side of an application: the start of the caller fact (its premise), the run, the direction. -/
+structure Ctx where
+  start : Pat
+  run1 : Bool
+  dir : Dir
+
+/-- CURRENT application (ap.md §4.3): the caller fact reads the premise (`satisfies`), then `concat` with the edge
+    layer of the row. A mark request (run 1) gives no fact. -/
+def applyCur (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : List Fact :=
+  let caller := c.forget
+  let g := row.concl.forget
+  if !satisfies row.premise caller.toPat (!ctx.run1) role then []
+  else
+    match concat caller (summaryEdge row.premise g.toPat) (row.concl.layer == .D) false (!ctx.run1) ctx.run1 with
+    | .fact result => [result]
+    | _ => []
+
+/-- The position of a caller fact relative to a row premise path. -/
+inductive RelPos where
+  | atPos
+  | belowBy (rest : Path)
+  | aboveBy (rest : Path)
+  | apart
+
+def relPos (premisePath factPath : Path) : RelPos :=
+  if factPath == premisePath then .atPos
+  else if premisePath.isPrefixOf factPath then .belowBy (factPath.drop premisePath.length)
+  else if factPath.isPrefixOf premisePath then .aboveBy (premisePath.drop factPath.length)
+  else .apart
+
+/-- `callKind(callerFact, row)` (§2.1), for a row `src.*/rowExcl → dst.[rowKind]`; every other row gives `rw`.
+    `a.*/callerExcl` stands for a STAR caller fact that keeps its identity claim: N, or D in a restricted run. A `$`
+    caller fact is read by its start: a FLOW `$` start (LX: `$/E` is `*/E` of the re-keyed `x.*/∅`), a TAINT `$` start
+    (instance `Root`), or a STAR start (one premise location: `rw`). -/
+def callKind (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : Kind :=
+  match row.concl.tail with
+  | .any (some rowKind) =>
+    if row.premise.tail != .star then .rw
+    else
+      let rowExcl := row.premise.excl
+      let premiseExcl := ctx.start.excl
+      let starId := c.tail == .star && (c.layer == .N || !ctx.run1)
+      let flowDollar := c.tail == .exact && ctx.start.tail == .exact && ctx.start.mark.isStar
+      let taintDollar := c.tail == .exact && ctx.start.tail == .exact && !ctx.start.mark.isStar
+      match rowKind with
+      | .ro =>
+        let holds : Bool := match relPos row.premise.path c.path with
+          | .atPos => (starId && exclSub c.excl rowExcl) || c.tail == .any (some .ro) ||
+              (flowDollar && exclSub c.excl rowExcl)
+          | .aboveBy rest => (starId && role == .savedOpposite && exclAdmits c.excl rest) || c.tail == .any (some .ro)
+          | _ => false
+        if holds then .ro else .rw
+      | .wo =>
+        let holds : Bool := match relPos row.premise.path c.path with
+          | .atPos => (starId && exclSub c.excl premiseExcl && exclSub rowExcl premiseExcl) ||
+              (c.tail == .any (some .wo) && rowExcl.isEmpty) || (flowDollar && c.excl.isEmpty && rowExcl.isEmpty) ||
+              taintDollar
+          | .belowBy rest => (starId && exclSub c.excl premiseExcl) || c.tail == .any (some .wo) ||
+              (flowDollar && c.excl.isEmpty && exclAdmits rowExcl rest) || (taintDollar && exclAdmits rowExcl rest)
+          | _ => false
+        if holds then .wo else .rw
+      | .rw => .rw
+  | _ => .rw
+
+/-- `instanceCovers` (§2.3): the added fact contains the premise instance of the row. -/
+def instanceCovers (actualPath starPath : Path) (actualExcl premiseExcl : Excl) : Bool :=
+  (starPath == actualPath && exclSub actualExcl premiseExcl) ||
+    (actualPath.length < starPath.length && actualPath.isPrefixOf starPath &&
+      exclAdmits actualExcl (starPath.drop actualPath.length))
+
+/-- The key rule fires (§2.3): forward restricted run, an N must added fact, a FLOW row `x.starPath.* → dst.[ro-any]`
+    of a STAR start, and the added fact contains the premise instance. -/
+def keyFires (ctx : Ctx) (c : Fact) (row : Row) : Bool :=
+  ctx.dir == .F && !ctx.run1 && c.tail == .must && c.layer == .N && row.premise.tail == .star &&
+    row.premise.mark == .STAR && row.concl.tail == .any (some .ro) && row.concl.mark.isStar &&
+    instanceCovers c.path row.premise.path c.excl row.premise.excl
+
+/-- NEW application: the CURRENT result; an `[any]` result is the produced fact `callerDst.[any-taint]/∅` N when the
+    key rule fires, and has the kind `callKind` otherwise. -/
+def applyNew (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : List Fact :=
+  (applyCur ctx role c row).map fun result =>
+    if !result.tail.isMay then result
+    else if keyFires ctx c row then ⟨{ result.toPat with tail := .must, excl := [] }, .N⟩
+    else result.withKind (callKind ctx role c row)
+
+/-- The call binding: pairs (callee base, caller base). -/
+abbrev Bind := List (Base × Base)
+
+/-- An application at a call: the caller fact moves to the callee base, the results move back to the caller bases. -/
+def atCall (apply : Fact → List Fact) (bind : Bind) (c : Fact) : List Fact :=
+  match bind.find? (·.2 == c.base) with
+  | none => []
+  | some (calleeBase, _) =>
+    (apply { c with base := calleeBase }).filterMap fun result =>
+      (bind.find? (·.1 == result.base)).map fun (_, callerBase) => { result with base := callerBase }
+
+/-! ### Record views (spec §2.4) -/
+
+/-- `mustRecordReadView(p, g)` (`Reference.kt:91-111`): the read view of a must record, as a row. -/
+def mustRecordReadView (p : Pat) (g : Fact) : Option Row :=
+  if g.layer == .N && p.mark.isStar && g.mark.isStar &&
+    ((p.tail == .must && (g.tail == .star || g.tail == .must)) || (p.tail == .star && g.tail == .must)) then
+    some ⟨{ g.toPat with tail := .star, mark := p.mark }, ⟨{ p with tail := .any none, mark := g.mark, excl := [] }, .D⟩⟩
+  else
+    let accepted := g.layer == .N && !p.mark.isStar && !g.mark.isStar &&
+      (match p.tail with
+       | .exact => p.excl.isEmpty && g.tail == .must
+       | .must => g.tail == .must || (g.tail == .exact && g.excl.isEmpty)
+       | _ => false)
+    if !accepted then none
+    else
+      let readPremise : Pat := if g.tail == .must then { g.toPat with tail := .star } else { g.toPat with excl := [] }
+      let demand := p.tail == .must
+      let result : Pat := { (if demand then { p with tail := .any none } else p) with excl := [] }
+      some ⟨readPremise, ⟨result, if demand then .D else .N⟩⟩
+
+def revTails : Tail → Tail → Option (Tail × Tail)
+  | .star, .star => some (.star, .star)
+  | .star, .exact => some (.exact, .any none)
+  | .star, .any _ => some (.any none, .any none)
+  | .star, .must => none
+  | .any _, .star => some (.star, .star)
+  | .any _, .exact => some (.exact, .any none)
+  | .any _, .any _ => some (.any none, .any none)
+  | .any _, .must => some (.any none, .any none)
+  | .exact, .star => some (.exact, .exact)
+  | .exact, .exact => some (.exact, .exact)
+  | .exact, .any _ => some (.any none, .exact)
+  | .exact, .must => some (.any none, .exact)
+  | .must, _ => none
+
+/-- `revEdge` (`Reference.kt:553-565`). -/
+def revEdge (edge : Edge) : Option Edge :=
+  if edge.frm.tail == .must then none
+  else if edge.to.tail == .must && (!edge.toExcl.isEmpty || !edge.excl.isEmpty) then none
+  else
+    let fAbstract := edge.to.mark.isStar
+    if !fAbstract && edge.frm.mark.isStar then none
+    else
+      match revTails edge.frm.tail edge.to.tail with
+      | none => none
+      | some (premiseTail, conclTail) =>
+        let premiseMark := if fAbstract then edge.frm.mark else edge.to.mark
+        let conclMark := if fAbstract then edge.to.mark else edge.frm.mark
+        some { frm := ⟨edge.to.base, edge.to.path, premiseTail, premiseMark, []⟩,
+               to := ⟨edge.frm.base, edge.frm.path, conclTail, conclMark, []⟩,
+               excl := if premiseTail == .star || conclTail == .star then edge.excl else [],
+               fromExcl := [], toExcl := [] }
+
+/-- `reverseRecordLeaf(direction, p, g)`: the view of a saved record `p → g` of the direction `recordDir`, read by the
+    other direction (`Reference.kt:115-127`). -/
+def reverseRecordLeaf (recordDir : Dir) (p : Pat) (g : Fact) : Option Row :=
+  if g.layer == .D then none
+  else if !p.excl.isEmpty && p.tail != .star && p.tail != .must then none
+  else if recordDir == .B && (p.tail == .must || g.tail == .must) then none
+  else
+    match (if recordDir == .F then mustRecordReadView p g else none) with
+    | some view => some view
+    | none =>
+      if p.tail == .must then none
+      else if p.tail == .star && !p.mark.isStar then none
+      else
+        (revEdge (summaryEdge p g.toPat)).map fun rev =>
+          ⟨{ rev.frm with excl := [] },
+           ⟨{ rev.to with excl := rev.excl }, if rev.to.tail.isMay then .D else .N⟩⟩
+
+/-- NEW view: the `[any]` result of a must-record view is `wo` (`must_view_wo`, RV1, RV2); another view with an `[any]`
+    result does not occur (RV3) and is `rw`. -/
+def viewNew (recordDir : Dir) (p : Pat) (g : Fact) : Option Row :=
+  (reverseRecordLeaf recordDir p g).map fun view =>
+    let mustView := recordDir == .F && (mustRecordReadView p g).isSome
+    { view with concl := view.concl.withKind (if mustView then .wo else .rw) }
+
+end ApSpec.AnyKindsOps

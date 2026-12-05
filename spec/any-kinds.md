@@ -2,8 +2,9 @@
 
 Status: SPEC, 5 Dec 2026, branch `saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean`
 (namespace `ApSpec.AnyKinds`, on top of `ApSpec.RoAny`; 151 theorems) and `spec/lean/ApSpec/AnyKindsEmission.lean`
-(the C2 starts and the C5 image of the NEW rules; 42 theorems); `lake build` passes; axioms: `propext`, `Quot.sound`
-only (§11). Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later section names its conflicts with
+(the C2 starts and the C5 image of the NEW rules; 42 theorems); the executable operations `ApSpec.AnyKindsOps` and
+their example checks `ApSpec.AnyKindsOpsExamples` (125 theorems, §11.1); `lake build` passes; axioms: `propext`,
+`Quot.sound` only (§11). Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later section names its conflicts with
 them. History (the requests and decisions per round, rejected options, measurements, prototype data, and the text moved
 out of this file): `spec/any-kinds-history.md`.
 
@@ -1774,6 +1775,43 @@ LJ4 (NF1e). Not a rule question: NF1 and SC1 stand, and the storm is fixed later
 | M10 | the step machine is the F restricted STAR start; `stepKind` does not read the layer, which is exact because a restricted D STAR fact keeps its claim (K.2); run 1, B and the other starts use the relation-level theorems | one `concat` for F and B; NZ4 makes a FLOW D STAR fact by a widening, which the step machine does not model; NEW has no NZ4 input (NZ-R1) |
 | M12 | the emission model: one base, paths as lists, two marks (`*` and one concrete mark), the `$`, `*`, `[any]` and `[any-taint]` tails; a start or a location is a path with a condition on the suffix (`LocsRel`); `Serves` stands for the `$` start at a moved entry, whose soundness is `dollar_serves_moved` | layers, field limits (EX1, EX2), static and ZERO bases (EX3), group marks (EX4), the exclusion of a STAR entry and the `[any-taint]` entry are not modeled |
 | M11 | the pair kind and the lift are claims at the relation level (`Kind.Holds` on one instance and one region); `insertLift` has an abstract cover relation | DC7 (a multi-premise row, M1) and LJ4 (a cover across premises) are not modeled (B17, B20) |
+
+### 11.1 The executable operations and the example checks
+
+`spec/lean/ApSpec/AnyKindsOps.lean` (definitions only) is an executable model of the engine facts and of the three
+operations, each in a CURRENT form (a transcription of `Reference.kt`, `RestrictedInitialPolicy.kt`,
+`AdmittedInitial.kt`, `FlowSummaryNormalization.kt`, `Demand.kt`, `DemandStore.offerDataPair`, `guidancePattern`) and a
+NEW form (the rules of this spec, computed on top of the CURRENT shape of `forget` of the inputs):
+
+| Part | Lean |
+| --- | --- |
+| a fact leaf: base (variable, static, ZERO), path (field, `[*]`, class), tail (`$`, `*`, `[any]` with its kind, `[any-taint]`), mark (`*∖X` or concrete), exclusion, layer | `Pat`, `Fact`; a summary edge `Row`, a demand pair `Pair` (entry, exit, pair kind) |
+| the engine trees: `Reach`, `FlowTree` (exclusion, mark exclusion, tail), `TaintTree` (`exact`/`any` marks per node, `anyTail`, protection class); the kind of each `[any]` leaf | `Facts`, `Facts.leafFacts` (`leafViews`), `Facts.wf` (the `init` checks), `GroupKey`, `factsOf`, `mergeFacts` (`mergeAddDelta`), `packFacts` (NZ5) |
+| 1. initial emission: demand entry + added fact → starts (C2, §4, §4.4, §7.4) | `c2Cur` (`emit`, `emitAdmissions`, `admissionLayer`, `canEmitInitial`); `c2New` (EA1, ES1-ES3, NF1, the entry kind), `carryEntryNew` (SC1) |
+| 2. summary intersection: raw row + demand pairs → published rows, and the store (C5, §5, §5.1, §5.2, §6) | `publishCur` (NZ1, `lookupPrefixes`, `canStoreInitial`, `restrictConclusionOnly`, NZ4, the exit-depth cut); `publishNew` (IA1 `aboveImage`, IA3 `around`, `restrictNew`, `limitNew`), `publishFactsNew` (trees); `storeCur`, `storeNew` (the lift, LJ2) |
+| 3. summary application: caller fact + row → results (§2) | `applyCur` (`satisfies`, `concat`, `normalize`), `applyNew` (`callKind`, the key rule), `atCall`; record views `viewNew` |
+
+`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (125 theorems): the §4
+matrices (FLOW and TAINT columns, at, above, below, apart, run 2), ES1-ES3, EA1, EAV1, MA1-MA5, VK, SC1, CA1-CA20, K1-K13,
+RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, LX, NZE, IAE1-IAE3, LF, ST1-ST11, SB3, DV-N2, XR1/HN, the §9 rows, and the
+tree form (`trees_*`). Not checked: the §1 and §3 statements (relation level: `AnyKinds.lean`), run-1 services (S1, S2,
+W3), the hand-off rows DC, HN, PD beyond `guidancePattern`, the MEASURED traces, MA6, E3, E14, and the native-record
+residual lane of DS12/MD6 (not in `satisfies`).
+
+The checks give these differences (OPEN; the theorem states the computed value):
+
+| # | Example | Spec | Model | Lean |
+| --- | --- | --- | --- | --- |
+| X1 | CA14 (§2.2, VERIFIED) | OLD `r.[any](markT)` D, NEW `ro`/`rw` | `r.[any-taint](markT)/∅` D (`/{g}` with `{g}`; run 1 `/∅`): `below` keeps the must tail at a STAR target and `normalize` keeps a concrete-mark must fact (LD1 is for `*` only); a must fact, no kind | `ca14` |
+| X2 | `callKind` (§2.1, VERIFIED) | — | an `[ro-any]` caller fact through a STAR identity row gives `rw` (no `callKind` case); `ro` holds | `star_row_any_caller_rw` |
+| X3 | §4 FLOW, above, `[any]` added fact, `x.p.$` column (CURRENT) | `x.p.$` | none: `emit :22` (EXACT entry, ANY added, mark `*`) precedes the position test | `flow_above_any` |
+| X4 | §4 FLOW, below, STAR column, run 2 | `x.p.*/demandExcl` | `x.p.*/∅` (`normalizeDemandFieldExclusion`); TAINT keeps `demandExcl` | `flow_below_run2` |
+| X5 | ES2E3 | `ret.$(markT)` N | also `ret.$` N (FLOW entry, ES1a) | `es2e3` |
+| X6 | ES2E4, CURRENT | the TAINT must start | also the FLOW must start `x.f.[any-taint]/∅` N | `es2e4` |
+| X7 | ES2E5, NEW | "CURRENT" | CURRENT without the FLOW form (NF1) | `es2e5` |
+| X8 | NZE6c, NEW | "same" (none) | `z.*/∅` N (EA1) | `nze6c` |
+| X9 | LX6 | `c.g.$(markT)/{h}` | does not occur: a concrete `$` fact has no exclusion (`normalize`) | `lx_cuts` |
+| X10 | C5 exit-depth cut (`offerDataPair:277-291`) | not in §5, §5.1 | modeled with the CT kinds (`wo` at `*/∅`): a model choice, no spec rule | `c5_cut` |
 
 ## 12. Blind spots
 

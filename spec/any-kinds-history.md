@@ -326,6 +326,20 @@ Round 32 (user, 5 Dec: "1) CA18 -- why not ro?", then "Ok, fix"):
   more key-rule firings (DV-N) are possible; no count changes (R0). The removed text: §10.12 here.
 * No engine change.
 
+Round 33 (user, 5 Dec: "Write a precise lean definition for the facts: include layer, exclusion, field, marks and
+everything we need to precisely match the real facts / Then: / 1) Write a formal definition for the following operations
+wrt the spec/any-kinds.md: / 1.1 Initial fact emission (demand edge + added fact -> initial fact) / 1.2 summary
+intersection (including summary normalization)  (demand edge + summary edge  -> published summary) / 1.3 summary
+application (fact + summary edge -> result fact) / 2) Verify that all the examples from spec/any-kinds.md really match
+the rule formal definition from (1) / Stay precise in fact/edges and operations defifnitions."):
+
+* New Lean modules `ApSpec.AnyKindsOps` (definitions: the fact leaf, the engine trees `Reach`/`FlowTree`/`TaintTree`
+  with group keys and `mergeAddDelta`, and the three operations in a CURRENT form transcribed from the engine and a NEW
+  form) and `ApSpec.AnyKindsOpsExamples` (125 theorems by `decide`; axioms `propext`, `Quot.sound` only). Spec §11.1 lists
+  them and the ten differences X1-X10 that the checks give; X1 (CA14) and X2 (`callKind`) are in the VERIFIED part
+  and are reported only. No example text changed in this round.
+* No engine change; no rule change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
