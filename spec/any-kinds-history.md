@@ -311,6 +311,21 @@ new ruleset consistency"):
   IA2, IA3, NF1f, PO-E2-4 step).
 * No engine change; no rule change.
 
+Round 32 (user, 5 Dec: "1) CA18 -- why not ro?", then "Ok, fix"):
+
+* CA18 (§2.1) was `rw` from the round-17 reading of a `$` caller fact on `Root` (`exact_call_not_ro`). Round 20 (LX)
+  moved the FLOW `$` start to the re-keyed reading (`a.$/E` is `a.*/E` of `x.*/∅`, since NZ1 re-keys every FLOW `$`
+  start before the store), but only in the `wo` branch of `callKind` (CA15, CA16, CA19). On `Inst(∅)` CA18 is CA1:
+  `y·rest` comes from `p.f·rest`, so `ro` holds; the Root vector refuted an instance that no stored FLOW claim uses.
+* Fix: `callKind` gets the `ro` case "a `$/E` fact of a FLOW `$` start at `src`, read as `a.*/E` (LX): `E ⊆ rowExcl`"
+  (`cover_at`; new Lean `flow_dollar_call_ro`, 151 theorems, no axioms). CA18 → `y.[ro-any]`. New row CA18': the TAINT
+  `$` start (not re-keyed, `Root`) stays `rw` with `exact_call_not_ro`. Follow-ups: NZ1c (NZ1 keeps the `ro`), the §5.1
+  note "NZ1 with an `[ro-any]` leaf does not occur" goes, LX code/LX7/LX-S1/LX-S2/LX-S4/LX-S5, INV-M (CA18 moved),
+  PO4-6 (a `$` exit comes from a TAINT `$` start), the NZ step table. The Lean comments of `exact_into`,
+  `exact_call_wo` and `exact_call_not_ro` now name CA20 and CA18'. Readers of the new `ro`: the key rule and ES1, so
+  more key-rule firings (DV-N) are possible; no count changes (R0). The removed text: §10.12 here.
+* No engine change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -1739,3 +1754,69 @@ emitES3(entry = x.p.[wo-any](mark), added at x.p.q, q ≠ []) :=          -- ent
 #### Spec §12 B11 (fixed in round 31: the Lean comments cite the current section numbers)
 
 | B11 | The comments of `AnyKinds.lean` cite round-4 section numbers (`spec §2.6`, `§9`, `§12`, `§13.2`, `§21`, `§22`) | update the comments at the next Lean change; no theorem name changed |
+
+### 10.12 Text moved out of the spec (round 32, 5 Dec 2026)
+
+Blurb: round 32 made CA18 `ro` (§3). The blocks below are the spec text before round 32, word for word.
+
+#### Spec §2.1 `callKind`, the text on `$` caller facts, CA18 (round 31 form)
+
+```
+callKind(callerFact, row) :=                       -- row src.*/rowExcl → dst.[rowKind]
+  ro  if rowKind = ro and the caller fact covers Inst(rowExcl):
+        a.*/callerExcl N at src, callerExcl ⊆ rowExcl                                 (cover_at)
+      | a.*/callerExcl N above src, first(src − a) ∉ callerExcl  (record views only)  (cover_above)
+      | a.[ro-any] at or above src                                                   (cover_may)
+  wo  if rowKind = wo and the caller fact maps Inst(premiseExcl) into Inst(rowExcl):
+        a.*/callerExcl N at src, callerExcl ⊆ premiseExcl, rowExcl ⊆ premiseExcl       (into_at)
+      | a.*/callerExcl N below src, callerExcl ⊆ premiseExcl  (read only if first ∉ rowExcl)  (into_below)
+      | a.[wo-any] below src, or at src with rowExcl = ∅                              (call_wo, cut_keeps_wo)
+      | a.$/E of a FLOW $ start, read as a.*/E of the re-keyed start x.*/∅ (premiseExcl = ∅; LX):
+        E = ∅ and rowExcl = ∅ at src (into_at), or E = ∅ and first ∉ rowExcl below src (into_below)
+      | a.$ of a TAINT $ start (instance Root) at src, or below src with first ∉ rowExcl  (exact_into)
+  rw  otherwise
+-- an N must added fact: the key rule (§2.3), or the D reply callerDst.[rw-any] (CA12)
+```
+
+`a.$/E of a FLOW $ start`: NZ1 re-keys the start `x.$` to `x.*/∅` and keeps the kind, so the fact reads as `a.*/E`; `E ≠ ∅` is a lost exclusion:
+`rw` (CA19). `a.$ of a TAINT $ start`: a TAINT `$` start is not re-keyed; the fact holds
+the premise root, so its instance is `Root` (as CT6). In a restricted run it reads a STAR row by `overlap` (`satisfies`
+`Reference.kt:197-198`). A `$` fact of a STAR start holds one premise location: `rw` (CA17). CA20 is a TAINT `$`
+caller fact of a TAINT `$` start.
+
+| # | Dir | Code | Caller fact | Callee row | After: OLD | After: NEW | Why | Label, Lean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CA18 | F, B | `y = w(x);` | `x.$/∅` N at `a`, a fact of the FLOW `$` start `p.$` | `a.*/∅ → ret.[ro-any]` D (TR1 at `ret = a.f;`) | `y.[any]` D | `y.[rw-any]` | `y` holds `p.f·rest`, not the root (not `ro`); an `ro` row claims no `wo` | CHANGED (`exact_call_not_ro`, `sub_read_not_wo`) |
+
+#### Spec §4.2.2 PO4-6 (round 31 form)
+
+| # | Step | Content | Status |
+| --- | --- | --- | --- |
+| PO4-6 | `$` exits | a pair whose exit is `$` (a `$` producer start) gives its consumer no `[any]` leaf: at a `$` exit an `[any]` leaf at or above becomes `$`, and a leaf below goes (`meetConclusion`, `restrictConclusionOnly` `Reference.kt:222-260`). A `$` start gives no `ro` leaf | VERIFIED; the `$` start: INFERENCE (§5.1) |
+
+#### Spec §5.1 the NZ1 "Does not occur" note, the NZ1 premise row of the step table, LX (round 31 form)
+
+* NZ1 with an `[ro-any]` leaf: no site makes an `ro` leaf under a `$` premise (a `$` start gives `wo` or `rw`: CT6, CL8,
+  CL12; INFERENCE). It would keep `ro` (`ro_inst_widen`).
+
+| Step | CURRENT shape (no kinds) | NEW kind | Examples |
+| --- | --- | --- | --- |
+| NZ1 premise `x.$` → `x.*/∅` | sound: the rows follow the root object, so they hold for its subtree; the re-key lets the row read caller facts below `x` | the kind is kept; it holds on `Inst(∅)` because LX gives `rw` where an exclusion is lost (CA19; at a cut CT6x). `ro` does not occur | NZE4, NZE5 |
+
+```
+NZ1(x.$ → leaf.[kind]) := x.*/∅ → leaf.[kind]
+LX: in a FLOW $ start a $/E fact counts as the STAR fact */E of the re-keyed start x.*/∅; an [any] result made from
+    it is wo only if no exclusion is lost:
+      a call at src (CA15)       E = ∅ and rowExcl = ∅        (into_at)
+      a call below src (CA16)    E = ∅ and first ∉ rowExcl    (into_below)
+      a cut (CT6, CT8)           E = ∅                        (cut_star_wo)   -- E ≠ ∅: CT6x, CT8x
+    otherwise rw (CA19; CT6x, CT8x)
+-- a TAINT $ start (ES2: x.p.$(markT)) is not re-keyed (premise.isFlow = mark *, Premise.kt:19): its kinds stay on Root
+```
+
+| # | Item | Content |
+| --- | --- | --- |
+| LX-S1 | soundness | a write below `x` adds the field to `E` (alias writes as in a STAR start, NZE3). A `wo` with `E = ∅` holds on `Inst(∅)` (`cut_star_wo`, `call_wo`); a lost exclusion gives `rw` (`cut_star_exclusion_not_wo`), as for a STAR start |
+| LX-S2 | reader | only ES3 reads `wo` (as a pair kind): a kept `wo` lets it drop a companion (NZE4); no result changes |
+| LX-S4 | the VERIFIED part | Notation and K.2 still hold: a `$` fact claims the premise root; LX only makes `wo` stricter |
+| LX-S5 | FLOW and TAINT `$` facts | a FLOW `$` caller fact takes `into_at`, `into_below` (CA15, CA16); `exact_into` is only for a TAINT `$` start |

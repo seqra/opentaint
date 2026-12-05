@@ -541,7 +541,7 @@ theorem into_at (callerPremiseExclusion factExclusion rowExclusion : List Nat)
       ∃ middle, Inst rowExclusion middle ∧ starConn factExclusion middle source :=
   fun source hsource => ⟨source, inst_mono hrow source hsource, rfl, inst_mono hfact source hsource⟩
 
-/-- PROPOSED C1 for wo with a `$` caller fact of a `$` start (spec §2.1 `exact_into`, round 17, VG13): the caller
+/-- C1 for wo with a `$` caller fact of a TAINT `$` start (spec §2.1 `exact_into`, CA20): the caller
     instance is `Root`, the root sits at `offset` below the callee premise, and an admitted `offset` (`[]`, or a first
     accessor outside the row exclusion) maps it into the callee instance. -/
 theorem exact_into (rowExclusion : List Nat) (offset : Path) (hadmit : Admits rowExclusion offset) :
@@ -551,7 +551,7 @@ theorem exact_into (rowExclusion : List Nat) (offset : Path) (hadmit : Admits ro
   intro source hsource
   exact ⟨offset, hadmit, [], (List.append_nil offset).symm, rfl, hsource⟩
 
-/-- PROPOSED SITE C1 (CA15, CA16): a wo callee row applied to a `$` caller fact of a `$` start is wo on `Root`. -/
+/-- SITE C1 (CA20): a wo callee row applied to a `$` caller fact of a TAINT `$` start is wo on `Root`. -/
 theorem exact_call_wo (rowExclusion : List Nat) (offset : Path) (row : Conn)
     (hrow : Kind.wo.Holds Whole (Inst rowExclusion) row) (hadmit : Admits rowExclusion offset) :
     Kind.wo.Holds Whole Root (compose row (shiftConn (fun target source => target = [] ∧ source = []) offset)) :=
@@ -566,8 +566,8 @@ theorem exact_star_call_not_wo :
   obtain ⟨_, _, _, _, _, hsource⟩ := h [1] (by intro a _ hmem; nomatch hmem)
   cases hsource
 
-/-- VECTOR (CA18): an identity row on a `$` caller fact of a `$` start is not ro (the target `[1]` has no source in
-    `Root`). -/
+/-- VECTOR (CA18'): an identity row on a `$` caller fact of a TAINT `$` start is not ro (the target `[1]` has no
+    source in `Root`, the instance of a premise that NZ1 does not re-key). -/
 theorem exact_call_not_ro :
     ¬ Kind.ro.Holds Whole Root
       (compose (starConn []) (shiftConn (fun target source => target = [] ∧ source = []) [])) := by
@@ -576,6 +576,15 @@ theorem exact_call_not_ro :
   subst hinner
   subst hmid
   simp at hpath
+
+/-- SITE C1 for ro with a `$/E` caller fact of a FLOW `$` start (spec §2.1, CA18): NZ1 re-keys the start `p.$` to
+    `p.*/∅`, so the fact reads as the STAR fact `*/E` of the instance `Inst(∅)` (LX). With `E ⊆ rowExcl` it covers the
+    row instance, and an ro row gives ro. -/
+theorem flow_dollar_call_ro (factExclusion rowExclusion : List Nat) (row : Conn)
+    (hsub : Sub factExclusion rowExclusion) (hrow : Kind.ro.Holds Whole (Inst rowExclusion) row) :
+    Kind.ro.Holds Whole (Inst []) (compose row (starConn factExclusion)) :=
+  call_ro (Inst rowExclusion) (Inst []) row (starConn factExclusion) hrow
+    (cover_at [] factExclusion rowExclusion (sub_nil _) hsub)
 
 /-- SITE `mustRecordReadView` (`Reference.kt:92-97`) and the native must view (`Reference.kt:111`): the reversed view
     of a must record is wo in the reading direction, for every pair of record exclusions. -/
@@ -2073,6 +2082,7 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.exact_call_wo
 #print axioms ApSpec.AnyKinds.exact_star_call_not_wo
 #print axioms ApSpec.AnyKinds.exact_call_not_ro
+#print axioms ApSpec.AnyKinds.flow_dollar_call_ro
 #print axioms ApSpec.AnyKinds.mustRec_iff_ro
 #print axioms ApSpec.AnyKinds.reverse_ro_iff
 #print axioms ApSpec.AnyKinds.reverse_wo_iff
