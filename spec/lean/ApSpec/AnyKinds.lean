@@ -1,12 +1,13 @@
 import ApSpec.RoAny
 
 /-!
-  ApSpec.AnyKinds — the `[any]` kinds `[ro-any]`, `[wo-any]`, `[rw-any]` (spec/any-kinds.md, review round 3).
+  ApSpec.AnyKinds — the `[any]` kinds `[ro-any]`, `[wo-any]`, `[rw-any]` (spec/any-kinds.md).
 
   The kinds replace CURRENT `[any]`: `forget` maps each kind to `[any]`. Each `[any]` gets the MAXIMAL SOUND kind of its
-  flows (rw only where ro and wo both fail; each rw site has a VECTOR). The only NEW rule is the key rule (spec §9, the
-  produce form): a NORMAL must added fact that contains the premise instance of an `[ro-any]` row gives
-  `callerDst.[any-taint]/∅` N INSTEAD OF the D reply `callerDst.[any]`. No engine flag; no other start is read.
+  flows (rw only where ro and wo both fail; each rw site has a VECTOR). The only NEW rule of summary application is the
+  key rule (spec §2.3, the produce form): a NORMAL must added fact that contains the premise instance of an `[ro-any]`
+  row gives `callerDst.[any-taint]/∅` N INSTEAD OF the D reply `callerDst.[any]`. No engine flag; no other start is
+  read. The C2 emission and the C5 image of the NEW rules: `ApSpec.AnyKindsEmission`.
 
   Model.
   * §1 Meaning. A row relates its premise INSTANCE (the premise locations that the premise exclusion admits) and its
@@ -30,16 +31,16 @@ import ApSpec.RoAny
     (`key_rule_layer_change`, DV-N); the rejected drop form (`drop_form_uncovered`).
   * §10 The store: one row per position, kinds joined (`insert_forget`, `insert_count`); prototype VECTORS (V1).
   * §11 Transports and hand-off; normalization; N2 VECTORS.
-  * §12 Demand kinds (round 8): no kind narrows a start (`every_kind_allows_full_conn`); the pair kind under a wider
-    instance or region (`ro_inst_widen`, `wo_inst_widen_vector`, `ro_region_widen_vector`); PROPOSED P-K5, the pair kind
-    refines an rw row at its exit (`refine_sound`) and its VECTORS.
-  * §13 Cover lift (round 8): a covered row below gives wo or rw to the covering row (`liftBelow_sound`,
+  * §12 Demand kinds: no kind narrows a start (`every_kind_allows_full_conn`); the pair kind under a wider instance or
+    region (`ro_inst_widen`, `wo_inst_widen_vector`, `ro_region_widen_vector`); P-K5 (NOT ADOPTED, spec §5 RF1), the
+    pair kind refines an rw row at its exit (`refine_sound`) and its VECTORS.
+  * §13 Cover lift: a covered row below gives wo or rw to the covering row (`liftBelow_sound`,
     `liftBelow_ro_vector`, `cover_join_sound`); the store with the lift keeps the CURRENT positions (`insertLift_forget`).
-  * §14 The `$` start at an `[ro-any]` entry (round 11, PROPOSED ES1): a `$` start serves a moved leaf
+  * §14 The `$` start at an `[ro-any]` entry (ES1): a `$` start serves a moved leaf
     (`dollar_serves_moved`); a read below a STAR fact and a join are moved (`read_star_moved`, `moved_join`); `ro` alone
     is not moved (`ro_not_moved_vector`).
 
-  Model differences (spec §22): one premise instance and one target position per row; regions are path sets without
+  Model differences (spec §11): one premise instance and one target position per row; regions are path sets without
   types; the step machine is the forward restricted STAR start (run 1 and the other starts use the relation-level
   theorems of §4); a callee row stands for a callee whose rows follow this model (induction over the call depth, not
   mechanized); marks are not modeled; exclusion lists stand for sets; A1 (analysis only) is assumed.
@@ -473,7 +474,7 @@ theorem exact_start_not_ro : ¬ Kind.ro.Holds Whole Root (shiftConn (fun target 
   cases hpath
 
 /-- SITE: the initial fact of an `[any]` premise (`startFact`, `Reference.kt:389`) is the identity of its own instance:
-    ro and wo; the kind is ro (spec §21 U-K7). -/
+    ro and wo; the kind is ro (spec §4, S1). -/
 theorem start_identity :
     Kind.ro.Holds Whole Whole (fun target source => source = target) ∧
       Kind.wo.Holds Whole Whole (fun target source => source = target) :=
@@ -730,7 +731,7 @@ def callMay (rowKind : Kind) (position : CallPos) (rowExclusion : List Nat) (kin
   | .above _ => if rowKind = .ro ∧ kind = .ro then .ro else .rw
 
 /-- NEW transfer in a forward restricted run (`none`: no fact): CURRENT with the maximal sound kind. The layer of a STAR
-    fact is not read: no operation of a restricted run drops the exclusion of a FLOW STAR fact (spec §2.6). -/
+    fact is not read: no operation of a restricted run drops the exclusion of a FLOW STAR fact (spec K.2, NZ-R1). -/
 def stepKind (premiseExclusion : List Nat) : Step → StarRunFact → Option StarRunFact
   | .move edgeExclusion, .star exclusion normal => some (.star (exclusion ++ edgeExclusion) normal)
   | .moveDeep, .star exclusion normal => some (.star exclusion normal)
@@ -1410,7 +1411,7 @@ theorem produce_where_must_start_covers (actualPath middle lower actualExclusion
     change (!decide (first ∈ actualExclusion)) = true
     rw [decide_eq_false hfirst]; rfl
 
-/-- ASSUMED engine property A1 (analysis only, spec §13.2): restricted to the locations below `starPath`, a must start
+/-- ASSUMED engine property A1 (analysis only, spec §8.3): restricted to the locations below `starPath`, a must start
     above the STAR premise has a covering N result at every point where the must start `starPath.[any-taint]/∅` has
     `[any-taint]/∅`. `coverResult steps`: the covering must start has such a result after `steps`. -/
 def SubInstance (coverResult : List Step → Prop) : Prop :=
@@ -1682,7 +1683,7 @@ theorem proto_store_order_dependent : (insertProto [(⟨0, .ro⟩ : Row Nat)] �
 
 /-! ## §11 Transports, hand-off, normalization -/
 
-/-- Transports of a row (spec §12): in one direction the kind stays; across directions it is reversed. -/
+/-- Transports of a row (spec §7.2): in one direction the kind stays; across directions it is reversed. -/
 inductive Transport where
   | restriction
   | savedRecord
@@ -1840,7 +1841,7 @@ theorem ro_region_widen_vector :
     obtain ⟨_, _, _, hadmits⟩ := h [2] trivial
     exact hadmits 2 rfl (List.Mem.head _)
 
-/-- PROPOSED P-K5 (spec §5, U-K14): a restricted row of kind rw at the exit of its pair takes the reversed pair kind. -/
+/-- NOT ADOPTED P-K5 (spec §5, RF1): a restricted row of kind rw at the exit of its pair takes the reversed pair kind. -/
 def refine (rowKind pairKind : Kind) : Kind := if rowKind = .rw then pairKind.reverse else rowKind
 
 /-- P-K5 is sound when the row and the pair are about the same flows. The row relates the entry region (its premise
