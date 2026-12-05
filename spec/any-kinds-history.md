@@ -340,6 +340,19 @@ the rule formal definition from (1) / Stay precise in fact/edges and operations 
   and are reported only. No example text changed in this round.
 * No engine change; no rule change.
 
+Round 34 (user, 5 Dec: "Add a new section with the fix proposal for all X entries. Provide a full example, not only a
+reference, so it would be easy to read."):
+
+* New spec §11.2: one PROPOSED fix per difference X1-X10, each with the code of the caller and the callee, the facts,
+  the rows and the pairs, the spec value, the engine value and the proposed text. No rule or example text of the spec
+  changed in this round.
+* Found while writing the examples (VERIFIED by code read): the engine keeps a TAINT must fact through a D row in the
+  D layer (`EdgeApplication.kt:155`; X1 adds MD8 to the K.2 MD table); a FLOW `$` demand entry does not occur in a run
+  (`DemandStore.add` `:453-455`, `validateIncoming` `:101-105`; X3); a stored FLOW STAR entry has `∅`
+  (`DemandStore.add` `:443`; X4); the gap X2 covers every `[any]` caller fact through a STAR-target row (proposal
+  `moveKind`, MV1-MV9, the call form of TR6 and TR6').
+* No engine change; no Lean change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
