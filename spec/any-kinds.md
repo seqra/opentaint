@@ -3,8 +3,8 @@
 Status: SPEC, 6 Dec 2026, branch `saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean`
 (namespace `ApSpec.AnyKinds`, on top of `ApSpec.RoAny`; 151 theorems) and `spec/lean/ApSpec/AnyKindsEmission.lean`
 (the C2 starts and the C5 image of the NEW rules; 47 theorems); the executable operations `ApSpec.AnyKindsOps` and
-their example checks `ApSpec.AnyKindsOpsExamples` (135 theorems, §11.1); `lake build` passes; axioms: `propext`,
-`Quot.sound` only (§11). Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later section names its conflicts with
+their example checks `ApSpec.AnyKindsOpsExamples` (153 theorems; the open differences Y1-Y4, §11.1); `lake build`
+passes; axioms: `propext`, `Quot.sound` only (§11). Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later section names its conflicts with
 them. Round 35 changed the VERIFIED part by the fixes the user named: X1 (§2.2, MD8), X2 (`moveKind`, §2.1), X4
 (`entryExcl`, §4.5); round 37 by X7 (the Notation row "companion": CP1, §4.3.1). History (the requests and decisions per round, rejected options, measurements, prototype data, and the text moved
 out of this file): `spec/any-kinds-history.md`.
@@ -2102,26 +2102,51 @@ LJ4 (NF1e). Not a rule question: NF1 and SC1 stand, and the storm is fixed later
 
 ### 11.1 The executable operations and the example checks
 
-`spec/lean/ApSpec/AnyKindsOps.lean` (definitions only) is an executable model of the engine facts and of the three
-operations, each in a CURRENT form (a transcription of `Reference.kt`, `RestrictedInitialPolicy.kt`,
-`AdmittedInitial.kt`, `FlowSummaryNormalization.kt`, `Demand.kt`, `DemandStore.offerDataPair`, `guidancePattern`) and a
-NEW form (the rules of this spec, computed on top of the CURRENT shape of `forget` of the inputs):
+`spec/lean/ApSpec/AnyKindsOps.lean` (definitions only) is an executable model of the engine facts, the engine checks,
+the three operations and the hand-off, each in a CURRENT form and a NEW form (the rules of this spec, computed on top of
+the CURRENT shape of `forget` of the inputs). The CURRENT form follows the engine path. Where the engine differs from
+`Reference.kt`, the model follows the engine and a vector shows the difference (`read_sweep`, `run1_cover_keeps_tail`).
 
-| Part | Lean |
-| --- | --- |
-| a fact leaf: base (variable, static, ZERO), path (field, `[*]`, class), tail (`$`, `*`, `[any]` with its kind, `[any-taint]`), mark (`*∖X` or concrete), exclusion, layer | `Pat`, `Fact`; a summary edge `Row`, a demand pair `Pair` (entry, exit, pair kind) |
-| the engine trees: `Reach`, `FlowTree` (exclusion, mark exclusion, tail), `TaintTree` (`exact`/`any` marks per node, `anyTail`, protection class); the kind of each `[any]` leaf | `Facts`, `Facts.leafFacts` (`leafViews`), `Facts.wf` (the `init` checks), `GroupKey`, `factsOf`, `mergeFacts` (`mergeAddDelta`), `packFacts` (NZ5) |
-| 1. initial emission: demand entry + added fact → starts (C2, §4, §4.4, §4.5, §7.4) | `c2Cur` (`emit`, `emitAdmissions`, `admissionLayer`, `canEmitInitial`); `c2New` (EA1, EE1, ES1-ES3, NF1, the entry kind), `carryEntryNew` (SC1) |
-| 2. summary intersection: raw row + demand pairs → published rows, and the store (C5, §5, §5.1, §5.2, §6) | `publishCur` (NZ1, `lookupPrefixes`, `canStoreInitial`, `restrictConclusionOnly`, NZ4, the exit-depth cut); `publishNew` (IA1 `aboveImage`, IA3 `around`, `restrictNew`, `limitNew` with `cutKind`: NZ5c), `publishFactsNew` (trees); `storeCur`, `storeNew` (the lift, LJ2) |
-| 3. summary application: caller fact + row → results (§2) | `applyCur` (`satisfies`, `concat`, `normalize`), `applyNew` (`callKind` with `moveKind`, the key rule), `atCall`; record views `viewNew` |
+| Part | Engine | Lean |
+| --- | --- | --- |
+| a fact leaf: base (variable, static, ZERO), path (field, `[*]`, class), tail (`$`, `*`, `[any]` with its kind, `[any-taint]`), mark (`*∖X` or concrete), exclusion, layer | `leafViews`, `PathFact` | `Pat`, `Fact`, `Fact.wf` |
+| the engine trees: `Reach`, `FlowTree` (exclusion, mark exclusion, tail), `TaintTree` (`exact`/`any` marks per node, `anyTail`, protection class, the canonical header); the kind of each `[any]` leaf | `Conclusions.kt`, `ApManager.taintTree` `:154-158` | `Facts`, `Facts.leafFacts`, `Facts.wf`, `GroupKey`, `factsOf`, `mergeFacts` (`mergeAddDelta`), `packFacts` (NZ5) |
+| the checks: a premise member, a compiled row, a demand pair, a run | `InitialAp` `Premise.kt:20-33`, `CompiledEdge.init` `EdgeApplication.kt:22-34`, `DemandStore.Builder.add` `:431-465`, `RunConfig` `:42` | `Pat.wfPremise`, `Edge.wf`, `Row.wf`, `Pair.wf`, `HPair.wf`, `Policy.wf`; on the examples: `wf_examples` |
+| 1. initial emission: demand entry + added fact → starts (C2, §4, §4.4, §4.5, §7.4) | `emitRestrictedInitials` (the field-limit cut first, `RestrictedInitialEmission.kt:16`), `DemandStore.initials` (the entry index; the run-2 carry `:177`), `emit`, `emitAdmissions`, `admissionLayer`, `canEmitInitial` | `c2Cur` (the cut, the entries, the carry `carryEntryCur`); `c2New` (EA1, EE1, ES1-ES3, NF1 with CP1, the entry kind, SC1 `carryEntryNew`) |
+| 2. summary intersection: raw row + demand pairs → published rows (C5, §5, §5.1, §5.2) | `DemandStore.intersect` (the entry index; route 3, the static carry `:253`), `offerDataPair` `:271-300`, `restrict`, `packRestrictedSelections` (`factsOf`: `normalize`) | `publishCur` (NZ1, `lookupPrefixes`, `canStoreInitial`, `restrictConclusionOnly`, NZ4, `normalize`, the exit-depth cut, `carryPairs`); `publishNew` (IA1 `aboveImage`, IA3 `around`, `restrictNew`, `limitNew` with `cutKind`: NZ5c), `publishFactsNew` (trees) |
+| the store (§6; not one of the three operations) | `FlowBackedSummaries`, `FlowGroup`, `TaintGroup` | `storeCur`, `storeNew` (the lift, LJ2): a position-level model (M13 below) |
+| 3. summary application: caller fact + row → results (§2) | the read `satisfyingPart` `Summary.kt:34-117`, `leafKinds`, `EdgeApplication`, `run1CoverFacts`, `nativeRecordLanes`, `completeBackwardSource`, `Cut.CALL`, `targetArmLayer` | `selects` (the read), `concatProd` (the reference `concat` with the engine run-1 cover), `applyRaw` (the record lanes, the B discharge), `applyCur` (the call cut), `applyNew` (`callKind` with `moveKind`, the key rule, `limitNew`), `targetFires`, `atCall`; record views `viewNew` |
+| the hand-off: selected rows → demand pairs (§7, §7.3) | `selectedForHandoff` `Demand.kt:134-138`, `projectSummaryGuidance` `HandoffCompactor.kt:111-125`, `projectTargetGuidance` `:127-131`, `Builder.add` | `handoffCur`, `handoffNew` (`pairKind`, the EE1 payload), `handoffTarget`, `buildCur`, `buildNew` (PD1, PD2), `entryKindOf` (PD5) |
 
-`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (135 theorems): the §4
-matrices (FLOW and TAINT columns, at, above, below, apart, run 2), ES1-ES3, EA1, EAV1, EE1, MA1-MA5, VK, SC1, CA1-CA20,
-CA14-CA14c, MV1-MV9, K1-K13,
-RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, NZ5c (C5C1-C5C7), LX, NZE, IAE1-IAE3, LF, ST1-ST11, SB3, DV-N2, XR1/HN, the §9 rows, XF2-XF7
-(§4.6), CP-E1-CP-E7 (§4.3.1), EAC1-EAC10 (§4.4), and the tree form (`trees_*`). Not checked: the §1 and §3 statements (relation level: `AnyKinds.lean`), run-1 services (S1, S2,
-W3), the hand-off rows DC, HN, PD beyond `guidancePattern`, the MEASURED traces, MA6, E3, E14, and the native-record
-residual lane of DS12/MD6 (not in `satisfies`).
+Model limits (named in the file): a tree is the set of its leaves; one premise member in C5 and in application (a
+premise set only in the hand-off; the ND application `applyCombinationPart` is not modeled); `Catalog.plain` and the
+FULL mark mode (no group atoms in `MarkExclusions`); the protection class only on the tree; the run-1 static service,
+the run-1 mark requests, and the run-2 static completion of C2 (`StaticEntryLookup`) and of C5 (seed pairs,
+`StaticPairLookup`; a seed pair can be given as a `Pair`); HS2 and HS3 act on positions only (`handoff_forget`).
+
+| # | Model | Engine |
+| --- | --- | --- |
+| M13 | the store keeps one row per position, merges FLOW `[any]` leaves per leaf, merges before the cover test, and covers within one premise and one layer (`insertCur`, `insertNew`) | the store merges FLOW `[any]` trees only when their roots are equal (`Groups.kt:37-51`); it subtracts covered parts before it merges (`:29-30`); it also merges STAR and must trees by the union of their exclusions (`Groups.kt:37-51`, `mergeSpanExclusions`, `fillMustHole` `:323-370`); its cover reads the premise exclusion (`AlignedFlowRelations.kt:13,35`); it covers FLOW rows across premises (`FlowBackedSummaries.kt:19-29,42-60,100,105`) and TAINT rows by the FLOW rows of the same locations, across premises and layers (`:108-149`, LJ4); it re-checks the rows that a widened row covers (`canonicalize`); it keeps protected and plain TAINT lanes apart (`Groups.kt:220`); it offers the pairs in the order control pairs, `byEntry`, carry, seed, walk. The ST and LF examples hold in both |
+
+`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (153 theorems): the §4
+matrices (FLOW and TAINT columns, at, above, below, apart, run 2), ES1-ES3, EA1, EAV1, EE1, MA1-MA6, VK, SC1, SC2,
+SC-C2, SC-C3, CA1-CA20, CA14-CA14c, MV1-MV9, K1-K13, RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, NZ5c (C5C1-C5C7), LX,
+NZE (NZE6b: the input), IAE1-IAE3, LF, ST1-ST11, SB3, DV-N2, XR1, HN, HS1, DC1-DC14, PD1, PD2, PD5, H4, H5, DS12, MD6,
+the §9 rows (E16: also `k(s);`), XF2-XF7 (§4.6), CP-E1-CP-E7 (§4.3.1), EAC1-EAC10 (§4.4), the tree form (`trees_*`), the
+engine checks on the examples (`wf_examples`), the read (`read_differs`, `read_sweep`), the run-1 cover, the B
+discharge and the call cut (`run1_cover_keeps_tail`, `b_discharge_call_cut`), and the C2 field cut (`c2_cut_carry`).
+Not checked: the §1 and §3 statements (relation level: `AnyKinds.lean`; E3 and E14 are statement rows), the run-1
+services (S1, S2, W3), the ND application, and the MEASURED traces.
+
+The precision checks of round 38 gave these differences. Every theorem states the computed value; the spec rows stay
+as they are until a fix is named:
+
+| # | Example | Spec | Model (engine path) | Lean | Status |
+| --- | --- | --- | --- | --- | --- |
+| Y1 | MD6 (K.2): `r = m(a);` with `a.[any-taint](markT)/{g}` N and the saved FLOW must record `x.[any-taint]/∅ → ret.[any-taint]/∅` N | `r.[any-taint](markT)/∅` D (the residual lane, DS12) | no result: a `*`-mark must premise is read by `definiteMustPart` in every lane (`Summary.kt:42-52`), which needs `{g} ⊆ ∅`; the residual lane exists only for a concrete-mark must record, as DS12: `x.[any-taint](markT)/∅ → ret.[any-taint](markT)/∅` N gives `r.[any-taint](markT)/∅` D, and the current read gives none | `ds12_md6` | OPEN: proposal: MD6 takes the TAINT record of DS12; DS12 VERIFIED in the model |
+| Y2 | §2.2 blurb (LD1), DS4, DS14 | a FLOW `$` or must fact through a D edge becomes `[any]` D; the run-1 cover is `concat` (`Reference.kt:362-364`), which applies LD1 | run 1, a STAR target at the premise path with an edge exclusion (`EdgeApplication.kt:107-108`), and every run-1 result with an exclusion (`run1CoverFacts` `Conclusions.kt:104-118`): D with `∅`, the tail kept. `p.$` N through `x.*/{g} → ret.*/{g}` (N or D row) gives `r.$` D; `concat` gives `ret.[any]` D. No kind changes (a `$` result has no kind); a run-1 FLOW `$` or must caller fact at this site is not traced | `run1_cover_keeps_tail` | OPEN: proposal: §2.2 and DS4 name the run-1 exception |
+| Y3 | the read cited as `satisfies` (`Reference.kt:185-201`) at CA3, MV9, RD1, E2-S2, EA-S2, EAD2, SC-C4, the §2.1 blurb, the §4 rule block, the §4.4 blurb | the read of a row by a caller fact | the engine reads with `satisfyingPart`; it equals `satisfies` on every small pattern except (a) a STAR leaf `x.p.*/E` with `E ≠ ∅`, `E ⊆ E'` at a concrete must premise `x.p.[any-taint](markT)/E'` (`satisfies` reads it, the engine does not: `insidePart` `Summary.kt:131-134`) and (b) a saved record read of a concrete `[any]` or must premise, which adds the applicable part (the residual lane of Y1, DS12). No example of this spec falls in (a) or (b) except DS12 | `read_differs`, `read_sweep` | OPEN: proposal: §2 names `satisfyingPart` as the read, with (a) and (b) |
+| Y4 | EX1 (§4) | an added fact over the field limit: no start (`fitsBudget` `:20`) | C2 cuts the added fact at the field limit before `emit` (`emitRestrictedInitials` `RestrictedInitialEmission.kt:16`): the cut `[any]` D leaf gets the starts of an `[any]` added fact. At field limit 1, `x.f.g.*/∅` N at the entry `x.[any]` gives `x.f.*/∅` N and `x.$` N; `emit` alone gives none | `c2_cut_carry` | OPEN: proposal: EX1 keeps the entry part; the added fact part reads "cut first, then as its `[any]` D form" |
 
 The checks gave these differences (round 33). Round 35 applied X1, X2, X4 (as EE1), X5, X6, X9 and X10; round 37
 applied X3 (INV-F$), X7 (CP1) and X8. Every theorem states the spec value:

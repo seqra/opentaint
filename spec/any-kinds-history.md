@@ -422,6 +422,37 @@ if the NEw is the behaviour after the fix lands -- apply"):
   `c2NF1` (now NF1 alone). 135 example theorems; `lake build` passes; axioms `propext`, `Quot.sound`. The replaced
   spec text: §10.15. No engine change.
 
+Round 38 (user, 6 Dec: "Write a precise lean definition for the facts: include layer, exclusion, field, marks and
+everything we need to precisely match the real facts / Then: / 1) Write a formal definition for the following operations
+wrt the spec/any-kinds.md: / 1.1 Initial fact emission (demand edge + added fact -> initial fact) / 1.2 summary
+intersection (including summary normalization)  (demand edge + summary edge  -> published summary) / 1.3 summary
+application (fact + summary edge -> result fact) / 2) Verify that all the examples from spec/any-kinds.md really match
+the rule formal definition from (1) / Stay precise in fact/edges and operations defifnitions."):
+
+* The round-33 model was read against the engine (facts and C2; C5 and the store; application and the hand-off). The
+  model now follows the engine path, not `Reference.kt` alone:
+  * facts and checks: the canonical TAINT header (`Facts.wf`), `Fact.wf`, `Pat.wfPremise`, `Edge.wf`
+    (`CompiledEdge.init`), `Row.wf`, `Pair.wf` (`Builder.add`), `Policy.wf` (the run parity);
+  * C2: the field-limit cut of the added fact first (`RestrictedInitialEmission.kt:16`), the run-2 static carry inside
+    `c2Cur`/`c2New`;
+  * C5: `normalize` (`factsOf`) between NZ4 and the cut, the static carry pair (route 3);
+  * application: the engine read `selects` (`satisfyingPart`), the run-1 cover that keeps the tail (`concatProd`), the
+    native must-record lanes (the residual lane is D), the B source discharge, the call cut (`Cut.CALL`; NEW
+    `limitNew`), `targetFires`;
+  * the hand-off: `selectedForHandoff`, `projectSummaryGuidance`, `projectTargetGuidance`, `pairKind`, `Builder.add`
+    with the PD1 join and the EE1 meet.
+* Every example check of round 37 holds with the engine path. New checks: HS1, DC1-DC14, PD1, PD2, PD5, H4, H5, MA6,
+  DS12, MD6, E16 `k(s);`, the NZE6b input, SC2, SC-C2, SC-C3 at the store, the C2 field cut, the run-1 cover, the B
+  discharge, the call cut, the read (`read_differs`; `read_sweep`: every small pattern, both layers, every role), and
+  the engine checks on the examples (`wf_examples`).
+* Differences, spec §11.1, all OPEN with a proposal: Y1 (MD6 needs the TAINT record of DS12; with the FLOW record there
+  is no result), Y2 (the run-1 cover keeps a FLOW `$` or must tail: an exception to LD1), Y3 (the read is
+  `satisfyingPart`; it differs from `satisfies` in two classes), Y4 (EX1: C2 cuts an added fact over the field limit
+  before `emit`). The store model is position-level (M13: the engine merges and covers more; the ST and LF examples
+  hold in both). No spec rule changed.
+* Lean: `AnyKindsOps` (`Ctx.fieldLimit`; `applyRaw` under `applyCur`/`applyNew`); 153 example theorems; `lake build`
+  passes; axioms `propext`, `Quot.sound`. The replaced spec text: §10.16. No engine change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -2690,3 +2721,38 @@ proposal):
 
 the
 §11.2 examples (XF2-XF7, CP-E1-CP-E7, EX8-1-EX8-10), and the tree form
+
+### 10.16 Text moved out of the spec (round 38, 6 Dec 2026)
+
+Blurb: round 38 made the executable model follow the engine path and checked the remaining examples (§3); the spec
+§11.1 lead, its parts table and its checked list were replaced. The block below is the spec text before round 38, word
+for word; the heading is one level down.
+
+#### Spec §11.1 lead, parts table and checked list (round 37 form)
+
+#### 11.1 The executable operations and the example checks
+
+`spec/lean/ApSpec/AnyKindsOps.lean` (definitions only) is an executable model of the engine facts and of the three
+operations, each in a CURRENT form (a transcription of `Reference.kt`, `RestrictedInitialPolicy.kt`,
+`AdmittedInitial.kt`, `FlowSummaryNormalization.kt`, `Demand.kt`, `DemandStore.offerDataPair`, `guidancePattern`) and a
+NEW form (the rules of this spec, computed on top of the CURRENT shape of `forget` of the inputs):
+
+| Part | Lean |
+| --- | --- |
+| a fact leaf: base (variable, static, ZERO), path (field, `[*]`, class), tail (`$`, `*`, `[any]` with its kind, `[any-taint]`), mark (`*∖X` or concrete), exclusion, layer | `Pat`, `Fact`; a summary edge `Row`, a demand pair `Pair` (entry, exit, pair kind) |
+| the engine trees: `Reach`, `FlowTree` (exclusion, mark exclusion, tail), `TaintTree` (`exact`/`any` marks per node, `anyTail`, protection class); the kind of each `[any]` leaf | `Facts`, `Facts.leafFacts` (`leafViews`), `Facts.wf` (the `init` checks), `GroupKey`, `factsOf`, `mergeFacts` (`mergeAddDelta`), `packFacts` (NZ5) |
+| 1. initial emission: demand entry + added fact → starts (C2, §4, §4.4, §4.5, §7.4) | `c2Cur` (`emit`, `emitAdmissions`, `admissionLayer`, `canEmitInitial`); `c2New` (EA1, EE1, ES1-ES3, NF1, the entry kind), `carryEntryNew` (SC1) |
+| 2. summary intersection: raw row + demand pairs → published rows, and the store (C5, §5, §5.1, §5.2, §6) | `publishCur` (NZ1, `lookupPrefixes`, `canStoreInitial`, `restrictConclusionOnly`, NZ4, the exit-depth cut); `publishNew` (IA1 `aboveImage`, IA3 `around`, `restrictNew`, `limitNew` with `cutKind`: NZ5c), `publishFactsNew` (trees); `storeCur`, `storeNew` (the lift, LJ2) |
+| 3. summary application: caller fact + row → results (§2) | `applyCur` (`satisfies`, `concat`, `normalize`), `applyNew` (`callKind` with `moveKind`, the key rule), `atCall`; record views `viewNew` |
+
+`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (135 theorems): the §4
+matrices (FLOW and TAINT columns, at, above, below, apart, run 2), ES1-ES3, EA1, EAV1, EE1, MA1-MA5, VK, SC1, CA1-CA20,
+CA14-CA14c, MV1-MV9, K1-K13,
+RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, NZ5c (C5C1-C5C7), LX, NZE, IAE1-IAE3, LF, ST1-ST11, SB3, DV-N2, XR1/HN, the §9 rows, XF2-XF7
+(§4.6), CP-E1-CP-E7 (§4.3.1), EAC1-EAC10 (§4.4), and the tree form (`trees_*`). Not checked: the §1 and §3 statements (relation level: `AnyKinds.lean`), run-1 services (S1, S2,
+W3), the hand-off rows DC, HN, PD beyond `guidancePattern`, the MEASURED traces, MA6, E3, E14, and the native-record
+residual lane of DS12/MD6 (not in `satisfies`).
+
+#### Spec header, the example checks (round 37 form)
+
+their example checks `ApSpec.AnyKindsOpsExamples` (135 theorems, §11.1); `lake build` passes; axioms: `propext`,

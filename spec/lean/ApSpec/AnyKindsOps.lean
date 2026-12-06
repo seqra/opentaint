@@ -26,9 +26,22 @@ import ApSpec.AnyKinds
   the group key and `mergeAddDelta`, and `packFacts` is NZ5 (`packRestrictedSelections`).
 
   Model limits (named again where they act): the operations act on leaves (a tree is the set of its leaves); a summary
-  edge has one premise member (multi-member TAINT premises are not modeled); the mark catalog is a parameter
-  (`Catalog.plain`: no group marks); the run-1 static service, the mark requests of run 1 and the routes 1-3 of
-  `DemandStore.intersect` other than the entry index (seed pairs, the static carry pairs of C5) are not modeled.
+  edge has one premise member in C5 and in application (a premise set, `PremiseSet`, is modeled only in the hand-off,
+  `handoffNew`); the mark catalog is a parameter (`Catalog.plain`); marks are the FULL mark mode (every restricted run;
+  GROUP is a run-1 mode), so a mark exclusion is a set of full marks (the group atoms of `MarkExclusions` are not
+  modeled); the protection class of a TAINT leaf (`nonSubsumable`) is kept only on the tree (`Facts.taint`), not on a
+  leaf: no example reads it; the run-1 static service, the mark requests of run 1, the run-2 static completion of C2
+  (`StaticEntryLookup`) and of C5 (seed pairs and `StaticPairLookup`, routes 1 and 2) are not modeled (a seed pair can
+  be given as a `Pair`); the pairs of a block scope are the pairs of one exit port.
+
+  Round 38 (the precision audit, spec §11.1): `c2Cur`/`c2New` cut the added fact at the field limit before C2 and add
+  the run-2 static carry; `publishCur`/`publishNew` run `normalize` (`factsOf`) between NZ4 and the cut and add the
+  static carry pair (route 3); summary application reads the caller fact by the production matcher (`selects`,
+  `satisfyingPart`), which differs from the reference `satisfies` for saved records and for a STAR fact under a concrete
+  must premise, demotes the residual lane of a native must record to D (`nativeRecordLanes`), keeps the tail at a run-1
+  cover (`run1CoverFacts`), discharges a backward ZERO result (`completeBackwardSource`) and cuts the call result at the
+  field limit; the hand-off projection (`handoffCur`, `handoffNew`, `pairKind`, `builderAddNew`) makes the demand
+  pairs; `Policy.wf`, `Row.wf`, `Pair.wf`, `Fact.wf` and the canonical TAINT header of `Facts.wf` are the engine checks.
 -/
 
 namespace ApSpec.AnyKindsOps
@@ -296,9 +309,12 @@ def Facts.wf : Facts → Bool
   | .flow base layer excl _ tail leaves _ =>
     base != .zero && !leaves.isEmpty && (!tail.isMay || (layer == .D && excl.isEmpty))
   | .taint base _ excl anyTail leaves _ _ =>
+    let hasAny := leaves.any fun (_, leaf) => !leaf.any.isEmpty
     base != .zero && leaves.any (fun (_, leaf) => !leaf.exact.isEmpty || !leaf.any.isEmpty) &&
       (anyTail == .star || anyTail.isAny) &&
-      (excl.isEmpty || (!anyTail.isMay && leaves.any fun (_, leaf) => !leaf.any.isEmpty))
+      (excl.isEmpty || (!anyTail.isMay && hasAny)) &&
+      -- the canonical header of `ApManager.taintTree` (`ApManager.kt:154-158`): no `any` leaf, no `anyTail` and no E
+      (hasAny || (anyTail == .must && excl.isEmpty))
 
 /-- `GroupKey`: trees of one key merge into one (`mergeAddDelta`); `kind`: 0 REACH, 1 FLOW, 2 TAINT. -/
 structure GroupKey where
@@ -755,6 +771,63 @@ def Policy.canStoreInitial (policy : Policy) (entry stored : Pat) : Bool :=
   else if stored.mark != .STAR || stored.tail != .star || entry.mark.isStar then false
   else primaryImage { stored with mark := entry.mark }
 
+/-! ### The engine checks: which facts, rows, pairs and runs exist
+
+  The engine rejects (throws on) every value outside these predicates; the operations below are defined on every value.
+  `Ex.wf_examples` checks the policies, every compiled row and every stored pair of the examples, and names the inputs
+  that are not compiled or stored (a raw C5 input before NZ1, the XF7 pair that INV-F$ rules out). `Row.wf` is the check
+  of a compiled row: a raw C5 input is checked after NZ1. -/
+
+/-- A restricted run (`RunConfig.kt:42`): run `k ≥ 2` is forward when `k` is odd and backward when `k` is even; the
+    field limit is positive (`ApMode`). -/
+def Policy.wf (policy : Policy) : Bool :=
+  policy.run ≥ 2 && policy.fieldLimit ≥ 1 && (policy.dir == if policy.run % 2 == 1 then Dir.F else Dir.B)
+
+def noMarkExcl (pattern : Pat) : Bool :=
+  match pattern.mark with
+  | .star excluded => excluded.isEmpty
+  | .conc _ => true
+
+/-- A fact leaf as `leafViews` gives it (`Conclusions.kt`, `LeafViews.kt`): the ZERO base has only the canonical zero
+    fact; an `[any]` leaf is D with `∅` (FLOW: the tree check; TAINT: every producer, `EdgeApplication.put`,
+    `Results.taint`); a concrete `$` leaf has `∅`; an exclusion only on a STAR, must or FLOW `$` leaf. -/
+def Fact.wf (c : Fact) : Bool :=
+  (c.base != .zero || canonicalZero c.toPat) && (!c.tail.isMay || (c.excl.isEmpty && c.layer == .D)) &&
+    (c.tail != .exact || c.mark.isStar || c.excl.isEmpty)
+
+/-- A premise member (`InitialAp`, `Premise.kt:20-33`): no mark exclusion; only a STAR or must premise excludes
+    fields; the ZERO base has only the canonical zero fact. -/
+def Pat.wfPremise (j : Pat) : Bool :=
+  noMarkExcl j && (j.tail == .star || j.tail == .must || j.excl.isEmpty) && (j.base != .zero || canonicalZero j)
+
+/-- `CompiledEdge.init` (`EdgeApplication.kt:22-34`; `concat` S7 `Reference.kt:333-336`). -/
+def Edge.wf (edge : Edge) : Bool :=
+  noMarkExcl edge.frm && (edge.to.mark.isStar || !edge.frm.mark.isStar) &&
+    (edge.frm.tail != .exact || edge.to.tail != .star || edge.frm.mark.isStar) &&
+    (edge.to.tail != .must || !edge.to.mark.isStar || edge.frm.mark.isStar) &&
+    (edge.frm.tail == .star || edge.to.tail == .star || edge.excl.isEmpty) &&
+    (edge.frm.tail == .must || edge.fromExcl.isEmpty) && (edge.to.tail == .must || edge.toExcl.isEmpty)
+
+/-- A summary row: a premise member, a conclusion leaf, and the compiled edge of the two (`leafKinds`,
+    `Summary.kt:184-221`). -/
+def Row.wf (row : Row) : Bool := row.premise.wfPremise && row.concl.wf && (summaryEdge row.premise row.concl.toPat).wf
+
+/-- A demand pair as `DemandStore.Builder.add` stores it (`DemandStore.kt:431-462`), after
+    `normalizeDemandFieldExclusion`: a ZERO endpoint makes a control pair; a data pair has no must tail and no mark
+    exclusion, a FLOW entry has the tail `[any]` or `*` (INV-F$), a `$` exit needs a concrete entry mark, and only a STAR
+    endpoint excludes fields. The engine pair has an optional exit (`DemandPattern.exit`); the hand-off always gives one,
+    and a pair without an exit feeds only the C2 entry index, so the model has none. -/
+def Pair.wf (pair : Pair) : Bool :=
+  let entry := normalizeDemandFieldExclusion pair.entry
+  let exit := normalizeDemandFieldExclusion pair.exit
+  if entry.base == .zero || exit.base == .zero then
+    (entry.base != .zero || canonicalZero entry) && (exit.base != .zero || canonicalZero exit)
+  else
+    entry.tail != .must && exit.tail != .must && noMarkExcl entry && noMarkExcl exit &&
+      (!entry.mark.isStar || entry.tail.isMay || entry.tail == .star) &&
+      (exit.tail != .exact || !entry.mark.isStar) &&
+      (entry.tail == .star || entry.excl.isEmpty) && (exit.tail == .star || exit.excl.isEmpty)
+
 /-! ## 5. Operation 1: initial fact emission (C2), CURRENT and NEW (spec §4, §4.4, §7.4) -/
 
 /-- CURRENT C2 of one entry and one added fact. -/
@@ -823,18 +896,30 @@ def entryKindOf (pairs : List Pair) (entry : Pat) : Kind :=
 
 def entriesOf (pairs : List Pair) : List Pat := dedup (pairs.map fun pair => pair.entry.forget)
 
-/-- C2 of one added fact against every entry of the store: the starts, without repeats (the start key). -/
-def Policy.c2Cur (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
-  dedup ((entriesOf pairs).flatMap fun entry => policy.c2CurCell entry added)
-
-def Policy.c2New (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
-  dedup ((entriesOf pairs).flatMap fun entry => policy.emitNew entry (entryKindOf pairs entry) added)
-
 /-- The run-2 static carry entry of a static added fact: CURRENT `guidancePattern(a)`; NEW (SC1) the same with the
     mark `*` (§7.4). The carry has no producer row, so its kind is `rw`. -/
 def carryEntryCur (added : Pat) : Pat := guidancePattern added
 
 def carryEntryNew (added : Pat) : Pat := { guidancePattern added with mark := .STAR }
+
+/-- The shared static carry exists in run 2 only (`hasSharedStaticCarry`, `HandOff.kt:124`, `DemandStore.kt:98`) and
+    only for a static leaf (`staticCarry` `DemandStore.kt:403-408`); C2 offers its entry against that leaf only
+    (`:177`). -/
+def Policy.carries (policy : Policy) (added : Fact) : Bool := policy.run == 2 && added.base == .static
+
+/-- C2 of one added fact (`emitRestrictedInitials`, `RestrictedInitialEmission.kt:6-27`): the added fact is first cut
+    at the field limit (`ops.limit`, `:16`); then every entry of the store (`DemandStore.initials` `:157-177`; the entry
+    trie visits every entry that `emit` accepts) and the run-2 static carry; the starts without repeats (the start
+    key). -/
+def Policy.c2Cur (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
+  let a := limit added policy.fieldLimit
+  let carry := if policy.carries a then policy.c2CurCell (carryEntryCur a.toPat) a else []
+  dedup ((entriesOf pairs).flatMap (fun entry => policy.c2CurCell entry a) ++ carry)
+
+def Policy.c2New (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
+  let a := limit added policy.fieldLimit
+  let carry := if policy.carries a then policy.emitNew (carryEntryNew a.toPat) .rw a else []
+  dedup ((entriesOf pairs).flatMap (fun entry => policy.emitNew entry (entryKindOf pairs entry) a) ++ carry)
 
 /-! ## 6. Operation 2: summary intersection and normalization (C5), CURRENT and NEW (spec §5, §5.1, §5.2, §6) -/
 
@@ -912,28 +997,41 @@ def Policy.canStoreInitialNew (policy : Policy) (entry stored : Pat) : Bool :=
         fits { candidate with tail := .exact })
   validDemand entry && primaryImage stored
 
-/-- CURRENT intersection: NZ1, then for each pair that the entry index finds and whose entry admits the start (C5):
-    `restrictConclusionOnly`, NZ4, the C5 cut. The premise is kept (`restrict`). -/
+/-- `factsOf` normalizes each selected leaf before it packs it (`packRestrictedSelections` `Demand.kt:126-128`,
+    `ApManager.factsOf` `:164-185`): LD1 and W6 of `normalize`. The kind of an `[any]` leaf is kept. -/
+def normalizeFact (c : Fact) : Fact := normalize c.toPat c.excl (c.layer == .D)
+
+/-- The C5 static carry pair of a premise member (route 3, `DemandStore.intersect` `:253`, `staticCarry` `:403-408`):
+    run 2, a static member: (`guidancePattern(member)`, the same), offered without the entry index. The carry has no
+    producer row: kind `rw`. -/
+def Policy.carryPairs (policy : Policy) (premise : Pat) : List Pair :=
+  if policy.run == 2 && premise.base == .static then [⟨guidancePattern premise, guidancePattern premise, .rw⟩] else []
+
+/-- CURRENT intersection (`DemandStore.intersect`, `offerDataPair` `:271-300`): NZ1, then for each pair that the
+    entry index finds and whose entry admits the start (C5), and for the static carry pair: `restrictConclusionOnly`,
+    NZ4, `normalize` (`factsOf`), the C5 cut. The premise is kept (`restrict`). -/
 def Policy.publishCur (policy : Policy) (pairs : List Pair) (row : Row) : List Row :=
   let normal := nz1 row.forget
-  pairs.flatMap fun pair =>
+  let indexed := pairs.filter fun pair => lookupPrefixes pair.entry.forget normal.premise
+  (indexed ++ policy.carryPairs normal.premise).flatMap fun pair =>
     let entry := pair.entry.forget
-    if lookupPrefixes entry normal.premise && policy.canStoreInitial entry normal.premise then
+    if policy.canStoreInitial entry normal.premise then
       match restrictConclusionOnly policy.cat normal.concl pair.exit.forget with
       | none => []
-      | some c => [⟨normal.premise, limit (nz4 c) (policy.c5Budget pair.exit)⟩]
+      | some c => [⟨normal.premise, limit (normalizeFact (nz4 c)) (policy.c5Budget pair.exit)⟩]
     else []
 
 /-- NEW intersection: NZ1 with the kind kept, the pair lookup `around` (IA3), the NEW image (NF1, IA1), the premise
-    kept (IA2), the NEW restriction kinds (§5), NZ4, the C5 cut with its cut kind. -/
+    kept (IA2), the NEW restriction kinds (§5), NZ4, `normalize`, the C5 cut with its cut kind. -/
 def Policy.publishNew (policy : Policy) (pairs : List Pair) (row : Row) : List Row :=
   let normal := nz1 row
-  pairs.flatMap fun pair =>
+  let indexed := pairs.filter fun pair => around pair.entry.forget normal.premise
+  (indexed ++ policy.carryPairs normal.premise).flatMap fun pair =>
     let entry := pair.entry.forget
-    if around entry normal.premise && policy.canStoreInitialNew entry normal.premise then
+    if policy.canStoreInitialNew entry normal.premise then
       match restrictNew policy.cat normal.concl pair.exit with
       | none => []
-      | some c => [⟨normal.premise, limitNew (policy.c5Budget pair.exit) normal.premise false (nz4 c)⟩]
+      | some c => [⟨normal.premise, limitNew (policy.c5Budget pair.exit) normal.premise false (normalizeFact (nz4 c))⟩]
     else []
 
 /-- `lift(covered)` on the region of the covering row (§6 LF1-LF9); `none`: the covered derivation is both `ro` and
@@ -1058,22 +1156,133 @@ def Policy.publishFactsNew (policy : Policy) (pairs : List Pair) (row : Row) : L
 
 /-! ## 7. Operation 3: summary application, CURRENT and NEW (spec §2) -/
 
-/-- The caller side of an application: the start of the caller fact (its premise), the run, the direction. -/
+/-- The caller side of an application: the start of the caller fact (its premise), the run, the direction, the field
+    limit of the run (the call cut). -/
 structure Ctx where
   start : Pat
   run1 : Bool
   dir : Dir
+  fieldLimit : Nat
 
-/-- CURRENT application (ap.md §4.3): the caller fact reads the premise (`satisfies`), then `concat` with the edge
-    layer of the row. A mark request (run 1) gives no fact. -/
-def applyCur (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : List Fact :=
+/-! ### The read: which caller leaves a premise selects (`ApOps.satisfying`, `satisfyingPart`, `Summary.kt:34-117`)
+
+  The engine selects the part of the caller tree that a premise reads; a leaf is selected or not. The reference
+  `satisfies` (`Reference.kt:185-201`, above) is not called by summary application; `selects` is the read the engine
+  runs. They differ in two places (`Ex.read_differs`; on every small pattern `Ex.read_sweep`): a STAR leaf `x.f.*/E` with `E ≠ ∅`, `E ⊆ E'` at a concrete must
+  premise `x.f.[any-taint](T)/E'` (`satisfies` reads it, `selects` does not); and a saved record read of a concrete
+  premise that is not STAR, where `selects` adds the applicable part (`below`): an `[any]` or must leaf below the
+  premise, or a must leaf `x.f.[any-taint](T)/E` with `E' ⊂ E` at it. The second difference is the provisional lane of
+  a native must record (`applyRaw`). -/
+
+/-- The annotation flag of a leaf (`SummaryTails.select`): a STAR leaf reads `star`, an `[any]` or must leaf reads
+    `any`, a `$` leaf reads `exact`. -/
+def leafFlag (a : Fact) (star any exact : Bool) : Bool :=
+  match a.tail with
+  | .star => star
+  | .any _ | .must => any
+  | .exact => exact
+
+/-- `applicablePart`: a leaf at or below the premise path, inside the premise region. -/
+def applicableLeaf (j : Pat) (a : Fact) : Bool :=
+  j.path.isPrefixOf a.path &&
+    (if a.path.length == j.path.length then
+      match j.tail with
+      | .star => true
+      | .exact => leafFlag a false false true
+      | .must => leafFlag a false (exclSub j.excl a.excl) false
+      | .any _ => leafFlag a false true false
+     else
+      match j.tail with
+      | .star => exclAdmits j.excl (a.path.drop j.path.length)
+      | .exact => false
+      | .must => exclAdmits j.excl (a.path.drop j.path.length) && leafFlag a false true false
+      | .any _ => leafFlag a false true false)
+
+/-- `insidePart`: a leaf at or above the premise path whose region holds the premise; a STAR leaf strictly above it
+    only for a saved record read in the other direction (`allowStarInside`). -/
+def insideLeaf (role : Role) (j : Pat) (a : Fact) : Bool :=
+  a.path.isPrefixOf j.path &&
+    (if a.path.length == j.path.length then
+      let structural := j.tail == .exact || j.tail == .star
+      leafFlag a (structural || a.excl.isEmpty) (structural || exclSub a.excl j.excl) (j.tail == .exact)
+     else
+      let rest := j.path.drop a.path.length
+      leafFlag a (role == .savedOpposite && exclAdmits a.excl rest) (exclAdmits a.excl rest) false)
+
+/-- `definiteMustPart`: a `*`-mark must premise reads a must leaf at or above it whose region holds the premise
+    region. -/
+def definiteMustLeaf (j : Pat) (a : Fact) : Bool :=
+  a.tail == .must && a.path.isPrefixOf j.path &&
+    (if a.path.length == j.path.length then exclSub a.excl j.excl else exclAdmits a.excl (j.path.drop a.path.length))
+
+/-- `satisfyingPart(a, j, mode, record, role)` on one leaf: the base; the ZERO fact reads only the ZERO premise; a
+    `*`-mark must premise reads `definiteMustPart`; otherwise a FLOW leaf reads only a `*`-mark premise, a TAINT leaf
+    passes `markSubPart` (its mark is covered by the premise mark), and the leaf is in `applicablePart` (when `below`)
+    or in `insidePart`. `below` holds in run 1, in a saved record, and for a `*`-mark or STAR premise; `inside` always
+    (`record || restricted || run1`). -/
+def selects (cat : Catalog) (run1 record : Bool) (role : Role) (j : Pat) (a : Fact) : Bool :=
+  if a.base != j.base then false
+  else if a.base == .zero then true
+  else if j.tail == .must && j.mark.isStar then definiteMustLeaf j a
+  else
+    let markOk : Bool := match a.mark, j.mark with
+      | .star _, .star _ => true
+      | .star _, .conc _ => false
+      | .conc _, .star _ => true
+      | .conc mark, .conc required => cat.coversAtom required mark
+    let below := record || run1 || j.mark.isStar || j.tail == .star
+    markOk && ((below && applicableLeaf j a) || insideLeaf role j a)
+
+/-! ### The transfer (`applySummaryPart`, `leafKinds`, `EdgeApplication`) and the call (`applyParts`, `flow`, `cut`) -/
+
+/-- `concat` as `EdgeApplication` runs it: the reference `concat` except the run-1 cover. The engine covers a run-1
+    result (`run1CoverFacts` `Conclusions.kt:104-118`, `put` `EdgeApplication.kt:176`) by D with `∅` and keeps its tail:
+    no LD1 after the cover. LD1 applies when the layer before the cover is D (the inline `layer == DEMAND && (exact ||
+    must)`, `:100`, `:109`), except at a STAR target on the premise path with a nonempty edge exclusion (`:107-108`),
+    which keeps the caller tail in run 1 even through a D edge. -/
+def concatProd (c : Fact) (edge : Edge) (edgeDemand restricted run1 : Bool) : Outcome :=
+  let keepAtPremise := run1 && c.base == edge.frm.base && c.path == edge.frm.path && edge.to.tail == .star &&
+    !edge.excl.isEmpty && c.mark.isStar && !c.tail.isMay
+  match concat c edge edgeDemand false restricted false with
+  | .fact result =>
+    if keepAtPremise then .fact ⟨{ result.toPat with tail := c.tail, excl := [] }, .D⟩
+    else if run1 && !result.excl.isEmpty then .fact ⟨{ result.toPat with excl := [] }, .D⟩
+    else .fact result
+  | other => other
+
+/-- The results of one caller leaf and one row at a call, before the call cut. The caller leaf is read by `selects`
+    (a saved record is read with `record`, `Role.savedDirect` or `Role.savedOpposite`); the row edge is
+    `summaryEdge(premise, conclusion leaf)` (`leafKinds`) with the edge layer of the row. A saved record of the same
+    direction with a must premise splits the caller tree into two lanes (`nativeRecordLanes`,
+    `LocalRelationApplication.kt:21-29`): a leaf that the current read also selects is definite; any other leaf is
+    provisional, and its results are D (`toDemand`, `RunMethodCallServices.kt:99, 623-629`). In B, a ZERO result of a
+    non-ZERO premise is a source discharge (`completeBackwardSource` `:616-621`): a Target, no fact. A mark request
+    (run 1) gives no fact. -/
+def applyRaw (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : List Fact :=
   let caller := c.forget
   let g := row.concl.forget
-  if !satisfies row.premise caller.toPat (!ctx.run1) role then []
+  if !selects Catalog.plain ctx.run1 (role != .current) role row.premise caller then []
   else
-    match concat caller (summaryEdge row.premise g.toPat) (row.concl.layer == .D) false (!ctx.run1) ctx.run1 with
-    | .fact result => [result]
+    let demote := role == .savedDirect && row.premise.tail == .must &&
+      !selects Catalog.plain ctx.run1 false .current row.premise caller
+    match concatProd caller (summaryEdge row.premise g.toPat) (row.concl.layer == .D) (!ctx.run1) ctx.run1 with
+    | .fact result =>
+      if ctx.dir == .B && row.premise.base != .zero && result.base == .zero then []
+      else [if demote then { result with layer := .D } else result]
     | _ => []
+
+/-- A target row (a sink, a DEMAND target) fires for the caller leaf (`targetArmLayer` `LocalRelationApplication.kt:133-142`,
+    `applyTarget` `RunMethodCallServices.kt:513`): the read of `selects`, `record` for a saved row whose premise is not
+    must; in B a NormalTarget does not fire. -/
+def targetFires (ctx : Ctx) (saved normalTarget : Bool) (premise : Pat) (c : Fact) : Bool :=
+  !(ctx.dir == .B && normalTarget) &&
+    selects Catalog.plain ctx.run1 (saved && premise.tail != .must) (if saved then .savedDirect else .current) premise
+      c.forget
+
+/-- CURRENT application at a call: `applyRaw`, then the call cut at the field limit (`Cut.CALL`,
+    `RunMethodCallServices.kt:100`, `BlockRunState.cut` `:485-495`). -/
+def applyCur (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : List Fact :=
+  (applyRaw ctx role c row).map fun result => limit result ctx.fieldLimit
 
 /-- The position of a caller fact relative to a row premise path. -/
 inductive RelPos where
@@ -1157,13 +1366,16 @@ def keyFires (ctx : Ctx) (c : Fact) (row : Row) : Bool :=
     row.premise.mark == .STAR && row.concl.tail == .any (some .ro) && row.concl.mark.isStar &&
     instanceCovers c.path row.premise.path c.excl row.premise.excl
 
-/-- NEW application: the CURRENT result; an `[any]` result is the produced fact `callerDst.[any-taint]/∅` N when the
-    key rule fires, and has the kind `callKind` otherwise. -/
+/-- NEW application: the result of `applyRaw`; an `[any]` result is the produced fact `callerDst.[any-taint]/∅` N
+    when the key rule fires, and has the kind `callKind` otherwise; then the call cut with its cut kind relative to the
+    caller start (`limitNew`, CT1-CT7). -/
 def applyNew (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : List Fact :=
-  (applyCur ctx role c row).map fun result =>
-    if !result.tail.isMay then result
-    else if keyFires ctx c row then ⟨{ result.toPat with tail := .must, excl := [] }, .N⟩
-    else result.withKind (callKind ctx role c row)
+  (applyRaw ctx role c row).map fun result =>
+    let kinded :=
+      if !result.tail.isMay then result
+      else if keyFires ctx c row then ⟨{ result.toPat with tail := .must, excl := [] }, .N⟩
+      else result.withKind (callKind ctx role c row)
+    limitNew ctx.fieldLimit ctx.start ctx.run1 kinded
 
 /-- The call binding: pairs (callee base, caller base). -/
 abbrev Bind := List (Base × Base)
@@ -1252,5 +1464,101 @@ def viewNew (recordDir : Dir) (p : Pat) (g : Fact) : Option Row :=
   (reverseRecordLeaf recordDir p g).map fun view =>
     let mustView := recordDir == .F && (mustRecordReadView p g).isSome
     { view with concl := view.concl.withKind (if mustView then .wo else .rw) }
+
+/-! ## 8. The hand-off projection: demand pairs from the selected rows (spec §7, §7.3)
+
+  At the end of a run each selected row becomes demand pairs of the next run (`BlockHandOff.kt:39-50`). The model reads
+  the rows after HS2 (`crossLayerRemainingAny`) and HS3 (`HandoffLaneNormalization`), which act on positions only
+  (`handoff_forget`). A row here has a premise set (one member, or two or more TAINT members) and conclusion leaves. -/
+
+/-- `selectedForHandoff(premise, layer, direction)` (HS1, `Demand.kt:134-138`): a D row, a row with two or more premise
+    members, or a B row with the ZERO premise. -/
+def selectedForHandoff (members : List Pat) (layer : Layer) (dir : Dir) : Bool :=
+  layer == .D || members.length != 1 || (dir == .B && members.all (·.base == .zero))
+
+/-- A hand-off pair (`PairedDemand`, `DemandPattern`): the entry (`none`: `DemandEntry.Target`; the canonical ZERO
+    pattern: `DemandEntry.Zero`), the exit (the canonical ZERO pattern: `DemandExit.Zero`), and NEW the pair kind, a
+    payload outside the pattern key (`none` where the spec has none: a STAR or `$` entry, a Target entry). NEW keeps the
+    produced exclusion of a mark-`*` STAR entry in `entry` (the EE1 payload `entryExcl`, HN7); the key drops it. -/
+structure HPair where
+  entry : Option Pat
+  exit : Pat
+  kind : Option Kind
+  deriving DecidableEq, Repr
+
+/-- The pattern key of a hand-off pair (`DemandStore.Builder.add` `:443-444`, `ownDemand`): both endpoints after
+    `normalizeDemandFieldExclusion`, without the kind. -/
+def HPair.key (pair : HPair) : Option Pat × Pat :=
+  (pair.entry.map fun entry => normalizeDemandFieldExclusion entry.forget, normalizeDemandFieldExclusion pair.exit.forget)
+
+/-- NEW entry of a leaf: `guidancePattern(leaf)` with the produced exclusion of a mark-`*` STAR leaf kept (EE1, HN7). -/
+def guidanceEntryNew (leaf : Pat) : Pat :=
+  let entry := guidancePattern leaf
+  if leaf.tail == .star && leaf.mark.isStar then { entry with excl := leaf.excl } else entry
+
+/-- `pairKind(row, leaf, member)` (§7.3): none for a STAR or `$` leaf (DC10); `rw` for the ZERO member (DC11) and when
+    HN1 (a must leaf) or HN3 (a mark exclusion) applies to the entry (DC3, DC8, DC9); else the leaf kind `k0`, `ro → rw`
+    for two or more members (DC7), `wo → rw` where HN2 or HN5 widens the exit (DC5). -/
+def pairKind (members : List Pat) (leaf : Fact) (member : Pat) : Option Kind :=
+  if leaf.tail == .star || leaf.tail == .exact then none
+  else if member.base == .zero then some .rw
+  else if leaf.tail == .must || leaf.mark != .STAR && leaf.mark.isStar then some .rw
+  else
+    let k0 : Kind := match leaf.tail with
+      | .any (some kind) => kind
+      | _ => .rw
+    let k1 := if members.length ≥ 2 && k0 == .ro then Kind.rw else k0
+    let widened := !member.excl.isEmpty && (member.tail == .must || (member.tail == .star && member.mark.isStar))
+    some (if widened && k1 == .wo then .rw else k1)
+
+/-- `projectSummaryGuidance` (`HandoffCompactor.kt:111-125`): one pair per leaf and premise member; entry
+    `guidancePattern(leaf)`, exit `guidancePattern(member)`; a ZERO endpoint is the control endpoint. CURRENT has no
+    pair kind. -/
+def handoffCur (dir : Dir) (members : List Pat) (layer : Layer) (leaves : List Fact) : List HPair :=
+  if !selectedForHandoff members layer dir then []
+  else leaves.flatMap fun leaf => members.map fun member =>
+    ⟨some (guidancePattern leaf.toPat.forget), guidancePattern member.forget, none⟩
+
+def handoffNew (dir : Dir) (members : List Pat) (layer : Layer) (leaves : List Fact) : List HPair :=
+  if !selectedForHandoff members layer dir then []
+  else leaves.flatMap fun leaf => members.map fun member =>
+    ⟨some (guidanceEntryNew leaf.toPat.forget), guidancePattern member.forget, pairKind members leaf member⟩
+
+/-- `projectTargetGuidance` (`HandoffCompactor.kt:127-131`, DC14): a DEMAND target row gives (Target, the member). -/
+def handoffTarget (members : List Pat) : List HPair :=
+  members.map fun member => ⟨none, guidancePattern member.forget, none⟩
+
+/-- `DemandStore.Builder.add` of a data pair (PD1, `:431-465`): the engine checks (`Pair.wf`) and the key; NEW: equal
+    keys join the pair kinds and meet the entry exclusions (∩, EE1). CURRENT keeps the first pair of a key. A control
+    pair (PD2) joins the same way. -/
+def dataEndpointWf (pattern : Pat) : Bool :=
+  let p := normalizeDemandFieldExclusion pattern
+  p.base != .zero && p.tail != .must && noMarkExcl p && (p.tail == .star || p.excl.isEmpty)
+
+def HPair.wf (pair : HPair) : Bool :=
+  match pair.entry with
+  | none => canonicalZero pair.exit || dataEndpointWf pair.exit
+  | some entry => Pair.wf ⟨entry, pair.exit, .rw⟩
+
+def builderAddCur (store : List HPair) (pair : HPair) : List HPair :=
+  if store.any (·.key == pair.key) then store else store ++ [{ pair with entry := pair.key.1, exit := pair.key.2 }]
+
+def meetEntry : Option Pat → Option Pat → Option Pat
+  | some entry1, some entry2 => some { entry1 with excl := entry1.excl.filter (entry2.excl.contains ·) }
+  | entry, _ => entry
+
+def builderAddNew (store : List HPair) (pair : HPair) : List HPair :=
+  if store.any (·.key == pair.key) then
+    store.map fun old =>
+      if old.key == pair.key then { old with entry := meetEntry old.entry pair.entry, kind := joinOpt old.kind pair.kind }
+      else old
+  else store ++ [pair]
+
+def buildCur (pairs : List HPair) : List HPair := pairs.foldl builderAddCur []
+def buildNew (pairs : List HPair) : List HPair := pairs.foldl builderAddNew []
+
+/-- The C2 view of the NEW pairs (PD5): a data pair with its kind (`rw` where it has none). -/
+def HPair.toPair (pair : HPair) : Option Pair :=
+  pair.entry.map fun entry => ⟨entry, pair.exit, pair.kind.getD .rw⟩
 
 end ApSpec.AnyKindsOps

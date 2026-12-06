@@ -75,12 +75,12 @@ def callW (arg res : Base) : Bind := [(a, arg), (ret, res)]
 def callM (arg res : Base) : Bind := [(x, arg), (ret, res)]
 
 /-- Caller contexts: the start of the caller fact. -/
-def ctxF : Ctx := ⟨pS p [], false, .F⟩
-def ctxB : Ctx := ⟨pS y [], false, .B⟩
-def ctxRun1 : Ctx := ⟨pS p [], true, .F⟩
-def ctxFlowDollar : Ctx := ⟨pE p [], false, .F⟩
-def ctxTaintDollar : Ctx := ⟨pE p [] T, false, .F⟩
-def ctxTaintStar : Ctx := ⟨pS p [] [] T, false, .F⟩
+def ctxF : Ctx := ⟨pS p [], false, .F, 5⟩
+def ctxB : Ctx := ⟨pS y [], false, .B, 5⟩
+def ctxRun1 : Ctx := ⟨pS p [], true, .F, 5⟩
+def ctxFlowDollar : Ctx := ⟨pE p [], false, .F, 5⟩
+def ctxTaintDollar : Ctx := ⟨pE p [] T, false, .F, 5⟩
+def ctxTaintStar : Ctx := ⟨pS p [] [] T, false, .F, 5⟩
 
 def callNew (ctx : Ctx) (role : Role) (bind : Bind) (fact : Fact) (summary : Row) : List Fact :=
   atCall (applyNew ctx role · summary) bind fact
@@ -1249,9 +1249,10 @@ theorem guidance_patterns :
     entry `a.[rw-any]`: the start `a.$` N). XF3: through a D row a FLOW `$` caller fact gives `[any]` D (CURRENT) or
     `[rw-any]` D (NEW); through an N row it stays `$` N. XF4: before the store NZ1 re-keys a FLOW `$` premise and an EXACT
     FLOW result to STAR. XF5: `guidancePattern` keeps the `[any]` leaf, so the hand-off entry is `ret.[any]`. XF6: the
-    static carry offers the entry `guidancePattern(leaf)` against its own `$` leaf only (the `$`-at-`$` cell; base `x`
-    here, the cell reads no base). XF7: the cell that INV-F$ rules out, a FLOW `$` entry with an `[any]` added fact
-    (`:22`, none). -/
+    static carry offers the entry `guidancePattern(leaf)` against its own `$` leaf only (the `$`-at-`$` cell): the run-2
+    static FLOW `$` fact `S.C.fp.$` N gives the start `S.C.fp.$` N through the carry of `c2Cur`/`c2New` (round 38: the
+    carry, not a stored pair). XF7: the cell that INV-F$ rules out, a FLOW `$` entry with an `[any]` added fact (`:22`,
+    none); the pair is not one `Builder.add` accepts (`Pair.wf`, `wf_examples`). -/
 theorem flow_dollar_entry_life :
     polF.c2Cur [pair (pA a []) (pS ret []) .rw] (pE a []).n = [(pE a []).n] ∧
     polF.c2New [pair (pA a []) (pS ret []) .rw] (pE a []).n = [(pE a []).n] ∧
@@ -1261,8 +1262,8 @@ theorem flow_dollar_entry_life :
     nz1 (row (pE x []) (pE ret []).n) = row (pS x []) (pS ret []).n ∧
     nz1 (row (pE x []) (pA ret []).d) = row (pS x []) (pA ret []).d ∧
     guidancePattern (pA ret []) = pA ret [] ∧
-    polF.c2Cur [pair (pE x [f]) (pE x [f]) .rw] (pE x [f]).n = [(pE x [f]).n] ∧
-    polF.c2New [pair (pE x [f]) (pE x [f]) .rw] (pE x [f]).n = [(pE x [f]).n] ∧
+    pol2L1.c2Cur [] (pE .static [C, fp]).n = [(pE .static [C, fp]).n] ∧
+    pol2L1.c2New [] (pE .static [C, fp]).n = [(pE .static [C, fp]).n] ∧
     polF.c2Cur [pair (pE z [g]) (pS ret []) .rw] (pA z [] (some .rw)).d = [] := by
   decide
 
@@ -1366,6 +1367,356 @@ theorem eac_current_and_rows :
     polB.publishNew [pair (pA ret [f] (some .ro)) (pS y []) .ro] (row (pS ret []) (pA y [h] (some .ro)).d) =
       [row (pS ret []) (pA y [h] (some .ro)).d] ∧
     polB.publishCur [pair (pA ret [f] (some .ro)) (pS y []) .ro] (row (pS ret []) (pA y [h] (some .ro)).d) = [] := by
+  decide
+
+/-! ## §7 The hand-off projection: HS1, DC1-DC14, PD1, PD2, H4, H5, XR1 -/
+
+def pZ : Pat := pE .zero [] ZERO
+
+def hp (entry exit : Pat) (kind : Option Kind) : HPair := ⟨some entry, exit, kind⟩
+
+/-- HS1: an N row with one non-ZERO member is not selected; a D row, a multi-member row and a B ZERO row are. -/
+theorem hs1 :
+    handoffNew .F [pS x []] .N [(pS ret []).n] = [] ∧
+    handoffNew .B [pS ret []] .N [(pS a []).n] = [] ∧
+    selectedForHandoff [pS x []] .D .F ∧
+    selectedForHandoff [pS x [] [] T, pS z [] [] U] .N .F ∧
+    selectedForHandoff [pZ] .N .B ∧ !selectedForHandoff [pZ] .N .F := by
+  decide
+
+/-- DC1, H4: `x.*/∅ → ret.[ro-any]` D (F) gives (`ret.[any]`, `x.*/∅`), pair kind `ro`; CURRENT has no kind. DC2, H5:
+    `ret.*/∅ → a.[wo-any]` D (B) gives (`a.[any]`, `ret.*/∅`), `wo`; `ret.*/∅ → a.[ro-any]` D (B) gives `ro`. -/
+theorem dc1_dc2 :
+    handoffNew .F [pS x []] .D [(pA ret [] (some .ro)).d] = [hp (pA ret []) (pS x []) (some .ro)] ∧
+    handoffCur .F [pS x []] .D [(pA ret [] (some .ro)).d] = [hp (pA ret []) (pS x []) none] ∧
+    handoffNew .B [pS ret []] .D [(pA a [] (some .wo)).d] = [hp (pA a []) (pS ret []) (some .wo)] ∧
+    handoffNew .B [pS ret []] .D [(pA a [] (some .ro)).d] = [hp (pA a []) (pS ret []) (some .ro)] := by
+  decide
+
+/-- DC3 (HN3): `x.*/∅ → ret.[ro-any]∖{markA}` D gives (`ret.[any]`, `x.*/∅`), `rw`. DC4-DC6 (HN2, XR1): the must
+    premise `x.[any-taint]/{g}` gives the exit `x.[any]`; `ro` stays (DC4), `wo → rw` (DC5); with `∅` `wo` stays
+    (DC6). -/
+theorem dc3_dc6 :
+    handoffNew .F [pS x []] .D [(pA ret [] (some .ro) (.star [markA])).d] = [hp (pA ret []) (pS x []) (some .rw)] ∧
+    handoffNew .F [pM x [] [g]] .D [(pA ret [] (some .ro)).d] = [hp (pA ret []) (pA x []) (some .ro)] ∧
+    handoffNew .F [pM x [] [g]] .D [(pA ret [] (some .wo)).d] = [hp (pA ret []) (pA x []) (some .rw)] ∧
+    handoffNew .F [pM x [] []] .D [(pA ret [] (some .wo)).d] = [hp (pA ret []) (pA x []) (some .wo)] := by
+  decide
+
+/-- DC7 (`k1`): two TAINT members, `ro → rw`. DC8, DC9 (HN1): a must leaf gives the entry `ret.[any](markS)`, `rw`.
+    DC10: a STAR leaf has no pair kind. -/
+theorem dc7_dc10 :
+    handoffNew .F [pS x [] [] T, pS z [] [] U] .D [(pA ret [] (some .ro) S).d] =
+      [hp (pA ret [] none S) (pS x [] [] T) (some .rw), hp (pA ret [] none S) (pS z [] [] U) (some .rw)] ∧
+    handoffNew .F [pS x [] [] T, pS z [] [] U] .N [(pM ret [] [g] S).n] =
+      [hp (pA ret [] none S) (pS x [] [] T) (some .rw), hp (pA ret [] none S) (pS z [] [] U) (some .rw)] ∧
+    handoffNew .F [pS x [] [] S] .D [(pM ret [] [] T).d] = [hp (pA ret [] none T) (pS x [] [] S) (some .rw)] ∧
+    handoffNew .F [pS x [] [] T] .D [(pS ret [] [] T).d] = [hp (pS ret [] [] T) (pS x [] [] T) none] := by
+  decide
+
+/-- DC11: the B ZERO row `ZERO → a.[ro-any](markT)` D gives the control pair (`a.[any](markT)`, ZERO), `rw`. DC13:
+    the run-1 S1 row `static.C.f.[any](markT) → ret.[ro-any](markT)` D gives (`ret.[any](markT)`,
+    `static.C.f.[any](markT)`), `ro`. DC14: a target row gives (Target, `x.*/∅`), no kind. -/
+theorem dc11_dc14 :
+    handoffNew .B [pZ] .D [(pA a [] (some .ro) T).d] = [hp (pA a [] none T) pZ (some .rw)] ∧
+    handoffNew .F [pA .static [C, f] none T] .D [(pA ret [] (some .ro) T).d] =
+      [hp (pA ret [] none T) (pA .static [C, f] none T) (some .ro)] ∧
+    handoffTarget [pS x []] = [⟨none, pS x [], none⟩] := by
+  decide
+
+/-- PD1: DC4 and DC6 give one key (`ret.[any]`, `x.[any]`): `ro ⊔ wo = rw`; CURRENT keeps one pair. PD2: two equal
+    control pairs: `rw`. EE1 (HN7, PD1): two FLOW STAR entries `x.f.*/{h}`, `x.f.*/{g}` of one key meet to `x.f.*/∅`.
+    Every pair is accepted by `Builder.add` (`HPair.wf`). -/
+theorem pd1_pd2 :
+    buildNew (handoffNew .F [pM x [] [g]] .D [(pA ret [] (some .ro)).d] ++
+      handoffNew .F [pM x [] []] .D [(pA ret [] (some .wo)).d]) = [hp (pA ret []) (pA x []) (some .rw)] ∧
+    buildCur (handoffCur .F [pM x [] [g]] .D [(pA ret [] (some .ro)).d] ++
+      handoffCur .F [pM x [] []] .D [(pA ret [] (some .wo)).d]) = [hp (pA ret []) (pA x []) none] ∧
+    buildNew (handoffNew .B [pZ] .D [(pA a [] (some .ro) T).d] ++ handoffNew .B [pZ] .D [(pA a [] (some .ro) T).d]) =
+      [hp (pA a [] none T) pZ (some .rw)] ∧
+    buildNew (handoffNew .B [pS ret []] .D [(pS x [f] [h]).d] ++ handoffNew .B [pS ret []] .D [(pS x [f] [g]).d]) =
+      [hp (pS x [f]) (pS ret []) none] ∧
+    handoffNew .B [pS ret []] .D [(pS x [f] [h]).d] = [hp (pS x [f] [h]) (pS ret []) none] ∧
+    ([handoffNew .F [pS x []] .D [(pA ret [] (some .ro)).d], handoffNew .F [pM x [] [g]] .D [(pA ret [] (some .wo)).d],
+      handoffNew .F [pS x [] [] T, pS z [] [] U] .D [(pA ret [] (some .ro) S).d],
+      handoffNew .F [pS x [] [] T] .D [(pS ret [] [] T).d], handoffNew .B [pZ] .D [(pA a [] (some .ro) T).d],
+      handoffNew .B [pS ret []] .D [(pS x [f] [h]).d], handoffTarget [pS x []]].all
+      fun pairs => pairs.all HPair.wf) := by
+  decide
+
+/-! ## Round 38: the production read, the record lanes, the run-1 cover, the B discharge, the cuts, the carries -/
+
+/-- The read (`selects`, `satisfyingPart`) against the reference `satisfies`: (1) a TAINT STAR leaf `x.*(T)/{g}` at the
+    concrete must premise `x.[any-taint](T)/{g, h}`: `satisfies` reads it, the engine does not (`insidePart` needs `∅`
+    for a STAR leaf at a must premise, `Summary.kt:131-134`); (2) a saved record read of a concrete must premise adds
+    the applicable part: `x.[any-taint](T)/{g}` at `x.[any-taint](T)/∅` and `x.f.[any-taint](T)/∅` below it; the
+    current read does not select them (the provisional lane). -/
+theorem read_differs :
+    satisfies (pM x [] [g, h] T) (pS x [] [g] T) true .current = true ∧
+    selects Catalog.plain false false .current (pM x [] [g, h] T) (pS x [] [g] T).d = false ∧
+    satisfies (pM x [] [] T) (pM x [] [g] T) true .savedDirect = false ∧
+    selects Catalog.plain false true .savedDirect (pM x [] [] T) (pM x [] [g] T).n = true ∧
+    selects Catalog.plain false false .current (pM x [] [] T) (pM x [] [g] T).n = false ∧
+    satisfies (pM x [] [] T) (pM x [f] [] T) true .savedDirect = false ∧
+    selects Catalog.plain false true .savedDirect (pM x [] [] T) (pM x [f] [] T).n = true := by
+  decide
+
+/-- DS12: `r = m(a);` with `a.[any-taint](T)/{g}` N and the saved TAINT must record
+    `x.[any-taint](T)/∅ → ret.[any-taint](T)/∅` N: the provisional lane, `r.[any-taint](T)/∅` D (CURRENT and NEW); the
+    caller fact `a.[any-taint](T)/∅` N is inside the premise: `r.[any-taint](T)/∅` N; the current row (not saved) does
+    not read `a.[any-taint](T)/{g}`. MD6 (MISMATCH, Y1): with the FLOW record `x.[any-taint]/∅ → ret.[any-taint]/∅` N
+    of the spec row there is no result: a `*`-mark must premise is read by `definiteMustPart` in every lane
+    (`Summary.kt:42-52`), which needs `{g} ⊆ ∅`; the inside caller fact `a.[any-taint](T)/∅` gives N. -/
+theorem ds12_md6 :
+    callCur ctxF .savedDirect (callM a r) (pM a [] [g] T).n (row (pM x [] [] T) (pM ret [] [] T).n) =
+      [(pM r [] [] T).d] ∧
+    callNew ctxF .savedDirect (callM a r) (pM a [] [g] T).n (row (pM x [] [] T) (pM ret [] [] T).n) =
+      [(pM r [] [] T).d] ∧
+    callCur ctxF .savedDirect (callM a r) (pM a [] [] T).n (row (pM x [] [] T) (pM ret [] [] T).n) =
+      [(pM r [] [] T).n] ∧
+    callCur ctxF .current (callM a r) (pM a [] [g] T).n (row (pM x [] [] T) (pM ret [] [] T).n) = [] ∧
+    callCur ctxF .savedDirect (callM a r) (pM a [] [g] T).n (row (pM x []) (pM ret []).n) = [] ∧
+    callCur ctxF .savedDirect (callM a r) (pM a [] [] T).n (row (pM x []) (pM ret []).n) = [(pM r [] [] T).n] := by
+  decide
+
+/-- MA6 (MP5): `a.[any-taint](T)/∅` N above `x.f` fires the target row of the CURRENT must start `x.f.[any-taint](T)/∅`
+    and the target row of the ES2 start `x.f.$(T)`; a saved target row of `x.f.$(T)` reads the same (the note under
+    MA6: `applicablePart` of a `$` premise reads only `$` leaves); `/{f}` fires none (MA3). -/
+theorem ma6 :
+    targetFires ctxF false true (pM x [f] [] T) (pM x [] [] T).n = true ∧
+    targetFires ctxF false true (pE x [f] T) (pM x [] [] T).n = true ∧
+    targetFires ctxF true true (pE x [f] T) (pM x [] [] T).n = true ∧
+    targetFires ctxF true true (pE x [f] T) (pM x [f] [g] T).n = true ∧
+    targetFires ctxF false true (pE x [f] T) (pM x [f] [g] T).n = true ∧
+    targetFires ctxF false true (pE x [f] T) (pM x [] [f] T).n = false := by
+  decide
+
+/-- E16, `k(s);` at the entry `x.[any]` of `k`: CURRENT `s.[any]` D gives the STAR start `x.*/∅` N and the `$`
+    companion; NEW `s.[any-taint]/∅` N gives the must start `x.[any-taint]/∅` N. -/
+theorem e16_k :
+    polF.c2Cur [pair (pA x []) (pS ret []) .rw] (pA x []).d = [(pS x []).n] ∧
+    polF.c2New [pair (pA x []) (pS ret []) .rw] (pM x []).n = [(pM x []).n] := by
+  decide
+
+/-- NZE6b, the input: `r = m(p);` with `p.*(T)/∅` D and the row `x.*/∅ → ret.*/∅` D: `r.*(T)/∅` D (`compose`). -/
+theorem nze6b_input :
+    callCur ctxF .current (callM p r) (pS p [] [] T).d (row (pS x []) (pS ret []).d) = [(pS r [] [] T).d] ∧
+    callNew ctxF .current (callM p r) (pS p [] [] T).d (row (pS x []) (pS ret []).d) = [(pS r [] [] T).d] := by
+  decide
+
+/-- The run-1 cover (Y2): a FLOW `$` caller fact at the premise of `x.*/{g} → ret.*/{g}` keeps its tail, `r.$` D,
+    through an N row and through a D row (`EdgeApplication.kt:107-108`); the reference `concat` gives `ret.[any]` D
+    (`normalize`, LD1). -/
+theorem run1_cover_keeps_tail :
+    callCur ctxRun1 .current (callM p r) (pE p []).n (row (pS x [] [g]) (pS ret [] [g]).n) = [(pE r []).d] ∧
+    callCur ctxRun1 .current (callM p r) (pE p []).n (row (pS x [] [g]) (pS ret [] [g]).d) = [(pE r []).d] ∧
+    concat (pE x []).n (summaryEdge (pS x [] [g]) (pS ret [] [g])) false false false true = .fact (pA ret []).d := by
+  decide
+
+/-- B source discharge (`completeBackwardSource`): the TAINT row `x.*(T)/∅ → ZERO` N (a FLOW premise has no ZERO
+    target: S7) gives a Target and no fact in B; in F it gives the ZERO fact in the caller layer. The call cut (`Cut.CALL`): at field limit 1 `r.f.g.*` is cut to `r.f.[any]` D, NEW `r.f.[wo-any]`
+    (CT1 against the start `p.*/∅`). -/
+theorem b_discharge_call_cut :
+    callCur ctxB .current [(x, p), (.zero, .zero)] (pS p [] [] T).d (row (pS x [] [] T) pZ.n) = [] ∧
+    callCur ctxF .current [(x, p), (.zero, .zero)] (pS p [] [] T).d (row (pS x [] [] T) pZ.n) = [pZ.d] ∧
+    callCur { ctxF with fieldLimit := 1 } .current (callM p r) (pS p []).n (row (pS x []) (pS ret [f, g]).n) =
+      [(pA r [f]).d] ∧
+    callNew { ctxF with fieldLimit := 1 } .current (callM p r) (pS p []).n (row (pS x []) (pS ret [f, g]).n) =
+      [(pA r [f] (some .wo)).d] := by
+  decide
+
+/-- C2 cuts the added fact first (`RestrictedInitialEmission.kt:16`): at field limit 1 `x.f.g.*/∅` N is cut to
+    `x.f.[any]` D, which gives `x.f.*/∅` N and `x.$` N at the entry `x.[any]`; the uncut fact gives none. The run-2
+    carry inside `c2Cur`/`c2New` (SC1a, SC1b) and its absence in run 4. -/
+theorem c2_cut_carry :
+    polL1.c2Cur [pair (pA x []) (pS ret []) .rw] (pS x [f, g]).n = [(pS x [f]).n, (pE x []).n] ∧
+    polL1.c2CurCell (pA x []) (pS x [f, g]).n = [] ∧
+    pol2L1.c2Cur [] (pA .static [C, fp] (some .rw) T).d = [(pS .static [C, fp] [] T).d, (pS .static [C, fp]).n] ∧
+    pol2L1.c2New [] (pA .static [C, fp] (some .rw) T).d = [(pS .static [C, fp]).n] ∧
+    pol2L1.c2Cur [] (pE .static [C, fp] T).d = [(pE .static [C, fp] T).d] ∧
+    pol2L1.c2New [] (pE .static [C, fp] T).d = [(pE .static [C, fp]).n] ∧
+    (⟨4, 1, .B, Catalog.plain⟩ : Policy).c2Cur [] (pA .static [C, fp] (some .rw) T).d = [] := by
+  decide
+
+/-- SC2, SC-C2, SC-C3: the C5 carry pair (route 3) keeps the identity row of a static FLOW start, cuts a deeper row at
+    the exit depth plus one, rejects the concrete start `S.p.*(T)/∅`, re-keys a FLOW `$` start by NZ1, and does not
+    exist in run 4. -/
+theorem c5_carry :
+    pol2L1.publishCur [] (row (pS .static [C, fp]) (pS .static [C, fp]).n) =
+      [row (pS .static [C, fp]) (pS .static [C, fp]).n] ∧
+    pol2L1.publishNew [] (row (pS .static [C, fp]) (pS .static [C, fp]).n) =
+      [row (pS .static [C, fp]) (pS .static [C, fp]).n] ∧
+    pol2L1.publishCur [] (row (pS .static [C, fp]) (pA .static [C, fp, g]).d) =
+      [row (pS .static [C, fp]) (pA .static [C, fp]).d] ∧
+    pol2L1.publishCur [] (row (pS .static [C, fp] [] T) (pS .static [C, fp] [] T).d) = [] ∧
+    pol2L1.publishCur [] (row (pE .static [C, fp]) (pE .static [C, fp]).n) =
+      [row (pS .static [C, fp]) (pS .static [C, fp]).n] ∧
+    (⟨4, 1, .B, Catalog.plain⟩ : Policy).publishCur [] (row (pS .static [C, fp]) (pS .static [C, fp]).n) = [] := by
+  decide
+
+/-- PD5: the C2 entry index joins the pair kinds of one entry pattern: `ro ⊔ wo = rw`; one pair keeps its kind. -/
+theorem pd5 :
+    entryKindOf [pair (pA ret []) (pS x []) .ro, pair (pA ret []) (pS z []) .wo] (pA ret []) = .rw ∧
+    entryKindOf [pair (pA ret []) (pS x []) .ro] (pA ret []) = .ro := by
+  decide
+
+/-! ## The engine checks on the examples -/
+
+/-- Every compiled row of the examples (the summary rows that a call applies and that C5 publishes): the premise, the
+    conclusion leaf and the compiled edge pass the engine checks. Left out: the raw C5 input `x.$ → ret.$/{f}` N of
+    NZE (`nze_nz1`), which NZ1 re-keys before it is compiled (W1 rejects a shared E between `$` sides). -/
+def exampleRows : List Row := [
+  row (pE .static [C, fp]) (pE .static [C, fp]).n,
+  row (pE ret []) (pE x [f]).n,
+  row (pE x [] T) (pA ret [f] (some .wo) T).d,
+  row (pE x [] T) (pE ret [f, g] T).n,
+  row (pE x []) (pA ret [] (some .ro)).d,
+  row (pE x []) (pA ret []).d,
+  row (pE x []) (pA ret [f] (some .rw)).d,
+  row (pE x []) (pA ret [f] (some .wo)).d,
+  row (pE x []) (pE ret []).n,
+  row (pE x []) (pE ret [f]).n,
+  row (pE x [f] T) (pE ret [] T).n,
+  row (pE x [f]) (pE ret []).n,
+  row (pM x [] [] T) (pM ret [] [] T).n,
+  row (pM x [] [g]) (pM ret []).n,
+  row (pM x []) (pA ret [f] (some .rw)).d,
+  row (pM x []) (pA y [f] (some .rw)).d,
+  row (pM x []) (pM ret [] [g]).n,
+  row (pM x []) (pM ret []).n,
+  row (pM x []) (pM ret [f, g]).n,
+  row (pM x []) (pM ret [g] [el]).n,
+  row (pM x [f] [] T) (pM ret [] [] T).n,
+  row (pM x [f] [g] T) (pM ret [] [g] T).n,
+  row (pS .static [C, fp] [] T) (pS .static [C, fp] [] T).d,
+  row (pS .static [C, fp]) (pA .static [C, fp, g]).d,
+  row (pS .static [C, fp]) (pA .static [C, fp]).d,
+  row (pS .static [C, fp]) (pS .static [C, fp]).n,
+  row (pS a [] [] T) (pA ret [] (some .ro) T).d,
+  row (pS a [] [] T) (pA ret [f] (some .rw) T).d,
+  row (pS a [] [] T) (pA ret [f] (some .wo) T).d,
+  row (pS a [] [] T) (pS ret [] [] T).d,
+  row (pS a [] [] T) (pS ret [] [f] T).d,
+  row (pS a [] [g]) (pA ret [f] (some .wo)).d,
+  row (pS a []) (pA ret [] (some .ro)).d,
+  row (pS a []) (pA ret [] (some .rw)).d,
+  row (pS a []) (pA ret [f] (some .wo)).d,
+  row (pS a []) (pS ret [] [g]).n,
+  row (pS a []) (pS ret []).d,
+  row (pS a []) (pS ret []).n,
+  row (pS a []) (pS ret [h]).n,
+  row (pS a [f]) (pS ret []).n,
+  row (pS a [fr]) (pS ret [] [g]).n,
+  row (pS ret [] [] T) (pA a [] (some .wo) U).d,
+  row (pS ret []) (pA a [] (some .ro)).d,
+  row (pS ret []) (pA a [] (some .rw)).d,
+  row (pS ret []) (pA a [] (some .wo)).d,
+  row (pS ret []) (pA y [h] (some .ro)).d,
+  row (pS ret []) (pA z [] (some .rw)).d,
+  row (pS ret []) (pS x [f]).n,
+  row (pS ret [f]) (pA a [] (some .wo)).d,
+  row (pS x [] [] T) (pA ret [] (some .ro) T).d,
+  row (pS x [] [] T) (pA ret [] (some .rw) T).d,
+  row (pS x [] [] T) (pE ret [] T).d,
+  row (pS x [] [] T) (pS ret [] [] T).d,
+  row (pS x [] [] T) (pS ret [f] [] T).d,
+  row (pS x [] [] T) pZ.n,
+  row (pS x [] [g]) (pS ret [] [g]).d,
+  row (pS x [] [g]) (pS ret [] [g]).n,
+  row (pS x []) (pA ret [] (some .ro) (.star [markA])).d,
+  row (pS x []) (pA ret [] (some .ro) (.star [markB])).d,
+  row (pS x []) (pA ret [] (some .ro)).d,
+  row (pS x []) (pA ret [] (some .rw)).d,
+  row (pS x []) (pA ret [] (some .wo)).d,
+  row (pS x []) (pA ret []).d,
+  row (pS x []) (pA ret [f, g] (some .ro)).d,
+  row (pS x []) (pA ret [f, g] (some .wo)).d,
+  row (pS x []) (pA ret [f] (some .ro)).d,
+  row (pS x []) (pA ret [f] (some .rw)).d,
+  row (pS x []) (pA ret [f] (some .wo)).d,
+  row (pS x []) (pA ret [f]).d,
+  row (pS x []) (pA ret [g] (some .ro)).d,
+  row (pS x []) (pA ret [h] (some .ro)).d,
+  row (pS x []) (pA y [f] (some .wo)).d,
+  row (pS x []) (pS ret [] [f]).n,
+  row (pS x []) (pS ret []).d,
+  row (pS x []) (pS ret []).n,
+  row (pS x []) (pS ret [f, g, h]).n,
+  row (pS x []) (pS ret [f, g] [h]).n,
+  row (pS x []) (pS ret [f, g]).n,
+  row (pS x []) (pS ret [f]).n,
+  row (pS x [f, g] [] T) (pS ret [g] [] T).d,
+  row (pS x [f, g]) (pS ret [g]).n,
+  row (pS x [f] [] T) (pS ret [f] [] T).d,
+  row (pS x [f]) (pA ret [] (some .ro)).d,
+  row (pS x [f]) (pS ret []).n,
+  row (pS x [f]) (pS ret [f]).n,
+  row (pS z []) (pS ret []).n]
+
+/-- Every stored demand pair of the examples; left out: the XF7 pair `(z.g.$, ret.*/∅)` that INV-F$ rules out. -/
+def examplePairs : List Pair := [
+  pair (pA a [] none T) (pE ret [] S) .rw,
+  pair (pA a []) (pS ret []) .rw,
+  pair (pA ret [] none T) (pS x [] [] T) .rw,
+  pair (pA ret [] none T) (pS x [g] [] T) .rw,
+  pair (pA ret []) (pA a []) .rw,
+  pair (pA ret []) (pS x []) .rw,
+  pair (pA ret []) (pS z []) .rw,
+  pair (pA ret [f] (some .ro)) (pS y []) .rw,
+  pair (pA ret [f]) (pS y []) .rw,
+  pair (pA ret [f]) (pS y [g]) .rw,
+  pair (pA ret [g]) (pS z []) .rw,
+  pair (pA x [] none T) (pS ret [] [] T) .rw,
+  pair (pA x [] none T) (pS ret [g] [] T) .rw,
+  pair (pA x []) (pS ret []) .rw,
+  pair (pA x []) (pS ret [f]) .rw,
+  pair (pA x []) (pS z []) .rw,
+  pair (pA x [f] none T) (pS ret [] [] T) .rw,
+  pair (pA x [f]) (pS ret []) .rw,
+  pair (pA x [g]) (pS ret []) .rw,
+  pair (pA z [g] none T) (pS ret [] [] T) .rw,
+  pair (pA z [g]) (pS ret []) .rw,
+  pair (pA z [h]) (pS y []) .rw,
+  pair (pS x [f] [g]) (pS y []) .rw,
+  pair (pS x [f] [h]) (pS ret []) .rw,
+  pair (pS x [f] [h]) (pS y []) .rw]
+
+theorem wf_examples :
+    [polF, polB, pol2, polL1, pol2L1, polG].all Policy.wf ∧ exampleRows.all Row.wf ∧ examplePairs.all Pair.wf ∧
+    !(Row.wf (row (pE x []) (pE ret [] .STAR [f]).n)) ∧ !(Pair.wf (pair (pE z [g]) (pS ret []) .rw)) ∧
+    !(Row.wf (row (pS x []) pZ.n)) := by
+  decide
+
+/-! ## The read sweep: `satisfies` against the engine read on every small pattern -/
+
+def sweepPats : List Pat :=
+  [[], [f], [f, g]].flatMap fun path => [Tail.exact, .star, .any none, .must].flatMap fun tail =>
+    [Mark.STAR, T].flatMap fun mark => [([] : Excl), [g], [g, h], [f]].map fun excl => ⟨x, path, tail, mark, excl⟩
+
+/-- (a): a STAR leaf with `E ≠ ∅`, `E ⊆ E'` at a concrete must premise `/E'`. -/
+def readClassA (j a : Pat) : Bool :=
+  j.tail == .must && !j.mark.isStar && a.tail == .star && a.path == j.path && !a.excl.isEmpty && exclSub a.excl j.excl
+
+/-- (b): an `[any]` or must leaf at or below a concrete `[any]` or must premise (the applicable part of a saved read). -/
+def readClassB (j a : Pat) : Bool :=
+  !j.mark.isStar && (j.tail == .must || j.tail.isMay) && (a.tail == .must || a.tail.isMay) && j.path.isPrefixOf a.path
+
+def readAgrees (run1 : Bool) (role : Role) : Bool :=
+  (sweepPats.filter fun j => j.wfPremise && !(run1 && j.tail == .must)).all fun j =>
+    ((sweepPats.flatMap fun pattern => [(⟨pattern, .N⟩ : Fact), ⟨pattern, .D⟩]).filter Fact.wf).all fun a =>
+      let reference := satisfies j a.toPat (!run1) role
+      let engine := selects Catalog.plain run1 (role != .current) role j a
+      reference == engine || (readClassA j a.toPat && reference && !engine) ||
+        (role != .current && readClassB j a.toPat && !reference && engine)
+
+set_option maxHeartbeats 4000000 in
+/-- Over paths `[]`, `x.f`, `x.f.g`, the four tails, the marks `*` and `T`, the exclusions `∅`, `{g}`, `{g, h}`, `{f}`
+    and both layers: the engine read (`selects`) equals the reference `satisfies` except class (a) in a restricted run
+    and class (b) in a saved read; in run 1 (no must premise, W8) they are equal. `read_differs` gives one vector of
+    each class. -/
+theorem read_sweep :
+    readAgrees false .current ∧ readAgrees false .savedDirect ∧ readAgrees false .savedOpposite ∧
+    readAgrees true .current ∧ readAgrees true .savedDirect := by
   decide
 
 end ApSpec.AnyKindsOps.Ex
@@ -1508,3 +1859,21 @@ end ApSpec.AnyKindsOps.Ex
 #print axioms ApSpec.AnyKindsOps.Ex.eac_above_cases
 #print axioms ApSpec.AnyKindsOps.Ex.cp1_current
 #print axioms ApSpec.AnyKindsOps.Ex.eac_current_and_rows
+#print axioms ApSpec.AnyKindsOps.Ex.hs1
+#print axioms ApSpec.AnyKindsOps.Ex.dc1_dc2
+#print axioms ApSpec.AnyKindsOps.Ex.dc3_dc6
+#print axioms ApSpec.AnyKindsOps.Ex.dc7_dc10
+#print axioms ApSpec.AnyKindsOps.Ex.dc11_dc14
+#print axioms ApSpec.AnyKindsOps.Ex.pd1_pd2
+#print axioms ApSpec.AnyKindsOps.Ex.read_differs
+#print axioms ApSpec.AnyKindsOps.Ex.ds12_md6
+#print axioms ApSpec.AnyKindsOps.Ex.ma6
+#print axioms ApSpec.AnyKindsOps.Ex.e16_k
+#print axioms ApSpec.AnyKindsOps.Ex.nze6b_input
+#print axioms ApSpec.AnyKindsOps.Ex.run1_cover_keeps_tail
+#print axioms ApSpec.AnyKindsOps.Ex.b_discharge_call_cut
+#print axioms ApSpec.AnyKindsOps.Ex.c2_cut_carry
+#print axioms ApSpec.AnyKindsOps.Ex.c5_carry
+#print axioms ApSpec.AnyKindsOps.Ex.pd5
+#print axioms ApSpec.AnyKindsOps.Ex.wf_examples
+#print axioms ApSpec.AnyKindsOps.Ex.read_sweep
