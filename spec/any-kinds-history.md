@@ -378,6 +378,24 @@ understand why it is correct to emit none / X9 -- apply / X10 -- apply"):
   `star_row_any_caller_rw`; new `ca14b_ca14c`, `nze6c_new`; `flow_below_run2` and `c5_cut` extended); axioms
   `propext`, `Quot.sound`. The replaced spec text: §10.13. No engine change.
 
+Round 36 (user, 6 Dec: "X3 -- how is it possible that $ Flow never reaches the C2? We emit $ flow, we propagate $, so it
+can reach the C2 / X7 -- add a concrete examples: demand, added fact, emission / X8 -- add examples"):
+
+* X3 answered (code read): a propagated FLOW `$` fact reaches C2 as the added fact at every call (XF2), and on a static
+  field as an entry through the run-2 static carry (`staticCarry` `DemandStore.kt:403-408`), but there only against its
+  own `$` leaf (XF6). The hand-off makes no FLOW `$` entry: a D row turns a FLOW `$` caller fact into `[any]`
+  (`EdgeApplication.kt:81`, `:101`, `:109`, `:117`), `normalizeFlowSummary` re-keys FLOW EXACT rows to STAR before the
+  store (`BlockRunState.kt:921`), only D rows are handed off (`selectedForHandoff` `Demand.kt:136-140`), and a FLOW `$`
+  entry would stop the run (`DemandStore.kt:454-456`). Round 35's "no FLOW `$` entry reaches C2" was too strong; INV-F$
+  is now stated for the pair (a FLOW `$` entry with an `[any]` added fact). Program and steps XF1-XF7 in spec §11.2.
+* X7: examples CP-E1-CP-E7 (demand, added fact, CURRENT, NEW, CP1, the companion row at C5). Correction: round 35's
+  CP-S2 said C5 drops the companion's rows at a TAINT entry; that holds in NEW only. CURRENT stores them, re-keyed by
+  NZ1 as `x.p.*/∅ → …`, through the FLOW-form clause of `canStoreInitial` (`:123-126`), which NF1 removes. The IM1 law
+  row is corrected the same way.
+* X8: examples EX8-1-EX8-10 (demand, added fact, CURRENT, NEW, the C2K reason), with EAE1 (EX8-10) as code.
+* Lean: `x3_flow_dollar_life`, `x7_taint_only`, `x7_cp_cases`, `x7_cp_current`, `x8_above_cases`,
+  `x8_current_and_rows`; 135 example theorems; axioms `propext`. The replaced spec text: §10.14. No engine change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -2228,3 +2246,70 @@ sentence → "The block boundary has no cut (`boundedSummaryResult` passes the f
 intersection cuts each restricted tree at the exit depth plus one (NZ5c)"; the §5 blurb "(`canStoreInitial`,
 `insideDemand`, the C5 cut) reads `forget` of the entry" → "(`canStoreInitial`, `insideDemand`) reads `forget` of the
 entry; NZ5c reads the depth of the exit". Lean: `c5_cut` (`cutKind`, `limitNew`, `Policy.c5Budget`).
+
+### 10.14 Text moved out of the spec (round 36, 6 Dec 2026)
+
+Blurb: round 36 answered X3 again, added the examples of X3, X7 and X8, and corrected CP-S2 and IM1 (§3). The blocks
+below are the spec text before round 36, word for word.
+
+#### Spec §11.2 blurb, last sentence (round 35 form)
+
+revised proposal, with the code and the facts. Each: PROPOSED.
+
+#### Spec X3 heading (round 35 form)
+
+#### X3 A FLOW `$` entry and an `[any]` added fact: none breaks C2K, and the entry does not occur in a run
+
+#### Spec X3 paragraph, last sentence (round 35 form)
+
+added fact". It does no harm only because no run offers a FLOW `$` entry to `emit` (VERIFIED, code read, round 35):
+
+#### Spec X3 table, static carry row (round 35 form)
+
+| the run-2 static carry | a FLOW `$` static actual gives a FLOW `$` entry, offered only against its own leaf; an `[any]` actual gives an `[any]` entry | `staticCarry` `DemandStore.kt:403-408`, `:177` |
+
+#### Spec X3 proposal, INV-F$ and C2K bullets (round 35 form)
+
+* INV-F$, a new invariant (VERIFIED in code; for the static completion by the run-1 shapes only): no FLOW `$` demand
+  entry reaches C2 in a run. Under both FLOW tables of §4: "A FLOW `$` entry does not occur in a run (INV-F$); its
+  columns give the value of `emit`."
+* C2K: the exception "a FLOW `$` entry takes no `[any]` added fact (`:22`)" → "a FLOW `$` entry does not occur in a run
+  (INV-F$)". C2K then holds on every entry of a run, with no exception for `:22`.
+
+#### Spec X3 Lean line (round 35 form)
+
+Lean: `flow_above_any` (the `emit` value), `flow_above_must`.
+
+#### Spec X7 table lead-in (round 35 form)
+
+What the companion of a TAINT entry does (round 35):
+
+#### Spec X7 CP-S2 row (round 35 form)
+
+| CP-S2 | no TAINT pair stores its rows | the C5 image of a pair with the entry mark `markT` holds no start with the mark `*` (`renderedMark` `RestrictedInitialPolicy.kt:133-135`; IM1). A row that C5 drops is not stored: only the admitted pieces reach `addAdmittedAll` (`retainSummary` `BlockRunState.kt:947-969`), and records persist from the stored summaries (`RecordStore.persist`), so no record either | VERIFIED (code read); `companion_taint_not_in_image` |
+
+#### Spec X7 sentence before ES2E5 (round 35 form)
+
+So at a TAINT-only entry the companion is work whose rows reach no store. ES2E5:
+
+#### Spec X7 Lean line (round 35 form)
+
+Lean: `es2e5`, `companion_taint_not_in_image`.
+
+#### Spec §4 law table, IM1 row (round 35 form)
+
+| IM1 | C5 admits its starts | every NEW start with the entry mark is in the NEW C5 image (§5.2); the mark-`*` companion of a TAINT entry binds only to a FLOW pair (`renderedMark`, CURRENT) | `emit_in_image_new`, `companion_taint_not_in_image` |
+
+#### Spec header, In short, last sentence (round 35 form)
+
+(EE1, §4.5); the C5 exit-depth cut gives the CT kinds (NZ5c, §5.1). Open: the engine issue G1 (§10); X3, X7, X8
+(§11.2).
+
+#### Spec §11.1 checked list (round 35 form)
+
+RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, NZ5c (C5C1-C5C7), LX, NZE, IAE1-IAE3, LF, ST1-ST11, SB3, DV-N2, XR1/HN, the §9 rows, and the
+tree form (`trees_*`).
+
+#### Spec, a line citing `DemandStore.kt:453-455` (round 35 form; the check is at `:454-456`)
+
+| local, scoped and control demand rows | no: `Builder.add` rejects it ("A typed abstract demand entry has ANY or STAR tail"); `validateIncoming` checks every row at the run start | `DemandStore.kt:453-455`, `:489`, `:96-116`; the entry trie holds only these entries (`index` `:543-558`) |

@@ -3,7 +3,7 @@
 Status: SPEC, 6 Dec 2026, branch `saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean`
 (namespace `ApSpec.AnyKinds`, on top of `ApSpec.RoAny`; 151 theorems) and `spec/lean/ApSpec/AnyKindsEmission.lean`
 (the C2 starts and the C5 image of the NEW rules; 42 theorems); the executable operations `ApSpec.AnyKindsOps` and
-their example checks `ApSpec.AnyKindsOpsExamples` (129 theorems, §11.1); `lake build` passes; axioms: `propext`,
+their example checks `ApSpec.AnyKindsOpsExamples` (135 theorems, §11.1); `lake build` passes; axioms: `propext`,
 `Quot.sound` only (§11). Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later section names its conflicts with
 them. Round 35 changed the VERIFIED part by the fixes the user named: X1 (§2.2, MD8), X2 (`moveKind`, §2.1), X4
 (`entryExcl`, §4.5). History (the requests and decisions per round, rejected options, measurements, prototype data, and the text moved
@@ -28,8 +28,8 @@ induction for every TAINT pair with a FLOW cover, and by EA1 for the pairs of a 
 no extra condition. The NEW C2 starts keep the C2 contract and EM1, read no new location except at EA1, are read by
 the caller and are admitted by C5 (PROVED, §4). An `[any]` caller fact through a row with a STAR target keeps its kind
 where the move keeps its region (`moveKind`, §2.1); below a STAR entry C2 reads the entry exclusion as the pair made it
-(EE1, §4.5); the C5 exit-depth cut gives the CT kinds (NZ5c, §5.1). Open: the engine issue G1 (§10); X3, X7, X8
-(§11.2).
+(EE1, §4.5); the C5 exit-depth cut gives the CT kinds (NZ5c, §5.1). Open: the engine issue G1 (§10); X3 (INV-F$),
+X7 (CP1), X8 (§11.2, with examples).
 
 ## Notation
 
@@ -627,7 +627,7 @@ Laws of the NEW starts (PROVED in Lean; `ApSpec.AnyKindsEmission` has one base a
 | DK3 | no new location without EA1 | every location of a NEW start other than an EA1 start lies in a CURRENT start of the same added fact and entry; EA1 gives a start only where CURRENT gives none (DV-A) | `new_covered_by_current`, `ea1_current_none` |
 | DK4 | a start fact has no kind | a start fact is its own premise (identity); the pair kind is a claim about the producer flows, not about the start | `start_identity` |
 | RD1 | the caller reads its starts | the added fact reads every NEW start (`satisfies`: a STAR or `$` caller fact reads premises at or above it, a MAY or MUST caller fact every premise on its path) | `emit_new_readable`; VECTOR `entry_start_unreadable` |
-| IM1 | C5 admits its starts | every NEW start with the entry mark is in the NEW C5 image (§5.2); the mark-`*` companion of a TAINT entry binds only to a FLOW pair (`renderedMark`, CURRENT) | `emit_in_image_new`, `companion_taint_not_in_image` |
+| IM1 | C5 admits its starts | every NEW start with the entry mark is in the NEW C5 image (§5.2). The mark-`*` companion of a TAINT entry is in no image of that entry (`renderedMark`); its rows reach C5 re-keyed (NZ1) as `x.p.*/∅ → …`, which CURRENT admits under the TAINT entry by the FLOW-form clause (`:123-126`) and NEW does not (NF1): in NEW they bind only to a FLOW pair (§11.2 X7) | `emit_in_image_new`, `companion_taint_not_in_image`, `x7_taint_only` |
 
 Cells. **Bold** marks a changed start; each changed cell names its rule.
 
@@ -1921,11 +1921,11 @@ NEW form (the rules of this spec, computed on top of the CURRENT shape of `forge
 | 2. summary intersection: raw row + demand pairs → published rows, and the store (C5, §5, §5.1, §5.2, §6) | `publishCur` (NZ1, `lookupPrefixes`, `canStoreInitial`, `restrictConclusionOnly`, NZ4, the exit-depth cut); `publishNew` (IA1 `aboveImage`, IA3 `around`, `restrictNew`, `limitNew` with `cutKind`: NZ5c), `publishFactsNew` (trees); `storeCur`, `storeNew` (the lift, LJ2) |
 | 3. summary application: caller fact + row → results (§2) | `applyCur` (`satisfies`, `concat`, `normalize`), `applyNew` (`callKind` with `moveKind`, the key rule), `atCall`; record views `viewNew` |
 
-`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (129 theorems): the §4
+`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (135 theorems): the §4
 matrices (FLOW and TAINT columns, at, above, below, apart, run 2), ES1-ES3, EA1, EAV1, EE1, MA1-MA5, VK, SC1, CA1-CA20,
 CA14-CA14c, MV1-MV9, K1-K13,
-RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, NZ5c (C5C1-C5C7), LX, NZE, IAE1-IAE3, LF, ST1-ST11, SB3, DV-N2, XR1/HN, the §9 rows, and the
-tree form (`trees_*`). Not checked: the §1 and §3 statements (relation level: `AnyKinds.lean`), run-1 services (S1, S2,
+RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, NZ5c (C5C1-C5C7), LX, NZE, IAE1-IAE3, LF, ST1-ST11, SB3, DV-N2, XR1/HN, the §9 rows, the
+§11.2 examples (XF2-XF7, CP-E1-CP-E7, EX8-1-EX8-10), and the tree form (`trees_*`). Not checked: the §1 and §3 statements (relation level: `AnyKinds.lean`), run-1 services (S1, S2,
 W3), the hand-off rows DC, HN, PD beyond `guidancePattern`, the MEASURED traces, MA6, E3, E14, and the native-record
 residual lane of DS12/MD6 (not in `satisfies`).
 
@@ -1950,23 +1950,63 @@ proposal):
 
 Blurb: round 34 proposed one fix per difference of §11.1 (the text: history §10.13). Round 35 applied X1, X2, X4 (as
 EE1, §4.5), X5, X6, X9 and X10. The user asked about X3, X7 and X8; each part below answers the question and gives the
-revised proposal, with the code and the facts. Each: PROPOSED.
+revised proposal, with the code and the facts. Round 36 added the examples the user asked for: X3 where a FLOW `$`
+fact meets C2 (XF1-XF7), X7 the demand, the added fact and the starts of each case (CP-E1-CP-E7), X8 the same for the
+added facts above an entry (EX8-1-EX8-10). Each: PROPOSED.
 
-#### X3 A FLOW `$` entry and an `[any]` added fact: none breaks C2K, and the entry does not occur in a run
+#### X3 A FLOW `$` entry and an `[any]` added fact: none breaks C2K, and the pair does not occur in a run
 
 The user: "X3 -- looks unsound, please verify the proposal". Verified: the round-34 cell "none (`:22`)" is the value
 of `emit`, and as a C2 rule it is unsound. The region of the entry `x.p.$` is the location `x.p`. An `[any]` added fact
 at or above `x.p` may hold it, so the two share `x.p`, and `:22` gives no start that holds it (C2K). The same is true
 of the cell "none (`:22`)" of the matrix at equal paths and of the C2K exception "a FLOW `$` entry takes no `[any]`
-added fact". It does no harm only because no run offers a FLOW `$` entry to `emit` (VERIFIED, code read, round 35):
+added fact". It does no harm only because no run offers `emit` a FLOW `$` entry together with an `[any]` added fact
+(VERIFIED, code read, rounds 35-36; the steps XF1-XF7 below):
 
 | Entry source of C2 | A FLOW `$` entry? | Code |
 | --- | --- | --- |
-| local, scoped and control demand rows | no: `Builder.add` rejects it ("A typed abstract demand entry has ANY or STAR tail"); `validateIncoming` checks every row at the run start | `DemandStore.kt:453-455`, `:489`, `:96-116`; the entry trie holds only these entries (`index` `:543-558`) |
+| local, scoped and control demand rows | no: `Builder.add` rejects it ("A typed abstract demand entry has ANY or STAR tail"); `validateIncoming` checks every row at the run start | `DemandStore.kt:454-456`, `:489`, `:96-116`; the entry trie holds only these entries (`index` `:543-558`) |
 | the local scan of run 3 onward | no: the same trie | `scanLocalInitials` `DemandStore.kt:139-155` |
-| the run-2 static carry | a FLOW `$` static actual gives a FLOW `$` entry, offered only against its own leaf; an `[any]` actual gives an `[any]` entry | `staticCarry` `DemandStore.kt:403-408`, `:177` |
+| the run-2 static carry | yes, with its own leaf only: a FLOW `$` static actual gives the entry `guidancePattern(actual)`, the same `$` pattern, offered against that leaf and no other (XF6); an `[any]` actual gives an `[any]` entry. So never a FLOW `$` entry with an `[any]` added fact | `staticCarry` `DemandStore.kt:403-408`, `:177` |
 | the run-2 static completion (writer, reader, bridge entries) | not made, by the shape of run 1, not by a check. An entry is the `to` endpoint of a run-1 guidance edge (`StaticGuidance.kt:793`, `PackedGuidanceCatalog.kt:114`). Normalized seeds pass `normalizeFlowSummary` (EXACT → STAR). Raw seeds (lost static-write rows `JoinedStaticGuidance.kt:100`, writer-binding outputs `OwnedJoinedStaticWriterBinding.kt:110`) have no tail check, but run 1 makes no FLOW `$` leaf: FLOW initials are STAR (`Run1RequestMatching.kt:95`), JVM FLOW edges have STAR or `[any]` targets (`JIRRuleForms.kt:110`, `:566`), an edge with a concrete premise drops a FLOW fact (`MarkGate.kt:20`), a D EXACT result becomes `[any]` (`EdgeApplication.kt:101`, `:110`, `:118`) | `StaticEntryLookup.kt`, `StaticGuidance.kt:501-522` |
 | other callers of `emitAdmissions` | none in production: `InitialEmissionResults.offer`, `InitialDemandResults.has` and `requireFamily` (`DemandResultCoverage.kt:181`, `:208`, `:212`) serve the sources above; `emitInitials` (`Demand.kt:45`) and `Reference.kt:155` have no main caller | — |
+
+The user (round 36): "X3 -- how is it possible that $ Flow never reaches the C2? We emit $ flow, we propagate $, so it can
+reach the C2".
+
+Answer: C2 has two inputs, the added fact (the caller fact at the call) and the demand entry (the pair of the callee
+from the hand-off, or a static entry of run 2). A propagated FLOW `$` fact reaches C2 as the added fact at every call it
+meets (XF2). On a static field it also reaches C2 as an entry, through the run-2 static carry (XF6). The X3 cell needs a
+FLOW `$` entry and an `[any]` added fact at once. The hand-off never makes a FLOW `$` entry (XF3-XF5), and the static
+carry pairs its `$` entry only with the same `$` fact (XF6). So the cell does not occur. Round 35 said "no FLOW `$` entry
+reaches C2"; XF6 shows that this was too strong, and INV-F$ below is stated for the pair.
+
+Program (F, run 2; `$` is the EXACT tail, the mark `*`):
+
+```
+m(x) {            // a call of m gave the FLOW $ start x.$ N (the companion below an [rw-any] entry, or ES1)
+  y = id(x);      // id(a): the pair (a.[rw-any], ret.*/∅) rw and the D row a.*/∅ → ret.*/∅ D
+  S.f = x;        // a static field: the caller fact S.f.$ N
+  g();            // g reads S.f
+  return y;
+}
+n(x) { return x; }   // with the start x.$ N: the row x.$ → ret.$ N
+```
+
+| # | Step | The facts | Code |
+| --- | --- | --- | --- |
+| XF1 | the start | `x.$` N at the entry of `m` | `emitAdmissions` `RestrictedInitialPolicy.kt:80-84` (the companion); ES1 (§4.1) |
+| XF2 | C2 at `y = id(x)` | the ADDED fact `a.$` N (`x.$` N bound to `a`) against the entry `a.[rw-any]`: the start `a.$` N (CURRENT and NEW) | `emit` `:29-37` |
+| XF3 | the summary application at `y = id(x)` | `x.$` N through the D row `a.*/∅ → ret.*/∅` D: `y.[any]` D (CURRENT), `y.[rw-any]` D (NEW, LD1). Through an N row `a.*/∅ → ret.*/∅` N it stays `y.$` N | the result layer is the caller layer or the row layer (`EdgeApplication.kt:81`); a D result of an EXACT or must caller fact has the tail ANY (`:101`, `:109`, `:117`) |
+| XF4 | the exit rows of `m` and `n` | `x.$ → ret.[any]` D (`m` returns `y`) becomes `x.*/∅ → ret.[any]` D; `x.$ → ret.$` N (`n`) becomes `x.*/∅ → ret.*/∅` N (NZ1) | `normalizeFlowSummary` before C5 and the store (`BlockRunState.kt:921`); the stores reject a FLOW EXACT summary (`assertCanonicalFlowSummary`: `RunSummaries.kt:71`, `RecordStore.kt:265`, `PublicationIndex.kt:25`) |
+| XF5 | the hand-off to run 3 | the D row of `m` gives the pair (`ret.[any]`, `x.*/∅`): the ENTRY of run 3 is `ret.[any]`, not `ret.$`. The N row of `n` is not handed off (HS1) | `selectedForHandoff` `Demand.kt:136-140` (N rows only for a multi-premise premise and a backward ZERO premise); `projectSummaryGuidance` `HandoffCompactor.kt:111-125`; `guidancePattern` keeps the tail (`StaticGuidance.kt:50-57`); a FLOW `$` entry would stop the run at the check `DemandStore.kt:454-456` |
+| XF6 | C2 at `g()` | the leaf `S.f.$` N is the added fact; the static carry offers the ENTRY `S.f.$` against this leaf only: the start `S.f.$` N (the `$`-at-`$` cell) | `staticCarry` `DemandStore.kt:403-408`, offered at `:177`; `emit` `:29-37` |
+| XF7 | the X3 cell | a FLOW `$` entry with an `[any]` added fact: none (`:22`). No step above makes this pair | `emit :22` |
+
+Not traced end to end: the run-2 static completion (the table above: absent by the run-1 shapes), and the N rows of a
+backward ZERO premise and of a multi-premise premise. `normalizeFlowSummary` does not re-key them (the ZERO premise has
+the concrete mark ZERO, `ApManager.kt:144`; a premise set is not FLOW, `Premise.kt:19`); a FLOW `$` leaf there would
+stop the run at `DemandStore.kt:454-456` (INFERENCE: no run stops there).
 
 ```
 // the cells are values of emit, not run states
@@ -1977,18 +2017,19 @@ emit(entry = x.f.*/∅,        added = x.[rw-any] D)        = x.f.$ N   -- :60; 
 
 Proposal (revised):
 
-* INV-F$, a new invariant (VERIFIED in code; for the static completion by the run-1 shapes only): no FLOW `$` demand
-  entry reaches C2 in a run. Under both FLOW tables of §4: "A FLOW `$` entry does not occur in a run (INV-F$); its
-  columns give the value of `emit`."
-* C2K: the exception "a FLOW `$` entry takes no `[any]` added fact (`:22`)" → "a FLOW `$` entry does not occur in a run
-  (INV-F$)". C2K then holds on every entry of a run, with no exception for `:22`.
+* INV-F$, a new invariant (VERIFIED in code; for the static completion by the run-1 shapes only): in a run C2 never
+  gets a FLOW `$` entry together with an `[any]` added fact. A FLOW `$` entry comes only from the run-2 static carry,
+  with its own `$` leaf as the added fact (XF6). Under both FLOW tables of §4: "A FLOW `$` entry meets no `[any]` added
+  fact in a run (INV-F$); these cells give the value of `emit`."
+* C2K: the exception "a FLOW `$` entry takes no `[any]` added fact (`:22`)" → "a FLOW `$` entry meets no `[any]` added
+  fact in a run (INV-F$)". C2K then holds on every pair of entry and added fact of a run, with no exception for `:22`.
 * The cells: the FLOW "above" row, column `x.p.$`: "`[any]`: none (`:22`, INV-F$); `[any-taint]/excl`: `x.p.$`"; the
   matrix at equal paths keeps "none (`:22`)" and adds "INV-F$".
 * For the implementation (optional; no flag in either form): a check at the raw static seeds that a FLOW endpoint has
   no EXACT tail, so that INV-F$ holds by a check and not only by the run-1 shapes; or drop `:22`, so that `emit` meets
   C2K for a FLOW `$` entry too (`x.p.$` N; no change in a run).
 
-Lean: `flow_above_any` (the `emit` value), `flow_above_must`.
+Lean: `flow_above_any` (the `emit` value), `flow_above_must`, `x3_flow_dollar_life` (XF2-XF7).
 
 #### X7 The companion `x.p.$` N at a TAINT entry: no rule needs it
 
@@ -2002,16 +2043,20 @@ test reads the entry tail and the paths, not the entry mark. It is the "conditio
 every mark. NF1 (§4) copied it (`emitAdmissionsNEW := {primary} ∪ {x.p.$ N if demand = x.p.[any] …}`), and the §4 TAINT
 tables list it.
 
-What the companion of a TAINT entry does (round 35):
+The user (round 36): "X7 -- add a concrete examples: demand, added fact, emission". The examples are CP-E1-CP-E7
+below.
+
+What the companion of a TAINT entry does (rounds 35-36):
 
 | # | Step | Content | Label |
 | --- | --- | --- | --- |
 | CP-S1 | C2K holds without it | the primary at the first field end covers the added fact (E3-S1) | VERIFIED (code read); `c2_contract_new` |
-| CP-S2 | no TAINT pair stores its rows | the C5 image of a pair with the entry mark `markT` holds no start with the mark `*` (`renderedMark` `RestrictedInitialPolicy.kt:133-135`; IM1). A row that C5 drops is not stored: only the admitted pieces reach `addAdmittedAll` (`retainSummary` `BlockRunState.kt:947-969`), and records persist from the stored summaries (`RecordStore.persist`), so no record either | VERIFIED (code read); `companion_taint_not_in_image` |
+| CP-S2 | NEW: no TAINT pair stores its rows | the start `x.p.$` (mark `*`) is in no C5 image of a pair with the entry mark `markT` (`renderedMark` `RestrictedInitialPolicy.kt:133-135`; IM1). Its rows reach C5 re-keyed by NZ1 (`BlockRunState.kt:921` before `:946-951`): `x.p.$ → …` as `x.p.*/∅ → …`, mark `*`. CURRENT admits that row under the TAINT entry by the FLOW-form clause (`canStoreInitial` `:123-126`); NEW has no such clause (NF1), so C5 drops it. A dropped row is not stored: only the admitted pieces reach `addAdmittedAll` (`retainSummary` `BlockRunState.kt:947-969`), and records persist from the stored summaries (`RecordStore.persist`), so no record either | VERIFIED (code read); `companion_taint_not_in_image`, `x7_taint_only` |
 | CP-S3 | a FLOW pair that could store them has its own starts | a FLOW pair whose image holds `x.p.$` has a FLOW entry (mark `*`), which `markSub` admits for the same added fact. At the same path it emits the same companion (one start key); at another path it emits its own primary and companion, which cover the locations it shares with the added fact (C2K per entry) | INFERENCE; C2K PROVED (`c2_contract_new`) |
 | CP-S4 | work and events | the callee still runs the companion start and its calls. In B a FLOW fact records the sources it meets; a source that writes the object at `x.p` writes the region of the primary too, so the primary meets it | INFERENCE |
 
-So at a TAINT-only entry the companion is work whose rows reach no store. ES2E5:
+So in NEW, at a TAINT-only entry, the companion is work whose rows reach no store. NF1 removed the FLOW form and the
+C5 clause that stored the companion's rows under the TAINT entry, but kept the companion. ES2E5:
 
 ```
 // producer m(x), two pairs of one TAINT entry pattern ret.[any](markT) (B consumer):
@@ -2021,6 +2066,27 @@ CURRENT:    ret.g.*(markT)/∅ D, its FLOW form ret.g.*/∅ N, the companion ret
 NEW (NF1):  ret.g.*(markT)/∅ D, the companion ret.$ N     -- ret.$ N: no pair of m stores its rows (CP-S2)
 CP1:        ret.g.*(markT)/∅ D
 ```
+
+Examples (F). The callee `m(x) { x.f.k = w; return x.f; }`; its demand is one or two pairs from the hand-off (§7). The
+write below `x.f` makes a pair at `x.f` `rw`; the other kinds are in CP-E5 and CP-E6. The caller calls `r = m(a)` with
+the caller fact `a.f.g.*(markT)/∅` D, so the added fact is `x.f.g.*(markT)/∅` D. The rows of `m`: the primary row
+`x.f.g.*(markT)/∅ → ret.g.*(markT)/∅` D and the companion row `x.f.$ → ret.$` N, which C5 sees as
+`x.f.*/∅ → ret.*/∅` N (NZ1).
+
+| # | Demand of `m` | Added fact | CURRENT | NEW (NF1, ES1-ES3) | CP1 | The companion row at C5 |
+| --- | --- | --- | --- | --- | --- | --- |
+| CP-E1 | (`x.f.[rw-any](markT)`, `ret.*(markT)/∅`) rw | `x.f.g.*(markT)/∅` D | `x.f.g.*(markT)/∅` D, `x.f.g.*/∅` N, `x.f.$` N | `x.f.g.*(markT)/∅` D, `x.f.$` N | `x.f.g.*(markT)/∅` D | CURRENT: stored as `x.f.*/∅ → ret.*/∅` N (FLOW-form clause). NEW: dropped. CP1: not made |
+| CP-E2 | CP-E1 and the FLOW pair (`x.f.[rw-any]`, `ret.*/∅`) rw | `x.f.g.*(markT)/∅` D | `x.f.g.*(markT)/∅` D, `x.f.g.*/∅` N, `x.f.$` N | `x.f.g.*(markT)/∅` D, `x.f.$` N, `x.f.g.*/∅` N | the same three: the FLOW entry emits `x.f.$` N itself | stored under the FLOW pair: `x.f.*/∅ → ret.*/∅` N (NEW and CP1) |
+| CP-E3 | CP-E1 and the FLOW pair (`x.[rw-any]`, `ret.*/∅`) rw | `x.f.g.*(markT)/∅` D | `x.f.g.*(markT)/∅` D, `x.f.g.*/∅` N, `x.f.$` N, `x.f.*/∅` N, `x.$` N | `x.f.g.*(markT)/∅` D, `x.f.$` N, `x.f.*/∅` N, `x.$` N | `x.f.g.*(markT)/∅` D, `x.f.*/∅` N, `x.$` N | NEW: stored under the FLOW pair as `x.f.*/∅ → ret.*/∅` N. CP1: the FLOW start `x.f.*/∅` N makes the same stored row |
+| CP-E4 | the FLOW pair (`x.f.[rw-any]`, `ret.*/∅`) rw only | `x.f.g.*(markT)/∅` D | `x.f.g.*/∅` N, `x.f.$` N | the same | the same | stored: `x.f.*/∅ → ret.*/∅` N |
+| CP-E5 | (`x.f.[ro-any](markT)`, `ret.*(markT)/∅`) ro | `x.f.g.*(markT)/∅` D | `x.f.g.*(markT)/∅` D, `x.f.g.*/∅` N, `x.f.$` N | none (ES2f) | none | — |
+| CP-E6 | (`x.f.[wo-any](markT)`, `ret.*(markT)/∅`) wo | `x.f.g.*(markT)/∅` D | `x.f.g.*(markT)/∅` D, `x.f.g.*/∅` N, `x.f.$` N | `x.f.g.*(markT)/∅` D (ES3b) | the same | — |
+| CP-E7 | CP-E1 | `x.f.g.$(markT)` N | `x.f.g.$(markT)` N, `x.f.$` N | the same | `x.f.g.$(markT)` N | as CP-E1 |
+
+The primary row `x.f.g.*(markT)/∅ → ret.g.*(markT)/∅` D is stored under the TAINT pair in CURRENT, NEW and CP1. CP1
+changes a start only where a TAINT `[rw-any]` entry has no FLOW entry at the same path (CP-E1, CP-E3, CP-E7). In CP-E3
+the FLOW start `x.f.*/∅` N of the FLOW entry above gives the stored row that the companion gave, so nothing is lost.
+Lean: `x7_taint_only`, `x7_cp_cases`, `x7_cp_current`.
 
 Proposal CP1: the companion only at an entry with the mark `*` (a FLOW entry).
 
@@ -2041,7 +2107,7 @@ emitAdmissionsNEW(demand, actual, layer) := { primary } ∪ { x.p.$ N  if demand
 EM1 holds (TAINT below: none ⊆ primary ⊆ primary). R0: fewer starts, no new shape. CP1 changes the TAINT `[rw-any]`
 below cell of §4, the NEW cell of ES2E5, the Notation row "companion", and the `rw` sentence of DK1 (FLOW only).
 Status: PROPOSED; CP-S3 and CP-S4 are INFERENCE, so it needs the gate (reports, the analysis tests) before it lands.
-Lean: `es2e5`, `companion_taint_not_in_image`.
+Lean: `es2e5`, `companion_taint_not_in_image`, `x7_taint_only`, `x7_cp_cases`, `x7_cp_current`.
 
 #### X8 NZE6c: CURRENT none is the gap EA-S5; NEW gives EA1, and the input does not occur
 
@@ -2066,6 +2132,35 @@ the "Proposed" column next to the NEW value, which read as a proposal of none. T
 | the caller facts after `r = m(p);` | `r.*/∅` D from `p.*/∅` N (a FLOW D STAR fact made by a widening, NZE6a); `r.$(markT)` D from `p.*(markT)/∅` D | `r.$(markT)` D (`nze6c_new`); `p.*/∅` N has no FLOW row to read: the TAINT entry does not admit the mark `*` (`markSub`), and NF1 removes the FLOW-form start that CURRENT shares with it (NZE6a) |
 | C2 at `n(r);` for `r.*/∅` D | none (`:53-61`): breaks C2K (EA-S5) | does not occur (NZ-R1); with this input EA1 gives `z.*/∅` N, which covers `z.g` (EA-S1) and which the caller reads (EA-S2) |
 | C2 at `n(r);` for `r.$(markT)` D | none | none (EA1e; `:53` needs `[any]` or `[any-taint]`): C2K holds, since the `$` fact holds only the root of `r`, which is not in the region `z.g` |
+
+The user (round 36): "X8 -- add examples". The examples EX8-1-EX8-9 are in F. The callee `n(z)` has the FLOW pair
+(`z.g.[rw-any]`, `ret.*/∅`) rw, unless the row says otherwise; the call is `n(r)`, and the added fact is the caller fact
+of `r` bound to `z`. C2K needs a start for every location that the added fact and the region `z.g` share.
+
+| # | Demand of the callee | Added fact | CURRENT | NEW | Why (C2K) |
+| --- | --- | --- | --- | --- | --- |
+| EX8-1 | (`z.g.[rw-any]`, `ret.*/∅`) | `z.*/∅` N | none: C2K fails (EA-S5) | `z.*/∅` N (EA1). Its row `z.*/∅ → ret.*/∅` N is stored under the pair (IA1); CURRENT would drop it (EAD4) | the added fact holds `z.g` |
+| EX8-2 | the same | `z.*/{h}` N | none | `z.*/∅` N (EA1: `{h}` admits `g`) | the added fact holds `z.g` |
+| EX8-3 | the same | `z.*/{g}` N | none | none | the added fact excludes `g`: it holds no location of `z.g` |
+| EX8-4 | the same | `z.$` N | none | none | a `$` fact holds only the root of `z`, which is not in `z.g` |
+| EX8-5 | the same | `z.$(markT)` D | none | none | the same; this is the NEW input `r.$(markT)` D of the trace above |
+| EX8-6 | the same | `z.[rw-any]` D | `z.g.*/∅` N | `z.g.*/∅` N (`:53-61`) | an `[any]` added fact gets the start at the entry |
+| EX8-7 | the same | `z.*(markT)/∅` D | none | `z.*/∅` N (EA1; the FLOW entry binds the mark `*`) | the added fact holds `z.g` |
+| EX8-8 | (`z.g.[rw-any](markT)`, `ret.*(markT)/∅`) rw | `z.*(markT)/∅` D | none | `z.*(markT)/∅` D (EA1, DS1) | the added fact holds `z.g` |
+| EX8-9 | (`z.g.[rw-any]`, `ret.*/∅`) and (`z.h.[rw-any]`, `y.*/∅`) | `z.*/∅` N | none | one start `z.*/∅` N for both entries (EA1g) | the added fact holds `z.g` and `z.h` |
+| EX8-10 | B: `m3`'s pair (`ret.f.[ro-any]`, `y.*/∅`) ro | `ret.*/∅` N at `r = m3(a)` | none: a true route is lost (below) | `ret.*/∅` N; its row `ret.*/∅ → y.h.[ro-any]` D is stored (IA1) | the added fact holds `ret.f` |
+
+EX8-10 is EAE1 (§4.4), MEASURED on the CURRENT engine and on the proto:
+
+```
+m3(y) { ret = new Obj(); t = y.h; ret.f = t; return ret; }   // B pair of m3: (ret.f.[ro-any], y.*/∅) ro
+k3(a) { r = m3(a); w = new Obj(); w.f = r; return w; }       // B run 2: the added fact r.*/∅ N is above ret.f
+entry3() { a.h.q = src(); x = k3(a); sink(x); }               // the true route a.h.q → x.f.f.q
+CURRENT: no start at r = m3(a): no SOURCE_HIT; F run 3 has no D row (NO_DEMAND_EDGE); the report is empty
+NEW:     the start ret.*/∅ N, the row ret.*/∅ → y.h.[ro-any] D; SOURCE_HIT at a.h.q = src(); F run 5 confirms the route
+```
+
+Lean: `x8_above_cases`, `x8_current_and_rows`.
 
 Execution, one path: `p = o1`, `o1.f = o2`, `w = v3` → `r = o2`, `o2.g = v3`. `r.g` holds `w`, not a value of `p`: the
 CURRENT loss costs no route here, because the D STAR fact `r.*/∅` is itself a false identity claim (NZE6); with
