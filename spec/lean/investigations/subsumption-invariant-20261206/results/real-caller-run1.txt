@@ -1,0 +1,151 @@
+== caller: 116422 violations
+1876	NEW LOSS cover kind reached order
+	A: p.*/∅ → x.*/∅ N
+	B: p.*/∅ → x.*/{f} N
+	F: x.*/∅ → ret.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+512	NEW LOSS lj2 kind reached order
+	A: p.*/∅ → x.*/{f} N
+	B: p.*/∅ → x.*/{g} N
+	F: x.*/{f} → ret.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+1536	PRE GAIN lj2 read reached scheme-only
+	A: p.*/∅ → x.[any-taint]/{f} N
+	B: p.*/∅ → x.[any-taint]/{g} N
+	F: x.[any-taint]/∅ → ret.*/∅ N
+	X': []
+	Y': [ret.[any-taint]/∅ N]
+3328	PRE GAIN lj2 layer reached scheme-only
+	A: p.*/∅ → x.*/{f} N
+	B: p.*/∅ → x.*/{g} N
+	F: x.*/∅ → ret.*/∅ N
+	X': [ret.*/∅ D]
+	Y': [ret.*/∅ N]
+576	PRE LOSS promote shape reached order
+	A: p.*/∅ → x.[any-taint]/{f} N
+	B: p.*/∅ → x.f.[any-taint]/∅ N
+	F: x.*/∅ → ret.*/{g} D
+	X': [ret.[any-taint]/∅ D, ret.f.[rw-any] D]
+	Y': [ret.[any-taint]/∅ D]
+144	NEW LOSS xl cut model order
+	A: p.*/∅ → x.f.g.*/∅ N
+	B: p.*/∅ → x.f.g.*/∅ D
+	F: x.*/∅ → ret.h.*/∅ N
+	X': [ret.h.f.[rw-any] D]
+	Y': [ret.h.f.[wo-any] D]
+124	NEW LOSS cover cut reached order
+	A: p.*/∅ → x.f.g.*/∅ N
+	B: p.*/∅ → x.f.g.*/{f} N
+	F: x.*/∅ → ret.h.*/∅ N
+	X': [ret.h.f.[rw-any] D]
+	Y': [ret.h.f.[wo-any] D]
+1708	PRE GAIN promote shape reached scheme-only
+	A: p.*/∅ → x.[any-taint]/{f} N
+	B: p.*/∅ → x.f.[any-taint]/∅ N
+	F: x.f.*/∅ → ret.*/{f} D
+	X': [ret.[any-taint]/∅ D]
+	Y': [ret.[rw-any] D]
+1744	PRE LOSS cover layer reached order
+	A: p.*/∅ → x.[any-taint]/∅ N
+	B: p.*/∅ → x.f.[any-taint]/∅ N
+	F: x.*/∅ → ret.*/{g} N
+	X': [ret.[any-taint]/∅ D, ret.f.[any-taint]/∅ N]
+	Y': [ret.[any-taint]/∅ D]
+73056	PRE LOSS xl demote model order
+	A: p.*/∅ → x.*/∅ N
+	B: p.*/∅ → x.*/∅ D
+	F: x.*/∅ → ret.[any-taint]/{f} N
+	X': [ret.[rw-any] D]
+	Y': [ret.[any-taint]/∅ D]
+9312	PRE GAIN promote read reached scheme-only
+	A: p.*/∅ → x.[any-taint]/{f} N
+	B: p.*/∅ → x.f.[any-taint]/∅ N
+	F: x.[any-taint]/∅ → ret.*/∅ N
+	X': []
+	Y': [ret.[any-taint]/∅ N]
+864	NEW GAIN joinPos kind reached scheme-only
+	A: p.*/∅ → x.[ro-any] D
+	B: p.*/∅ → x.[ro-any]∖[3] D
+	F: x.*/∅ → ret.*∖[3]/∅ N
+	X': [ret.[ro-any]∖[3] D]
+	Y': [ret.[rw-any]∖[3] D]
+1792	PRE LOSS cover cut reached order
+	A: p.*/∅ → x.[any-taint]/∅ N
+	B: p.*/∅ → x.f.g.[any-taint]/{f} N
+	F: x.*/∅ → ret.h.*/{g} N
+	X': [ret.h.[any-taint]/∅ D, ret.h.f.[rw-any] D]
+	Y': [ret.h.[any-taint]/∅ D]
+3024	PRE LOSS cover read reached order
+	A: p.$(T) → x.[rw-any](T) D
+	B: p.$(T) → x.[any-taint](T)/∅ D
+	F: x.[any-taint]/∅ → ret.*/∅ N
+	X': [ret.[any-taint](T)/∅ D]
+	Y': []
+1584	PRE GAIN span read reached scheme-only
+	A: p.$(T) → x.*(T)/{f} D
+	B: p.$(T) → x.*(T)/{g} D
+	F: x.[any-taint](T)/∅ → ret.*(T)/∅ N
+	X': []
+	Y': [ret.*(T)/∅ D]
+660	PRE LOSS promote layer reached order
+	A: p.*/∅ → x.[any-taint]/{f} N
+	B: p.*/∅ → x.f.[any-taint]/∅ N
+	F: x.*/∅ → ret.*/{g} N
+	X': [ret.[any-taint]/∅ D, ret.f.[any-taint]/∅ N]
+	Y': [ret.[any-taint]/∅ D]
+864	NEW LOSS lj2 kind reached scheme-only
+	A: p.*/∅ → x.*/{f} N
+	B: p.*/∅ → x.*/{g} N
+	F: x.*/∅ → ret.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+3752	PRE LOSS cover shape reached order
+	A: p.*/∅ → x.[any-taint]/∅ N
+	B: p.*/∅ → x.f.[any-taint]/∅ N
+	F: x.*/∅ → ret.*/{g} D
+	X': [ret.[any-taint]/∅ D, ret.f.[rw-any] D]
+	Y': [ret.[any-taint]/∅ D]
+200	PRE LOSS promote cut reached order
+	A: zero.$(m0) → x.f.[any-taint](T)/{g} N
+	B: zero.$(m0) → x.f.g.[any-taint](T)/∅ N
+	F: x.*/∅ → ret.h.*/∅ D
+	X': [ret.h.f.[rw-any](T) D]
+	Y': [ret.h.f.[any-taint](T)/∅ D]
+240	PRE GAIN span layer reached scheme-only
+	A: zero.$(m0) → x.[any-taint](T)/{f} N
+	B: zero.$(m0) → x.[any-taint](T)/{g} N
+	F: x.*/∅ → ret.*/∅ N
+	X': [ret.[any-taint](T)/∅ D]
+	Y': [ret.[any-taint](T)/∅ N]
+896	PRE GAIN promote layer reached scheme-only
+	A: p.*/∅ → x.[any-taint]/{f} N
+	B: p.*/∅ → x.f.[any-taint]/∅ N
+	F: x.*/∅ → ret.*/∅ N
+	X': [ret.[any-taint]/∅ D, ret.f.[any-taint]/∅ N]
+	Y': [ret.[any-taint]/∅ N]
+2712	NEW LOSS xl kind model order
+	A: p.*/∅ → x.*/∅ N
+	B: p.*/∅ → x.*/∅ D
+	F: x.*/∅ → ret.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+5618	PRE LOSS xl demote reached order
+	A: zero.$(m0) → x.[any-taint](T)/∅ N
+	B: zero.$(m0) → x.$(T) D
+	F: x.*/∅ → ret.*/∅ D
+	X': [ret.[any-taint](T)/∅ D, ret.$(T) D]
+	Y': [ret.[any-taint](T)/∅ D]
+288	PRE LOSS xl cut reached order
+	A: zero.$(m0) → x.[any-taint](T)/∅ N
+	B: zero.$(m0) → x.f.g.[any-taint](T)/∅ D
+	F: x.*/∅ → ret.h.*/∅ D
+	X': [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+	Y': [ret.h.[any-taint](T)/∅ D]
+12	PRE BOTH promote shape reached order
+	A: zero.$(m0) → x.[any-taint](T)/{f} N
+	B: zero.$(m0) → x.f.[any-taint](T)/∅ N
+	F: x.[any-taint](T)/{g} → ret.*(T)/{g} N
+	X': [ret.f.[any-taint](T)/∅ N]
+	Y': [ret.[any-taint](T)/∅ D]

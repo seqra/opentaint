@@ -1,0 +1,210 @@
+K1 caller run1=false
+  A: p.*/∅ → x.*/∅ N
+  B: p.*/∅ → x.*/{f} N
+  F: x.*/∅ → ret.[ro-any] D
+  X: [ret.[ro-any] D, ret.[rw-any] D]
+  Origin': [p.*/∅ → x.*/∅ N]
+  X': [ret.[rw-any] D]
+  Y': [ret.[ro-any] D]
+  A first: [ret.[ro-any] D]
+  B first: [ret.[rw-any] D]
+K2 caller run1=false
+  A: p.*/∅ → x.*/{f} N
+  B: p.*/∅ → x.*/{g} N
+  F: x.*/{f} → ret.[ro-any] D
+  X: [ret.[ro-any] D, ret.[rw-any] D]
+  Origin': [p.*/∅ → x.*/∅ N]
+  X': [ret.[rw-any] D]
+  Y': [ret.[ro-any] D]
+  A first: [ret.[ro-any] D]
+  B first: [ret.[rw-any] D]
+K3 summary run1=false
+  A: x.*/∅ → ret.*/∅ N
+  B: x.*/∅ → ret.*/{f} N
+  F: p.*/∅ → x.[ro-any] D
+  X: [ret.[ro-any] D, ret.[rw-any] D]
+  Origin': [x.*/∅ → ret.*/∅ N]
+  X': [ret.[rw-any] D]
+  Y': [ret.[ro-any] D]
+  A first: [ret.[ro-any] D]
+  B first: [ret.[rw-any] D]
+K4 summary run1=false
+  A: x.*/∅ → ret.*/∅ N
+  B: x.*(T)/∅ → ret.*(T)/{f} D
+  F: p.*(T)/∅ → x.[ro-any](T) D
+  X: [ret.[ro-any](T) D, ret.[rw-any](T) D]
+  Origin': [x.*/∅ → ret.*/∅ N]
+  X': [ret.[rw-any](T) D]
+  Y': [ret.[ro-any](T) D]
+  A first: [ret.[ro-any](T) D]
+  B first: [ret.[rw-any](T) D]
+K5 caller run1=false
+  A: p.*/∅ → x.f.g.*/∅ N
+  B: p.*/∅ → x.f.g.*/{f} N
+  F: x.*/∅ → ret.h.*/∅ N
+  X: [ret.h.f.[wo-any] D, ret.h.f.[rw-any] D]
+  Origin': [p.*/∅ → x.f.g.*/∅ N]
+  X': [ret.h.f.[rw-any] D]
+  Y': [ret.h.f.[wo-any] D]
+  A first: [ret.h.f.[wo-any] D]
+  B first: [ret.h.f.[rw-any] D]
+K6 summary run1=false
+  A: x.*/∅ → ret.h.[ro-any] D
+  B: x.*/∅ → ret.h.[wo-any] D
+  F: p.[any-taint]/∅ → x.[any-taint]/∅ N
+  X: [ret.h.[any-taint]/∅ N, ret.h.[rw-any] D]
+  Origin': [x.*/∅ → ret.h.[rw-any] D]
+  X': [ret.h.[any-taint]/∅ N]
+  Y': [ret.h.[rw-any] D]
+  A first: [ret.h.[any-taint]/∅ N]
+  B first: [ret.h.[rw-any] D]
+K7 summary run1=false
+  A: x.*/∅ → ret.[rw-any] D
+  B: x.*/∅ → ret.[ro-any] D
+  F: p.[any-taint]/∅ → x.[any-taint]/∅ N
+  X: [ret.[rw-any] D, ret.[any-taint]/∅ N]
+  Origin': [x.*/∅ → ret.[rw-any] D]
+  X': [ret.[any-taint]/∅ N]
+  Y': [ret.[rw-any] D]
+  A first: [ret.[rw-any] D]
+  B first: [ret.[any-taint]/∅ N]
+K8 caller run1=false
+  A: p.[any-taint]/∅ → x.[any-taint]/{f} N
+  B: p.[any-taint]/∅ → x.f.[any-taint]/∅ N
+  F: x.*/∅ → ret.[ro-any] D
+  X: [ret.[rw-any] D, ret.[rw-any] D]
+  Origin': [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  X': [ret.[rw-any] D]
+  Y': [ret.[any-taint]/∅ N]
+  A first: [ret.[any-taint]/∅ N]
+  B first: [ret.[any-taint]/∅ N]
+K9 caller run1=false
+  A: p.*/∅ → x.[ro-any] D
+  B: p.*/∅ → x.[ro-any]∖[3] D
+  F: x.*/∅ → ret.*∖[3]/∅ N
+  X: [ret.[ro-any]∖[3] D, ret.[ro-any]∖[3] D]
+  Origin': [p.*/∅ → x.[rw-any] D]
+  X': [ret.[ro-any]∖[3] D]
+  Y': [ret.[rw-any]∖[3] D]
+  A first: [ret.[rw-any]∖[3] D]
+  B first: [ret.[rw-any]∖[3] D]
+C1 caller run1=false
+  A: zero.$(m0) → x.[rw-any](T) D
+  B: zero.$(m0) → x.[any-taint](T)/∅ D
+  F: x.[any-taint]/∅ → ret.*/∅ N
+  X: [ret.[any-taint](T)/∅ D]
+  Origin': [zero.$(m0) → x.[rw-any](T) D]
+  X': [ret.[any-taint](T)/∅ D]
+  Y': []
+  A first: []
+  B first: [ret.[any-taint](T)/∅ D]
+C2 caller run1=false
+  A: p.[any-taint]/∅ → x.[any-taint]/{f} N
+  B: p.[any-taint]/∅ → x.f.[any-taint]/∅ N
+  F: x.[any-taint]/∅ → ret.*/∅ N
+  X: []
+  Origin': [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  X': []
+  Y': [ret.[any-taint]/∅ N]
+  A first: [ret.[any-taint]/∅ N]
+  B first: [ret.[any-taint]/∅ N]
+C3 caller run1=false
+  A: zero.$(m0) → x.f.[any-taint](T)/{f} N
+  B: zero.$(m0) → x.f.g.[any-taint](T)/∅ N
+  F: x.*/∅ → ret.h.*/∅ N
+  X: [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[rw-any](T) D]
+  Origin': [zero.$(m0) → x.f.[any-taint](T)/{f} N]
+  X': [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[rw-any](T) D]
+  Y': [ret.h.f.[any-taint](T)/{f} N]
+  A first: [ret.h.f.[any-taint](T)/{f} N]
+  B first: [ret.h.f.[rw-any](T) D, ret.h.f.[any-taint](T)/{f} N]
+C4 caller run1=false
+  A: zero.$(m0) → x.f.[any-taint](T)/{g} D
+  B: zero.$(m0) → x.f.g.[any-taint](T)/∅ D
+  F: x.*/∅ → ret.h.*/∅ N
+  X: [ret.h.f.[any-taint](T)/{g} D, ret.h.f.[rw-any](T) D]
+  Origin': [zero.$(m0) → x.f.[any-taint](T)/∅ D]
+  X': [ret.h.f.[rw-any](T) D]
+  Y': [ret.h.f.[any-taint](T)/∅ D]
+  A first: [ret.h.f.[any-taint](T)/∅ D]
+  B first: [ret.h.f.[rw-any](T) D]
+C5 caller run1=false
+  A: zero.$(m0) → x.[any-taint](T)/∅ N
+  B: zero.$(m0) → x.$(T) D
+  F: x.*(T)/∅ → ret.*(T)/∅ D
+  X: [ret.[any-taint](T)/∅ D, ret.$(T) D]
+  Origin': [zero.$(m0) → x.[any-taint](T)/∅ N]
+  X': [ret.[any-taint](T)/∅ D, ret.$(T) D]
+  Y': [ret.[any-taint](T)/∅ D]
+  A first: [ret.[any-taint](T)/∅ D]
+  B first: [ret.$(T) D, ret.[any-taint](T)/∅ D]
+C6 caller run1=false
+  A: zero.$(m0) → x.[any-taint](T)/∅ N
+  B: zero.$(m0) → x.[rw-any](T) D
+  F: x.*/∅ → ret.*/{f} N
+  X: [ret.[any-taint](T)/{f} N, ret.[rw-any](T) D]
+  Origin': [zero.$(m0) → x.[any-taint](T)/∅ N]
+  X': [ret.[any-taint](T)/{f} N, ret.[rw-any](T) D]
+  Y': [ret.[any-taint](T)/{f} N]
+  A first: [ret.[any-taint](T)/{f} N]
+  B first: [ret.[rw-any](T) D, ret.[any-taint](T)/{f} N]
+C7 caller run1=false
+  A: zero.$(m0) → x.f.[any-taint](T)/{f} N
+  B: zero.$(m0) → x.f.g.$(T) D
+  F: x.*/∅ → ret.h.*/∅ N
+  X: [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[wo-any](T) D]
+  Origin': [zero.$(m0) → x.f.[any-taint](T)/{f} N]
+  X': [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[wo-any](T) D]
+  Y': [ret.h.f.[any-taint](T)/{f} N]
+  A first: [ret.h.f.[any-taint](T)/{f} N]
+  B first: [ret.h.f.[wo-any](T) D, ret.h.f.[any-taint](T)/{f} N]
+C8 caller run1=true
+  A: zero.$(m0) → x.[any-taint](T)/∅ N
+  B: zero.$(m0) → x.f.[any-taint](T)/∅ N
+  F: x.*/∅ → ret.*/{g} N
+  X: [ret.[any-taint](T)/∅ D, ret.f.[any-taint](T)/∅ N]
+  Origin': [zero.$(m0) → x.[any-taint](T)/∅ N]
+  X': [ret.[any-taint](T)/∅ D, ret.f.[any-taint](T)/∅ N]
+  Y': [ret.[any-taint](T)/∅ D]
+  A first: [ret.[any-taint](T)/∅ D]
+  B first: [ret.f.[any-taint](T)/∅ N, ret.[any-taint](T)/∅ D]
+C9 caller run1=true
+  A: zero.$(m0) → x.[any-taint](T)/{f} N
+  B: zero.$(m0) → x.f.[any-taint](T)/∅ N
+  F: x.*/∅ → ret.*/{g} N
+  X: [ret.[any-taint](T)/∅ D, ret.f.[any-taint](T)/∅ N]
+  Origin': [zero.$(m0) → x.[any-taint](T)/∅ N]
+  X': [ret.[any-taint](T)/∅ D, ret.f.[any-taint](T)/∅ N]
+  Y': [ret.[any-taint](T)/∅ D]
+  A first: [ret.[any-taint](T)/∅ D]
+  B first: [ret.f.[any-taint](T)/∅ N, ret.[any-taint](T)/∅ D]
+C10 caller run1=true
+  A: zero.$(m0) → x.[any-taint](T)/∅ N
+  B: zero.$(m0) → x.f.g.[any-taint](T)/∅ N
+  F: x.*/∅ → ret.h.*/{g} N
+  X: [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+  Origin': [zero.$(m0) → x.[any-taint](T)/∅ N]
+  X': [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+  Y': [ret.h.[any-taint](T)/∅ D]
+  A first: [ret.h.[any-taint](T)/∅ D]
+  B first: [ret.h.f.[rw-any](T) D, ret.h.[any-taint](T)/∅ D]
+C11 summary run1=true
+  A: x.*/∅ → ret.*/{f} N
+  B: x.*/∅ → ret.*/{g} N
+  F: p.*/∅ → x.*/∅ N
+  X: [ret.*/∅ D, ret.*/∅ D]
+  Origin': [x.*/∅ → ret.*/∅ N]
+  X': [ret.*/∅ D]
+  Y': [ret.*/∅ N]
+  A first: [ret.*/∅ N]
+  B first: [ret.*/∅ N]
+M1 caller run1=true
+  A: p.*/∅ → x.*/∅ N
+  B: p.*/∅ → x.*/∅ D
+  F: x.*/∅ → ret.[any-taint]/{f} N
+  X: [ret.[any-taint]/∅ D, ret.[rw-any] D]
+  Origin': [p.*/∅ → x.*/∅ N]
+  X': [ret.[rw-any] D]
+  Y': [ret.[any-taint]/∅ D]
+  A first: [ret.[any-taint]/∅ D]
+  B first: [ret.[rw-any] D]

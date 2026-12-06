@@ -1,0 +1,61 @@
+== summary: 31802 violations
+24	NEW LOSS cover cut reached order
+	A: x.*/∅ → ret.h.*/∅ N
+	B: x.*/∅ → ret.h.*∖[3]/∅ N
+	F: p.*/∅ → x.f.g.*/∅ N
+	X': [ret.h.f.[rw-any] D]
+	Y': [ret.h.f.[wo-any] D]
+1296	NEW LOSS cover key reached order
+	A: x.*/∅ → ret.[rw-any] D
+	B: x.*/∅ → ret.[ro-any] D
+	F: p.*/∅ → x.[any-taint]/∅ N
+	X': [ret.[any-taint]/∅ N]
+	Y': [ret.[rw-any] D]
+440	NEW LOSS lj2 kind reached scheme-only
+	A: x.*/∅ → ret.*/{f} N
+	B: x.*/∅ → ret.*/{g} N
+	F: p.*/∅ → x.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+120	NEW LOSS lj4 kind reached order
+	A: x.*/∅ → ret.*/∅ N
+	B: x.*(T)/∅ → ret.*(T)/{f} D
+	F: p.$(T) → x.[ro-any](T) D
+	X': [ret.[rw-any](T) D]
+	Y': [ret.[ro-any](T) D]
+1120	NEW LOSS cover kind reached order
+	A: x.*/∅ → ret.*/∅ N
+	B: x.*/∅ → ret.*/{f} N
+	F: p.*/∅ → x.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+23970	PRE LOSS xl demote model order
+	A: x.*/∅ → ret.[any-taint]/∅ N
+	B: x.*/∅ → ret.[ro-any] D
+	F: p.$(T) → x.*(T)/∅ D
+	X': [ret.[any-taint](T)/∅ D, ret.[ro-any](T) D]
+	Y': [ret.[any-taint](T)/∅ D]
+320	NEW LOSS joinPos key reached scheme-only
+	A: x.*/∅ → ret.[ro-any] D
+	B: x.*/∅ → ret.[ro-any]∖[3] D
+	F: p.*/∅ → x.[any-taint]∖[3]/∅ N
+	X': [ret.[any-taint]∖[3]/∅ N]
+	Y': [ret.[rw-any]∖[3] D]
+60	NEW LOSS span kind reached scheme-only
+	A: x.*(T)/∅ → ret.*(T)/{f} D
+	B: x.*(T)/∅ → ret.*(T)/{g} D
+	F: p.$(T) → x.[ro-any](T) D
+	X': [ret.[rw-any](T) D]
+	Y': [ret.[ro-any](T) D]
+3136	NEW LOSS joinPos key reached order
+	A: x.*/∅ → ret.[ro-any] D
+	B: x.*/∅ → ret.[wo-any] D
+	F: p.*/∅ → x.[any-taint]/∅ N
+	X': [ret.[any-taint]/∅ N]
+	Y': [ret.[rw-any] D]
+1316	NEW GAIN joinPos kind reached scheme-only
+	A: x.*/∅ → ret.[ro-any] D
+	B: x.*/∅ → ret.[ro-any]∖[3] D
+	F: p.*/∅ → x.*∖[3]/∅ N
+	X': [ret.[ro-any]∖[3] D]
+	Y': [ret.[rw-any]∖[3] D]

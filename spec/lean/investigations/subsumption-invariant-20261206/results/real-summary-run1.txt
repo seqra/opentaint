@@ -1,0 +1,85 @@
+== summary: 122782 violations
+810	NEW LOSS lj4 kind reached order
+	A: x.*/∅ → ret.*/∅ N
+	B: x.*(T)/∅ → ret.*(T)/∅ D
+	F: p.$(T) → x.[ro-any](T) D
+	X': [ret.[rw-any](T) D]
+	Y': [ret.[ro-any](T) D]
+440	NEW LOSS lj2 kind reached scheme-only
+	A: x.*/∅ → ret.*/{f} N
+	B: x.*/∅ → ret.*/{g} N
+	F: p.*/∅ → x.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+1060	NEW LOSS cover kind reached order
+	A: x.*/∅ → ret.*/∅ N
+	B: x.*/∅ → ret.*/{f} N
+	F: p.*/∅ → x.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+11504	PRE GAIN lj2 layer reached scheme-only
+	A: x.*/∅ → ret.*/{f} N
+	B: x.*/∅ → ret.*/{g} N
+	F: p.*/∅ → x.*/∅ N
+	X': [ret.*/∅ D]
+	Y': [ret.*/∅ N]
+224	PRE GAIN span layer reached scheme-only
+	A: x.[any-taint](T)/∅ → ret.*(T)/{f} N
+	B: x.[any-taint](T)/∅ → ret.*(T)/{g} N
+	F: zero.$(m0) → x.[any-taint](T)/∅ N
+	X': [ret.[any-taint](T)/∅ D]
+	Y': [ret.[any-taint](T)/∅ N]
+72	NEW LOSS xl cut model order
+	A: x.*/∅ → ret.h.*/∅ N
+	B: x.*/∅ → ret.h.*/∅ D
+	F: p.*/∅ → x.f.g.*/∅ N
+	X': [ret.h.f.[rw-any] D]
+	Y': [ret.h.f.[wo-any] D]
+30	NEW LOSS cover cut reached order
+	A: x.*/∅ → ret.h.*/∅ N
+	B: x.*/∅ → ret.h.*∖[3]/∅ N
+	F: p.*/∅ → x.f.g.*/∅ N
+	X': [ret.h.f.[rw-any] D]
+	Y': [ret.h.f.[wo-any] D]
+4068	NEW LOSS xl kind model order
+	A: x.*/∅ → ret.*/∅ N
+	B: x.*/∅ → ret.*/∅ D
+	F: p.*/∅ → x.[ro-any] D
+	X': [ret.[rw-any] D]
+	Y': [ret.[ro-any] D]
+768	PRE LOSS xl cut model order
+	A: x.*/∅ → ret.[any-taint]/∅ N
+	B: x.*/∅ → ret.h.*/∅ D
+	F: p.$(T) → x.f.g.[any-taint](T)/∅ D
+	X': [ret.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+	Y': [ret.[any-taint](T)/∅ D]
+7660	PRE LOSS cover layer reached order
+	A: x.*/∅ → ret.[any-taint]/{f} N
+	B: x.*/∅ → ret.h.[any-taint]/∅ N
+	F: p.*/∅ → x.*/∅ N
+	X': [ret.[any-taint]/∅ D, ret.h.[any-taint]/∅ N]
+	Y': [ret.[any-taint]/∅ D]
+92478	PRE LOSS xl demote model order
+	A: x.*/∅ → ret.*/∅ N
+	B: x.*/∅ → ret.*/∅ D
+	F: p.*/∅ → x.$/{f} N
+	X': [ret.[rw-any] D]
+	Y': [ret.$/∅ D]
+1104	PRE LOSS xl shape model order
+	A: x.*/∅ → ret.*/∅ N
+	B: x.*/∅ → ret.*/∅ D
+	F: p.*/∅ → x.$/∅ N
+	X': [ret.$/∅ N, ret.[rw-any] D]
+	Y': [ret.$/∅ N]
+1408	PRE GAIN lj2 shape reached scheme-only
+	A: x.*/∅ → ret.*/{f} D
+	B: x.*/∅ → ret.*/{g} D
+	F: p.*/∅ → x.$/∅ N
+	X': [ret.$/∅ D]
+	Y': [ret.[rw-any] D]
+1156	NEW GAIN joinPos kind reached scheme-only
+	A: x.*/∅ → ret.[ro-any] D
+	B: x.*/∅ → ret.[ro-any]∖[3] D
+	F: p.*/∅ → x.*∖[3]/∅ N
+	X': [ret.[ro-any]∖[3] D]
+	Y': [ret.[rw-any]∖[3] D]
