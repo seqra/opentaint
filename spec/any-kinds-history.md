@@ -453,6 +453,26 @@ the rule formal definition from (1) / Stay precise in fact/edges and operations 
 * Lean: `AnyKindsOps` (`Ctx.fieldLimit`; `applyRaw` under `applyCur`/`applyNew`); 153 example theorems; `lake build`
   passes; axioms `propext`, `Quot.sound`. The replaced spec text: §10.16. No engine change.
 
+Round 39 (user, 6 Dec: "Y1 -- apply; Y2 -- ignore for 2 reasons: $ means no fields after it, so {g} holds AND we have
+no exclusions in run-1; Y3, Y4 -- apply"):
+
+* Y1 applied: MD6 (K.2) takes the saved TAINT must record `x.[any-taint](markT)/∅ → ret.[any-taint](markT)/∅` N of
+  DS12; the row names that the FLOW record gives this caller fact none (`definiteMustPart`). DS12's example: `/∅` D,
+  no longer INFERENCE (`ds12_md6`).
+* Y2 closed with no change, for the user's two reasons: `$` has no field after it, so `r.$` holds `{g}`; run 1 has no
+  exclusions, so the row of the vector does not occur. LD1 (§2.2), DS4 and DS14 stay; `run1_cover_keeps_tail` stays as
+  the engine-path vector.
+* Y3 applied: §2 names the read, `satisfyingPart` (`definiteMustPart`, `insidePart`, `applicablePart`, `markSubPart`),
+  with its two differences from `satisfies` as RX1 and RX2. The sites that cited `satisfies` now cite the engine read:
+  §2.1 (the TAINT `$` caller fact, a STAR added fact, CA3, MV9), §2.3 (the key rule block), RD1 (a must start comes
+  only from a must added fact, so RX1 does not occur there), E2-S2, the §4.4 blurb, EA-S2, EAD2, SC-C4.
+* Y4 applied: EX1 splits the entry (none) from the added fact (cut first, then each cut leaf as its `[any]` D form),
+  with the values at `rw`, `ro` (ES1) and `wo` (ES3) entries.
+* Lean: docstrings of `ds12_md6`, `run1_cover_keeps_tail`, `read_differs`, `read_sweep`, `AnyKindsOps` (the read) and
+  `AnyKindsEmission.reads` (the path gate of `satisfyingPart`); `c2_cut_carry` adds the NEW values at `rw`, `ro` and
+  `wo` entries. 153 example theorems; `lake build` passes; axioms `propext`, `Quot.sound`. The replaced spec text:
+  §10.17. No engine change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -2756,3 +2776,100 @@ residual lane of DS12/MD6 (not in `satisfies`).
 #### Spec header, the example checks (round 37 form)
 
 their example checks `ApSpec.AnyKindsOpsExamples` (135 theorems, §11.1); `lake build` passes; axioms: `propext`,
+
+### 10.17 Text moved out of the spec (round 39, 6 Dec 2026)
+
+Blurb: round 39 applied Y1 (MD6, DS12), Y3 (the read, §2) and Y4 (EX1) and closed Y2 (§3). The blocks below are the
+spec text before round 39, word for word.
+
+#### Spec §2 blurb (round 38 form)
+
+Blurb: a callee row applied to a caller fact at a call; the kind of the result is the maximal sound kind of the
+composition. The key rule (§2.3) is the only NEW rule of summary application; the NEW C2 rules are in §4.
+
+#### Spec §2.1, the TAINT `$` caller fact (round 38 form)
+
+In a restricted run it reads a STAR row by `overlap`
+(`satisfies` `Reference.kt:197-198`).
+
+#### Spec §2.1, a STAR added fact (round 38 form)
+
+direction (`SAVED_OPPOSITE`, `satisfies` `Reference.kt:189-191`).
+
+#### Spec §2.1 CA3, Caller fact (round 38 form)
+
+(`SAVED_OPPOSITE` reads it, `satisfies` `Reference.kt:189-191`)
+
+#### Spec §2.1 MV9, row (round 38 form)
+
+(`SAVED_OPPOSITE`, `satisfies` `Reference.kt:189-191`; `revEdge`)
+
+#### Spec §2.3 keyRule block, the read line (round 38 form)
+
+  the added fact reads the row                                            -- CURRENT: satisfies, overlap
+
+#### Spec §4 law table, RD1 (round 38 form)
+
+(`satisfies`: a STAR or `$` caller fact reads premises at or above it, a MAY or MUST caller fact every premise on its path)
+
+#### Spec §4.2 E2-S2 (round 38 form)
+
+(`satisfies`: a concrete mark satisfies a `*` premise, `markSub(*, markT)` `Reference.kt:39`)
+
+#### Spec §4.4 blurb, the read (round 38 form)
+
+(§2.1, `satisfies` `Reference.kt:189-191`, CA13)
+
+#### Spec §4.4 EA-S2 (round 38 form)
+
+so the STAR-at-STAR clause of `satisfies` reads its rows (`Reference.kt:192-193`)
+
+#### Spec §4.4 EAD2 (round 38 form)
+
+unchanged: `satisfies`, `callKind` and CA13 hold
+
+#### Spec §7.4 SC-C4 (round 38 form)
+
+(`satisfies`, `markSub(*, markT)` `Reference.kt:39`)
+
+#### Spec K.2 MD6 row (round 38 form)
+
+| MD6 | restricted F | `r = m(a);` | `a.[any-taint](markT)/{g}` N; saved must record `x.[any-taint]/∅ → ret.[any-taint]/∅` N of `m` | `r.[any-taint](markT)/∅` D | widened: the input is not inside the record premise (`a.g` excluded), so `r` can hold an untainted part | `nativeRecordLanes` `LocalRelationApplication.kt:21-29` (the residual lane), `toDemand` `RunMethodCallServices.kt:623-629` (DS12) |
+
+#### Spec K.2 DS12 row, example (round 38 form)
+
+the caller fact is not inside the record premise, so its lane is demoted: `r.[any-taint](markT)` D (INFERENCE) |
+
+#### Spec §4 EX1 row (round 38 form)
+
+| EX1 | the demand entry or the added fact is over the field limit | none | `fitsBudget` `:20` |
+
+#### Spec §11.1 differences lead (round 38 form)
+
+The precision checks of round 38 gave these differences. Every theorem states the computed value; the spec rows stay
+as they are until a fix is named:
+
+#### Spec §11.1 Y1 status (round 38 form)
+
+| OPEN: proposal: MD6 takes the TAINT record of DS12; DS12 VERIFIED in the model |
+
+#### Spec §11.1 Y2 status (round 38 form)
+
+| OPEN: proposal: §2.2 and DS4 name the run-1 exception |
+
+#### Spec §11.1 Y3 status (round 38 form)
+
+| OPEN: proposal: §2 names `satisfyingPart` as the read, with (a) and (b) |
+
+#### Spec §11.1 Y4 status (round 38 form)
+
+| OPEN: proposal: EX1 keeps the entry part; the added fact part reads "cut first, then as its `[any]` D form" |
+
+#### Spec Spec header, the example checks (round 38 form)
+
+their example checks `ApSpec.AnyKindsOpsExamples` (153 theorems; the open differences Y1-Y4, §11.1); `lake build`
+passes;
+
+#### Spec Spec header, VERIFIED changes (round 38 form)
+
+(`entryExcl`, §4.5); round 37 by X7 (the Notation row "companion": CP1, §4.3.1).

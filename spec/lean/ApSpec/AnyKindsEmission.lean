@@ -17,8 +17,8 @@ import ApSpec.AnyKinds
     `path ++ rest` with a condition on `rest` (`LocsRel`).
   * The C5 image: `imageCur` is `canStoreInitial` (with the FLOW-form clause); `imageNew` drops that clause (NF1) and
     adds `aboveImage` (IA1). `lookupPrefixes` and `around` are the pair look-ups of IA3.
-  * `reads` is the `satisfies` gate: a STAR or `$` caller fact reads premises at or above it; a MAY or MUST caller fact
-    reads every premise on its path.
+  * `reads` is the path gate of the read (spec §2: `satisfyingPart`; `satisfies` gives the same gate): a STAR or `$`
+    caller fact reads premises at or above it; a MAY or MUST caller fact reads every premise on its path.
 
   Results.
   1. `c2_contract_new`: every common location of the added fact and the entry lies in a NEW start, or a `$` start at a
@@ -948,8 +948,10 @@ theorem ea1_lookup_prefixes_misses (entry : Entry) (added : Added) (h : ea1 entr
 
 /-! ## 5. The caller reads every NEW start -/
 
-/-- `satisfies` (`Reference.kt:188-201`): a STAR or `$` caller fact reads a premise at or above it; a MAY or MUST
-    caller fact reads every premise on its path. -/
+/-- The path gate of the read (spec §2: `satisfyingPart` `Summary.kt:34-62`; `satisfies` `Reference.kt:188-200`
+    gives the same gate): a STAR or `$` caller fact reads a premise at or above it; a MAY or MUST caller fact reads
+    every premise on its path. RX1 (spec §2) needs a must start of a STAR added fact, which `primaryCur` never
+    gives. -/
 def reads (added : Added) (start : Start) : Bool :=
   match added.tail, pos start.path added.path with
   | _, .apart => false

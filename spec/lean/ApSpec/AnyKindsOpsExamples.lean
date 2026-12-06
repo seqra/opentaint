@@ -1446,9 +1446,9 @@ theorem pd1_pd2 :
 
 /-! ## Round 38: the production read, the record lanes, the run-1 cover, the B discharge, the cuts, the carries -/
 
-/-- The read (`selects`, `satisfyingPart`) against the reference `satisfies`: (1) a TAINT STAR leaf `x.*(T)/{g}` at the
+/-- The read (`selects`, `satisfyingPart`, spec §2) against the reference `satisfies`: (1, RX1) a TAINT STAR leaf `x.*(T)/{g}` at the
     concrete must premise `x.[any-taint](T)/{g, h}`: `satisfies` reads it, the engine does not (`insidePart` needs `∅`
-    for a STAR leaf at a must premise, `Summary.kt:131-134`); (2) a saved record read of a concrete must premise adds
+    for a STAR leaf at a must premise, `Summary.kt:131-134`); (2, RX2) a saved record read of a concrete must premise adds
     the applicable part: `x.[any-taint](T)/{g}` at `x.[any-taint](T)/∅` and `x.f.[any-taint](T)/∅` below it; the
     current read does not select them (the provisional lane). -/
 theorem read_differs :
@@ -1464,9 +1464,10 @@ theorem read_differs :
 /-- DS12: `r = m(a);` with `a.[any-taint](T)/{g}` N and the saved TAINT must record
     `x.[any-taint](T)/∅ → ret.[any-taint](T)/∅` N: the provisional lane, `r.[any-taint](T)/∅` D (CURRENT and NEW); the
     caller fact `a.[any-taint](T)/∅` N is inside the premise: `r.[any-taint](T)/∅` N; the current row (not saved) does
-    not read `a.[any-taint](T)/{g}`. MD6 (MISMATCH, Y1): with the FLOW record `x.[any-taint]/∅ → ret.[any-taint]/∅` N
-    of the spec row there is no result: a `*`-mark must premise is read by `definiteMustPart` in every lane
-    (`Summary.kt:42-52`), which needs `{g} ⊆ ∅`; the inside caller fact `a.[any-taint](T)/∅` gives N. -/
+    not read `a.[any-taint](T)/{g}` (RX2). MD6 (K.2) is this read (Y1, applied). The FLOW record
+    `x.[any-taint]/∅ → ret.[any-taint]/∅` N gives `a.[any-taint](T)/{g}` no result: a `*`-mark must premise is read by
+    `definiteMustPart` in every lane (`Summary.kt:42-52`), which needs `{g} ⊆ ∅`; the inside caller fact
+    `a.[any-taint](T)/∅` gives N. -/
 theorem ds12_md6 :
     callCur ctxF .savedDirect (callM a r) (pM a [] [g] T).n (row (pM x [] [] T) (pM ret [] [] T).n) =
       [(pM r [] [] T).d] ∧
@@ -1504,9 +1505,10 @@ theorem nze6b_input :
     callNew ctxF .current (callM p r) (pS p [] [] T).d (row (pS x []) (pS ret []).d) = [(pS r [] [] T).d] := by
   decide
 
-/-- The run-1 cover (Y2): a FLOW `$` caller fact at the premise of `x.*/{g} → ret.*/{g}` keeps its tail, `r.$` D,
-    through an N row and through a D row (`EdgeApplication.kt:107-108`); the reference `concat` gives `ret.[any]` D
-    (`normalize`, LD1). -/
+/-- The run-1 cover (Y2, closed with no change): a FLOW `$` caller fact at the premise of `x.*/{g} → ret.*/{g}` keeps
+    its tail, `r.$` D, through an N row and through a D row (`EdgeApplication.kt:107-108`); the reference `concat` gives
+    `ret.[any]` D (`normalize`, LD1). Not a difference: `$` has no field after it, so `r.$` holds `{g}`; and run 1 has
+    no exclusions, so this row does not occur. -/
 theorem run1_cover_keeps_tail :
     callCur ctxRun1 .current (callM p r) (pE p []).n (row (pS x [] [g]) (pS ret [] [g]).n) = [(pE r []).d] ∧
     callCur ctxRun1 .current (callM p r) (pE p []).n (row (pS x [] [g]) (pS ret [] [g]).d) = [(pE r []).d] ∧
@@ -1525,11 +1527,15 @@ theorem b_discharge_call_cut :
       [(pA r [f] (some .wo)).d] := by
   decide
 
-/-- C2 cuts the added fact first (`RestrictedInitialEmission.kt:16`): at field limit 1 `x.f.g.*/∅` N is cut to
-    `x.f.[any]` D, which gives `x.f.*/∅` N and `x.$` N at the entry `x.[any]`; the uncut fact gives none. The run-2
-    carry inside `c2Cur`/`c2New` (SC1a, SC1b) and its absence in run 4. -/
+/-- EX1: C2 cuts the added fact first (`RestrictedInitialEmission.kt:16`): at field limit 1 `x.f.g.*/∅` N is cut to
+    `x.f.[any]` D, which gives `x.f.*/∅` N and `x.$` N at the entry `x.[rw-any]` (CURRENT and NEW), `x.$` N at
+    `x.[ro-any]` (ES1) and `x.f.*/∅` N at `x.[wo-any]` (ES3); the uncut fact gives none. The run-2 carry inside
+    `c2Cur`/`c2New` (SC1a, SC1b) and its absence in run 4. -/
 theorem c2_cut_carry :
     polL1.c2Cur [pair (pA x []) (pS ret []) .rw] (pS x [f, g]).n = [(pS x [f]).n, (pE x []).n] ∧
+    polL1.c2New [pair (pA x []) (pS ret []) .rw] (pS x [f, g]).n = [(pS x [f]).n, (pE x []).n] ∧
+    polL1.c2New [pair (pA x []) (pS ret []) .ro] (pS x [f, g]).n = [(pE x []).n] ∧
+    polL1.c2New [pair (pA x []) (pS ret []) .wo] (pS x [f, g]).n = [(pS x [f]).n] ∧
     polL1.c2CurCell (pA x []) (pS x [f, g]).n = [] ∧
     pol2L1.c2Cur [] (pA .static [C, fp] (some .rw) T).d = [(pS .static [C, fp] [] T).d, (pS .static [C, fp]).n] ∧
     pol2L1.c2New [] (pA .static [C, fp] (some .rw) T).d = [(pS .static [C, fp]).n] ∧
@@ -1711,8 +1717,8 @@ def readAgrees (run1 : Bool) (role : Role) : Bool :=
 
 set_option maxHeartbeats 4000000 in
 /-- Over paths `[]`, `x.f`, `x.f.g`, the four tails, the marks `*` and `T`, the exclusions `∅`, `{g}`, `{g, h}`, `{f}`
-    and both layers: the engine read (`selects`) equals the reference `satisfies` except class (a) in a restricted run
-    and class (b) in a saved read; in run 1 (no must premise, W8) they are equal. `read_differs` gives one vector of
+    and both layers: the engine read (`selects`) equals the reference `satisfies` except class (a) (RX1) in a restricted
+    run and class (b) (RX2) in a saved read; in run 1 (no must premise, W8) they are equal. `read_differs` gives one vector of
     each class. -/
 theorem read_sweep :
     readAgrees false .current ∧ readAgrees false .savedDirect ∧ readAgrees false .savedOpposite ∧

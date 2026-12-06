@@ -1168,7 +1168,8 @@ structure Ctx where
 
   The engine selects the part of the caller tree that a premise reads; a leaf is selected or not. The reference
   `satisfies` (`Reference.kt:185-201`, above) is not called by summary application; `selects` is the read the engine
-  runs. They differ in two places (`Ex.read_differs`; on every small pattern `Ex.read_sweep`): a STAR leaf `x.f.*/E` with `E ≠ ∅`, `E ⊆ E'` at a concrete must
+  runs (spec §2, the read). They differ in two places (spec RX1, RX2; `Ex.read_differs`; on every small pattern
+  `Ex.read_sweep`): a STAR leaf `x.f.*/E` with `E ≠ ∅`, `E ⊆ E'` at a concrete must
   premise `x.f.[any-taint](T)/E'` (`satisfies` reads it, `selects` does not); and a saved record read of a concrete
   premise that is not STAR, where `selects` adds the applicable part (`below`): an `[any]` or must leaf below the
   premise, or a must leaf `x.f.[any-taint](T)/E` with `E' ⊂ E` at it. The second difference is the provisional lane of
