@@ -1003,14 +1003,14 @@ theorem nz5 :
       [row (pS x []) (pA ret [g] (some .ro)).d, row (pS x []) (pA ret [h] (some .ro)).d] := by
   decide
 
-/-- NZ6a: an equal position: `ro ⊔ wo = rw`. NZ6b: a covered row: dropped, the covering row gets `ro ⊔ lift(ro)`. -/
+/-- NZ6a: an equal position: `ro ⊔ wo = rw`. NZ6b (round 40): a row below an `ro` row: both rows stay. -/
 theorem nz6 :
     insertNew false [row (pS x []) (pA ret [] (some .ro)).d] (row (pS x []) (pA ret [] (some .wo)).d) =
       [row (pS x []) (pA ret [] (some .rw)).d] ∧
     insertCur [row (pS x []) (pA ret [] (some .ro)).d] (row (pS x []) (pA ret [] (some .wo)).d) =
       [row (pS x []) (pA ret []).d] ∧
     insertNew false [row (pS x []) (pA ret [] (some .ro)).d] (row (pS x []) (pA ret [f] (some .ro)).d) =
-      [row (pS x []) (pA ret [] (some .rw)).d] := by
+      [row (pS x []) (pA ret [] (some .ro)).d, row (pS x []) (pA ret [f] (some .ro)).d] := by
   decide
 
 /-- LX1, LX2, LX6: the cut at field limit 1 under a `$` start (the CT rows): `wo` for `$/∅` and for a TAINT `$` start
@@ -1140,22 +1140,28 @@ theorem st1_st5 :
     insertCur [rk [] .ro] (rk [] .wo) = [row (pS x []) (pA ret []).d] := by
   decide
 
-/-- ST6-ST6d: a covered row below: dropped; the covering row lift-joins. -/
+/-- ST6-ST6d (round 40): a row below an `ro` or `wo` row: both rows stay (Q-B, Z1); below an `rw` row: dropped. -/
 theorem st6 :
-    insertNew false [rk [] .ro] (rk [f] .rw) = [rk [] .rw] ∧
-    insertNew false [rk [] .ro] (rk [f] .ro) = [rk [] .rw] ∧
-    insertNew false [rk [] .wo] (rk [f] .wo) = [rk [] .wo] ∧
-    insertNew false [rk [] .ro] (rk [f] .wo) = [rk [] .rw] ∧
+    insertNew false [rk [] .ro] (rk [f] .rw) = [rk [] .ro, rk [f] .rw] ∧
+    insertNew false [rk [] .ro] (rk [f] .ro) = [rk [] .ro, rk [f] .ro] ∧
+    insertNew false [rk [] .wo] (rk [f] .wo) = [rk [] .wo, rk [f] .wo] ∧
+    insertNew false [rk [] .ro] (rk [f] .wo) = [rk [] .ro, rk [f] .wo] ∧
     insertNew false [rk [] .rw] (rk [f] .ro) = [rk [] .rw] ∧ insertNew false [rk [] .rw] (rk [f] .wo) = [rk [] .rw] ∧
     insertNew false [rk [] .rw] (rk [f] .rw) = [rk [] .rw] := by
   decide
 
-/-- ST7-ST7b: a new row above: the stored row goes, the new row lift-joins it. -/
+/-- ST7-ST7c (round 40): a new `ro` or `wo` row above: both rows stay; a new `rw` row above drops the stored row. -/
 theorem st7 :
-    insertNew false [rk [f] .rw] (rk [] .ro) = [rk [] .rw] ∧
-    insertNew false [rk [f] .wo] (rk [] .wo) = [rk [] .wo] ∧
-    insertNew false [rk [f] .wo] (rk [] .ro) = [rk [] .rw] ∧
+    insertNew false [rk [f] .rw] (rk [] .ro) = [rk [f] .rw, rk [] .ro] ∧
+    insertNew false [rk [f] .wo] (rk [] .wo) = [rk [f] .wo, rk [] .wo] ∧
+    insertNew false [rk [f] .wo] (rk [] .ro) = [rk [f] .wo, rk [] .ro] ∧
+    insertNew false [rk [f] .ro] (rk [] .rw) = [rk [] .rw] ∧
     insertCur [rk [f] .wo] (rk [] .ro) = [row (pS x []) (pA ret []).d] := by
+  decide
+
+/-- ST7d (round 40, Q-A then the re-check): a join to `rw` drops the rows below that the `ro` row kept. -/
+theorem st7d :
+    insertNew false (insertNew false [rk [] .ro] (rk [f] .ro)) (rk [] .wo) = [rk [] .rw] := by
   decide
 
 /-- ST8: an N STAR row and a D `[any]` row: two rows. -/
@@ -1163,14 +1169,35 @@ theorem st8 :
     insertNew false [row (pS x []) (pS ret []).n] (rk [] .ro) = [row (pS x []) (pS ret []).n, rk [] .ro] := by
   decide
 
-/-- ST9: TAINT STAR leaves under an `[rw-any](T)` row: covered, `rw` stays. ST9a: under `[ro-any](T)`: `ro ⊔ wo = rw`. -/
+/-- ST9: TAINT STAR leaves under an `[rw-any](T)` row: covered, `rw` stays. ST9a (round 40): under `[ro-any](T)`: both
+    rows stay. -/
 theorem st9 :
     insertNew false [row (pS x [] [] T) (pA ret [] (some .rw) T).d] (row (pS x [] [] T) (pS ret [] [] T).d) =
       [row (pS x [] [] T) (pA ret [] (some .rw) T).d] ∧
     insertNew false [row (pS x [] [] T) (pA ret [] (some .rw) T).d] (row (pS x [] [] T) (pS ret [f] [] T).d) =
       [row (pS x [] [] T) (pA ret [] (some .rw) T).d] ∧
     insertNew false [row (pS x [] [] T) (pA ret [] (some .ro) T).d] (row (pS x [] [] T) (pS ret [f] [] T).d) =
-      [row (pS x [] [] T) (pA ret [] (some .rw) T).d] := by
+      [row (pS x [] [] T) (pA ret [] (some .ro) T).d, row (pS x [] [] T) (pS ret [f] [] T).d] := by
+  decide
+
+/-- VECTOR Z2: a STAR row holds the derivations of the STAR rows that it covers (CURRENT `subsumes`: `∅ ⊆ {g}`). The
+    round-39 law then gives `ro` in one order, although `lift` of the `{g}` derivation is `rw` (LF5), and `rw` in the
+    other order. The round-40 law gives one store in both orders. -/
+theorem z2_vector :
+    subsumes (pS ret [] [] T).d (pS ret [] [g] T).d = true ∧
+    lift false (pS x [] [] T) (pA ret [] (some .ro) T).d (pS ret [] [g] T).d = some .rw ∧
+    [row (pS x [] [] T) (pS ret [] [g] T).d, row (pS x [] [] T) (pS ret [] [] T).d,
+        row (pS x [] [] T) (pA ret [] (some .ro) T).d].foldl (insertLift39 false) [] =
+      [row (pS x [] [] T) (pA ret [] (some .ro) T).d] ∧
+    [row (pS x [] [] T) (pA ret [] (some .ro) T).d, row (pS x [] [] T) (pS ret [] [g] T).d,
+        row (pS x [] [] T) (pS ret [] [] T).d].foldl (insertLift39 false) [] =
+      [row (pS x [] [] T) (pA ret [] (some .rw) T).d] ∧
+    [row (pS x [] [] T) (pS ret [] [g] T).d, row (pS x [] [] T) (pS ret [] [] T).d,
+        row (pS x [] [] T) (pA ret [] (some .ro) T).d].foldl (insertNew false) [] =
+      [row (pS x [] [] T) (pS ret [] [] T).d, row (pS x [] [] T) (pA ret [] (some .ro) T).d] ∧
+    [row (pS x [] [] T) (pA ret [] (some .ro) T).d, row (pS x [] [] T) (pS ret [] [g] T).d,
+        row (pS x [] [] T) (pS ret [] [] T).d].foldl (insertNew false) [] =
+      [row (pS x [] [] T) (pA ret [] (some .ro) T).d, row (pS x [] [] T) (pS ret [] [] T).d] := by
   decide
 
 /-- ST10: other mark exclusions at one root and tail: one row, the intersection, `rw` (LF9). ST11: more excluded marks
@@ -1180,6 +1207,73 @@ theorem st10_st11 :
         (row (pS x []) (pA ret [] (some .ro) (.star [markB])).d) = [rk [] .rw] ∧
     insertNew false [rk [] .ro] (row (pS x []) (pA ret [] (some .ro) (.star [markA])).d) = [rk [] .rw] := by
   decide
+
+/-! ### Order checks of the round-40 store law (bounded) -/
+
+def orders3 {α : Type} (a b c : α) : List (List α) := [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]
+
+def kindLeOpt : Option Kind → Option Kind → Bool
+  | some kind1, some kind2 => kind1.le kind2
+  | _, _ => true
+
+/-- `stored` gives at least the claim of `other`: the same row, a drop by the round-40 cover, or the same position with
+    a kind at least as weak and no more excluded marks. -/
+def claimCovers (stored other : Row) : Bool :=
+  stored == other || dropsCovered stored other ||
+    (samePos stored other && kindLeOpt other.concl.kind stored.concl.kind &&
+      match stored.concl.mark, other.concl.mark with
+      | .star excluded1, .star excluded2 => excluded1.all (excluded2.contains ·)
+      | _, _ => true)
+
+/-- Two stores with the same claims. (CURRENT itself keeps a row below a merged mark exclusion in one order only.) -/
+def sameClaims (store1 store2 : List Row) : Bool :=
+  store1.all (fun row => store2.any (claimCovers · row)) && store2.all (fun row => store1.any (claimCovers · row))
+
+def orderFree (insert : List Row → Row → List Row) (rows : List Row) : Bool :=
+  rows.all fun row1 => rows.all fun row2 => rows.all fun row3 =>
+    (orders3 row1 row2 row3).all fun order => sameClaims (order.foldl insert []) ([row1, row2, row3].foldl insert [])
+
+/-- TAINT rows of one premise: `[ro|wo|rw-any](T)` at and below `ret`, STAR leaves with `∅` and `{g}` at and below. -/
+def orderRowsTaint : List Row :=
+  ([[], [f]].flatMap fun path => [Kind.ro, .wo, .rw].map fun kind => row (pS x [] [] T) (pA ret path (some kind) T).d) ++
+    [row (pS x [] [] T) (pS ret [] [] T).d, row (pS x [] [] T) (pS ret [] [g] T).d,
+      row (pS x [] [] T) (pS ret [f] [] T).d, row (pS x [] [] T) (pS ret [f] [g] T).d]
+
+/-- FLOW rows of one premise: `[ro|wo|rw-any]` at and below `ret`, mark exclusions at `ret`, a STAR leaf below. -/
+def orderRowsFlow : List Row :=
+  ([[], [f]].flatMap fun path => [Kind.ro, .wo, .rw].map fun kind => row (pS x []) (pA ret path (some kind)).d) ++
+    [row (pS x []) (pA ret [] (some .ro) (.star [markA])).d, row (pS x []) (pA ret [] (some .wo) (.star [markB])).d,
+      row (pS x []) (pS ret [f] []).d]
+
+/-- CHECK (bounded): the round-40 law gives the same claims in each order of each three rows. -/
+theorem insertNew_order_taint : orderFree (insertNew false) orderRowsTaint = true := by decide
+theorem insertNew_order_flow : orderFree (insertNew false) orderRowsFlow = true := by decide
+
+/-- The per-pair permission (not the round-40 law): a stored row drops a row that it covers where the lift of the
+    covered row is at most its kind (`lift = none`: any kind); an equal position joins as `insertNew`. -/
+def permitsPair (stored row : Row) : Bool :=
+  rowCovers stored row && (stored.concl.kind == none || stored.concl.kind == some .rw ||
+    match lift false stored.premise stored.concl row.concl, stored.concl.kind with
+    | none, _ => true
+    | some kind, some storedKind => kind.le storedKind
+    | some _, none => true)
+
+def insertPermitted (store : List Row) (row : Row) : List Row :=
+  if store.any (samePos · row) then
+    let merged := store.map fun stored => if samePos stored row then mergeEqual stored row else stored
+    let raised := (store.filter fun stored => samePos stored row &&
+        (mergeEqual stored row).concl.kind != stored.concl.kind).map fun stored => (stored, mergeEqual stored row)
+    merged.filter fun other => !raised.any fun (before, after) =>
+      other != after && rowCovers before other && permitsPair after other
+  else if store.any (permitsPair · row) then store
+  else store.filter (fun stored => !permitsPair row stored) ++ [row]
+
+/-- VECTOR (Z1): the per-pair permission depends on the order on the TAINT and on the FLOW rows. -/
+theorem insertPermitted_order_vector :
+    orderFree insertPermitted orderRowsTaint = false ∧ orderFree insertPermitted orderRowsFlow = false := by decide
+
+/-- VECTOR (Z1, Z2): the round-39 law depends on the order on the TAINT rows. -/
+theorem insertLift39_order_vector : orderFree (insertLift39 false) orderRowsTaint = false := by decide
 
 /-! ## The engine trees: leaf views, group keys, NZ5 -/
 
@@ -1852,6 +1946,12 @@ end ApSpec.AnyKindsOps.Ex
 #print axioms ApSpec.AnyKindsOps.Ex.st8
 #print axioms ApSpec.AnyKindsOps.Ex.st9
 #print axioms ApSpec.AnyKindsOps.Ex.st10_st11
+#print axioms ApSpec.AnyKindsOps.Ex.st7d
+#print axioms ApSpec.AnyKindsOps.Ex.z2_vector
+#print axioms ApSpec.AnyKindsOps.Ex.insertNew_order_taint
+#print axioms ApSpec.AnyKindsOps.Ex.insertNew_order_flow
+#print axioms ApSpec.AnyKindsOps.Ex.insertLift39_order_vector
+#print axioms ApSpec.AnyKindsOps.Ex.insertPermitted_order_vector
 #print axioms ApSpec.AnyKindsOps.Ex.trees_one_leaf
 #print axioms ApSpec.AnyKindsOps.Ex.trees_taint_node
 #print axioms ApSpec.AnyKindsOps.Ex.trees_nz5

@@ -34,8 +34,11 @@ import ApSpec.RoAny
   * §12 Demand kinds: no kind narrows a start (`every_kind_allows_full_conn`); the pair kind under a wider instance or
     region (`ro_inst_widen`, `wo_inst_widen_vector`, `ro_region_widen_vector`); P-K5 (NOT ADOPTED, spec §5 RF1), the
     pair kind refines an rw row at its exit (`refine_sound`) and its VECTORS.
-  * §13 Cover lift: a covered row below gives wo or rw to the covering row (`liftBelow_sound`,
-    `liftBelow_ro_vector`, `cover_join_sound`); the store with the lift keeps the CURRENT positions (`insertLift_forget`).
+  * §13 Cover lift (round 8, replaced by §13a in round 40): a covered row below gives wo or rw to the covering row
+    (`liftBelow_sound`, `liftBelow_ro_vector`, `cover_join_sound`); positions as CURRENT (`insertLift_forget`).
+  * §13a The round-40 store law: equal positions join (Q-A); only an `rw` row drops another row, else both rows stay
+    (Q-B); the per-pair permission is sound (`permitted_cover_sound`) but order dependent (`permitted_order_vector`);
+    the round-40 law is order independent (`insertRw_order_triples`) and CURRENT for `rw` rows (`insertKeep_rw`).
   * §14 The `$` start at an `[ro-any]` entry (ES1): a `$` start serves a moved leaf
     (`dollar_serves_moved`); a read below a STAR fact and a join are moved (`read_star_moved`, `moved_join`); `ro` alone
     is not moved (`ro_not_moved_vector`).
@@ -1625,6 +1628,7 @@ theorem drop_form_uncovered : ¬ ∃ result ∈ applyDrop true [⟨.ro, [7]⟩] 
 structure Row (Pos : Type) where
   position : Pos
   kind : Kind
+  deriving DecidableEq, Repr
 
 /-- CURRENT insertion (FlowGroup law, abstract cover relation): a covered new row is dropped; a new row removes the
     rows that it covers. `covers` is reflexive: an equal row is a duplicate. -/
@@ -2006,6 +2010,186 @@ theorem insertLift_count {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos �
       (insertCurrent covers (store.map Row.position) newRow.position).length := by
   rw [← insertLift_forget covers lift hreflexive store newRow, List.length_map]
 
+/-! ## §13a The store law of round 40 (user decisions Q-A, Q-B; Z1, Z2)
+
+  Round 40 replaces the cover lift of §13. The kind is part of the fact. Equal positions join into one row (Q-A, §10).
+  A cover that the kinds do not permit keeps both rows (Q-B). `permits` is the cover of one pair of rows: sound
+  (`permitted_cover_sound`). Z1: with the join of Q-A, a per-pair permission makes the store depend on the arrival
+  order (`permitted_order_vector`). Z2 (the real rows, `AnyKindsOpsExamples`): a row without a kind (STAR) can hold
+  derivations that it covered, so its lift is not known. The round-40 law: only an `rw` row (or, as CURRENT, a row
+  without a kind) drops another row; equal positions join; a join that gives `rw` drops the rows that the row covers.
+  It is order independent (`insertRw_order_triples`). -/
+
+/-- `kind1 ⊑ kind2`: `kind2` claims at most what `kind1` claims; `rw` is the top. -/
+def Kind.le (kind1 kind2 : Kind) : Bool := kind1 == kind2 || kind2 == .rw
+
+theorem Kind.le_holds (kind1 kind2 : Kind) (region inst : Region) (conn : Conn) (hle : kind1.le kind2 = true)
+    (hkind : kind1.Holds region inst conn) : kind2.Holds region inst conn := by
+  cases kind1 <;> cases kind2 <;> first | exact hkind | trivial | simp [Kind.le] at hle
+
+theorem Kind.le_join (kind1 kind2 : Kind) : kind1.le kind2 = (kind1.join kind2 == kind2) := by
+  cases kind1 <;> cases kind2 <;> rfl
+
+theorem Kind.le_rw (kind : Kind) : kind.le .rw = true := by cases kind <;> rfl
+
+/-- A permitted cover is sound: the covering kind holds on the covered derivation read on its region. -/
+theorem permitted_cover_sound (coveringKind coveredKind : Kind) (inst : Region) (coveredConn : Conn) (rest : Path)
+    (hle : (liftBelow coveredKind).le coveringKind = true) (hcovered : coveredKind.Holds Whole inst coveredConn) :
+    coveringKind.Holds Whole inst (shiftConn coveredConn rest) :=
+  Kind.le_holds _ _ _ _ _ hle (liftBelow_sound coveredKind inst coveredConn rest hcovered)
+
+/-- VECTORS of the per-pair permission: an `ro` row below is not permitted under an `ro` row (ST6a) nor under a `wo`
+    row; a `wo` row below is permitted under a `wo` row (ST6b; round 40 keeps both rows, Z1); every row below is
+    permitted under an `rw` row (ST6d). -/
+theorem permitted_vectors :
+    (liftBelow .ro).le .ro = false ∧ (liftBelow .ro).le .wo = false ∧ (liftBelow .wo).le .wo = true ∧
+      (liftBelow .wo).le .ro = false ∧ (liftBelow .ro).le .rw = true ∧ (liftBelow .rw).le .rw = true := by
+  decide
+
+/-- The permitted cover of a stored row over a new row. -/
+def permits {Pos : Type} (covers : Pos → Pos → Bool) (lift : Kind → Kind) (covering covered : Row Pos) : Bool :=
+  covers covering.position covered.position && (lift covered.kind).le covering.kind
+
+/-- NEW insertion (round 40). An equal position joins (Q-A); a joined row whose kind changed removes the rows that it
+    covers with permission. A new row that a stored row covers with permission is dropped. Otherwise the new row is
+    added and removes the rows that it covers with permission. A cover without permission keeps both rows (Q-B). -/
+def insertKeep {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos → Bool) (lift : Kind → Kind)
+    (store : List (Row Pos)) (newRow : Row Pos) : List (Row Pos) :=
+  if store.any (fun stored => decide (stored.position = newRow.position)) then
+    let merged := store.map (fun stored =>
+      if stored.position = newRow.position then { stored with kind := stored.kind.join newRow.kind } else stored)
+    let changed := (store.filter (fun stored => decide (stored.position = newRow.position) &&
+      decide (stored.kind.join newRow.kind ≠ stored.kind))).map
+        (fun stored => { stored with kind := stored.kind.join newRow.kind })
+    merged.filter (fun stored =>
+      !changed.any (fun joined => decide (joined.position ≠ stored.position) && permits covers lift joined stored))
+  else if store.any (fun stored => permits covers lift stored newRow) then store
+  else newRow :: store.filter (fun stored => !permits covers lift newRow stored)
+
+theorem filter_const_true {α : Type} (list : List α) : list.filter (fun _ => true) = list := by
+  induction list with
+  | nil => rfl
+  | cons head tail ih => simp [List.filter, ih]
+
+theorem any_congr_mem {α : Type} (list : List α) (p q : α → Bool) (h : ∀ item ∈ list, p item = q item) :
+    list.any p = list.any q := by
+  induction list with
+  | nil => rfl
+  | cons head tail ih =>
+    simp only [List.any_cons]
+    rw [h head (List.mem_cons_self ..), ih (fun item hmem => h item (List.mem_cons_of_mem _ hmem))]
+
+/-- R0 anchor: with every kind `rw` (CURRENT), the NEW store has the CURRENT positions. -/
+theorem insertKeep_rw {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos → Bool) (lift : Kind → Kind)
+    (hreflexive : ∀ position, covers position position = true) (store : List (Row Pos)) (newRow : Row Pos)
+    (hstore : ∀ stored ∈ store, stored.kind = .rw) (hnew : newRow.kind = .rw) :
+    (insertKeep covers lift store newRow).map Row.position =
+      insertCurrent covers (store.map Row.position) newRow.position := by
+  have hperm : ∀ covering covered : Row Pos, covering.kind = .rw →
+      permits covers lift covering covered = covers covering.position covered.position := by
+    intro covering covered h
+    simp [permits, h, Kind.le_rw]
+  unfold insertKeep insertCurrent
+  have hany : (store.map Row.position).any (fun stored => covers stored newRow.position) =
+      store.any (fun stored => permits covers lift stored newRow) := by
+    rw [List.any_map]
+    exact any_congr_mem store _ _ (fun stored hmem => (hperm stored newRow (hstore stored hmem)).symm)
+  by_cases h1 : store.any (fun stored => decide (stored.position = newRow.position)) = true
+  · have hc : (store.map Row.position).any (fun stored => covers stored newRow.position) = true := by
+      rw [List.any_map]
+      rw [List.any_eq_true] at h1 ⊢
+      obtain ⟨stored, hmem, heq⟩ := h1
+      refine ⟨stored, hmem, ?_⟩
+      simp only [Function.comp]
+      rw [of_decide_eq_true heq]; exact hreflexive _
+    rw [if_pos h1, if_pos hc]
+    have hchanged : store.filter (fun stored => decide (stored.position = newRow.position) &&
+        decide (stored.kind.join newRow.kind ≠ stored.kind)) = [] := by
+      have hall : ∀ rows : List (Row Pos), (∀ stored ∈ rows, stored.kind = .rw) →
+          rows.filter (fun stored => decide (stored.position = newRow.position) &&
+            decide (stored.kind.join newRow.kind ≠ stored.kind)) = [] := by
+        intro rows
+        induction rows with
+        | nil => intro _; rfl
+        | cons head tail ih =>
+          intro hrows
+          have hhead : (decide (head.position = newRow.position) &&
+              decide (head.kind.join newRow.kind ≠ head.kind)) = false := by
+            rw [hrows head (List.mem_cons_self ..), hnew]
+            have hfalse : decide (Kind.rw.join Kind.rw ≠ Kind.rw) = false := rfl
+            rw [hfalse, Bool.and_false]
+          rw [List.filter_cons, hhead]
+          exact ih (fun stored hmem => hrows stored (List.mem_cons_of_mem _ hmem))
+      exact hall store hstore
+    simp only [hchanged, List.map_nil, List.any_nil, Bool.not_false]
+    rw [filter_const_true, List.map_map]
+    apply List.map_congr_left
+    intro stored _
+    simp only [Function.comp]
+    split <;> rfl
+  · rw [if_neg h1]
+    by_cases h2 : store.any (fun stored => permits covers lift stored newRow) = true
+    · rw [if_pos h2, if_pos (hany.trans h2)]
+    · rw [if_neg h2, if_neg (by rw [hany]; exact h2), List.map_cons, List.filter_map]
+      congr 1
+      congr 1
+      apply List.filter_congr
+      intro stored _
+      simp only [Function.comp]
+      rw [hperm newRow stored hnew]
+
+/-- The round-40 store law: the cover by an `rw` row only (`lift` is `rw` for every row). -/
+def insertRw {Pos : Type} [DecidableEq Pos] (covers : Pos → Pos → Bool) (store : List (Row Pos)) (newRow : Row Pos) :
+    List (Row Pos) :=
+  insertKeep covers (fun _ => .rw) store newRow
+
+/-- A cover of the round-40 law is sound: the covering row is `rw`. -/
+theorem insertRw_permits {Pos : Type} (covers : Pos → Pos → Bool) (covering covered : Row Pos)
+    (h : permits covers (fun _ => .rw) covering covered = true) : covering.kind = .rw := by
+  simp only [permits, Bool.and_eq_true] at h
+  cases hk : covering.kind <;> simp_all [Kind.le]
+
+/-- VECTOR (Q-B, ST6a): an `ro` row below an `ro` row stays: two rows where CURRENT keeps one. -/
+theorem keep_both_grows :
+    insertRw (fun position1 position2 => decide (position1 ≤ position2)) [⟨0, .ro⟩] (⟨1, .ro⟩ : Row Nat) =
+      [⟨1, .ro⟩, ⟨0, .ro⟩] ∧
+    insertCurrent (fun position1 position2 => decide (position1 ≤ position2)) [0] 1 = [0] := by
+  decide
+
+/-- VECTOR (Q-A, then the re-check): the join `ro ⊔ rw = rw` at 0 drops the `ro` row below. -/
+theorem rejoin_removes :
+    insertRw (fun position1 position2 => decide (position1 ≤ position2)) [⟨1, .ro⟩, ⟨0, .ro⟩]
+      (⟨0, .rw⟩ : Row Nat) = [⟨0, .rw⟩] := by
+  decide
+
+/-- The rows of the order checks: three positions on one path (`0` above `1` above `2`), each kind. -/
+def orderRows : List (Row Nat) := [0, 1, 2].flatMap fun position => [.ro, .wo, .rw].map fun kind => ⟨position, kind⟩
+
+def sameRows (rows1 rows2 : List (Row Nat)) : Bool :=
+  rows1.all (fun row => rows2.any fun other => other.position == row.position && other.kind == row.kind) &&
+    rows2.all (fun row => rows1.any fun other => other.position == row.position && other.kind == row.kind)
+
+def onPath (position1 position2 : Nat) : Bool := decide (position1 ≤ position2)
+
+def insertAllPermitted (rows : List (Row Nat)) : List (Row Nat) := rows.foldl (insertKeep onPath liftBelow) []
+def insertAllRw (rows : List (Row Nat)) : List (Row Nat) := rows.foldl (insertRw onPath) []
+
+def orders3 {α : Type} (a b c : α) : List (List α) := [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]
+
+/-- VECTOR Z1: Q-A with the per-pair permission depends on the order. `(1, wo)` that `(0, wo)` dropped first does not
+    join `(1, ro)` later. -/
+theorem permitted_order_vector :
+    insertAllPermitted [⟨0, .wo⟩, ⟨1, .ro⟩, ⟨1, .wo⟩] = [⟨1, .rw⟩, ⟨0, .wo⟩] ∧
+      insertAllPermitted [⟨0, .wo⟩, ⟨1, .wo⟩, ⟨1, .ro⟩] = [⟨1, .ro⟩, ⟨0, .wo⟩] := by
+  decide
+
+/-- CHECK (bounded): the round-40 law gives one store for each order of each three rows of `orderRows`. -/
+theorem insertRw_order_triples :
+    orderRows.all (fun row1 => orderRows.all fun row2 => orderRows.all fun row3 =>
+      (orders3 row1 row2 row3).all fun order => sameRows (insertAllRw order) (insertAllRw [row1, row2, row3])) =
+      true := by
+  decide
+
 /-! ## §14 The `$` start at an `[ro-any]` entry (round 11, PROPOSED ES1)
 
   A `$` start tracks the root of the entry fact; NZ1 extends its rows by object identity. It serves the flows of a
@@ -2224,6 +2408,15 @@ end ApSpec.AnyKinds
 #print axioms ApSpec.AnyKinds.cover_join_sound
 #print axioms ApSpec.AnyKinds.insertLift_forget
 #print axioms ApSpec.AnyKinds.insertLift_count
+#print axioms ApSpec.AnyKinds.Kind.le_holds
+#print axioms ApSpec.AnyKinds.permitted_cover_sound
+#print axioms ApSpec.AnyKinds.permitted_vectors
+#print axioms ApSpec.AnyKinds.insertKeep_rw
+#print axioms ApSpec.AnyKinds.insertRw_permits
+#print axioms ApSpec.AnyKinds.keep_both_grows
+#print axioms ApSpec.AnyKinds.rejoin_removes
+#print axioms ApSpec.AnyKinds.permitted_order_vector
+#print axioms ApSpec.AnyKinds.insertRw_order_triples
 #print axioms ApSpec.AnyKinds.dollar_serves_moved
 #print axioms ApSpec.AnyKinds.read_star_moved
 #print axioms ApSpec.AnyKinds.moved_join

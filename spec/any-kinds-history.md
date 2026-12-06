@@ -89,6 +89,10 @@ User words that started rules (the spec states the rules without them):
 | 20 | U-K15, LX | "If we have x.$ -- ret.f.[wo-any], this means that the analzyed code simply prepend a bunch of fields before the x object. Thus, when we turn into x.* we are remain correct with wo-any. The key is the summay application point: we should work similar to C2 -- torn wo into rw at the caller side, if we lose the exclusion" |
 | ro-any record (U-RO2) | the key rule | "produce `y.[any-taint]` NORMAL" |
 | earlier | Q-E1 (a) rejected | "it is not true that nothing changes in initial emission" |
+| 40 | kinds in the fact (§8.2, B8) | "ro/wo/rw are a new kinds (instead of any). We should handle them as any other kind -- keep inside the fact" |
+| 40 | no new subsumption rule (§6, LJ4) | "demand edge subsumption is not obvious. Do we have similar subsumption rule right now? If we don't have similar rule -- we shouldn't add a new one and we must kepp the both edges" |
+| 40 | delivery of a join (DV1) | "According to our spec, whedn we promote ro -> rw, we must redeliver the edge" |
+| 40 | Q-A, Q-B (§6) | "Q-A -- join into single rw row / Q-B -- keep both" |
 
 ## 3. Round log
 
@@ -472,6 +476,45 @@ no exclusions in run-1; Y3, Y4 -- apply"):
   `AnyKindsEmission.reads` (the path gate of `satisfyingPart`); `c2_cut_carry` adds the NEW values at `rw`, `ro` and
   `wo` entries. 153 example theorems; `lake build` passes; axioms `propext`, `Quot.sound`. The replaced spec text:
   §10.17. No engine change.
+
+Round 40 (user, 6 Dec, on the implementation proposal e37712858): "1) ro/wo/rw are a new kinds (instead of any). We
+should handle them as any other kind -- keep inside the fact"; on Q1 (the LJ4 lift): "If we don't have similar rule --
+we shouldn't add a new one and we must kepp the both edges"; on Q2: "when we promote ro -> rw, we must redeliver the
+edge"; then "Q-A -- join into single rw row / Q-B -- keep both":
+
+* The kind is part of the fact (§8.2): in equality, hash, the group key and the result keys. B8 CLOSED. The side map
+  of the proposal (its D1) is withdrawn.
+* Q-A: at an equal position the kinds join into one row (K.4); a changed kind is a new fact, which the store delivers
+  (DV1). ST1-ST5, ST10, ST11 keep their NEW values.
+* Q-B: a cover that the kinds do not permit keeps both rows. Applying it to the store law gave two findings:
+  * Z1 (order): with the Q-A join, a cover by an `ro` or `wo` row makes the store depend on the arrival order. A row
+    that such a row dropped cannot join a later row at its own position: `(0, wo)`, `(1, ro)`, `(1, wo)` give
+    `(1, rw)`, `(0, wo)`; `(0, wo)`, `(1, wo)`, `(1, ro)` give `(1, ro)`, `(0, wo)` (`permitted_order_vector`). Scratch
+    `#eval` counts on the real order rows (round 40, three rows, every order, claims compared): the per-pair
+    permission 36 TAINT and 6 FLOW triples; the round-39 lift-join 30 TAINT triples; the round-40 law 0 and 0 (also 0
+    on four rows); CURRENT 0 and 0.
+  * Z2 (a soundness gap of round 39): a row without a kind holds the derivations of the rows that it covered (CURRENT
+    `subsumes`: STAR `/∅` covers STAR `/{g}` at one path). LF4 and LF5 read the lift from the syntax of that row. The
+    round-39 lift-join stored `ret.[ro-any](markT)` after `/{g}`, `/∅`, `[ro-any]` although LF5 gives the `/{g}`
+    derivation `rw` (`z2_vector`).
+  * Applied store law (§6): only an `rw` row, or as CURRENT a row without a kind, drops a row of another position; an
+    `ro` or `wo` row drops no other row; a join that gives `rw` drops the rows that the row covers. It is Q-B with the
+    permission read for every derivation that the covered row can hold now or after a later join: only `rw` permits
+    every such derivation. It also matches the round-8 user words ("`ret.[rw-any]` definitely covers the
+    `ret.f.[ro/wo/rw-any]`. But it is not obvious that `[ro-any]` covers the `ret.f`"). The rows that a per-pair
+    permission would still drop (ST6b, ST7a by LF1; ST9b by LF5) keep both rows by Z1 and Z2. The user confirms or
+    names another law.
+  * ST6-ST7b, ST9a, ST9b: both rows stay (DV-K, new). ST7c, ST7d new. LJ1-LJ4, LJ8 (PD3, HS3) apply only `rw` covers;
+    LJ11 (`DiagonalRelations.subtract`) added. The cover lift is gone from K.4, DV1, §8.1, §8.2, ES-S4, E2-S1.
+* B17 CLOSED: the `replaceCovered` stores of LJ4 are read; with only `rw` covers no TAINT derivation is lifted into a
+  FLOW claim. B16 now measures DV-K.
+* Lean: `AnyKinds` §13a (`Kind.le`, `permitted_cover_sound`, `insertKeep`, `insertKeep_rw`, `insertRw`,
+  `insertRw_permits`, `keep_both_grows`, `rejoin_removes`, `permitted_order_vector`, `insertRw_order_triples`);
+  `AnyKindsOps.insertNew` is the round-40 law, `insertLift39` the round-39 law, `insertCur` written out;
+  `AnyKindsOpsExamples`: `nz6`, `st6`, `st7`, `st9` changed, `st7d`, `z2_vector`, the order checks
+  `insertNew_order_taint`, `insertNew_order_flow`, the vectors `insertPermitted_order_vector`,
+  `insertLift39_order_vector`; `AnyKindsImpl` rewritten for the kind in the tree header. 164 + 159 theorems; `lake
+  build` passes; axioms `propext`, `Quot.sound`. The replaced spec text: §10.18. No engine change.
 
 ## 4. Rejected and superseded options
 
@@ -2873,3 +2916,207 @@ passes;
 #### Spec Spec header, VERIFIED changes (round 38 form)
 
 (`entryExcl`, §4.5); round 37 by X7 (the Notation row "companion": CP1, §4.3.1).
+
+### 10.18 Text moved out of the spec (round 40, 6 Dec 2026)
+
+Blurb: round 40 put the kind into the fact, applied Q-A and Q-B to the store (§6), closed B8 and B17 and removed the
+cover lift. The blocks below are the spec text before round 40, word for word.
+
+#### Spec K.4 blurb (round 39 form)
+
+Blurb: two derivations at one position give one row; its kind is the conservative join. A row that covers
+another row joins the lifted kind of the covered row (§6), and every change is re-delivered.
+
+#### Spec K.4 code block (round 39 form)
+
+re-delivery on every change (ro → rw, wo → rw)            -- caller kinds made from the row decay too
+cover: coveringKind := coveringKind ⊔ lift(coveredKind)   -- a cover joins like an equal position (§6)
+
+#### Spec K.4 theorem row liftBelow (round 39 form)
+
+| `liftBelow_sound`, `liftBelow_ro_vector`, `cover_join_sound` | the lift of a covered row below: `wo → wo`, `ro → rw`, `rw → rw`; the joined kind holds on the covering and the covered derivations |
+
+#### Spec §6 (round 39 form)
+
+## 6. Summary storage: subsumption
+
+Blurb: the `FlowGroup` law of CURRENT decides on positions; at an equal position the kinds join (K.4); a cover joins the
+lifted kind of the covered row into the covering row. The same law in F and B.
+
+```
+insertNEW(store, row) :=
+  if a stored row has position(row)   then that row gets kind(stored) ⊔ kind(row)                  -- no new row
+  else if stored rows cover row       then row is dropped (CURRENT);
+                                           each covering row gets kind(stored) ⊔ lift(row)           -- NEW
+  else row :: (store without the rows that row covers) (CURRENT);
+       row gets kind(row) ⊔ ⨆ lift(covered)                                                         -- NEW
+a partly covered row: the covered part lifts into the covering row; the stored rest keeps kind(row)
+positions(insertNEW(store, row)) = insertCURRENT(positions(store), position(row))   -- insert_forget, insertLift_forget
+a change of a stored kind (ro → rw, wo → rw): one re-delivery to the callers of the row (K.4, DV1)
+```
+
+`lift(covered)` is the kind that the flows of the covered row give on the region of the covering row (same premise and
+layer; the covering row excludes no mark that the covered row keeps). A kind is a claim on each derivation of a row
+(K.4), and the covered derivation is then a derivation of the covering row.
+
+| # | Covered row | Position | `lift` | Why | Lean |
+| --- | --- | --- | --- | --- | --- |
+| LF1 | `x.*/∅ → ret.f.[wo-any]` D | below | `wo` | a wider region keeps `wo` | `liftBelow_sound` (`cut_keeps_wo`) |
+| LF2 | `x.*/∅ → ret.f.[ro-any]` D | below | `rw` | in this derivation `ret.g` has no source (not `ro`); an `ro` row claims no `wo` | `liftBelow_ro_vector`, `sub_read_not_wo` |
+| LF3 | `x.*/∅ → ret.f.[rw-any]` D | below | `rw` | no claim | `rw_holds` |
+| LF4 | `x.*(markT)/∅ → ret.f.*(markT)/factExcl` D (identity, DS1) | below | `wo` if `factExcl ⊆ premiseExcl` (every premise location lands below `ret.f`), else `rw` | as the cuts CT1, CT2 | `cut_star_wo`, `cut_not_ro`, `cut_star_exclusion_not_wo` |
+| LF5 | `x.*(markT)/∅ → ret.*(markT)/factExcl` D (identity) | at, tail `*` | `factExcl = ∅`: `ro` and `wo` both hold, so the covering kind stays; `factExcl ≠ ∅`: `rw` | identity on `Inst(factExcl)`: an excluded location has no source, and its premise location has no target | `start_identity`, `ro_region_widen_vector`, `cut_star_exclusion_not_wo` |
+| LF6 | `a.*/∅ → ret.*/∅` D, FLOW (an NZ4 output) | at or below | — | does not occur in NEW (NZ-R1) | — |
+| LF7 | `x.*(markT)/∅ → ret.$(markT)` D | at | `rw` | one premise location (CT6') | `exact_target_not_ro`, `exact_target_not_wo` |
+| LF8 | `x.*(markT)/∅ → ret.[any-taint](markS)/∅` D (MD1-MD7) | at or below | `rw` | a D must fact is a may fact (K.2) | `rw_holds` |
+| LF9 | `x.*/∅ → ret.[ro-any]∖{markA}` D, under `x.*/∅ → ret.[ro-any]` D | at | `rw` | for `markA` the covered derivation has no flow | `empty_conn_rw` |
+
+| # | Dir | Stored row | New row | After: OLD | After: NEW | Label, reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| ST1 | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.[ro-any]` D (a second derivation) | one row `x.*/∅ → ret.[any]` D | one row `x.*/∅ → ret.[ro-any]` D | CHANGED |
+| ST2 | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.[rw-any]` D; `x.*/∅ → ret.[wo-any]` D | one row `x.*/∅ → ret.[any]` D | one row `x.*/∅ → ret.[rw-any]` D | CHANGED; DV1: one re-delivery (`changes_le_one`) |
+| ST3 | F, B | `x.*/∅ → ret.[rw-any]` D | `x.*/∅ → ret.[ro-any]` D; `x.*/∅ → ret.[wo-any]` D; `x.*/∅ → ret.[rw-any]` D | one row `x.*/∅ → ret.[any]` D | one row `x.*/∅ → ret.[rw-any]` D | CHANGED, no re-delivery |
+| ST4 | F, B | `x.*/∅ → ret.[wo-any]` D | `x.*/∅ → ret.[wo-any]` D | one row `x.*/∅ → ret.[any]` D | one row `x.*/∅ → ret.[wo-any]` D | CHANGED |
+| ST5 | F, B | `x.*/∅ → ret.[wo-any]` D | `x.*/∅ → ret.[ro-any]` D; `x.*/∅ → ret.[rw-any]` D | one row `x.*/∅ → ret.[any]` D | one row `x.*/∅ → ret.[rw-any]` D | CHANGED; DV1: one re-delivery, as ST2 |
+| ST6 | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.f.[rw-any]` D (below, same layer) | new row dropped | new row dropped; the stored row becomes `x.*/∅ → ret.[rw-any]` D (`ro ⊔ lift(rw)`) | CHANGED (LF3); DV1: one re-delivery (`cover_join_sound`) |
+| ST6a | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.f.[ro-any]` D (below) | new row dropped | new row dropped; the stored row becomes `x.*/∅ → ret.[rw-any]` D (`ro ⊔ lift(ro)`, `lift(ro) = rw`) | CHANGED (LF2); DV1 |
+| ST6b | F, B | `x.*/∅ → ret.[wo-any]` D | `x.*/∅ → ret.f.[wo-any]` D (below) | new row dropped | new row dropped; the stored row stays `x.*/∅ → ret.[wo-any]` D | CHANGED (LF1) |
+| ST6c | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.f.[wo-any]` D (below) | new row dropped | new row dropped; the stored row becomes `x.*/∅ → ret.[rw-any]` D (`ro ⊔ wo`) | CHANGED (LF1); DV1 |
+| ST6d | F, B | `x.*/∅ → ret.[rw-any]` D | `x.*/∅ → ret.f.[ro-any]` D; `x.*/∅ → ret.f.[wo-any]` D; `x.*/∅ → ret.f.[rw-any]` D | new row dropped | new row dropped; the stored row stays `x.*/∅ → ret.[rw-any]` D | CURRENT kind (`Kind.join_rw`) |
+| ST7 | F, B | `x.*/∅ → ret.f.[rw-any]` D | `x.*/∅ → ret.[ro-any]` D (above) | stored removed, new added | stored removed; the new row is stored as `x.*/∅ → ret.[rw-any]` D (`ro ⊔ lift(rw)`) | CHANGED (LF3); no re-delivery: a new row |
+| ST7a | F, B | `x.*/∅ → ret.f.[wo-any]` D | `x.*/∅ → ret.[wo-any]` D (above) | stored removed, new added | stored removed; the new row is stored as `x.*/∅ → ret.[wo-any]` D | CHANGED (LF1) |
+| ST7b | F, B | `x.*/∅ → ret.f.[wo-any]` D | `x.*/∅ → ret.[ro-any]` D (above) | stored removed, new added | stored removed; the new row is stored as `x.*/∅ → ret.[rw-any]` D (`ro ⊔ wo`) | CHANGED (LF1) |
+| ST8 | F, B | `x.*/∅ → ret.*/∅` N | `x.*/∅ → ret.[ro-any]` D | two rows (layers differ) | same | CURRENT (`O1FlowStar.star_not_cover_may`) |
+| ST9 | F, B | `x.*(markT)/∅ → ret.[rw-any](markT)` D | `x.*(markT)/∅ → ret.*(markT)/∅` D; `x.*(markT)/∅ → ret.f.*(markT)/∅` D (TAINT; in run 1 also FLOW, DS4, DS5) | the `[any]` row covers it | the `[any]` row covers it; it stays `[rw-any]` | CURRENT kind |
+| ST9a | F, B | `x.*(markT)/∅ → ret.[ro-any](markT)` D | `x.*(markT)/∅ → ret.f.*(markT)/∅` D (TAINT identity, below) | the `[any]` row covers it | the stored row becomes `x.*(markT)/∅ → ret.[rw-any](markT)` D (`ro ⊔ wo`) | CHANGED (LF4); DV1 |
+| ST10 | F, B | `x.*/∅ → ret.[ro-any]∖{markA}` D | `x.*/∅ → ret.[ro-any]∖{markB}` D (one root and tail, other mark exclusions) | one row `x.*/∅ → ret.[any]` D: the mark exclusions intersect (`FlowGroup.insert` `Groups.kt:37-49`) | one row `x.*/∅ → ret.[rw-any]` D | CHANGED (LF9: each derivation loses a mark); DV1 |
+| ST11 | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.[ro-any]∖{markA}` D (at, more excluded marks) | new row dropped | new row dropped; the stored row becomes `x.*/∅ → ret.[rw-any]` D | CHANGED (LF9); DV1 |
+
+PROVED: `insert_forget`, `insert_count`, `insertLift_forget`, `insertLift_count` (positions and counts are CURRENT),
+`cover_join_sound` (the joined kind holds on the covering and on the covered derivations), `changes_le_one` (a lift is a
+join, so a row still changes once at most). Vectors: `proto_store_grows`, `proto_store_order_dependent`.
+Re-delivery: DV1 (§8.5).
+
+Where else a cover meets kinds (VERIFIED in code):
+
+| # | Site | What covers what | NEW |
+| --- | --- | --- | --- |
+| LJ1 | `FlowGroup.subtractSubsumed` `Groups.kt:183`, `compactPacket` `:163`, `canonicalize` `:86` | a FLOW `[any]` leaf covers leaves at or below it (same layer, mark exclusion ⊆) | lift-join: ST6-ST7b, ST11 |
+| LJ2 | `FlowGroup.insert` `Groups.kt:37-49` | two FLOW trees with one root and tail and other mark exclusions: one tree with the intersection | lift-join: ST10 (`rw`) |
+| LJ3 | `TaintGroup.canonicalize` `Groups.kt:285`, `subtractSubsumed` `:372` | a TAINT `[any]` leaf covers `$`, `*`, `[any-taint]` and `[any]` leaves at or below | lift-join: ST9, ST9a (LF4-LF8) |
+| LJ4 | `removeFlowCovered` `FlowBackedCoverage.kt:39-56` via `FlowBackedSummaries.normalize` `:136-149` | the FLOW `[any]` row of the FLOW form of a premise covers TAINT `[any](markT)` leaves of the TAINT premise at or below (`flowInitialForCoverage` `:7-13`: the same locations) | lift-join into the FLOW row; which stores use it (`replaceCovered`) is not traced (B17). NF1: it acts only where a FLOW start of the same path runs (a FLOW pair, the static carry); CURRENT gives one next to every TAINT STAR start (NF1e) |
+| LJ5 | `removeAlignedFlowCovered` `AlignedFlowRelations.kt:26-40` | N STAR rows only | no `[any]`: no kind |
+| LJ6 | `mergeMustOverlap` `Groups.kt:142`, `promotion` `:105`, `mergeSpanExclusions` `:323` | `[any-taint]` and STAR leaves only | no `[any]`: no kind |
+| LJ7 | `mergeAddDelta` in `packRestrictedSelections` `Demand.kt:128-130`, `finalMembershipPart` `AlignedFlowRelations.kt:44-65` | a union at equal positions, no cover | join (K.4; NZ5) |
+| LJ8 | H1S, `subsumeTaintLane` `Groups.kt:398` via `HandoffLaneNormalization` `:11-46` | TAINT rows of one lane lose covered coordinates at the hand-off; no merge | lift-join into the pair kind of the covering row (§7.3, PD3) |
+| LJ9 | HZ, `crossLayerRemaining` `CrossLayerCover.kt:21-62` | N rows cover D leaves of the same premise | none: the covered D part leaves the hand-off; the N row is not handed off (HS1) |
+| LJ10 | records (`RecordStore`) | N must records | no `[any]`: no kind |
+
+#### Spec §7.1 HS3 (round 39 form)
+
+| positions | same: reads `forget`; the covering row gets `kind ⊔ lift(covered)` before its pairs are made (LJ8, PD3) | `handoff_forget`, `cover_join_sound` |
+
+#### Spec §7.1 HS4 (round 39 form)
+
+| HS4 | rows of one key in one store | §6 | one row | one row; kinds join (K.4); a cover lift-joins (§6) | `insert_forget`, `insertLift_forget` |
+
+#### Spec §7.3 PD3 (round 39 form)
+
+| PD3 | H1S `HandoffLaneNormalization` (before projection) | a TAINT row covers another row of its lane | the covering row gets `kind ⊔ lift(covered)` (LJ8) | `x.*(markT)/∅ → ret.[ro-any](markT)` D covers `x.*(markT)/∅ → ret.f.*(markT)/∅` D: pair kind `rw` (LF4) |
+
+#### Spec §8.1 storage row (round 39 form)
+
+| storage (§6) | F, B | equal | equal (DV1: one more delivery per change of a stored kind, also by a cover lift) | none | `insert_forget`, `insert_count`, `insertLift_forget`, `insertLift_count`, `changes_le_one` |
+
+#### Spec §8.1 semantic scope (round 39 form)
+
+ES3 and CP1 (DV-E), NF1 (DV-F), the static carry SC1 (DV-S), EA1 with IA1-IA4 (DV-A), EE1 (§4.5) and CL10 (DV5). Unchanged: paths, tails, exclusions and layers of every other result; premise
+matching; sources, sinks, marks, mark checks; restriction (except IA1 and IA3 for the EA1 start, DV-A); hand-off form (a pair carries a payload, §7.3) and saved
+records; equality, hash, deduplication, FL+1 caps, run order.
+
+#### Spec §8.1 hidden-change equality row (round 39 form)
+
+| data-class equality and hash | the kind is outside `equals`, `hashCode`, `FlowGroup` and hand-off keys; with it inside, one position splits into a row per kind (`proto_store_grows`) |
+
+#### Spec §8.1 hidden-change new events (round 39 form)
+
+| new events | DV1: at most one re-delivery per row (`changes_le_one`), on every change of a stored kind (`ro → rw`, `wo → rw`), also by a cover lift (§6) |
+
+#### Spec §8.2 carriers (round 39 form)
+
+Carriers: the kind is a payload of an `[any]` fact, a row leaf, a record, a view and a demand pair (§7.3). It is not in
+equality, hash, `FlowGroup`, `DemandPattern` or hand-off keys (B8, B15); patterns have no kind (PD7). The default `[any]`
+tails of D FLOW leaves (`ApOut.kt:27,34`, `Conclusions.kt:25,77,85`, `ApManager.kt:147,151`, `DiagonalDelta.kt:17`) carry
+the kind of the leaf; they are not a kind source.
+
+#### Spec §8.2 wo carried (round 39 form)
+
+Carried by moves, the
+store join (`wo ⊔ wo = wo`), the cover lift (LF1), the restriction at or below the exit (§5), records, prepared programs
+and demand pairs (§7.3).
+
+#### Spec §8.5 DV1 (round 39 form)
+
+| DV1 | Kind decay (conservative join): when a join or a cover lift changes a stored kind, the row is delivered again to the callers that applied it. `ro → rw` (ST2, ST6, ST6a, ST6c, ST9a, ST10, ST11): there the key rule no longer fires, so they get the D reply; the produced fact of the first delivery stays (sound on its derivation), so such a caller has one fact more than CURRENT. `wo → rw` (ST5, as ST2): the caller kinds made from the row (`wo` of CA7-CA9, `ro` after a reversal, RV1) become `rw`. No new edge, start or demand row. | at most one re-delivery per row (`changes_le_one`) | B2 |
+
+#### Spec §8.5 DV3 (round 39 form)
+
+| DV3 | Memory: one kind field per `[any]` leaf, both directions | bytes, not counts | — |
+
+#### Spec M11 (round 39 form)
+
+| M11 | the pair kind and the lift are claims at the relation level (`Kind.Holds` on one instance and one region); `insertLift` has an abstract cover relation | DC7 (a multi-premise row, M1) and LJ4 (a cover across premises) are not modeled (B17, B20) |
+
+#### Spec §11 store row (round 39 form)
+
+| store | `insert_forget`, `insert_count`, `proto_store_grows`, `proto_store_order_dependent` |
+
+#### Spec §11 cover lift row (round 39 form)
+
+| cover lift (§6) | `liftBelow_sound`, `liftBelow_ro_vector`, `cover_join_sound`, `insertLift_forget`, `insertLift_count` |
+
+#### Spec B2 (round 39 form)
+
+| B2 | DV1 volume (also `wo → rw` and the cover lift) | count re-deliveries per run, split by cause (proto branch only) |
+
+#### Spec B8 (round 39 form)
+
+| B8 | Kind payload in access trees (`FlowTree` leaves, records, prepared programs); `Results.flow` merges nodes under `FlowKey(layer, excl, marks, tail)` (`ApOut.kt:29`), so the kind must stay out of `FlowKey` and join at the merge | an implementation proposal: a side map per row keyed by the leaf path, outside the tree equality |
+
+#### Spec B16 (round 39 form)
+
+| B16 | The cover-lift decay: how many `ro` rows become `rw` by LF2, LF4 and LF9, and how many key-rule firings this removes | proto branch: count lift changes by LF row |
+
+#### Spec B17 (round 39 form)
+
+| B17 | LJ4: `removeFlowCovered` lifts a TAINT derivation into the FLOW row of the same locations; this assumes the TAINT flow is also a FLOW flow (a mark rule can make a TAINT flow alone); which stores call `replaceCovered` | read the `FlowBackedSummaries` callers; if a TAINT-only flow exists, LJ4 gives `rw` |
+
+#### Spec header VERIFIED changes (round 39 form)
+
+round 37 by X7 (the Notation row "companion": CP1, §4.3.1); round 39 by Y1 (K.2: MD6, DS12) and Y3 (§2: the read,
+RX1, RX2; its citations in §2.1).
+
+#### Spec header Lean counts (round 39 form)
+
+(namespace `ApSpec.AnyKinds`, on top of `ApSpec.RoAny`; 151 theorems)
+
+#### Spec header example counts (round 39 form)
+
+example checks `ApSpec.AnyKindsOpsExamples` (153 theorems, §11.1)
+
+#### Spec In short, store (round 39 form)
+
+(CP1, §4.3.1), and a FLOW `$` entry meets no `[any]` added fact in a run (INV-F$, §4.6). Open: the engine issue G1
+(§10).
+
+#### Spec ES-S4 (round 39 form)
+
+| ES-S4 | a flow below `x` that is not moved belongs to another leaf | a write below makes a separate leaf (`ret.q.[…]` or `ret.q.*`) and makes the covering leaf `rw` (TR7, the cover lift §6); the separate leaf has its own pair (D) or is an N row (HS1 hands off no N row) | INFERENCE |
+
+#### Spec not-ro row (round 39 form)
+
+| TR7, BR6 (writes); CT3, CT10 (cuts); CA2, CA5, CA6, CA10, CA12; DC7; the cover lift (§6); HN1, HN3 | — | not `ro`: `rw` | — |
+
+#### Spec E2-S1 (part) (round 39 form)
+
+and a separate leaf below makes the covering leaf `rw` (the cover lift, §6). So every flow below the entry is the flow of the root extended by the location (`dollar_serves_moved`), and a start below the entry is needed only for a written value, which `ro` excludes |

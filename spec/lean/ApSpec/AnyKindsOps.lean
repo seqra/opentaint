@@ -1075,9 +1075,10 @@ def mergeEqual (stored row : Row) : Row :=
     { stored with concl := { stored.concl with mark := .star merged }.withKindOpt (joinOpt kind1 kind2) }
   | _, _ => { stored with concl := stored.concl.withKindOpt (joinOpt stored.concl.kind row.concl.kind) }
 
-/-- NEW store insert (§6 `insertNEW`): an equal position joins; a covered row is dropped and lift-joins into each
-    covering row; a new row removes the rows it covers and lift-joins their kinds. -/
-def insertNew (run1 : Bool) (store : List Row) (row : Row) : List Row :=
+/-- The round-39 store insert (§6 of round 39, replaced in round 40): an equal position joins; a covered row is dropped
+    and lift-joins into each covering row; a new row removes the rows it covers and lift-joins their kinds. Kept for the
+    Z2 vector. -/
+def insertLift39 (run1 : Bool) (store : List Row) (row : Row) : List Row :=
   if store.any (samePos · row) then store.map fun stored => if samePos stored row then mergeEqual stored row else stored
   else if store.any (rowCovers · row) then
     store.map fun stored =>
@@ -1090,8 +1091,35 @@ def insertNew (run1 : Bool) (store : List Row) (row : Row) : List Row :=
       (fun acc covered => joinOpt acc (lift run1 row.premise row.concl covered.concl)) row.concl.kind
     store.filter (fun stored => !rowCovers row stored) ++ [{ row with concl := row.concl.withKindOpt kind }]
 
+/-- The round-40 cover (Q-B, Z1, Z2): a stored row drops another row only where it covers it (CURRENT) and it has no
+    `ro` or `wo` kind: an `[rw-any]` leaf, or a leaf without a kind (STAR, `$`, `[any-taint]`, as CURRENT). -/
+def dropsCovered (stored row : Row) : Bool :=
+  rowCovers stored row && (stored.concl.kind == none || stored.concl.kind == some .rw)
+
+/-- NEW store insert (round 40, §6 `insertNEW`). An equal position joins (Q-A, `mergeEqual`); where the join gives `rw`
+    to a row that had `ro` or `wo`, the row drops the rows that it covers. A new row that a stored row drops is
+    dropped. Otherwise the new row is stored and drops the rows that it covers. An `ro` or `wo` row drops no row: both
+    rows stay (Q-B). -/
+def insertNew (run1 : Bool) (store : List Row) (row : Row) : List Row :=
+  let _ := run1
+  if store.any (samePos · row) then
+    let merged := store.map fun stored => if samePos stored row then mergeEqual stored row else stored
+    let raised := (store.filter fun stored => samePos stored row && stored.concl.kind != some .rw &&
+        (mergeEqual stored row).concl.kind == some .rw).map fun stored => (stored, mergeEqual stored row)
+    merged.filter fun other => !raised.any fun (before, after) =>
+      other != after && rowCovers before other && dropsCovered after other
+  else if store.any (dropsCovered · row) then store
+  else store.filter (fun stored => !dropsCovered row stored) ++ [row]
+
+/-- CURRENT insert (`FlowGroup`, `TaintGroup`): no kinds; an equal position merges, a covered row is dropped, a new row
+    removes the rows that it covers. -/
 def insertCur (store : List Row) (row : Row) : List Row :=
-  (insertNew false (store.map Row.forget) row.forget).map Row.forget
+  let store := store.map Row.forget
+  let row := row.forget
+  if store.any (samePos · row) then
+    store.map fun stored => if samePos stored row then (mergeEqual stored row).forget else stored
+  else if store.any (rowCovers · row) then store
+  else store.filter (fun stored => !rowCovers row stored) ++ [row]
 
 /-- The published summary: the restricted rows inserted into the store. -/
 def Policy.storeNew (policy : Policy) (pairs : List Pair) (store : List Row) (row : Row) : List Row :=
