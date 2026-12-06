@@ -353,6 +353,31 @@ reference, so it would be easy to read."):
   `moveKind`, MV1-MV9, the call form of TR6 and TR6').
 * No engine change; no Lean change.
 
+Round 35 (user, 6 Dec: "Apply X1, X2 / X3 -- looks unsound, please verify the proposal / X4 -- fix emission. emit(x.f.*/{h}, x.f.h.*/∅) -
+should be none / X5 -- apply / X6 -- apply / X7 -- didn't get why we have ret.$ fact. We have not Flow demand. So, which
+rule forces us to emit Flow companion? / X8 -- please verify again. The proposal may violate some rule. I can't
+understand why it is correct to emit none / X9 -- apply / X10 -- apply"):
+
+* Applied to the spec and the Lean model: X1 (§2.2: LD1 is FLOW only, a TAINT must fact keeps its tail and exclusion
+  in D; CA14, CA14', CA14b, CA14c replace CA14; MD8 in the K.2 MD table), X2 (§2.1 `moveKind` and MV1-MV9; INV-M rows;
+  the identity condition of the row is the K.2 one, "N, or D in a restricted run", as for a STAR caller fact in
+  `callKind`), X4 as EE1 (§4.5: `entryExcl`, the intersection of the entry exclusions as the producer leaves made them,
+  a payload of the pair (PD1) and of the C2 entry index (PD5); HN7; the start stays `x.p.*/∅`; EE-S4: no producer leaf
+  was found that gives a FLOW STAR entry an exclusion, so EE1 may change no run), X5 and X6 (ES2E3, ES2E4), X9 (LX6),
+  X10 (§5.1 NZ5c, `cutC5`, C5C1-C5C7; the §5 and §5.1 blurbs).
+* X3 verified (a helper traced every C2 entry source, code read): the round-34 cell none breaks C2K; no FLOW `$` entry
+  reaches C2 in a run, for the run-2 static completion only by the run-1 shapes (no check). Revised proposal: the
+  invariant INV-F$ and C2K without the `:22` exception (§11.2).
+* X7 answered: the companion comes from CURRENT `emitAdmissions` `:80-84` (the "conditional EXACT/FLOW prefix probe" of
+  `spec/non-empty-may.md` §3.3), which does not read the entry mark; NF1 copied it. At a TAINT entry C5 drops its rows
+  (IM1), and a dropped row is not stored and makes no record (code read: `retainSummary`, `RecordStore.persist`).
+  Proposal CP1: the companion only at a FLOW entry (§11.2).
+* X8 verified: the round-34 none is the CURRENT gap EA-S5 (C2K fails), not a proposal; NEW: EA1 `z.*/∅` N; the same code
+  in NEW gives `r.$(markT)` D, which needs no start (C2K). Revised proposal (§11.2).
+* Lean: `moveKind` (in `callKind`), EE1 in `emitNew`; 129 example theorems (`mv1_mv4`, `mv5_mv7`, `mv8_mv9` replace
+  `star_row_any_caller_rw`; new `ca14b_ca14c`, `nze6c_new`; `flow_below_run2` and `c5_cut` extended); axioms
+  `propext`, `Quot.sound`. The replaced spec text: §10.13. No engine change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -1847,3 +1872,359 @@ LX: in a FLOW $ start a $/E fact counts as the STAR fact */E of the re-keyed sta
 | LX-S2 | reader | only ES3 reads `wo` (as a pair kind): a kept `wo` lets it drop a companion (NZE4); no result changes |
 | LX-S4 | the VERIFIED part | Notation and K.2 still hold: a `$` fact claims the premise root; LX only makes `wo` stricter |
 | LX-S5 | FLOW and TAINT `$` facts | a FLOW `$` caller fact takes `into_at`, `into_below` (CA15, CA16); `exact_into` is only for a TAINT `$` start |
+
+### 10.13 Text moved out of the spec (round 35, 6 Dec 2026)
+
+Blurb: round 35 applied X1, X2, X4 (as EE1), X5, X6, X9 and X10 and revised X3, X7 and X8 (§3). The blocks below are
+the spec text before round 35, word for word; in the whole §11.2 the headings are one level down.
+
+#### Spec K.2, the row `y.[any-taint]` D (round 34 form)
+
+| `y.[any-taint]` D | FLOW: does not occur (`normalize` makes it `[any]` D, `Reference.kt:376-377`); TAINT: the must shape is kept, but the fact is a may fact: conditional or widened (table MD), and nothing is confirmed from it | MD1-MD7 |
+
+#### Spec §2.2 blurb (round 34 form)
+
+Blurb: a callee row in the D layer is applied with `edgeDemand` (`Summary.kt:150`). A must or `*`-mark `$` fact through
+a D edge becomes `[any]` D (LD1: `normalize` `Reference.kt:376-377`; engine `EdgeApplication.kt:90`, `:109-110`, `:118`).
+
+#### Spec §2.2 case table, the row "TAINT D row with a STAR target" (round 34 form)
+
+| TAINT D row with a STAR target (a TAINT STAR start, DS1) | CA14 | restricted: `callKind`, as a FLOW row; run 1: `rw` |
+
+#### Spec §2.2, the row CA14 (round 34 form)
+
+| CA14 | F | `r = w(x);` | `x.[any-taint](markT)/∅` N; or `/{g}` | `a.*(markT)/∅ → ret.*(markT)/∅` D, the row of the TAINT start `a.*(markT)` D | `r.[any](markT)` D (LD1) | restricted: `r.[ro-any]`; with `/{g}`: `r.[rw-any]`; run 1: `r.[rw-any]` | the D row keeps the identity; after a CL10 cleaner of `a.f[*]` the rows are `a.*(markT)/∅ → ret.*(markT)/{f}` D and the residual `a.*(markT)/∅ → ret.f.[rw-any](markT)` D | CHANGED (`mustRec_iff_ro`, `call_ro`; `kill_not_ro`, `sub_read_not_wo`) |
+
+#### Spec §4.1 INV-M, the call row (round 34 form)
+
+| CA1, CA4, CA14 (restricted), CA18, K6, K10, K13 | a moved callee leaf on a STAR or moved caller fact (CA18: the FLOW `$` fact read as a STAR fact, LX) | yes, by induction over the call depth | INFERENCE |
+
+#### Spec §4 "Other positions, FLOW demand entries", the below cell of the column `x.p.*/demandExcl` (round 34 form)
+
+| run 2 only: `x.p.*/demandExcl`; later runs: none | none |
+
+#### Spec §4.2, the row ES2E3 (round 34 form)
+
+| ES2E3 | as ES2E1 | B: `r = m(a);`, `r.$(markT)` N (ES2a) | `ret.$(markT)` N | same | `r = o2` |
+
+#### Spec §4.2, the row ES2E4 (round 34 form)
+
+| ES2E4 | B: `ret.*(markT)/∅ → x.f.[ro-any](markT)` D (BR7 at `ret.g = t;`, then BR4' at `t = x.f;`) and its FLOW form | F: `r = m(a);`, `a.[any-taint](markT)/∅` N above `x.f` (ES2d) | the must start `x.f.[any-taint](markT)/∅` N | `x.f.$(markT)` N; the FLOW entry gives `x.f.$` N (ES1e) | `a.f = o2` → `r.g = o2` |
+
+#### Spec §5.1 LX, the row LX6 (round 34 form)
+
+| LX6 | `ret.f = c;` `// field limit 1` | `c.g.$(markT)/{h}` in the TAINT `$` start `x.$(markT)` | `ret.f.[wo-any](markT)` D, on `Root` | no re-key: `x.$(markT) → ret.f.[wo-any](markT)` D | CT6 |
+
+#### Spec §5 blurb, the sentence on the premise side (round 34 form)
+
+The premise side (`canStoreInitial`, `insideDemand`, the C5 cut) reads `forget`
+of the entry.
+
+#### Spec §5.1 blurb, the sentence on the cut (round 34 form)
+
+A restricted run has no cut at this boundary: `boundedSummaryResult` passes
+the facts as they are (`BlockRunState.kt:904-909`); the cuts are the CT rows (§1).
+
+#### Spec §7.3, the row PD1 (round 34 form)
+
+| PD1 | `DemandStore.Builder.add`: `seen.add(method to owned)`, `scopedRows.add(key to owned)` `DemandStore.kt:464` | two equal pairs after normalization, one key | one pair; pair kinds join | two F rows of `m`: `x.[any-taint]/{g} → ret.[ro-any]` D (DC4) and `x.[any-taint]/∅ → ret.[wo-any]` D (DC6) both give (`ret.[any]`, `x.[any]`): `ro ⊔ wo = rw` |
+
+#### Spec §7.3, the row PD5 (round 34 form)
+
+| PD5 | the C2 entry index `entries.add(demand.entry, demand.entry)` `DemandStore.kt:550` | many pairs, one entry pattern | CURRENT: no kind, C2 reads `forget` (§4). NEW: the index keeps `entryKind`, the join of the pair kinds, a payload outside the key; ES1, ES2 and ES3 read it (§4) | `ret.[ro-any]` and `ret.[wo-any]` of two pairs: one entry `ret.[any]` |
+
+#### Spec §11.1, the difference table (round 34 form)
+
+The checks give these differences (OPEN; the theorem states the computed value; §11.2 proposes a fix for each):
+
+| # | Example | Spec | Model | Lean |
+| --- | --- | --- | --- | --- |
+| X1 | CA14 (§2.2, VERIFIED) | OLD `r.[any](markT)` D, NEW `ro`/`rw` | `r.[any-taint](markT)/∅` D (`/{g}` with `{g}`; run 1 `/∅`): `below` keeps the must tail at a STAR target and `normalize` keeps a concrete-mark must fact (LD1 is for `*` only); a must fact, no kind | `ca14` |
+| X2 | `callKind` (§2.1, VERIFIED) | — | an `[ro-any]` caller fact through a STAR identity row gives `rw` (no `callKind` case); `ro` holds | `star_row_any_caller_rw` |
+| X3 | §4 FLOW, above, `[any]` added fact, `x.p.$` column (CURRENT) | `x.p.$` | none: `emit :22` (EXACT entry, ANY added, mark `*`) precedes the position test | `flow_above_any` |
+| X4 | §4 FLOW, below, STAR column, run 2 | `x.p.*/demandExcl` | `x.p.*/∅` (`normalizeDemandFieldExclusion`); TAINT keeps `demandExcl` | `flow_below_run2` |
+| X5 | ES2E3 | `ret.$(markT)` N | also `ret.$` N (FLOW entry, ES1a) | `es2e3` |
+| X6 | ES2E4, CURRENT | the TAINT must start | also the FLOW must start `x.f.[any-taint]/∅` N | `es2e4` |
+| X7 | ES2E5, NEW | "CURRENT" | CURRENT without the FLOW form (NF1) | `es2e5` |
+| X8 | NZE6c, NEW | "same" (none) | `z.*/∅` N (EA1) | `nze6c` |
+| X9 | LX6 | `c.g.$(markT)/{h}` | does not occur: a concrete `$` fact has no exclusion (`normalize`) | `lx_cuts` |
+| X10 | C5 exit-depth cut (`offerDataPair:277-291`) | not in §5, §5.1 | modeled with the CT kinds (`wo` at `*/∅`): a model choice, no spec rule | `c5_cut` |
+
+#### Spec §11.2 Fix proposals for X1-X10 (round 34, whole section)
+
+Blurb: one proposal per difference of §11.1. Each gives a full example (the code of the caller and the callee, the
+facts, the rows, the pairs), the value that the spec gives now, the value of the engine (CURRENT; NEW as the Lean model
+computes it), and the proposed value and text. X1 and X2 change the VERIFIED part (§2.1, §2.2) and wait for the user.
+X3-X9 correct example cells to the computed value and change no rule. X10 names an engine step that §5.1 omits and
+gives it the cut kinds of §1. Every proposal: PROPOSED.
+
+##### X1 CA14: a TAINT must fact keeps its tail through a D row
+
+The spec applies LD1 to a concrete-mark must caller fact at the D STAR row of a TAINT STAR start and gets `[any]` D
+with a kind. The engine keeps the must tail and the exclusion in the D layer: LD1 is a FLOW rule.
+
+```
+// callee w(a), analyzed from the TAINT STAR start a.*(markT)/∅ D (DS1; the entry a.[rw-any](markT))
+return a;                       // row  a.*(markT)/∅ → ret.*(markT)/∅ D
+// caller k, forward restricted run
+x = src();                      // x.[any-taint](markT)/∅ N
+r = w(x);                       // engine: r.[any-taint](markT)/∅ D
+```
+
+Engine path: the caller tree has `anyTail = [any-taint]`; at a STAR target its `any` leaf goes to
+`put(layer, [any-taint], marks, factExcl ∪ edgeExcl)` (`EdgeApplication.kt:155`), with `layer = factLayer or
+edgeDemand` = D (`:136`); in run 1 the cover drops a nonempty exclusion (`:176`, DS4). Only a FLOW tree turns a must or
+`$` leaf into `[any]` at a D edge (`:100`, `:109-110`). Reference: `below` keeps the must tail at a STAR target
+(`Reference.kt:284`); `normalize` makes `[any]` of a mark-`*` fact only (`:376`).
+
+| # | Caller fact | Callee row | Spec now: OLD; NEW | Engine (CURRENT); NEW model | Proposed: OLD; NEW |
+| --- | --- | --- | --- | --- | --- |
+| CA14 | `x.[any-taint](markT)/∅` N | `a.*(markT)/∅ → ret.*(markT)/∅` D | `r.[any](markT)` D (LD1); restricted `r.[ro-any]`, run 1 `r.[rw-any]` | `r.[any-taint](markT)/∅` D in every run; NEW the same | `r.[any-taint](markT)/∅` D; same: a must fact has no kind |
+| CA14' | `x.[any-taint](markT)/{g}` N | as CA14 | `r.[any](markT)` D; `r.[rw-any]` | restricted `r.[any-taint](markT)/{g}` D; run 1 `r.[any-taint](markT)/∅` D (the cover) | as the engine; no kind |
+| CA14b | `x.[ro-any](markT)` D at `a` (`x = p.f;` on the start `p.*(markT)/∅` D, TR3) | as CA14 | — | `r.[any](markT)` D; NEW model `r.[rw-any](markT)` (no `callKind` case: X2) | `r.[any](markT)` D; restricted `r.[ro-any](markT)` (`moveKind`, X2), run 1 `r.[rw-any](markT)` |
+| CA14c | `x.[any-taint](markT)/∅` N | after `clean(a);` `// rule: RemoveAllMarks(arg(0).f[*])` in `w` (CL10): `a.*(markT)/∅ → ret.*(markT)/{f}` D and the residual `a.*(markT)/∅ → ret.f.[rw-any](markT)` D | (the Why column of CA14) | `r.[any-taint](markT)/{f}` D and `r.f.[any](markT)` D; NEW `r.f.[rw-any](markT)` | as the engine |
+
+Execution of CA14: `x = o1`, every location of `o1` holds `markT` → `r = o1`: the must claim holds at `r`; the fact is
+D, a may fact, and nothing is confirmed from it (K.2).
+
+Proposed text:
+
+* §2.2 blurb: "A must or `*`-mark `$` fact through a D edge becomes `[any]` D (LD1: …)" → "A FLOW (mark `*`) must or
+  `$` fact through a D edge becomes `[any]` D (LD1: …). A TAINT must fact keeps its tail and its exclusion in D
+  (`EdgeApplication.kt:155`; K.2: a TAINT `[any-taint]` D fact is a may fact), and gets no kind."
+* §2.2 case table, the row "TAINT D row with a STAR target": "a must caller fact: a must D fact, no kind (CA14,
+  CA14'); an `[any]` caller fact: `moveKind` (X2) in a restricted run, `rw` in run 1 (CA14b)".
+* K.2, the MD table (where a TAINT `[any-taint]` D fact comes from) gets the row "MD8 | restricted F | `r = w(x);` |
+  `x.[any-taint](markT)/∅` N; the callee row `a.*(markT)/∅ → ret.*(markT)/∅` D of a TAINT STAR start (DS8) |
+  `r.[any-taint](markT)/∅` D | the D layer of the start (DS1), not a widening: the must claim holds, the fact stays a
+  may fact | `EdgeApplication.kt:136`, `:155`".
+* The rows CA14, CA14', CA14b, CA14c replace CA14. The `ro` that U-K11 and INV-M (§4.1; the table of moved leaves,
+  "CA14 (restricted)") cite comes from CA14b.
+
+Lean: `ca14` (CA14, CA14'). R0: the CURRENT shape, no new fact.
+
+##### X2 `callKind`: an `[any]` caller fact through a STAR-target row (`moveKind`)
+
+§2.1 defines `callKind` for a row with an `[any]` target. An `[any]` caller fact also gives an `[any]` result through a
+row with a STAR target (`src.*/E → dst.*/E'`, a move of the premise object): `below` at the premise path (W6,
+`Reference.kt:283`) and at a field below it (`:280`; an excluded field gives none, `:277`), `above` above it
+(`:308-309`). No case covers it, so the result is `rw`. The row claims identity on `Inst(E ∪ E')`, so the kind of the
+caller fact carries over where no excluded field cuts the region: the call form of TR6 and TR6' (`move_keeps`).
+
+```
+moveKind(callerFact, row) :=      -- row src.*/E → dst.*/E' that keeps its identity claim (K.2: N, or a TAINT D row
+                                  -- in a restricted run); rowExcl := E ∪ E' (the edge exclusion, summaryEdge);
+                                  -- the result is dst·rest.[any] D
+  k    a.[k-any] at src·rest below src, first(rest) ∉ rowExcl (else no result)                 (move_keeps)
+  k    a.[k-any] at src, rowExcl = ∅                                  (start_identity; ro: call_ro, cover_may; wo: call_wo)
+  ro   a.[ro-any] above src, rowExcl = ∅                                                       (cover_may, call_ro)
+  ro   a.*/callerExcl N above src, first(src − a) ∉ callerExcl, rowExcl = ∅; SAVED_OPPOSITE only (cover_above, call_ro)
+  rw   otherwise: a run-1 D STAR row (no identity claim, K.2); rowExcl ≠ ∅ at or above src (a written field of dst
+       holds another value: kill_not_ro; a source that reached an excluded field reaches nothing:
+       cut_star_exclusion_not_wo); a wo caller fact above src (a part of a wo value: sub_read_not_wo)
+callKind(callerFact, row) := moveKind(callerFact, row) for a row with a STAR target; the cases of §2.1 otherwise
+```
+
+Examples, `y = w(x);` (F and B; `w(a)`, result `ret`); the caller fact comes from the start `p.*/∅` N unless stated:
+
+| # | Callee `w` | Row | Caller fact | After: CURRENT | Spec now | Proposed | Why | Lean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| MV1 | `return a;` | `a.*/∅ → ret.*/∅` N | `x.[ro-any]` D at `a` (`x = p.f;`, TR1) | `y.[any]` D | `y.[rw-any]` | `y.[ro-any]` | `y·q` is `x·q`, which comes from `p.f·q` | `star_row_any_caller_rw` (now); `start_identity`, `call_ro`, `cover_may` |
+| MV2 | `return a;` | as MV1 | `x.[wo-any]` D at `a` | `y.[any]` D | `y.[rw-any]` | `y.[wo-any]` | every location that reached `x` reaches `y` | `start_identity`, `call_wo` |
+| MV3 | `return a;` | as MV1 | `x.f.[ro-any]` D below `a` | `y.f.[any]` D | `y.f.[rw-any]` | `y.f.[ro-any]` | the region `y.f` is the region `x.f` | `move_keeps` |
+| MV4 | `ret = new O(); ret.h = a; return ret;` | `a.*/∅ → ret.h.*/∅` N | `x.[ro-any]` D at `a` | `y.h.[any]` D | `y.h.[rw-any]` | `y.h.[ro-any]` | the object `x` moves below `h` | `start_identity`, `call_ro` |
+| MV5 | `a.g = c; return a;` | `a.*/∅ → ret.*/{g}` N | `x.[ro-any]` D or `x.[wo-any]` D at `a` | `y.[any]` D | `y.[rw-any]` | `y.[rw-any]` | `y.g` holds `c` (not `ro`); what reached `x.g` reaches nothing (not `wo`) | `kill_not_ro`, `cut_star_exclusion_not_wo` |
+| MV6 | as MV5 | as MV5 | `x.g.[ro-any]` D below `a` | none: `g` is excluded (`Reference.kt:277`) | none | none | — | CURRENT |
+| MV7 | `return a.f;`, from the start `a.f.*/∅` (the entry `a.f.[any]`) | `a.f.*/∅ → ret.*/∅` N | `x.[ro-any]` D above `a.f`; `x.[wo-any]` D | `y.[any]` D | `y.[rw-any]` | `y.[ro-any]`; `y.[rw-any]` | `y` is the part `x.f` of `x`: `ro` stays, `wo` does not | `cover_may`, `call_ro`; `sub_read_not_wo` |
+| MV8 | CA14b: `return a;` from the TAINT start `a.*(markT)/∅` D | `a.*(markT)/∅ → ret.*(markT)/∅` D | `x.[ro-any](markT)` D at `a` | `y.[any](markT)` D | `y.[rw-any](markT)` | restricted `y.[ro-any](markT)`; run 1 `y.[rw-any](markT)` | a TAINT D STAR row keeps its identity in a restricted run, not in run 1 (K.2) | as MV1 |
+| MV9 | `return a.f;`: its B record `ret.*/∅ → a.f.*/∅` N, read in F through the reversed leaf (`SAVED_OPPOSITE`, `satisfies` `Reference.kt:189-191`; `revEdge`) | `a.f.*/∅ → ret.*/∅` N | `x.*/∅` N above `a.f` (`x = p;`) | `y.[any]` D (`above`: a STAR fact loses its correlation, `:308-309`) | `y.[rw-any]` | `y.[ro-any]` | `y·q` is `x.f·q`, which is `p.f·q` (the identity `x.*/∅`) | `cover_above`, `call_ro`; occurrence not traced |
+
+Readers: the new `ro` results reach the key rule (§2.3) and, as pair kinds, ES1 and ES2 (§4); the new `wo` results
+reach ES3. R0 holds: one result per application, the CURRENT shape. INV-M (§4.1) gets the row "MV1-MV8: a move of a
+moved leaf (`move_keeps`); MV9: a part of an identity (`read_star_moved`)".
+
+Proposed text: §2.1 gets the `moveKind` block after the `callKind` block and the rows MV1-MV9; the §2.2 case table
+cites it (X1).
+
+##### X3 §4, a FLOW `$` entry and an `[any]` added fact above it: none
+
+The table "Other positions, FLOW demand entries" gives `x.p.$` in the column `x.p.$` for an `[any]` or `[any-taint]`
+added fact above the entry. `emit` returns none for every `[any]` added fact at a FLOW `$` entry, before it looks at
+the position (`RestrictedInitialPolicy.kt:22`, "Only a concrete MAY witness can supply a provisional exact data
+point"). C2K and the matrix at equal paths already say so (`none (:22)`). Besides, a FLOW `$` entry does not occur in a
+run: `DemandStore.add` rejects it (`DemandStore.kt:453-455`, "A typed abstract demand entry has ANY or STAR tail"), and
+`validateIncoming` checks it at every run start (`:101-105`, `:112-115`). The two FLOW `$` columns are values of `emit`,
+not run states.
+
+```
+emit(entry = x.f.$ (mark *), added = x.[rw-any] D)       = none      -- :22
+emit(entry = x.f.$ (mark *), added = x.[any-taint]/{g} N) = x.f.$ N   -- :53-54, :60; f ∉ {g}
+emit(entry = x.f.*/∅,        added = x.[rw-any] D)       = x.f.$ N   -- :60; a STAR entry: :22 does not apply
+```
+
+| Added fact at `x` | Spec now (CURRENT, NEW) | Engine (CURRENT); NEW | Proposed cell |
+| --- | --- | --- | --- |
+| `x.[rw-any]` D (every kind) | `x.f.$` | none; NEW none | none (`:22`) |
+| `x.[any-taint]/{g}` N (`f ∉ {g}`) | `x.f.$` | `x.f.$` N; NEW the same | `x.f.$` |
+
+Proposed text: the cell "`x.p.$`" of the column `x.p.$`, row "above: …, tail `[any]` or `[any-taint]`" → "`[any]`:
+none (`:22`); `[any-taint]/excl`: `x.p.$`"; under both FLOW tables: "A FLOW `$` entry does not occur in a run
+(`DemandStore.kt:453-455`, `validateIncoming` `:101-105`); its columns give the value of `emit`." Lean:
+`flow_above_any`, `flow_above_must`.
+
+##### X4 §4, a FLOW STAR entry and an added fact below it in run 2: `x.p.*/∅`
+
+The table "Other positions, FLOW demand entries" gives the run-2 start `x.p.*/demandExcl` for an added fact below a
+FLOW STAR entry. `emit` first drops the exclusion of a FLOW STAR entry (`normalizeDemandFieldExclusion`,
+`RestrictedInitialPolicy.kt:17`) and then gives `result(p, STAR, d.exclusion)` with `d.exclusion = ∅` (`:43`). The
+position test reads the normalized entry too, so an added fact through an excluded first field also gets the start. In a
+run the stored entry has `∅` anyway (`DemandStore.add` `:443`). A TAINT STAR entry keeps its exclusion (the
+normalization is for mark `*` only).
+
+```
+// callee m(x), run 2; FLOW pair entry x.f.*/{h} as produced (stored as x.f.*/∅, DemandStore.kt:443)
+// caller k: r = m(a); added fact a.f.g.*/∅ N, or a.f.h.*/∅ N
+emit(x.f.*/{h}, x.f.g.*/∅)               = x.f.*/∅ N      -- spec now: x.f.*/{h}
+emit(x.f.*/{h}, x.f.h.*/∅)               = x.f.*/∅ N      -- h is admitted after the normalization
+emit(x.f.*(markT)/{h}, x.f.g.*(markT)/∅) = x.f.*(markT)/{h} D, and CURRENT its FLOW form x.f.*/{h} N
+emit(x.f.*(markT)/{h}, x.f.h.*(markT)/∅) = none           -- h excluded
+```
+
+Proposed text: the FLOW cell → "run 2 only: `x.p.*/∅` (`:17` drops the entry exclusion; the stored entry has `∅`,
+`DemandStore.kt:443`); later runs: none"; the FLOW column header `x.p.*/demandExcl` → `x.p.*/∅`, and in the matrix at
+equal paths `x.*/demandExcl` → `x.*/∅`. Lean: `flow_below_run2`, `taint_below_run2`.
+
+##### X5 ES2E3: the FLOW entry gives `ret.$` N too
+
+```
+// producer m(x), F: ret = x.f; on the starts x.*(markT)/∅ D and x.*/∅ N
+//   rows x.*(markT)/∅ → ret.[ro-any](markT) D (TR3), x.*/∅ → ret.[ro-any] D (TR1)
+//   B pairs of the consumer: TAINT entry ret.[ro-any](markT), FLOW entry ret.[ro-any]
+// consumer k, B: r = m(a); added fact r.$(markT) N (at ret)
+```
+
+| Entry | Spec now: CURRENT; ES2 | Engine (CURRENT); NEW | Proposed |
+| --- | --- | --- | --- |
+| TAINT `ret.[ro-any](markT)` | `ret.$(markT)` N; same | `ret.$(markT)` N; same (ES2a) | as now |
+| FLOW `ret.[ro-any]` (`markSub(*, markT)`; the start binds `*`) | not listed | `ret.$` N; same (ES1a) | `ret.$` N; same |
+
+Proposed text: ES2E3 CURRENT starts "`ret.$(markT)` N" → "`ret.$(markT)` N, and `ret.$` N from the FLOW entry"; the ES2
+column "same" stays. Values: `r = o2`. Lean: `es2e3`.
+
+##### X6 ES2E4: CURRENT has the FLOW must start too
+
+```
+// producer m(x), B: t = x.f; ret.g = t; read backward from the start ret.*(markT)/∅ D:
+//   rows ret.*(markT)/∅ → x.f.[ro-any](markT) D (BR7, BR4') and its FLOW form ret.*/∅ → x.f.[ro-any] D
+//   F pairs of the consumer: TAINT entry x.f.[ro-any](markT), FLOW entry x.f.[ro-any]
+// consumer k, F: r = m(a); added fact a.[any-taint](markT)/∅ N (above x.f)
+```
+
+| Entry | Spec now: CURRENT; ES2 | Engine (CURRENT); NEW | Proposed |
+| --- | --- | --- | --- |
+| TAINT `x.f.[ro-any](markT)` | must start `x.f.[any-taint](markT)/∅` N; `x.f.$(markT)` N (ES2d) | the same | as now |
+| FLOW `x.f.[ro-any]` | not listed in CURRENT; `x.f.$` N (ES1e) | must start `x.f.[any-taint]/∅` N; `x.f.$` N | CURRENT: must start `x.f.[any-taint]/∅` N; NEW: `x.f.$` N |
+
+Proposed text: ES2E4 CURRENT starts → "the must starts `x.f.[any-taint](markT)/∅` N and `x.f.[any-taint]/∅` N (the
+FLOW entry)". Values: `a.f = o2` → `r.g = o2`. Lean: `es2e4`.
+
+##### X7 ES2E5: NEW is CURRENT without the FLOW form
+
+```
+// producer m(x) with two pairs of one TAINT entry pattern ret.[any](markT) (B consumer):
+//   (ret.[ro-any](markT), x.*(markT)/∅) ro and (ret.[rw-any](markT), x.g.*(markT)/∅) rw: entryKind = ro ⊔ rw = rw
+// consumer k, B: r = m(a); added fact r.g.*(markT)/∅ D (below ret)
+```
+
+| Spec now: CURRENT; NEW | Engine (CURRENT) | NEW (NF1: `entryKind = rw`, so no ES2) | Proposed |
+| --- | --- | --- | --- |
+| "CURRENT"; "CURRENT: `entryKind = rw`" | `ret.g.*(markT)/∅` D at the first field end, its FLOW form `ret.g.*/∅` N, the companion `ret.$` N | `ret.g.*(markT)/∅` D and the companion `ret.$` N | CURRENT: the three starts; NEW: `ret.g.*(markT)/∅` D, `ret.$` N (NF1) |
+
+Proposed text: the ES2E5 cells as in the last column; the ES2 column → "NF1, not ES2: `entryKind = rw`". Lean: `es2e5`.
+
+##### X8 NZE6c: EA1 gives the start
+
+```
+// callee n(z): an F pair with the entry z.g.[rw-any] (a hand-off, §7)
+// caller k: r = m(p); gives r.*/∅ D (CURRENT: the NZ4 row of NZE6); then
+n(r);                                   // added fact r.*/∅ D, strictly above the entry z.g
+```
+
+| Added fact | Spec now: CURRENT; NEW | Engine (CURRENT); NEW | Proposed: CURRENT; NEW |
+| --- | --- | --- | --- |
+| `r.*/∅` D | none; "same" | none (`RestrictedInitialPolicy.kt:53-61`); EA1: `z.*/∅` N (§4.4) | none; EA1 `z.*/∅` N, which covers `z.g`; NEW has no such input (NZ-R1) |
+| `r.[rw-any]` D (the `$` D edge with LD1) | `z.g.*/∅` | `z.g.*/∅` N; the same | as now |
+
+Proposed text: the NZE6c NEW cell "same" → "EA1: `z.*/∅` N (§4.4); NEW has no NZ4 input (NZ-R1)"; the class cell:
+append "EA1 serves the flow of `r.g` into `n` for a STAR added fact". Lean: `nze6c`.
+
+##### X9 LX6: a TAINT `$` fact has no exclusion
+
+LX6 has the fact `c.g.$(markT)/{h}`. A TAINT `$` fact never has an exclusion: a write below it keeps `$/∅` (`below`
+`Reference.kt:281-282`), `normalize` drops it (`:382`), and a TAINT trie node holds `$` marks without an exclusion
+(`TaintLeaves.exact`, `leafViews`). The TAINT `$` start claims its root only (`Root`), so a write below does not touch
+the claim.
+
+```
+// callee m(x), forward restricted run, the TAINT $ start x.$(markT) (ES2 at an ro entry); field limit 1
+x.h = w;                        // x.$(markT): the concrete $ fact keeps no exclusion
+c.g = x;                        // c.g.$(markT)
+ret.f = c;                      // ret.f.g.$(markT) cut to ret.f.[wo-any](markT) D, on Root (CT6, exact_start_wo)
+```
+
+| # | Fact before | Spec now | Engine (CURRENT); NEW | Proposed |
+| --- | --- | --- | --- | --- |
+| LX6 | `c.g.$(markT)` in the TAINT `$` start `x.$(markT)`, after `x.h = w;` | `c.g.$(markT)/{h}` → `ret.f.[wo-any](markT)` D | `ret.f.[any](markT)` D; NEW `ret.f.[wo-any](markT)`; stored row `x.$(markT) → ret.f.[wo-any](markT)` D (no re-key) | the fact `c.g.$(markT)`; the rest as now |
+
+Proposed text: LX6 "`c.g.$(markT)/{h}`" → "`c.g.$(markT)` (`x.h = w;` before it: a TAINT `$` fact has no exclusion,
+`Reference.kt:281-282`, `:382`; the claim is the root)". Lean: `lx_cuts`.
+
+##### X10 §5.1: the exit-depth cut of C5 (NZ5c)
+
+C5 cuts each restricted tree at the counted depth of the pair exit plus one, at most the field limit
+(`DemandStore.offerDataPair` `:277-291`: `budget = depth + 1`, or `fieldLimit` when `depth ≥ fieldLimit`;
+`ops.limit` → `limitFacts`). A leaf deeper than the budget becomes `[any]` D at the budget. §5 and §5.1 do not name
+this step; the §5.1 blurb says "A restricted run has no cut at this boundary", which holds for the block boundary
+(`boundedSummaryResult`) and not for the intersection. The step changes the shape (CURRENT) and needs a kind (NEW).
+The proposal: the cut kinds of §1 (CT1-CT7), with the row premise as the start.
+
+```
+cutC5(premise → leaf, exit) := limit(leaf, budget)       -- budget = counted(exit) + 1, at most fieldLimit
+  kind of a cut leaf (the CT rows, the row premise as the start):
+    [k-any]                    wo → wo (CT4); ro, rw → rw (CT3, CT5)
+    */E, an identity leaf      E ⊆ premiseExcl → wo (CT1); else rw (CT2)
+    $ of a TAINT $ premise     wo on Root (CT6); a $ leaf of a STAR premise → rw (CT6')
+    [any-taint]/E              rw (CT7)
+-- a FLOW $ premise is */∅ here (NZ1 runs first), so a FLOW $/E leaf is the */E case (LX: CT6, CT6x)
+-- leaves that the cut moves to one path become one leaf, and their kinds join (K.4)
+```
+
+Order: NZ1 → the restriction (NZ2, NZ3, NZ4, NZ5 in `packRestrictedSelections`) → NZ5c → NZ6.
+
+```
+// callee m(x), forward restricted run (field limit 5), the start x.*/∅ N
+P p = new P(); p.g = x;
+O ret = new O(); ret.f = p;
+return ret;                     // raw row x.*/∅ → ret.f.g.*/∅ N
+// the pair (x.[rw-any], ret.*/∅): the exit ret.*/∅ has 0 counted fields, so the budget is 1
+```
+
+| # | Raw row | Exit (budget) | Published: CURRENT | Published: NEW | Rule |
+| --- | --- | --- | --- | --- | --- |
+| C5C1 | `x.*/∅ → ret.f.g.*/∅` N | `ret.*/∅` (1) | `x.*/∅ → ret.f.[any]` D | `x.*/∅ → ret.f.[wo-any]` D | CT1: every `x·q` is at `ret.f.g·q` (`cut_star_wo`); `ret.f.h` has no source (`cut_not_ro`) |
+| C5C2 | `x.*/∅ → ret.f.g.*/{h}` N (`p.g.h = w;` after `p.g = x;`) | `ret.*/∅` (1) | `x.*/∅ → ret.f.[any]` D | `x.*/∅ → ret.f.[rw-any]` D | CT2 (`cut_star_exclusion_not_wo`) |
+| C5C3 | `x.*/∅ → ret.f.g.[ro-any]` D (`p.g = x.k;`, TR1) | `ret.*/∅` (1) | `x.*/∅ → ret.f.[any]` D | `x.*/∅ → ret.f.[rw-any]` D | CT3 (`cut_not_ro`, `sub_read_not_wo`) |
+| C5C4 | `x.[any-taint]/∅ → ret.f.g.[any-taint]/∅` N (the must start) | `ret.*/∅` (1) | `x.[any-taint]/∅ → ret.f.[any]` D | `x.[any-taint]/∅ → ret.f.[rw-any]` D | CT7 |
+| C5C5 | `x.$(markT) → ret.f.g.$(markT)` N (a TAINT `$` start) | `ret.*(markT)/∅` (1) | `x.$(markT) → ret.f.[any](markT)` D | `x.$(markT) → ret.f.[wo-any](markT)` D | CT6 (`exact_start_wo`) |
+| C5C6 | `x.*/∅ → ret.f.g.h.*/∅` N | `ret.f.*/∅` (2) | `x.*/∅ → ret.f.g.[any]` D | `x.*/∅ → ret.f.g.[wo-any]` D | CT1 |
+| C5C7 | `x.*/∅ → ret.f.*/∅` N | `ret.*/∅` (1) | kept | kept | no cut |
+
+Execution of C5C1: `x = o1` → `ret = o3`, `o3.f = o2`, `o2.g = o1`: every location of `o1` lands in the region of
+`ret.f` (`wo`); `ret.f.h` holds no value of `o1` (not `ro`).
+
+Proposed text: §5.1 gets the step row NZ5c ("the exit-depth cut | `offerDataPair` `DemandStore.kt:277-291` | C5C1 |
+`x.*/∅ → ret.f.[any]` D | `x.*/∅ → ret.f.[wo-any]` D | CHANGED: the CT kind") and the `cutC5` block; the §5.1 blurb
+sentence → "The block boundary has no cut (`boundedSummaryResult` passes the facts, `BlockRunState.kt:904-909`); the
+intersection cuts each restricted tree at the exit depth plus one (NZ5c)"; the §5 blurb "(`canStoreInitial`,
+`insideDemand`, the C5 cut) reads `forget` of the entry" → "(`canStoreInitial`, `insideDemand`) reads `forget` of the
+entry; NZ5c reads the depth of the exit". Lean: `c5_cut` (`cutKind`, `limitNew`, `Policy.c5Budget`).

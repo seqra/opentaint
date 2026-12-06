@@ -790,7 +790,11 @@ def Policy.ea1 (policy : Policy) (demand actual : Pat) : Option Pat :=
     EA1; at an `[any]` entry with `entryKind = ro`: ES1 (mark `*`) and ES2 (concrete mark), the `$` start of a STAR entry
     at or above the entry, below it the companion only (ES1f) or nothing (ES2f); at an `[any]` entry with
     `entryKind = wo`, below it: the primary only (ES3); otherwise NF1. The companion of ES1f needs the CURRENT primary,
-    as every companion (E3-S2), so EX1 and EX2 keep their CURRENT result. -/
+    as every companion (E3-S2), so EX1 and EX2 keep their CURRENT result. EE1: below a STAR entry the added fact must
+    pass the entry exclusion as the pair made it (`entryExcl`, §4, §7.3), also for the mark `*`, whose exclusion
+    `normalizeDemandFieldExclusion` drops (`:17`); the start stays `x.p.*/∅`. The model keeps the produced exclusion in
+    the pair entry, and `c2New` unions the starts of the entries of one path, which is the test against the
+    intersection `entryExcl`. -/
 def Policy.emitNew (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact) : List Fact :=
   let d := entry.forget
   let a := added.toPat.forget
@@ -798,7 +802,8 @@ def Policy.emitNew (policy : Policy) (entry : Pat) (entryKind : Kind) (added : F
   | some start => [⟨start, admissionLayer start a added.layer⟩]
   | none =>
     let isBelow := d.path.length < a.path.length && d.path.isPrefixOf a.path
-    if d.tail.isMay && entryKind == .ro then
+    if d.tail == .star && isBelow && !exclAdmits d.excl (a.path.drop d.path.length) then []
+    else if d.tail.isMay && entryKind == .ro then
       if isBelow then
         if !d.mark.isStar then []
         else if (policy.emitAdmission d a added.layer).isSome then [companion d] else []
@@ -1079,7 +1084,28 @@ def relPos (premisePath factPath : Path) : RelPos :=
   else if factPath.isPrefixOf premisePath then .aboveBy (premisePath.drop factPath.length)
   else .apart
 
-/-- `callKind(callerFact, row)` (§2.1), for a row `src.*/rowExcl → dst.[rowKind]`; every other row gives `rw`.
+/-- `moveKind(callerFact, row)` (§2.1): the kind of an `[any]` result of a row `src.*/E → dst.*/E'` with a STAR
+    target, a move of the premise object. The row keeps its identity claim when it is N, or D in a restricted run (K.2:
+    a TAINT D STAR row comes from its start, DS1; a FLOW one does not occur, NZ-R1; a run-1 D STAR row claims nothing);
+    `rowExcl = E ∪ E'`. An `[any]` caller
+    fact keeps its kind at or below `src` where no excluded field cuts its region (`move_keeps`, `start_identity`); above
+    `src`, `ro` stays (`cover_may`) and `wo` does not (`sub_read_not_wo`); a STAR caller fact above `src` (a saved record
+    read in the other direction) gives `ro` (`cover_above`). -/
+def moveKind (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : Kind :=
+  let rowExcl := exclUnion row.premise.excl row.concl.excl
+  let keepsId := row.concl.layer == .N || !ctx.run1
+  let starId := c.tail == .star && (c.layer == .N || !ctx.run1)
+  if !keepsId || row.premise.tail != .star then .rw
+  else match relPos row.premise.path c.path, c.tail with
+    | .belowBy rest, .any (some k) => if exclAdmits rowExcl rest then k else .rw
+    | .atPos, .any (some k) => if rowExcl.isEmpty then k else .rw
+    | .aboveBy _, .any (some .ro) => if rowExcl.isEmpty then .ro else .rw
+    | .aboveBy rest, _ =>
+      if starId && role == .savedOpposite && exclAdmits c.excl rest && rowExcl.isEmpty then .ro else .rw
+    | _, _ => .rw
+
+/-- `callKind(callerFact, row)` (§2.1), for a row `src.*/rowExcl → dst.[rowKind]`, and `moveKind` for a row with a STAR
+    target; every other row gives `rw`.
     `a.*/callerExcl` stands for a STAR caller fact that keeps its identity claim: N, or D in a restricted run. A `$`
     caller fact is read by its start: a FLOW `$` start (LX: `$/E` is `*/E` of the re-keyed `x.*/∅`), a TAINT `$` start
     (instance `Root`), or a STAR start (one premise location: `rw`). -/
@@ -1111,6 +1137,7 @@ def callKind (ctx : Ctx) (role : Role) (c : Fact) (row : Row) : Kind :=
           | _ => false
         if holds then .wo else .rw
       | .rw => .rw
+  | .star => moveKind ctx role c row
   | _ => .rw
 
 /-- `instanceCovers` (§2.3): the added fact contains the premise instance of the row. -/

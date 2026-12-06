@@ -182,9 +182,10 @@ theorem taint_at_must :
 def flowColsF : List (Pat × Kind) :=
   [(pA x [f], .ro), (pA x [f], .wo), (pA x [f], .rw), (pS x [f] [h], .rw), (pE x [f], .rw)]
 
-/-- Above, an `[any]` added fact at `x`: ES1e at `x.f.[ro-any]`. MISMATCH (CURRENT cell, `x.p.$` column): the spec gives
-    `x.p.$`; `emit` returns none, since `:22` (a FLOW `$` entry takes no `[any]` added fact) is checked before the
-    position. -/
+/-- Above, an `[any]` added fact at `x`: ES1e at `x.f.[ro-any]`. MISMATCH (X3, open; CURRENT cell, `x.p.$` column):
+    the spec gives `x.p.$`; `emit` returns none, since `:22` (a FLOW `$` entry takes no `[any]` added fact) is checked
+    before the position. None misses the common location `x.f` (C2K); a FLOW `$` entry does not reach `emit` in a run
+    (§11.2 X3). -/
 theorem flow_above_any :
     cellsCur polF flowColsF (pA x [] (some .rw)).d =
       [[(pS x [f]).n], [(pS x [f]).n], [(pS x [f]).n], [(pE x [f]).n], []] ∧
@@ -224,12 +225,21 @@ theorem flow_below :
       [[(pE x [f]).n], [(pS x [f, g]).n], [(pS x [f, g]).n, (pE x [f]).n], [], []] := by
   decide
 
-/-- Run 2, below a FLOW STAR entry `x.f.*/{h}`: the start is `x.f.*/∅`. Note: the spec writes `x.p.*/demandExcl`;
-    `normalizeDemandFieldExclusion` drops the exclusion of a FLOW STAR entry first (`emit` `:17`), so the start of a
-    FLOW entry has `∅` (a TAINT STAR entry keeps `demandExcl`: `taint_below_run2`). -/
+/-- Run 2, below a FLOW STAR entry `x.f.*/{h}` (EE1): an added fact through an admitted field gets `x.f.*/∅` (CURRENT
+    the same: `normalizeDemandFieldExclusion` drops the exclusion of a FLOW STAR entry, `emit` `:17`); through the
+    excluded field `h`: CURRENT `x.f.*/∅`, NEW none. Two pairs of the path `x.f` with `{h}` and `{g}`: `entryExcl = ∅`,
+    so `x.f.h` gets the start; two pairs with `{h}`: none. A TAINT STAR entry keeps its exclusion in CURRENT
+    (`taint_below_run2`). -/
 theorem flow_below_run2 :
     pol2.c2CurCell (pS x [f] [h]) (pS x [f, g]).n = [(pS x [f]).n] ∧
-    pol2.emitNew (pS x [f] [h]) .rw (pS x [f, g]).n = [(pS x [f]).n] := by
+    pol2.emitNew (pS x [f] [h]) .rw (pS x [f, g]).n = [(pS x [f]).n] ∧
+    pol2.c2CurCell (pS x [f] [h]) (pS x [f, h]).n = [(pS x [f]).n] ∧
+    pol2.emitNew (pS x [f] [h]) .rw (pS x [f, h]).n = [] ∧
+    pol2.emitNew (pS x [f] [h]) .rw (pA x [f, h] (some .rw)).d = [] ∧
+    pol2.c2New [pair (pS x [f] [h]) (pS ret []) .rw, pair (pS x [f] [g]) (pS y []) .rw] (pS x [f, h]).n =
+      [(pS x [f]).n] ∧
+    pol2.c2New [pair (pS x [f] [h]) (pS ret []) .rw, pair (pS x [f] [h]) (pS y []) .rw] (pS x [f, h]).n = [] ∧
+    pol2.emitNew (pS x [f] [h] T) .rw (pS x [f, h] [] T).d = [] := by
   decide
 
 /-- Another base: none. -/
@@ -364,16 +374,14 @@ theorem es2e2 :
     polB.c2New es2Pairs (pS ret [] [] T).d = [(pE ret [] T).d, (pE ret []).n] := by
   decide
 
-/-- ES2E3: `r.$(T)` N (ES2a). MISMATCH (omission): the spec lists `ret.$(markT)` N only; the FLOW entry of the same
-    example gives `ret.$` N too (ES1a; CURRENT the same). -/
+/-- ES2E3: `r.$(T)` N (ES2a): `ret.$(T)` N, and `ret.$` N from the FLOW entry (ES1a; CURRENT the same). -/
 theorem es2e3 :
     polB.c2Cur es2Pairs (pE ret [] T).n = [(pE ret [] T).n, (pE ret []).n] ∧
     polB.c2New es2Pairs (pE ret [] T).n = [(pE ret [] T).n, (pE ret []).n] := by
   decide
 
 /-- ES2E4: F, `a.[any-taint](T)/∅` N above `x.f` (ES2d): `x.f.$(T)` N and the FLOW entry's `x.f.$` N (ES1e).
-    MISMATCH (omission): the CURRENT cell lists the TAINT must start only; the FLOW entry gives the FLOW must start
-    `x.f.[any-taint]/∅` N too. -/
+    CURRENT: the TAINT must start and the FLOW must start `x.f.[any-taint]/∅` N of the FLOW entry. -/
 theorem es2e4 :
     polF.c2Cur [pair (pA x [f] none T) (pS ret [] [] T) .ro, pair (pA x [f]) (pS ret []) .ro] (pM x [] [] T).n =
       [(pM x [f] [] T).n, (pM x [f]).n] ∧
@@ -381,8 +389,9 @@ theorem es2e4 :
       [(pE x [f] T).n, (pE x [f]).n] := by
   decide
 
-/-- ES2E5: an `ro` and an `rw` pair of one TAINT entry: `entryKind = rw`. Note: the NEW starts are CURRENT without the
-    FLOW form (NF1), not CURRENT. -/
+/-- ES2E5: an `ro` and an `rw` pair of one TAINT entry: `entryKind = rw`. MISMATCH (X7, open): the NEW starts are
+    CURRENT without the FLOW form (NF1), not CURRENT. The companion `ret.$` N (mark `*`) of this TAINT entry is not in
+    the C5 image of its pairs (`companion_taint_not_in_image`); §11.2 X7 proposes CP1 (no companion at a TAINT entry). -/
 theorem es2e5 :
     polB.c2Cur [pair (pA ret [] none T) (pS x [] [] T) .ro, pair (pA ret [] none T) (pS x [g] [] T) .rw]
         (pS ret [g] [] T).d = [(pS ret [g] [] T).d, (pS ret [g]).n, (pE ret []).n] ∧
@@ -566,13 +575,25 @@ theorem sc_c2 :
 
 /-! ## §5.1 NZE6c, §9 E16: C2 cells named there -/
 
-/-- NZE6c: the STAR added fact `r.*/∅` D above the entry `z.g.[any]`: CURRENT none. MISMATCH (stale cell): NEW gives the
-    EA1 start `z.*/∅` N (§4.4), the spec says "same". From `r.[any]` D: `z.g.*/∅` N in both. -/
+/-- NZE6c: the STAR added fact `r.*/∅` D above the entry `z.g.[any]`: CURRENT none, which misses the common region
+    `z.g` (C2K; the gap EA-S5). MISMATCH (X8, open; stale cell): NEW gives the EA1 start `z.*/∅` N (§4.4), the spec says
+    "same". From `r.[any]` D: `z.g.*/∅` N in both. NEW has no `r.*/∅` D input (NZ-R1): the same code gives `r.$(T)` D,
+    which has no location in `z.g` (`nze6c_new`). -/
 theorem nze6c :
     polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pS z []).d = [] ∧
     polF.c2New [pair (pA z [g]) (pS ret []) .rw] (pS z []).d = [(pS z []).n] ∧
     polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pA z [] (some .rw)).d = [(pS z [g]).n] ∧
     polF.c2New [pair (pA z [g]) (pS ret []) .rw] (pA z [] (some .rw)).d = [(pS z [g]).n] := by
+  decide
+
+/-- NZE6c, NEW (X8): the same code gives the caller `r.$(T)` D (NZE8: the TAINT row `x.*(T)/∅ → ret.$(T)` D is not
+    re-keyed); at `n(r);` a `$` added fact above the entry `z.g.[any]` gets no start (EA1e), CURRENT and NEW: the `$`
+    fact holds the root of `r` only, which is not in the region `z.g` (C2K holds). -/
+theorem nze6c_new :
+    callNew ctxTaintStar .current (callM p r) (pS p [] [] T).d (row (pS x [] [] T) (pE ret [] T).d) =
+      [(pE r [] T).d] ∧
+    polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pE z [] T).d = [] ∧
+    polF.c2New [pair (pA z [g]) (pS ret []) .rw] (pE z [] T).d = [] := by
   decide
 
 /-- E16 (and E1, last row): `b.f.[any-taint]/∅` N below the entry `x.[any]`: the STAR start `x.f.*/∅` and `x.$`, no
@@ -681,12 +702,45 @@ theorem ca18'_ca20 :
       [(pA y [f] (some .wo) T).d] := by
   decide
 
-/-- Gap (§2.1, R3-4): an `[ro-any]` caller fact through a STAR identity row `a.*/∅ → ret.*/∅` N gives an `[any]`
-    result (`below`: an `[any]` fact at a STAR target is `[any]` D), and `callKind` has no case for a STAR-target row,
-    so it is `rw`; the identity keeps `ro`, which is the maximal sound kind. -/
-theorem star_row_any_caller_rw :
+/-- MV1-MV4 (§2.1, `moveKind`): an `[any]` caller fact through a STAR-target row keeps its kind at `src` with no row
+    exclusion (MV1 `ro`, MV2 `wo`), below `src` (MV3), and through a move below a field (MV4). CURRENT: `[any]` D. -/
+theorem mv1_mv4 :
     callCur ctxF .current (callW x y) (pA x [] (some .ro)).d (row (pS a []) (pS ret []).n) = [(pA y []).d] ∧
     callNew ctxF .current (callW x y) (pA x [] (some .ro)).d (row (pS a []) (pS ret []).n) =
+      [(pA y [] (some .ro)).d] ∧
+    callNew ctxF .current (callW x y) (pA x [] (some .wo)).d (row (pS a []) (pS ret []).n) =
+      [(pA y [] (some .wo)).d] ∧
+    callNew ctxF .current (callW x y) (pA x [f] (some .ro)).d (row (pS a []) (pS ret []).n) =
+      [(pA y [f] (some .ro)).d] ∧
+    callNew ctxF .current (callW x y) (pA x [] (some .ro)).d (row (pS a []) (pS ret [h]).n) =
+      [(pA y [h] (some .ro)).d] := by
+  decide
+
+/-- MV5-MV7: a row exclusion at `src` gives `rw` (MV5); the excluded field gives no result (MV6, CURRENT); above
+    `src` `ro` stays and `wo` does not (MV7). -/
+theorem mv5_mv7 :
+    callNew ctxF .current (callW x y) (pA x [] (some .ro)).d (row (pS a []) (pS ret [] [g]).n) =
+      [(pA y [] (some .rw)).d] ∧
+    callNew ctxF .current (callW x y) (pA x [] (some .wo)).d (row (pS a []) (pS ret [] [g]).n) =
+      [(pA y [] (some .rw)).d] ∧
+    callNew ctxF .current (callW x y) (pA x [g] (some .ro)).d (row (pS a []) (pS ret [] [g]).n) = [] ∧
+    callNew ctxF .current (callW x y) (pA x [] (some .ro)).d (row (pS a [f]) (pS ret []).n) =
+      [(pA y [] (some .ro)).d] ∧
+    callNew ctxF .current (callW x y) (pA x [] (some .wo)).d (row (pS a [f]) (pS ret []).n) =
+      [(pA y [] (some .rw)).d] := by
+  decide
+
+/-- MV8: a TAINT D STAR row keeps its identity in a restricted run (`ro`), not in run 1 (`rw`, K.2). MV9: a STAR caller
+    fact above the premise of a saved record read in the other direction: `ro` (`cover_above`). A FLOW D STAR row in
+    run 1 claims nothing: `rw` (a restricted run has none, NZ-R1). -/
+theorem mv8_mv9 :
+    callNew ctxF .current (callW x y) (pA x [] (some .ro) T).d (row (pS a [] [] T) (pS ret [] [] T).d) =
+      [(pA y [] (some .ro) T).d] ∧
+    callNew ctxRun1 .current (callW x y) (pA x [] (some .ro) T).d (row (pS a [] [] T) (pS ret [] [] T).d) =
+      [(pA y [] (some .rw) T).d] ∧
+    callCur ctxF .savedOpposite (callW x y) (pS x []).n (row (pS a [f]) (pS ret []).n) = [(pA y []).d] ∧
+    callNew ctxF .savedOpposite (callW x y) (pS x []).n (row (pS a [f]) (pS ret []).n) = [(pA y [] (some .ro)).d] ∧
+    callNew ctxRun1 .current (callW x y) (pA x [] (some .ro)).d (row (pS a []) (pS ret []).d) =
       [(pA y [] (some .rw)).d] := by
   decide
 
@@ -694,16 +748,28 @@ theorem star_row_any_caller_rw :
 
 def ca14Row : Row := row (pS a [] [] T) (pS ret [] [] T).d
 
-/-- CA14. MISMATCH: the spec gives OLD `r.[any](T)` D (LD1) and NEW `r.[ro-any]` / `r.[rw-any]`. `below` keeps the
-    must tail of the caller fact at a STAR target and `normalize` keeps a concrete-mark must fact in D
-    (`Reference.kt:376`, LD1 is for the mark `*` only), so the result is `r.[any-taint](T)/∅` D (with `/{g}`:
-    `r.[any-taint](T)/{g}` D; run 1: `/∅` D by the cover), a must fact with no kind, in CURRENT and in NEW. -/
+/-- CA14, CA14': `below` keeps the must tail of the caller fact at a STAR target and `normalize` keeps a concrete-mark
+    must fact in D (`Reference.kt:376`, LD1 is FLOW only), so the result is `r.[any-taint](T)/∅` D (with `/{g}`:
+    `r.[any-taint](T)/{g}` D; run 1: `/∅` D by the cover), a must fact with no kind (MD8), in CURRENT and in NEW. -/
 theorem ca14 :
     callCur ctxF .current (callW x r) (pM x [] [] T).n ca14Row = [(pM r [] [] T).d] ∧
     callNew ctxF .current (callW x r) (pM x [] [] T).n ca14Row = [(pM r [] [] T).d] ∧
     callNew ctxF .current (callW x r) (pM x [] [g] T).n ca14Row = [(pM r [] [g] T).d] ∧
     callNew ctxRun1 .current (callW x r) (pM x [] [] T).n ca14Row = [(pM r [] [] T).d] ∧
     callNew ctxRun1 .current (callW x r) (pM x [] [g] T).n ca14Row = [(pM r [] [] T).d] := by
+  decide
+
+/-- CA14b: an `[ro-any](T)` caller fact through the D row of the TAINT STAR start: restricted `r.[ro-any](T)`
+    (`moveKind`), run 1 `r.[rw-any](T)`. CA14c: after the CL10 cleaner in `w`, the must fact gives
+    `r.[any-taint](T)/{f}` D through `a.*(T)/∅ → ret.*(T)/{f}` D and `r.f.[rw-any](T)` D through the residual row. -/
+theorem ca14b_ca14c :
+    callCur ctxF .current (callW x r) (pA x [] (some .ro) T).d ca14Row = [(pA r [] none T).d] ∧
+    callNew ctxF .current (callW x r) (pA x [] (some .ro) T).d ca14Row = [(pA r [] (some .ro) T).d] ∧
+    callNew ctxRun1 .current (callW x r) (pA x [] (some .ro) T).d ca14Row = [(pA r [] (some .rw) T).d] ∧
+    callNew ctxF .current (callW x r) (pM x [] [] T).n (row (pS a [] [] T) (pS ret [] [f] T).d) =
+      [(pM r [] [f] T).d] ∧
+    callNew ctxF .current (callW x r) (pM x [] [] T).n (row (pS a [] [] T) (pA ret [f] (some .rw) T).d) =
+      [(pA r [f] (some .rw) T).d] := by
   decide
 
 /-! ## §2.3 The key rule: K1-K13 (`r = m(a);`: callee formal `x`) -/
@@ -948,9 +1014,9 @@ theorem nz6 :
       [row (pS x []) (pA ret [] (some .rw)).d] := by
   decide
 
-/-- LX1, LX2, LX6: the cut at field limit 1 under a `$` start (the CT rows): `wo` for `$/∅` and for a TAINT `$` start,
-    `rw` where `{h}` is lost. Note (LX6): a TAINT `$` fact has no exclusion (`normalize` `Reference.kt:380`, `below`
-    `:281`), so `c.g.$(markT)/{h}` does not occur; the theorem uses `c.g.$(markT)`. -/
+/-- LX1, LX2, LX6: the cut at field limit 1 under a `$` start (the CT rows): `wo` for `$/∅` and for a TAINT `$` start
+    (LX6: `c.g.$(markT)`; a TAINT `$` fact has no exclusion, `normalize` `Reference.kt:380`, `below` `:281`), `rw`
+    where `{h}` is lost. -/
 theorem lx_cuts :
     limitNew 1 (pE x []) false (pE ret [f, g]).n = (pA ret [f] (some .wo)).d ∧
     limitNew 1 (pE x []) false (pE ret [f, g] .STAR [h]).n = (pA ret [f] (some .rw)).d ∧
@@ -1024,14 +1090,25 @@ theorem iae3 :
         (row (pS ret []) (pA z [] (some .rw)).d) = [row (pS ret []) (pA z [] (some .rw)).d] := by
   decide
 
-/-- The C5 cut (`DemandStore.offerDataPair` `:277-291`), not in §5 or §5.1: a kept row is cut at the counted depth of
-    the exit plus one. Under the exit `ret.*/∅` the row `x.*/∅ → ret.f.g.*/∅` N is published as
-    `x.*/∅ → ret.f.[any]` D; NEW gives it the CT1 kind `wo` (a modeling choice: the spec names no kind for this cut). -/
+/-- NZ5c (§5.1), C5C1-C5C7: the exit-depth cut of C5 (`DemandStore.offerDataPair` `:277-291`): a kept row is cut at
+    the counted depth of the exit plus one, with the CT kinds and the row premise as the start (`cutC5`). -/
 theorem c5_cut :
     polF.publishCur [pair (pA x []) (pS ret []) .rw] (row (pS x []) (pS ret [f, g]).n) =
       [row (pS x []) (pA ret [f]).d] ∧
     polF.publishNew [pair (pA x []) (pS ret []) .rw] (row (pS x []) (pS ret [f, g]).n) =
-      [row (pS x []) (pA ret [f] (some .wo)).d] := by
+      [row (pS x []) (pA ret [f] (some .wo)).d] ∧
+    polF.publishNew [pair (pA x []) (pS ret []) .rw] (row (pS x []) (pS ret [f, g] [h]).n) =
+      [row (pS x []) (pA ret [f] (some .rw)).d] ∧
+    polF.publishNew [pair (pA x []) (pS ret []) .rw] (row (pS x []) (pA ret [f, g] (some .ro)).d) =
+      [row (pS x []) (pA ret [f] (some .rw)).d] ∧
+    polF.publishNew [pair (pA x []) (pS ret []) .rw] (row (pM x []) (pM ret [f, g]).n) =
+      [row (pM x []) (pA ret [f] (some .rw)).d] ∧
+    polF.publishNew [pair (pA x [] none T) (pS ret [] [] T) .rw] (row (pE x [] T) (pE ret [f, g] T).n) =
+      [row (pE x [] T) (pA ret [f] (some .wo) T).d] ∧
+    polF.publishNew [pair (pA x []) (pS ret [f]) .rw] (row (pS x []) (pS ret [f, g, h]).n) =
+      [row (pS x []) (pA ret [f, g] (some .wo)).d] ∧
+    polF.publishNew [pair (pA x []) (pS ret []) .rw] (row (pS x []) (pS ret [f]).n) =
+      [row (pS x []) (pS ret [f]).n] := by
   decide
 
 /-! ## §6 Subsumption: LF1-LF9, ST1-ST11 -/
@@ -1225,6 +1302,7 @@ end ApSpec.AnyKindsOps.Ex
 #print axioms ApSpec.AnyKindsOps.Ex.sc1b_sc1c
 #print axioms ApSpec.AnyKindsOps.Ex.sc_c2
 #print axioms ApSpec.AnyKindsOps.Ex.nze6c
+#print axioms ApSpec.AnyKindsOps.Ex.nze6c_new
 #print axioms ApSpec.AnyKindsOps.Ex.e16_c2
 #print axioms ApSpec.AnyKindsOps.Ex.ca1
 #print axioms ApSpec.AnyKindsOps.Ex.ca2
@@ -1240,8 +1318,11 @@ end ApSpec.AnyKindsOps.Ex
 #print axioms ApSpec.AnyKindsOps.Ex.ca17
 #print axioms ApSpec.AnyKindsOps.Ex.ca18
 #print axioms ApSpec.AnyKindsOps.Ex.ca18'_ca20
-#print axioms ApSpec.AnyKindsOps.Ex.star_row_any_caller_rw
+#print axioms ApSpec.AnyKindsOps.Ex.mv1_mv4
+#print axioms ApSpec.AnyKindsOps.Ex.mv5_mv7
+#print axioms ApSpec.AnyKindsOps.Ex.mv8_mv9
 #print axioms ApSpec.AnyKindsOps.Ex.ca14
+#print axioms ApSpec.AnyKindsOps.Ex.ca14b_ca14c
 #print axioms ApSpec.AnyKindsOps.Ex.k1_k2
 #print axioms ApSpec.AnyKindsOps.Ex.k3_k4
 #print axioms ApSpec.AnyKindsOps.Ex.k5
