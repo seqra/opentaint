@@ -1,16 +1,22 @@
 # Implementation proposal: `[any]` kinds
 
-Status: PROPOSAL, 6 Dec 2026, branch `saloed/bidirectional`. No engine change yet. Spec:
-[any-kinds.md](any-kinds.md), round 39 (`52bbbc158`). Formal model of this proposal:
-[lean/ApSpec/AnyKindsImpl.lean](lean/ApSpec/AnyKindsImpl.lean) (NEW, 14 theorems). It builds on
-`ApSpec.AnyKinds`, `ApSpec.AnyKindsEmission`, `ApSpec.AnyKindsOps` and `ApSpec.AnyKindsOpsExamples`. `lake build ApSpec`
-passes. Axioms: `propext` and `Quot.sound` only.
+Status: PROPOSAL rev 2, 6 Dec 2026, branch `saloed/bidirectional`. No engine change yet. Spec:
+[any-kinds.md](any-kinds.md), round 40 (`92ab1a859`). Formal model of this proposal:
+[lean/ApSpec/AnyKindsImpl.lean](lean/ApSpec/AnyKindsImpl.lean) (12 theorems). It builds on `ApSpec.AnyKinds`,
+`ApSpec.AnyKindsEmission`, `ApSpec.AnyKindsOps` and `ApSpec.AnyKindsOpsExamples`. `lake build ApSpec` passes. Axioms:
+`propext` and `Quot.sound` only.
 
-This proposal follows [impl-proposal-guide.md](impl-proposal-guide.md) and [proof-guide.md](proof-guide.md). Two
-questions are open (§Questions, Q1 and Q2). Each has an example. Each blocks one part only.
+This proposal follows [impl-proposal-guide.md](impl-proposal-guide.md) and [proof-guide.md](proof-guide.md).
+
+Rev 1 (`e37712858`) kept the kind in a side map outside equality (its D1). The user moved the kind into the fact
+(spec round 40: "ro/wo/rw are a new kinds (instead of any). We should handle them as any other kind -- keep inside the
+fact"). This revision replaces Part I (the payload), Part III (the stores), the gate table of rev 1 §I.4, the proofs
+and the questions. The rev-1 questions have answers: Q1 (LJ4) by "we shouldn't add a new one and we must kepp the both
+edges" and Q-B; Q2 (the join in the path-edge store) by "when we promote ro -> rw, we must redeliver the edge" and Q-A
+(§III.5). One question is open (QZ, the store law that round 40 applied). It has an example.
 
 Paths are below `core/opentaint-dataflow-core/opentaint-dataflow/src/main/kotlin/org/opentaint/dataflow/bidi/` unless
-stated. Line numbers are at `52bbbc158`.
+stated. Line numbers are at `92ab1a859`.
 
 **Labels.** CURRENT: the code does this today. NEW: the spec adds this. CHANGED: NEW replaces CURRENT. Evidence:
 VERIFIED (read in the code), PROVED (Lean), ASSUMED (not proved; the check is given). A spec id (TR1, CA7, ST6, …)
@@ -18,24 +24,26 @@ points to a row of [any-kinds.md](any-kinds.md).
 
 ## Overview
 
-> The spec gives each `[any]` leaf a kind: `ro`, `wo` or `rw`. A kind is a claim about all derivations of the leaf.
-> The engine must carry the kind with the leaf, make it at each creation site, join it where two derivations meet,
-> and deliver each change again. Then four readers use it: the key rule and ES1-ES3. The spec also changes C2 and C5
-> in ways that do not read a kind (NF1, CP1, SC1, EA1, EE1, IA1-IA4, CL10).
+> The spec gives each `[any]` fact a kind: `ro`, `wo` or `rw`. A kind is a claim about all derivations of the fact. The
+> kind is part of the fact. The engine makes the kind at each creation site and keeps it in the tree header. The store
+> joins two kinds at one position into one `rw` fact and delivers it. Only an `rw` fact drops a fact of another position.
+> Four readers use the kind: the key rule and ES1-ES3. The spec also changes C2 and C5 in ways that do not read a kind
+> (NF1, CP1, SC1, EA1, EE1, IA1-IA4, CL10).
 
 Three steps. Each step is one commit series and one gate.
 
 | Step | Content | Readers of the kind | Result change that the spec permits | Gate |
 |---|---|---|---|---|
 | 1 | C2: NF1, CP1, SC1, EA1, EE1 (the `entryExcl` payload); C5: IA1-IA4; the cleaner CL10 (the exclusion part) | none | EA1 closes the recall gap EAE1 (new routes); NF1 removes FLOW-form starts; CL10 adds an exclusion | §Gate G-1 |
-| 2 | the `KindMap` payload; every creation site of §1-§3, §5.1 (NZ5c), §7.3; the store join and lift (§6); the delta with kinds and the re-delivery (DV1); the pair kind and `entryKind` (§7.3, PD5) | none (`entryKind` is built but C2 reads `rw`) | none: no reader, so no fact changes | §Gate G-2 |
-| 3 | the readers: the key rule (§2.3) and ES1, ES2, ES3 (§4.1-§4.3) | all | the key rule: one N fact for one D reply (K1, K3, K9); DV1; ES1-ES3: fewer starts | §Gate G-3 |
+| 2 | the kind field of the tree header; every creation site of §1-§3, §5.1 (NZ5c), §7.3; the store law of round 40 (§6: the join KJ1, the cover C1); the pair kind and `entryKind` (§7.3, PD5) | none (`entryKind` is built but C2 reads `rw`) | no report change; more rows (DV-K) and deliveries (DV1) | §Gate G-2 |
+| 3 | the readers: the key rule (§2.3) and ES1, ES2, ES3 (§4.1-§4.3) | all | the key rule: one N fact for one D reply (K1, K3, K9); ES1-ES3: fewer starts | §Gate G-3 |
 
-Why this order: step 1 has no payload, so its gate isolates the C2 and C5 changes. Step 2 changes no fact, so its gate
-is "results equal, events within DV1". Step 3 is the only step that can change a report through a kind.
+Why this order: step 1 has no kind, so its gate isolates the C2 and C5 changes. Step 2 changes no report, so its gate
+is "reports equal; rows and events only by DV-K and DV1". Step 3 is the only step that can change a report through a
+kind.
 
-**Parts.** Notation · Part I the payload · Part II creation · Part III stores and re-delivery · Part IV C2 · Part V C5 ·
-Part VI the hand-off · Part VII readers · Inventory · Semantic scope · Proofs · Tests · Gate · Blind spots ·
+**Parts.** Notation · Part I the kind in the fact · Part II creation · Part III stores and delivery · Part IV C2 ·
+Part V C5 · Part VI the hand-off · Part VII readers · Inventory · Semantic scope · Proofs · Tests · Gate · Blind spots ·
 Questions · Code map.
 
 ## Notation
@@ -44,113 +52,100 @@ Questions · Code map.
 
 | Term | Meaning |
 |---|---|
-| fact | a `Conclusion`: base, path, tail (`$`, `*`, `[any]`, `[any-taint]`), mark (`*` FLOW or concrete TAINT), exclusion, layer (N or D) |
-| `[k-any]` | an `[any]` leaf with the kind `k`. `[any]` facts are D and have the exclusion `∅` (`FlowTree` init, `Conclusions.kt:30-34`) |
+| fact | a `Conclusion`: base, path, tail (`$`, `*`, `[any]`, `[any-taint]`), mark (`*` FLOW or concrete TAINT), exclusion, layer (N or D); since round 40 also the kind of an `[any]` tail |
+| `[k-any]` | an `[any]` fact with the kind `k`. `[any]` facts are D and have the exclusion `∅` (`FlowTree` init, `Conclusions.kt:30-34`) |
 | kind | `ro`: every part of the leaf region comes from a premise location. `wo`: every premise location reaches a part of the region. `rw`: no claim (CURRENT) |
 | join `⊔` | `ro ⊔ ro = ro`, `wo ⊔ wo = wo`, else `rw` (K.4). The join holds on each derivation (`Kind.join_holds_left/right`) |
 | row | a summary edge: premise member → conclusion leaf |
 | start | a C2 initial fact (`InitialEmission`) |
 | pair | a demand pair (entry, exit) with the NEW pair kind (§7.3) |
 | `entryKind`, `entryExcl` | the join of the pair kinds and the intersection of the produced exclusions of the pairs of one entry pattern (PD5, EE1). Fixed in a run (K.4) |
-| DV1 | a change of a stored kind (`ro → rw`, `wo → rw`) is delivered again, at most once per row (`changes_le_one`) |
+| Q-A | at an equal position the kinds join into one row; a changed kind is a new fact, which the store delivers (DV1) |
+| Q-B, DV-K | a cover that the kinds do not permit keeps both rows; round 40: only an `rw` row (or a row with no kind) drops a row of another position (§6) |
 
 ### N.2 Terms of this proposal
 
 | Term | Meaning |
 |---|---|
-| position | FLOW: the path of an `[any]` leaf of a `FlowTree` with tail `ANY`. TAINT: (path, mark) of an `any` mark of a `TaintTree` with `anyTail == ANY` |
-| `KindMap` | a sparse map position → `RO` or `WO`. No entry = `RW`. It is a field of `FlowTree` and `TaintTree`, outside `equals` and `hashCode` |
-| kinded delta | the delta of a merge: the positions that are new, and the positions whose joined kind is not the stored kind (§III.1) |
-| `KindRule` | the rule that gives the kind of an `[any]` result in `EdgeApplication`: `Statement`, `Rule`, `Row(rowKind, ctx)`, `View` (§II.2) |
+| `AnyKind` | the engine enum `RO`, `WO`, `RW`. `RW` is the default and the CURRENT `[any]` |
+| header | the fields of a tree other than its root: base, layer, exclusion, mark exclusion, tail, and NEW `anyKind`. One header holds one kind |
+| position | FLOW: the path of a leaf of a `FlowTree` with tail `ANY`. TAINT: (path, mark) of an `any` mark of a `TaintTree` with `anyTail == ANY` |
+| C1 | the cover rule of `subtractSubsumed` with kinds: only an `RW` `[any]` leaf covers another position; an `RO` or `WO` leaf covers only the equal leaf of its own kind (§III.1) |
+| C2 | the compaction rule: an `RO` or `WO` tree is not compacted (§III.1) |
+| KJ1 | the kind join: a position in both an `RO` and a `WO` tree of one header goes to the `RW` tree (Q-A, §III.1) |
+| KJ2 | the kind of the LJ2 merge (one root, other mark exclusions): `rw` where a derivation loses a mark (§III.1) |
+| rule K, C, R | the transport rules of a tree constructor: keep the source kind, compute the spec kind, or `RW` (§I.3) |
+| `KindRule` | the rule that gives the kind of an `[any]` result in `EdgeApplication`: `Statement`, `Rule`, `Row(rowKind, ctx)`, `View` (§II.1) |
 | `KindCtx` | the caller side of a row application: the start premise of the caller fact, run 1 or not, the direction, the read role (Lean `Ctx`) |
 | `EntryInfo` | the value of the C2 entry index: `(entryKind, entryExcl)` (§IV.1) |
 
-## Part I. The payload: `KindMap`
+## Part I. The kind in the fact
 
 ### I.1 Representation
 
 ```kotlin
-/** Sparse kinds of the [any] positions of one tree. Only RO and WO are stored; no entry is RW.
- *  Invariant (Lean `KTree.Wf`): no RW entry; an entry only at a position of the tree. */
-class KindMap private constructor(private val keys: LongArray, private val kinds: ByteArray) {
-    fun kindOf(pos: PosKey): Kind              // entry, or RW
-    fun isEmpty(): Boolean
-    companion object { val EMPTY: KindMap }
+enum class AnyKind { RO, WO, RW; fun join(o: AnyKind) = if (this == o) this else RW }
+
+class FlowTree internal constructor(
+    base, layer, exclusion, markExclusion, root, tail,
+    val anyKind: AnyKind = AnyKind.RW,                    // NEW: the kind of every [any] leaf of this tree
+) : Facts {
+    init { check(anyKind == AnyKind.RW || tail == Tail.ANY) { "Only an ANY FLOW tree has a kind" } }
+    internal fun withRoot(root: FlowNode) = FlowTree(base, layer, exclusion, markExclusion, root, tail, anyKind)
 }
-
-enum class Kind { RO, WO, RW; fun join(o: Kind) = if (this == o) this else RW }
-
-// PosKey: FLOW = the interned path node id; TAINT = (path node id, mark id). One Long.
-class FlowTree(..., val tail: Tail, val kinds: KindMap = KindMap.EMPTY)      // kinds non-empty only for tail == ANY
-class TaintTree(..., val anyTail: Tail, ..., val kinds: KindMap = KindMap.EMPTY)  // only for anyTail == ANY
+class TaintTree internal constructor(
+    base, layer, root, exclusion, anyTail, nonSubsumable,
+    val anyKind: AnyKind = AnyKind.RW,                    // NEW: the kind of the any marks of this tree
+) : Facts {
+    init { check(anyKind == AnyKind.RW || anyTail == Tail.ANY && root.hasAny) }
+    internal fun withRoot(root: TaintNode) = TaintTree(base, layer, root, …, nonSubsumable…,
+        if (root.hasAny) anyKind else AnyKind.RW)        // as anyTail: no any mark, no kind
+}
 ```
 
-Decision D1 (my call): a side map, not a kind in the leaf. Reasons:
+A summary row, a path edge and a record hold trees, so they hold the kind. A tree with `RW` is the CURRENT tree.
+Leaves of two kinds are two trees (two facts), as leaves of two tails are today.
 
-* Interning merges equal nodes (`TaintAlgebra.intern`, `Trie.kt:140`). A kind in the leaf makes nodes of one position
-  differ. That changes node identity, the `===` fast paths (`TrieOps.kt:33`) and every geometry map
-  (`DiagonalRelations.kt:25`).
-* `FlowGroup.insert` compares roots (`Groups.kt:37-49`). A kind in the leaf changes the CURRENT position law (R0).
-* No entry = `rw` = CURRENT. A tree with an empty map is the CURRENT tree. So step 2 starts from CURRENT, and each
-  lost entry is a sound loss, not a wrong claim (`rw_holds`).
+Decision D1 (my call): a header field with the default `RW`, not two new `Tail` values. Reasons:
 
-The Lean model of a tree is `KTree` (`pos`, `entry`). `kindOf` is `entry.getD rw`.
+* 121 sites test `Tail.ANY` (25 in `Reference.kt`, 13 in `EdgeApplication.kt`, 11 in `RestrictedInitialPolicy.kt`).
+  New `Tail` values must pass each of them as `[any]`; a missed site treats an `[ro-any]` fact as not `[any]`, which
+  changes CURRENT behaviour. With a field, every CURRENT test of `Tail.ANY` stays right.
+* A site that builds a tree and forgets the field gives `RW`. That is the CURRENT fact: a loss of precision, never a
+  wrong claim (`rw_holds`).
+* Trie nodes do not change. Node interning (`TrieInterner`, `Trie.kt:140`) and the `===` fast paths (`TrieOps.kt:33`)
+  stay as they are: the kind is in the header, not in a node.
 
-### I.2 Equality and hashing
+### I.2 Equality, hash and keys
 
-`FlowTree.equals/hashCode` (`Conclusions.kt:37-39`) and `TaintTree.equals/hashCode` (`:62-65`) do NOT read `kinds`.
-`GroupKey` does not read `kinds`. Interner keys do not read `kinds`. So positions, groups and dedup stay CURRENT (R0).
+The kind is part of the fact (user, round 40). So every key that holds the tail of a tree also holds its kind.
 
-Consequence: two trees that differ only in kinds are equal. Each site that keys on `Facts` and reads a kind of the key
-must change (§I.4, rows K-*). Each site that drops an equal arrival must use the kinded delta (§III.1).
+| Site | CURRENT key | NEW |
+|---|---|---|
+| `FlowTree.equals/hashCode` (`Conclusions.kt:37-39`), `TaintTree.equals/hashCode` (`:62-65`) | base, layer, tail, exclusion, mark exclusion, root | + `anyKind` |
+| `GroupKey` (`Conclusions.kt:69-80`), `Facts.groupKey` (`:89-93`) | kind of facts, layer, base, exclusion, mark exclusion, tail, protected | + `anyKind`. `NeutralRelationBatch.geometryKey` (`NeutralRelationBatch.kt:20-22`) reads `template.groupKey`, so it gets the kind with no edit |
+| `Results.FlowKey`, `TaintKey` (`ApOut.kt:19-20`) | layer, exclusion, mark exclusion, tail | + `anyKind` (`RW` when the node has no any mark, as `anyTail`) |
+| `DiagonalRelations.Header`, `Rows` (`DiagonalRelations.kt:13-25`) | scope, tail, exclusion | + `anyKind` |
+| `CallerInputValues` header (`CallerInputValues.kt:12`, read at `:102`) | path, tail, exclusion | + `anyKind` |
+| `Conclusion` (the data class of `Reference.kt`, C5 `restrict`) | the fact fields | + `kind: AnyKind = RW`; patterns stay `RW` (PD7) |
+| memo maps keyed by `Facts` (`RunMethodCallServices.kt:25`, `MethodBlockRuntime.kt:494`, `:501`, `LoopQueryScratch.kt:9`, `:34`, `:40`, `RecordStore.kt:129-130`), work items keyed by `(PremiseKey, Facts)` (`BlockRunState.kt:752`), subscriptions (`SubscriptionManager.kt:117`) | `Facts` equality | no edit: `Facts` equality has the kind |
 
-### I.3 Transport rules
+Consequence: the dozen gates of rev 1 §I.4 are gone as a class. A gate that drops an arrival equal to a stored fact
+compares the kind too, so an arrival with another kind is another fact and passes. Where two kinds meet at one
+position, the store law joins them (KJ1) and delivers the `RW` fact (§III.4).
 
-Each operation that builds a tree from another tree follows one rule. The default is the sound one.
+### I.3 Transports
 
-| # | Operation | Rule | Why |
-|---|---|---|---|
-| T1 | `withRoot(root)` (`Conclusions.kt:36`, `:60`) | drops the map (`EMPTY`) | the new root can have other positions; `rw` is sound |
-| T2 | NEW `withSubRoot(root)`: a sub-part in the same coordinates (`minus`, `retain`, `subtract`, split by layer) | keeps the entries at the positions of `root` | a sub-part has the same derivations |
-| T3 | merge (`mergeAddDelta`, `mergeAdd`, `union`) | `KindMap.merge` (§III.1) | K.4 |
-| T4 | move: `prepend`, `graft`, rebase to another base | relocates the keys | the region moves with its kind (TR6, TR6', MV1-MV9) |
-| T5 | cut (`limitFacts`, `Limit.kt:14-17`) | the cut kind (CT rows, `cutKind`) at the cut position | §II.3 |
-| T6 | a tree from one leaf (`factsOf`, `ApManager.kt:164`) | the kind of the leaf (Lean `factsOf`, `kindList`) | NZ5 |
-| T7 | `normalize` (`Reference.kt:378` in the model) | keeps the kind | TR14 |
-| T8 | a creation site (§II) | the spec rule | §1-§3 |
+A tree constructor follows one of three rules. A site that forgets the field gets rule R, which is sound.
 
-Each `withRoot` call site (27 sites: `Groups.kt` 9, `Summary.kt` 3, `AlignedFlowRelations.kt` 3, `Limit.kt` 2,
-`Run1SummaryAliases.kt` 2, `CrossLayerCover.kt` 2, and one each in `Filter.kt`, `FlowBackedCoverage.kt`,
-`MarkCheck.kt`, `TrieOps.kt`, `FlowBackedSummaries.kt`) gets T1, T2, T3 or T4. Each of the 47 tree constructor sites
-gets T5, T6 or T8. Test T-TRANSPORT checks each site (§Tests).
+| Rule | Meaning | Sites (VERIFIED by a grep of `FlowTree(`, `TaintTree(`, `flowTree(`, `taintTree(`) |
+|---|---|---|
+| K | keep the kind of the source tree | `withRoot` (`Conclusions.kt:36`, `:60`; 26 callers); `Conclusions.kt:109`, `:114` (`run1CoverFacts`, the `[any]` part); `ApManager.kt:76`, `:87` (layer change); `TrieOps.kt:159`, `:161` (`mergeAddDelta`); `Filter.kt:18`; `MarkCheck.kt:33`; `FlowBackedProtection.kt:24`, `:28`, `:32`; `Groups.kt:34` (the delta), `:210` (`packet`); `Summary.kt:46`, `:51`, `:57`, `:60` (graft results); `NeutralRelationBatch.kt:41`, `:75`, `:186`, `:198`; `DiagonalRelations.kt:339`; `CallerInputValues.kt:102` (from the header) |
+| C | compute the spec kind | `ApOut.kt:52`, `:56` (`flush`: the `Results` key, §II.1); `Limit.kt:14`, `:17` (`cutKind`, §II.3); `ApManager.kt:175`, `:181` (`factsOf`: the leaf kind, NZ5); `Groups.kt:44` (KJ2), the KJ1 tree (§III.1); `CaptureTree.kt:69` (S3, the B seed: `RO`); `Clean.kt:87` (the cleaner rows of §II.2) |
+| R | `RW`: no `[any]` leaf, or `rw` by the spec | `Conclusions.kt:112` (the exact part); `FlowSummaryNormalization.kt:13` (tail STAR); `AlignedFlowRelations.kt:19` (N); `FlowBackedSummaries.kt:32` (tail STAR); `Groups.kt:122`, `:151` (`ANY_TAINT`); `LiteralInitialImage.kt:70`, `:77`, `Demand.kt:15`, `:23` (starts, A-START); `LocalStaticInputRequests.kt:90`; `Run1StaticService.kt:421` (S2: `rw`) |
 
-### I.4 Sites that drop or key by `Facts` (VERIFIED by a code sweep)
-
-A same-position arrival stops at about a dozen gates. Each gate tests new positions or marks only. Each must pass a
-kind change. The rule per class:
-
-| # | Site | CURRENT | NEW |
-|---|---|---|---|
-| G-core | `ApManager.mergeAddDelta` (`TrieOps.kt:149-165`; null delta at `:141`, `:33`, `:152`) | delta = new positions; the merged tree is built from `old` | merged kinds by `KindMap.merge`; delta = the kinded delta (`deltaPos`). Most gates below use this function, so they pass a kind change with no other edit |
-| G-group | `FlowGroup.insert` `:30`, `:32`; `addAll` `:69` (`sameRows`); `newPart` `:136`; `TaintGroup` `:243`, `:250`, `:273` | drop an arrival that adds no coordinate | add the kind-changed positions to the delta and to the packet (§III.2) |
-| G-reach | `ConclusionGroup` `:451`; `MethodEdges.kt:113` | REACH bit | no change: `Reach` has no `[any]` leaf |
-| G-ident | `MethodEdges.kt:132` (identity bit, no `Facts` kept) | identity image as one bit | no change. ASSUMED A-START: a start has no `[any]` leaf (§Proofs). NEW `check(f.kinds.isEmpty())` at the bit store |
-| G-geom | `DiagonalRelations.kt:25`, `:132`, `:179` (rows `FlowNode → Masks`) | geometry only | the row key is (geometry, path kinds). A relation with other kinds is another row |
-| G-batch | `NeutralBatchWorklist.kt:34`, `NeutralRelationBatch.mergeIfSameGeometry` `:25-30` | a queued batch takes the marks of an equal-geometry batch | `geometryKey` includes the template kinds per path. `decode(mark)` (`:36`) keys the kinds by (path, mark) |
-| G-step | `BlockRunState.kt:752` (`items` by `(PremiseKey, Facts)`); `RunMethodCallServices.kt:44`, `:55` (`PlanFact`) | the first value stays | join the kinds of the second value into the kept item. The item is not yet processed, so no re-delivery is needed |
-| G-input | `CallerInputValues.kt:76` → `CalleeSubscriptions.kt:43` → `SubscriptionManager.kt:36`; `AddedFacts.kt:53` → `RunMethodCallServices.kt:331`; `BlockSummaryLinks.kt:102` | a caller input with no new coordinate is not replayed | the kinded delta replays the stored publications against the changed caller kinds (`callKind` reads the caller kind, CA4, CA9, MV1-MV7) |
-| G-sub | `SubscriptionManager.kt:117` (`Subscription.equals` reads `added`) | the first `added` stays | the `added` payload joins its kinds (T3) |
-| G-pub | `RunSummaries.kt:27` → `FlowBackedSummaries.kt:101`, `:103`, `:108`, `:112`; `PublicationIndex.kt:37`, `:44-46`; `SummaryStorage.kt:62-63` | an empty delta stops the delivery | the kinded delta reaches `SubscriptionManager.kt:250` (DV1) |
-| G-loop | `MethodBlockRuntime.kt:119`, `:601` (loop fixpoint); `:592` (`crossLayerRemaining`) | drops same-position completions | the kinded delta re-routes a kind change once |
-| G-rule | `KaryJoin.kt:18`; `ConjunctionStore.kt:49`, `:103`; `RulePredicateStore.kt:270`; `Run1OriginPredicateStore.kt:333`; `Run1OriginConjunctionStore.kt:51`; `NormalRuleContributorStore.kt:140`; `Run1PointResume.kt:89-92` | drop an equal input | no change: a rule condition reads no kind (§3.1 SK1, CO1, CO2: a pattern has no kind; PD7) and a rule result is `rw` (TR10, BR9) |
-| G-query | `DemandResultCoverage.kt:157` (`ExactDemandResults`); `DemandScalarStreams.kt:5-6`; `PreparedOutputPrograms.kt:52` | a query-local set of positions | join the kinds of equal members (NZ5). The C5 result carries the kind (§V.2) |
-| G-rebuild | `BlockRunState.kt:865`; `LoopOutputRestriction.kt:69` (`ap.factsOf` from leaves) | rebuilds from positions | T6 from the leaf kinds, not `rw` |
-| K-memo | `RunMethodCallServices.kt:25` (`(MethodKey, CallerRef, Facts) → SavedCover`); `MethodBlockRuntime.kt:494`, `:501`; `LoopQueryScratch.kt:9`, `:34`, `:40`; `RecordStore.kt:129-130` | memo by `Facts` equality | the key is `(Facts, KindMap)` where the cached value reads a kind of the key (a row application, `callKind`). A key whose value reads no kind stays (records, `LoopObservedMember`, `LoopOutputRestriction.kt:42`, `:190`) |
-| — | `PersistedSummaryReplay.kt:20`; `LoopConsumerObservation.kt:99` | per call / per observation | no change |
-
-The intra-procedural path-edge store (`BlockRunState.kt:695`, `:706` → `MethodEdges.kt:123` packed
-`FlowBackedSummaries`, `:128` `ConclusionGroup`; the batch path `:632` → `DiagonalRelations`) is G-core, G-group and
-G-geom. Its NEW behaviour is Q2.
+`ApManager.flowTree` and `taintTree` (`ApManager.kt:146-160`) get a parameter `anyKind: AnyKind = RW` and pass it on.
+T-TRANSPORT tests each K and C site (§Tests).
 
 ## Part II. Creation (spec §1-§3, §5.1)
 
@@ -178,8 +173,9 @@ class KindCtx(val start: InitialAp, val run1: Boolean, val dir: Direction, val r
 ```
 
 `EdgeApplication` gets `kindRule`. Each `results.flow(DEMAND, …, ANY)` and each `results.taint(…, ANY)` call gets the
-kind of its contribution. `Results` (`ApOut.kt:17-45`) keeps a `KindMap` per key and joins it on `mergeAdd` (T3).
-`flush` passes the map to `m.flowTree`/`m.taintTree`.
+kind of its contribution. `Results` (`ApOut.kt:17-45`) has the kind in `FlowKey` and `TaintKey` (§I.2), so the
+contributions of one kind merge into one tree (`mergeAdd`, one kind: K.4 `k ⊔ k = k`), and two kinds give two trees.
+`flush` passes the kind to `m.flowTree`/`m.taintTree`. Two kinds at one path meet in the store (KJ1, §III.1).
 
 ### II.2 Statement kinds (`KindRule.Statement`)
 
@@ -242,8 +238,8 @@ if (d < path.size - 1)                                                          
     putResidual(Layer.DEMAND, path.take(d + 1), Tail.ANY, removed, kind = RW)   // x.f.[rw-any](T) D
 ```
 
-Step 1 lands the exclusion and the residual with no map (`rw`). Step 2 adds nothing here: `RW` is no entry. Run 1: the
-run-1 cover drops `{f}` later (DS5); no change here.
+Step 1 lands the exclusion and the residual with the default kind `RW`. Step 2 adds nothing here. Run 1: the run-1
+cover drops `{f}` later (DS5); no change here.
 
 ### II.5 Row kinds (`KindRule.Row`)
 
@@ -251,84 +247,143 @@ run-1 cover drops `{f}` later (DS5); no change here.
 the caller leaf (tail, kind, exclusion, layer, relative position) and the row premise. They read the row conclusion only
 through its tail with the kind, its exclusion and its layer (`callKind_leaf_free`). So:
 
-* `leafKinds` (`Summary.kt:184`) splits each `[any]` group by kind: one `CompiledEdge` per (tail, mark, kind) that occurs.
-  The graft predicate selects the leaves of that kind. A group with no map entry gives one edge, as CURRENT.
-* A STAR-target group needs no split: `moveKind` takes the kind from the caller leaf.
+* A row conclusion is one tree with one kind (§I.1). So `leafKinds` (`Summary.kt:184-216`) makes the CURRENT edges of
+  the tree and passes `rowKind = tree.anyKind` with them. No split is needed: one `CompiledEdge` serves every leaf of
+  the tree (`callKind_leaf_free`).
+* A STAR-target tree has no kind: `moveKind` takes the kind from the caller leaf.
 
 ```kotlin
-is FlowTree -> if (g.tail != Tail.ANY || g.kinds.isEmpty()) listOf(CURRENT edge)
-               else Kind.entries.mapNotNull { k ->
-                   val part = g.leavesOfKind(k) ?: return@mapNotNull null        // T2 restriction
-                   SummaryLeafKind(edge(...), rowKind = k) { graftSummary(m, part.root, LEAF, it) }
-               }
+// Summary.kt leafKinds: one more field per edge, no other change
+is FlowTree -> listOf(SummaryLeafKind(edge(g.tail, …), rowKind = g.anyKind) { graftSummary(m, g.root, LEAF, it) })
 ```
 
-The result of one edge is grafted under each row leaf. The graft relocates the result kinds (T4).
+The result of one edge is grafted under each row leaf. The graft keeps the result kind: it is in the `Results` key.
 
-## Part III. Stores and re-delivery (spec K.4, §6, DV1)
+## Part III. Stores and delivery (spec K.4, §6, DV1, DV-K)
 
-### III.1 `KindMap.merge` and the kinded delta
+The spec law (§6, round 40) on rows: an equal position joins (Q-A); a join that gives `rw` drops the rows that the row
+covers; a row of another position is dropped only by an `rw` row or by a row with no kind (CURRENT); an `ro` or `wo` row
+drops no other row (Q-B, DV-K). The engine keeps one tree per header. With the kind in the header, the law takes four
+local edits in `FlowGroup` and the same four in `TaintGroup`. PROVED on the group model: `group_eq_spec`,
+`group_eq_spec_multi` (§Proofs).
 
-```kotlin
-// Lean `merge`, `deltaPos` (AnyKindsImpl.lean §1-§2)
-fun merge(old: Tree, new: Tree): KindMap = entries at p ∈ pos(old) ∪ pos(new):
-    p in both  -> if (old.kindOf(p) == new.kindOf(p)) old.entry(p) else none   // equal kinds keep; else RW
-    p in old   -> old.entry(p)
-    p in new   -> new.entry(p)
-fun deltaPos(old, new, p) = p ∈ pos(new) && (p ∉ pos(old) || merged.kindOf(p) != old.kindOf(p))
-```
+### III.1 `FlowGroup` (`Groups.kt:14-205`)
 
-`mergeAddDelta` returns the merged tree with `merge` and a delta tree. The delta root is the CURRENT delta root plus the
-kind-changed positions (`withSubRoot` of `new`). The delta map is the merged map on the delta positions.
-
-PROVED: `merge_kind` (the K.4 join at each position), `merge_wf`, `delta_kind` (a delta carries the final kind),
-`delta_cur` (with empty maps the delta is CURRENT), `redelivery_once` and `deliveries_le_two` (a position is delivered
-at most twice: new, then one change to `rw`), `view_step` and `view_seq` (a subscriber that merges the deltas holds the
-store, for each arrival order).
-
-### III.2 The store insert with join and lift (§6, LJ1-LJ3)
-
-`FlowGroup.insert` (`Groups.kt:20-57`) and `TaintGroup.insert` (`:218-397`) keep the CURRENT position law. NEW:
-
-| Case (spec `insertNEW`) | Site | NEW |
-|---|---|---|
-| equal position | `mergeAddDelta` `:32`; LJ2 `:37-49` (one root and tail, other mark exclusions) | join (ST1-ST5). LJ2: a derivation that loses a mark gives `rw` (LF9, ST10) |
-| the arrival is covered | `subtractSubsumed` `:183-204`, TAINT `:372` | the covered part is dropped (CURRENT). Each stored row that covers it joins `lift(covered)` (LF1-LF8, ST6-ST6d, ST9, ST9a, ST11). The changed rows go to the delta |
-| the arrival covers stored rows | `canonicalize` `:86-101`, TAINT `:285`; `compactPacket` `:163-181` | the covered rows go (CURRENT); the new row joins their lifts (ST7-ST7b) |
+| # | Site | CURRENT | NEW |
+|---|---|---|---|
+| C1 | `subtractSubsumed` `:183-204` | a stored `ANY` tree covers leaves at and below (`atOk`, `belowOk`) | only an `RW` `ANY` tree does; an `RO` or `WO` tree covers only equal leaves of a tree of its own kind |
+| C2 | `compactPacket` `:163-181` | an `ANY` tree drops its own leaves below its leaves | an `RO` or `WO` tree is not compacted |
+| KJ1 | `canonicalize` `:86-101` | — | NEW step: the positions of both an `RO` and a `WO` tree of one header (but the kind) go to the `RW` tree |
+| KJ2 | `insert` `:37-49` (LJ2: one root and tail, other mark exclusions) | one tree with the intersection | the same; its kind is the join of the kinds, each `RW` where its mark exclusion is not the intersection (LF9, ST10, ST11); trees of one root and two kinds take the same rule |
 
 ```kotlin
-// subtractSubsumed with the lift: test the cover against the ORIGINAL arrival (Lean `subtractLift`)
-var rest = pending
-for (i in list.indices) {
-    val covered = coveredPart(list[i], pending)          // from `pending`, NOT from `rest`
-    if (covered != null) liftInto(i, covered)            // list[i].kinds ⊔ lift(covered); a change goes to the delta
-    rest = rest?.let { minusCovered(list[i], it) }
+// C1: subtractSubsumed(t, others), per stored tree
+val rwAny = stored.tail == Tail.ANY && stored.anyKind == AnyKind.RW           // the CURRENT [any] cover
+val ownKind = stored.tail == Tail.ANY && t.tail == Tail.ANY && stored.anyKind == t.anyKind
+val atOk = marks && when (stored.tail) {
+    Tail.ANY -> rwAny || ownKind                                              // RO/WO: the equal leaf of its kind only
+    Tail.STAR -> t.tail == Tail.STAR && stored.exclusion.isSubsetOf(t.exclusion)        // CURRENT
+    Tail.EXACT -> t.tail == Tail.EXACT && stored.exclusion.isSubsetOf(t.exclusion)      // CURRENT
+    Tail.ANY_TAINT -> t.tail == Tail.ANY_TAINT && stored.exclusion.isSubsetOf(t.exclusion)
 }
+val belowOk = marks && (rwAny || stored.tail == Tail.ANY_TAINT && t.tail == Tail.ANY_TAINT)
+
+// C2: compactPacket(row)
+if (row.tail != Tail.ANY && row.tail != Tail.ANY_TAINT || row.tail == Tail.ANY && row.anyKind != AnyKind.RW) return row
+
+// KJ1: one step of canonicalize, after mergeMustOverlap and before promotion
+private fun kindJoin(list: MutableList<FlowTree>): FlowTree? {
+    for (ro in list) if (ro.tail == Tail.ANY && ro.anyKind == AnyKind.RO)
+        for (wo in list) if (wo.tail == Tail.ANY && wo.anyKind == AnyKind.WO && wo.markExclusion == ro.markExclusion) {
+            val diff = FlowAlgebra.minusNode(ro.root, wo.root, m.cancellation)
+            val common = if (diff == null) ro.root else FlowAlgebra.minusNode(ro.root, diff, m.cancellation) ?: continue
+            replaceRest(list, ro, common); replaceRest(list, wo, common)       // the rest keeps its kind; empty: removed
+            return m.flowTree(ro.base, ro.layer, ExclusionSet.Empty, ro.markExclusion, common, Tail.ANY, AnyKind.RW)
+        }
+    return null
+}
+// canonicalize: if (mergeMustOverlap(list)) continue; kindJoin(list)?.let { insert(it); continue }; insert(promotion(list) ?: break)
+
+// KJ2: insert, the LJ2 branch (k >= 0): the merged header
+val mx = stored.markExclusion.intersect(pending.markExclusion)
+val kind = (if (stored.markExclusion == mx) stored.anyKind else AnyKind.RW)
+    .join(if (pending.markExclusion == mx) pending.anyKind else AnyKind.RW)
+val merged = m.flowTree(…, mx, stored.root, pending.tail, kind)
+if (merged.exclusion == stored.exclusion && merged.markExclusion == stored.markExclusion && kind == stored.anyKind) return null
 ```
 
-PROVED: `subtractLift_eq_insertNew`. The loop that tests against `rest` misses a second covering row
-(`naive_lift_misses`: a must row and an `[ro-any]` row both cover `ret.f.g.[any-taint](T)`; the second stays `ro`).
+The KJ2 condition `it.tail == pending.tail && it.root == pending.root` does not read the kind. So two trees with one
+root and two kinds meet there too, and the CURRENT early return `return null` must also compare the kind (the last
+line). Without that comparison a `WO` arrival with the root of a stored `RO` tree is dropped: that is the gap that rev 1
+§I.4 listed for the side map.
 
-`lift` follows Lean `lift` (`AnyKindsOps.lean:1039`). It needs the premise exclusion and `run1`. `ConclusionGroup`
-(`:435`) gets a `LiftCtx(premiseExclusion, run1)` from its store.
+The `RW` tree of KJ1 goes through `insert`, so C1 and the next `canonicalize` pass drop the `RO`, `WO` and STAR leaves
+at and below it (ST7d). The order of the steps does not change the result: `group_eq_spec` checks every order of three
+arrivals.
 
-### III.3 Other covers (LJ4-LJ10)
+### III.2 `TaintGroup` and the lane (`Groups.kt:208-431`)
+
+The TAINT rules are the FLOW rules per (path, mark). An exact (`$`) or STAR leaf has no kind and covers as CURRENT.
+
+```kotlin
+// C1T: TaintGroup.subtractSubsumed (:372-387) and subsumeTaintLane.covered (:402-417), per stored tree
+val may = stored.anyTail == Tail.ANY && stored.anyKind == AnyKind.RW          // CURRENT: anyTail == ANY
+val kinded = stored.anyTail == Tail.ANY && stored.anyKind != AnyKind.RW
+val coversAny = may || stored.anyTail == t.anyTail && stored.anyKind == t.anyKind
+val atAny = coversAny && (may || stored.exclusion.isSubsetOf(t.exclusion))
+at    = { alg.leaves(if (may) it.exact + it.any else it.exact, if (atAny) it.any else MarkSet.EMPTY) }
+below = { alg.leaves(if (may) it.any else MarkSet.EMPTY, if (coversAny && !star && !kinded) it.any else MarkSet.EMPTY) }
+
+// C2T: canonicalize (:290): compact only an RW ANY tree or an ANY_TAINT tree
+if (value.anyTail == Tail.ANY && value.anyKind == AnyKind.RW || value.anyTail == Tail.ANY_TAINT) { … CURRENT … }
+
+// KJ1T: in canonicalize (:285-289), next to mergeEqualHeaders: the any marks that both an RO and a WO tree of one
+// header (but the kind) hold at one path go to the RW tree; TaintAlgebra.minusNode on the any marks, as KJ1
+```
+
+### III.3 Other covers (LJ4-LJ11)
 
 | # | Site | NEW |
 |---|---|---|
-| LJ4 | `removeFlowCovered` (`FlowBackedCoverage.kt:39-56`, via `FlowBackedSummaries.normalize` `:136-149`) | open: Q1 |
+| LJ4 | `removeFlowCovered` (`FlowBackedCoverage.kt:39-56`), `flowCoversAny` (`:22-34`) | a FLOW candidate with `tail == ANY` covers only if `anyKind == RW`: add `|| candidate.tail == Tail.ANY && candidate.anyKind != AnyKind.RW` to the `continue` test (`:45-47`), and `flow.anyKind == AnyKind.RW` to `eligibleAnyHeader` (`:16-18`). The FLOW row never changes (no lift). The stores are those with `replaceCovered = true` (spec LJ4, B17 CLOSED) |
 | LJ5, LJ6, LJ10 | `removeAlignedFlowCovered`, `mergeMustOverlap`, `promotion`, `mergeSpanExclusions`, records | no `[any]`: no change |
-| LJ7 | `packRestrictedSelections` (`Demand.kt:128-130`), `finalMembershipPart` (`AlignedFlowRelations.kt:44-65`) | join (T3) |
-| LJ8 | H1S `subsumeTaintLane` (`Groups.kt:398`) via `HandoffLaneNormalization.kt:11-46` | lift-join into the pair kind of the covering row (§VI) |
-| LJ9 | HZ `crossLayerRemaining` (`CrossLayerCover.kt:21-62`) | no change: the covered D part leaves the hand-off (HS1) |
+| LJ7 | `Results` (`ApOut.kt`), `packRestrictedSelections` (`Demand.kt:128-130`), `finalMembershipPart` (`AlignedFlowRelations.kt:44-65`) | a union of trees of one kind (the key has the kind); two kinds stay two trees until the store (KJ1) |
+| LJ8 | H1S `subsumeTaintLane` (`Groups.kt:398`) | C1T; under an `RO` or `WO` row both rows stay and make their own pairs (PD3) |
+| LJ9 | HZ `crossLayerRemaining` (`CrossLayerCover.kt:21-62`) | no change: an N row covers; the covered D part leaves the hand-off (HS1), it is not dropped from the store |
+| LJ11 | `DiagonalRelations.subtract` (`DiagonalRelations.kt:285-292`) | `if (tail == Tail.STAR || kind != AnyKind.RW) subtractExact(a, b) else subtractCovered(a, b)`: an `RO` or `WO` relation removes equal leaves only |
 
-### III.4 Re-delivery of a row (DV1)
+### III.4 Delivery (DV1)
 
-With G-core and G-pub, a kind change of a stored row is a delta. The delta goes the CURRENT way:
+No new code. `FlowGroup.addAll` returns `newPart(row, before)` per group key (`Groups.kt:61-75`, `:130-139`). The kind is
+in the group key, so after KJ1 the `RW` tree's new part holds the joined position: the store delivers the `rw` fact as
+a new fact. The `RO` and `WO` trees only lose leaves, so they deliver nothing. The delivery goes the CURRENT way:
 `BlockRunState.kt:963` → `Publication(premise, delta)` `:966` → `SummaryStorage.kt:62` → `PublicationIndex.kt:37` →
 `SubscriptionManager.kt:250` → `:291` → `applySummary` (`:233`) → `RunMethodCallServices.kt:741`. The caller applies
-the row again with the new kind. The fact of the first application stays (DV1: sound on its derivation). The block path
+the `rw` row. The fact of the first application stays (DV1: sound on its derivation). The block path
 (`BlockRunState.kt:967` → `BlockSummaryLinks.kt:126`) is the same.
+
+PROVED: `delivery_eq_spec` (each step delivers exactly the rows that the spec store gains), `join_delivered` (`ro`,
+then `wo`: the second step delivers `rw`), `deliveries_le_two` (a position is delivered at most twice).
+
+### III.5 The path-edge store (rev-1 Q2, answered)
+
+`MethodEdges` keeps path edges in `FlowBackedSummaries` and `ConclusionGroup` (`MethodEdges.kt:123`, `:128`), and the
+batch path in `DiagonalRelations` (`BlockRunState.kt:632`). These are the groups of §III.1-§III.3, so the same law holds
+inside a method. The user: "when we promote ro -> rw, we must redeliver the edge".
+
+```java
+Object m(A x) {           // start x.*/∅ N
+  Object y;
+  if (c) y = x.f;          // TR1: y.[ro-any] D  — arrives first at the join point
+  else   y = r(x);         // TR10 (CopyAllMarks(arg(0) → result.<any>)): y.[rw-any] D
+  return y;
+}
+CURRENT: the second y.[any] D is dropped (same position). The exit row is x.*/∅ → ret.[any] D.
+NEW: y.[rw-any] D is another fact. C1: the RW tree covers the RO leaf at its position, so canonicalize drops
+  y.[ro-any] D and newPart delivers y.[rw-any] D. The statement after the join gets the rw edge (one more propagation),
+  and the exit row is x.*/∅ → ret.[rw-any] D (ST2).
+NEW, other order (rw first): y.[ro-any] D is covered by the RW leaf (C1): no delivery. The same exit row.
+```
 
 ## Part IV. C2 (spec §4, §7.4)
 
@@ -411,9 +466,9 @@ walk at the added fact path. EA1 needs the entries below a STAR added fact. NEW:
 
 | Step | Site | NEW |
 |---|---|---|
-| NZ1 | `normalizeFlowSummary` (`FlowSummaryNormalization.kt`) | keeps the kind (T7); LX: a `wo` that loses an exclusion turns `rw` (§5.1, NZE) |
-| restrict | `ops.restrict` in `offerDataPair` (`DemandStore.kt:271-300`) | Lean `restrictNew`: at or below the exit the row kind stays; above the exit `ro` stays and `wo` gives `rw`. `Conclusion` is a data class, so the kind goes in a wrapper `KindedConclusion(c, kind)`, not in `Conclusion` |
-| NZ5 | `packRestrictedSelections` (`Demand.kt:122-132`) | `factsOf` with the kind (T6); `mergeAddDelta` joins (LJ7) |
+| NZ1 | `normalizeFlowSummary` (`FlowSummaryNormalization.kt`) | keeps the kind (rule K, §I.3); LX: a `wo` that loses an exclusion turns `rw` (§5.1, NZE) |
+| restrict | `ops.restrict` in `offerDataPair` (`DemandStore.kt:271-300`) | Lean `restrictNew`: at or below the exit the row kind stays; above the exit `ro` stays and `wo` gives `rw`. The kind is part of the fact, so `Conclusion` (a data class) gets `kind: AnyKind = RW` in its equality; patterns keep `RW` (PD7) |
+| NZ5 | `packRestrictedSelections` (`Demand.kt:122-132`) | `factsOf` with the kind of the leaf (rule C); trees of one kind merge; two kinds at one position join in the store (KJ1, LJ7) |
 | NZ5c | `ops.limit(kept, budget, …)` in `offerDataPair` | `cutKind` with the premise member and `run1` (§II.3) |
 
 The restriction does not read the pair kind (§8.2). So C5 needs no `EntryInfo`.
@@ -422,12 +477,14 @@ The restriction does not read the pair kind (§8.2). So C5 needs no `EntryInfo`.
 
 | # | Site | NEW |
 |---|---|---|
-| HN-payload | `projectSummaryGuidance` (`HandoffCompactor.kt:111-125`) | each pair gets `pairKind(members, leaf, member)` (Lean `pairKind`, DC1-DC14) from the leaf kind in the row map; `entryExcl` = the leaf exclusion before `guidancePattern` (`StaticGuidance.kt:50`) drops it (EE1, HN7) |
+| HN-payload | `projectSummaryGuidance` (`HandoffCompactor.kt:111-125`) | each pair gets `pairKind(members, leaf, member)` (Lean `pairKind`, DC1-DC14) from the kind of the row tree; `entryExcl` = the leaf exclusion before `guidancePattern` (`StaticGuidance.kt:50`) drops it (EE1, HN7) |
 | PD1 | `DemandStore.Builder.add` `:425-465` | equal keys join the kinds and meet `entryExcl` (§IV.1) |
-| LJ8 | H1S `subsumeTaintLane` | a covered coordinate lift-joins into the pair kind of the covering row (PD3) |
+| LJ8 | H1S `subsumeTaintLane` (`Groups.kt:398-431`) | only an `RW` tree (or a tree with no `[any]` leaf) removes a coordinate; under an `RO` or `WO` tree both rows stay and make their own pairs (PD3, round 40). The code is the C1T edit of §III.2 |
 | DC14 | `projectTargetGuidance` `:127-131` | Target entries: no kind |
 
-`PairedDemand` and `DemandPattern` keep their equality. The kind and `entryExcl` are payload fields outside the key.
+`PairedDemand` and `DemandPattern` keep their equality. The pair kind and `entryExcl` are fields outside the pattern key:
+pairs with one key join their kinds (PD1, the hand-off form of Q-A). This is the spec (§7.3, §8.2); a pair is not a
+fact.
 
 ## Part VII. Readers (step 3)
 
@@ -459,9 +516,9 @@ The two `ANY` branches of §IV.2.
 | record views (`applyRecordLeafPart`) | 2 | `View` → `WO` (RV1, RV2) |
 | cleaners (`Clean.kt`) | 1 (CL10), 2 | §II.2, §II.4 |
 | cuts (`Limit.kt`) | 2 | §II.3 |
-| intra-procedural edges (`MethodEdges`, `DiagonalRelations`, batches) | 2 | §I.4 G-core, G-geom, G-batch; Q2 |
+| intra-procedural edges (`MethodEdges`, `DiagonalRelations`, batches) | 2 | §III.1-§III.3, §III.5 |
 | method and block summary stores (`RunSummaryStore`, `FlowBackedSummaries`, `ScopedEdgeStore`, `PublicationIndex`) | 2 | §III |
-| caller inputs and subscriptions | 2 | §I.4 G-input, G-sub |
+| caller inputs and subscriptions | 2 | §I.2 (keys), §III.4 |
 | C2 (`RestrictedInitialPolicy`, `DemandStore.initials`, `FrozenDemandTrie`) | 1, 3 | §IV |
 | C5 (`offerDataPair`, `packRestrictedSelections`, `EntryRestrictionTicket`) | 1, 2 | §V |
 | hand-off (`HandoffCompactor`, `DemandStore.Builder`, H1S, HZ) | 1 (EE1), 2 | §VI |
@@ -469,31 +526,33 @@ The two `ANY` branches of §IV.2.
 ## Semantic scope
 
 **Major changes (all from the spec; none added here).** C2: NF1, CP1, SC1, EA1, EE1, ES1-ES3. C5: IA1-IA4, the kind
-through NZ1/restrict/NZ5/NZ5c. Facts: the kind payload, its creation and join. Stores: the lift and DV1. Calls: the key
-rule. Cleaners: CL10.
+through NZ1/restrict/NZ5/NZ5c. Facts: the kind in the fact, its creation and join. Stores: the round-40 law (KJ1, C1,
+C2; DV1, DV-K). Calls: the key rule. Cleaners: CL10.
 
-**CURRENT vs NEW per step.** Step 1 = the spec C2/C5/CL10 rows with all kinds `rw`. Step 2 = step 1 plus the payload;
-no fact changes; new events only by DV1 and by the G-input replays. Step 3 = the spec.
+**CURRENT vs NEW per step.** Step 1 = the spec C2/C5/CL10 rows with all kinds `rw`. Step 2 = step 1 plus the kinds:
+the facts that the rows denote are the step-1 facts; the stores hold more rows (DV-K) and deliver each join to `rw`
+once (DV1). Step 3 = the spec.
 
-**Affected invariants.** R0 per operation (§8.1): positions and counts stay CURRENT (`insert_forget`, `merge_kind`
-does not touch `pos`). The C2 contract and EM1 (PROVED in the spec, §4). The identity-bit store needs A-START.
+**Affected invariants.** R0 per operation (spec §8.1) with the deviations DV1 and DV-K (spec §8.5). With every kind
+`RW` the store law is CURRENT (`insertKeep_rw`; on the group model `group_eq_spec` with `RW` arrivals). The C2 contract
+and EM1 (PROVED in the spec, §4). The identity-bit store needs A-START.
 
 **Hidden-change check.**
 
 | Item | Check | Result |
 |---|---|---|
-| `FlowTree`, `TaintTree` equality and hash | `kinds` is not read | positions, groups, dedup unchanged (§I.2) |
-| `GroupKey`, interner keys | `kinds` is not read | unchanged |
-| `CompiledEdge` | no field added; identity equality | the edge cache unchanged |
-| `Conclusion` (data class) | not changed; `KindedConclusion` wraps it | equality unchanged |
-| `PairedDemand`, `DemandPattern` | payload outside the key | `Builder` keys unchanged |
-| `Subscription.equals` (reads `added`) | `added` joins (G-sub) | unchanged key |
-| `NeutralRelationBatch.geometryKey`, `DiagonalRelations` rows | CHANGED: the key reads the kinds | an equal geometry with other kinds is another batch or row. With all maps empty: CURRENT |
-| K-memo keys | CHANGED where the value reads a kind | with all maps empty: CURRENT |
+| `FlowTree`, `TaintTree` equality and hash | CHANGED (user decision): they read `anyKind` | two kinds at one position are two facts until KJ1; with all kinds `RW`: CURRENT |
+| `GroupKey`, `Results` keys, `DiagonalRelations` and `CallerInputValues` headers, `NeutralRelationBatch.geometryKey` | CHANGED: they read `anyKind` (§I.2) | a kind is another group, tree, row or batch; with all kinds `RW`: CURRENT |
+| trie nodes and their interner | not changed | node identity and `===` fast paths unchanged |
+| `CompiledEdge` | no field added; identity equality | the edge cache unchanged; `rowKind` comes with the edge from `leafKinds` |
+| `Conclusion` (data class) | CHANGED: `kind` with the default `RW` | patterns and CURRENT facts unchanged |
+| `PairedDemand`, `DemandPattern` | the pair kind is outside the pattern key; equal keys join (PD1) | `Builder` keys unchanged |
+| memo and work-item maps keyed by `Facts` | read the kind through `Facts` equality | a fact of another kind is another entry, as the spec needs (`callKind` reads the caller kind) |
+| store covers (C1, C2, C1T, C2T, LJ4, LJ8, LJ11) | CHANGED: an `RO` or `WO` tree drops no other fact | DV-K: more rows; the facts are CURRENT facts |
 | `EdgeApplication` with `KindRule` | the result positions and layers do not depend on `KindRule`, except the key rule in step 3 | Lean `applyNew` maps each `applyRaw` result to one result at the same path (spec §8.1, `key_rule_count`, `key_rule_paths`) |
 
-No unselected major change is added. Decisions of this proposal (D1 side map, the per-kind edge split, the G-* site
-rules) are representation choices with an R0 proof or a "CURRENT with empty maps" check.
+No unselected major change is added. Decisions of this proposal (D1 a header field; the per-site transport rules;
+the KJ1 step in `canonicalize`) are representation choices with a "CURRENT with all kinds `RW`" check.
 
 ## Proofs
 
@@ -501,47 +560,52 @@ rules) are representation choices with an R0 proof or a "CURRENT with empty maps
 
 | # | Claim | Status | Lean (`ApSpec.AnyKindsImpl` unless stated) |
 |---|---|---|---|
-| P.1 | The sparse merge computes the K.4 join at each position and keeps the map invariant | PROVED | `merge_kind`, `merge_wf`, `join_ne` |
-| P.2 | A delta position carries the final kind; with empty maps the delta is CURRENT | PROVED | `delta_kind`, `delta_cur` |
-| P.3 | A stored position is re-delivered only on `ro → rw` or `wo → rw`; each position is delivered at most twice | PROVED | `redelivery_once`, `deliveries_le_two` |
-| P.4 | A subscriber that merges the deltas holds the store, for each arrival order | PROVED | `view_step`, `view_seq` |
-| P.5 | `callKind`, `moveKind` and `keyFires` do not read the conclusion path: one edge per kind serves a group | PROVED | `callKind_leaf_free`, `keyFires_leaf_free` |
-| P.6 | The lift loop against the original arrival is the spec insert; against the rest it misses a row | PROVED | `subtractLift_eq_insertNew`, `naive_lift_misses` |
-| P.7 | The builder index gives `entryKindOf`, independent of the pair order | PROVED | `indexKind_eq_entryKindOf`; `AnyKinds.fold_perm` |
-| P.8 | The walk test above the premise is `instanceCovers` | PROVED | `instanceCovers_above` |
-| P.9 | The spec rules (creation, C2, C5, store, hand-off, key rule) | PROVED in the spec | `ApSpec.AnyKinds`, `ApSpec.AnyKindsEmission`, `ApSpec.AnyKindsOps` (153 example checks) |
-| P.10 | Dropping a map entry is sound (T1) | PROVED | `AnyKinds.rw_holds` |
+| P.1 | The group with one tree per kind, C1, C2 and KJ1 holds the rows of the round-40 spec store, for every arrival order (three single-leaf arrivals; two arrivals of one or two leaves) | PROVED (bounded) | `group_eq_spec`, `group_eq_spec_multi` |
+| P.2 | `newPart` per group key delivers exactly the rows that the spec store gains; a join to `rw` is delivered as a new fact | PROVED (bounded) | `delivery_eq_spec`, `join_delivered` |
+| P.3 | A position is delivered at most twice: its first kind, then `rw` | PROVED (bounded, four arrivals) | `deliveries_le_two`; spec `AnyKinds.changes_le_one` |
+| P.4 | The round-40 spec store: every drop is by an `rw` row; with every kind `rw` it is CURRENT; it does not depend on the order | PROVED (order: bounded) | `AnyKinds.insertRw_permits`, `AnyKinds.insertKeep_rw`, `AnyKinds.insertRw_order_triples`, `AnyKindsOpsExamples.insertNew_order_taint`, `insertNew_order_flow` |
+| P.5 | `callKind`, `moveKind` and `keyFires` do not read the conclusion path: one edge per tree serves all its leaves | PROVED | `callKind_leaf_free`, `keyFires_leaf_free` |
+| P.6 | The builder index gives `entryKindOf`, independent of the pair order | PROVED | `indexKind_eq_entryKindOf`; `AnyKinds.fold_perm` |
+| P.7 | The walk test above the premise is `instanceCovers` | PROVED | `instanceCovers_above` |
+| P.8 | The spec rules (creation, C2, C5, store, hand-off, key rule) | PROVED in the spec | `ApSpec.AnyKinds`, `ApSpec.AnyKindsEmission`, `ApSpec.AnyKindsOps` (159 example checks) |
+| P.9 | A tree that loses its kind (rule R) is sound | PROVED | `AnyKinds.rw_holds` |
+| P.10 | Why only `rw` drops a row: a cover with a per-pair permission depends on the order (Z1), and a STAR row hides derivations (Z2) | PROVED (vectors) | `AnyKinds.permitted_order_vector`, `AnyKindsOpsExamples.insertPermitted_order_vector`, `z2_vector`, `insertLift39_order_vector` |
+
+The bounded checks use `decide` on finite sets of rows (spec §11.1 rows and the paths `[]`, `[0]`, `[0, 1]`, `[1]`
+with every kind). They are checks, not proofs for every store: see A-ORDER.
 
 ### Concept and optimization
 
 | # | Optimization | Concept | Equivalence |
 |---|---|---|---|
-| O1 | sparse `KindMap` (no `rw` entry) | a kind at each `[any]` position | P.1 (`merge_kind`: `kindOf` of the sparse merge = the join) |
-| O2 | the kinded delta, one per arrival | re-deliver the whole stored tree on each change | P.4 (the subscriber view equals the store) |
-| O3 | one `CompiledEdge` per (tail, mark, kind) | one application per row leaf | P.5; with one kind per group: CURRENT |
-| O4 | the aggregated `EntryInfo` in the index | the fold over the pairs at each C2 call | P.7 |
+| O1 | one tree per header (kind in the header) | one row per leaf position with its kind | P.1 |
+| O2 | `newPart` per group key | deliver every row that the store gains | P.2 |
+| O3 | one `CompiledEdge` per tree | one application per row leaf | P.5 |
+| O4 | the aggregated `EntryInfo` in the index | the fold over the pairs at each C2 call | P.6 |
 
 ### Assumptions (model versus production)
 
 | # | Assumption | Status | Check |
 |---|---|---|---|
-| A-START | No start has an `[any]` leaf, so an identity image has no kind (G-ident) | ASSUMED; the C2 starts of Lean `emitNew` have tails `*`, `$`, `[any-taint]`. The B condition seed `y.[ro-any](T)` (S3) is a fact under the ZERO premise (B10), not an identity image | `check` at `MethodEdges.kt:132`; T-START |
-| A-TREE | A tree is the set of its leaves: a kind per position is a kind per leaf | ASSUMED (the model works per row) | T-TRANSPORT |
-| A-GATE | §I.4 lists every gate that drops a same-position arrival | ASSUMED (one code sweep) | T-REDELIVER on each store class |
+| A-START | No start has an `[any]` leaf, so an identity image has no kind (`MethodEdges.kt:132`) | ASSUMED; the C2 starts of Lean `emitNew` have tails `*`, `$`, `[any-taint]`. The B condition seed `y.[ro-any](T)` (S3) is a fact under the ZERO premise (B10), not an identity image | `check` at `MethodEdges.kt:132`; T-START |
+| A-COVER | §III lists every site where an `[any]` leaf drops another fact. A missed site lets an `RO` or `WO` tree drop a fact, and its kind then claims a derivation that it does not hold (Z2): a wrong claim | ASSUMED (a grep of the cover functions: `subtractSubsumed` ×2, `compactPacket`, TAINT `canonicalize`, `subsumeTaintLane`, `removeFlowCovered`, `flowCoversAny`, `DiagonalRelations.subtract`, `crossLayerRemaining`) | T-COVER |
+| A-ORDER | The order checks are bounded (three or four arrivals, small path sets) | ASSUMED beyond the bound | T-ORDER on random arrival orders of the ST rows |
+| A-TREE | The group model has paths only; the engine has marks, exclusions and layers in the header | ASSUMED: the edits act per header; marks and exclusions are CURRENT | T-STORE |
 
 ## Tests (write them first)
 
 | # | Test | Kind |
 |---|---|---|
 | T-ORACLE | for small facts and rows, the engine result kinds equal Lean `applyNew`, `emitNew`, `restrictNew`, `insertNew`, `buildNew` (the `AnyKindsOpsExamples` cells) | differential, `Reference.kt` + Lean values |
-| T-TRANSPORT | each `withRoot` and constructor site: a tree with `RO`/`WO` entries keeps them (T2, T4), drops them (T1) or computes them (T5, T6, T8) as §I.3 says | unit |
-| T-MERGE | `mergeAddDelta` with kinds: ST1-ST11, the delta has the changed positions | unit |
-| T-REDELIVER | a decayed row reaches a subscribed caller once; a second decay does not occur (P.3) | engine |
-| T-LIFT | two covering rows both take the lift (`naive_lift_misses` as a unit test) | unit |
+| T-STORE | ST1-ST11, ST7c, ST7d, ST9b on `FlowGroup` and `TaintGroup`: the stored trees and kinds as the spec table | unit, from `AnyKindsOpsExamples` |
+| T-ORDER | every order of the arrivals of each ST row and of random sets of five rows gives one store | unit (A-ORDER) |
+| T-DELIVER | ST2 and the §III.5 example: `addAll` returns the `rw` tree once; a second join returns nothing (P.3) | unit, engine |
+| T-COVER | a debug-only hook on a proto branch: no fact is dropped or removed by an `RO` or `WO` tree, except an equal fact of its kind (A-COVER) | engine, all analysis tests |
+| T-TRANSPORT | each K and C site of §I.3: an `RO`/`WO` tree keeps or computes its kind | unit |
 | T-C2 | every C2 cell of the spec (§4 matrices, EAE1, VK1-VK4, EE1) | unit, from `AnyKindsOpsExamples` |
 | T-KEY | K1-K13 | engine |
 | T-START | no start with an `[any]` tail (A-START) | engine, all analysis tests |
-| T-EMPTY | with all maps empty, step 2 gives the step-1 facts and events | engine |
+| T-RW | with every kind `RW`, step 2 gives the step-1 facts, rows and events | engine |
 | analysis tests | the analysis test suite (the recall gate; about one minute) | each step |
 
 ## Gate
@@ -549,7 +613,7 @@ rules) are representation choices with an R0 proof or a "CURRENT with empty maps
 | # | Step | Criteria |
 |---|---|---|
 | G-1 | 1 | analysis tests pass; reports equal on the gate projects, or each difference traced to EA1 (EAE1) or NF1 and reported; Stirling run-7 storm rate measured (G1, open in the spec) |
-| G-2 | 2 | reports equal to G-1; the events differ only by DV1 and G-input replays (count per cause on a proto branch, B2) |
+| G-2 | 2 | reports equal to G-1; rows and events differ only by DV-K and DV1 (count per cause on a proto branch: spec B2, B16); time and memory measured solo against G-1 |
 | G-3 | 3 | reports: every source/sink pair kept; a change only by DV-N with a sound produced fact (spec, Reports) |
 
 Memory gates run solo (no parallel arms).
@@ -558,75 +622,61 @@ Memory gates run solo (no parallel arms).
 
 | # | Blind spot | Check |
 |---|---|---|
-| BS1 | a gate missed by the sweep (A-GATE) | T-REDELIVER per store class; a debug-only assert on a proto branch: no `Facts` equal by position with another `KindMap` is dropped |
-| BS2 | DV1 volume (spec B2) and the G-input replays | count per cause, proto branch only |
-| BS3 | a K-memo key that should read the kind but does not | T-ORACLE on calls with two caller kinds |
-| BS4 | the per-kind split in `leafKinds` triples the work for mixed groups | measure; P.5 permits a later `pick` form if needed |
+| BS1 | a cover site missed by the grep (A-COVER): unsound, not only imprecise | T-COVER |
+| BS2 | a K site that drops the kind: sound (`RW`), but the key rule and ES1-ES3 fire less | T-TRANSPORT; count `RO`/`WO` trees per run on a proto branch |
+| BS3 | DV-K cost in step 2: more rows before any reader uses a kind (spec B16) | G-2 time and memory; if the cost is too high, the user decides |
+| BS4 | DV1 volume (spec B2) | count deliveries of joined `RW` trees per run, proto branch only |
 
 ## Questions
 
-### Q1. LJ4: the kind of a FLOW row that covers TAINT leaves of another premise
+### QZ. The store law of round 40 (confirm, or name another law)
 
-`removeFlowCovered` (`FlowBackedCoverage.kt:39-56`) drops TAINT `[any](T)` leaves of the TAINT premise that the FLOW
-`[any]` row of the FLOW premise covers (the same locations, `flowInitialForCoverage` `:7-13`). The spec says "lift-join
-into the FLOW row" (LJ4). Lean `lift` gives `rw` on a mark mismatch (`covering.mark.isStar && covered.mark !=
-covering.mark`). The §6 text defines `lift` for the same premise. B17 is open.
-
-Example (F, the same callee `m`, two starts of one path):
+Q-B says: a cover that the kinds do not permit keeps both rows. Read per pair of rows, `wo` permits a `wo` row below
+(LF1) and the kind of a STAR row at the same path (LF5). Spec round 40 found that this reading fails twice, and applied
+the law "only an `rw` row (or a row with no kind) drops a row of another position":
 
 ```
-FLOW start x.*/∅:      row x.*/∅    → ret.[ro-any]    D      (TR1 at ret = x.f)
-TAINT start x.*(T)/∅:  row x.*(T)/∅ → ret.[ro-any](T) D      (TR3)
-removeFlowCovered drops the TAINT leaf. Then:
-  (a) Lean lift (mark mismatch):  FLOW row ro ⊔ rw = rw   → one re-delivery; K1 at a caller gives r.[rw-any] D
-  (b) lift by the TAINT leaf kind (LF rows; at the position: ro): FLOW row stays ro → K1 gives r.[any-taint]/∅ N
+Z1 (order). Rows of one premise x.*/∅, D:
+  ret.[wo-any], ret.f.[ro-any], ret.f.[wo-any]   → ret.f.[ro-any] + ret.f.[wo-any] join: ret.f.[rw-any], ret.[wo-any]
+  ret.[wo-any], ret.f.[wo-any], ret.f.[ro-any]   → ret.f.[wo-any] dropped under ret.[wo-any] (LF1); then ret.f.[ro-any]
+                                                    stays: ret.f.[ro-any], ret.[wo-any]
+  Two stores for one set of derivations (permitted_order_vector).
+Z2 (a hidden derivation). Rows of x.*(T)/∅, TAINT, D:
+  ret.*(T)/{g}, ret.*(T)/∅, ret.[ro-any](T)      → ret.*(T)/∅ covers ret.*(T)/{g} (CURRENT); ret.[ro-any](T) covers
+                                                    ret.*(T)/∅ (LF5) → ret.[ro-any](T) alone. But the /{g} derivation
+                                                    is not ro (LF5: rw). A wrong claim (z2_vector).
 ```
 
-(b) is sound when a TAINT `[ro-any]` leaf comes only from value flows, which are FLOW flows too. TAINT-only edges give
-`rw` or must leaves (PO4-2, PO4-7). (b) is the maximal sound kind. Which rule do you want? Until you answer, LJ4 uses
-(a). It is sound and it is the Lean model.
+Options:
 
-### Q2. The kind join in the intra-procedural path-edge store
+* (a) only `rw` drops (spec round 40, my recommendation). Sound and order independent (P.4). Cost: DV-K rows also
+  where `wo` would cover `wo` (ST6b, ST7a).
+* (b) (a), and also a `wo` row drops a `wo` row below (LF1, ST6b, ST7a). Sound, but the store depends on the arrival
+  order (Z1). The engine order is the work order, so a launch can differ from another launch.
 
-K.4 and DV1 speak of rows. The spec does not say what a path-edge store does when a second derivation reaches one
-position with another kind. Soundness needs the join and one re-propagation per change:
-
-```java
-Object m(A x) {           // start x.*/∅ N
-  Object y;
-  if (c) y = x.f;          // TR1: y.[ro-any] D   — arrives first at the join point
-  else   y = r(x);         // TR10 (CopyAllMarks(arg(0) → result.<any>)): y.[rw-any] D
-  return y;                // exit
-}
-CURRENT: the second y.[any] D is dropped (same position). The exit row is x.*/∅ → ret.[any] D.
-NEW without re-propagation: the exit row stays x.*/∅ → ret.[ro-any] D. The key rule then gives a must fact at a
-  caller, but r(x) can move x.f to ret.g (TR10): UNSOUND.
-NEW with join + re-propagation: the stored y.[any] becomes rw; the delta re-propagates it once; the exit row joins to
-  x.*/∅ → ret.[rw-any] D (ST2, DV1).
-```
-
-This proposal implements the join and one re-propagation (G-core, G-group on `MethodEdges`). The cost is at most one
-extra propagation per position (`deliveries_le_two`), the intra-procedural form of DV1. Do you confirm this, or do you
-want another rule (for example: keep the kind in the position key, so two kinds give two facts)?
+A drop of a STAR row by an `ro` or `wo` row (LF4, LF5) is not an option: Z2 makes it unsound. Until you answer, this
+proposal implements (a): it is the spec text.
 
 ## Code map
 
 | File | Change | Step |
 |---|---|---|
-| `ap/Conclusions.kt` | `kinds` field; `withSubRoot`; equality unchanged | 2 |
-| NEW `ap/KindMap.kt` | `Kind`, `KindMap`, `merge`, `deltaPos`, relocate, restrict | 2 |
-| `ap/TrieOps.kt` | `mergeAddDelta` with kinds | 2 |
-| `ap/ApOut.kt` | `Results` keeps and joins maps | 2 |
+| `ap/Conclusions.kt` | `AnyKind`; `anyKind` in `FlowTree`, `TaintTree`, `withRoot`, equality, hash, `GroupKey` | 2 |
+| `ap/ApManager.kt` | `flowTree`, `taintTree` with `anyKind`; `factsOf` (rule C); layer change (rule K) | 2 |
+| `ap/ApOut.kt` | `FlowKey`, `TaintKey` with the kind; `flush` | 2 |
 | `ap/ApOps.kt`, `ap/EdgeApplication.kt` | `KindRule`, `statementKind`, `callKind`, `moveKind`; key rule | 2, 3 |
-| `ap/Summary.kt` | `leafKinds` split by kind; graft relocates kinds | 2 |
+| `ap/Summary.kt` | `leafKinds` passes `rowKind = tree.anyKind`; graft keeps the kind | 2 |
 | `ap/Limit.kt` | `cutKind` | 2 |
-| `ap/Clean.kt` | CL10 | 1 |
-| `ap/Groups.kt` | join, lift, kinded delta, `LiftCtx` | 2 |
+| `ap/Clean.kt` | CL10; the cleaner kinds | 1, 2 |
+| `ap/Groups.kt` | C1, C2, KJ1, KJ2; C1T, C2T, KJ1T; `subsumeTaintLane` (C1T) | 2 |
+| `ap/FlowBackedCoverage.kt` | LJ4: `RW` candidates only | 2 |
+| `ap/TrieOps.kt`, `ap/Filter.kt`, `ap/MarkCheck.kt`, `ap/FlowBackedProtection.kt` | rule K | 2 |
+| `ap/CaptureTree.kt`, `engine/Run1StaticService.kt` | S3 (`RO`), S2 (`RW`) | 2 |
 | `ap/RestrictedInitialPolicy.kt` | `emitNew` (EA1, EE1, NF1, CP1; ES1-ES3) | 1, 3 |
 | `ap/Demand.kt`, `ap/FlowSummaryNormalization.kt` | IA2, IA4; NZ1, NZ5 kinds | 1, 2 |
+| `ap/Reference.kt` | `Conclusion.kind`; the reference law of §III for T-ORACLE | 2 |
 | `store/DemandStore.kt`, `store/FrozenDemandTrie.kt`, `store/DemandResultCoverage.kt` | `EntryInfo`; IA3; SC1; EA1 walk; NZ5c | 1, 2 |
-| `store/FlowBackedSummaries.kt`, `store/AlignedFlowRelations.kt`, `store/RunSummaries.kt`, `store/MethodEdges.kt`, `store/DiagonalRelations.kt`, `store/CallerInputValues.kt`, `store/AddedFacts.kt` | §I.4 gates | 2 |
-| `engine/*` (`BlockRunState`, `RunMethodCallServices`, `SubscriptionManager`, `PublicationIndex`, `NeutralRelationBatch`, `MethodBlockRuntime`, `LoopQueryScratch`, `LoopOutputRestriction`, `BlockSummaryLinks`) | §I.4 gates and memo keys; `KindCtx` | 2 |
-| `driver/HandoffCompactor.kt`, `driver/HandoffLaneNormalization.kt`, `driver/StaticGuidance.kt` | pair kind, `entryExcl` | 1, 2 |
-| `ap/CaptureTree.kt`, `engine/Run1StaticService.kt` | S3, S2 | 2 |
-| NEW `spec/lean/ApSpec/AnyKindsImpl.lean` | P.1-P.8 | — |
+| `store/DiagonalRelations.kt`, `store/CallerInputValues.kt` | headers with the kind; LJ11 | 2 |
+| `engine/NeutralRelationBatch.kt` | rule K (the key gets the kind through `groupKey`) | 2 |
+| `driver/HandoffCompactor.kt`, `driver/StaticGuidance.kt` | pair kind from the tree kind, `entryExcl` | 1, 2 |
+| `spec/lean/ApSpec/AnyKindsImpl.lean` | P.1-P.3, P.5-P.7 | — |
