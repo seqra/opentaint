@@ -761,11 +761,14 @@ def Policy.canStoreInitial (policy : Policy) (entry stored : Pat) : Bool :=
 def Policy.c2CurCell (policy : Policy) (entry : Pat) (added : Fact) : List Fact :=
   policy.emitAdmissions entry.forget added.toPat.forget added.layer
 
-/-- NF1: `emitAdmissions` without the FLOW form: the primary and the companion. -/
-def Policy.emitAdmissionsNF1 (policy : Policy) (demand actual : Pat) (layer : Layer) : List Fact :=
+/-- NF1: `emitAdmissions` without the FLOW form: the primary and the companion. CP1 (spec §4.3): the companion only at
+    an entry with the mark `*` (a FLOW entry). `cp1 := false` is NF1 alone, for the comparison of §4.3. -/
+def Policy.emitAdmissionsNF1 (policy : Policy) (demand actual : Pat) (layer : Layer) (cp1 : Bool := true) :
+    List Fact :=
   match policy.emitAdmission demand actual layer with
   | none => []
-  | some primary => primary :: (if companionApplies demand actual then [companion demand] else [])
+  | some primary =>
+    primary :: (if (!cp1 || demand.mark.isStar) && companionApplies demand actual then [companion demand] else [])
 
 /-- EA1 (§4.4): a STAR added fact strictly above the entry, whose exclusion admits the first accessor of the rest of
     the entry path, gets the start `x.q.*(boundMark)/∅` at its own path. The guards of `emit` before the position test
@@ -789,13 +792,14 @@ def Policy.ea1 (policy : Policy) (demand actual : Pat) : Option Pat :=
 /-- NEW C2 of one entry, its `entryKind` and one added fact (`emitNEW`, spec §4). The first case that applies:
     EA1; at an `[any]` entry with `entryKind = ro`: ES1 (mark `*`) and ES2 (concrete mark), the `$` start of a STAR entry
     at or above the entry, below it the companion only (ES1f) or nothing (ES2f); at an `[any]` entry with
-    `entryKind = wo`, below it: the primary only (ES3); otherwise NF1. The companion of ES1f needs the CURRENT primary,
+    `entryKind = wo`, below it: the primary only (ES3); otherwise NF1 with CP1 (the companion only at a FLOW entry). The companion of ES1f needs the CURRENT primary,
     as every companion (E3-S2), so EX1 and EX2 keep their CURRENT result. EE1: below a STAR entry the added fact must
     pass the entry exclusion as the pair made it (`entryExcl`, §4, §7.3), also for the mark `*`, whose exclusion
     `normalizeDemandFieldExclusion` drops (`:17`); the start stays `x.p.*/∅`. The model keeps the produced exclusion in
     the pair entry, and `c2New` unions the starts of the entries of one path, which is the test against the
     intersection `entryExcl`. -/
-def Policy.emitNew (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact) : List Fact :=
+def Policy.emitNew (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact) (cp1 : Bool := true) :
+    List Fact :=
   let d := entry.forget
   let a := added.toPat.forget
   match policy.ea1 d a with
@@ -809,7 +813,7 @@ def Policy.emitNew (policy : Policy) (entry : Pat) (entryKind : Kind) (added : F
         else if (policy.emitAdmission d a added.layer).isSome then [companion d] else []
       else (policy.emitAdmission { d with tail := .star, excl := [] } a added.layer).toList
     else if d.tail.isMay && entryKind == .wo && isBelow then (policy.emitAdmission d a added.layer).toList
-    else policy.emitAdmissionsNF1 d a added.layer
+    else policy.emitAdmissionsNF1 d a added.layer cp1
 
 /-- `entryKind`: the join of the pair kinds of the pairs with this entry pattern (PD5). -/
 def entryKindOf (pairs : List Pair) (entry : Pat) : Kind :=

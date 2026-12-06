@@ -182,10 +182,9 @@ theorem taint_at_must :
 def flowColsF : List (Pat × Kind) :=
   [(pA x [f], .ro), (pA x [f], .wo), (pA x [f], .rw), (pS x [f] [h], .rw), (pE x [f], .rw)]
 
-/-- Above, an `[any]` added fact at `x`: ES1e at `x.f.[ro-any]`. MISMATCH (X3, open; CURRENT cell, `x.p.$` column):
-    the spec gives `x.p.$`; `emit` returns none, since `:22` (a FLOW `$` entry takes no `[any]` added fact) is checked
-    before the position. None misses the common location `x.f` (C2K); a FLOW `$` entry does not reach `emit` in a run
-    (§11.2 X3). -/
+/-- Above, an `[any]` added fact at `x`: ES1e at `x.f.[ro-any]`. The `x.p.$` column: none, since `:22` (a FLOW `$`
+    entry takes no `[any]` added fact) is checked before the position. None misses the common location `x.f` (C2K);
+    INV-F$ (§4.6): a FLOW `$` entry meets no `[any]` added fact in a run. -/
 theorem flow_above_any :
     cellsCur polF flowColsF (pA x [] (some .rw)).d =
       [[(pS x [f]).n], [(pS x [f]).n], [(pS x [f]).n], [(pE x [f]).n], []] ∧
@@ -284,21 +283,22 @@ theorem taint_above_none :
     cellsCur polF taintColsF (pS x [] [g]).n = List.replicate 5 [] := by
   decide
 
-/-- Below, `x.f.g.*(T)/∅` D: ES2f none; ES3b the primary; NF1 at `rw`; a later run gives none below a STAR entry. -/
+/-- Below, `x.f.g.*(T)/∅` D: ES2f none; ES3b the primary; NF1 and CP1 at `rw`: the primary; a later run gives none
+    below a STAR entry. -/
 theorem taint_below :
     cellsCur polF taintColsF (pS x [f, g] [] T).d =
       [[(pS x [f, g] [] T).d, (pS x [f, g]).n, (pE x [f]).n], [(pS x [f, g] [] T).d, (pS x [f, g]).n, (pE x [f]).n],
        [(pS x [f, g] [] T).d, (pS x [f, g]).n, (pE x [f]).n], [], []] ∧
     cellsNew polF taintColsF (pS x [f, g] [] T).d =
-      [[], [(pS x [f, g] [] T).d], [(pS x [f, g] [] T).d, (pE x [f]).n], [], []] := by
+      [[], [(pS x [f, g] [] T).d], [(pS x [f, g] [] T).d], [], []] := by
   decide
 
-/-- Below, a `$(T)` added fact whose path ends at the first field end: `x.f.g.$(T)`; ES3c; ES2f none. -/
+/-- Below, a `$(T)` added fact whose path ends at the first field end: `x.f.g.$(T)`; ES3c; ES2f none; CP1 at `rw`. -/
 theorem taint_below_dollar :
     cellsCur polF taintColsF (pE x [f, g] T).n =
       [[(pE x [f, g] T).n, (pE x [f]).n], [(pE x [f, g] T).n, (pE x [f]).n], [(pE x [f, g] T).n, (pE x [f]).n], [], []] ∧
     cellsNew polF taintColsF (pE x [f, g] T).n =
-      [[], [(pE x [f, g] T).n], [(pE x [f, g] T).n, (pE x [f]).n], [], []] := by
+      [[], [(pE x [f, g] T).n], [(pE x [f, g] T).n], [], []] := by
   decide
 
 /-- Run 2, below a TAINT STAR entry `x.f.*(T)/{h}`: `x.f.*(T)/{h}` D and its FLOW form → the primary (NF1). -/
@@ -389,14 +389,13 @@ theorem es2e4 :
       [(pE x [f] T).n, (pE x [f]).n] := by
   decide
 
-/-- ES2E5: an `ro` and an `rw` pair of one TAINT entry: `entryKind = rw`. MISMATCH (X7, open): the NEW starts are
-    CURRENT without the FLOW form (NF1), not CURRENT. The companion `ret.$` N (mark `*`) of this TAINT entry is not in
-    the C5 image of its pairs (`companion_taint_not_in_image`); §11.2 X7 proposes CP1 (no companion at a TAINT entry). -/
+/-- ES2E5: an `ro` and an `rw` pair of one TAINT entry: `entryKind = rw`. NEW: the primary only (NF1 drops the FLOW
+    form, CP1 the companion `ret.$` N, which is not in the C5 image of these pairs: `companion_taint_not_in_image`). -/
 theorem es2e5 :
     polB.c2Cur [pair (pA ret [] none T) (pS x [] [] T) .ro, pair (pA ret [] none T) (pS x [g] [] T) .rw]
         (pS ret [g] [] T).d = [(pS ret [g] [] T).d, (pS ret [g]).n, (pE ret []).n] ∧
     polB.c2New [pair (pA ret [] none T) (pS x [] [] T) .ro, pair (pA ret [] none T) (pS x [g] [] T) .rw]
-        (pS ret [g] [] T).d = [(pS ret [g] [] T).d, (pE ret []).n] := by
+        (pS ret [g] [] T).d = [(pS ret [g] [] T).d] := by
   decide
 
 /-- The callee rows of MA1-MA5 (`m` is `ret = x.f;`). -/
@@ -576,8 +575,8 @@ theorem sc_c2 :
 /-! ## §5.1 NZE6c, §9 E16: C2 cells named there -/
 
 /-- NZE6c: the STAR added fact `r.*/∅` D above the entry `z.g.[any]`: CURRENT none, which misses the common region
-    `z.g` (C2K; the gap EA-S5). MISMATCH (X8, open; stale cell): NEW gives the EA1 start `z.*/∅` N (§4.4), the spec says
-    "same". From `r.[any]` D: `z.g.*/∅` N in both. NEW has no `r.*/∅` D input (NZ-R1): the same code gives `r.$(T)` D,
+    `z.g` (C2K; the gap EA-S5). NEW, for this input: the EA1 start `z.*/∅` N (§4.4). From `r.[any]` D: `z.g.*/∅` N in
+    both. NEW has no `r.*/∅` D input (NZ-R1): the same code gives `r.$(T)` D,
     which has no location in `z.g` (`nze6c_new`). -/
 theorem nze6c :
     polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pS z []).d = [] ∧
@@ -586,7 +585,7 @@ theorem nze6c :
     polF.c2New [pair (pA z [g]) (pS ret []) .rw] (pA z [] (some .rw)).d = [(pS z [g]).n] := by
   decide
 
-/-- NZE6c, NEW (X8): the same code gives the caller `r.$(T)` D (NZE8: the TAINT row `x.*(T)/∅ → ret.$(T)` D is not
+/-- NZE6c, NEW: the same code gives the caller `r.$(T)` D (NZE8: the TAINT row `x.*(T)/∅ → ret.$(T)` D is not
     re-keyed); at `n(r);` a `$` added fact above the entry `z.g.[any]` gets no start (EA1e), CURRENT and NEW: the `$`
     fact holds the root of `r` only, which is not in the region `z.g` (C2K holds). -/
 theorem nze6c_new :
@@ -1244,15 +1243,16 @@ theorem guidance_patterns :
     guidancePattern (pS x [f] [g] T) = pS x [f] [g] T := by
   decide
 
-/-! ## §11.2 The open fixes X3, X7, X8: the examples -/
+/-! ## INV-F$ (§4.6), CP1 (§4.3) and the EA1 cases by added fact (§4.4): the examples -/
 
-/-- X3, XF2-XF7 (§11.2): where a FLOW `$` fact meets C2. XF2: at a call it is the ADDED fact (`a.$` N against the
+/-- INV-F$, XF2-XF7 (§4.6): where a FLOW `$` fact meets C2. XF2: at a call it is the ADDED fact (`a.$` N against the
     entry `a.[rw-any]`: the start `a.$` N). XF3: through a D row a FLOW `$` caller fact gives `[any]` D (CURRENT) or
     `[rw-any]` D (NEW); through an N row it stays `$` N. XF4: before the store NZ1 re-keys a FLOW `$` premise and an EXACT
     FLOW result to STAR. XF5: `guidancePattern` keeps the `[any]` leaf, so the hand-off entry is `ret.[any]`. XF6: the
     static carry offers the entry `guidancePattern(leaf)` against its own `$` leaf only (the `$`-at-`$` cell; base `x`
-    here, the cell reads no base). XF7: the X3 cell, a FLOW `$` entry with an `[any]` added fact (`:22`, none). -/
-theorem x3_flow_dollar_life :
+    here, the cell reads no base). XF7: the cell that INV-F$ rules out, a FLOW `$` entry with an `[any]` added fact
+    (`:22`, none). -/
+theorem flow_dollar_entry_life :
     polF.c2Cur [pair (pA a []) (pS ret []) .rw] (pE a []).n = [(pE a []).n] ∧
     polF.c2New [pair (pA a []) (pS ret []) .rw] (pE a []).n = [(pE a []).n] ∧
     callCur ctxFlowDollar .current (callW x y) (pE x []).n (row (pS a []) (pS ret []).d) = [(pA y []).d] ∧
@@ -1266,22 +1266,21 @@ theorem x3_flow_dollar_life :
     polF.c2Cur [pair (pE z [g]) (pS ret []) .rw] (pA z [] (some .rw)).d = [] := by
   decide
 
-/-- CP1 (PROPOSED, §11.2 X7): the NEW starts without the companion of an entry with a concrete mark. -/
-def c2Cp1 (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
-  dedup ((entriesOf pairs).flatMap fun entry =>
-    let starts := policy.emitNew entry (entryKindOf pairs entry) added
-    if entry.mark.isStar then starts else starts.filter (· != companion entry.forget))
+/-- NF1 alone, without CP1: the NEW starts of round 35 (spec §4.3 compares them with CP1). -/
+def c2NF1 (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
+  dedup ((entriesOf pairs).flatMap fun entry => policy.emitNew entry (entryKindOf pairs entry) added (cp1 := false))
 
-/-- X7, CP-E1: a TAINT-only entry `x.f.[rw-any](T)`, the added fact `x.f.g.*(T)/∅` D below it. CURRENT: the primary,
-    its FLOW form and the companion `x.f.$` N; NEW (NF1): the primary and the companion; CP1: the primary. The companion
-    row `x.f.$ → ret.$` N reaches C5 as `x.f.*/∅ → ret.*/∅` N (NZ1): CURRENT stores it under the TAINT pair (the
-    FLOW-form clause of `canStoreInitial`); NEW drops it (NF1). The primary row is kept in both. -/
-theorem x7_taint_only :
+/-- CP1 (§4.3), CP-E1: a TAINT-only entry `x.f.[rw-any](T)`, the added fact `x.f.g.*(T)/∅` D below it. CURRENT: the
+    primary, its FLOW form and the companion `x.f.$` N; NF1 alone: the primary and the companion; NEW (CP1): the primary.
+    The companion row `x.f.$ → ret.$` N reaches C5 as `x.f.*/∅ → ret.*/∅` N (NZ1): CURRENT stores it under the TAINT
+    pair (the FLOW-form clause of `canStoreInitial`); NF1 alone drops it; with CP1 it is not made. The primary row is
+    kept in every form. -/
+theorem cp1_taint_only :
     polF.c2Cur [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pS x [f, g] [] T).d =
       [(pS x [f, g] [] T).d, (pS x [f, g]).n, (pE x [f]).n] ∧
-    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pS x [f, g] [] T).d =
+    c2NF1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pS x [f, g] [] T).d =
       [(pS x [f, g] [] T).d, (pE x [f]).n] ∧
-    c2Cp1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pS x [f, g] [] T).d = [(pS x [f, g] [] T).d] ∧
+    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pS x [f, g] [] T).d = [(pS x [f, g] [] T).d] ∧
     polF.publishCur [pair (pA x [f] none T) (pS ret [] [] T) .rw] (row (pE x [f]) (pE ret []).n) =
       [row (pS x [f]) (pS ret []).n] ∧
     polF.publishNew [pair (pA x [f] none T) (pS ret [] [] T) .rw] (row (pE x [f]) (pE ret []).n) = [] ∧
@@ -1289,24 +1288,24 @@ theorem x7_taint_only :
       [row (pS x [f, g] [] T) (pS ret [g] [] T).d] := by
   decide
 
-/-- X7, CP-E2-CP-E6: with a FLOW entry at the same path (CP-E2) the FLOW entry emits the same companion, so CP1 changes
-    no start; with a FLOW entry above (CP-E3) CP1 drops `x.f.$` N and the FLOW start `x.f.*/∅` N stays; a FLOW-only
-    entry keeps its companion (CP-E4); ES2f and ES3b have none (CP-E5); a `$` added fact (CP-E6). Under a FLOW pair
-    NEW stores the companion row. CP-E2: the same three starts in another order. -/
-theorem x7_cp_cases :
-    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x [f]) (pS ret []) .rw] (pS x [f, g] [] T).d =
+/-- CP1 (§4.3), CP-E2-CP-E7: with a FLOW entry at the same path (CP-E2) the FLOW entry emits the same companion, so
+    CP1 changes no start (the same three starts in another order); with a FLOW entry above (CP-E3) CP1 drops `x.f.$` N,
+    and the FLOW start `x.f.*/∅` N stays and gives the same stored row; a FLOW-only entry keeps its companion (CP-E4);
+    ES2f and ES3b have none (CP-E5, CP-E6); a `$` added fact (CP-E7). Under a FLOW pair NEW stores the companion row. -/
+theorem cp1_cases :
+    c2NF1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x [f]) (pS ret []) .rw] (pS x [f, g] [] T).d =
       [(pS x [f, g] [] T).d, (pE x [f]).n, (pS x [f, g]).n] ∧
-    c2Cp1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x [f]) (pS ret []) .rw] (pS x [f, g] [] T).d =
+    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x [f]) (pS ret []) .rw] (pS x [f, g] [] T).d =
       [(pS x [f, g] [] T).d, (pS x [f, g]).n, (pE x [f]).n] ∧
-    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x []) (pS ret []) .rw] (pS x [f, g] [] T).d =
+    c2NF1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x []) (pS ret []) .rw] (pS x [f, g] [] T).d =
       [(pS x [f, g] [] T).d, (pE x [f]).n, (pS x [f]).n, (pE x []).n] ∧
-    c2Cp1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x []) (pS ret []) .rw] (pS x [f, g] [] T).d =
+    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x []) (pS ret []) .rw] (pS x [f, g] [] T).d =
       [(pS x [f, g] [] T).d, (pS x [f]).n, (pE x []).n] ∧
-    c2Cp1 polF [pair (pA x [f]) (pS ret []) .rw] (pS x [f, g] [] T).d = [(pS x [f, g]).n, (pE x [f]).n] ∧
-    c2Cp1 polF [pair (pA x [f] none T) (pS ret [] [] T) .ro] (pS x [f, g] [] T).d = [] ∧
-    c2Cp1 polF [pair (pA x [f] none T) (pS ret [] [] T) .wo] (pS x [f, g] [] T).d = [(pS x [f, g] [] T).d] ∧
-    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pE x [f, g] T).n = [(pE x [f, g] T).n, (pE x [f]).n] ∧
-    c2Cp1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pE x [f, g] T).n = [(pE x [f, g] T).n] ∧
+    polF.c2New [pair (pA x [f]) (pS ret []) .rw] (pS x [f, g] [] T).d = [(pS x [f, g]).n, (pE x [f]).n] ∧
+    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .ro] (pS x [f, g] [] T).d = [] ∧
+    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .wo] (pS x [f, g] [] T).d = [(pS x [f, g] [] T).d] ∧
+    c2NF1 polF [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pE x [f, g] T).n = [(pE x [f, g] T).n, (pE x [f]).n] ∧
+    polF.c2New [pair (pA x [f] none T) (pS ret [] [] T) .rw] (pE x [f, g] T).n = [(pE x [f, g] T).n] ∧
     polF.publishNew [pair (pA x [f]) (pS ret []) .rw] (row (pE x [f]) (pE ret []).n) =
       [row (pS x [f]) (pS ret []).n] ∧
     polF.publishNew [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x [f]) (pS ret []) .rw]
@@ -1317,8 +1316,8 @@ theorem x7_cp_cases :
       (row (pS x [f]) (pS ret []).n) = [row (pS x [f]) (pS ret []).n] := by
   decide
 
-/-- X7, the CURRENT column of CP-E3-CP-E7 and the primary row in CURRENT. -/
-theorem x7_cp_current :
+/-- CP1 (§4.3): the CURRENT column of CP-E3-CP-E7 and the primary row in CURRENT. -/
+theorem cp1_current :
     polF.c2Cur [pair (pA x [f] none T) (pS ret [] [] T) .rw, pair (pA x []) (pS ret []) .rw] (pS x [f, g] [] T).d =
       [(pS x [f, g] [] T).d, (pS x [f, g]).n, (pE x [f]).n, (pS x [f]).n, (pE x []).n] ∧
     polF.c2Cur [pair (pA x [f]) (pS ret []) .rw] (pS x [f, g] [] T).d = [(pS x [f, g]).n, (pE x [f]).n] ∧
@@ -1331,12 +1330,12 @@ theorem x7_cp_current :
       [row (pS x [f, g] [] T) (pS ret [g] [] T).d] := by
   decide
 
-/-- X8, EX8-1-EX8-8: added facts above the entry `z.g` (F). A STAR added fact whose exclusion admits `g`: CURRENT none
+/-- EA1 (§4.4), EAC1-EAC10: added facts above the entry `z.g` (F). A STAR added fact whose exclusion admits `g`: CURRENT none
     (EA-S5), NEW the EA1 start at its own path; a STAR added fact that excludes `g`, a `$` added fact: none, as C2K
     allows; an `[any]` added fact: `z.g.*/∅` N (`:53-61`); a TAINT STAR added fact above a FLOW entry: the EA1 start
     binds `*`; above a TAINT entry: `z.*(T)/∅` D; two entries below one added fact: one start; B, EAE1: `ret.*/∅` N
     above `ret.f.[ro-any]`. -/
-theorem x8_above_cases :
+theorem eac_above_cases :
     polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pS z []).n = [] ∧
     polF.c2New [pair (pA z [g]) (pS ret []) .rw] (pS z []).n = [(pS z []).n] ∧
     polF.c2New [pair (pA z [g]) (pS ret []) .rw] (pS z [] [h]).n = [(pS z []).n] ∧
@@ -1353,9 +1352,9 @@ theorem x8_above_cases :
     polB.c2New [pair (pA ret [f] (some .ro)) (pS y []) .ro] (pS ret []).n = [(pS ret []).n] := by
   decide
 
-/-- X8, the CURRENT column of EX8-2-EX8-5 and EX8-9, and C5 of the EA1 rows: NEW stores the row of the EA1 start
+/-- EA1 (§4.4): the CURRENT column of EAC2-EAC5 and EAC9, and C5 of the EA1 rows: NEW stores the row of the EA1 start
     (IA1), CURRENT does not (EAD4). -/
-theorem x8_current_and_rows :
+theorem eac_current_and_rows :
     polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pS z [] [h]).n = [] ∧
     polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pS z [] [g]).n = [] ∧
     polF.c2Cur [pair (pA z [g]) (pS ret []) .rw] (pE z []).n = [] ∧
@@ -1503,9 +1502,9 @@ end ApSpec.AnyKindsOps.Ex
 #print axioms ApSpec.AnyKindsOps.Ex.sb3_dvn2
 #print axioms ApSpec.AnyKindsOps.Ex.guidance_patterns
 
-#print axioms ApSpec.AnyKindsOps.Ex.x3_flow_dollar_life
-#print axioms ApSpec.AnyKindsOps.Ex.x7_taint_only
-#print axioms ApSpec.AnyKindsOps.Ex.x7_cp_cases
-#print axioms ApSpec.AnyKindsOps.Ex.x8_above_cases
-#print axioms ApSpec.AnyKindsOps.Ex.x7_cp_current
-#print axioms ApSpec.AnyKindsOps.Ex.x8_current_and_rows
+#print axioms ApSpec.AnyKindsOps.Ex.flow_dollar_entry_life
+#print axioms ApSpec.AnyKindsOps.Ex.cp1_taint_only
+#print axioms ApSpec.AnyKindsOps.Ex.cp1_cases
+#print axioms ApSpec.AnyKindsOps.Ex.eac_above_cases
+#print axioms ApSpec.AnyKindsOps.Ex.cp1_current
+#print axioms ApSpec.AnyKindsOps.Ex.eac_current_and_rows

@@ -9,7 +9,8 @@ import ApSpec.AnyKinds
   * An entry `x.p.tail`: `$`, `*`, or `[any]` with its `entryKind`. An added fact `x.q.tail`: `$`, `*/excl`, `[any]`,
     `[any-taint]/excl`. A start `x.r.tail`: `$`, `*/∅`, `[any-taint]/excl`.
   * `pos entryPath addedPath`: the added fact is at, above or below the entry, or apart.
-  * `primaryCur` is `RestrictedInitialPolicy.emit`; `admissionsCur` is `emitAdmissions` (primary, FLOW form, companion).
+  * `primaryCur` is `RestrictedInitialPolicy.emit`; `admissionsCur` is `emitAdmissions` (primary, FLOW form, companion);
+    `admissionsNew` is `emitNEW` with NF1 and CP1 (`companionNew`: the companion only at a FLOW entry).
   * `admissionsNew`: EA1 first; ES1 (FLOW) and ES2 (TAINT) at an `[ro-any]` entry; ES3 at a `[wo-any]` entry; NF1 (no
     FLOW form) everywhere.
   * Locations are paths from the base: a location of a start, of an added fact or of an entry region is
@@ -27,7 +28,9 @@ import ApSpec.AnyKinds
   2. `em1`, `em1_join`: the starts grow with the entry kind (EM1).
   3. `new_covered_by_current`: without EA1 every location of a NEW start is a location of a CURRENT start (DK3);
      `ea1_current_none`: EA1 acts only where CURRENT has no start (DV-A).
-  4. `emit_in_image_new`: every NEW start with the entry mark is in the NEW C5 image (IA1);
+  4. `emit_in_image_new`: every NEW start with the entry mark is in the NEW C5 image (IA1); with CP1 every NEW start
+     has the entry mark (`new_start_mark`), so every NEW start is in it (`emit_in_image_new_all`);
+     `nf1_companion_not_in_image`: VECTOR, without CP1 the companion of a TAINT entry is not;
      `ea1_not_in_current_image`: VECTOR, without IA1 the EA1 start has no image (EAD4); `image_cur_lookup`,
      `image_new_around`, `ea1_lookup_prefixes_misses`: the look-up of IA3; `companion_taint_not_in_image`: the
      mark-`*` companion of a TAINT entry binds only to a FLOW pair (CURRENT).
@@ -291,7 +294,25 @@ def ea1 (entry : Entry) (added : Added) : Bool :=
     | .star excl, .above first _ => !decide (first ∈ excl)
     | _, _ => false
 
-/-- NEW C2 (§4, `emitNEW`): EA1 first; ES1 and ES2 at an `[ro-any]` entry; ES3 at a `[wo-any]` entry; NF1. -/
+/-- CP1 (§4.3): the companion only at an entry with the mark `*` (a FLOW entry). -/
+def companionNew (entry : Entry) (added : Added) : List Start :=
+  if entry.mark = .flow then companion entry added else []
+
+theorem companionNew_sub {entry : Entry} {added : Added} {s : Start} (h : s ∈ companionNew entry added) :
+    s ∈ companion entry added := by
+  simp only [companionNew] at h
+  split at h
+  · exact h
+  · simp at h
+
+theorem companionNew_flow {entry : Entry} {added : Added} {s : Start} (h : s ∈ companionNew entry added) :
+    entry.mark = .flow := by
+  simp only [companionNew] at h
+  split at h
+  · assumption
+  · simp at h
+
+/-- NEW C2 (§4, `emitNEW`): EA1 first; ES1 and ES2 at an `[ro-any]` entry; ES3 at a `[wo-any]` entry; NF1 with CP1. -/
 def admissionsNew (run2 : Bool) (entry : Entry) (added : Added) : List Start :=
   if ea1 entry added then [⟨added.path, .star, entry.mark⟩]
   else
@@ -304,7 +325,7 @@ def admissionsNew (run2 : Bool) (entry : Entry) (added : Added) : List Start :=
     | _ =>
       match primaryCur run2 entry added with
       | none => []
-      | some start => start :: companion entry added
+      | some start => start :: companionNew entry added
 
 /-! ## 1. The C2 contract -/
 
@@ -320,8 +341,8 @@ def Serves (entry : Entry) (start : Start) : Prop :=
 def FlowSide (entry : Entry) (location : List Nat) : Prop :=
   entry.mark = .taint ∧ entry.tail = .any .ro ∧ location ≠ entry.path
 
-/-- CURRENT exemptions: a FLOW `$` entry takes no `[any]` added fact (`:22`); a STAR entry gives a start below it only
-    in run 2 (`:43`). -/
+/-- Exemptions: a FLOW `$` entry with an `[any]` added fact (`:22`), which does not occur in a run (INV-F$, spec §4.6);
+    a STAR entry gives a start below it only in run 2 (`:43`, CURRENT). -/
 def Exempt (run2 : Bool) (entry : Entry) (added : Added) : Prop :=
   (entry.tail = .exact ∧ added.tail = .any ∧ entry.mark = .flow) ∨
     (entry.tail = .star ∧ run2 = false ∧ ∃ first rest, pos entry.path added.path = .below first rest)
@@ -657,7 +678,7 @@ theorem em1 (run2 : Bool) (path : List Nat) (mark : Mk) (added : Added) (kind : 
             simp [primaryCur, markSub, hp] at hprim
           | some s =>
             refine ⟨⟨path, .exact, .flow⟩, ?_, hloc⟩
-            simp [companion, hp]
+            simp [companionNew, companion, hp]
       | atEntry | above _ _ | apart =>
         all_goals
           rw [hp] at hstart
@@ -700,7 +721,7 @@ theorem new_covered_by_current (run2 : Bool) (entry : Entry) (added : Added) (he
   obtain ⟨path, tail, mark⟩ := entry
   have hcur : ∀ s, s ∈ (match primaryCur run2 ⟨path, tail, mark⟩ added with
       | none => []
-      | some start => start :: companion ⟨path, tail, mark⟩ added) → s ∈ admissionsCur run2 ⟨path, tail, mark⟩ added := by
+      | some start => start :: companionNew ⟨path, tail, mark⟩ added) → s ∈ admissionsCur run2 ⟨path, tail, mark⟩ added := by
     intro s hs
     cases hprim : primaryCur run2 ⟨path, tail, mark⟩ added with
     | none => simp [hprim] at hs
@@ -709,7 +730,7 @@ theorem new_covered_by_current (run2 : Bool) (entry : Entry) (added : Added) (he
       simp only [admissionsCur, hprim]
       rcases hs with rfl | hs
       · simp
-      · simp [hs]
+      · simp [companionNew_sub hs]
   cases tail with
   | exact => exact ⟨start, hcur start (by simpa [admissionsNew, hea] using hstart), hloc⟩
   | star => exact ⟨start, hcur start (by simpa [admissionsNew, hea] using hstart), hloc⟩
@@ -863,7 +884,7 @@ theorem emit_in_image_new (run2 : Bool) (entry : Entry) (added : Added) (start :
           simp at hstart
           rcases hstart with rfl | hc
           · exact hprim start hs
-          · exact hcomp start hc hmark
+          · exact hcomp start (companionNew_sub hc) hmark
     | star =>
       simp only [admissionsNew, hea', Bool.false_eq_true, ↓reduceIte] at hstart
       split at hstart
@@ -872,7 +893,7 @@ theorem emit_in_image_new (run2 : Bool) (entry : Entry) (added : Added) (start :
         simp at hstart
         rcases hstart with rfl | hc
         · exact hprim start hs
-        · exact hcomp start hc hmark
+        · exact hcomp start (companionNew_sub hc) hmark
     | exact =>
       simp only [admissionsNew, hea', Bool.false_eq_true, ↓reduceIte] at hstart
       split at hstart
@@ -881,7 +902,7 @@ theorem emit_in_image_new (run2 : Bool) (entry : Entry) (added : Added) (start :
         simp at hstart
         rcases hstart with rfl | hc
         · exact hprim start hs
-        · exact hcomp start hc hmark
+        · exact hcomp start (companionNew_sub hc) hmark
 
 /-- VECTOR (EAD4): without IA1 the C5 image has no EA1 start. -/
 theorem ea1_not_in_current_image (run2 : Bool) (entry : Entry) (added : Added) (h : ea1 entry added = true) :
@@ -985,7 +1006,7 @@ theorem emit_new_readable (run2 : Bool) (entry : Entry) (added : Added) (start :
       · simp at hs
     have hlist : ∀ s, s ∈ (match primaryCur run2 ⟨path, tail, mark⟩ added with
         | none => []
-        | some start => start :: companion ⟨path, tail, mark⟩ added) → reads added s = true := by
+        | some start => start :: companionNew ⟨path, tail, mark⟩ added) → reads added s = true := by
       intro s hs
       split at hs
       · simp at hs
@@ -993,7 +1014,7 @@ theorem emit_new_readable (run2 : Bool) (entry : Entry) (added : Added) (start :
         simp at hs
         rcases hs with rfl | hc
         · exact primary_readable run2 _ added s hp
-        · exact hcomp s hc
+        · exact hcomp s (companionNew_sub hc)
     cases tail with
     | any kind =>
       cases kind with
@@ -1078,7 +1099,7 @@ theorem flow_entry_flow_starts (run2 : Bool) (entry : Entry) (added : Added) (st
       · simp at hs
     have hlist : ∀ s, s ∈ (match primaryCur run2 ⟨path, tail, .flow⟩ added with
         | none => []
-        | some start => start :: companion ⟨path, tail, .flow⟩ added) → s.mark = .flow := by
+        | some start => start :: companionNew ⟨path, tail, .flow⟩ added) → s.mark = .flow := by
       intro s hs
       split at hs
       · simp at hs
@@ -1086,7 +1107,7 @@ theorem flow_entry_flow_starts (run2 : Bool) (entry : Entry) (added : Added) (st
         simp at hs
         rcases hs with rfl | hc
         · exact primary_mark run2 _ added s hp
-        · exact hcomp s hc
+        · exact hcomp s (companionNew_sub hc)
     cases tail with
     | any kind =>
       cases kind with
@@ -1102,6 +1123,58 @@ theorem flow_entry_flow_starts (run2 : Bool) (entry : Entry) (added : Added) (st
       | rw => exact hlist start (by simpa [admissionsNew, hea'] using hstart)
     | star => exact hlist start (by simpa [admissionsNew, hea'] using hstart)
     | exact => exact hlist start (by simpa [admissionsNew, hea'] using hstart)
+
+/-- CP1: every NEW start has the mark of its entry; the mark-`*` companion goes only to a FLOW entry. -/
+theorem new_start_mark (run2 : Bool) (entry : Entry) (added : Added) (start : Start)
+    (hstart : start ∈ admissionsNew run2 entry added) : start.mark = entry.mark := by
+  obtain ⟨path, tail, mark⟩ := entry
+  cases mark with
+  | flow => exact flow_entry_flow_starts run2 _ added start rfl hstart
+  | taint =>
+    by_cases hea : ea1 ⟨path, tail, .taint⟩ added = true
+    · simp [admissionsNew, hea] at hstart
+      subst hstart
+      rfl
+    · have hea' : ea1 ⟨path, tail, .taint⟩ added = false := by simpa using hea
+      have hlist : ∀ s, s ∈ (match primaryCur run2 ⟨path, tail, .taint⟩ added with
+          | none => []
+          | some start => start :: companionNew ⟨path, tail, .taint⟩ added) → s.mark = .taint := by
+        intro s hs
+        split at hs
+        · simp at hs
+        · rename_i p hp
+          simp at hs
+          rcases hs with rfl | hc
+          · exact primary_mark run2 _ added s hp
+          · exact absurd (companionNew_flow hc) (by simp)
+      cases tail with
+      | any kind =>
+        cases kind with
+        | ro =>
+          simp only [admissionsNew, hea', Bool.false_eq_true, ↓reduceIte] at hstart
+          split at hstart
+          · simp at hstart
+          · simp only [Option.mem_toList, Option.mem_def] at hstart
+            exact (primary_mark run2 ⟨path, .star, .taint⟩ added start hstart : _)
+        | wo =>
+          simp only [admissionsNew, hea', Bool.false_eq_true, ↓reduceIte, Option.mem_toList, Option.mem_def] at hstart
+          exact primary_mark run2 _ added start hstart
+        | rw => exact hlist start (by simpa [admissionsNew, hea'] using hstart)
+      | star => exact hlist start (by simpa [admissionsNew, hea'] using hstart)
+      | exact => exact hlist start (by simpa [admissionsNew, hea'] using hstart)
+
+/-- IM1 with CP1: every NEW start is in the NEW C5 image of its entry. -/
+theorem emit_in_image_new_all (run2 : Bool) (entry : Entry) (added : Added) (start : Start)
+    (hstart : start ∈ admissionsNew run2 entry added) : imageNew run2 entry start = true :=
+  emit_in_image_new run2 entry added start hstart (new_start_mark run2 entry added start hstart)
+
+/-- VECTOR (CP1): without CP1 (NF1 alone) a TAINT `[rw-any]` entry gives the companion below it, which is not in the
+    NEW image of that entry. -/
+theorem nf1_companion_not_in_image (run2 : Bool) (path : List Nat) (first : Nat) (rest : List Nat) :
+    companion ⟨path, .any .rw, .taint⟩ ⟨path ++ first :: rest, .star [], .taint⟩ = [⟨path, .exact, .flow⟩] ∧
+      imageNew run2 ⟨path, .any .rw, .taint⟩ ⟨path, .exact, .flow⟩ = false := by
+  refine ⟨by simp [companion, pos_below], ?_⟩
+  simp [imageNew, imageBase, imagePrimary, aboveImage, renderedMark]
 
 /-- The PO-E2-4 step with EA1: a TAINT added fact meets a FLOW entry at any position (at, above, below), and the FLOW
     starts of that entry cover or serve every common location. -/
@@ -1172,3 +1245,6 @@ end ApSpec.AnyKindsEmission
 #print axioms ApSpec.AnyKindsEmission.flow_entry_flow_starts
 #print axioms ApSpec.AnyKindsEmission.taint_added_flow_cover
 #print axioms ApSpec.AnyKindsEmission.ea1_covers_taint_star
+#print axioms ApSpec.AnyKindsEmission.new_start_mark
+#print axioms ApSpec.AnyKindsEmission.emit_in_image_new_all
+#print axioms ApSpec.AnyKindsEmission.nf1_companion_not_in_image
