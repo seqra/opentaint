@@ -1,14 +1,5 @@
 # Subsumption invariant: the proof guide
 
-Status: GUIDE, rev 3, 7 Dec 2026, branch `saloed/bidirectional`. This guide is self-contained. It answers two
-questions:
-
-* Q1 (§3): how to prove a new subsumption rule;
-* Q2 (§4): how to reuse the proof infrastructure for the proof.
-
-The rule set that the model holds now is the variant `spec42` (§2). Under it, every check has 0 counterexamples and no
-call site is LOSS (§4.6). Appendix A has the original task, word for word.
-
 ## Notation
 
 Blurb: the words of this guide. A name in `code` is a Lean name in `spec/lean/ApSpec/`.
