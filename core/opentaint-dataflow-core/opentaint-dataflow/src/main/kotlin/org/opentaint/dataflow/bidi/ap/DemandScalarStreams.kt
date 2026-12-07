@@ -16,15 +16,17 @@ internal interface DemandScalarWork {
     fun pack() = Unit
 }
 
-/** The same protected-first traversal as transportProtection, with independent headers. */
+/** The same protected-first traversal as transportProtection, with independent headers. [visit] gets the kind of the
+ * leaf ([leafKind]) beside the scalar; the scalar has no kind, as the source of the native C5 (`restrictRaw`). */
 internal fun forEachDemandScalar(ops: ApOps, raw: Facts, work: DemandScalarWork?,
-                                visit: (protected: Boolean, scalar: Conclusion) -> Boolean) {
+                                visit: (protected: Boolean, scalar: Conclusion, kind: AnyKind) -> Boolean) {
     fun stream(value: Facts, protected: Boolean): Boolean {
         work?.stream()
         for (leaf in ops.leaves(value)) {
             ops.manager.cancellation.checkpoint()
             work?.scalar()
-            if (!visit(protected, Conclusion(leaf.fact, leaf.exclusion, value.layer == Layer.DEMAND))) return false
+            if (!visit(protected, Conclusion(leaf.fact, leaf.exclusion, value.layer == Layer.DEMAND),
+                    value.leafKind(leaf))) return false
         }
         return true
     }
