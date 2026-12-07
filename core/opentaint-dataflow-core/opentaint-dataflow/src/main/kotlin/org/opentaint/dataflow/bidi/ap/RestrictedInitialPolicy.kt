@@ -98,12 +98,23 @@ class RestrictedInitialPolicy(
         val q = actual.fact.path
         val below = p.size < q.size && q.startsWith(p)
         if (demand.fact.tail == Tail.STAR && below && !info.excl.admits(q[p.size])) return emptyList()   // EE1
+        val companion = InitialEmission(Pattern(PathFact(demand.fact.base, demand.fact.path, Tail.EXACT,
+            MarkSlot.STAR), ExclusionSet.Empty), Layer.NORMAL)
+        if (demand.fact.tail == Tail.ANY && info.kind == AnyKind.RO) {
+            // ES1, ES2 (spec any-kinds §4.1, §4.2): an `[ro-any]` entry is the region of its exit. At or above the
+            // entry the start is the STAR start; below it only the companion of a FLOW entry (ES1f), with the
+            // CURRENT primary as its condition; a concrete entry gives no start below (ES2f).
+            if (!below) return listOfNotNull(emitAdmission(
+                Pattern(demand.fact.copy(tail = Tail.STAR), ExclusionSet.Empty), actual, actualLayer))
+            if (demand.fact.mark !is MarkSlot.Star) return emptyList()
+            return if (emitAdmission(demand, actual, actualLayer) != null) listOf(companion) else emptyList()
+        }
+        // ES3 (§4.3): below a `[wo-any]` entry the primary only, no companion.
+        if (demand.fact.tail == Tail.ANY && info.kind == AnyKind.WO && below)
+            return listOfNotNull(emitAdmission(demand, actual, actualLayer))
         val primary = emitAdmission(demand, actual, actualLayer) ?: return emptyList()
         val result = linkedSetOf(primary)
-        if (demand.fact.tail == Tail.ANY && demand.fact.mark is MarkSlot.Star && below) {             // CP1
-            result += InitialEmission(Pattern(PathFact(demand.fact.base, demand.fact.path, Tail.EXACT,
-                MarkSlot.STAR), ExclusionSet.Empty), Layer.NORMAL)
-        }
+        if (demand.fact.tail == Tail.ANY && demand.fact.mark is MarkSlot.Star && below) result += companion   // CP1
         check(result.none { it.pattern.fact.tail == Tail.ANY })
         return result.toList()
     }

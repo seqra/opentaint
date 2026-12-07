@@ -102,7 +102,10 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
             if (normal && d == staticAt) {
                 // Prescan catalog emission replaces the old position request. This parent gives no fact.
             } else if (!exact || writeKeep) flowHit(mx, c, { !sameFlowLeaf(m, unchanged, ce.fromPathData, d) }) {
-                if (must) {
+                if (must && keyRule(c.tail, c.layer)) {
+                    // The key rule (§2.3): the walk admitted the leaf exclusion on the premise path (`instanceCovers`).
+                    results.flow(Layer.NORMAL, ExclusionSet.Empty, it, flagAtTarget(), Tail.ANY_TAINT)
+                } else if (must) {
                     val tail = if (layer == Layer.DEMAND) Tail.ANY else mustAboveTail
                     results.flow(if (tail == Tail.ANY) Layer.DEMAND else layer,
                         if (tail == Tail.ANY || tail == Tail.EXACT) ExclusionSet.Empty else aboveExclusion, it, flagAtTarget(), tail)
@@ -130,7 +133,17 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                         kindOf(KindAt.AT, -1, c.tail, c.anyKind, c.exclusion, c.layer))
                 }
             }
-            else -> if (kids != null || !u.leaf.isEmpty) flowHit(mx, c, {
+            else -> if (!u.leaf.isEmpty && must && keyRule(c.tail, c.layer) && c.exclusion.isSubsetOf(ce.exclusion)) {
+                // The key rule (§2.3) at the premise (`instanceCovers`: the leaf exclusion lies in the row exclusion).
+                // The leaves below give the D reply (K5).
+                flowHit(mx, c, { false }) {
+                    results.flow(Layer.NORMAL, ExclusionSet.Empty, it, flagAtTarget(), Tail.ANY_TAINT)
+                }
+                if (kids != null) flowHit(mx, c, { false }) {
+                    results.flow(Layer.DEMAND, ExclusionSet.Empty, it, flagAtTarget(), Tail.ANY,
+                        kindOf(KindAt.BELOW, -1, c.tail, c.anyKind, c.exclusion, c.layer))
+                }
+            } else if (kids != null || !u.leaf.isEmpty) flowHit(mx, c, {
                 (!u.leaf.isEmpty && !sameFlowLeaf(m, unchanged, ce.fromPathData, ce.fromPathData.size)) ||
                     (kids != null && changedFlowSubtree(m, kids, ce.fromPathData, unchanged))
             }) {
@@ -163,7 +176,9 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
             m.cancellation.checkpoint()
             if (!e.admits(ce.fromPathData[d])) return@walk
             gate.taintMarks(n.leaf.any)?.let {
-                if (must) put(layer, mustAboveTail, it, aboveExclusion)
+                // The key rule (§2.3): the walk admitted the leaf exclusion on the premise path (`instanceCovers`).
+                if (must && keyRule(c.anyTail, c.layer)) put(Layer.NORMAL, Tail.ANY_TAINT, it)
+                else if (must) put(layer, mustAboveTail, it, aboveExclusion)
                 else put(Layer.DEMAND, aboveTail, it, kind = kindOf(KindAt.ABOVE, d, c.anyTail, c.anyKind, e, c.layer))
             }
         } ?: return
@@ -184,6 +199,25 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                 }
             }
             else -> {
+                if (must && keyRule(c.anyTail, c.layer) && e.isSubsetOf(ce.exclusion) && !u.leaf.any.isEmpty) {
+                    // The key rule (§2.3) at the premise: the must marks of the leaf at the premise path give the N
+                    // fact; the `$` marks of that leaf and the leaves below give the D reply (K5).
+                    gate.taintMarks(u.leaf.any)?.let { put(Layer.NORMAL, Tail.ANY_TAINT, it) }
+                    val rest = m.taintAlg.withLeaf(u, m.taintLeaves(u.leaf.exact, MarkSet.EMPTY))
+                    val restAll = rest?.let { m.taintAlg.foldLeaves(it, m.cancellation, admitsRest) }
+                    if (restAll != null) gate.taintMarks(restAll.exact + restAll.any)?.let {
+                        val below = m.taintAlg.retainChildren(u, m.cancellation, admitsRest)
+                            ?.let { kids -> m.taintAlg.foldAll(kids, m.cancellation) }
+                        put(layer, ce.toTail, it, ce.toExclusion, joinKinds(
+                            if (u.leaf.exact.isEmpty) null
+                            else kindOf(KindAt.AT, -1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
+                            if (below == null || below.exact.isEmpty) null
+                            else kindOf(KindAt.BELOW, -1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
+                            if (below == null || below.any.isEmpty) null
+                            else kindOf(KindAt.BELOW, -1, c.anyTail, c.anyKind, e, c.layer)))
+                    }
+                    return
+                }
                 val all = m.taintAlg.foldLeaves(u, m.cancellation, admitsRest)
                 gate.taintMarks(all.exact + all.any)?.let {
                     // A target that is not STAR joins the `$` and the any marks at and below the source path (K.4).
@@ -239,6 +273,15 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
             Tail.STAR -> moveKind(rule, at, depth, tail, kind, exclusion, layer)
             else -> AnyKind.RW
         }
+    }
+
+    /** The key rule fires (spec §2.3, Lean `keyFires`) for an N must caller leaf and a FLOW row
+     * `x.p.* → dst.[ro-any]` (mark `*`) in a forward restricted run; the caller states `instanceCovers`. */
+    private fun keyRule(tail: Tail, layer: Layer): Boolean {
+        val rule = kindRule as? KindRule.Row ?: return false
+        return rule.rowKind == AnyKind.RO && mode.direction == Direction.FORWARD && !mode.run1 &&
+            tail == Tail.ANY_TAINT && layer == Layer.NORMAL && ce.fromTail == Tail.STAR &&
+            ce.fromMark == MarkSlot.STAR && ce.toTail == Tail.ANY && ce.toMark is MarkSlot.Star
     }
 
     /** A STAR fact keeps its identity claim: N, or D in a restricted run (spec K.2). */
