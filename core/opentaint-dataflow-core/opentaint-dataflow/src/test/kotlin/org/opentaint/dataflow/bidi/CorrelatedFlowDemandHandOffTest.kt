@@ -14,7 +14,8 @@ import org.opentaint.dataflow.graph.PortId
 import kotlin.test.*
 
 /** Regression for Conductor's run-3 barrier: C5 can retain correlated STAR/FLOW on DEMAND.
- * These are explicit C5 component inputs, not a claim to replay the actual project row. */
+ * These are explicit C5 component inputs, not a claim to replay the actual project row.
+ * NF1 (spec any-kinds §4): C5 stores a FLOW start only under a FLOW entry, so the pairs here are FLOW pairs. */
 class CorrelatedFlowDemandHandOffTest {
     private fun pattern(base: AccessPathBase, path: List<Int> = emptyList(), tail: Tail = Tail.STAR,
                         mark: MarkSlot = MarkSlot.STAR, exclusion: ExclusionSet = ExclusionSet.Empty) =
@@ -28,8 +29,8 @@ class CorrelatedFlowDemandHandOffTest {
             val other=f.field("excluded")
             val t=MarkSlot.Concrete(f.mark("T"))
             val u=f.mark("U")
-            val dc=pattern(p,tail=Tail.ANY,mark=t)
-            val dp=pattern(c,listOf(field),Tail.ANY,t)
+            val dc=pattern(p,tail=Tail.ANY)
+            val dp=pattern(c,listOf(field),Tail.ANY)
             val incoming=DemandStore.Builder(f.manager).apply { add(f.key,DemandPattern(dc,dp)) }.build()
             val config=RunConfig(run,run-1,incoming,f.records,SeedIndex.EMPTY,listOf(f.key),run1MarkMode=MarkMode.FULL)
             val actor=f.core(config)
@@ -37,7 +38,7 @@ class CorrelatedFlowDemandHandOffTest {
             val e=if(withExclusion) ExclusionSet.of(other) else ExclusionSet.Empty
             val raw=f.fact(c,tail=Tail.STAR,mark=MarkSlot.Star(f.manager.markSetOf(u)),
                 exclusion=e,layer=Layer.DEMAND)
-            // Concrete dc authorizes the STAR/FLOW companion. C5 keeps an ancestor
+            // The FLOW dc stores the STAR/FLOW start. C5 keeps an ancestor
             // STAR conclusion whole; no field suffix exceeds this pair's FL+1 cap.
             actor.summaryDelta(initial,raw)
             f.drain(actor)
@@ -60,7 +61,10 @@ class CorrelatedFlowDemandHandOffTest {
         }
     }
 
-    @Test fun `C5 exact FLOW selection normalizes a raw MAY demand before method handoff`() {
+    @Test fun `C5 exact TAINT pair no longer stores a FLOW start or hands off its MAY demand`() {
+        // The old test pinned the FLOW-form clause: a concrete entry stored the FLOW start, and its exact exit
+        // selected EXACT/FLOW on DEMAND. NF1 (spec any-kinds §4) removes that clause, and a FLOW entry needs a
+        // FLOW (STAR or ANY) exit, so the exact FLOW selection does not occur. Pin the rejection instead.
         MethodAnalysisFixtures().use { f ->
             val p=AccessPathBase.Argument(0)
             val ret=AccessPathBase.Return
@@ -71,30 +75,17 @@ class CorrelatedFlowDemandHandOffTest {
             val config=RunConfig(3,2,incoming,f.records,SeedIndex.EMPTY,listOf(f.key),run1MarkMode=MarkMode.FULL)
             val initial=f.manager.initial(pattern(p))
             val raw=f.fact(ret,tail=Tail.ANY,mark=MarkSlot.Star(f.manager.markSetOf(u)),layer=Layer.DEMAND)
-            // The old pre-C5 ANY guard accepts raw. Exact output demand first
-            // selects EXACT/FLOW on DEMAND; public FLOW normalization then yields
-            // STAR/FLOW on DEMAND. The old post-C5 ANY guard rejected that result.
             val rawLeaf=f.ops.leaves(raw).single()
-            val selected=assertNotNull(restrict(initial.toPattern(),
+            assertNull(restrict(initial.toPattern(),
                 Conclusion(rawLeaf.fact,rawLeaf.exclusion,true),pair,f.manager.marks,config.admissionPolicy))
-            assertEquals(Tail.EXACT,selected.fact.tail)
-            assertTrue(selected.demand)
             val actor=f.core(config)
             actor.summaryDelta(initial,raw)
             f.drain(actor)
-            val public=actor.summaries.all().single().second as FlowTree
-            assertEquals(Tail.STAR,public.tail)
-            assertEquals(Layer.DEMAND,public.layer)
-            assertEquals(ExclusionSet.Empty,public.exclusion)
-            assertEquals((raw as FlowTree).markExclusion,public.markExclusion)
-            assertEquals(raw.root,public.root)
+            assertTrue(actor.summaries.all().none())
             actor.freeze()
             val handoff=HandOff.of(config,RunResult(RunStatus.COMPLETE,listOf(actor),3,Direction.FORWARD),f.shared)
-            assertEquals(listOf(DemandPattern(pattern(ret),pattern(p))),handoff.demand.explicitRows(f.key))
-            assertEquals(mapOf(f.key to 1),handoff.demandEdges)
-            val next=RunConfig(4,3,handoff.demand,f.records,handoff.seeds,listOf(f.key))
-            assertEquals(setOf(AdmittedInitial(f.manager.initial(pattern(ret,tail=Tail.EXACT)),Layer.NORMAL)),
-                handoff.demand.initials(f.key,f.fact(ret,tail=Tail.EXACT,mark=t),next.admissionPolicy))
+            assertTrue(handoff.demand.explicitRows(f.key).isEmpty())
+            assertNull(handoff.demandEdges[f.key])
         }
     }
 
@@ -114,8 +105,8 @@ class CorrelatedFlowDemandHandOffTest {
             val direction=if(run%2==1) Direction.FORWARD else Direction.BACKWARD
             val policy=RestrictedInitialPolicy(run,run-1,direction,ap.marks)
             val previous=DemandStore.Builder(ap).apply {
-                add(method,scope,exit,DemandPattern(pattern(p,tail=Tail.ANY,mark=t),
-                    pattern(c,listOf(field),Tail.ANY,t)))
+                add(method,scope,exit,DemandPattern(pattern(p,tail=Tail.ANY),
+                    pattern(c,listOf(field),Tail.ANY)))
             }.build()
             val initial=ap.initial(pattern(p))
             val raw=ap.factsOf(pattern(c,exclusion=ExclusionSet.of(excluded)).fact,

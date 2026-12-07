@@ -16,6 +16,37 @@ internal class SelectedDemandReference(
     private fun normalizeEntry(d: Pattern) = if (d.fact.tail == Tail.STAR && d.fact.mark is MarkSlot.Star)
         d.copy(exclusion = ExclusionSet.Empty) else d
 
+    private fun boundMark(d: Pattern, actual: Pattern): MarkSlot =
+        if (d.fact.mark is MarkSlot.Concrete && marks.isGroup(d.fact.mark.mark)) actual.fact.mark else d.fact.mark
+
+    private fun start(d: Pattern, mark: MarkSlot, path: List<Int>, tail: Tail, e: ExclusionSet = ExclusionSet.Empty): Pattern? {
+        if (tail == Tail.ANY_TAINT && direction == Direction.BACKWARD) return null
+        if (mark is MarkSlot.Concrete && marks.isGroup(mark.mark)) return null
+        if (d.fact.base == AccessPathBase.Zero &&
+            (path.isNotEmpty() || tail != Tail.EXACT || mark != MarkSlot.Concrete(TaintMark.ZERO))) return null
+        if (mark is MarkSlot.Star && !mark.excluded.isEmpty) return null
+        if (d.fact.base == STATIC && mark is MarkSlot.Concrete) {
+            val field = path.size >= 2 && path[0].isClass() && path[1].isFieldAccessor()
+            val marker = path.size == 1 && path[0].isClass() && tail == Tail.EXACT
+            if (!field && !marker) return null
+        }
+        return Pattern(PathFact(d.fact.base, path, tail, mark), e)
+    }
+
+    /** EA1 (spec any-kinds §4.4), selected table only: a STAR added fact strictly above the entry, whose exclusion
+     * admits the first accessor of the rest of the entry path, starts at its own path with `/∅`. */
+    fun ea1(demand: Pattern, actual: Pattern): Pattern? {
+        if (!rejectMayForExact) return null
+        val d = normalizeEntry(demand)
+        if (actual.fact.tail != Tail.STAR || d.fact.tail == Tail.ANY_TAINT) return null
+        if (d.fact.base != actual.fact.base || !markSub(d.fact.mark, actual.fact.mark, marks)) return null
+        if (listOf(d, actual).any { it.fact.path.count { field -> field.isCounted() } > limit }) return null
+        val p = d.fact.path
+        val q = actual.fact.path
+        if (q.size >= p.size || !p.startsWith(q) || !actual.tailAdmits(p.drop(q.size))) return null
+        return start(d, boundMark(d, actual), q, Tail.STAR)
+    }
+
     fun emit(demand: Pattern, actual: Pattern): Pattern? {
         val d = normalizeEntry(demand)
         // A MAY region is not evidence for an exact location. This is the selected
@@ -23,20 +54,8 @@ internal class SelectedDemandReference(
         if (rejectMayForExact && d.fact.tail == Tail.EXACT && actual.fact.tail == Tail.ANY && d.fact.mark is MarkSlot.Star) return null
         if (d.fact.base != actual.fact.base || !markSub(d.fact.mark, actual.fact.mark, marks)) return null
         if (listOf(d, actual).any { it.fact.path.count { field -> field.isCounted() } > limit }) return null
-        val mark = if (d.fact.mark is MarkSlot.Concrete && marks.isGroup(d.fact.mark.mark)) actual.fact.mark else d.fact.mark
-        fun selected(path: List<Int>, tail: Tail, e: ExclusionSet = ExclusionSet.Empty): Pattern? {
-            if (tail == Tail.ANY_TAINT && direction == Direction.BACKWARD) return null
-            if (mark is MarkSlot.Concrete && marks.isGroup(mark.mark)) return null
-            if (d.fact.base == AccessPathBase.Zero &&
-                (path.isNotEmpty() || tail != Tail.EXACT || mark != MarkSlot.Concrete(TaintMark.ZERO))) return null
-            if (mark is MarkSlot.Star && !mark.excluded.isEmpty) return null
-            if (d.fact.base == STATIC && mark is MarkSlot.Concrete) {
-                val field = path.size >= 2 && path[0].isClass() && path[1].isFieldAccessor()
-                val marker = path.size == 1 && path[0].isClass() && tail == Tail.EXACT
-                if (!field && !marker) return null
-            }
-            return Pattern(PathFact(d.fact.base, path, tail, mark), e)
-        }
+        val mark = boundMark(d, actual)
+        fun selected(path: List<Int>, tail: Tail, e: ExclusionSet = ExclusionSet.Empty): Pattern? = start(d, mark, path, tail, e)
         val p = d.fact.path
         val q = actual.fact.path
         if (p == q) return when (d.fact.tail) {
@@ -71,29 +90,28 @@ internal class SelectedDemandReference(
         return null
     }
 
+    /** The selected C2 family (spec any-kinds §4, `emitNEW`): EA1 first; else the primary and, at a FLOW `[any]`
+     * entry with an added fact strictly below it, the companion (CP1). No FLOW form (NF1). The oracle has no pair
+     * payload, so EE1 reads `entryExcl = ∅` here (the fixtures give no hand-off leaf exclusion). */
     fun family(d: Pattern,a: Pattern,support: Layer): List<Pair<Pattern,Layer>> {
-        val primary = emit(d,a) ?: return emptyList()
-        val layer = when {
-            primary.fact.base == AccessPathBase.Zero || primary.fact.mark is MarkSlot.Star -> Layer.NORMAL
-            primary.fact.tail == Tail.STAR || support == Layer.DEMAND || a.fact.tail == Tail.ANY -> Layer.DEMAND
+        fun layer(start: Pattern) = when {
+            start.fact.base == AccessPathBase.Zero || start.fact.mark is MarkSlot.Star -> Layer.NORMAL
+            start.fact.tail == Tail.STAR || support == Layer.DEMAND || a.fact.tail == Tail.ANY -> Layer.DEMAND
             else -> Layer.NORMAL
         }
-        val rows = linkedSetOf(primary to layer)
-        if (rejectMayForExact && primary.fact.tail == Tail.STAR && primary.fact.mark is MarkSlot.Concrete)
-            rows += primary.copy(fact=primary.fact.copy(mark=MarkSlot.STAR)) to Layer.NORMAL
-        if (rejectMayForExact && d.fact.tail == Tail.ANY && a.fact.path.size > d.fact.path.size &&
-            a.fact.path.startsWith(d.fact.path))
+        ea1(d,a)?.let { return listOf(it to layer(it)) }
+        val primary = emit(d,a) ?: return emptyList()
+        val rows = linkedSetOf(primary to layer(primary))
+        if (rejectMayForExact && d.fact.tail == Tail.ANY && d.fact.mark is MarkSlot.Star &&
+            a.fact.path.size > d.fact.path.size && a.fact.path.startsWith(d.fact.path))
             rows += Pattern(d.fact.copy(tail=Tail.EXACT,mark=MarkSlot.STAR),ExclusionSet.Empty) to Layer.NORMAL
         return rows.toList()
     }
 
-    /** Check the emitter image with explicit finite witness forms, then test raw containment. */
-    fun stores(entry: Pattern, stored: Pattern): Boolean {
-        if (primaryStores(entry,stored)) return true
-        return rejectMayForExact && stored.fact.tail == Tail.STAR && stored.fact.mark is MarkSlot.Star &&
-            stored.fact.mark.excluded.isEmpty && entry.fact.mark is MarkSlot.Concrete &&
-            primaryStores(entry,stored.copy(fact=stored.fact.copy(mark=entry.fact.mark)))
-    }
+    /** Check the emitter image with explicit finite witness forms, then test raw containment. No FLOW-form clause
+     * (NF1): a FLOW start is stored only under a FLOW entry. IA1: the EA1 image, witnessed by the start itself. */
+    fun stores(entry: Pattern, stored: Pattern): Boolean =
+        primaryStores(entry,stored) || ea1(entry,stored) == stored
 
     private fun primaryStores(entry: Pattern, stored: Pattern): Boolean {
         val raw = buildList {

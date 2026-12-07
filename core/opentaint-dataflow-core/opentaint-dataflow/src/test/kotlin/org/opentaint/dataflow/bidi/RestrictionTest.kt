@@ -207,7 +207,12 @@ class RestrictionTest {
         val root = manager.initial(p(emptyList(), Tail.STAR))
         val overlapping = p(listOf(f), Tail.STAR)
         assertTrue(overlap(root.toPattern(), overlapping))
-        assertTrue(check(root, conclusion, DemandPattern(overlapping, exit)).isEmpty())
+        // IA1 (spec any-kinds §5.2): the STAR `/∅` start above the entry is the EA1 image, so C5 admits it.
+        assertEquals(decode(conclusion), check(root, conclusion, DemandPattern(overlapping, exit)).toSet())
+        // An overlapping start that is not the EA1 image is still rejected.
+        val excludedRoot = manager.initial(p(emptyList(), Tail.STAR, exclusion = ex(g)))
+        assertTrue(overlap(excludedRoot.toPattern(), overlapping))
+        assertTrue(check(excludedRoot, conclusion, DemandPattern(overlapping, exit)).isEmpty())
         val must = manager.initial(p(emptyList(), Tail.ANY_TAINT, MarkSlot.Concrete(t), ex(g)))
         for (entry in listOf(p(emptyList(), Tail.STAR, MarkSlot.Concrete(t), exclusion = ex(f)),
             p(emptyList(), Tail.STAR, MarkSlot.Concrete(t), exclusion = ex(f, g)),
@@ -219,9 +224,9 @@ class RestrictionTest {
         assertEquals(decode(conclusion), check(must, conclusion, precise).toSet())
         val moreExcluded = manager.initial(p(emptyList(), Tail.ANY_TAINT, MarkSlot.Concrete(t), ex(f, g)))
         assertEquals(decode(conclusion), check(moreExcluded, conclusion, precise).toSet())
-        assertEquals(decode(conclusion),check(root,conclusion,
-            DemandPattern(p(emptyList(),Tail.ANY,MarkSlot.Concrete(t)),exit)).toSet(),
-            "The normalized STAR/FLOW original is an authorized concrete-STAR companion")
+        assertTrue(check(root,conclusion,
+            DemandPattern(p(emptyList(),Tail.ANY,MarkSlot.Concrete(t)),exit)).isEmpty(),
+            "NF1: a concrete entry does not store the STAR/FLOW original (no FLOW-form clause)")
         val underField = manager.initial(p(listOf(f), Tail.ANY_TAINT, MarkSlot.Concrete(t)))
         assertTrue(check(underField, conclusion, DemandPattern(p(emptyList(), Tail.STAR, MarkSlot.Concrete(t), exclusion = ex(f)), exit)).isEmpty())
     }

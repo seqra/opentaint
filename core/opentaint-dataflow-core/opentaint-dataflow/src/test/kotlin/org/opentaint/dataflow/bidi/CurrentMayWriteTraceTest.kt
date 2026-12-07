@@ -34,9 +34,9 @@ class CurrentMayWriteTraceTest {
         val pair = DemandPattern(pat(p,emptyList(),Tail.ANY),pat(x,listOf(f),Tail.EXACT))
         val offered = pat(p,emptyList(),Tail.ANY)
         val emissions = policy.emitAdmissions(pair.entry,offered,Layer.DEMAND)
+        // NF1 (spec any-kinds §4): the concrete STAR primary has no FLOW form.
         assertEquals(setOf(
-            InitialEmission(pat(p,emptyList(),Tail.STAR),Layer.DEMAND),
-            InitialEmission(pat(p,emptyList(),Tail.STAR,MarkSlot.STAR),Layer.NORMAL)
+            InitialEmission(pat(p,emptyList(),Tail.STAR),Layer.DEMAND)
         ),emissions.toSet())
         for (emission in emissions) {
             val initial = fx.manager.initial(emission.pattern)

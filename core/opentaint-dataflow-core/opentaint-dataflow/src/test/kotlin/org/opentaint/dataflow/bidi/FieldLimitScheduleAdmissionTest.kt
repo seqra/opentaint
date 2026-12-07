@@ -43,9 +43,10 @@ class FieldLimitScheduleAdmissionTest {
 
             f.submitRestricted(actor, actual)
 
+            // CP1 (spec any-kinds §4.3.1): no companion at the TAINT entry. NF1 (§4): no FLOW form of the STAR primary.
             val expected = if (schedule == FieldLimitSchedule.RUN_INDEX)
-                setOf(f.pattern(STATIC,nested,Tail.EXACT),f.pattern(STATIC,path,Tail.EXACT,MarkSlot.STAR))
-            else setOf(f.pattern(STATIC,path,Tail.STAR),f.pattern(STATIC,path,Tail.STAR,MarkSlot.STAR))
+                setOf(f.pattern(STATIC,nested,Tail.EXACT))
+            else setOf(f.pattern(STATIC,path,Tail.STAR))
             assertEquals(expected.map(f.manager::initial).toSet(),actor.initials.all().toSet())
             assertEquals(nested, f.ops.leaves(actual).single().fact.path,
                 "The configured cut must not mutate the supplied actual value")

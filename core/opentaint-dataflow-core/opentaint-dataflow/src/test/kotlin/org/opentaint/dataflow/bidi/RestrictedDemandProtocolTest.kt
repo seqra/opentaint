@@ -89,8 +89,9 @@ class RestrictedDemandProtocolTest {
             assertEquals(0, actor.initials.all().size)
             arrive(f, actor, f.fact(tail = Tail.ANY, mark = MarkSlot.Concrete(t), layer = Layer.DEMAND))
             assertTrue(actor.initials.all().contains(f.manager.initial(entry.copy(fact=entry.fact.copy(tail=Tail.STAR)))))
-            assertEquals(2, actor.initials.all().size)
-            assertTrue(actor.initials.all().any { it.mark==MarkSlot.STAR && it.tail==Tail.STAR })
+            // NF1 (spec any-kinds §4): the concrete STAR primary has no FLOW form.
+            assertEquals(1, actor.initials.all().size)
+            assertTrue(actor.initials.all().none { it.mark==MarkSlot.STAR && it.tail==Tail.STAR })
         }
     }
 
@@ -101,9 +102,10 @@ class RestrictedDemandProtocolTest {
             val demand = DemandStore.Builder(f.manager).apply { add(f.key, DemandPattern(entry, null)) }.build()
             val actor = f.core(index = 2, demand = demand)
             arrive(f, actor, f.fact(STATIC, path, Tail.ANY, entry.fact.mark, layer = Layer.DEMAND))
-            assertEquals(2, actor.initials.all().size)
+            // NF1: no FLOW form; this store has no static carry, so SC1 gives no FLOW start either.
+            assertEquals(1, actor.initials.all().size)
             assertTrue(actor.initials.all().contains(f.manager.initial(entry.copy(fact=entry.fact.copy(tail=Tail.STAR)))))
-            assertTrue(actor.initials.all().any { it.mark==MarkSlot.STAR && it.tail==Tail.STAR })
+            assertTrue(actor.initials.all().none { it.mark==MarkSlot.STAR && it.tail==Tail.STAR })
             assertFalse(actor.initials.all().contains(f.manager.initial(entry.copy(fact = entry.fact.copy(tail = Tail.EXACT)))))
         }
     }

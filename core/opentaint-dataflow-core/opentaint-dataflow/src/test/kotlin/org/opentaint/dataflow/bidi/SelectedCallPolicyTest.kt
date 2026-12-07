@@ -130,7 +130,9 @@ class SelectedCallPolicyTest {
             }.build()
             val actor = actor(f, demand)
             val initial = f.manager.initial(f.pattern(tail = Tail.STAR, mark = MarkSlot.STAR))
-            val broad = f.fact(tail = Tail.STAR, mark = MarkSlot.STAR)
+            // EA1 (spec any-kinds §4.4) starts a STAR added fact above the entry at its own path. The gate stays
+            // empty when the added exclusion holds the first entry accessor (EA1d).
+            val broad = f.fact(tail = Tail.STAR, mark = MarkSlot.STAR, exclusion = ExclusionSet.of(f.field("needed")))
             val pub = Publication(initial, f.fact(result, tail = Tail.STAR, mark = MarkSlot.STAR))
             val part = Subscription(callee, org.opentaint.dataflow.bidi.store.CallerRef(f.key, initial,
                 Layer.NORMAL, f.inst(1)), broad.layer, broad)

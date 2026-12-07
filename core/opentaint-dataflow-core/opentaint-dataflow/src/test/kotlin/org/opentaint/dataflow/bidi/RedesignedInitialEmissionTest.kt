@@ -29,20 +29,19 @@ class RedesignedInitialEmissionTest {
     @Test fun `same-head MAY accepts STAR and MAY as a STAR identity without a prefix command`() {
         for (run in listOf(2,3,4,5)) for (actualTail in listOf(Tail.STAR, Tail.ANY)) {
             val actual = pat(tail = actualTail)
-            assertEquals(listOf(admission(pat(), Layer.DEMAND),
-                admission(pat(mark = MarkSlot.STAR), Layer.NORMAL)),
+            // NF1 (spec any-kinds §4): the concrete STAR primary has no FLOW form.
+            assertEquals(listOf(admission(pat(), Layer.DEMAND)),
                 policy(run).emitAdmissions(pat(tail = Tail.ANY), actual, Layer.DEMAND))
             assertEquals(listOf(admission(pat(mark = MarkSlot.STAR), Layer.NORMAL)),
                 policy(run).emitAdmissions(pat(tail = Tail.ANY, mark = MarkSlot.STAR), actual, Layer.DEMAND))
         }
     }
 
-    @Test fun `first-field concrete STAR has both FLOW companions and preserves the submitted packet`() {
+    @Test fun `first-field concrete STAR has no FLOW form or companion and preserves the submitted packet`() {
         val input = pat(listOf(a,b), Tail.EXACT)
         val demand = pat(tail = Tail.ANY)
-        val expected = listOf(admission(pat(listOf(a)), Layer.DEMAND),
-            admission(pat(listOf(a), mark = MarkSlot.STAR), Layer.NORMAL),
-            admission(pat(tail = Tail.EXACT, mark = MarkSlot.STAR), Layer.NORMAL))
+        // NF1: no FLOW form of the concrete STAR primary. CP1: no companion at a TAINT entry.
+        val expected = listOf(admission(pat(listOf(a)), Layer.DEMAND))
         val results = policy().emitAdmissions(demand, input, Layer.NORMAL)
         assertEquals(expected, results)
         val store = DemandStore.Builder(ap).apply {
@@ -55,20 +54,25 @@ class RedesignedInitialEmissionTest {
         assertTrue(results.none { it.pattern.fact.tail == Tail.ANY })
     }
 
-    @Test fun `concrete exact one-field exception gets only the exact FLOW prefix`() {
+    @Test fun `concrete exact one-field exception gets only its exact primary`() {
         val input = pat(listOf(a), Tail.EXACT)
-        assertEquals(listOf(admission(input,Layer.NORMAL),
-            admission(pat(tail=Tail.EXACT,mark=MarkSlot.STAR),Layer.NORMAL)),
+        // CP1 (spec any-kinds §4.3.1): a TAINT entry gets no companion `p.$`.
+        assertEquals(listOf(admission(input,Layer.NORMAL)),
             policy().emitAdmissions(pat(tail=Tail.ANY),input,Layer.NORMAL))
-        assertEquals(listOf(admission(input,Layer.DEMAND),
-            admission(pat(tail=Tail.EXACT,mark=MarkSlot.STAR),Layer.NORMAL)),
+        assertEquals(listOf(admission(input,Layer.DEMAND)),
             policy().emitAdmissions(pat(tail=Tail.ANY),input,Layer.DEMAND))
+        // At a FLOW entry the companion stays (CP1); the FLOW primary at the first field end is STAR.
+        assertEquals(listOf(admission(pat(listOf(a),Tail.STAR,MarkSlot.STAR),Layer.NORMAL),
+            admission(pat(tail=Tail.EXACT,mark=MarkSlot.STAR),Layer.NORMAL)),
+            policy().emitAdmissions(pat(tail=Tail.ANY,mark=MarkSlot.STAR),input,Layer.NORMAL))
     }
 
     @Test fun `rejected primaries never get companion commands`() {
         val q = policy()
-        assertTrue(q.emitAdmissions(pat(listOf(a),Tail.EXACT),pat(),Layer.DEMAND).isEmpty())
-        assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(),Layer.NORMAL).isEmpty())
+        // EA1 (spec any-kinds §4.4, EA1b/EA1c): a STAR added fact above the entry gets only its own start `p.*(T)/∅` D.
+        assertEquals(listOf(admission(pat(),Layer.DEMAND)),q.emitAdmissions(pat(listOf(a),Tail.EXACT),pat(),Layer.DEMAND))
+        assertEquals(listOf(admission(pat(),Layer.DEMAND)),q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(),Layer.NORMAL))
+        assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(e=ExclusionSet.of(a)),Layer.NORMAL).isEmpty())   // EA1d
         assertTrue(q.emitAdmissions(pat(tail=Tail.ANY,mark=u),pat(listOf(a),Tail.EXACT),Layer.NORMAL).isEmpty())
         assertTrue(q.emitAdmissions(pat(),pat(listOf(a),Tail.EXACT),Layer.NORMAL).isEmpty())
         assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),
@@ -89,34 +93,44 @@ class RedesignedInitialEmissionTest {
         assertTrue(results.initials.none { it.initial.tail == Tail.ANY })
     }
 
-    @Test fun `C5 authorizes a concrete STAR companion without marking an excluded T output`() {
+    @Test fun `C5 no longer authorizes a concrete STAR FLOW form under a concrete entry`() {
+        // NF1 (spec any-kinds §4): canStoreInitial has no FLOW-form clause. A FLOW start is stored only under a FLOW
+        // entry, so the concrete entry stores neither the raw FLOW output nor the T-excluded one.
         val q = policy(4,3)
         val dc = pat(tail=Tail.ANY)
         val start = pat(listOf(a),mark=MarkSlot.STAR)
-        assertTrue(q.canStoreInitial(dc,start))
+        assertFalse(q.canStoreInitial(dc,start))
         assertFalse(q.canStoreInitial(dc,start.copy(fact=start.fact.copy(mark=MarkSlot.Star(ap.markSetOf(u.mark))))),
             "A companion FLOW initial has empty mx")
         assertFalse(q.canEmitInitial(dc,start),"The public companion is not a concrete primary")
+        val flowEntry = pat(tail=Tail.ANY,mark=MarkSlot.STAR)
+        assertTrue(q.canStoreInitial(flowEntry,start),"The FLOW start is the primary of a FLOW entry")
+        assertFalse(q.canStoreInitial(flowEntry,start.copy(fact=start.fact.copy(mark=MarkSlot.Star(ap.markSetOf(u.mark))))),
+            "A FLOW initial has empty mx")
         val store = DemandStore.Builder(ap).apply {
             add(f.method,DemandPattern(dc,pat(base=ret,tail=Tail.ANY)))
         }.build()
         val initial = ap.initial(start)
         val raw = ap.factsOf(pat(base=ret,mark=MarkSlot.STAR).fact,ExclusionSet.Empty,Layer.NORMAL)
-        assertEquals(listOf(raw),store.intersect(f.method,initial,raw,q))
+        assertTrue(store.intersect(f.method,initial,raw,q).isEmpty())
         val excluded = ap.factsOf(pat(base=ret,mark=MarkSlot.Star(ap.markSetOf(t.mark))).fact,
             ExclusionSet.Empty,Layer.NORMAL)
         assertTrue(store.intersect(f.method,initial,excluded,q).isEmpty())
-        val prepared = assertNotNull(store.prepareDataPlan(f.method,listOf(start),q))
-        assertEquals(store.intersect(f.method,initial,raw,q),prepared.intersect(initial,raw))
-        assertTrue(assertNotNull(prepared.intersect(initial,excluded)).isEmpty())
+        val prepared = store.prepareDataPlan(f.method,listOf(start),q)
+        if (prepared != null) {
+            assertTrue(assertNotNull(prepared.intersect(initial,raw)).isEmpty())
+            assertTrue(assertNotNull(prepared.intersect(initial,excluded)).isEmpty())
+        }
     }
 
     @Test fun `paired C5 keeps both a precise normal output and a separate cut output`() {
         val q = policy(4,3)
         val start = pat(listOf(a),mark=MarkSlot.STAR)
+        // NF1: the FLOW start belongs to a FLOW entry; a concrete entry no longer stores it.
+        val entry = pat(tail=Tail.ANY,mark=MarkSlot.STAR)
         val store = DemandStore.Builder(ap).apply {
-            add(f.method,DemandPattern(pat(tail=Tail.ANY),pat(listOf(a),Tail.STAR,base=ret)))
-            add(f.method,DemandPattern(pat(tail=Tail.ANY),pat(tail=Tail.ANY,base=ret)))
+            add(f.method,DemandPattern(entry,pat(listOf(a),Tail.STAR,MarkSlot.STAR,base=ret)))
+            add(f.method,DemandPattern(entry,pat(tail=Tail.ANY,mark=MarkSlot.STAR,base=ret)))
         }.build()
         val initial=ap.initial(start)
         val result=pat(listOf(a,b),mark=MarkSlot.STAR,base=ret)
@@ -141,9 +155,10 @@ class RedesignedInitialEmissionTest {
                 write(p,listOf(field),false,listOf(tmp),emptyList())
             }.build())
             method.statement(2,MicroEdgeBuilder().apply { move(ret,p) }.build())
+            // CP1: the exact FLOW prefix (the companion `p.$`) exists only at a FLOW entry.
             val demand=DemandStore.Builder(method.manager).apply {
-                add(method.key,DemandPattern(pat(tail=Tail.ANY,mark=mark),
-                    pat(base=ret,tail=Tail.ANY,mark=mark)))
+                add(method.key,DemandPattern(pat(tail=Tail.ANY,mark=MarkSlot.STAR),
+                    pat(base=ret,tail=Tail.ANY,mark=MarkSlot.STAR)))
             }.build()
             val actor=method.core(index=3,L=2,demand=demand)
             val actual=method.fact(p,listOf(field,suffix),Tail.EXACT,mark)

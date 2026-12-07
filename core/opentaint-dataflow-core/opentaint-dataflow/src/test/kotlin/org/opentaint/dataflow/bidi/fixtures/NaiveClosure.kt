@@ -690,17 +690,21 @@ class NaiveClosure(
             return if (!targetControls || wantsZero(method)) setOf(ZERO_PATTERN) else emptySet()
         val input = limit(normalize(actual.fact, actual.exclusion, demand = actual.fact.tail == Tail.ANY), config.fieldLimit)
         val leaf = Pattern(input.fact, input.exclusion)
-        val guides = inputs.demand.filter { it.first == method }.map { it.second } + listOfNotNull(staticCarry(leaf))
-        return guides.flatMapTo(linkedSetOf()) { demandReference.family(it.entry,leaf,layer(input)).map { it.first } }
+        val guides = inputs.demand.filter { it.first == method }.map { it.second.entry } + listOfNotNull(staticCarryEntry(leaf))
+        return guides.flatMapTo(linkedSetOf()) { demandReference.family(it,leaf,layer(input)).map { it.first } }
     }
     private fun currentAdmissions(method: MethodKey,actual: Conclusion): List<Pair<Pattern,Layer>> {
         if (actual.fact.base == AccessPathBase.Zero)
             return currentInitials(method,Pattern(actual.fact,actual.exclusion)).map { it to Layer.NORMAL }
         val input = limit(actual,config.fieldLimit)
         val leaf = Pattern(input.fact,input.exclusion)
-        val guides = inputs.demand.filter { it.first == method }.map { it.second } + listOfNotNull(staticCarry(leaf))
-        return guides.flatMap { demandReference.family(it.entry,leaf,layer(input)) }.distinct()
+        val guides = inputs.demand.filter { it.first == method }.map { it.second.entry } + listOfNotNull(staticCarryEntry(leaf))
+        return guides.flatMap { demandReference.family(it,leaf,layer(input)) }.distinct()
     }
+
+    /** SC1 (spec any-kinds §7.4): C2 reads the run-2 static carry with the mark `*`. C5 keeps [staticCarry] (SC2). */
+    private fun staticCarryEntry(actual: Pattern): Pattern? =
+        staticCarry(actual)?.entry?.let { it.copy(fact = it.fact.copy(mark = MarkSlot.STAR)) }
 
     /** A family is instantiated at this actual slot; a root probe is never a stored universal pair. */
     private fun staticCarry(actual: Pattern): DemandPattern? {

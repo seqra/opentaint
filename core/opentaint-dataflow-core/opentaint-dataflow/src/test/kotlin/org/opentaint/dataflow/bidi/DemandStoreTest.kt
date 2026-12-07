@@ -124,7 +124,7 @@ class DemandStoreTest {
     }
 
     @Test
-    fun `covering followed by whole premise restriction equals a complete annotated scan`() {
+    fun `entries around the start followed by whole premise restriction equal a complete annotated scan`() {
         val data = dataset()
         val store = built(data)
         val initials = ArrayList<InitialAp>()
@@ -149,7 +149,9 @@ class DemandStoreTest {
         conclusions += Conclusion(m.zero.toPattern().fact, empty, false)
         for (method in methods + missing) for (initial in initials) {
             val full = data[method].orEmpty()
-            val candidates = store.covering(method, initial)
+            // IA3 (spec any-kinds §5.2): the pairs of a start are among the entries at, above and below its path;
+            // the EA1 image (IA1) binds a STAR `/∅` start to an entry below it.
+            val candidates = store.near(method, initial.toPattern())
             for (conclusion in conclusions) {
                 val premise = initial.toPattern()
                 val expected = full.mapNotNull { restrict(premise, conclusion, it) }.toSet()

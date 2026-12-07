@@ -78,16 +78,30 @@ class EmissionTest {
         Conclusion(it.fact, it.exclusion, facts.layer == Layer.DEMAND)
     }.toSet()
 
+    /** EA1 (spec any-kinds §4.4): a STAR added fact strictly above the entry, whose exclusion admits the first
+     * accessor of the rest of the entry path, starts at its own path with `/∅` and the entry mark. The test data use
+     * argument bases and plain marks, so the start is legal and the bound mark is the entry mark. */
+    private fun ea1(entry: Pattern, actual: Pattern): Pattern? {
+        val p = entry.fact.path
+        val q = actual.fact.path
+        if (actual.fact.tail != Tail.STAR || entry.fact.tail == Tail.ANY_TAINT || entry.fact.base != actual.fact.base ||
+            !markSub(entry.fact.mark, actual.fact.mark, manager.marks) || q.size >= p.size || !p.startsWith(q) ||
+            !actual.tailAdmits(p.drop(q.size))) return null
+        return pattern(q, Tail.STAR, entry.fact.mark, base = entry.fact.base)
+    }
+
     private fun check(input: Input, demand: DemandPattern, name: String = ""): List<InitialAp> {
-        // Scalar primary plus the two selected command laws (spec section 4).
+        // The selected command laws (spec any-kinds section 4, emitNEW): EA1 first; else the scalar primary and,
+        // at a FLOW ANY entry with an added fact strictly below it, the companion (CP1). No FLOW form (NF1).
         val expected = buildSet {
             for (leaf in input.leaves) {
                 val actual = Pattern(leaf.fact, leaf.exclusion)
+                val above = ea1(demand.entry, actual)
+                if (above != null) { add(above); continue }
                 val primary = emit(demand.entry, actual) ?: continue
                 add(primary)
-                if (primary.fact.tail == Tail.STAR && primary.fact.mark is MarkSlot.Concrete)
-                    add(primary.copy(fact = primary.fact.copy(mark = star)))
-                if (demand.entry.fact.tail == Tail.ANY && actual.fact.path.size > demand.entry.fact.path.size &&
+                if (demand.entry.fact.tail == Tail.ANY && demand.entry.fact.mark is MarkSlot.Star &&
+                    actual.fact.path.size > demand.entry.fact.path.size &&
                     actual.fact.path.startsWith(demand.entry.fact.path))
                     add(pattern(demand.entry.fact.path,Tail.EXACT,star,base=demand.entry.fact.base))
             }
@@ -185,7 +199,9 @@ class EmissionTest {
             setOf(pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.ANY_TAINT,star,ex(g)),
                 pattern(p(f,h),Tail.STAR,star)),
             setOf(pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.STAR,star),pattern(p(f,h),Tail.STAR,star)),
-            setOf(pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.STAR,star),pattern(p(f,h),Tail.STAR,star)))
+            // EA1: the abstract added root x.*/{g} is above the entry x.f and admits f: the start x.*/∅.
+            setOf(pattern(p(),Tail.STAR,star),pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.STAR,star),
+                pattern(p(f,h),Tail.STAR,star)))
         val shared = linkedMapOf<Pattern,InitialAp>()
         for ((index,added) in listOf(input,demandInput,abstractAdded).withIndex()) for (exit in exits) {
             val initials=check(added,DemandPattern(entry,exit))
@@ -208,8 +224,7 @@ class EmissionTest {
         val initial = check(input, demand)
         val expected = setOf(pattern(p(f), Tail.ANY_TAINT), pattern(p(f), Tail.ANY_TAINT, exclusion = ex(g)),
             pattern(p(f), Tail.EXACT), pattern(p(f, h), Tail.STAR),
-            pattern(p(f, h), Tail.EXACT), pattern(p(f, g), Tail.EXACT),
-            pattern(p(f,h),Tail.STAR,star),pattern(p(f),Tail.EXACT,star))
+            pattern(p(f, h), Tail.EXACT), pattern(p(f, g), Tail.EXACT))   // NF1: no FLOW form; CP1: no companion
         assertEquals(expected, initial.map { it.toPattern() }.toSet())
         val byPattern = initial.associateBy { it.toPattern() }
         val empty = byPattern.getValue(pattern(p(f), Tail.ANY_TAINT))
@@ -250,8 +265,7 @@ class EmissionTest {
             pattern(p(f, h), Tail.EXACT) to setOf(pattern(p(f, h), Tail.EXACT)),
             pattern(p(f, g, h), Tail.ANY) to emptySet(),
             pattern(p(f, h, g), Tail.ANY) to setOf(pattern(p(f, h, g), Tail.ANY_TAINT)),
-            pattern(p(), Tail.ANY) to setOf(pattern(p(f), Tail.STAR),pattern(p(f),Tail.STAR,star),
-                pattern(p(),Tail.EXACT,star)),
+            pattern(p(), Tail.ANY) to setOf(pattern(p(f), Tail.STAR)),   // NF1: no FLOW form; CP1: no companion
         )
         for ((entry, expected) in cases) assertEquals(expected,
             check(input, DemandPattern(entry, null)).map { it.toPattern() }.toSet())

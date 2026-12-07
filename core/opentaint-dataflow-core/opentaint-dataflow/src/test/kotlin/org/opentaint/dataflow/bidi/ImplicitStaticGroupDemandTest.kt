@@ -49,13 +49,13 @@ class ImplicitStaticGroupDemandTest {
                 val input = m.factsOf(actual.fact, actual.exclusion, Layer.DEMAND)
                 val starts = store.near(method, actual).flatMap { ops.emit(it, input) }
                 val primary=actual.copy(fact=actual.fact.copy(tail=if(tail==Tail.STAR) Tail.EXACT else Tail.STAR))
-                val expected=buildSet {
-                    add(m.initial(primary))
-                    if(tail==Tail.ANY && mark is MarkSlot.Concrete)
-                        add(m.initial(primary.copy(fact=primary.fact.copy(mark=MarkSlot.STAR))))
-                }
-                assertEquals(expected,starts.toSet())
+                // NF1 (spec any-kinds §4): the C5 carry pair gives only the primary, no FLOW form.
+                assertEquals(setOf(m.initial(primary)),starts.toSet())
                 assertTrue(starts.all { (it.tail==Tail.EXACT)==(tail==Tail.STAR) })
+                // SC1 (§7.4): C2 reads the carry with the mark `*`, so the shared FLOW start is the C2 start.
+                val flow=primary.copy(fact=primary.fact.copy(mark=MarkSlot.STAR))
+                val c2=store.initials(method,input,store.admissionPolicy(2,8,Direction.BACKWARD))
+                assertEquals(setOf(AdmittedInitial(m.initial(flow),Layer.NORMAL)),c2)
             }
         }
     }

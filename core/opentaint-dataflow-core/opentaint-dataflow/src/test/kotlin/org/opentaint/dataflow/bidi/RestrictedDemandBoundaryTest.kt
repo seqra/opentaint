@@ -28,12 +28,19 @@ class RestrictedDemandBoundaryTest {
         val packed = m.factsOf(actual.fact, actual.exclusion, layer)
         val result = ops.emit(demand, packed).map { it.toPattern() }.toSet()
         val primary=org.opentaint.dataflow.bidi.ap.emit(entry,actual,m.marks)
+        // spec any-kinds §4 (emitNEW): EA1 first; else the primary and, at a FLOW ANY entry with the added fact
+        // strictly below it, the companion (CP1); no FLOW form (NF1).
+        val p=entry.fact.path
+        val q=actual.fact.path
+        val ea1=actual.fact.tail==Tail.STAR && entry.fact.tail!=Tail.ANY_TAINT && entry.fact.base==actual.fact.base &&
+            markSub(entry.fact.mark,actual.fact.mark,m.marks) && q.size<p.size && p.startsWith(q) &&
+            actual.tailAdmits(p.drop(q.size))
         val expected=buildSet {
-            if(primary!=null) {
+            if(ea1) add(Pattern(PathFact(entry.fact.base,q,Tail.STAR,entry.fact.mark),ExclusionSet.Empty))
+            else if(primary!=null) {
                 add(primary)
-                if(primary.fact.tail==Tail.STAR && primary.fact.mark is MarkSlot.Concrete)
-                    add(primary.copy(fact=primary.fact.copy(mark=MarkSlot.STAR)))
-                if(entry.fact.tail==Tail.ANY && actual.fact.path.size>entry.fact.path.size && actual.fact.path.startsWith(entry.fact.path))
+                if(entry.fact.tail==Tail.ANY && entry.fact.mark is MarkSlot.Star &&
+                    actual.fact.path.size>entry.fact.path.size && actual.fact.path.startsWith(entry.fact.path))
                     add(Pattern(entry.fact.copy(tail=Tail.EXACT,mark=MarkSlot.STAR),ExclusionSet.Empty))
             }
         }
@@ -48,7 +55,8 @@ class RestrictedDemandBoundaryTest {
         val flowExcludingU = MarkSlot.Star(m.markSetOf(u.mark))
         for (actualMark in listOf(t, u, MarkSlot.STAR, flowExcludingU)) {
             val actual = p(listOf(f), Tail.ANY, actualMark)
-            assertEquals(if (actualMark == t) setOf(p(listOf(f),Tail.STAR),p(listOf(f),Tail.STAR,MarkSlot.STAR)) else emptySet(), emit(concreteEntry, actual))
+            // NF1: the concrete STAR primary has no FLOW form.
+            assertEquals(if (actualMark == t) setOf(p(listOf(f),Tail.STAR)) else emptySet(), emit(concreteEntry, actual))
             assertEquals(setOf(flowEntry.copy(fact = flowEntry.fact.copy(tail = Tail.EXACT))), emit(flowEntry, actual))
             assertEquals(setOf(p(listOf(f), Tail.STAR, MarkSlot.STAR)), emit(p(listOf(f), Tail.ANY, MarkSlot.STAR), actual))
         }
@@ -71,10 +79,11 @@ class RestrictedDemandBoundaryTest {
     fun `broader uniform input admits ANY and STAR demand uses a point query`() {
         for (tail in listOf(Tail.STAR, Tail.ANY_TAINT)) {
             val actual = p(tail = tail, e = ExclusionSet.of(f))
-            assertEquals(emptySet(), emit(p(listOf(f)), actual))
-            assertEquals(if (tail == Tail.ANY_TAINT) setOf(p(listOf(g), tail)) else emptySet(),
+            assertEquals(emptySet(), emit(p(listOf(f)), actual))   // EA1d: {f} excludes the first entry accessor
+            // EA1 (spec any-kinds §4.4, EA1b/EA1c): a STAR added fact above the entry starts at its own path.
+            assertEquals(if (tail == Tail.ANY_TAINT) setOf(p(listOf(g), tail)) else setOf(p(tail = Tail.STAR)),
                 emit(p(listOf(g)), actual))
-            assertEquals(if(tail==Tail.ANY_TAINT) setOf(p(listOf(g), Tail.EXACT)) else emptySet(),
+            assertEquals(if(tail==Tail.ANY_TAINT) setOf(p(listOf(g), Tail.EXACT)) else setOf(p(tail = Tail.STAR)),
                 emit(p(listOf(g), Tail.STAR, e = ExclusionSet.of(h)), actual))
             assertEquals(ExclusionSet.of(f), actual.exclusion)
         }
@@ -132,9 +141,9 @@ class RestrictedDemandBoundaryTest {
             val restricted = ops.restrict(initial, conclusion, demand)
             assertEquals(if (allowed) listOf(conclusion) else emptyList(), restricted)
         }
-        // A concrete ANY entry authorizes this exact STAR FLOW companion, without synthesizing T.
+        // NF1 (spec any-kinds §4): no FLOW-form clause; a concrete ANY entry does not store a FLOW start.
         val flow = m.factsOf(p(tail = Tail.STAR, mark = MarkSlot.STAR, base = ret).fact,
             ExclusionSet.Empty, Layer.NORMAL)
-        assertEquals(listOf(flow),ops.restrict(initial,flow,DemandPattern(p(),p(mark=t,base=ret))))
+        assertTrue(ops.restrict(initial,flow,DemandPattern(p(),p(mark=t,base=ret))).isEmpty())
     }
 }

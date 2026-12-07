@@ -96,7 +96,8 @@ class AbstractDemandExclusionTest {
             assertNull(ops.satisfying(pack(blocked), m.initial(expected), ApMode(false, Direction.FORWARD, 2)))
             if(tail==Tail.STAR) {
                 assertNull(emit(entry,admitted,m.marks),"An ordinary STAR ancestor cannot guess a deeper point")
-                assertTrue(ops.emit(DemandPattern(entry,null),pack(admitted)).isEmpty())
+                // EA1 (spec any-kinds §4.4, EA1c): the STAR ancestor starts at its own path, not at the deeper point.
+                assertEquals(listOf(p()),ops.emit(DemandPattern(entry,null),pack(admitted)).map { it.toPattern() })
             } else {
                 assertEquals(expected,emit(entry,admitted,m.marks))
                 assertEquals(listOf(expected),ops.emit(DemandPattern(entry,null),pack(admitted)).map { it.toPattern() })

@@ -110,7 +110,9 @@ class FrozenDemandTrieTest {
             var nodes = -1L
             trie.visitCountedNativeOrder(root.copy(fact = root.fact.copy(tail = tail)), kind,
                 f.manager.marks, { n, _, _ -> nodes = n }, selected::add)
-            val descend = kind != DemandQueryKind.INITIAL_C2 || tail.isAny
+            // The C2 walk stops only for an EXACT added fact: a STAR added fact gets the EA1 start from an entry
+            // below it (spec any-kinds §4.4).
+            val descend = kind != DemandQueryKind.INITIAL_C2 || tail != Tail.EXACT
             assertEquals(if (descend) listOf(0, 1) else listOf(0), selected)
             assertEquals(if (descend) 2L else 1L, nodes)
         }
@@ -139,8 +141,11 @@ class FrozenDemandTrieTest {
         val f = StoreFixtures()
         val scope = BlockScope(org.opentaint.dataflow.graph.BlockId(1), org.opentaint.dataflow.graph.PortId(2))
         val d = f.pattern(tail = Tail.ANY)
+        // CP1 (spec any-kinds §4.3.1): only a FLOW entry has the companion, so the scope has a FLOW pair too.
+        val flow = f.pattern(tail = Tail.ANY, mark = MarkSlot.STAR)
         val store = DemandStore.Builder(f.manager).apply {
             add(f.method, scope, org.opentaint.dataflow.graph.PortId(3), DemandPattern(d, d))
+            add(f.method, scope, org.opentaint.dataflow.graph.PortId(3), DemandPattern(flow, flow))
         }.build()
         val view = store.scope(f.method, scope)
         val scan = view as LocalAdmissionView
@@ -189,8 +194,11 @@ class FrozenDemandTrieTest {
         val f = StoreFixtures()
         val scope = BlockScope(org.opentaint.dataflow.graph.BlockId(1), org.opentaint.dataflow.graph.PortId(2))
         val d = f.pattern(tail = Tail.ANY)
+        // CP1: only a FLOW entry has the companion, so the scope has a FLOW pair too.
+        val flow = f.pattern(tail = Tail.ANY, mark = MarkSlot.STAR)
         val view = DemandStore.Builder(f.manager).apply {
             add(f.method, scope, org.opentaint.dataflow.graph.PortId(3), DemandPattern(d, d))
+            add(f.method, scope, org.opentaint.dataflow.graph.PortId(3), DemandPattern(flow, flow))
         }.build().scope(f.method, scope) as LocalAdmissionView
         val actual = f.fact(path = listOf(f.field("f"), f.field("g")))
         val directory = ApManager::class.java.getDeclaredField("initials").apply { isAccessible = true }
@@ -201,7 +209,11 @@ class FrozenDemandTrieTest {
             RestrictedInitialPolicy(3, 8, Direction.FORWARD, f.manager.marks)) {
             emitted += it; DemandVisit.CONTINUE
         })
-        assertEquals(3, emitted.size)
+        // The TAINT primary `x.f.*(T)`, the FLOW primary `x.f.*` and the FLOW companion `x.$` (NF1: no FLOW form).
+        val first = f.field("f")
+        assertEquals(setOf(InitialEmission(f.pattern(path = listOf(first), tail = Tail.STAR), Layer.DEMAND),
+            InitialEmission(f.pattern(path = listOf(first), tail = Tail.STAR, mark = MarkSlot.STAR), Layer.NORMAL),
+            InitialEmission(f.pattern(tail = Tail.EXACT, mark = MarkSlot.STAR), Layer.NORMAL)), emitted.toSet())
         assertEquals(before, count(), "The descriptor probe must not create query-only initial keys")
     }
 

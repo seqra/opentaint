@@ -469,8 +469,9 @@ class ReferenceOperationsTest {
         val flow = c(listOf(f), Tail.STAR, MarkSlot.Star(marks(u.id)), ex(g), base = y)
         assertSame(flow, restrict(premise, flow, DemandPattern(premise, p(listOf(f), Tail.EXACT, base = y))))
         assertNull(restrict(premise, flow, DemandPattern(premise, p(listOf(f), Tail.EXACT, mu, base = y))))
-        assertSame(flow,restrict(premise, flow, DemandPattern(p(emptyList(), Tail.ANY),
-            p(listOf(f), Tail.EXACT, base = y))),"The concrete STAR primary authorizes its FLOW companion")
+        // NF1 (spec any-kinds §4): no FLOW-form clause; a concrete entry does not store a FLOW start.
+        assertNull(restrict(premise, flow, DemandPattern(p(emptyList(), Tail.ANY),
+            p(listOf(f), Tail.EXACT, base = y))),"A concrete STAR primary no longer authorizes a FLOW form")
         val concrete = c(listOf(f), Tail.EXACT, base = y)
         assertNull(restrict(p(emptyList(), Tail.EXACT), concrete,
             DemandPattern(p(emptyList(), Tail.EXACT), p(listOf(f), Tail.ANY, MarkSlot.Star(marks(t.id)), base = y))))
