@@ -110,19 +110,21 @@ internal class HandoffCompactor(private val ap: ApManager) {
 /** The single native projection used by ordinary and compacted method/block handoff. */
 internal fun projectSummaryGuidance(ap: ApManager, premise: PremiseKey, facts: Facts): List<PairedDemand> {
     val result = ArrayList<PairedDemand>()
+    val members = premise.size
     for (leaf in ApOps(ap).leaves(facts)) {
         ap.cancellation.checkpoint()
         val entry = guidancePattern(leaf)
-        // The payload keeps the leaf exclusion that guidancePattern drops (EE1, HN7).
-        val info = EntryInfo.ofLeaf(leaf)
+        val leafKind = facts.leafKind(leaf)
         premise.forEachMember { member ->
             ap.cancellation.checkpoint()
-            val from = guidancePattern(member.toPattern())
+            val raw = member.toPattern()
+            val from = guidancePattern(raw)
             val zero = entry.fact.base == AccessPathBase.Zero || from.fact.base == AccessPathBase.Zero
+            // The payload: the pair kind and the leaf exclusion that guidancePattern drops (§7.3, EE1, HN7).
             result += PairedDemand(
                 if (entry.fact.base == AccessPathBase.Zero) DemandEntry.Zero else DemandEntry.Data(entry),
                 if (from.fact.base == AccessPathBase.Zero) DemandExit.Zero else DemandExit.Data(from),
-                if (zero) EntryInfo.RW else info)
+                if (zero) EntryInfo.RW else EntryInfo.ofPair(members, leaf, leafKind, raw))
         }
     }
     return result

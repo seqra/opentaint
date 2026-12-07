@@ -60,13 +60,15 @@ internal fun ApManager.captureInput(tree: TaintNode?, input: TaintTree, literal:
 }
 
 /** The refined seed (spec §II.4): the literal fact with the tree below the literal path, DEMAND (C10). */
-internal fun ApManager.treeSeed(literal: TaintTree, literalPath: List<AccessorIdx>, tree: TaintNode): TaintTree {
+internal fun ApManager.treeSeed(literal: TaintTree, literalPath: List<AccessorIdx>, tree: TaintNode,
+                                anyKind: AnyKind = AnyKind.RW): TaintTree {
     val marks = taintAlg.foldAll(literal.root, cancellation).any                       // the literal mark of this run
     val exact = taintAlg.leaves(marks, MarkSet.EMPTY)
     val any = taintAlg.leaves(MarkSet.EMPTY, marks)
     val body = checkNotNull(taintAlg.mapLeaves(tree, cancellation) { l ->
         when { l.isEmpty -> l; l.hasAny -> any; else -> exact } })
-    return taintTree(literal.base, Layer.DEMAND, taintAlg.prepend(this, path(literalPath), body), anyTail = Tail.ANY)
+    return taintTree(literal.base, Layer.DEMAND, taintAlg.prepend(this, path(literalPath), body), anyTail = Tail.ANY,
+        anyKind = anyKind)
 }
 
 /** Merge two trees of one key (two analyzers of one method): insert each leaf of [b] into [a]. */

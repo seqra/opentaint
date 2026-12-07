@@ -501,10 +501,14 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         }
     }
 
-    /** R2 for K2 and K4 (spec backward-condition-progress §II.4): the tree seed of an [any] literal; the literal otherwise. */
+    /** R2 for K2 and K4 (spec backward-condition-progress §II.4): the tree seed of an [any] literal; the literal otherwise.
+     * An `[any]` seed is `ro` (spec any-kinds S3, `start_identity`): the seed is the start of the requirement. */
     private fun refinedSeed(core: BlockRunState, literal: Facts, requirement: Pattern, tree: TaintNode?): Facts =
-        if (tree != null && requirement.fact.tail == Tail.ANY && literal is TaintTree)
-            core.ap.treeSeed(literal, requirement.fact.path, tree) else literal
+        if (requirement.fact.tail == Tail.ANY && literal is TaintTree) {
+            if (tree != null) core.ap.treeSeed(literal, requirement.fact.path, tree, AnyKind.RO)
+            else core.ap.taintTree(literal.base, literal.layer, literal.root, literal.exclusion, literal.anyTail,
+                literal.nonSubsumable, AnyKind.RO)
+        } else literal
 
     /** R2 for S3 and S5: replace the reversed [any] literal by its tree seed. Any other result stays (C9). */
     private fun refineReversed(core: BlockRunState, result: Facts, literal: Pattern, tree: TaintNode): Facts {

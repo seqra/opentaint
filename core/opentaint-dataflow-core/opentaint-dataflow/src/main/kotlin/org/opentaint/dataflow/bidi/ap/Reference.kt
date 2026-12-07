@@ -7,9 +7,12 @@ import org.opentaint.dataflow.ap.ifds.access.util.AccessorIdx
 data class PathFact(val base: AccessPathBase, val path: List<AccessorIdx>, val tail: Tail, val mark: MarkSlot)
 data class Pattern(val fact: PathFact, val exclusion: ExclusionSet)
 
-data class Conclusion(val fact: PathFact, val exclusion: ExclusionSet, val demand: Boolean) {
+/** [kind]: the kind of an `[any]` conclusion (spec any-kinds §6); a pattern and a fact of another tail have RW. */
+data class Conclusion(val fact: PathFact, val exclusion: ExclusionSet, val demand: Boolean,
+                      val kind: AnyKind = AnyKind.RW) {
     init {
         check(fact.tail != Tail.ANY || demand) { "W6: a may conclusion must be DEMAND" }
+        check(kind == AnyKind.RW || fact.tail == Tail.ANY) { "Only an [any] conclusion has a kind" }
         check(exclusion == ExclusionSet.Empty || fact.tail == Tail.STAR || fact.tail == Tail.ANY_TAINT ||
             (fact.tail == Tail.EXACT && fact.mark is MarkSlot.Star)) {
             "Only a STAR or must conclusion can exclude fields"
@@ -94,7 +97,8 @@ private fun mustRecordReadView(p: Pattern, g: Conclusion): RecordLeafView? {
         ((p.fact.tail == Tail.ANY_TAINT && g.fact.tail in setOf(Tail.STAR, Tail.ANY_TAINT)) ||
             (p.fact.tail == Tail.STAR && g.fact.tail == Tail.ANY_TAINT))) {
         return RecordLeafView(Pattern(g.fact.copy(tail = Tail.STAR, mark = p.fact.mark), g.exclusion),
-            Conclusion(p.fact.copy(tail = Tail.ANY, mark = g.fact.mark), ExclusionSet.Empty, demand = true))
+            Conclusion(p.fact.copy(tail = Tail.ANY, mark = g.fact.mark), ExclusionSet.Empty, demand = true,
+                kind = AnyKind.WO))   // RV1: a must record view is `wo`
     }
     val concrete = p.fact.mark is MarkSlot.Concrete && g.fact.mark is MarkSlot.Concrete
     val accepted = !g.demand && concrete && when (p.fact.tail) {
@@ -109,7 +113,8 @@ private fun mustRecordReadView(p: Pattern, g: Conclusion): RecordLeafView? {
     else Pattern(g.fact, ExclusionSet.Empty)                        // exact conclusion stays exact
     val demand = p.fact.tail == Tail.ANY_TAINT
     val resultFact = if (demand) p.fact.copy(tail = Tail.ANY) else p.fact
-    return RecordLeafView(readPremise, Conclusion(resultFact, ExclusionSet.Empty, demand))   // forget old must-input E
+    return RecordLeafView(readPremise, Conclusion(resultFact, ExclusionSet.Empty, demand,
+        if (demand) AnyKind.WO else AnyKind.RW))   // forget old must-input E; RV2: a must record view is `wo`
 }
 
 /** Raw normal singleton record only. CurrentSimplifications.MustViews.readView_factored_equiv checks the accepted

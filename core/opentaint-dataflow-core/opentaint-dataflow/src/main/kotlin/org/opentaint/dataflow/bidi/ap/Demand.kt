@@ -56,9 +56,27 @@ internal fun restrictRaw(ops: ApOps, j: InitialAp, g: Facts, d: DemandPattern,
     val result = LinkedHashSet<Conclusion>()
     for (a in ops.leaves(g)) {
         m.cancellation.checkpoint()
-        restrict(initial, Conclusion(a.fact, a.exclusion, g.layer == Layer.DEMAND), d, m.marks, policy)?.let { result += it }
+        val source = Conclusion(a.fact, a.exclusion, g.layer == Layer.DEMAND)
+        restrict(initial, source, d, m.marks, policy)
+            ?.let { result += restrictedKind(it, source, g.leafKind(a), d.exit) }
     }
     return result.toList()
+}
+
+/** The kind of a leaf view of [this] tree: the header kind for an `[any]` leaf, else RW. */
+internal fun Facts.leafKind(leaf: Pattern): AnyKind = if (leaf.fact.tail != Tail.ANY) AnyKind.RW else when (this) {
+    is FlowTree -> anyKind
+    is TaintTree -> anyKind
+    is Reach -> AnyKind.RW
+}
+
+/** restrictNew (spec any-kinds §5, Lean `restrictNew`): an `[any]` result keeps the row kind at or below the exit;
+ * above the exit `ro` stays and the other kinds give `rw`. The pair kind is not read. */
+internal fun restrictedKind(result: Conclusion, source: Conclusion, kind: AnyKind, exit: Pattern?): Conclusion {
+    if (kind == AnyKind.RW || source.fact.tail != Tail.ANY || result.fact.tail != Tail.ANY || exit == null) return result
+    val atOrBelow = source.fact.path.startsWith(normalizeDemandFieldExclusion(exit).fact.path)
+    val k = if (atOrBelow || kind == AnyKind.RO) kind else AnyKind.RW
+    return if (k == AnyKind.RW) result else result.copy(kind = k)
 }
 
 /** Restrict protected memberships with the same geometry as the ordinary result. */
@@ -86,8 +104,9 @@ internal class EntryRestrictionTicket private constructor(
             val selected = LinkedHashSet<Conclusion>()
             for (leaf in ops.leaves(part)) {
                 ops.manager.cancellation.checkpoint()
-                restrictConclusionOnly(Conclusion(leaf.fact, leaf.exclusion, part.layer == Layer.DEMAND),
-                    pair.exit, ops.manager.marks)?.let(selected::add)
+                val source = Conclusion(leaf.fact, leaf.exclusion, part.layer == Layer.DEMAND)
+                restrictConclusionOnly(source, pair.exit, ops.manager.marks)
+                    ?.let { selected += restrictedKind(it, source, part.leafKind(leaf), pair.exit) }
             }
             for (value in packRestrictedSelections(ops, selected)) sink.result(value)
         }
@@ -125,7 +144,8 @@ internal fun packRestrictedSelections(ops: ApOps, selected: Iterable<Conclusion>
     for (value in selected) {
         val c = normalizeFlowSummaryConclusion(value)
         m.cancellation.checkpoint()
-        val f = m.factsOf(c.fact, c.exclusion, if (c.demand) Layer.DEMAND else Layer.NORMAL)
+        // NZ5: a leaf keeps its kind; trees of one kind merge (the group key has the kind).
+        val f = m.factsOf(c.fact, c.exclusion, if (c.demand) Layer.DEMAND else Layer.NORMAL, c.kind)
         val old = values[f.groupKey]
         values[f.groupKey] = if (old == null) f else m.mergeAddDelta(old, f).first
     }

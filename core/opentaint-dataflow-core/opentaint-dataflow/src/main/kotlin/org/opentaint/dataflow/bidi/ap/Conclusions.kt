@@ -16,6 +16,14 @@ class Reach private constructor(override val layer: Layer) : Facts {
     }
 }
 
+/** The kind of an `[any]` leaf (spec any-kinds, Kinds): RO = every part of the leaf region comes from a premise
+ * location; WO = every premise location reaches a part of the region; RW = no claim (the CURRENT `[any]`). */
+enum class AnyKind {
+    RO, WO, RW;
+    /** K.4: `ro ⊔ ro = ro`, `wo ⊔ wo = wo`, else `rw`. */
+    fun join(other: AnyKind): AnyKind = if (this == other) this else RW
+}
+
 class FlowTree internal constructor(
     override val base: AccessPathBase,
     override val layer: Layer,
@@ -23,6 +31,8 @@ class FlowTree internal constructor(
     val markExclusion: MarkExclusions,
     val root: FlowNode,
     val tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
+    /** The kind of every `[any]` leaf of this tree (header field, part of the fact). */
+    val anyKind: AnyKind = AnyKind.RW,
 ) : Facts {
     internal constructor(base: AccessPathBase, layer: Layer, exclusion: ExclusionSet, mx: MarkSet,
                          root: FlowNode, tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY) :
@@ -32,12 +42,14 @@ class FlowTree internal constructor(
         check(!root.isEmpty) { "A conclusion tree must be nonempty" }
         check(tail != Tail.ANY || layer == Layer.DEMAND) { "An ANY FLOW leaf is DEMAND" }
         check(tail != Tail.ANY || exclusion == ExclusionSet.Empty) { "An ANY leaf has Empty E" }
+        check(anyKind == AnyKind.RW || tail == Tail.ANY) { "Only an ANY FLOW tree has a kind" }
     }
-    internal fun withRoot(root: FlowNode) = FlowTree(base, layer, exclusion, markExclusion, root, tail)
+    internal fun withRoot(root: FlowNode) = FlowTree(base, layer, exclusion, markExclusion, root, tail, anyKind)
     override fun equals(other: Any?): Boolean = this === other || (other is FlowTree && layer == other.layer &&
-        base == other.base && tail == other.tail && exclusion == other.exclusion && markExclusion == other.markExclusion && root == other.root)
+        base == other.base && tail == other.tail && anyKind == other.anyKind && exclusion == other.exclusion &&
+        markExclusion == other.markExclusion && root == other.root)
     override fun hashCode(): Int = ((root.hashCode() * 31 + base.hashCode()) * 31 + exclusion.hashCode()) * 31 +
-        markExclusion.hashCode() + layer.ordinal + tail.ordinal * 17
+        markExclusion.hashCode() + layer.ordinal + tail.ordinal * 17 + anyKind.ordinal * 101
 }
 
 /** The any-leaf geometry is independent of the edge layer. */
@@ -48,6 +60,8 @@ class TaintTree internal constructor(
     val exclusion: ExclusionSet = ExclusionSet.Empty,
     val anyTail: Tail = if (layer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY,
     val nonSubsumable: TaintNode? = null,
+    /** The kind of the any marks of this tree (header field, part of the fact). */
+    val anyKind: AnyKind = AnyKind.RW,
 ) : Facts {
     init {
         check(base != AccessPathBase.Zero) { "Only REACH represents zero" }
@@ -56,13 +70,15 @@ class TaintTree internal constructor(
         check(exclusion == ExclusionSet.Empty || (anyTail != Tail.ANY && root.hasAny)) {
             "Only STAR and must leaves have an exclusion"
         }
+        check(anyKind == AnyKind.RW || (anyTail == Tail.ANY && root.hasAny)) { "Only an ANY TAINT tree has a kind" }
     }
     internal fun withRoot(root: TaintNode) = TaintTree(base, layer, root, if (root.hasAny) exclusion else ExclusionSet.Empty,
-        if (root.hasAny) anyTail else Tail.ANY_TAINT, nonSubsumable?.let { intersectTaintMask(it, root) })
+        if (root.hasAny) anyTail else Tail.ANY_TAINT, nonSubsumable?.let { intersectTaintMask(it, root) },
+        if (root.hasAny) anyKind else AnyKind.RW)
     override fun equals(other: Any?): Boolean = this === other || (other is TaintTree && layer == other.layer &&
-        base == other.base && anyTail == other.anyTail && exclusion == other.exclusion && root == other.root &&
-        nonSubsumable == other.nonSubsumable)
-    override fun hashCode(): Int = (((root.hashCode() * 31 + base.hashCode()) * 31 + exclusion.hashCode()) * 2 + layer.ordinal + anyTail.ordinal * 17) * 31 + (nonSubsumable?.hashCode() ?: 0)
+        base == other.base && anyTail == other.anyTail && anyKind == other.anyKind && exclusion == other.exclusion &&
+        root == other.root && nonSubsumable == other.nonSubsumable)
+    override fun hashCode(): Int = (((root.hashCode() * 31 + base.hashCode()) * 31 + exclusion.hashCode()) * 2 + layer.ordinal + anyTail.ordinal * 17 + anyKind.ordinal * 101) * 31 + (nonSubsumable?.hashCode() ?: 0)
 }
 
 enum class FactsKind { REACH, FLOW, TAINT }
@@ -78,6 +94,7 @@ data class GroupKey(
         FactsKind.TAINT -> if (layer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY
     },
     val protected: Boolean = false,
+    val anyKind: AnyKind = AnyKind.RW,
 ) {
     constructor(kind: FactsKind, layer: Layer, base: AccessPathBase, exclusion: ExclusionSet,
                 markExclusion: MarkSet, tail: Tail = when (kind) {
@@ -89,15 +106,15 @@ data class GroupKey(
 
 val Facts.groupKey: GroupKey get() = when (this) {
     is Reach -> GroupKey(kind = FactsKind.REACH, layer = layer, base = base)
-    is FlowTree -> GroupKey(kind = FactsKind.FLOW, layer = layer, base = base, exclusion = exclusion, markExclusion = markExclusion, tail = tail)
-    is TaintTree -> GroupKey(kind = FactsKind.TAINT, layer = layer, base = base, exclusion = exclusion, tail = anyTail, protected = protectionClass())
+    is FlowTree -> GroupKey(kind = FactsKind.FLOW, layer = layer, base = base, exclusion = exclusion, markExclusion = markExclusion, tail = tail, anyKind = anyKind)
+    is TaintTree -> GroupKey(kind = FactsKind.TAINT, layer = layer, base = base, exclusion = exclusion, tail = anyTail, protected = protectionClass(), anyKind = anyKind)
 }
 
 /** Layer changes never change known geometry or either exclusion annotation. */
 fun Facts.withLayer(layer: Layer): Facts = if (this.layer == layer) this else when (this) {
     is Reach -> Reach.of(layer)
-    is FlowTree -> FlowTree(base, layer, exclusion, markExclusion, root, tail)
-    is TaintTree -> TaintTree(base, layer, root, exclusion, anyTail, nonSubsumable)
+    is FlowTree -> FlowTree(base, layer, exclusion, markExclusion, root, tail, anyKind)
+    is TaintTree -> TaintTree(base, layer, root, exclusion, anyTail, nonSubsumable, anyKind)
 }
 
 /** Exact TAINT leaves do not carry E and must not inherit a sibling's loss. */
@@ -106,13 +123,13 @@ internal fun run1CoverFacts(m: ApManager, f: Facts, emit: (Facts) -> Unit) {
     when (f) {
         is Reach -> emit(f)
         is FlowTree -> emit(if (f.exclusion == ExclusionSet.Empty) f
-            else FlowTree(f.base, Layer.DEMAND, ExclusionSet.Empty, f.markExclusion, f.root, f.tail))
+            else FlowTree(f.base, Layer.DEMAND, ExclusionSet.Empty, f.markExclusion, f.root, f.tail, f.anyKind))
         is TaintTree -> if (f.exclusion == ExclusionSet.Empty) emit(f) else {
             m.taintAlg.mapLeaves(f.root, m.cancellation) { m.taintLeaves(it.exact, MarkSet.EMPTY) }
                 ?.let { emit(m.taintTree(f.base, f.layer, it, nonSubsumable = f.nonSubsumable?.let { mask -> intersectTaintMask(mask, it) })) }
             m.taintAlg.mapLeaves(f.root, m.cancellation) { m.taintLeaves(MarkSet.EMPTY, it.any) }
                 ?.let { emit(m.taintTree(f.base, Layer.DEMAND, it, anyTail = f.anyTail,
-                    nonSubsumable = f.nonSubsumable?.let { mask -> intersectTaintMask(mask, it) })) }
+                    nonSubsumable = f.nonSubsumable?.let { mask -> intersectTaintMask(mask, it) }, anyKind = f.anyKind)) }
         }
     }
 }

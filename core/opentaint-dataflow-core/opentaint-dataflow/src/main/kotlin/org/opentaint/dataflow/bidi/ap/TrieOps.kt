@@ -157,8 +157,8 @@ internal fun ApManager.mergeAddDelta(old: Facts, new: Facts): Pair<Facts, Facts?
             val (root, delta) = taintAlg.mergeAddDelta(old.root, new.root, cancellation)
             val protected = old.protectionClass()
             taintTree(old.base, old.layer, root, old.exclusion, old.anyTail,
-                if (protected) root else null) to delta?.let {
-                taintTree(old.base, old.layer, it, old.exclusion, old.anyTail, if (protected) it else null)
+                if (protected) root else null, old.anyKind) to delta?.let {
+                taintTree(old.base, old.layer, it, old.exclusion, old.anyTail, if (protected) it else null, old.anyKind)
             }
         }
     }

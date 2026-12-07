@@ -435,7 +435,8 @@ open class BlockRunState internal constructor(
             if (f is TaintTree) {
                 // Static effects leave the ordinary call suffix early. Apply
                 // the same field limit that suffix would apply to its result.
-                ops.limit(forceRun1Layer(premise, f), limit, collect(premise, f) { _, bounded -> emit(bounded) })
+                ops.limit(forceRun1Layer(premise, f), limit, collect(premise, f) { _, bounded -> emit(bounded) },
+                    premise, config.run1)
             }
         }
         override fun markRequest(mark: TaintMark) = Unit // summary application is not rule execution
@@ -490,8 +491,8 @@ open class BlockRunState internal constructor(
             sink(pr, bounded)
         }
         val out = collect(premise, facts, checkedSink)
-        if (config.run1) ops.run1Cover(facts) { ops.limit(it, limit, out) }
-        else ops.limit(facts, limit, out)
+        if (config.run1) ops.run1Cover(facts) { ops.limit(it, limit, out, premise, true) }
+        else ops.limit(facts, limit, out, premise, false)
     }
 
     /** Current result headers stay unchanged. Only query/seed admission requires
@@ -899,7 +900,7 @@ open class BlockRunState internal constructor(
         if (config.run1) ops.run1Cover(runtime) { covered ->
             // Static producer routing bypasses the ordinary successor cut.
             // Preserve the same bounded AP value at that boundary.
-            ops.limit(covered, limit, collect(premise, covered, sink))
+            ops.limit(covered, limit, collect(premise, covered, sink), premise, true)
         }
         else {
             // Native/summary producers can reach this boundary without a new

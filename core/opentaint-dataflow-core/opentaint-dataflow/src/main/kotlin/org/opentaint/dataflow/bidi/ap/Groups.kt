@@ -24,14 +24,16 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
             m.cancellation.checkpoint()
             val i = list.indexOfFirst {
                 m.cancellation.checkpoint()
-                it.tail == pending.tail && it.exclusion == pending.exclusion && it.markExclusion == pending.markExclusion
+                it.tail == pending.tail && it.exclusion == pending.exclusion && it.markExclusion == pending.markExclusion &&
+                    it.anyKind == pending.anyKind  // E0: a leaf enters only a tree of its own kind
             }
             if (i >= 0) {
                 val rest = subtractSubsumed(pending, list) ?: return null
                 val (merged, delta) = FlowAlgebra.mergeAddDelta(list[i].root, rest.root, m.cancellation)
                 if (delta == null) return null
                 list[i] = list[i].withRoot(interner.internIfRequired(merged))
-                return m.flowTree(pending.base, pending.layer, pending.exclusion, pending.markExclusion, delta, pending.tail)
+                return m.flowTree(pending.base, pending.layer, pending.exclusion, pending.markExclusion, delta, pending.tail,
+                    pending.anyKind)
             }
 
             val k = list.indexOfFirst {
@@ -41,10 +43,13 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
             }
             if (k >= 0) {
                 val stored = list[k]
+                // KJ2 (LF9): the merged header has the join of the kinds, also for other mark exclusions.
+                val kind = stored.anyKind.join(pending.anyKind)
                 val merged = m.flowTree(pending.base, pending.layer,
                     stored.exclusion.intersect(pending.exclusion),
-                    stored.markExclusion.intersect(pending.markExclusion), stored.root, pending.tail)
-                if (merged.exclusion == stored.exclusion && merged.markExclusion == stored.markExclusion) return null
+                    stored.markExclusion.intersect(pending.markExclusion), stored.root, pending.tail, kind)
+                if (merged.exclusion == stored.exclusion && merged.markExclusion == stored.markExclusion &&
+                    merged.anyKind == stored.anyKind) return null
                 list.removeAt(k)
                 pending = merged
                 continue
@@ -96,6 +101,8 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
             // Fill one complete immediate MUST branch at a time. Each promotion
             // strictly reduces a finite exclusion; admitted headers are canonical.
             if (mergeMustOverlap(list)) continue
+            val joined = kindJoin(list)
+            if (joined != null) { insert(joined); continue }
             insert(promotion(list) ?: break)
         }
     }
@@ -139,6 +146,33 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
         return root?.let { row.withRoot(it) }
     }
 
+    /** KJ (spec any-kinds §6, Q-A, LF9): two ANY trees of other headers, not both RW, with a common leaf. The common
+     * leaves leave both trees and go to one tree with the joined kind and the intersection of the mark exclusions.
+     * Each step moves leaves to a larger kind or a smaller mark exclusion, so the loop ends. */
+    private fun kindJoin(list: MutableList<FlowTree>): FlowTree? {
+        for (i in list.indices) for (j in list.indices) {
+            m.cancellation.checkpoint()
+            val a = list[i]; val b = list[j]
+            if (i == j || a.tail != Tail.ANY || b.tail != Tail.ANY) continue
+            if (a.anyKind == AnyKind.RW && b.anyKind == AnyKind.RW) continue
+            val diff = FlowAlgebra.minusNode(a.root, b.root, m.cancellation)
+            val common = if (diff == null) a.root else FlowAlgebra.minusNode(a.root, diff, m.cancellation) ?: continue
+            val joined = m.flowTree(a.base, a.layer, ExclusionSet.Empty, a.markExclusion.intersect(b.markExclusion),
+                common, Tail.ANY, a.anyKind.join(b.anyKind))
+            val ar = FlowAlgebra.minusNode(a.root, common, m.cancellation)
+            val br = FlowAlgebra.minusNode(b.root, common, m.cancellation)
+            if (i > j) {
+                if (ar == null) list.removeAt(i) else list[i] = a.withRoot(ar)
+                if (br == null) list.removeAt(j) else list[j] = b.withRoot(br)
+            } else {
+                if (br == null) list.removeAt(j) else list[j] = b.withRoot(br)
+                if (ar == null) list.removeAt(i) else list[i] = a.withRoot(ar)
+            }
+            return joined
+        }
+        return null
+    }
+
     private fun mergeMustOverlap(list: MutableList<FlowTree>): Boolean {
         for (i in list.indices) for (j in i+1 until list.size) {
             val a = list[i]; val b = list[j]
@@ -162,6 +196,7 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
 
     private fun compactPacket(row: FlowTree): FlowTree {
         if (row.tail != Tail.ANY && row.tail != Tail.ANY_TAINT) return row
+        if (row.tail == Tail.ANY && row.anyKind != AnyKind.RW) return row  // C2: an RO or WO tree is not compacted
         var root = row.root
         FlowAlgebra.forEachLeafPosition(row.root,m.cancellation) { path ->
             var node = row.root
@@ -185,13 +220,17 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
         for (stored in others) {
             m.cancellation.checkpoint()
             val marks = stored.markExclusion.isSubsetOf(t.markExclusion)
+            // C1 (Q-B): only an RW ANY tree covers another position; an RO or WO tree covers only the equal leaf
+            // of a tree of its own kind (the join of equal kinds).
+            val rwAny = stored.tail == Tail.ANY && stored.anyKind == AnyKind.RW
+            val ownKind = stored.tail == Tail.ANY && t.tail == Tail.ANY && stored.anyKind == t.anyKind
             val atOk = marks && when (stored.tail) {
-                Tail.ANY -> true
+                Tail.ANY -> rwAny || ownKind
                 Tail.STAR -> t.tail == Tail.STAR && stored.exclusion.isSubsetOf(t.exclusion)
                 Tail.EXACT -> t.tail == Tail.EXACT && stored.exclusion.isSubsetOf(t.exclusion)
                 Tail.ANY_TAINT -> t.tail == Tail.ANY_TAINT && stored.exclusion.isSubsetOf(t.exclusion)
             }
-            val belowOk = marks && (stored.tail == Tail.ANY ||
+            val belowOk = marks && (rwAny ||
                 stored.tail == Tail.ANY_TAINT && t.tail == Tail.ANY_TAINT)
             root = FlowAlgebra.subtract(root, stored.root, FlowLeaf.NONE,
                 at = { if (atOk) it else FlowLeaf.NONE },
@@ -206,12 +245,13 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
  * This is coordinate inclusion, not AP prefix coverage. General factories still trim. */
 private fun admittedTree(
     m: ApManager, header: TaintTree, root: TaintNode, includedMask: TaintNode?,
-    exclusion: ExclusionSet = header.exclusion,
+    exclusion: ExclusionSet = header.exclusion, anyKind: AnyKind = header.anyKind,
 ): TaintTree = TaintTree(
     header.base, header.layer, root,
     if (!root.hasAny || header.anyTail == Tail.ANY) ExclusionSet.Empty else m.intern(exclusion),
     if (root.hasAny) header.anyTail else Tail.ANY_TAINT,
     includedMask,
+    if (root.hasAny && header.anyTail == Tail.ANY) anyKind else AnyKind.RW,
 )
 
 /** TAINT values for one base. STAR and must spans keep distinct suffix semantics. */
@@ -222,7 +262,7 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
 
     internal fun restoreCurrent(t: TaintTree) {
         val list = trees[lane(t)]
-        check(list.none { it.anyTail == t.anyTail && it.exclusion == t.exclusion })
+        check(list.none { sameHeader(it, t) })
         list += t
     }
 
@@ -254,15 +294,16 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
         return result
     }
 
+    /** E0T: the kind is part of the header. */
     private fun sameHeader(a: TaintTree, b: TaintTree) =
-        a.anyTail == b.anyTail && a.exclusion == b.exclusion
+        a.anyTail == b.anyTail && a.exclusion == b.exclusion && a.anyKind == b.anyKind
 
     private fun packet(header: TaintTree, root: TaintNode,
-                       exclusion: ExclusionSet = header.exclusion): TaintTree {
-        if (root === header.root && exclusion == header.exclusion) return header
+                       exclusion: ExclusionSet = header.exclusion, anyKind: AnyKind = header.anyKind): TaintTree {
+        if (root === header.root && exclusion == header.exclusion && anyKind == header.anyKind) return header
         val owned = interner.internIfRequired(root)
         return admittedTree(m, header, owned,
-            if (header.protectionClass()) owned else null, exclusion)
+            if (header.protectionClass()) owned else null, exclusion, anyKind)
     }
 
     private fun mergeHeader(list: MutableList<TaintTree>, value: TaintTree): Boolean {
@@ -285,11 +326,12 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
     private fun canonicalize(list: MutableList<TaintTree>) {
         while (true) {
             m.cancellation.checkpoint()
-            if (mergeEqualHeaders(list) || mergeSpanExclusions(list) || fillMustHole(list)) continue
+            if (mergeEqualHeaders(list) || kindJoin(list) || mergeSpanExclusions(list) || fillMustHole(list)) continue
             var changed = false
             for (i in list.indices) {
                 val value = list[i]
-                if (value.anyTail == Tail.ANY || value.anyTail == Tail.ANY_TAINT) {
+                // C2T: an RO or WO tree is not compacted.
+                if (value.anyTail == Tail.ANY && value.anyKind == AnyKind.RW || value.anyTail == Tail.ANY_TAINT) {
                     val may = value.anyTail == Tail.ANY
                     val compact = m.taintAlg.subtract(value.root, value.root, TaintLeaves.EMPTY,
                         at = { leaf -> if (may) m.taintLeaves(leaf.any, MarkSet.EMPTY) else TaintLeaves.EMPTY },
@@ -317,6 +359,24 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
             return true
         }
         return false
+    }
+
+    /** KJT (spec any-kinds §6, Q-A): the any marks that both the RO and the WO tree of this lane hold at one path go
+     * to the RW tree. An ANY TAINT tree has the exclusion Empty, so the ANY trees of a lane differ only by the kind;
+     * an RW tree covers the equal any marks of the other two (C1T). */
+    private fun kindJoin(list: MutableList<TaintTree>): Boolean {
+        val ro = list.indexOfFirst { it.anyTail == Tail.ANY && it.anyKind == AnyKind.RO }
+        val wo = list.indexOfFirst { it.anyTail == Tail.ANY && it.anyKind == AnyKind.WO }
+        if (ro < 0 || wo < 0) return false
+        val a = list[ro]; val b = list[wo]
+        val overlap = intersectTaintMask(a.root, b.root, m.cancellation)?.let {
+            m.taintAlg.mapLeaves(it, m.cancellation) { leaf -> m.taintLeaves(MarkSet.EMPTY, leaf.any) }
+        } ?: return false
+        val joined = packet(a, overlap, ExclusionSet.Empty, AnyKind.RW)
+        removeCoordinates(list, maxOf(ro, wo), overlap)
+        removeCoordinates(list, minOf(ro, wo), overlap)
+        mergeHeader(list, joined)
+        return true
     }
 
     /** Compare mark masks at equal coordinates; do not enumerate runtime marks. */
@@ -374,15 +434,18 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
         var remaining = t.root
         for (stored in others) {
             m.cancellation.checkpoint()
-            val may = stored.anyTail == Tail.ANY
+            // C1T (Q-B): only an RW ANY tree covers another position; an RO or WO tree covers only the equal any
+            // marks of a tree of its own kind.
+            val may = stored.anyTail == Tail.ANY && stored.anyKind == AnyKind.RW
+            val kinded = stored.anyTail == Tail.ANY && stored.anyKind != AnyKind.RW
             val star = stored.anyTail == Tail.STAR
-            val coversAny = may || stored.anyTail == t.anyTail
+            val coversAny = may || stored.anyTail == t.anyTail && stored.anyKind == t.anyKind
             val atAny = coversAny && (may || stored.exclusion.isSubsetOf(t.exclusion))
             remaining = alg.subtract(remaining, stored.root, TaintLeaves.EMPTY,
                 at = { alg.leaves(if (may) it.exact + it.any else it.exact,
                     if (atAny) it.any else MarkSet.EMPTY) },
                 below = { alg.leaves(if (may) it.any else MarkSet.EMPTY,
-                    if (coversAny && !star) it.any else MarkSet.EMPTY) },
+                    if (coversAny && !star && !kinded) it.any else MarkSet.EMPTY) },
                 admits = stored.exclusion::admits, cancellation = m.cancellation) ?: return null
         }
         return if (remaining === t.root) t else packet(t, remaining)
@@ -403,15 +466,18 @@ internal fun subsumeTaintLane(m: ApManager, ordered: List<TaintTree>): List<Tain
         var remaining = t.root
         for (stored in others) {
             m.cancellation.checkpoint()
-            val may = stored.anyTail == Tail.ANY
+            // C1T (Q-B): only an RW ANY tree covers another position; an RO or WO tree covers only the equal any
+            // marks of a tree of its own kind.
+            val may = stored.anyTail == Tail.ANY && stored.anyKind == AnyKind.RW
+            val kinded = stored.anyTail == Tail.ANY && stored.anyKind != AnyKind.RW
             val star = stored.anyTail == Tail.STAR
-            val coversAny = may || stored.anyTail == t.anyTail
+            val coversAny = may || stored.anyTail == t.anyTail && stored.anyKind == t.anyKind
             val atAny = coversAny && (may || stored.exclusion.isSubsetOf(t.exclusion))
             remaining = alg.subtract(remaining, stored.root, TaintLeaves.EMPTY,
                 at = { alg.leaves(if (may) it.exact + it.any else it.exact,
                     if (atAny) it.any else MarkSet.EMPTY) },
                 below = { alg.leaves(if (may) it.any else MarkSet.EMPTY,
-                    if (coversAny && !star) it.any else MarkSet.EMPTY) },
+                    if (coversAny && !star && !kinded) it.any else MarkSet.EMPTY) },
                 admits = stored.exclusion::admits, cancellation = m.cancellation) ?: return null
         }
         if (remaining === t.root) return t

@@ -43,21 +43,21 @@ internal fun satisfyingPart(m: ApManager, a: Facts, j: Pattern, mode: ApMode, re
         is Reach -> null
         is FlowTree -> if (j.fact.mark !is MarkSlot.Star || a.tail != Tail.ANY_TAINT) null
             else definiteMustPart(m, a.root, FlowAlgebra, a.exclusion, j) { it }
-                ?.let { m.flowTree(a.base, a.layer, a.exclusion, a.markExclusion, it, a.tail) }
+                ?.let { m.flowTree(a.base, a.layer, a.exclusion, a.markExclusion, it, a.tail, a.anyKind) }
         is TaintTree -> if (a.anyTail != Tail.ANY_TAINT) null
             else definiteMustPart(m, a.root, m.taintAlg, a.exclusion, j) {
                 m.taintLeaves(MarkSet.EMPTY, it.any)
             }?.let { markSubPart(m, it, j, mode) }
-                ?.let { m.taintTree(a.base, a.layer, it, a.exclusion, a.anyTail) }
+                ?.let { m.taintTree(a.base, a.layer, it, a.exclusion, a.anyTail, anyKind = a.anyKind) }
     }
     return when (a) {
         is Reach -> a.takeIf { j.fact.base == AccessPathBase.Zero }
         is FlowTree -> if (j.fact.mark !is MarkSlot.Star) null
             else summaryPart(m, a.root, FlowAlgebra, flowTails(a), j, below, inside, role == SummaryReadRole.SAVED_OPPOSITE)
-                ?.let { m.flowTree(a.base, a.layer, a.exclusion, a.markExclusion, it, a.tail) }
+                ?.let { m.flowTree(a.base, a.layer, a.exclusion, a.markExclusion, it, a.tail, a.anyKind) }
         is TaintTree -> summaryPart(m, a.root, m.taintAlg, taintTails(m, a), j, below, inside, role == SummaryReadRole.SAVED_OPPOSITE)
             ?.let { markSubPart(m, it, j, mode) }
-            ?.let { m.taintTree(a.base, if (mode.markMode == MarkMode.GROUP) Layer.DEMAND else a.layer, it, a.exclusion, a.anyTail) }
+            ?.let { m.taintTree(a.base, if (mode.markMode == MarkMode.GROUP) Layer.DEMAND else a.layer, it, a.exclusion, a.anyTail, anyKind = a.anyKind) }
     }
 }
 
@@ -140,14 +140,17 @@ private fun <P : TrieLeaf> insidePart(
 }
 
 /** One edge for each tail/mark kind, followed by a graft into every path having that kind. */
-internal fun applySummaryPart(ops: ApOps, a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut) {
+internal fun applySummaryPart(ops: ApOps, a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
+                              start: InitialAp? = null) {
     val m = ops.manager
     m.cancellation.checkpoint()
     check(a !is FlowTree || g is FlowTree) { "a FLOW fact satisfies only a `*` premise, whose summaries are FLOW" }
+    // §II.5: one edge serves every leaf of the row tree; the row kind is the tree kind (`callKind_leaf_free`).
+    val rule = KindRule.Row(g.rowKind(), start)
     for (kind in leafKinds(m, g, j)) {
         m.cancellation.checkpoint()
         val one = CollectingOut()
-        ops.applyCompiledEdge(a, kind.edge, g.layer == Layer.DEMAND, -1, mode, one)
+        ops.applyCompiledEdge(a, kind.edge, g.layer == Layer.DEMAND, -1, mode, one, kindRule = rule)
         // F78: applying an excluded abstract target preserves the interest on
         // the caller's original slot before publishing its excluded result.
         for (mark in one.markRequests) {
@@ -163,12 +166,13 @@ internal fun applySummaryPart(ops: ApOps, a: Facts, j: InitialAp, g: Facts, mode
 
 /** A transient native record uses its Pattern directly, retaining its own exclusions. */
 internal fun applyRecordLeafPart(ops: ApOps, a: Facts, view: RecordLeafView, nonSubsumable: Boolean,
-                                 mode: ApMode, out: ApOut) {
+                                 mode: ApMode, out: ApOut, start: InitialAp? = null) {
     val m = ops.manager
     m.cancellation.checkpoint()
     val edge = ops.compiled(summaryEdge(view.premise, view.result))
     val one = CollectingOut()
-    ops.applyCompiledEdge(a, edge, view.result.demand, -1, mode, one)
+    // §2.4: a must-record view has the kind `wo` (RV1, RV2); it applies as a row of that kind.
+    ops.applyCompiledEdge(a, edge, view.result.demand, -1, mode, one, kindRule = KindRule.Row(view.result.kind, start))
     for (mark in one.markRequests) {
         m.cancellation.checkpoint()
         out.markRequest(mark)
@@ -180,6 +184,13 @@ internal fun applyRecordLeafPart(ops: ApOps, a: Facts, view: RecordLeafView, non
 }
 
 private class SummaryLeafKind(val edge: CompiledEdge, val graft: (Facts) -> Facts)
+
+/** The kind of the `[any]` conclusion of a row tree (RW for a tree without a kind). */
+private fun Facts.rowKind(): AnyKind = when (this) {
+    is FlowTree -> anyKind
+    is TaintTree -> anyKind
+    is Reach -> AnyKind.RW
+}
 
 private fun leafKinds(m: ApManager, g: Facts, j: InitialAp): List<SummaryLeafKind> {
     val jOwn = j.tail == Tail.ANY_TAINT
@@ -226,7 +237,7 @@ private fun <G : TrieLeaf> graftSummary(m: ApManager, g: TrieNode<G>, occurs: (G
         is FlowTree -> r.withRoot(checkNotNull(FlowAlgebra.graft(g, occurs, r.root, m.cancellation)))
         is TaintTree -> m.taintTree(r.base, r.layer,
             checkNotNull(m.taintAlg.graft(g, occurs, r.root, m.cancellation)), r.exclusion, r.anyTail,
-            r.nonSubsumable?.let { m.taintAlg.graft(g, occurs, it, m.cancellation) })
+            r.nonSubsumable?.let { m.taintAlg.graft(g, occurs, it, m.cancellation) }, r.anyKind)
     }
 
 /** Matching is supplied by the caller. W7 makes each complete concrete member return the same target. */

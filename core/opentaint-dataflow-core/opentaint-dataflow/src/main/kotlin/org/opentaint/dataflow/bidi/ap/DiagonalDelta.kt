@@ -16,6 +16,8 @@ data class DiagonalDelta(
     val protected: Boolean,
     val tail: Tail = Tail.ANY,
     val exclusion: ExclusionSet = ExclusionSet.Empty,
+    /** The kind of the ANY packet (its tree header); STAR has none. */
+    val anyKind: AnyKind = AnyKind.RW,
 ) {
     init {
         require(initialShape.isFlow && (initialShape.tail == Tail.STAR || initialShape.tail == Tail.ANY)) { "A diagonal packet needs an admitted FLOW initial shape" }
@@ -24,6 +26,7 @@ data class DiagonalDelta(
         }
         require(!geometry.isEmpty && !marks.isEmpty) { "A diagonal packet needs geometry and mark memberships" }
         require((tail == Tail.STAR || tail == Tail.ANY) && (tail == Tail.STAR || exclusion == ExclusionSet.Empty))
+        require(anyKind == AnyKind.RW || tail == Tail.ANY) { "Only an ANY packet has a kind" }
         marks.forEach { mark ->
             initialShape.manager.cancellation.checkpoint()
             require(mark != TaintMark.ZERO) {

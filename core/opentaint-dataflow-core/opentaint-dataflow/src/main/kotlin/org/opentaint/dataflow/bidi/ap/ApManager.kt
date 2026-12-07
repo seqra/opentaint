@@ -73,7 +73,7 @@ class ApManager(val cancellation: Cancellation, refManager: RefManager = RefMana
             val mx = intern(f.markExclusion.projected(marks, mode.markMode))
             val exclusion = if (f.tail == Tail.ANY) ExclusionSet.Empty else intern(f.exclusion)
             if (layer == f.layer && mx === f.markExclusion && exclusion === f.exclusion) f
-            else flowTree(f.base, layer, exclusion, mx, f.root, f.tail)
+            else flowTree(f.base, layer, exclusion, mx, f.root, f.tail, f.anyKind)
         }
         is TaintTree -> {
             val root = checkNotNull(taintAlg.mapCanonicalLeaves(f.root, cancellation) { projectedLeaf(it, mode) })
@@ -84,7 +84,7 @@ class ApManager(val cancellation: Cancellation, refManager: RefManager = RefMana
             val tail = if (root.hasAny) f.anyTail else Tail.ANY_TAINT
             val exclusion = if (tail == Tail.ANY || !root.hasAny) ExclusionSet.Empty else intern(f.exclusion)
             if (root === f.root && protected === f.nonSubsumable && layer == f.layer && tail == f.anyTail && exclusion === f.exclusion) f
-            else taintTree(f.base, layer, root, exclusion, tail, protected)
+            else taintTree(f.base, layer, root, exclusion, tail, protected, f.anyKind)
         }
     }
 
@@ -143,25 +143,31 @@ class ApManager(val cancellation: Cancellation, refManager: RefManager = RefMana
 
     val zero: InitialAp = initial(AccessPathBase.Zero, null, Tail.EXACT, ExclusionSet.Empty, MarkSlot.Concrete(TaintMark.ZERO))
 
+    /** A tree that is not ANY has no kind: [anyKind] is then RW (rule R). */
     fun flowTree(base: AccessPathBase, layer: Layer, exclusion: ExclusionSet, mx: MarkExclusions, root: FlowNode,
-                 tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY): FlowTree =
-        FlowTree(base, layer, if (tail == Tail.ANY) ExclusionSet.Empty else intern(exclusion), intern(mx), root, tail)
+                 tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
+                 anyKind: AnyKind = AnyKind.RW): FlowTree =
+        FlowTree(base, layer, if (tail == Tail.ANY) ExclusionSet.Empty else intern(exclusion), intern(mx), root, tail,
+            if (tail == Tail.ANY) anyKind else AnyKind.RW)
 
     fun flowTree(base: AccessPathBase, layer: Layer, exclusion: ExclusionSet, mx: MarkSet, root: FlowNode,
-                 tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY): FlowTree =
-        flowTree(base, layer, exclusion, MarkExclusions.fromMarks(mx, marks), root, tail)
+                 tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
+                 anyKind: AnyKind = AnyKind.RW): FlowTree =
+        flowTree(base, layer, exclusion, MarkExclusions.fromMarks(mx, marks), root, tail, anyKind)
 
+    /** A tree without an ANY any-tail or without any marks has no kind: [anyKind] is then RW (rule R). */
     fun taintTree(base: AccessPathBase, layer: Layer, root: TaintNode, exclusion: ExclusionSet = ExclusionSet.Empty,
                   anyTail: Tail = if (layer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY,
-                  nonSubsumable: TaintNode? = null): TaintTree =
+                  nonSubsumable: TaintNode? = null, anyKind: AnyKind = AnyKind.RW): TaintTree =
         TaintTree(base, layer, root, if (anyTail == Tail.ANY || !root.hasAny) ExclusionSet.Empty else intern(exclusion),
-            if (root.hasAny) anyTail else Tail.ANY_TAINT, nonSubsumable?.let { intersectTaintMask(it, root, cancellation) })
+            if (root.hasAny) anyTail else Tail.ANY_TAINT, nonSubsumable?.let { intersectTaintMask(it, root, cancellation) },
+            if (root.hasAny && anyTail == Tail.ANY) anyKind else AnyKind.RW)
 
     fun taintLeaves(exact: MarkSet, any: MarkSet): TaintLeaves = taintAlg.leaves(exact, any)
     fun newInterners(): StoreInterners = StoreInterners(softRefs, cancellation)
 
     /** Build one normalized typed leaf, including exact and uniform FLOW query shapes. */
-    fun factsOf(f: PathFact, exclusion: ExclusionSet, layer: Layer): Facts {
+    fun factsOf(f: PathFact, exclusion: ExclusionSet, layer: Layer, anyKind: AnyKind = AnyKind.RW): Facts {
         if (f.base == AccessPathBase.Zero) {
             check(f.path.isEmpty() && f.tail == Tail.EXACT && exclusion == ExclusionSet.Empty &&
                 f.mark == MarkSlot.Concrete(TaintMark.ZERO)) { "The zero base has only the canonical zero fact" }
@@ -173,13 +179,15 @@ class ApManager(val cancellation: Cancellation, refManager: RefManager = RefMana
         return when (val mark = c.fact.mark) {
             is MarkSlot.Star -> {
                 flowTree(f.base, resultLayer, c.exclusion, mark.excluded,
-                    FlowAlgebra.prepend(this, resultPath, FlowAlgebra.LEAF_NODE), c.fact.tail)
+                    FlowAlgebra.prepend(this, resultPath, FlowAlgebra.LEAF_NODE), c.fact.tail,
+                    if (f.tail == Tail.ANY) anyKind else AnyKind.RW)
             }
             is MarkSlot.Concrete -> {
                 val payload = if (c.fact.tail == Tail.EXACT) taintLeaves(markSetOf(mark.mark), MarkSet.EMPTY)
                     else taintLeaves(MarkSet.EMPTY, markSetOf(mark.mark))
                 taintTree(f.base, resultLayer, taintAlg.prepend(this, resultPath, taintAlg.leafNode(payload)), c.exclusion,
-                    if (c.fact.tail == Tail.EXACT) Tail.ANY_TAINT else c.fact.tail)
+                    if (c.fact.tail == Tail.EXACT) Tail.ANY_TAINT else c.fact.tail,
+                    anyKind = if (f.tail == Tail.ANY) anyKind else AnyKind.RW)
             }
         }
     }

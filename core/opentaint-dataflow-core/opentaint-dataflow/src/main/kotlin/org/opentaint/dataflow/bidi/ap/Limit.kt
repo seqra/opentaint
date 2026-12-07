@@ -3,18 +3,51 @@ package org.opentaint.dataflow.bidi.ap
 import java.util.ArrayDeque
 import java.util.IdentityHashMap
 
-/** Cut before the next counted accessor after the positive public budget is exhausted. */
-internal fun limitFacts(m: ApManager, c: Facts, fieldLimit: Int, out: ApOut) {
+/** Cut before the next counted accessor after the positive public budget is exhausted. The cut leaf is `[any]` D
+ * with the cut kind ([cutKind]) relative to the start premise [premise]; without a premise the kind is RW. */
+internal fun limitFacts(m: ApManager, c: Facts, fieldLimit: Int, out: ApOut, premise: InitialAp? = null,
+                        run1: Boolean = false) {
     require(fieldLimit >= 1) { "The field limit must be positive" }
     m.cancellation.checkpoint()
     when (c) {
         is Reach -> out.result(c)
         is FlowTree -> limitTrie(m, FlowAlgebra, c.root, fieldLimit,
             { out.result(if (it === c.root) c else c.withRoot(it)) },
-            { out.result(m.flowTree(c.base, Layer.DEMAND, ExclusionSet.Empty, c.markExclusion, it)) })
+            { out.result(m.flowTree(c.base, Layer.DEMAND, ExclusionSet.Empty, c.markExclusion, it, Tail.ANY,
+                cutKind(premise, run1, c.tail, c.anyKind, c.exclusion, c.layer))) })
         is TaintTree -> limitTrie(m, m.taintAlg, c.root, fieldLimit,
             { out.result(if (it === c.root) c else c.withRoot(it)) },
-            { out.result(m.taintTree(c.base, Layer.DEMAND, it)) })
+            { out.result(m.taintTree(c.base, Layer.DEMAND, it, anyKind = taintCutKind(m, premise, run1, c))) })
+    }
+}
+
+/** The cut kind (spec CT1-CT10, Lean `cutKind`): an `[any]` leaf keeps `wo`; a STAR leaf that keeps its identity
+ * claim (N, or D in a restricted run) gives `wo` when its exclusion lies in the premise exclusion; a `$` leaf gives
+ * `wo` in a TAINT `$` start and in a FLOW `$` start without an exclusion; a must leaf gives `rw`. */
+internal fun cutKind(premise: InitialAp?, run1: Boolean, tail: Tail, kind: AnyKind, exclusion: ExclusionSet,
+                     layer: Layer): AnyKind {
+    if (premise == null) return AnyKind.RW
+    val wo = when (tail) {
+        Tail.ANY -> kind == AnyKind.WO
+        Tail.STAR -> (layer == Layer.NORMAL || !run1) && premise.tail == Tail.STAR &&
+            exclusion.isSubsetOf(premise.exclusion)
+        Tail.EXACT -> premise.tail == Tail.EXACT && (premise.mark !is MarkSlot.Star || exclusion == ExclusionSet.Empty)
+        Tail.ANY_TAINT -> false
+    }
+    return if (wo) AnyKind.WO else AnyKind.RW
+}
+
+/** A TAINT tree holds `$` leaves and any leaves; the leaves that the cut moves to one path join (K.4). */
+private fun taintCutKind(m: ApManager, premise: InitialAp?, run1: Boolean, c: TaintTree): AnyKind {
+    if (premise == null) return AnyKind.RW
+    val exact = cutKind(premise, run1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer)
+    val any = cutKind(premise, run1, c.anyTail, c.anyKind, c.exclusion, c.layer)
+    if (exact == any) return exact
+    val all = m.taintAlg.foldAll(c.root, m.cancellation)
+    return when {
+        all.exact.isEmpty -> any
+        all.any.isEmpty -> exact
+        else -> exact.join(any)
     }
 }
 

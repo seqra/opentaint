@@ -35,9 +35,11 @@ private fun ApManager.sameSingleCoordinate(i: InitialAp, root: TaintNode): Boole
     else leaf.exact.isEmpty && leaf.any.size == 1 && mark in leaf.any
 }
 
+// E0I: a kinded fact is not the identity image of a start (A-START); the image is restored as RW.
 private fun sameCanonicalHeader(i: InitialAp, f: Facts): Boolean = when (i.mark) {
-    is MarkSlot.Star -> f is FlowTree && f.tail == i.tail && f.exclusion == i.exclusion && f.markExclusion.isEmpty
-    is MarkSlot.Concrete -> f is TaintTree &&
+    is MarkSlot.Star -> f is FlowTree && f.tail == i.tail && f.exclusion == i.exclusion && f.markExclusion.isEmpty &&
+        f.anyKind == AnyKind.RW
+    is MarkSlot.Concrete -> f is TaintTree && f.anyKind == AnyKind.RW &&
         f.anyTail == (if (i.tail == Tail.EXACT) Tail.ANY_TAINT else i.tail) &&
         f.exclusion == (if (i.tail == Tail.EXACT || i.tail == Tail.ANY) ExclusionSet.Empty else i.exclusion)
 }

@@ -100,7 +100,7 @@ internal class CallerInputValues(private val m: ApManager, private val markMode:
                 val root = location.family.relations.root(location.source)
                 val header = slot.key.group
                 m.taintTree(header.base, header.layer, root, header.exclusion, header.tail,
-                    if (header.protected) root else null)
+                    if (header.protected) root else null, header.anyKind)
             }
         }
         return AddedFactAccumulator.Snapshot(slot.key.ref, slot.key.group, value)

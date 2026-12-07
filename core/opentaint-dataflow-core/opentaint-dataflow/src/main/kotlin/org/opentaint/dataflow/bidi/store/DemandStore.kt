@@ -299,7 +299,7 @@ class DemandStore private constructor(
                     result.add(f)
                 }
                 override fun markRequest(mark: TaintMark) = error("A field cut must not emit a mark request")
-            })
+            }, member, false)
         }
     }
 

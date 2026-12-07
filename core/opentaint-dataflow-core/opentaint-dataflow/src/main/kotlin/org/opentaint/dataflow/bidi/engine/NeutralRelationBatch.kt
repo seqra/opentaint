@@ -39,7 +39,7 @@ class NeutralRelationBatch private constructor(
             m.taintLeaves(if (it.exact.isEmpty) MarkSet.EMPTY else one, if (it.any.isEmpty) MarkSet.EMPTY else one)
         })
         return m.taintTree(template.base, template.layer, root(template.root), template.exclusion, template.anyTail,
-            template.nonSubsumable?.let(::root))
+            template.nonSubsumable?.let(::root), template.anyKind)
     }
 
     fun decode(): Sequence<Pair<InitialAp, TaintTree>> = sequence {
@@ -73,7 +73,7 @@ class NeutralRelationBatch private constructor(
             m.taintLeaves(if (it.exact.isEmpty) MarkSet.EMPTY else mask, if (it.any.isEmpty) MarkSet.EMPTY else mask)
         })
         return m.taintTree(template.base, template.layer, root(template.root), template.exclusion, template.anyTail,
-            template.nonSubsumable?.let(::root))
+            template.nonSubsumable?.let(::root), template.anyKind)
     }
 
     /** Calls, endpoints, observers and rule stages are certified by the caller before this boundary.
@@ -114,7 +114,8 @@ class NeutralRelationBatch private constructor(
         for (edge in summary.edgesOf(input.base)) {
             m.cancellation.checkpoint()
             if (!RuntimeDataDomain.producer(edge)) continue
-            ops.applyEdge(input, representative, edge.edge, statementEdge = true, mode = mode, out = output, may = edge.may)
+            ops.applyEdge(input, representative, edge.edge, statementEdge = true, mode = mode, out = output, may = edge.may,
+                kindRule = if (edge.isSource || edge.actionId != null) KindRule.Rule else KindRule.Statement)
         }
         return true
     }
@@ -183,7 +184,7 @@ class NeutralRelationBatch private constructor(
                 } }
                 val initial = m.initial(initialShape.base, initialShape.path, initialShape.tail,
                     initialShape.exclusion, MarkSlot.Concrete(mark))
-                emit(initial, m.taintTree(packed.base, packed.layer, root, packed.exclusion, packed.anyTail, protected))
+                emit(initial, m.taintTree(packed.base, packed.layer, root, packed.exclusion, packed.anyTail, protected, packed.anyKind))
             }
         }
 
@@ -196,7 +197,7 @@ class NeutralRelationBatch private constructor(
             val leaf = m.taintAlg.leafNode(m.taintLeaves(MarkSet.EMPTY, delta.marks))
             val root = m.taintAlg.graft(delta.geometry, { !it.isEmpty }, leaf, m.cancellation) ?: return null
             val packed = m.taintTree(delta.base, delta.layer, root, delta.exclusion, anyTail = delta.tail,
-                nonSubsumable = if (delta.protected) root else null)
+                nonSubsumable = if (delta.protected) root else null, anyKind = delta.anyKind)
             return NeutralRelationBatch(m, delta.initialShape, packed, delta.marks)
         }
 
@@ -217,7 +218,7 @@ class NeutralRelationBatch private constructor(
             val geometry = FlowAlgebra.graft(packed.root, { !it.any.isEmpty }, FlowAlgebra.LEAF_NODE, m.cancellation)
                 ?: return null
             return DiagonalDelta(initialShape, packed.base, packed.layer, geometry, m.intern(marks), protected != null,
-                packed.anyTail, packed.exclusion)
+                packed.anyTail, packed.exclusion, packed.anyKind)
         }
 
         fun from(m: ApManager, premise: PremiseKey, facts: Facts): NeutralRelationBatch? {

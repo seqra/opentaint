@@ -16,29 +16,33 @@ internal fun ApOut.run1Policy(m: ApManager, mode: ApMode): ApOut = if (!mode.run
 /** One result per kind and canonical key, without store subsumption. */
 internal class Results(private val m: ApManager, private val base: AccessPathBase) {
     private val reach = BooleanArray(2)
-    private data class FlowKey(val layer: Layer, val exclusion: ExclusionSet, val mx: MarkExclusions, val tail: Tail)
-    private data class TaintKey(val layer: Layer, val exclusion: ExclusionSet, val anyTail: Tail)
+    // The kind is in the key (LJ7): contributions of one kind merge into one tree, two kinds give two trees.
+    private data class FlowKey(val layer: Layer, val exclusion: ExclusionSet, val mx: MarkExclusions, val tail: Tail,
+                               val anyKind: AnyKind)
+    private data class TaintKey(val layer: Layer, val exclusion: ExclusionSet, val anyTail: Tail, val anyKind: AnyKind)
     private val flow = LinkedHashMap<FlowKey, FlowNode>(2)
     private val taint = LinkedHashMap<TaintKey, TaintNode>(2)
 
     fun reach(layer: Layer) { reach[layer.ordinal] = true }
 
     fun flow(layer: Layer, exclusion: ExclusionSet, mx: MarkExclusions, node: FlowNode,
-             tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY) {
+             tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY, anyKind: AnyKind = AnyKind.RW) {
         if (node.isEmpty) return
-        val key = FlowKey(layer, if (tail == Tail.ANY) ExclusionSet.Empty else m.intern(exclusion), m.intern(mx), tail)
+        val key = FlowKey(layer, if (tail == Tail.ANY) ExclusionSet.Empty else m.intern(exclusion), m.intern(mx), tail,
+            if (tail == Tail.ANY) anyKind else AnyKind.RW)
         flow[key] = flow[key]?.let { FlowAlgebra.mergeAdd(it, node, m.cancellation) } ?: node
     }
 
     fun flow(layer: Layer, exclusion: ExclusionSet, mx: MarkSet, node: FlowNode,
-             tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY) =
-        flow(layer, exclusion, MarkExclusions.fromMarks(mx, m.marks), node, tail)
+             tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY, anyKind: AnyKind = AnyKind.RW) =
+        flow(layer, exclusion, MarkExclusions.fromMarks(mx, m.marks), node, tail, anyKind)
 
     fun taint(layer: Layer, node: TaintNode, exclusion: ExclusionSet = ExclusionSet.Empty,
-              anyTail: Tail = if (layer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY) {
+              anyTail: Tail = if (layer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY, anyKind: AnyKind = AnyKind.RW) {
         if (node.isEmpty) return
+        val tail = if (node.hasAny) anyTail else Tail.ANY_TAINT
         val key = TaintKey(layer, if (anyTail == Tail.ANY || !node.hasAny) ExclusionSet.Empty else m.intern(exclusion),
-            if (node.hasAny) anyTail else Tail.ANY_TAINT)
+            tail, if (tail == Tail.ANY) anyKind else AnyKind.RW)
         taint[key] = taint[key]?.let { m.taintAlg.mergeAdd(it, node, m.cancellation) } ?: node
     }
 
@@ -49,11 +53,11 @@ internal class Results(private val m: ApManager, private val base: AccessPathBas
         }
         for ((key, root) in flow) {
             m.cancellation.checkpoint()
-            out.result(m.flowTree(base, key.layer, key.exclusion, key.mx, root, key.tail))
+            out.result(m.flowTree(base, key.layer, key.exclusion, key.mx, root, key.tail, key.anyKind))
         }
         for ((key, root) in taint) {
             m.cancellation.checkpoint()
-            out.result(m.taintTree(base, key.layer, root, key.exclusion, key.anyTail))
+            out.result(m.taintTree(base, key.layer, root, key.exclusion, key.anyTail, anyKind = key.anyKind))
         }
         reach.fill(false)
         flow.clear()

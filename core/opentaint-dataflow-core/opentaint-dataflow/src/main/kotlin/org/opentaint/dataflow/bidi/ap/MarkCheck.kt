@@ -30,7 +30,7 @@ internal fun markCheckFacts(m: ApManager, c: Facts, p: Pattern, mode: ApMode,
                 m.taintLeaves(gate.taintMarks(leaf.exact) ?: MarkSet.EMPTY,
                     gate.taintMarks(leaf.any) ?: MarkSet.EMPTY)
             } ?: return MarkCheck.None
-            MarkCheck.Holds(m.taintTree(c.base, if (mode.markMode == MarkMode.GROUP) Layer.DEMAND else c.layer, withT, c.exclusion, c.anyTail))
+            MarkCheck.Holds(m.taintTree(c.base, if (mode.markMode == MarkMode.GROUP) Layer.DEMAND else c.layer, withT, c.exclusion, c.anyTail, anyKind = c.anyKind))
         }
     }
 }

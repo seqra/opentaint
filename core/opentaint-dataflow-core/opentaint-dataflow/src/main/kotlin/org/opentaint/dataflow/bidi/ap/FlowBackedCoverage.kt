@@ -13,8 +13,9 @@ fun flowInitialForCoverage(m: ApManager, premise: PremiseKey): InitialAp? {
     return m.initial(initial.base, initial.path, initial.tail, initial.exclusion, MarkSlot.STAR)
 }
 
+// LJ4: only an RW FLOW `[any]` row covers TAINT rows.
 private fun eligibleAnyHeader(flow: FlowTree, base: AccessPathBase, mark: TaintMark, layer: Layer): Boolean =
-    flow.base == base && flow.tail == Tail.ANY && mark !in flow.markExclusion &&
+    flow.base == base && flow.tail == Tail.ANY && flow.anyKind == AnyKind.RW && mark !in flow.markExclusion &&
         (flow.layer == Layer.NORMAL || layer == Layer.DEMAND)
 
 /** Look only along the one TAINT path. A branch without a FLOW leaf is not
@@ -44,7 +45,9 @@ fun removeFlowCovered(m: ApManager, initial: PremiseKey, facts: TaintTree,
     var root: TaintNode = facts.root
     for (candidate in flow) {
         m.cancellation.checkpoint()
+        // LJ4: an RO or WO FLOW row covers no TAINT row.
         if (candidate.base != facts.base || candidate.tail != facts.anyTail || mark in candidate.markExclusion ||
+            (candidate.tail == Tail.ANY && candidate.anyKind != AnyKind.RW) ||
             (candidate.layer != Layer.NORMAL && facts.layer != Layer.DEMAND) ||
             (facts.anyTail == Tail.STAR && !candidate.exclusion.isSubsetOf((initial as InitialAp).exclusion.union(facts.exclusion)))) continue
         root = if (facts.anyTail == Tail.STAR)

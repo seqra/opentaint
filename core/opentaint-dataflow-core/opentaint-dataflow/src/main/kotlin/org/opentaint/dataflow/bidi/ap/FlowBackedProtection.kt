@@ -21,16 +21,16 @@ internal fun Facts.membershipPackets(m: ApManager): List<Facts> {
 fun TaintTree.withProtection(mask: TaintNode?, cancellation: Cancellation? = null): TaintTree {
     val kept = mask?.let { intersectTaintMask(it, root, cancellation) }
     if (kept === nonSubsumable) return this
-    return TaintTree(base, layer, root, exclusion, anyTail, kept)
+    return TaintTree(base, layer, root, exclusion, anyTail, kept, anyKind)
 }
 
 fun TaintTree.withoutProtection(): TaintTree =
-    if (nonSubsumable == null) this else TaintTree(base, layer, root, exclusion, anyTail)
+    if (nonSubsumable == null) this else TaintTree(base, layer, root, exclusion, anyTail, anyKind = anyKind)
 
 /** A plain value lets a pure AP operation transport the annotation without new observations. */
 fun TaintTree.protectedPart(): TaintTree? = nonSubsumable?.let {
     TaintTree(base, layer, it, if (it.hasAny) exclusion else ExclusionSet.Empty,
-        if (it.hasAny) anyTail else Tail.ANY_TAINT)
+        if (it.hasAny) anyTail else Tail.ANY_TAINT, anyKind = if (it.hasAny) anyKind else AnyKind.RW)
 }
 
 fun Facts.withoutProtection(): Facts = if (this is TaintTree) withoutProtection() else this

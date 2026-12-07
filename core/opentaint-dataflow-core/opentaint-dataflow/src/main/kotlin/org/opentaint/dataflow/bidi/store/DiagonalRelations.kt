@@ -10,9 +10,12 @@ import java.util.IdentityHashMap
  * No original scalar tree or historical row is retained behind the masks. */
 class DiagonalRelations(private val m: ApManager, private val interners: StoreInterners = m.newInterners()) {
     private data class Scope(val initial: InitialAp, val base: AccessPathBase, val layer: Layer)
-    private data class Header(val scope: Scope, val tail: Tail, val exclusion: ExclusionSet) {
-        constructor(initial: InitialAp, base: AccessPathBase, layer: Layer, tail: Tail, exclusion: ExclusionSet) :
-            this(Scope(initial, base, layer), tail, exclusion)
+    // The kind is part of the header (spec any-kinds §6): rows of two kinds are two headers.
+    private data class Header(val scope: Scope, val tail: Tail, val exclusion: ExclusionSet, val anyKind: AnyKind) {
+        constructor(initial: InitialAp, base: AccessPathBase, layer: Layer, tail: Tail, exclusion: ExclusionSet,
+                    anyKind: AnyKind) :
+            this(Scope(initial, base, layer), tail, exclusion, anyKind)
+        fun matches(rows: Rows) = rows.tail == tail && rows.exclusion == exclusion && rows.anyKind == anyKind
         val initial get() = scope.initial
         val base get() = scope.base
         val layer get() = scope.layer
@@ -22,7 +25,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
     }
     /** The common case reuses the geometry map object. Siblings allocate no
      * second index, per-scope map or per-header entry; they stay in this scope. */
-    private class Rows(val tail: Tail, val exclusion: ExclusionSet) : LinkedHashMap<FlowNode, Masks>() {
+    private class Rows(val tail: Tail, val exclusion: ExclusionSet, val anyKind: AnyKind) : LinkedHashMap<FlowNode, Masks>() {
         var next: Rows? = null
     }
     private val headers = LinkedHashMap<Scope, Rows>()
@@ -31,7 +34,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
         var current = headers[header.scope]
         while (current != null) {
             m.cancellation.checkpoint()
-            if (current.tail == header.tail && current.exclusion == header.exclusion) return current
+            if (header.matches(current)) return current
             current = current.next
         }
         return null
@@ -39,13 +42,13 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
 
     private fun rowsFor(header: Header): Rows {
         var current = headers[header.scope]
-            ?: return Rows(header.tail, header.exclusion).also { headers[header.scope] = it }
+            ?: return Rows(header.tail, header.exclusion, header.anyKind).also { headers[header.scope] = it }
         while (true) {
             m.cancellation.checkpoint()
             val rows = current
-            if (rows.tail == header.tail && rows.exclusion == header.exclusion) return rows
+            if (header.matches(rows)) return rows
             val next = rows.next
-            if (next == null) return Rows(header.tail, header.exclusion).also { rows.next = it }
+            if (next == null) return Rows(header.tail, header.exclusion, header.anyKind).also { rows.next = it }
             current = next
         }
     }
@@ -54,7 +57,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
         var previous: Rows? = null
         var current = headers[header.scope]
         while (current != null) {
-            if (current.tail == header.tail && current.exclusion == header.exclusion) {
+            if (header.matches(current)) {
                 if (previous == null) {
                     val next = current.next
                     if (next == null) headers.remove(header.scope) else headers[header.scope] = next
@@ -72,7 +75,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
         while (current != null) {
             m.cancellation.checkpoint()
             val rows = current
-            yield(Header(scope, rows.tail, rows.exclusion) to rows)
+            yield(Header(scope, rows.tail, rows.exclusion, rows.anyKind) to rows)
             current = rows.next
         }
     }
@@ -117,7 +120,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
         m.cancellation.checkpoint()
         if (!RuntimeDataDomain.initial(delta.initialShape) || !RuntimeDataDomain.base(delta.base)) return emptyList()
         require(delta.initialShape.manager === m) { "A diagonal packet must use this AP manager" }
-        val header = Header(delta.initialShape, delta.base, delta.layer, delta.tail, delta.exclusion)
+        val header = Header(delta.initialShape, delta.base, delta.layer, delta.tail, delta.exclusion, delta.anyKind)
         // A different tail/E header can already cover some offered atoms.
         // Keep packet admission atomic and use the exact scalar adapter below.
         if (hasOtherHeader(header, delta.marks)) return null
@@ -188,7 +191,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
                 if (rows.isEmpty()) removeHeader(header)
             }
             for (value in retained) {
-                val header = Header(scope, value.anyTail, value.exclusion)
+                val header = Header(scope, value.anyTail, value.exclusion, value.anyKind)
                 admit(rowsFor(header), geometry(value.root),
                     if (protected) MarkSet.EMPTY else one, if (protected) one else MarkSet.EMPTY)
             }
@@ -199,7 +202,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
 
     private fun hasOtherHeader(offered: Header, marks: MarkSet): Boolean {
         for ((header, rows) in scopedRows(offered.scope)) {
-            if (header.tail == offered.tail && header.exclusion == offered.exclusion) continue
+            if (header == offered) continue
             for (masks in rows.values) if (!(masks.marks intersect marks).isEmpty) return true
         }
         return false
@@ -237,6 +240,8 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
         m.cancellation.checkpoint()
         if (!flowInitial.isFlow || (flowInitial.tail != Tail.STAR && flowInitial.tail != Tail.ANY) ||
             (flowFacts.tail != Tail.STAR && flowFacts.tail != Tail.ANY)) return
+        // LJ4-D (spec LJ4, LJ11): only an RW FLOW row removes diagonal rows; an RO or WO row removes none.
+        if (flowFacts.tail == Tail.ANY && flowFacts.anyKind != AnyKind.RW) return
         for (layer in Layer.entries) {
             m.cancellation.checkpoint()
             if (flowFacts.layer == Layer.DEMAND && layer == Layer.NORMAL) continue
@@ -337,6 +342,6 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
 
     private fun decode(header: Header, shape: FlowNode, mark: TaintMark, protected: FlowNode?): TaintTree =
         m.taintTree(header.base, header.layer, scalar(shape, mark), header.exclusion, anyTail = header.tail,
-            nonSubsumable = protected?.let { scalar(it, mark) })
+            nonSubsumable = protected?.let { scalar(it, mark) }, anyKind = header.anyKind)
 
 }
