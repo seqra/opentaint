@@ -516,6 +516,38 @@ edge"; then "Q-A -- join into single rw row / Q-B -- keep both":
   `insertLift39_order_vector`; `AnyKindsImpl` rewritten for the kind in the tree header. 164 + 159 theorems; `lake
   build` passes; axioms `propext`, `Quot.sound`. The replaced spec text: §10.18. No engine change.
 
+Round 41 (user, 7 Dec, on the open questions O1-O5 of `spec/subsumption-invariant-proof.md` §R7, round 2 of the
+subsumption invariant): "O1 -- let's update the LF9 / O2 -- not a question / O3 -- if i understand you correctly: we add
+a new subsumption rule for the D layer facts. We don't apply this rule to the N facts, since it may lose the source/sink
+pair. If so, let's do it -- add the rule to the spec / O4 -- not a question / O5 -- not a question":
+
+* LF9 (O1): the join of two rows at one position keeps the joined kind when a derivation excludes a mark. K.1 reads
+  `conn` as the may union of the derivations; per mark, an excluded mark has the flows of the other derivation only,
+  and that derivation holds its kind there (`SubsumptionDelay.join_per_mark`, `lf9_keep_ro`). ST10 gives
+  `x.*/∅ → ret.[ro-any]` D, ST11 keeps the stored `ro` row; neither is a DV1 kind change now. LJ2 and DV1 follow. HN3
+  stays `rw`: there the pair claims a mark for which the producer row has no flow at all. The subsumption-invariant
+  witness K9 becomes EQUAL (round 2: JOIN-ONLY).
+* DM1 (O3): in the D layer a TAINT must row `p.[any-taint](markT)/E` drops the `[any](markT)` rows strictly below `p`
+  through an admitted first accessor (ST12-ST12d). A D must fact is a may fact (K.2, LF8), so it claims every triple of
+  the dropped row. Not in the N layer (the user's reason: the N rule can lose a source/sink pair). Not at the same path
+  (LJ3, CURRENT, covers the must row by the `[rw-any]` row there).
+  * O3 named `[rw-any]` rows below. Applied to the store law, a DM1 for `rw` rows only depends on the arrival order
+    (Z1): `ret.f.[ro-any]` and `ret.f.[rw-any]` join into `ret.f.[rw-any]`, which the must row drops; with the must row
+    first, `ret.f.[rw-any]` is dropped on arrival and a later `ret.f.[ro-any]` stays (`dm1_rw_only_order_vector`). So
+    DM1 drops the `[any]` rows of every kind below, as the round-40 law lets every row without a kind (and every `rw`
+    row, ST6d) drop what it covers; it loses the `ro` or `wo` claim of such a row, never a location triple. The order
+    check with D must rows passes (`insertNew_order_taint_must`). The user confirms or names the `rw`-only form.
+  * The subsumption-invariant witness C10 becomes EQUAL. C4 stays DELAY-KIND: its two D leaves are at one path
+    (`ret.h.f.[rw-any](T)` and `ret.h.f.[any-taint](T)/∅`), where LJ3 decides, and they claim the same triples.
+* O2, O4, O5: no question (user). No spec change.
+* Lean: `AnyKindsOps`: `mergeEqual` (round 41), `mergeEqual40`, `dMustCovers` (DM1), `dropsCovered` (round 41),
+  `dropsCovered40`, `insertWith`, `insertNew` (round 41), `insertNew40`; `lift` gives LF9 its covered kind (a TAINT row
+  under a FLOW row stays `rw`). `AnyKindsOpsExamples`: `lf`, `st10_st11` changed; `st12`, `insertNew_order_taint_must`,
+  `dm1_rw_only_order_vector`, `insertNew40_order` new; the Z1 vector `insertPermitted` and the round-39 law use
+  `mergeEqual40`. `SubsumptionInvariant` and `SubsumptionDelay` (`spec40`, `lf9ro`, `noXl`) keep the round-40 law;
+  `SubsumptionDelay.spec41` is round 41. 164 + 163 theorems; `lake build` passes; axioms `propext`, `Quot.sound`. The
+  replaced spec text: §10.19. No engine change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -3120,3 +3152,52 @@ example checks `ApSpec.AnyKindsOpsExamples` (153 theorems, §11.1)
 #### Spec E2-S1 (part) (round 39 form)
 
 and a separate leaf below makes the covering leaf `rw` (the cover lift, §6). So every flow below the entry is the flow of the root extended by the location (`dollar_serves_moved`), and a start below the entry is needed only for a written value, which `ro` excludes |
+
+### 10.19 Text moved out of the spec (round 41, 7 Dec 2026)
+
+Blurb: round 41 changed LF9 (the join keeps the joined kind when a derivation excludes a mark) and added DM1 (in the D
+layer a TAINT must row drops the `[any]` rows strictly below it). The blocks below are the spec text before round 41,
+word for word.
+
+§6 blurb:
+
+Blurb: the kind is part of the fact (round 40). At an equal position the kinds join into one row (Q-A); a join that
+changes the kind gives a new fact, which is delivered (DV1). A row of another position is dropped only under an `rw` row
+(the CURRENT `[any]`) or, as CURRENT, under a row without a kind; an `ro` or `wo` row drops no other row, and both rows
+stay (Q-B, DV-K). The same law in F and B.
+
+§6 law:
+
+```
+insertNEW(store, row) :=                                                                  -- round 40
+  if a stored row has position(row) then
+       that row becomes kind(stored) ⊔ kind(row)            -- Q-A: one row; a changed kind is a new fact (DV1)
+       if it became rw: it drops the rows that it covers    -- the CURRENT cover of an [any] row
+  else if a stored row drops row then row is dropped
+  else row :: (store without the rows that row drops)
+drops(stored, row) := covers(stored, row) (CURRENT) and kind(stored) ∈ {rw, none}   -- none: STAR, `$`, [any-taint]
+forget(insertNEW): the CURRENT rows and the rows that an ro or wo row covers (DV-K); the same facts
+```
+
+§6 rows:
+
+| # | Covered row | Position | `lift` | Why | Lean |
+| --- | --- | --- | --- | --- | --- |
+| LF9 | `x.*/∅ → ret.[ro-any]∖{markA}` D, under `x.*/∅ → ret.[ro-any]` D | at | `rw` | for `markA` the covered derivation has no flow | `empty_conn_rw` |
+
+| # | Dir | Stored row | New row | After: OLD | After: NEW (round 40) | Label, reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| ST10 | F, B | `x.*/∅ → ret.[ro-any]∖{markA}` D | `x.*/∅ → ret.[ro-any]∖{markB}` D (one root and tail, other mark exclusions) | one row `x.*/∅ → ret.[any]` D: the mark exclusions intersect (`FlowGroup.insert` `Groups.kt:37-49`) | one row `x.*/∅ → ret.[rw-any]` D | CHANGED (an equal position, Q-A; LF9: each derivation loses a mark); DV1 |
+| ST11 | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.[ro-any]∖{markA}` D (at, more excluded marks) | new row dropped | the stored row becomes `x.*/∅ → ret.[rw-any]` D | CHANGED (an equal position, Q-A; LF9); DV1 |
+
+| # | Site | What covers what | NEW (round 40) |
+| --- | --- | --- | --- |
+| LJ2 | `FlowGroup.insert` `Groups.kt:37-49` | two FLOW trees with one root and tail and other mark exclusions: one tree with the intersection | an equal position (Q-A): one tree with the intersection; its kind is the join, `rw` where a derivation loses a mark (ST10, ST11) |
+| LJ3 | `TaintGroup.canonicalize` `Groups.kt:285`, `subtractSubsumed` `:372` | a TAINT `[any]` leaf covers `$`, `*`, `[any-taint]` and `[any]` leaves at or below | only an `rw` leaf covers (ST9); an `ro` or `wo` tree covers only its own equal leaves and is not compacted (ST9a, ST9b) |
+
+§8.5:
+
+| # | Deviation | Bound | Open |
+| --- | --- | --- | --- |
+| DV1 | Kind decay (conservative join, Q-A): when a join changes a stored kind, the store holds a new fact (`ro → rw`, `wo → rw`) and delivers it to the callers that applied the row. `ro → rw` (ST2, ST7d, ST10, ST11): there the key rule no longer fires, so they get the D reply; the produced fact of the first delivery stays (sound on its derivation), so such a caller has one fact more than CURRENT. `wo → rw` (ST5, as ST2): the caller kinds made from the row (`wo` of CA7-CA9, `ro` after a reversal, RV1) become `rw`. A cover changes no kind (round 40). No new edge, start or demand row. | at most one change per row (`changes_le_one`); the engine delivers a position at most twice (`deliveries_le_two`) | B2 |
+

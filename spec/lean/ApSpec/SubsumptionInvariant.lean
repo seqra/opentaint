@@ -3,7 +3,8 @@ import ApSpec.AnyKindsOpsExamples
 
 /-!
   ApSpec.SubsumptionInvariant — the subsumption invariant of spec/subsumption-invariant.md for spec/any-kinds.md
-  (round 40) and the CURRENT engine.
+  (round 40) and the CURRENT engine. Round 41 changed LF9 and added DM1; this module keeps the round-40 law
+  (`mergeEqual40`), so its witnesses stay the round-1 record.
 
   The invariant: summary application distributes over subsumption. If `A` subsumes `B`, then `f(A)` subsumes `f(B)`.
   The proof scheme (spec/subsumption-invariant.md, steps 1-11):
@@ -129,7 +130,7 @@ def joinLeaf (a b : Fact) : Option Fact :=
   if posKey a == posKey b then
     -- `join`: one position (spec §6 Q-A; a FLOW `[any]` position ignores the mark exclusion, LJ2 ST10 ST11). Two
     -- leaves without a kind (CURRENT) give a leaf without a kind.
-    let joined := (mergeEqual ⟨a.toPat, a⟩ ⟨a.toPat, b⟩).concl
+    let joined := (mergeEqual40 ⟨a.toPat, a⟩ ⟨a.toPat, b⟩).concl
     some (if a.kind.isNone && b.kind.isNone then joined.forget else joined)
   else if family a == 1 && !a.tail.isMay && a.tail == b.tail && a.path == b.path &&
       (a.excl == b.excl || markExcl a.mark == markExcl b.mark) then

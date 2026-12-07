@@ -39,6 +39,10 @@ import ApSpec.SubsumptionInvariant
   runs them). §7: the general theorems T1-T5 (no `decide`): `holds_mono`, `join_per_mark`, `lf9_keep_ro`,
   `ro_union_regions`, `fold_keeps`, `Chain.claims`, `no_loss`. §8: the round-1 witnesses at a call site (kernel).
   The results: spec/subsumption-invariant-proof.md §R1-§R8.
+
+  Round 41 (spec/any-kinds.md: LF9 keeps the join, DM1): the variant `spec41` (and `spec41rw`, DM1 for `[rw-any]` leaves
+  only, for comparison). `spec40`, `lf9ro` and `noXl` keep the round-40 law (`mergeEqual40`, `insertNew40`), so the
+  round-2 witnesses and records hold. The results: spec/subsumption-invariant-proof.md §R9.
 -/
 
 namespace ApSpec.SubsumptionDelay
@@ -49,29 +53,34 @@ open ApSpec.AnyKinds (Kind)
 /-! ## 1. The stores: their rules, and the LF9 variant -/
 
 /-- The store law under test: `spec40` is spec/any-kinds.md round 40; `lf9ro` keeps `ro` where a derivation only loses
-    a mark (the user question on K9: LF9 without `rw`). -/
+    a mark (the user question on K9: LF9 without `rw`); `spec41` is round 41 (LF9 keeps the join, and DM1). -/
 structure Variant where
   lf9Keep : Bool
   /-- the result store applies `xl` (SA at a ZERO premise, HZ1 at the hand-off for a non-ZERO premise) -/
   resultXl : Bool
+  /-- DM1 (round 41): a D must leaf covers the `[any]` D leaves strictly below it -/
+  dMust : Bool
+  /-- with `dMust`: only the `[rw-any]` leaves (the form of the question O3; not the law: its store depends on the
+      order, `AnyKindsOps.Ex.dm1_rw_only_order_vector`) -/
+  dMustRw : Bool
   deriving DecidableEq, Repr
 
-def spec40 : Variant := ⟨false, true⟩
-def lf9ro : Variant := ⟨true, true⟩
+def spec40 : Variant := ⟨false, true, false, false⟩
+def lf9ro : Variant := ⟨true, true, false, false⟩
 /-- the result store without `xl`: the call results only meet the in-list rules -/
-def noXl : Variant := ⟨false, false⟩
+def noXl : Variant := ⟨false, false, false, false⟩
+def spec41 : Variant := ⟨true, true, true, false⟩
+/-- round 41 with the `rw`-only DM1 (for comparison) -/
+def spec41rw : Variant := ⟨true, true, true, true⟩
 
-/-- `mergeEqual` (Q-A, ST10, ST11); with `lf9Keep` the mark exclusions intersect and the kinds join, with no `rw` for a
-    lost mark. -/
+/-- `mergeEqual` (Q-A, ST10, ST11): with `lf9Keep` the round-41 join (`mergeEqual`: the mark exclusions intersect and
+    the kinds join, no `rw` for a lost mark), else the round-40 join (`mergeEqual40`). -/
 def mergeEqualV (v : Variant) (stored row : Row) : Row :=
-  if v.lf9Keep then
-    match stored.concl.mark, row.concl.mark with
-    | .star excluded1, .star excluded2 =>
-      { stored with
-        concl := { stored.concl with mark := .star (natInter excluded1 excluded2) }.withKindOpt
-          (joinOpt stored.concl.kind row.concl.kind) }
-    | _, _ => mergeEqual stored row
-  else mergeEqual stored row
+  if v.lf9Keep then mergeEqual stored row else mergeEqual40 stored row
+
+/-- The engine store insert of the variant: round 41 (`insertNew`) for `spec41`, else round 40 (`insertNew40`). -/
+def insertV (v : Variant) (run1 : Bool) : List Row → Row → List Row :=
+  if v.lf9Keep && v.dMust then insertNew run1 else insertNew40 run1
 
 /-- `joinLeaf` of round 1 with `mergeEqualV`. -/
 def joinLeafV (v : Variant) (a b : Fact) : Option Fact :=
@@ -101,7 +110,9 @@ def hzPair (s n : Row) : Bool := s.premise.base != .zero && n.concl.tail.isMay
 /-- The relation of one store: `s` dominates `n`. -/
 def domV (v : Variant) (store : Store) (s n : Row) : Bool :=
   s != n &&
-    ((sameList s n && (coverLeaf s.concl n.concl || joinLeafV v s.concl n.concl == some s.concl)) ||
+    ((sameList s n && (coverLeaf s.concl n.concl ||
+        (v.dMust && (if v.dMustRw then dMustCoversRw s.concl n.concl else dMustCovers s.concl n.concl)) ||
+        joinLeafV v s.concl n.concl == some s.concl)) ||
      (store == .summary && lj4Covers s n) ||
      (store != .summary && s.premise == n.premise && crossLayerLeaf s.concl n.concl &&
        ((store == .result && v.resultXl && hzPair s n) || saPair s n)))
@@ -422,10 +433,11 @@ def leafSub (run1 : Bool) (small big : Fact) : Bool := (leafClaims run1 small).a
 /-- The relation `RF` (`RE`) of T5 for caller facts (results): one premise, and every claim of `n` is a claim of `s`. -/
 def claimsGe (run1 : Bool) (s n : Row) : Bool := s.premise == n.premise && leafSub run1 n.concl s.concl
 
-/-- H1 counterexamples: the engine path-edge insert (`insertNew`; CURRENT `insertCur`) on a store of up to two rows of
-    one list and a new row of that list loses an edge: no row of the new store has its claims (`claimsGe`). -/
-def h1Fails (spec : Bool) (run1 : Bool) (rows : List Row) : List (List Row × Row) :=
-  let ins := fun (st : List Row) (r : Row) => if spec then insertNew run1 st r else insertCur st r
+/-- H1 counterexamples: the engine path-edge insert (`insertV`: round 40 or 41; CURRENT `insertCur`) on a store of up to
+    two rows of one list and a new row of that list loses an edge: no row of the new store has its claims
+    (`claimsGe`). -/
+def h1Fails (spec : Bool) (v : Variant) (run1 : Bool) (rows : List Row) : List (List Row × Row) :=
+  let ins := fun (st : List Row) (r : Row) => if spec then insertV v run1 st r else insertCur st r
   let rows := if spec then rows else dedup (rows.map Row.forget)
   let stores : List (List Row) := [] :: (rows.map fun r => [r]) ++
     (rows.flatMap fun a => rows.filterMap fun b => if a != b && sameList a b then some (ins [a] b) else none)
@@ -464,9 +476,9 @@ def rowsU (spec : Bool) (rc : RunCtx) (facts : List Row) (flows : List Flow) : L
   dedup (starts.flatMap (rowsOf spec rc flows))
 
 /-- The relation `RW` of T5 for summary rows: the model relation (`domV`: cover, joins, `lj4`), the engine cover
-    (`rowCovers`), and the merge at a position (`mergeEqual`). -/
+    (`rowCovers`), and the merge at a position (`mergeEqualV`). -/
 def summaryGe (v : Variant) (s n : Row) : Bool :=
-  domV v .summary s n || (s != n && (rowCovers s n || (samePos s n && mergeEqual s n == s)))
+  domV v .summary s n || (s != n && (rowCovers s n || (samePos s n && mergeEqualV v s n == s)))
 
 /-- H5 counterexamples: a summary row `s` dominates `n` (`summaryGe`), and a fact meets `n` with a claim that its
     meeting with `s` does not make. -/
@@ -481,7 +493,7 @@ def h5Fails (spec : Bool) (v : Variant) (rc : RunCtx) (facts rows : List Row) : 
 /-- H6 counterexamples (the summary store keeps): the engine insert of summary rows loses a row: no row of the new
     store equals it or dominates it by `summaryGe`. -/
 def h6Fails (spec : Bool) (v : Variant) (run1 : Bool) (rows : List Row) : List (List Row × Row) :=
-  let ins := fun (st : List Row) (r : Row) => if spec then insertNew run1 st r else insertCur st r
+  let ins := fun (st : List Row) (r : Row) => if spec then insertV v run1 st r else insertCur st r
   let stores : List (List Row) := [] :: (rows.map fun r => [r]) ++
     (rows.flatMap fun a => rows.filterMap fun b => if a != b && a.premise == b.premise then some (ins [a] b) else none)
   stores.flatMap fun st => (rows.filter fun n => st.all (·.premise == n.premise)).filterMap fun n =>

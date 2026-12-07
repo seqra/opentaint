@@ -1,0 +1,68 @@
+== round 41, family I, restricted ApSpec.AnyKindsOps.Dir.F limit 2: 235040 sites
+180	R40 DELAY-KIND | R41 EQUAL | R41-rw-only EQUAL | CURRENT DELAY-KIND
+	callee {ret.h = x}, other starts []
+	Origin [p.$(T) → x.[any-taint](T)/∅ D, p.$(T) → x.f.g.[any-taint](T)/∅ D]
+	R41 X' [ret.h.[any-taint](T)/∅ D]
+	R41 X+' [ret.h.[any-taint](T)/∅ D]
+	R41 Y' [ret.h.[any-taint](T)/∅ D]
+856	R40 JOIN-ONLY | R41 EQUAL | R41-rw-only EQUAL | CURRENT EQUAL
+	callee {ret = x clean(A)}, other starts []
+	Origin [p.*/∅ → x.[ro-any] D, p.*/∅ → x.[ro-any]∖{A} D]
+	R41 X' [ret.[ro-any]∖{A} D]
+	R41 X+' [ret.[ro-any]∖{A} D]
+	R41 Y' [ret.[ro-any]∖{A} D]
+1008	R40 EQUAL | R41 DELAY-COARSE | R41-rw-only EQUAL | CURRENT EQUAL
+	callee {ret = x kill/{f}}, other starts []
+	Origin [p.$(T) → x.[any-taint](T)/∅ D, p.$(T) → x.f.[ro-any](T) D]
+	R41 X' [ret.[any-taint](T)/∅ D]
+	R41 X+' [ret.[any-taint](T)/∅ D]
+	R41 Y' [ret.[any-taint](T)/{f} D]
+2064	R40 DELAY-KIND | R41 DELAY-KIND | R41-rw-only DELAY-KIND | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*/{f} N]
+	R41 X' [ret.[rw-any] D]
+	R41 X+' [ret.[rw-any] D]
+	R41 Y' [ret.[ro-any] D]
+504	R40 EQUAL | R41 DELAY-COARSE | R41-rw-only DELAY-COARSE | CURRENT EQUAL
+	callee {ret = x kill/{f}}, other starts []
+	Origin [p.$(T) → x.[any-taint](T)/∅ D, p.$(T) → x.f.[rw-any](T) D]
+	R41 X' [ret.[any-taint](T)/∅ D]
+	R41 X+' [ret.[any-taint](T)/∅ D]
+	R41 Y' [ret.[any-taint](T)/{f} D]
+204	R40 EQUAL | R41 DELAY-KIND | R41-rw-only DELAY-KIND | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.$(T) → x.[any-taint](T)/∅ D, p.$(T) → x.f.[rw-any](T) D]
+	R41 X' [ret.[rw-any](T) D]
+	R41 X+' [ret.[rw-any](T) D]
+	R41 Y' [ret.[any-taint](T)/∅ D]
+408	R40 EQUAL | R41 DELAY-KIND | R41-rw-only EQUAL | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.$(T) → x.[any-taint](T)/∅ D, p.$(T) → x.f.[ro-any](T) D]
+	R41 X' [ret.[any-taint](T)/∅ D, ret.[ro-any](T) D]
+	R41 X+' [ret.[any-taint](T)/∅ D, ret.[ro-any](T) D]
+	R41 Y' [ret.[any-taint](T)/∅ D]
+240	R40 DELAY-KIND | R41 DELAY-KIND | R41-rw-only DELAY-KIND | CURRENT DELAY-KIND
+	callee {ret.h = x}, other starts []
+	Origin [p.$(T) → x.f.[any-taint](T)/∅ D, p.$(T) → x.f.g.[any-taint](T)/∅ D]
+	R41 X' [ret.h.f.[rw-any](T) D]
+	R41 X+' [ret.h.f.[rw-any](T) D]
+	R41 Y' [ret.h.f.[any-taint](T)/∅ D]
+134	R40 DELAY-KIND | R41 EQUAL | R41-rw-only EQUAL | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*∖{A}/∅ N]
+	R41 X' [ret.[ro-any] D]
+	R41 X+' [ret.[ro-any] D]
+	R41 Y' [ret.[ro-any] D]
+221714	R40 EQUAL | R41 EQUAL | R41-rw-only EQUAL | CURRENT EQUAL
+7468	R40 DELAY-COARSE | R41 DELAY-COARSE | R41-rw-only DELAY-COARSE | CURRENT DELAY-COARSE
+	callee {ret = x kill/{f}}, other starts []
+	Origin [p.*/∅ → x.[any-taint]/∅ N, p.*/∅ → x.f.[any-taint]/∅ N]
+	R41 X' [ret.[any-taint]/∅ N]
+	R41 X+' [ret.[any-taint]/∅ N]
+	R41 Y' [ret.[any-taint]/{f} N]
+260	R40 JOIN-ONLY | R41 JOIN-ONLY | R41-rw-only JOIN-ONLY | CURRENT JOIN-ONLY
+	callee {ret.h = x}, other starts []
+	Origin [p.*/∅ → x.f.[any-taint]/{g} N, p.*/∅ → x.f.g.[any-taint]/∅ N]
+	R41 X' [ret.h.f.[any-taint]/{g} N, ret.h.f.[rw-any] D]
+	R41 X+' [ret.h.f.[any-taint]/∅ N]
+	R41 Y' [ret.h.f.[any-taint]/∅ N]

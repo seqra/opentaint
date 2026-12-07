@@ -1,6 +1,7 @@
 # Subsumption invariant: violation report
 
-Status: VIOLATIONS FOUND (round 1, 6 Dec 2026); CLASSIFIED (round 2, 7 Dec 2026): no witness loses a finding. Branch
+Status: VIOLATIONS FOUND (round 1, 6 Dec 2026); CLASSIFIED (round 2, 7 Dec 2026): no witness loses a finding. Spec
+round 41 (7 Dec: LF9 keeps the join, DM1) makes K9 and C10 EQUAL (proof §R9). Branch
 `saloed/bidirectional`. No engine change. No spec rule change. The task: `spec/subsumption-invariant.md`. The proof,
 the model and the counts: `spec/subsumption-invariant-proof.md` (round 1: §1-§8; round 2: §R1-§R8). Lean:
 `spec/lean/ApSpec/SubsumptionInvariant.lean`, §7 (round 1: one `decide +kernel` theorem per witness), and
@@ -57,7 +58,7 @@ class Obj { Obj f, g, h; }
 | K6 | Q-A join `ro ⊔ wo` (summary rows) | the key rule (DV1) | NEW | changes | 3,136 / — / — | `k6_join_key` | EQUAL |
 | K7 | `rw` over `ro`, ST3 (summary rows) | the key rule (DV1) | NEW | changes | 1,296 / — / — | `k7_rw_cover_key` | EQUAL |
 | K8 | promotion, LJ2, span (path edges) | the key rule on the join | NEW | no change | 768 / — / — | `k8_promote_key` | EQUAL (no `xl`: DELAY-KIND) |
-| K9 | Q-A join, LF9 | the join is `rw` | NEW | no change | 2,180 / 2,180 / 2,020 | `k9_lf9_join` | JOIN-ONLY (LF9 keep-ro: EQUAL) |
+| K9 | Q-A join, LF9 | the join is `rw` | NEW | no change | 2,180 / 2,180 / 2,020 | `k9_lf9_join` | JOIN-ONLY (LF9 keep-ro: EQUAL); round 41: EQUAL |
 | C1 | `[any]` over `[any-taint]`, LJ3 | the read of a must premise | PRE | changes | 2,268 / 2,268 / 3,024 | `c1_any_over_must_read` | EQUAL |
 | C2 | promotion, LJ2, span | the read of a must premise | PRE | no change | 13,824 / 13,824 / 14,140 | `c2_promote_read` | EQUAL |
 | C3 | must cover | the call cut | PRE | changes | 792 / 792 / 1,792 | `c3_must_cover_cut` | DELAY-COARSE |
@@ -67,7 +68,7 @@ class Obj { Obj f, g, h; }
 | C7 | SA (`xl`) | the call cut | PRE | changes | 104 / 104 / 288 | `c7_sa_cut` | DELAY-COARSE |
 | C8 | must cover, run 1 | the run-1 cover: an N result in one order only | PRE | changes | — / — / 9,404 | `c8_run1_cover_layer` | EQUAL |
 | C9 | promotion, run 1 | as C8 | PRE | changes | — / — / 660 | `c9_run1_promote_layer` | does not occur (G1) |
-| C10 | must cover, run 1 | the run-1 cover and the call cut | PRE | changes | — / — / 4,340 | `c10_run1_cover_shape` | DELAY-KIND |
+| C10 | must cover, run 1 | the run-1 cover and the call cut | PRE | changes | — / — / 4,340 | `c10_run1_cover_shape` | DELAY-KIND; round 41: EQUAL |
 | C11 | LJ2 of rows, run 1 | the run-1 cover vs the join | PRE | no change | — / — / 17,600 | `c11_run1_lj2_layer` | EQUAL |
 | M1 | `xl` outside SA | model only (not reached) | — | — | 43,554 / 43,554 / 174,402 | `m1_xl_flow` | EQUAL |
 
@@ -409,6 +410,9 @@ Round 2 (`k9_lf9`): JOIN-ONLY. Every order delivers the join `x.[rw-any]` D (ST1
 per mark: the mark A has only the flow of the derivation `x.[ro-any]`, and that derivation is `ro`. This is the user
 reading of 7 Dec. It is a spec change (LF9, ST10, ST11): OPEN (proof §R7, O1).
 
+Round 41 (spec/any-kinds.md: LF9 keeps the join, user decision on O1): EQUAL. The join of `x.[ro-any]` and
+`x.[ro-any]∖{markA}` is `x.[ro-any]` (ST10, ST11).
+
 ## Part B. PRE causes (CURRENT has them)
 
 ### C1. An `[any]` fact covers a must fact; only the must fact reads a must premise
@@ -533,6 +537,10 @@ keeps the must D fact of the join.
 
 Round 2 (`c3_c7`): DELAY-KIND. The cut `[rw-any]` D leaf and the must D leaf claim the same locations; the D layer
 has no must-over-`[any]` cover (proof §R7, O3).
+
+Round 41: DELAY-KIND (no change). Its two D leaves `r.h.f.[rw-any](T)` and `r.h.f.[any-taint](T)/∅` are at one path,
+where LJ3 lets the `[rw-any]` leaf cover the must leaf; DM1 acts only strictly below (proof §R9). They claim the same
+triples.
 
 ### C5. SA and a D row: no D rule relates the results
 
@@ -719,6 +727,9 @@ in the D layer has no must-over-`[any]` case).
 Round 2 (`c8_c11_run1`): DELAY-KIND. Without exclusions (G1) the row is `x.*/∅ → ret.h.*/∅` D; the results are
 `r.h.[any-taint](T)/∅` D and, in the order that delivers `B`, the cut `r.h.f.[rw-any](T)` D. Both claim the same
 locations. The delay stays without exclusions, because the D layer has no must-over-`[any]` cover (proof §R7, O3).
+
+Round 41 (DM1, user decision on O3): EQUAL. The D must leaf `r.h.[any-taint](T)/∅` drops the cut leaf
+`r.h.f.[rw-any](T)` D below it.
 
 ### C11. Run 1: the LJ2 join keeps N, the run-1 cover gives D (no order change)
 
