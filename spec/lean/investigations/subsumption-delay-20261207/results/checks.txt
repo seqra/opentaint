@@ -1,0 +1,64 @@
+== restricted ApSpec.AnyKindsOps.Dir.F limit 2, NEW: 508 caller facts, 26 flows
+  H1 path-edge insert keeps the claims: 0 counterexamples
+  H2 caller store relation (cover, joins, SA) keeps the claims: 0 counterexamples
+  H2 result store relation (cover, joins, SA, HZ1) keeps the claims: 0 counterexamples
+  info: joins that would drop a part they do not cover: 0 counterexamples
+  hF the composition is monotone in the claims: 0 counterexamples
+  H3 one fact is sound: 0 counterexamples
+  157 callee rows
+  H6 summary insert keeps (summaryGe): 0 counterexamples
+  H5 summary domination keeps the application: 0 counterexamples
+== restricted ApSpec.AnyKindsOps.Dir.F limit 2, CURRENT: 420 caller facts, 26 flows
+  H1 path-edge insert keeps the claims: 0 counterexamples
+  H2 caller store relation (cover, joins, SA) keeps the claims: 0 counterexamples
+  H2 result store relation (cover, joins, SA, HZ1) keeps the claims: 0 counterexamples
+  info: joins that would drop a part they do not cover: 0 counterexamples
+  hF the composition is monotone in the claims: 0 counterexamples
+  H3 one fact is sound: 0 counterexamples
+  151 callee rows
+  H6 summary insert keeps (summaryGe): 0 counterexamples
+  H5 summary domination keeps the application: 0 counterexamples
+== restricted ApSpec.AnyKindsOps.Dir.B limit 2, NEW: 292 caller facts, 26 flows
+  H1 path-edge insert keeps the claims: 0 counterexamples
+  H2 caller store relation (cover, joins, SA) keeps the claims: 0 counterexamples
+  H2 result store relation (cover, joins, SA, HZ1) keeps the claims: 0 counterexamples
+  info: joins that would drop a part they do not cover: 0 counterexamples
+  hF the composition is monotone in the claims: 0 counterexamples
+  H3 one fact is sound: 0 counterexamples
+  87 callee rows
+  H6 summary insert keeps (summaryGe): 0 counterexamples
+  H5 summary domination keeps the application: 0 counterexamples
+== restricted ApSpec.AnyKindsOps.Dir.B limit 2, CURRENT: 220 caller facts, 26 flows
+  H1 path-edge insert keeps the claims: 0 counterexamples
+  H2 caller store relation (cover, joins, SA) keeps the claims: 0 counterexamples
+  H2 result store relation (cover, joins, SA, HZ1) keeps the claims: 0 counterexamples
+  info: joins that would drop a part they do not cover: 0 counterexamples
+  hF the composition is monotone in the claims: 0 counterexamples
+  H3 one fact is sound: 0 counterexamples
+  81 callee rows
+  H6 summary insert keeps (summaryGe): 0 counterexamples
+  H5 summary domination keeps the application: 0 counterexamples
+== run1 ApSpec.AnyKindsOps.Dir.F limit 2, NEW: 188 caller facts, 26 flows
+  H1 path-edge insert keeps the claims: 0 counterexamples
+  H2 caller store relation (cover, joins, SA) keeps the claims: 0 counterexamples
+  H2 result store relation (cover, joins, SA, HZ1) keeps the claims: 0 counterexamples
+  info: joins that would drop a part they do not cover: 0 counterexamples
+  hF the composition is monotone in the claims: 0 counterexamples
+  H3 one fact is sound: 0 counterexamples
+  20 callee rows
+  H6 summary insert keeps (summaryGe): 0 counterexamples
+  H5 summary domination keeps the application: 0 counterexamples
+== run1 ApSpec.AnyKindsOps.Dir.F limit 2, CURRENT: 132 caller facts, 26 flows
+  H1 path-edge insert keeps the claims: 0 counterexamples
+  H2 caller store relation (cover, joins, SA) keeps the claims: 0 counterexamples
+  H2 result store relation (cover, joins, SA, HZ1) keeps the claims: 0 counterexamples
+  info: joins that would drop a part they do not cover: 0 counterexamples
+  hF the composition is monotone in the claims: 0 counterexamples
+  H3 one fact is sound: 0 counterexamples
+  16 callee rows
+  H6 summary insert keeps (summaryGe): 0 counterexamples
+  H5 summary domination keeps the application: 0 counterexamples
+
+real	2m0.069s
+user	1m59.634s
+sys	0m0.036s

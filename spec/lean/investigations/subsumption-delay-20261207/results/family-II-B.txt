@@ -1,0 +1,24 @@
+== family II, restricted ApSpec.AnyKindsOps.Dir.B limit 2: 189800 sites
+432	NEW DELAY-KIND | LF9-keep DELAY-KIND | no-xl DELAY-KIND | CURRENT EQUAL
+	callee {ret = x; ret = x kill/{f}}, other starts []
+	Origin [p.*/∅ → x.[ro-any] D]
+	X' [ret.[rw-any] D]
+	X+' [ret.[rw-any] D]
+	Y' [ret.[ro-any] D]
+184	NEW JOIN-ONLY | LF9-keep EQUAL | no-xl JOIN-ONLY | CURRENT EQUAL
+	callee {ret = x.f; ret = x.f clean(A)}, other starts []
+	Origin [p.*/∅ → x.*∖{A}/∅ N]
+	X' [ret.[ro-any]∖{A} D]
+	X+' [ret.[rw-any]∖{A} D]
+	Y' [ret.[rw-any]∖{A} D]
+188854	NEW EQUAL | LF9-keep EQUAL | no-xl EQUAL | CURRENT EQUAL
+330	NEW DELAY-KIND | LF9-keep EQUAL | no-xl DELAY-KIND | CURRENT EQUAL
+	callee {ret = x; ret = x clean(A)}, other starts []
+	Origin [p.*/∅ → x.[ro-any] D]
+	X' [ret.[rw-any] D]
+	X+' [ret.[rw-any] D]
+	Y' [ret.[ro-any] D]
+
+real	2m50.198s
+user	2m49.575s
+sys	0m0.228s

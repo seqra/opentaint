@@ -1,0 +1,54 @@
+== family I, restricted ApSpec.AnyKindsOps.Dir.F limit 2: 225680 sites
+2064	NEW DELAY-KIND | LF9-keep DELAY-KIND | no-xl DELAY-KIND | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*/{f} N]
+	X' [ret.[rw-any] D]
+	X+' [ret.[rw-any] D]
+	Y' [ret.[ro-any] D]
+7468	NEW DELAY-COARSE | LF9-keep DELAY-COARSE | no-xl DELAY-COARSE | CURRENT DELAY-COARSE
+	callee {ret = x kill/{f}}, other starts []
+	Origin [p.*/∅ → x.[any-taint]/∅ N, p.*/∅ → x.f.[any-taint]/∅ N]
+	X' [ret.[any-taint]/∅ N]
+	X+' [ret.[any-taint]/∅ N]
+	Y' [ret.[any-taint]/{f} N]
+856	NEW JOIN-ONLY | LF9-keep EQUAL | no-xl JOIN-ONLY | CURRENT EQUAL
+	callee {ret = x clean(A)}, other starts []
+	Origin [p.*/∅ → x.[ro-any] D, p.*/∅ → x.[ro-any]∖{A} D]
+	X' [ret.[ro-any]∖{A} D]
+	X+' [ret.[rw-any]∖{A} D]
+	Y' [ret.[rw-any]∖{A} D]
+211790	NEW EQUAL | LF9-keep EQUAL | no-xl EQUAL | CURRENT EQUAL
+134	NEW DELAY-KIND | LF9-keep EQUAL | no-xl DELAY-KIND | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*∖{A}/∅ N]
+	X' [ret.[rw-any] D]
+	X+' [ret.[rw-any] D]
+	Y' [ret.[ro-any] D]
+420	NEW DELAY-KIND | LF9-keep DELAY-KIND | no-xl DELAY-KIND | CURRENT DELAY-KIND
+	callee {ret.h = x}, other starts []
+	Origin [p.$(T) → x.[any-taint](T)/∅ D, p.$(T) → x.f.g.[any-taint](T)/∅ D]
+	X' [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+	X+' [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+	Y' [ret.h.[any-taint](T)/∅ D]
+160	NEW JOIN-ONLY | LF9-keep JOIN-ONLY | no-xl DELAY-KIND | CURRENT JOIN-ONLY
+	callee {ret.h = x}, other starts []
+	Origin [p.*/∅ → x.f.[any-taint]/{g} N, p.*/∅ → x.f.g.[any-taint]/∅ N]
+	X' [ret.h.f.[any-taint]/{g} N, ret.h.f.[rw-any] D]
+	X+' [ret.h.f.[any-taint]/∅ N]
+	Y' [ret.h.f.[any-taint]/∅ N]
+100	NEW JOIN-ONLY | LF9-keep JOIN-ONLY | no-xl JOIN-ONLY | CURRENT JOIN-ONLY
+	callee {ret.h = x}, other starts []
+	Origin [zero.$(m0) → x.f.[any-taint](T)/{g} N, zero.$(m0) → x.f.g.[any-taint](T)/∅ N]
+	X' [ret.h.f.[any-taint](T)/{g} N, ret.h.f.[rw-any](T) D]
+	X+' [ret.h.f.[any-taint](T)/∅ N]
+	Y' [ret.h.f.[any-taint](T)/∅ N]
+2688	NEW EQUAL | LF9-keep EQUAL | no-xl DELAY-KIND | CURRENT EQUAL
+	callee {ret.h = x}, other starts []
+	Origin [p.*/∅ → x.[any-taint]/∅ N, p.*/∅ → x.f.g.[any-taint]/∅ N]
+	X' [ret.h.[any-taint]/∅ N]
+	X+' [ret.h.[any-taint]/∅ N]
+	Y' [ret.h.[any-taint]/∅ N]
+
+real	1m59.414s
+user	1m58.890s
+sys	0m0.148s

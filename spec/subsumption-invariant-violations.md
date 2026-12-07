@@ -1,14 +1,23 @@
 # Subsumption invariant: violation report
 
-Status: VIOLATIONS FOUND, 6 Dec 2026, branch `saloed/bidirectional`. No engine change. No spec rule change. The task:
-`spec/subsumption-invariant.md`. The proof, the model and the counts: `spec/subsumption-invariant-proof.md`. Lean:
-`spec/lean/ApSpec/SubsumptionInvariant.lean`, §7 (one `decide +kernel` theorem per witness; axioms: `propext` only).
+Status: VIOLATIONS FOUND (round 1, 6 Dec 2026); CLASSIFIED (round 2, 7 Dec 2026): no witness loses a finding. Branch
+`saloed/bidirectional`. No engine change. No spec rule change. The task: `spec/subsumption-invariant.md`. The proof,
+the model and the counts: `spec/subsumption-invariant-proof.md` (round 1: §1-§8; round 2: §R1-§R8). Lean:
+`spec/lean/ApSpec/SubsumptionInvariant.lean`, §7 (round 1: one `decide +kernel` theorem per witness), and
+`spec/lean/ApSpec/SubsumptionDelay.lean`, §8 (round 2: the witnesses at a call site); axioms: `propext` only.
 
 The invariant: if `A` subsumes `B`, then `f(A)` subsumes `f(B)`. Each section below gives one root cause: the two
 `Origin` edges `A` and `B`, the `F` edge, the sets `X'` and `Y'` of the scheme, the final sets of the two arrival
 orders, the count of the class, the theorem, and Java code that makes the three edges by the rows of
 `spec/any-kinds.md`. The code is INFERENCE: it follows the spec rows that the comments name; it was not run on the
 engine.
+
+Round 2 (the user review of 7 Dec) puts each witness at a call site: the callee code of the snippet, the starts that
+the caller facts emit, the rows of these starts, and three result sets `X'`, `X⁺'`, `Y'` (proof §R2). Its verdict is
+EQUAL, JOIN-ONLY, DELAY-KIND, DELAY-COARSE or LOSS (proof §R3). No witness is LOSS, and T5 `no_loss` with the checks
+of proof §R6.2 shows that no arrival order loses a finding in the bounded model. Each section ends with its round-2
+verdict. Round 1 read the `ro` (`wo`) of K1-K5 as refuted by the dropped derivation; that reading is wrong (proof §R1,
+E1) and is marked CORRECTED in those sections.
 
 ## Notation
 
@@ -24,7 +33,8 @@ The Notation of `spec/any-kinds.md` and of `spec/subsumption-invariant-proof.md`
 | `id(a)` | `return a;`, read through its TAINT STAR start (D, DS1): a must caller fact gives a must D result (CA14, MD8) |
 | `cm(a)` | `// rule: CopyMark(markT, arg(0) → result)`: a `$` result with the concrete mark (TR15) |
 | `T`, `markT` | the concrete mark of the model (`mT`); `∖[3]` is the mark exclusion `∖{markA}` |
-| class | the explorer class: origin, direction, rule, cause, reach, order (proof, Notation) |
+| class | the explorer class: origin, direction, rule, cause, reach, order (proof, Notation). Its word LOSS names an edge of `X'` that no edge of `Y'` subsumes, not a finding loss (proof §R1, E2) |
+| Round 2 | the verdict at a call site (proof §R3): NEW round 40; in brackets when another rule set differs (LF9 keep-ro, no `xl`, CURRENT) |
 
 Counts: realistic universe, `F / B / run 1`, MEASURED (`results/classes.tsv`). `—`: the class does not occur in that
 run.
@@ -37,29 +47,33 @@ class Obj { Obj f, g, h; }
 
 ## Summary
 
-| ID | Rule (store) | What breaks | Origin | Order | Realistic count F / B / run 1 | Theorem |
-| --- | --- | --- | --- | --- | --- | --- |
-| K1 | STAR cover (path edges) | the call kind CA1 vs CA2 | NEW | changes | 2,212 / 2,212 / 1,876 | `k1_star_cover_kind` |
-| K2 | LJ2 join (path edges) | the call kind | NEW | changes | 608 / 608 / 512 | `k2_lj2_kind` |
-| K3 | STAR cover (summary rows) | `moveKind` | NEW | changes | 1,144 / 1,144 / 1,090 | `k3_summary_star_cover_kind` |
-| K4 | LJ4 (summary rows) | `moveKind` | NEW | changes | 120 / 120 / 810 | `k4_lj4_kind` |
-| K5 | STAR cover, LJ2 (path edges) | the cut kind CT1 vs CT2 | NEW | changes | 196 / 196 / 124 | `k5_star_cover_cut` |
-| K6 | Q-A join `ro ⊔ wo` (summary rows) | the key rule (DV1) | NEW | changes | 3,136 / — / — | `k6_join_key` |
-| K7 | `rw` over `ro`, ST3 (summary rows) | the key rule (DV1) | NEW | changes | 1,296 / — / — | `k7_rw_cover_key` |
-| K8 | promotion, LJ2, span (path edges) | the key rule on the join | NEW | no change | 768 / — / — | `k8_promote_key` |
-| K9 | Q-A join, LF9 | the join is `rw` | NEW | no change | 2,180 / 2,180 / 2,020 | `k9_lf9_join` |
-| C1 | `[any]` over `[any-taint]`, LJ3 | the read of a must premise | PRE | changes | 2,268 / 2,268 / 3,024 | `c1_any_over_must_read` |
-| C2 | promotion, LJ2, span | the read of a must premise | PRE | no change | 13,824 / 13,824 / 14,140 | `c2_promote_read` |
-| C3 | must cover | the call cut | PRE | changes | 792 / 792 / 1,792 | `c3_must_cover_cut` |
-| C4 | promotion | the call cut | PRE | changes | 80 / 80 / 200 | `c4_promote_cut` |
-| C5 | SA (`xl`) | a D row: no D rule | PRE | changes | 1,362 / 1,362 / 5,618 | `c5_sa_demote` |
-| C6 | SA (`xl`) | the `[any]` shape | PRE | changes | 768 / 768 / — | `c6_sa_shape` |
-| C7 | SA (`xl`) | the call cut | PRE | changes | 104 / 104 / 288 | `c7_sa_cut` |
-| C8 | must cover, run 1 | the run-1 cover: an N result in one order only | PRE | changes | — / — / 9,404 | `c8_run1_cover_layer` |
-| C9 | promotion, run 1 | as C8 | PRE | changes | — / — / 660 | `c9_run1_promote_layer` |
-| C10 | must cover, run 1 | the run-1 cover and the call cut | PRE | changes | — / — / 4,340 | `c10_run1_cover_shape` |
-| C11 | LJ2 of rows, run 1 | the run-1 cover vs the join | PRE | no change | — / — / 17,600 | `c11_run1_lj2_layer` |
-| M1 | `xl` outside SA | model only (not reached) | — | — | 43,554 / 43,554 / 174,402 | `m1_xl_flow` |
+| ID | Rule (store) | What breaks | Origin | Order | Realistic count F / B / run 1 | Theorem | Round 2 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| K1 | STAR cover (path edges) | the call kind CA1 vs CA2 | NEW | changes | 2,212 / 2,212 / 1,876 | `k1_star_cover_kind` | DELAY-KIND (CURRENT EQUAL) |
+| K2 | LJ2 join (path edges) | the call kind | NEW | changes | 608 / 608 / 512 | `k2_lj2_kind` | DELAY-KIND |
+| K3 | STAR cover (summary rows) | `moveKind` | NEW | changes | 1,144 / 1,144 / 1,090 | `k3_summary_star_cover_kind` | DELAY-KIND |
+| K4 | LJ4 (summary rows) | `moveKind` | NEW | changes | 120 / 120 / 810 | `k4_lj4_kind` | DELAY-KIND |
+| K5 | STAR cover, LJ2 (path edges) | the cut kind CT1 vs CT2 | NEW | changes | 196 / 196 / 124 | `k5_star_cover_cut` | DELAY-KIND |
+| K6 | Q-A join `ro ⊔ wo` (summary rows) | the key rule (DV1) | NEW | changes | 3,136 / — / — | `k6_join_key` | EQUAL |
+| K7 | `rw` over `ro`, ST3 (summary rows) | the key rule (DV1) | NEW | changes | 1,296 / — / — | `k7_rw_cover_key` | EQUAL |
+| K8 | promotion, LJ2, span (path edges) | the key rule on the join | NEW | no change | 768 / — / — | `k8_promote_key` | EQUAL (no `xl`: DELAY-KIND) |
+| K9 | Q-A join, LF9 | the join is `rw` | NEW | no change | 2,180 / 2,180 / 2,020 | `k9_lf9_join` | JOIN-ONLY (LF9 keep-ro: EQUAL) |
+| C1 | `[any]` over `[any-taint]`, LJ3 | the read of a must premise | PRE | changes | 2,268 / 2,268 / 3,024 | `c1_any_over_must_read` | EQUAL |
+| C2 | promotion, LJ2, span | the read of a must premise | PRE | no change | 13,824 / 13,824 / 14,140 | `c2_promote_read` | EQUAL |
+| C3 | must cover | the call cut | PRE | changes | 792 / 792 / 1,792 | `c3_must_cover_cut` | DELAY-COARSE |
+| C4 | promotion | the call cut | PRE | changes | 80 / 80 / 200 | `c4_promote_cut` | DELAY-KIND |
+| C5 | SA (`xl`) | a D row: no D rule | PRE | changes | 1,362 / 1,362 / 5,618 | `c5_sa_demote` | EQUAL |
+| C6 | SA (`xl`) | the `[any]` shape | PRE | changes | 768 / 768 / — | `c6_sa_shape` | DELAY-COARSE |
+| C7 | SA (`xl`) | the call cut | PRE | changes | 104 / 104 / 288 | `c7_sa_cut` | DELAY-COARSE |
+| C8 | must cover, run 1 | the run-1 cover: an N result in one order only | PRE | changes | — / — / 9,404 | `c8_run1_cover_layer` | EQUAL |
+| C9 | promotion, run 1 | as C8 | PRE | changes | — / — / 660 | `c9_run1_promote_layer` | does not occur (G1) |
+| C10 | must cover, run 1 | the run-1 cover and the call cut | PRE | changes | — / — / 4,340 | `c10_run1_cover_shape` | DELAY-KIND |
+| C11 | LJ2 of rows, run 1 | the run-1 cover vs the join | PRE | no change | — / — / 17,600 | `c11_run1_lj2_layer` | EQUAL |
+| M1 | `xl` outside SA | model only (not reached) | — | — | 43,554 / 43,554 / 174,402 | `m1_xl_flow` | EQUAL |
+
+The round-1 counts are per triple `(A, B, F)` of the literal scheme. The round-1 B counts include must edges, and the
+run-1 counts include edges with field exclusions; a B run and run 1 do not have them (proof §R1, G1, G3). Round 2 does
+not recount these classes; its census is per call site (proof §R6.3).
 
 How the counts group the explorer classes (realistic universe):
 
@@ -105,10 +119,18 @@ static Obj m(Obj p, Obj z, boolean c) {   // start p.*/∅ N (restricted F run, 
 
 Why: the kind of a call result depends on the exclusion of the caller fact (CA1, CA2). The STAR cover drops the fact
 with the larger exclusion. On the branch `c`, `w` returns `z`, so no location of `r` comes from `p`. The order `A first`
-keeps `r.[ro-any]`; the edge that refutes `ro` is gone before the call reads it. K.4 needs the stored kind to hold on
-each derivation that it joins. The order `B first` joins both derivations and gives `rw`. The spec already uses this
-argument for summary rows: Z2 and ST9b (round 40) keep both rows, because "the STAR row can hold a `/{g}` derivation".
-K1 is the same fact at a call site.
+keeps `r.[ro-any]`; the order `B first` joins both derivations and gives `rw`. The spec uses a similar argument for
+summary rows: Z2 and ST9b (round 40) keep both rows, because "the STAR row can hold a `/{g}` derivation". K1 is the
+same fact at a call site.
+
+CORRECTED (round 2): round 1 said here that the branch `c` refutes `ro` and that the order `A first` loses that
+refutation. That is wrong. K.1 reads `conn` as the may union of the derivations of the run. On the derivation through
+`A`, every location of `r` comes from `p.f`, so `ro` holds on that derivation, and so on every union with it (T1
+`holds_mono`). The branch `c` adds a derivation; it refutes nothing. The same holds for Z2 (proof §R7, O5).
+
+Round 2 (call site, `k1_k5_delay`): DELAY-KIND. `A` and `B` emit the same start `x.*/∅` N; the callee gives it the
+row `F`. The order `A first` gives `r.[ro-any]` D, the order `B first` `r.[rw-any]` D. Both claim every location of
+`r`. No loss; the `rw` of one order delays termination (the user reading of 7 Dec). CURRENT: EQUAL (no kinds).
 
 ### K2. The LJ2 join gives an instance that the row premise contains
 
@@ -140,6 +162,8 @@ static Obj m(Obj p, Obj z, boolean c) {   // start p.*/∅ N
 Why: as K1. On the `else` branch `w` returns `z`. `A first` delivers `A` and `J`: both read `ro`. `B first` delivers
 `B` and `J`: `rw ⊔ ro = rw`. A TAINT form uses the span join (`span kind order`).
 
+Round 2 (`k1_k5_delay`): DELAY-KIND, as K1.
+
 ### K3. The STAR cover of summary rows hides the write that `moveKind` reads
 
 Blurb: the summary-side form of K1. Two callee rows with a STAR target; the covered row has an exclusion, so an `ro`
@@ -167,6 +191,10 @@ static Obj m(Obj p, Obj z, boolean c) {   // start p.*/∅ N
 
 Why: on the branch `c`, `r.f` holds `z`, which does not come from `p`. The cover removes the row that gives `rw`. With
 a field limit, the same cover gives K3 with cut kinds (`cover cut order`, summary side).
+
+Round 2 (`k1_k5_delay`): DELAY-KIND. The two flows of `w` give the rows `A` and `B` for the one start `x.*/∅` N; the
+summary store keeps `A`. With `A` only, `F` gives `r.[ro-any]` D, which is sound and precise (T1); the order that
+delivers `B` too gives `r.[rw-any]` D. Both claim every location of `r`: a termination delay (the user reading).
 
 ### K4. LJ4 hides the TAINT row that `moveKind` reads
 
@@ -198,6 +226,8 @@ static Obj m(Obj p, Obj z, boolean c) {   // TAINT STAR start p.*(T)/∅ D
 
 Why: as K3. The FLOW row has no write on its derivation that the TAINT row has: LJ4 compares one leaf with one leaf,
 not the derivations.
+
+Round 2 (`k1_k5_delay`): DELAY-KIND, as K3; the FLOW start `x.*/∅` N comes from another caller (LJ4).
 
 ### K5. The STAR cover and the call cut
 
@@ -231,6 +261,11 @@ static Obj m(Obj p, Obj z, boolean c) {   // start p.*/∅ N
 
 Why: `wo` claims that every premise location lands below `r.h.f`. On the branch `c`, the start value of `p.f` reaches
 nothing. The cover removes that derivation before the cut reads it.
+
+CORRECTED (round 2): as K1. On the derivation through `A`, every premise location lands below `r.h.f`, so `wo` holds on
+the union (T1). The branch `c` does not refute it.
+
+Round 2 (`k1_k5_delay`): DELAY-KIND, as K1 with the cut kinds (`wo` vs `rw`, CT1, CT2).
 
 ### K6. The key rule reads `ro` before the kind join (DV1)
 
@@ -270,6 +305,12 @@ Why: DV1 says: "the produced fact of the first delivery stays (sound on its deri
 more than CURRENT". The re-delivery of the user rule cannot remove a produced fact. So the final store depends on the
 order. On the `else` branch, `r.h` is a new object; only `r.h.g` holds a value of `p`.
 
+Round 2 (call site, `k6_k7_equal`): EQUAL. The caller fact `x.[any-taint]/∅` N emits the must start (K12). The callee
+gives it the row `x.[any-taint]/∅ → ret.h.[any-taint]/∅` N (the flow `t.h = x.f`) and the cut row `ret.h.[rw-any]` D.
+In every order the result is `r.h.[any-taint]/∅` N: it covers the D replies of the STAR-start rows `A`, `B` and their
+join (SB1; HZ1 on the hand-off, SA at a ZERO premise). Without the cross-layer rule it is EQUAL too (each order keeps
+the same D leaf). The user reading (SA) agrees.
+
 ### K7. The `rw` row over the `ro` row and the key rule (DV1)
 
 Blurb: ST3: a stored `rw` row takes an `ro` row with no delivery. ST2: a stored `ro` row changes to `rw` and is
@@ -296,6 +337,8 @@ static Obj m(Obj p, boolean c) {  // must start p.[any-taint]/∅ N
 ```
 
 Why: as K6.
+
+Round 2 (`k6_k7_equal`): EQUAL, as K6.
 
 ### K8. The promotion makes the key rule fire (no order change)
 
@@ -325,6 +368,10 @@ static Obj m(Obj p) {             // must start p.[any-taint]/∅ N
 
 Why: `f(J)` is more than `f(A) ⊔ f(B)`. The engine delivers `J` in both orders, so the final store does not change.
 The scheme fails because it compares with the parts.
+
+Round 2 (`k8_equal`): EQUAL. The parts emit their own starts (`x.[any-taint]/{f}` N, `x.f.*/∅` N, `x.$` N), the join
+emits `x.[any-taint]/∅` N; every order gives `r.[any-taint]/∅` N. Without the cross-layer rule in the result store:
+DELAY-KIND (the order with the parts also keeps `r.[rw-any]` D): the termination delay of the user reading.
 
 ### K9. The kind join LF9 (no order change)
 
@@ -356,6 +403,11 @@ static Obj m(Obj p, boolean c) {  // start p.*/∅ N
 Why: LF9 gives `rw` because one derivation has no flow for `markA`. After `F`, no result has a flow for `markA`, so
 the reason of LF9 is gone. The join loses `ro`; the parts keep it. Precision only; the final store does not change with
 the order.
+
+Round 2 (`k9_lf9`): JOIN-ONLY. Every order delivers the join `x.[rw-any]` D (ST11), so every order gives
+`r.[rw-any]∖{A}` D. With LF9 keep-ro (the join keeps `ro`): EQUAL. T2 `lf9_keep_ro` proves that keeping `ro` is sound
+per mark: the mark A has only the flow of the derivation `x.[ro-any]`, and that derivation is `ro`. This is the user
+reading of 7 Dec. It is a spec change (LF9, ST10, ST11): OPEN (proof §R7, O1).
 
 ## Part B. PRE causes (CURRENT has them)
 
@@ -389,6 +441,10 @@ static Obj m(boolean c) {         // ZERO start
 Why: the cover is a claim about locations; the read of a premise is a claim about the shape of the fact. `A` reads
 other premises of `w` (a STAR start), so this result goes, and coarser results replace it.
 
+Round 2 (call site, `c1_c2_equal`): EQUAL. `A` emits its own STAR starts and gets `r.[rw-any](T)` D from their rows; that
+result covers what `B` reads from the must premise. The user reading: a must start comes only from a delivered must
+fact (the emission), so a dropped must fact emits nothing and needs nothing.
+
 ### C2. A join makes a must fact that a must premise reads (no order change)
 
 Blurb: as K8, with a must premise: the parts do not read it, the join does.
@@ -412,6 +468,11 @@ static Obj m(Obj p) {             // must start p.[any-taint]/∅ N
   return w(x);                    // only the join reads the must premise: r.[any-taint]/∅ N
 }
 ```
+
+Round 2 (`c1_c2_equal`): EQUAL. The join emits the must start and reads the must premise. Without the join, the parts
+emit their own starts (`x.[any-taint]/{f}` N, `x.f.*/∅` N, `x.$` N), and their rows give the same final result. The user
+reading: "merge before the call: the summary applies; no merge: the initial facts are emitted and give new applicable
+summary edges".
 
 ### C3. The must cover and the call cut
 
@@ -440,6 +501,10 @@ static Obj m(boolean c) {         // ZERO start
 
 Why: the cut result claims `r.h.f.f` too, which `A` excludes. The order `B first` has one D fact more.
 
+Round 2 (`c3_c7`): DELAY-COARSE. The order that delivers `B` keeps the cut `r.h.f.[rw-any](T)` D beside
+`r.h.f.[any-taint](T)/{f}` N; it claims `r.h.f.f`, which no flow makes. No loss; one order keeps a coarser D leaf: a
+termination delay (the user reading).
+
 ### C4. The promotion and the call cut
 
 | | |
@@ -465,6 +530,9 @@ static Obj m() {                  // ZERO start
 
 Why: the cut result of `B` is `[rw-any]` D, which covers the must D result of `A`. `B first` keeps `[rw-any]`; `A first`
 keeps the must D fact of the join.
+
+Round 2 (`c3_c7`): DELAY-KIND. The cut `[rw-any]` D leaf and the must D leaf claim the same locations; the D layer
+has no must-over-`[any]` cover (proof §R7, O3).
 
 ### C5. SA and a D row: no D rule relates the results
 
@@ -496,6 +564,8 @@ static Obj m(boolean c) {         // ZERO start
 Why: the D `$` fact is inside the region of the must D fact, so it adds no location. But the D rules do not see this,
 so the order `B first` has one D fact more.
 
+Round 2 (`c3_c7`): EQUAL.
+
 ### C6. SA and the `[any]` shape
 
 | | |
@@ -525,6 +595,8 @@ static Obj m(boolean c) {         // ZERO start
 Why: the `[rw-any]` D result claims `r.f` too, which `w` overwrites. So the order `B first` has a D fact that the
 derivation through `A` does not support.
 
+Round 2 (`c3_c7`): DELAY-COARSE, as C3: `r.[rw-any](T)` D claims `r.f`, which `w` overwrites.
+
 ### C7. SA and the call cut
 
 | | |
@@ -552,6 +624,8 @@ static Obj m(boolean c) {         // ZERO start
 ```
 
 Why: as C3, for the cross-layer cover.
+
+Round 2 (`c3_c7`): DELAY-COARSE, as C3.
 
 ### C8. Run 1: the run-1 cover demotes the result of the cover, not of the covered fact
 
@@ -585,6 +659,10 @@ Why: the order `B first` has the N fact `r.f.[any-taint](T)/∅`; the order `A f
 confirms a result in run 1; a D fact needs a later run. So the run-1 result at `r.f` depends on the order. The summary
 side has the same class (7,660): two rows `x.*/∅ → ret.[any-taint]/{f}` N and `x.*/∅ → ret.h.[any-taint]/∅` N.
 
+Round 2 (call site, `c8_c11_run1`): EQUAL. Run 1 has no exclusions (spec Y2, G1): the run-1 write `x.g = null` gives
+the row `x.*/∅ → ret.*/∅` D (TR3a, DS4), not the row `F` of round 1. With that row both facts give D results, and the
+orders agree (the user reading).
+
 ### C9. Run 1: the promotion (as C8)
 
 | | |
@@ -604,6 +682,9 @@ static Obj m() {                  // ZERO start
   return w(x);
 }
 ```
+
+Round 2 (`c8_c11_run1`, `sC9.real = false`): does not occur. `A = x.[any-taint](T)/{f}` has an exclusion, and run 1
+has none (G1).
 
 ### C10. Run 1: the must cover and the call cut
 
@@ -635,6 +716,10 @@ static Obj m(boolean c) {         // ZERO start
 Why: the run-1 cover makes the result of `A` D; a D must leaf does not cover the cut `[rw-any]` D leaf below it (LJ3
 in the D layer has no must-over-`[any]` case).
 
+Round 2 (`c8_c11_run1`): DELAY-KIND. Without exclusions (G1) the row is `x.*/∅ → ret.h.*/∅` D; the results are
+`r.h.[any-taint](T)/∅` D and, in the order that delivers `B`, the cut `r.h.f.[rw-any](T)` D. Both claim the same
+locations. The delay stays without exclusions, because the D layer has no must-over-`[any]` cover (proof §R7, O3).
+
 ### C11. Run 1: the LJ2 join keeps N, the run-1 cover gives D (no order change)
 
 | | |
@@ -662,6 +747,8 @@ static Obj m(Obj p, Obj z, boolean c) {   // start p.*/∅ N
 Why: two widenings with two layers. The run-1 cover marks a dropped exclusion with D (DS4, K.2: a run-1 D STAR fact
 claims nothing). The LJ2 join drops the exclusions and keeps N. Both orders deliver the join.
 
+Round 2 (`c8_c11_run1`): EQUAL. In run 1 the writes give D rows without exclusions, so no join changes the layer.
+
 ### M1. The cross-layer rule outside SA (model only)
 
 | | |
@@ -678,9 +765,17 @@ HZ (`crossLayerRemaining` at the hand-off) leaves the summary rows in the store.
 / 174,402) are `xl` drops of this kind: FLOW leaves, TAINT leaves at a non-ZERO premise, and summary rows. No code is
 given: the engine does not reach them.
 
+Round 2 (`c8_c11_run1`): EQUAL. The run-1 write gives a D row without an exclusion, and the result store applies
+`xl` only as SA and HZ1 (proof §R1, G4).
+
 ## Part C. Fix directions (OPEN)
 
 Blurb: the directions that the violations suggest. Each is a decision for the user. The proof chose none.
+
+Round 2 (proof §R7): no direction is needed for soundness, because no witness loses a finding. FX1 and FX2 would give up
+`ro` and `wo` results that T1 shows sound. FX5 and FX6 match the round-2 reading (accept). FX7 and FX8 can only shorten
+a termination delay. The round-2 questions O1 (LF9 keeps the joined kind), O2 (the companion `$` row over a field
+write) and O3 (a D must leaf over an `[rw-any]` D leaf below it) are in proof §R7.
 
 | ID | Causes | Direction | Cost or risk |
 | --- | --- | --- | --- |

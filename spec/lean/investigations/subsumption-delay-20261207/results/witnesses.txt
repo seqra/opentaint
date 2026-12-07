@@ -1,0 +1,252 @@
+K1: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x.f}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-KIND | LF9 keep-ro DELAY-KIND | no xl DELAY-KIND | CURRENT EQUAL
+  Origin  [p.*/∅ → x.*/∅ N, p.*/∅ → x.*/{f} N]
+  Origin' [p.*/∅ → x.*/∅ N]
+  starts(Origin)  [x.*/∅ N]
+  starts(Origin') [x.*/∅ N]
+  rows(Origin) [x.*/∅ → ret.[ro-any] D]
+  X'  [ret.[rw-any] D]
+  X+' [ret.[rw-any] D]
+  Y'  [ret.[ro-any] D]
+
+K2: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x.g}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-KIND | LF9 keep-ro DELAY-KIND | no xl DELAY-KIND | CURRENT EQUAL
+  Origin  [p.*/∅ → x.*/{f} N, p.*/∅ → x.*/{g} N]
+  Origin' [p.*/∅ → x.*/∅ N]
+  starts(Origin)  [x.*/∅ N]
+  starts(Origin') [x.*/∅ N]
+  rows(Origin) [x.*/∅ → ret.[ro-any] D]
+  X'  [ret.[rw-any] D]
+  X+' [ret.[rw-any] D]
+  Y'  [ret.[ro-any] D]
+
+K3: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x; ret = x kill/{f}}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-KIND | LF9 keep-ro DELAY-KIND | no xl DELAY-KIND | CURRENT EQUAL
+  Origin  [p.*/∅ → x.[ro-any] D]
+  Origin' [p.*/∅ → x.[ro-any] D]
+  starts(Origin)  [x.*/∅ N]
+  starts(Origin') [x.*/∅ N]
+  rows(Origin) [x.*/∅ → ret.*/∅ N, x.*/∅ → ret.*/{f} N]
+  X'  [ret.[rw-any] D]
+  X+' [ret.[rw-any] D]
+  Y'  [ret.[ro-any] D]
+
+K4: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x; ret = x kill/{f}}, other starts [x.*/∅ N]
+  G1 (can occur): true
+  verdict NEW DELAY-KIND | LF9 keep-ro DELAY-KIND | no xl DELAY-KIND | CURRENT EQUAL
+  Origin  [p.*(T)/∅ → x.[ro-any](T) D]
+  Origin' [p.*(T)/∅ → x.[ro-any](T) D]
+  starts(Origin)  [x.*/∅ N, x.*(T)/∅ D]
+  starts(Origin') [x.*/∅ N, x.*(T)/∅ D]
+  rows(Origin) [x.*/∅ → ret.*/∅ N, x.*/∅ → ret.*/{f} N, x.*(T)/∅ → ret.*(T)/∅ D, x.*(T)/∅ → ret.*(T)/{f} D]
+  X'  [ret.[rw-any](T) D]
+  X+' [ret.[rw-any](T) D]
+  Y'  [ret.[ro-any](T) D]
+
+K5: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret.h = x}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-KIND | LF9 keep-ro DELAY-KIND | no xl DELAY-KIND | CURRENT EQUAL
+  Origin  [p.*/∅ → x.f.g.*/∅ N, p.*/∅ → x.f.g.*/{f} N]
+  Origin' [p.*/∅ → x.f.g.*/∅ N]
+  starts(Origin)  [x.f.*/∅ N, x.$ N]
+  starts(Origin') [x.f.*/∅ N, x.$ N]
+  rows(Origin) [x.f.*/∅ → ret.h.f.*/∅ N, x.*/∅ → ret.h.*/∅ N]
+  X'  [ret.h.f.[rw-any] D]
+  X+' [ret.h.f.[rw-any] D]
+  Y'  [ret.h.f.[wo-any] D]
+
+K6: restricted ApSpec.AnyKindsOps.Dir.F limit 1, callee {ret.h = x.f; ret.h.g = x}, other starts [x.*/∅ N]
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  Origin' [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  starts(Origin)  [x.[any-taint]/∅ N, x.*/∅ N]
+  starts(Origin') [x.[any-taint]/∅ N, x.*/∅ N]
+  rows(Origin) [x.[any-taint]/∅ → ret.h.[any-taint]/∅ N, x.[any-taint]/∅ → ret.h.[rw-any] D, x.*/∅ → ret.h.[ro-any] D, x.*/∅ → ret.h.[wo-any] D]
+  X'  [ret.h.[any-taint]/∅ N]
+  X+' [ret.h.[any-taint]/∅ N]
+  Y'  [ret.h.[any-taint]/∅ N]
+
+K7: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x.f; ret = pass(x)}, other starts [x.*/∅ N]
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  Origin' [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  starts(Origin)  [x.[any-taint]/∅ N, x.*/∅ N]
+  starts(Origin') [x.[any-taint]/∅ N, x.*/∅ N]
+  rows(Origin) [x.[any-taint]/∅ → ret.[any-taint]/∅ N, x.[any-taint]/∅ → ret.[rw-any] D, x.*/∅ → ret.[ro-any] D, x.*/∅ → ret.[rw-any] D]
+  X'  [ret.[any-taint]/∅ N]
+  X+' [ret.[any-taint]/∅ N]
+  Y'  [ret.[any-taint]/∅ N]
+
+K8: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x.f}, other starts [x.*/∅ N]
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl DELAY-KIND | CURRENT EQUAL
+  Origin  [p.[any-taint]/∅ → x.[any-taint]/{f} N, p.[any-taint]/∅ → x.f.[any-taint]/∅ N]
+  Origin' [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  starts(Origin)  [x.[any-taint]/{f} N, x.f.*/∅ N, x.$ N, x.*/∅ N]
+  starts(Origin') [x.[any-taint]/∅ N, x.*/∅ N]
+  rows(Origin) [x.f.*/∅ → ret.*/∅ N, x.*/∅ → ret.[ro-any] D]
+  X'  [ret.[any-taint]/∅ N]
+  X+' [ret.[any-taint]/∅ N]
+  Y'  [ret.[any-taint]/∅ N]
+
+K9: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x clean(A)}, other starts []
+  G1 (can occur): true
+  verdict NEW JOIN-ONLY | LF9 keep-ro EQUAL | no xl JOIN-ONLY | CURRENT EQUAL
+  Origin  [p.*/∅ → x.[ro-any] D, p.*/∅ → x.[ro-any]∖{A} D]
+  Origin' [p.*/∅ → x.[rw-any] D]
+  starts(Origin)  [x.*/∅ N]
+  starts(Origin') [x.*/∅ N]
+  rows(Origin) [x.*/∅ → ret.*∖{A}/∅ N]
+  X'  [ret.[ro-any]∖{A} D]
+  X+' [ret.[rw-any]∖{A} D]
+  Y'  [ret.[rw-any]∖{A} D]
+
+C1: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x}, other starts [x.[any-taint]/∅ N]
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [zero.$(m0) → x.[rw-any](T) D, zero.$(m0) → x.[any-taint](T)/∅ D]
+  Origin' [zero.$(m0) → x.[rw-any](T) D]
+  starts(Origin)  [x.*/∅ N, x.*(T)/∅ D, x.[any-taint]/∅ N, x.[any-taint](T)/∅ D]
+  starts(Origin') [x.*/∅ N, x.*(T)/∅ D, x.[any-taint]/∅ N]
+  rows(Origin) [x.*/∅ → ret.*/∅ N, x.*(T)/∅ → ret.*(T)/∅ D, x.[any-taint]/∅ → ret.[any-taint]/∅ N, x.[any-taint](T)/∅ → ret.[any-taint](T)/∅ D]
+  X'  [ret.[rw-any](T) D]
+  X+' [ret.[rw-any](T) D]
+  Y'  [ret.[rw-any](T) D]
+
+C2: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x}, other starts [x.[any-taint]/∅ N]
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [p.[any-taint]/∅ → x.[any-taint]/{f} N, p.[any-taint]/∅ → x.f.[any-taint]/∅ N]
+  Origin' [p.[any-taint]/∅ → x.[any-taint]/∅ N]
+  starts(Origin)  [x.[any-taint]/{f} N, x.f.*/∅ N, x.$ N, x.[any-taint]/∅ N]
+  starts(Origin') [x.[any-taint]/∅ N]
+  rows(Origin) [x.[any-taint]/{f} → ret.[any-taint]/{f} N, x.f.*/∅ → ret.f.*/∅ N, x.*/∅ → ret.*/∅ N, x.[any-taint]/∅ → ret.[any-taint]/∅ N]
+  X'  [ret.[any-taint]/∅ N]
+  X+' [ret.[any-taint]/∅ N]
+  Y'  [ret.[any-taint]/∅ N]
+
+C3: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret.h = x}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-COARSE | LF9 keep-ro DELAY-COARSE | no xl DELAY-COARSE | CURRENT DELAY-COARSE
+  Origin  [zero.$(m0) → x.f.[any-taint](T)/{f} N, zero.$(m0) → x.f.g.[any-taint](T)/∅ N]
+  Origin' [zero.$(m0) → x.f.[any-taint](T)/{f} N]
+  starts(Origin)  [x.f.*/∅ N, x.$ N, x.f.*(T)/∅ D]
+  starts(Origin') [x.f.*/∅ N, x.$ N, x.f.*(T)/∅ D]
+  rows(Origin) [x.f.*/∅ → ret.h.f.*/∅ N, x.*/∅ → ret.h.*/∅ N, x.f.*(T)/∅ → ret.h.f.*(T)/∅ D]
+  X'  [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[rw-any](T) D]
+  X+' [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[rw-any](T) D]
+  Y'  [ret.h.f.[any-taint](T)/{f} N]
+
+C4: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret.h = x}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-KIND | LF9 keep-ro DELAY-KIND | no xl DELAY-KIND | CURRENT DELAY-KIND
+  Origin  [zero.$(m0) → x.f.[any-taint](T)/{g} D, zero.$(m0) → x.f.g.[any-taint](T)/∅ D]
+  Origin' [zero.$(m0) → x.f.[any-taint](T)/∅ D]
+  starts(Origin)  [x.f.*/∅ N, x.$ N, x.f.*(T)/∅ D]
+  starts(Origin') [x.f.*/∅ N, x.$ N, x.f.*(T)/∅ D]
+  rows(Origin) [x.f.*/∅ → ret.h.f.*/∅ N, x.*/∅ → ret.h.*/∅ N, x.f.*(T)/∅ → ret.h.f.*(T)/∅ D]
+  X'  [ret.h.f.[rw-any](T) D]
+  X+' [ret.h.f.[rw-any](T) D]
+  Y'  [ret.h.f.[any-taint](T)/∅ D]
+
+C5: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x}, other starts []
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [zero.$(m0) → x.[any-taint](T)/∅ N, zero.$(m0) → x.$(T) D]
+  Origin' [zero.$(m0) → x.[any-taint](T)/∅ N]
+  starts(Origin)  [x.[any-taint]/∅ N, x.[any-taint](T)/∅ N, x.$ N, x.$(T) D]
+  starts(Origin') [x.[any-taint]/∅ N, x.[any-taint](T)/∅ N]
+  rows(Origin) [x.[any-taint]/∅ → ret.[any-taint]/∅ N, x.[any-taint](T)/∅ → ret.[any-taint](T)/∅ N, x.*/∅ → ret.*/∅ N, x.$(T) → ret.$(T) D]
+  X'  [ret.[any-taint](T)/∅ N]
+  X+' [ret.[any-taint](T)/∅ N]
+  Y'  [ret.[any-taint](T)/∅ N]
+
+C6: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x kill/{f}}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-COARSE | LF9 keep-ro DELAY-COARSE | no xl DELAY-COARSE | CURRENT DELAY-COARSE
+  Origin  [zero.$(m0) → x.[any-taint](T)/∅ N, zero.$(m0) → x.[rw-any](T) D]
+  Origin' [zero.$(m0) → x.[any-taint](T)/∅ N]
+  starts(Origin)  [x.[any-taint]/∅ N, x.[any-taint](T)/∅ N, x.*/∅ N, x.*(T)/∅ D]
+  starts(Origin') [x.[any-taint]/∅ N, x.[any-taint](T)/∅ N]
+  rows(Origin) [x.[any-taint]/∅ → ret.[any-taint]/{f} N, x.[any-taint](T)/∅ → ret.[any-taint](T)/{f} N, x.*/∅ → ret.*/{f} N, x.*(T)/∅ → ret.*(T)/{f} D]
+  X'  [ret.[any-taint](T)/{f} N, ret.[rw-any](T) D]
+  X+' [ret.[any-taint](T)/{f} N, ret.[rw-any](T) D]
+  Y'  [ret.[any-taint](T)/{f} N]
+
+C7: restricted ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret.h = x}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-COARSE | LF9 keep-ro DELAY-COARSE | no xl DELAY-COARSE | CURRENT DELAY-COARSE
+  Origin  [zero.$(m0) → x.f.[any-taint](T)/{f} N, zero.$(m0) → x.f.g.$(T) D]
+  Origin' [zero.$(m0) → x.f.[any-taint](T)/{f} N]
+  starts(Origin)  [x.f.*/∅ N, x.$ N, x.f.*(T)/∅ D]
+  starts(Origin') [x.f.*/∅ N, x.$ N, x.f.*(T)/∅ D]
+  rows(Origin) [x.f.*/∅ → ret.h.f.*/∅ N, x.*/∅ → ret.h.*/∅ N, x.f.*(T)/∅ → ret.h.f.*(T)/∅ D]
+  X'  [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[wo-any](T) D]
+  X+' [ret.h.f.[any-taint](T)/{f} N, ret.h.f.[wo-any](T) D]
+  Y'  [ret.h.f.[any-taint](T)/{f} N]
+
+C8: run1 ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x kill/{g}}, other starts []
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [zero.$(m0) → x.[any-taint](T)/∅ N, zero.$(m0) → x.f.[any-taint](T)/∅ N]
+  Origin' [zero.$(m0) → x.[any-taint](T)/∅ N]
+  starts(Origin)  [x.*/∅ N, x.*(T)/∅ D]
+  starts(Origin') [x.*/∅ N, x.*(T)/∅ D]
+  rows(Origin) [x.*/∅ → ret.*/∅ D, x.*(T)/∅ → ret.*(T)/∅ D]
+  X'  [ret.[any-taint](T)/∅ D]
+  X+' [ret.[any-taint](T)/∅ D]
+  Y'  [ret.[any-taint](T)/∅ D]
+
+C9: run1 ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x kill/{g}}, other starts []
+  G1 (can occur): false
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [zero.$(m0) → x.[any-taint](T)/{f} N, zero.$(m0) → x.f.[any-taint](T)/∅ N]
+  Origin' [zero.$(m0) → x.[any-taint](T)/∅ N]
+  starts(Origin)  [x.*/∅ N, x.*(T)/∅ D]
+  starts(Origin') [x.*/∅ N, x.*(T)/∅ D]
+  rows(Origin) [x.*/∅ → ret.*/∅ D, x.*(T)/∅ → ret.*(T)/∅ D]
+  X'  [ret.[any-taint](T)/∅ D]
+  X+' [ret.[any-taint](T)/∅ D]
+  Y'  [ret.[any-taint](T)/∅ D]
+
+C10: run1 ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret.h = x kill/{g}}, other starts []
+  G1 (can occur): true
+  verdict NEW DELAY-KIND | LF9 keep-ro DELAY-KIND | no xl DELAY-KIND | CURRENT DELAY-KIND
+  Origin  [zero.$(m0) → x.[any-taint](T)/∅ N, zero.$(m0) → x.f.g.[any-taint](T)/∅ N]
+  Origin' [zero.$(m0) → x.[any-taint](T)/∅ N]
+  starts(Origin)  [x.*/∅ N, x.*(T)/∅ D]
+  starts(Origin') [x.*/∅ N, x.*(T)/∅ D]
+  rows(Origin) [x.*/∅ → ret.h.*/∅ D, x.*(T)/∅ → ret.h.*(T)/∅ D]
+  X'  [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+  X+' [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+  Y'  [ret.h.[any-taint](T)/∅ D]
+
+C11: run1 ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x kill/{f}; ret = x kill/{g}}, other starts []
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [p.*/∅ → x.*/∅ N]
+  Origin' [p.*/∅ → x.*/∅ N]
+  starts(Origin)  [x.*/∅ N]
+  starts(Origin') [x.*/∅ N]
+  rows(Origin) [x.*/∅ → ret.*/∅ D]
+  X'  [ret.*/∅ D]
+  X+' [ret.*/∅ D]
+  Y'  [ret.*/∅ D]
+
+M1: run1 ApSpec.AnyKindsOps.Dir.F limit 2, callee {ret = x kill/{f}}, other starts []
+  G1 (can occur): true
+  verdict NEW EQUAL | LF9 keep-ro EQUAL | no xl EQUAL | CURRENT EQUAL
+  Origin  [p.*/∅ → x.*/∅ N, p.*/∅ → x.*/∅ D]
+  Origin' [p.*/∅ → x.*/∅ N, p.*/∅ → x.*/∅ D]
+  starts(Origin)  [x.*/∅ N]
+  starts(Origin') [x.*/∅ N]
+  rows(Origin) [x.*/∅ → ret.*/∅ D]
+  X'  [ret.*/∅ D]
+  X+' [ret.*/∅ D]
+  Y'  [ret.*/∅ D]
+

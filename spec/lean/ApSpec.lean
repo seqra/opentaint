@@ -219,3 +219,4 @@ import ApSpec.AnyKindsOps
 import ApSpec.AnyKindsOpsExamples
 import ApSpec.AnyKindsImpl
 import ApSpec.SubsumptionInvariant
+import ApSpec.SubsumptionDelay
