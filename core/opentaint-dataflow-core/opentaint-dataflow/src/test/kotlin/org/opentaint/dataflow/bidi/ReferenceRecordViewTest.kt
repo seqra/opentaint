@@ -125,7 +125,8 @@ class ReferenceRecordViewTest {
         val target = c(y, listOf(g), Tail.ANY_TAINT, mt, ex(h))
         val view = assertNotNull(reverseRecordLeaf(Direction.FORWARD, source, target))
         assertEquals(p(y, listOf(g), Tail.STAR, mt, ex(h)), view.premise)
-        assertEquals(c(x, listOf(f), Tail.ANY, mu), view.result)
+        // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
+        assertEquals(c(x, listOf(f), Tail.ANY, mu).copy(kind = AnyKind.WO), view.result)
         assertEquals(EdgeOutcome.Fact(c(x, listOf(f), Tail.ANY, mu)),
             apply(view, c(y, listOf(g, f), Tail.EXACT, mt)))
         assertEquals(EdgeOutcome.None, apply(view, c(y, listOf(g, h), Tail.EXACT, mt)))
@@ -138,7 +139,8 @@ class ReferenceRecordViewTest {
         val target = c(y, listOf(g), Tail.EXACT, mt)
         val view = assertNotNull(reverseRecordLeaf(Direction.FORWARD, source, target))
         assertEquals(p(y, listOf(g), Tail.EXACT, mt), view.premise)
-        assertEquals(c(x, listOf(f), Tail.ANY, mu), view.result)
+        // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
+        assertEquals(c(x, listOf(f), Tail.ANY, mu).copy(kind = AnyKind.WO), view.result)
         assertEquals(EdgeOutcome.Fact(c(x, listOf(f), Tail.ANY, mu)), apply(view, target))
         assertEquals(EdgeOutcome.None, apply(view, c(y, listOf(g, f), Tail.EXACT, mt)))
         assertFalse(recordLeafIdentity(view))

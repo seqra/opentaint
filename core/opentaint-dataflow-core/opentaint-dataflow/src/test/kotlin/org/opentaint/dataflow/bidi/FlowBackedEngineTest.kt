@@ -51,9 +51,15 @@ class FlowBackedEngineTest {
             assertEquals(setOf(TargetSummary(marked, Target.DemandTarget)), actor.targets,
                 "CM must observe the real marked local arrival")
             assertTrue(f.processed.any { it.premise == marked && it.facts is TaintTree })
-            assertTrue(markedSummary(actor, marked).isEmpty(), "Pure diagonal output has FLOW guidance")
-            assertTrue(actor.summaries.demandEdges(actor.mode.direction).any { it.first == flow && it.second is FlowTree && it.second.base == ret })
-            assertTrue(actor.summaries.demandEdges(actor.mode.direction).none { it.first == marked && it.second.base == ret })
+            // LJ4, DV-K (spec any-kinds §6): the FLOW row x.*/∅ -> ret.[ro-any] D (TR1) removes no TAINT row. The run-1
+            // D TAINT start gives ret.[rw-any](T) D (TR3a'), so the diagonal row stays and is handed off with its own pair.
+            val diagonal = markedSummary(actor, marked).single()
+            assertEquals(AnyKind.RW, diagonal.anyKind)
+            assertNull(diagonal.nonSubsumable)
+            assertTrue(actor.summaries.demandEdges(actor.mode.direction).any {
+                it.first == flow && it.second is FlowTree && it.second.base == ret && (it.second as FlowTree).anyKind == AnyKind.RO
+            })
+            assertTrue(actor.summaries.demandEdges(actor.mode.direction).any { it.first == marked && it.second == diagonal })
 
             // Invoke the original AP emission/restriction path directly. No StrongQueries owner
             // or concrete-query permission participates in this transport replacement.
@@ -114,7 +120,13 @@ class FlowBackedEngineTest {
             val markedGuides = run1.analyzers.single { it.key == callee }.summaries.demandEdges(Direction.FORWARD)
                 .filter { (it.first as? InitialAp)?.mark == t && it.second.base == ret }.toList()
             assertTrue(markedGuides.isNotEmpty(), "The coarse right FLOW must not erase the left-dependent rule guide")
-            assertTrue(markedGuides.all { (it.second as TaintTree).nonSubsumable != null })
+            // LJ4, DV-K (spec any-kinds §6): the FLOW row of the right read is ro (TR1), so it no longer removes the
+            // unprotected TAINT read row; the protected rule guide stays as before.
+            assertEquals(1, markedGuides.count { (it.second as TaintTree).nonSubsumable != null })
+            assertTrue(markedGuides.filter { (it.second as TaintTree).nonSubsumable == null }.all {
+                run1.analyzers.single { a -> a.key == callee }.summaries.demandEdges(Direction.FORWARD).any { row ->
+                    row.second is FlowTree && row.second.base == ret && (row.second as FlowTree).anyKind == AnyKind.RO }
+            })
             assertTrue(f.results.single { it.runIndex == 2 }.analyzers.any { actor ->
                 actor.sourceHits?.occurrences()?.any { it.method == main && it.forward == producer } == true
             }, "Run-2 must retain the concrete left source path")
@@ -136,8 +148,12 @@ class FlowBackedEngineTest {
             actor.addInitial(flow)
             actor.addInitial(marked)
             f.drain(actor, quantum = 1)
-            val result = markedSummary(actor, marked).single()
-            assertNotNull(result.nonSubsumable)
+            // LJ4, DV-K (spec any-kinds §6): the ro FLOW row (TR1) removes no TAINT row, so the unprotected read row
+            // stays beside the protected rule row.
+            val rows = markedSummary(actor, marked)
+            assertEquals(2, rows.size)
+            val result = rows.single { it.nonSubsumable != null }
+            assertNull(rows.single { it !== result }.nonSubsumable)
             assertTrue(actor.summaries.demandEdges(actor.mode.direction).any { it.first == marked && it.second.base == ret })
             assertTrue(actor.summaries.all().any { it.first == flow && it.second.base == ret && it.second is FlowTree })
         }
@@ -156,8 +172,11 @@ class FlowBackedEngineTest {
             actor.addInitial(initial(f, MarkSlot.STAR))
             actor.addInitial(marked)
             f.drain(actor, quantum = 1)
-            val restored = markedSummary(actor, marked).single()
-            assertNotNull(restored.nonSubsumable)
+            // LJ4, DV-K (spec any-kinds §6): the ro FLOW row (TR1) removes no TAINT row, so the unprotected read row
+            // stays beside the protected restored row.
+            val rows = markedSummary(actor, marked)
+            assertEquals(2, rows.size)
+            val restored = rows.single { it.nonSubsumable != null }
             assertEquals(t.mark, (f.ops.leaves(restored).single().fact.mark as MarkSlot.Concrete).mark)
             assertTrue(actor.summaries.demandEdges(actor.mode.direction).any { it.first == marked && it.second.base == ret })
         }

@@ -193,8 +193,9 @@ class AnyDeliveryTest {
                 else {
                     val expected = RecordLeafView(Pattern(PathFact(result, listOf(g), if (resultMust) Tail.STAR else Tail.EXACT, t),
                         if (resultMust) e else ExclusionSet.Empty),
+                        // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
                         Conclusion(PathFact(argument, listOf(field), if (premiseMust) Tail.ANY else Tail.EXACT, u),
-                            ExclusionSet.Empty, premiseMust))
+                            ExclusionSet.Empty, premiseMust, if (premiseMust) AnyKind.WO else AnyKind.RW))
                     assertEquals(listOf(expected), f.views.map { it.view })
                     assertEquals(sub, f.views.single().part)
                     assertEquals(Layer.NORMAL, record.conclusion.layer, "A DEMAND view result does not demote the native record")

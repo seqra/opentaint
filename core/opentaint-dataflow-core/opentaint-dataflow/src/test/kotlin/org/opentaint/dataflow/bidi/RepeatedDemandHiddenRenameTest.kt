@@ -15,7 +15,8 @@ import org.opentaint.dataflow.bidi.store.*
 import kotlin.test.*
 import kotlin.time.Duration.Companion.seconds
 
-/** Two programs have the same repeated FLOW guide and different uses of it. */
+/** Two programs have the same repeated FLOW guide and different uses of it. Since the [any] kinds the guide is three
+ * pairs (DV-K, ES1), and the U route no longer needs the run-6 guide: the cut keeps the delayed U sink. */
 class RepeatedDemandHiddenRenameTest {
     @Test
     fun `the same repeated guide is necessary only with the latent rename`() {
@@ -23,7 +24,8 @@ class RepeatedDemandHiddenRenameTest {
         assertEquals(common, run(extra = false, cut = false))
         assertEquals(common, run(extra = false, cut = true))
         assertEquals(common + "delayed U sink", run(extra = true, cut = false))
-        assertEquals(common, run(extra = true, cut = true))
+        // DV-K, ES1 (spec any-kinds §6, §4.1): the U sink is reported at run 11 with and without the run-6 guide.
+        assertEquals(common + "delayed U sink", run(extra = true, cut = true))
     }
 
     private fun run(extra: Boolean, cut: Boolean): Set<String> = DriverFixtures().use { f ->
@@ -82,7 +84,12 @@ class RepeatedDemandHiddenRenameTest {
             starEdge(arg,emptyList(),ret,listOf(bytes,element)))
         val hidden=starEdge(arg,listOf(bytes,g),ret,listOf(outF))
         p.statement(helper,1,summary(*(sharedEdges + if(extra) listOf(hidden) else emptyList()).toTypedArray()))
-        val selected=DemandPattern(p.pattern(ret,tail=Tail.ANY,mark=MarkSlot.STAR),p.pattern(arg,tail=Tail.STAR,mark=MarkSlot.STAR))
+        fun guide(entry: List<Int>, exit: List<Int>) = DemandPattern(p.pattern(ret,entry,tail=Tail.ANY,mark=MarkSlot.STAR),
+            p.pattern(arg,exit,tail=Tail.STAR,mark=MarkSlot.STAR))
+        // DV-K (spec any-kinds §6): the ro row arg.*/∅ -> ret.[ro-any] D covers no other position, so ret.bytes.[wo-any] D
+        // keeps its pair (PD3). ES1 (§4.1): the `$` start at arg.[ro-any] replaces the old single pair (ret.[any], arg.*).
+        val selected = setOf(guide(listOf(bytes), emptyList()), guide(emptyList(), listOf(bytes)),
+            guide(listOf(bytes), listOf(bytes)))
         var repeatedHandoffs = 0
         var removedOrigins = 0
         val driver = f.driver(IncreasingLimits, budget = 15.seconds, run1MarkMode = MarkMode.FULL,
@@ -91,13 +98,14 @@ class RepeatedDemandHiddenRenameTest {
                 if (next !is Next.Run || next.config.index !in listOf(4, 6)) next
                 else {
                     val config = next.config
-                    assertEquals(listOf(selected), checkNotNull(config.demand).explicitRows(helper))
+                    val rows = checkNotNull(config.demand).explicitRows(helper).toSet()
+                    if (extra) assertTrue(rows.containsAll(selected)) else assertEquals(selected, rows)
                     repeatedHandoffs++
                     if (!cut || config.index == 4) next
                     else {
                         val demand = rebuildHandoff(f, Direction.FORWARD) { origin ->
-                            val drop = origin.owner == HandoffOwner(helper) && origin.rows ==
-                                listOf(PairedDemand(DemandEntry.Data(selected.entry), DemandExit.Data(checkNotNull(selected.exit))))
+                            // The whole repeated guide: every helper origin of the run-6 hand-off.
+                            val drop = origin.owner == HandoffOwner(helper)
                             if (drop) removedOrigins++
                             drop
                         }
@@ -109,12 +117,12 @@ class RepeatedDemandHiddenRenameTest {
                 }
             })
         val report = driver.analyze(listOf(main))
-        for (run in listOf(3, 5)) {
+        for ((run, rename) in listOf(3 to 4, 5 to 7)) {
             val frontier = driver.frontiers.single { it.run == run }
-            assertEquals(mapOf(main to 1, helper to 1), frontier.demandEdges)
+            assertEquals(mapOf(main to 1, helper to if (extra) rename else 3), frontier.demandEdges)
         }
         assertEquals(2, repeatedHandoffs)
-        assertEquals(if (cut) 1 else 0, removedOrigins)
+        assertEquals(if (!cut) 0 else if (extra) 4 else 3, removedOrigins)
         assertEquals(RunStatus.COMPLETE, report.end.status)
         assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
         return report.entries.map { entry ->

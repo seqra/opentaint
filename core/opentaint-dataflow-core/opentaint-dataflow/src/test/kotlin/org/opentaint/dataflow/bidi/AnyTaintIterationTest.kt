@@ -285,7 +285,9 @@ class AnyTaintIterationTest {
             // Same-head ANY now starts STAR/FLOW NORMAL. The real read creates a
             // reusable NORMAL reader, so run-3 needs no new uniform callee analysis.
             val backward = f.program.pattern(result, tail = Tail.STAR, mark = MarkSlot.STAR)
-            assertEquals(setOf(backward), initialRows(runs.barriers[1], get))
+            // ES1 (spec any-kinds §4.1, ESE1; Lean Policy.emitNew): the pair (ret.[ro-any], arg.*/∅) of the read
+            // gives the `$` start; NZ1 re-keys its rows to the STAR premise.
+            assertEquals(setOf(backward.copy(fact = backward.fact.copy(tail = Tail.EXACT))), initialRows(runs.barriers[1], get))
             val readBack = f.program.pattern(argument, listOf(name), Tail.STAR, MarkSlot.STAR)
             assertEquals(setOf(Conclusion(readBack.fact,ExclusionSet.Empty,false)),
                 conclusions(runs.barriers[1].observation.rawSummaries,get,argument))

@@ -256,8 +256,11 @@ class RecordStoreTest {
         val targetExact = leaf(p(g), mark = mt, base = y)
         val cases = listOf(
             Triple(exact, targetMust, RecordLeafView(Pattern(targetMust.fact.copy(tail = Tail.STAR), ex(h)), leaf(p(f), mark = mu))),
-            Triple(mustToMust, targetMust, RecordLeafView(Pattern(targetMust.fact.copy(tail = Tail.STAR), ex(h)), leaf(p(f), Tail.ANY, mu, Layer.DEMAND))),
-            Triple(mustToExact, targetExact, RecordLeafView(Pattern(targetExact.fact, ExclusionSet.Empty), leaf(p(h), Tail.ANY, mu, Layer.DEMAND))),
+            // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
+            Triple(mustToMust, targetMust, RecordLeafView(Pattern(targetMust.fact.copy(tail = Tail.STAR), ex(h)),
+                leaf(p(f), Tail.ANY, mu, Layer.DEMAND).copy(kind = AnyKind.WO))),
+            Triple(mustToExact, targetExact, RecordLeafView(Pattern(targetExact.fact, ExclusionSet.Empty),
+                leaf(p(h), Tail.ANY, mu, Layer.DEMAND).copy(kind = AnyKind.WO))),
         )
         for ((key, native, _) in cases) {
             val facts = pack(native)

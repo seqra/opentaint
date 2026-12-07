@@ -61,7 +61,8 @@ class RecordReadViewsTest {
         val target = conclusion(y, listOf(g), Tail.ANY_TAINT, mt, ex(h))
         val view = assertNotNull(reverseRecordLeaf(Direction.FORWARD, source, target))
         assertEquals(pattern(y, listOf(g), Tail.STAR, mt, ex(h)), view.premise)
-        assertEquals(conclusion(x, listOf(f), Tail.ANY, mu), view.result)
+        // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
+        assertEquals(conclusion(x, listOf(f), Tail.ANY, mu).copy(kind = AnyKind.WO), view.result)
         val input = conclusion(y, listOf(g, f), Tail.EXACT, mt)
         val selected = assertNotNull(ops.satisfying(typed(input), view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
         assertEquals(setOf(conclusion(x, listOf(f), Tail.ANY, mu)), apply(view, selected, backward))
@@ -77,7 +78,8 @@ class RecordReadViewsTest {
         val target = conclusion(y, listOf(g), Tail.EXACT, mt)
         val view = assertNotNull(reverseRecordLeaf(Direction.FORWARD, source, target))
         assertEquals(pattern(y, listOf(g), Tail.EXACT, mt), view.premise)
-        assertEquals(conclusion(x, listOf(f), Tail.ANY, mu), view.result)
+        // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
+        assertEquals(conclusion(x, listOf(f), Tail.ANY, mu).copy(kind = AnyKind.WO), view.result)
         val selected = assertNotNull(ops.satisfying(typed(target), view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
         assertEquals(setOf(conclusion(x, listOf(f), Tail.ANY, mu)), apply(view, selected, backward))
         assertNull(ops.satisfying(typed(conclusion(y, listOf(g, f), Tail.EXACT, mt)),

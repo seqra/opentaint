@@ -104,8 +104,13 @@ class AcyclicTerminationBaselineTest {
     }
 
     // Rule SA (ZERO caller premise, per input leaf) ends these two cases by empty demand; the report is unchanged.
-    @Test fun rootMayRenewal() = run(Case("root MAY", listOf("f"), listOf("f", "g"), listOf("f"), 2, endsAt = 9))
-    @Test fun globalCutGrowth() = run(Case("global cut", emptyList(), listOf("f", "f"), listOf("f", "f"), 2, endsAt = 5))
+    // ES1 (spec any-kinds §4.1, Lean Policy.emitNew) moves the end run; the report is the same as before the kinds.
+    // root MAY, run 9 -> 5: at the B entry ret.[ro-any] (TR1 at the read) the start is `ret.$`, and below it only the
+    // companion (ES1f), so run 2 makes one demand row, not three.
+    @Test fun rootMayRenewal() = run(Case("root MAY", listOf("f"), listOf("f", "g"), listOf("f"), 2, endsAt = 5))
+    // global cut, run 5 -> 7 (a delay): at the F entry arg.[ro-any] the must added fact gets the `$` start (ES1d), not
+    // the must start; its D rows have a STAR premise that no N must row covers, so run 5 hands off five pairs.
+    @Test fun globalCutGrowth() = run(Case("global cut", emptyList(), listOf("f", "f"), listOf("f", "f"), 2, endsAt = 7))
     @Test fun protectedGlobalCutGrowth() = run(Case("protected global cut", emptyList(), listOf("f", "f"),
         listOf("f", "f"), 2, protect = true))
     @Test fun nestedSavedReplay() = run(Case("nested saved replay", listOf("f", "g"), listOf("f", "f"),
