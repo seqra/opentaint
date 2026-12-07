@@ -563,6 +563,25 @@ which are not coverd by SA may lead to source/sink pair lose":
   `insertNew_order_taint_must`, `dm1_rw_only_order_vector` removed. `SubsumptionDelay`: `spec42` (= `lf9ro`) replaces
   `spec41`, `spec41rw`. 164 + 160 theorems; `lake build` passes; axioms `propext`, `Quot.sound`. No engine change.
 
+Round 43 (user, 7 Dec, on Q2 of `spec/any-kinds-implementation.md` rev 3: "Q2 a"; then "I don't known why we have such
+LJ11. Let's investigate the origin"; then "Fix the spec"):
+
+* Origin of LJ11. Round 40 applied Q-B to every cover site and added LJ11 for `DiagonalRelations.subtract`, a site that
+  the LJ table did not list. Its NEW text copied the round-40 text of LJ1 and LJ3 ("an `ro` or `wo` leaf covers only the
+  equal leaf of its own kind"): it read `subtract` as a cover of relations by relations of one store. The round-40 record
+  says only "LJ11 added"; no user request, example or Lean definition stands behind the equal-leaf form.
+* The code (VERIFIED): `subtract` has one caller, `compact` (`DiagonalRelations.kt:251`); `compact` is called from
+  `FlowBackedSummaries.kt:63` with each FLOW row of `coveringFlows`. The covering tree is a FLOW row, the covered rows
+  are TAINT diagonal rows of the same locations: the diagonal half of LJ4. The `tail` argument of `subtract` is the tail
+  of the covered row; it selects equal leaves (STAR) or at-and-below (`[any]`), not a kind.
+* The equal-leaf form contradicts LJ4 and Q-B: an `ro` FLOW row and a TAINT row at one leaf are two facts; the TAINT row
+  can hold derivations that the FLOW row does not hold (a TAINT-only edge), and its removal makes the FLOW row claim
+  `ro` for them (Z2). The Lean model already reads LJ11 as LJ4: `SubsumptionInvariant.lj4Covers` covers only with an
+  `opens` FLOW row (`rw` or no kind), and its rule table lists "spec LJ4, LJ11" under `lj4`.
+* LJ11 now: the site `DiagonalRelations.compact`; the rule of LJ4 (only an `rw` FLOW leaf, or a STAR leaf, removes TAINT
+  diagonal rows; the FLOW row never changes; `subtract` does not change). No rule change for LJ1-LJ10, no Lean change.
+  The implementation proposal (rev 3, LJ4-D) implements it. The replaced text: §10.21. No engine change.
+
 ## 4. Rejected and superseded options
 
 ### 4.1 The `req` design (round 1) and the §8.4 table before round 21
@@ -3285,3 +3304,10 @@ Preferred: A. The round-40 law keeps the store independent of the order (Z1, `in
 the `ro` claim that A drops is a kind claim, never a triple (a delay, as K1 of the proof). B keeps 1,416 + 36 more
 census sites EQUAL. The user confirms A or names B.
 
+### 10.21 Text moved out of the spec (round 43, 7 Dec 2026)
+
+Blurb: round 43 rewrote LJ11 as the diagonal half of LJ4. The row below is the round-40 spec text, word for word.
+
+| # | Site | What covers what | NEW (round 40) |
+| --- | --- | --- | --- |
+| LJ11 | `DiagonalRelations.subtract` `DiagonalRelations.kt:285-292` | a relation leaf covers leaves at or below it (`subtractCovered`; STAR: equal leaves only) | an `ro` or `wo` relation takes the equal-leaf form (`subtractExact`); `rw` as CURRENT |

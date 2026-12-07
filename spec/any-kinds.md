@@ -1,6 +1,7 @@
 # `[any]` kinds: `[ro-any]`, `[wo-any]`, `[rw-any]`
 
-Status: SPEC, 7 Dec 2026 (round 41: LF9 keeps the join; round 42: DM1 of round 41 reverted), branch
+Status: SPEC, 7 Dec 2026 (round 41: LF9 keeps the join; round 42: DM1 of round 41 reverted; round 43: LJ11 is the
+diagonal half of LJ4), branch
 `saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean` (namespace `ApSpec.AnyKinds`, on top
 of `ApSpec.RoAny`; 164 theorems) and `spec/lean/ApSpec/AnyKindsEmission.lean` (the C2 starts and the C5 image of the NEW
 rules; 47 theorems); the executable operations `ApSpec.AnyKindsOps` and their example checks
@@ -1670,7 +1671,7 @@ Where else a cover meets kinds (VERIFIED in code):
 | LJ8 | H1S, `subsumeTaintLane` `Groups.kt:398` via `HandoffLaneNormalization` `:11-46` | TAINT rows of one lane lose covered coordinates at the hand-off; no merge | only an `rw` leaf (or a leaf without a kind) removes a coordinate; under an `ro` or `wo` row both rows stay and make their own pairs (PD3) |
 | LJ9 | HZ, `crossLayerRemaining` `CrossLayerCover.kt:21-62` | N rows cover D leaves of the same premise | none: the covered D part leaves the hand-off; the N row is not handed off (HS1) |
 | LJ10 | records (`RecordStore`) | N must records | no `[any]`: no kind |
-| LJ11 | `DiagonalRelations.subtract` `DiagonalRelations.kt:285-292` | a relation leaf covers leaves at or below it (`subtractCovered`; STAR: equal leaves only) | an `ro` or `wo` relation takes the equal-leaf form (`subtractExact`); `rw` as CURRENT |
+| LJ11 | `DiagonalRelations.compact` `DiagonalRelations.kt:236-262`, called from `FlowBackedSummaries.kt:63` with each FLOW row of `coveringFlows` (`:24-29`); `subtract` `:285-292` has no other caller (VERIFIED) | the diagonal half of LJ4: a FLOW row of the FLOW form of a premise removes the TAINT diagonal rows of that premise that it covers (`[any]`: at or below, `subtractCovered`; STAR: equal leaves, `subtractExact`; the `tail` argument is the tail of the covered row, not a kind) | as LJ4 (round 43): only an `rw` FLOW leaf (or a STAR leaf, no kind) removes TAINT diagonal rows; an `ro` or `wo` FLOW row removes none, and both rows stay (Q-B); the FLOW row never changes; `subtract` does not change |
 
 ## 7. Hand-off
 
