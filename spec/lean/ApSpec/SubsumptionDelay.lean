@@ -40,9 +40,9 @@ import ApSpec.SubsumptionInvariant
   `ro_union_regions`, `fold_keeps`, `Chain.claims`, `no_loss`. §8: the round-1 witnesses at a call site (kernel).
   The results: spec/subsumption-invariant-proof.md §R1-§R8.
 
-  Round 41 (spec/any-kinds.md: LF9 keeps the join, DM1): the variant `spec41` (and `spec41rw`, DM1 for `[rw-any]` leaves
-  only, for comparison). `spec40`, `lf9ro` and `noXl` keep the round-40 law (`mergeEqual40`, `insertNew40`), so the
-  round-2 witnesses and records hold. The results: spec/subsumption-invariant-proof.md §R9.
+  Spec round 42 (round 41 LF9: the join keeps the joined kind; the DM1 of round 41 reverted): the variant `spec42`.
+  `spec40` and `noXl` keep the round-40 law (`mergeEqual40`, `insertNew40`), so the round-2 witnesses and records hold.
+  The results: spec/subsumption-invariant-proof.md §R9.
 -/
 
 namespace ApSpec.SubsumptionDelay
@@ -53,34 +53,30 @@ open ApSpec.AnyKinds (Kind)
 /-! ## 1. The stores: their rules, and the LF9 variant -/
 
 /-- The store law under test: `spec40` is spec/any-kinds.md round 40; `lf9ro` keeps `ro` where a derivation only loses
-    a mark (the user question on K9: LF9 without `rw`); `spec41` is round 41 (LF9 keeps the join, and DM1). -/
+    a mark (the user question on K9: LF9 without `rw`); `spec42` is the law of spec round 42 (round 41 LF9; the DM1 of
+    round 41 reverted): the rules of `lf9ro`, and the round-41 insert (`insertNew`) for H1 and H6. -/
 structure Variant where
   lf9Keep : Bool
   /-- the result store applies `xl` (SA at a ZERO premise, HZ1 at the hand-off for a non-ZERO premise) -/
   resultXl : Bool
-  /-- DM1 (round 41): a D must leaf covers the `[any]` D leaves strictly below it -/
-  dMust : Bool
-  /-- with `dMust`: only the `[rw-any]` leaves (the form of the question O3; not the law: its store depends on the
-      order, `AnyKindsOps.Ex.dm1_rw_only_order_vector`) -/
-  dMustRw : Bool
   deriving DecidableEq, Repr
 
-def spec40 : Variant := ⟨false, true, false, false⟩
-def lf9ro : Variant := ⟨true, true, false, false⟩
+def spec40 : Variant := ⟨false, true⟩
+def lf9ro : Variant := ⟨true, true⟩
 /-- the result store without `xl`: the call results only meet the in-list rules -/
-def noXl : Variant := ⟨false, false, false, false⟩
-def spec41 : Variant := ⟨true, true, true, false⟩
-/-- round 41 with the `rw`-only DM1 (for comparison) -/
-def spec41rw : Variant := ⟨true, true, true, true⟩
+def noXl : Variant := ⟨false, false⟩
+/-- spec round 42: LF9 keeps the join (round 41); no DM1 -/
+def spec42 : Variant := lf9ro
 
 /-- `mergeEqual` (Q-A, ST10, ST11): with `lf9Keep` the round-41 join (`mergeEqual`: the mark exclusions intersect and
     the kinds join, no `rw` for a lost mark), else the round-40 join (`mergeEqual40`). -/
 def mergeEqualV (v : Variant) (stored row : Row) : Row :=
   if v.lf9Keep then mergeEqual stored row else mergeEqual40 stored row
 
-/-- The engine store insert of the variant: round 41 (`insertNew`) for `spec41`, else round 40 (`insertNew40`). -/
+/-- The engine store insert of the variant: the round-41 join (`insertNew`) with `lf9Keep`, else round 40
+    (`insertNew40`). -/
 def insertV (v : Variant) (run1 : Bool) : List Row → Row → List Row :=
-  if v.lf9Keep && v.dMust then insertNew run1 else insertNew40 run1
+  if v.lf9Keep then insertNew run1 else insertNew40 run1
 
 /-- `joinLeaf` of round 1 with `mergeEqualV`. -/
 def joinLeafV (v : Variant) (a b : Fact) : Option Fact :=
@@ -110,9 +106,7 @@ def hzPair (s n : Row) : Bool := s.premise.base != .zero && n.concl.tail.isMay
 /-- The relation of one store: `s` dominates `n`. -/
 def domV (v : Variant) (store : Store) (s n : Row) : Bool :=
   s != n &&
-    ((sameList s n && (coverLeaf s.concl n.concl ||
-        (v.dMust && (if v.dMustRw then dMustCoversRw s.concl n.concl else dMustCovers s.concl n.concl)) ||
-        joinLeafV v s.concl n.concl == some s.concl)) ||
+    ((sameList s n && (coverLeaf s.concl n.concl || joinLeafV v s.concl n.concl == some s.concl)) ||
      (store == .summary && lj4Covers s n) ||
      (store != .summary && s.premise == n.premise && crossLayerLeaf s.concl n.concl &&
        ((store == .result && v.resultXl && hzPair s n) || saPair s n)))

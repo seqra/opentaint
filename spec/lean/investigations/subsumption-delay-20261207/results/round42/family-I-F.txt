@@ -1,0 +1,38 @@
+== round 42, family I, restricted ApSpec.AnyKindsOps.Dir.F limit 2: 225680 sites
+134	R40 DELAY-KIND | R42 EQUAL | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*∖{A}/∅ N]
+	R42 X' [ret.[ro-any] D]
+	R42 X+' [ret.[ro-any] D]
+	R42 Y' [ret.[ro-any] D]
+420	R40 DELAY-KIND | R42 DELAY-KIND | CURRENT DELAY-KIND
+	callee {ret.h = x}, other starts []
+	Origin [p.$(T) → x.[any-taint](T)/∅ D, p.$(T) → x.f.g.[any-taint](T)/∅ D]
+	R42 X' [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+	R42 X+' [ret.h.[any-taint](T)/∅ D, ret.h.f.[rw-any](T) D]
+	R42 Y' [ret.h.[any-taint](T)/∅ D]
+7468	R40 DELAY-COARSE | R42 DELAY-COARSE | CURRENT DELAY-COARSE
+	callee {ret = x kill/{f}}, other starts []
+	Origin [p.*/∅ → x.[any-taint]/∅ N, p.*/∅ → x.f.[any-taint]/∅ N]
+	R42 X' [ret.[any-taint]/∅ N]
+	R42 X+' [ret.[any-taint]/∅ N]
+	R42 Y' [ret.[any-taint]/{f} N]
+856	R40 JOIN-ONLY | R42 EQUAL | CURRENT EQUAL
+	callee {ret = x clean(A)}, other starts []
+	Origin [p.*/∅ → x.[ro-any] D, p.*/∅ → x.[ro-any]∖{A} D]
+	R42 X' [ret.[ro-any]∖{A} D]
+	R42 X+' [ret.[ro-any]∖{A} D]
+	R42 Y' [ret.[ro-any]∖{A} D]
+2064	R40 DELAY-KIND | R42 DELAY-KIND | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*/{f} N]
+	R42 X' [ret.[rw-any] D]
+	R42 X+' [ret.[rw-any] D]
+	R42 Y' [ret.[ro-any] D]
+214478	R40 EQUAL | R42 EQUAL | CURRENT EQUAL
+260	R40 JOIN-ONLY | R42 JOIN-ONLY | CURRENT JOIN-ONLY
+	callee {ret.h = x}, other starts []
+	Origin [p.*/∅ → x.f.[any-taint]/{g} N, p.*/∅ → x.f.g.[any-taint]/∅ N]
+	R42 X' [ret.h.f.[any-taint]/{g} N, ret.h.f.[rw-any] D]
+	R42 X+' [ret.h.f.[any-taint]/∅ N]
+	R42 Y' [ret.h.f.[any-taint]/∅ N]

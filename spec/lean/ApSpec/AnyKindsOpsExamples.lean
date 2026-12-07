@@ -1110,7 +1110,7 @@ theorem c5_cut :
       [row (pS x []) (pS ret [f]).n] := by
   decide
 
-/-! ## §6 Subsumption: LF1-LF9, ST1-ST12 (round 41: LF9, ST10, ST11, DM1) -/
+/-! ## §6 Subsumption: LF1-LF9, ST1-ST11 (round 41: LF9, ST10, ST11) -/
 
 /-- LF1-LF9: the lift of a covered row (premise `x.*/∅`, or `x.*(T)/∅` for the TAINT rows); `none`: the covering kind
     stays. LF9 (round 41): the row that excludes `markA` gives its own kind `ro`. -/
@@ -1212,31 +1212,6 @@ theorem st10_st11 :
     insertNew40 false [rk [] .ro] (row (pS x []) (pA ret [] (some .ro) (.star [markA])).d) = [rk [] .rw] := by
   decide
 
-/-- The TAINT rows of DM1: premise `x.*(T)/∅`; D must leaves and `[ro|rw-any](T)` leaves. -/
-def tM (path : Path) (excl : Excl := []) : Row := row (pS x [] [] T) (pM ret path excl T).d
-def tA (path : Path) (kind : Kind) : Row := row (pS x [] [] T) (pA ret path (some kind) T).d
-
-/-- ST12 (round 41, DM1): a D must leaf drops an `[any]` D leaf strictly below it through an admitted accessor, of
-    every kind, in both orders. ST12a: an excluded first accessor: both rows stay. ST12b: the N layer: both rows stay.
-    ST12c: at the same path the `[rw-any]` leaf covers the must leaf (LJ3, CURRENT); an `[ro-any]` leaf there: both rows
-    stay. ST12d: another mark: both rows stay. ST12e: CURRENT and round 40 keep both rows. -/
-theorem st12 :
-    insertNew false [tM []] (tA [f] .rw) = [tM []] ∧
-    insertNew false [tA [f] .rw] (tM []) = [tM []] ∧
-    insertNew false [tM []] (tA [f] .ro) = [tM []] ∧
-    insertNew false [tA [f] .wo] (tM []) = [tM []] ∧
-    insertNew false [tM [] [g]] (tA [f, g] .rw) = [tM [] [g]] ∧
-    insertNew false [tM [] [f]] (tA [f] .rw) = [tM [] [f], tA [f] .rw] ∧
-    insertNew false [tM []] (tA [] .ro) = [tM [], tA [] .ro] ∧
-    insertNew false [row (pS x [] [] T) (pM ret [] [] T).n] (row (pS x [] [] T) (pA ret [f] (some .rw) T).n) =
-      [row (pS x [] [] T) (pM ret [] [] T).n, row (pS x [] [] T) (pA ret [f] (some .rw) T).n] ∧
-    insertNew false [tM []] (tA [] .rw) = [tA [] .rw] ∧
-    insertNew false [tM []] (row (pS x [] [] T) (pA ret [f] (some .rw) S).d) =
-      [tM [], row (pS x [] [] T) (pA ret [f] (some .rw) S).d] ∧
-    insertCur [tM []] (tA [f] .rw) = [(tM []).forget, (tA [f] .rw).forget] ∧
-    insertNew40 false [tM []] (tA [f] .rw) = [tM [], tA [f] .rw] := by
-  decide
-
 /-! ### Order checks of the round-40 store law (bounded) -/
 
 def orders3 {α : Type} (a b c : α) : List (List α) := [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]
@@ -1245,8 +1220,8 @@ def kindLeOpt : Option Kind → Option Kind → Bool
   | some kind1, some kind2 => kind1.le kind2
   | _, _ => true
 
-/-- `stored` gives at least the claim of `other`: the same row, a drop by the round-41 cover (`dropsCovered`, with
-    DM1), or the same position with a kind at least as weak and no more excluded marks. -/
+/-- `stored` gives at least the claim of `other`: the same row, a drop by the cover (`dropsCovered`), or the same
+    position with a kind at least as weak and no more excluded marks. -/
 def claimCovers (stored other : Row) : Bool :=
   stored == other || dropsCovered stored other ||
     (samePos stored other && kindLeOpt other.concl.kind stored.concl.kind &&
@@ -1274,24 +1249,10 @@ def orderRowsFlow : List Row :=
     [row (pS x []) (pA ret [] (some .ro) (.star [markA])).d, row (pS x []) (pA ret [] (some .wo) (.star [markB])).d,
       row (pS x []) (pS ret [f] []).d]
 
-/-- TAINT rows with D must leaves (round 41, DM1): must leaves at `ret` with `∅` and `{f}`, at `ret.f`, and
-    `[ro|rw-any](T)` leaves at `ret`, `ret.f` and `ret.f.g`. -/
-def orderRowsTaintMust : List Row :=
-  [tM [], tM [] [f], tM [f], tA [] .rw, tA [f] .rw, tA [f] .ro, tA [f, g] .rw, tA [f, g] .ro]
-
-/-- CHECK (bounded): the round-41 law gives the same claims in each order of each three rows (round 41: LF9 and DM1;
-    the round-40 law: `insertNew40`). -/
+/-- CHECK (bounded): the round-41 law gives the same claims in each order of each three rows (round 41: LF9; the
+    round-40 law: `insertNew40`). -/
 theorem insertNew_order_taint : orderFree (insertNew false) orderRowsTaint = true := by decide
 theorem insertNew_order_flow : orderFree (insertNew false) orderRowsFlow = true := by decide
-theorem insertNew_order_taint_must : orderFree (insertNew false) orderRowsTaintMust = true := by decide
-
-/-- VECTOR (Z1 for DM1): a DM1 that drops only `[rw-any]` leaves depends on the order: `ret.f.[ro-any]` then
-    `ret.f.[rw-any]` join into `ret.f.[rw-any]`, which the must leaf drops; the must leaf first drops `ret.f.[rw-any]`,
-    and the later `ret.f.[ro-any]` stays. -/
-theorem dm1_rw_only_order_vector :
-    [tA [f] .ro, tA [f] .rw, tM []].foldl (insertWith mergeEqual dropsCoveredRw) [] = [tM []] ∧
-    [tM [], tA [f] .rw, tA [f] .ro].foldl (insertWith mergeEqual dropsCoveredRw) [] = [tM [], tA [f] .ro] := by
-  decide
 theorem insertNew40_order : orderFree (insertNew40 false) orderRowsTaint = true ∧
     orderFree (insertNew40 false) orderRowsFlow = true := by decide
 
@@ -1996,10 +1957,7 @@ end ApSpec.AnyKindsOps.Ex
 #print axioms ApSpec.AnyKindsOps.Ex.z2_vector
 #print axioms ApSpec.AnyKindsOps.Ex.insertNew_order_taint
 #print axioms ApSpec.AnyKindsOps.Ex.insertNew_order_flow
-#print axioms ApSpec.AnyKindsOps.Ex.insertNew_order_taint_must
 #print axioms ApSpec.AnyKindsOps.Ex.insertNew40_order
-#print axioms ApSpec.AnyKindsOps.Ex.st12
-#print axioms ApSpec.AnyKindsOps.Ex.dm1_rw_only_order_vector
 #print axioms ApSpec.AnyKindsOps.Ex.insertLift39_order_vector
 #print axioms ApSpec.AnyKindsOps.Ex.insertPermitted_order_vector
 #print axioms ApSpec.AnyKindsOps.Ex.trees_one_leaf

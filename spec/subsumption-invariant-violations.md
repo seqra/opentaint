@@ -1,7 +1,7 @@
 # Subsumption invariant: violation report
 
 Status: VIOLATIONS FOUND (round 1, 6 Dec 2026); CLASSIFIED (round 2, 7 Dec 2026): no witness loses a finding. Spec
-round 41 (7 Dec: LF9 keeps the join, DM1) makes K9 and C10 EQUAL (proof §R9). Branch
+round 41 (7 Dec: LF9 keeps the join) makes K9 EQUAL; its DM1 (C10 EQUAL) is reverted in round 42 (proof §R9). Branch
 `saloed/bidirectional`. No engine change. No spec rule change. The task: `spec/subsumption-invariant.md`. The proof,
 the model and the counts: `spec/subsumption-invariant-proof.md` (round 1: §1-§8; round 2: §R1-§R8). Lean:
 `spec/lean/ApSpec/SubsumptionInvariant.lean`, §7 (round 1: one `decide +kernel` theorem per witness), and
@@ -68,7 +68,7 @@ class Obj { Obj f, g, h; }
 | C7 | SA (`xl`) | the call cut | PRE | changes | 104 / 104 / 288 | `c7_sa_cut` | DELAY-COARSE |
 | C8 | must cover, run 1 | the run-1 cover: an N result in one order only | PRE | changes | — / — / 9,404 | `c8_run1_cover_layer` | EQUAL |
 | C9 | promotion, run 1 | as C8 | PRE | changes | — / — / 660 | `c9_run1_promote_layer` | does not occur (G1) |
-| C10 | must cover, run 1 | the run-1 cover and the call cut | PRE | changes | — / — / 4,340 | `c10_run1_cover_shape` | DELAY-KIND; round 41: EQUAL |
+| C10 | must cover, run 1 | the run-1 cover and the call cut | PRE | changes | — / — / 4,340 | `c10_run1_cover_shape` | DELAY-KIND (the DM1 of round 41 made it EQUAL; reverted in round 42) |
 | C11 | LJ2 of rows, run 1 | the run-1 cover vs the join | PRE | no change | — / — / 17,600 | `c11_run1_lj2_layer` | EQUAL |
 | M1 | `xl` outside SA | model only (not reached) | — | — | 43,554 / 43,554 / 174,402 | `m1_xl_flow` | EQUAL |
 
@@ -539,8 +539,8 @@ Round 2 (`c3_c7`): DELAY-KIND. The cut `[rw-any]` D leaf and the must D leaf cla
 has no must-over-`[any]` cover (proof §R7, O3).
 
 Round 41: DELAY-KIND (no change). Its two D leaves `r.h.f.[rw-any](T)` and `r.h.f.[any-taint](T)/∅` are at one path,
-where LJ3 lets the `[rw-any]` leaf cover the must leaf; DM1 acts only strictly below (proof §R9). They claim the same
-triples.
+where LJ3 lets the `[rw-any]` leaf cover the must leaf; the DM1 of round 41 acted only strictly below (proof §R9).
+They claim the same triples.
 
 ### C5. SA and a D row: no D rule relates the results
 
@@ -729,7 +729,8 @@ Round 2 (`c8_c11_run1`): DELAY-KIND. Without exclusions (G1) the row is `x.*/∅
 locations. The delay stays without exclusions, because the D layer has no must-over-`[any]` cover (proof §R7, O3).
 
 Round 41 (DM1, user decision on O3): EQUAL. The D must leaf `r.h.[any-taint](T)/∅` drops the cut leaf
-`r.h.f.[rw-any](T)` D below it.
+`r.h.f.[rw-any](T)` D below it. Round 42 (user): DM1 reverted ("We already have an SA rule for this purpose. The cases
+which are not coverd by SA may lead to source/sink pair lose"): DELAY-KIND again.
 
 ### C11. Run 1: the LJ2 join keeps N, the run-1 cover gives D (no order change)
 

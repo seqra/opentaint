@@ -109,60 +109,61 @@ def flowPairs : List Callee :=
 def familyII (rc : RunCtx) (exts : List (List Fact)) : List Wit :=
   (factsR rc).flatMap fun c => flowPairs.flatMap fun callee => exts.map fun ext => ⟨rc, callee, ext, [c]⟩
 
-/-! ## Round 41 (spec/any-kinds.md: LF9 keeps the join, DM1): the checks and the census under `spec41` -/
+/-! ## Spec round 42 (round 41 LF9 keeps the join; the DM1 of round 41 reverted): the checks and the census under
+    `spec42` -/
 
-def checks41 : IO Unit := do
+def checks42 : IO Unit := do
   for rc in runsU do
     let facts := factsOf true rc
-    IO.println s!"== {showRc rc}, round 41: {facts.length} caller facts, {flowsU.length} flows"
-    report "H1 path-edge insert keeps the claims" (h1Fails true spec41 rc.run1 facts)
+    IO.println s!"== {showRc rc}, round 42: {facts.length} caller facts, {flowsU.length} flows"
+    report "H1 path-edge insert keeps the claims" (h1Fails true spec42 rc.run1 facts)
       fun (st, n) => s!"{showRows st} + {showEdge n}"
-    report "H2 caller store relation (cover, DM1, joins, SA) keeps the claims" (h2Fails spec41 .caller rc.run1 facts)
+    report "H2 caller store relation (cover, joins, SA) keeps the claims" (h2Fails spec42 .caller rc.run1 facts)
       fun (a, b) => s!"{showEdge a} / {showEdge b}"
-    report "H2 result store relation (cover, DM1, joins, SA, HZ1) keeps the claims" (h2Fails spec41 .result rc.run1 facts)
+    report "H2 result store relation (cover, joins, SA, HZ1) keeps the claims" (h2Fails spec42 .result rc.run1 facts)
       fun (a, b) => s!"{showEdge a} / {showEdge b}"
-    report "info: joins that would drop a part they do not cover" (joinPartsNotCovered spec41 rc.run1 facts)
+    report "info: joins that would drop a part they do not cover" (joinPartsNotCovered spec42 rc.run1 facts)
       fun (a, b) => s!"{showEdge a} / {showEdge b}"
     report "hF the composition is monotone in the claims" (hFFails rc facts flowsU)
       fun (a, b, f) => s!"{showEdge a} / {showEdge b} / {showFlow f}"
-    report "H3 one fact is sound" (h3Fails true spec41 rc facts flowsU) fun (c, f) => s!"{showEdge c} / {showFlow f}"
+    report "H3 one fact is sound" (h3Fails true spec42 rc facts flowsU) fun (c, f) => s!"{showEdge c} / {showFlow f}"
     let rows := rowsU true rc facts flowsU
     IO.println s!"  {rows.length} callee rows"
-    report "H6 summary insert keeps (summaryGe)" (h6Fails true spec41 rc.run1 rows)
+    report "H6 summary insert keeps (summaryGe)" (h6Fails true spec42 rc.run1 rows)
       fun (st, n) => s!"{showRows st} + {showEdge n}"
-    report "H5 summary domination keeps the application" (h5Fails true spec41 rc facts rows)
+    report "H5 summary domination keeps the application" (h5Fails true spec42 rc facts rows)
       fun (s, n, c) => s!"{showEdge s} / {showEdge n} / {showEdge c}"
 
-def census41 (name : String) (ws : List Wit) : IO Unit := do
+def census42 (name : String) (ws : List Wit) : IO Unit := do
   let mut keys : Std.HashMap String (Nat × Wit) := {}
   for w in ws do
-    let k := s!"R40 {showVerdict (w.verdict true spec40)} | R41 {showVerdict (w.verdict true spec41)} | R41-rw-only {showVerdict (w.verdict true spec41rw)} | CURRENT {showVerdict (w.verdict false spec40)}"
+    let k := s!"R40 {showVerdict (w.verdict true spec40)} | R42 {showVerdict (w.verdict true spec42)} | CURRENT {showVerdict (w.verdict false spec40)}"
     match keys.get? k with
     | some (n, ex) => keys := keys.insert k (n + 1, if witSize w < witSize ex then w else ex)
     | none => keys := keys.insert k (1, w)
-  IO.println s!"== round 41, {name}: {ws.length} sites"
+  IO.println s!"== round 42, {name}: {ws.length} sites"
   for (k, (n, w)) in keys.toList do
     IO.println s!"{n}\t{k}"
-    if !k.startsWith "R40 EQUAL | R41 EQUAL | R41-rw-only EQUAL" then
-      let s := w.site.sets true spec41 w.origin
-      IO.println s!"\tcallee {showCallee w.callee}, other starts {w.ext.map showFact}\n\tOrigin {showRows w.origin}\n\tR41 X' {showLeaves s.x}\n\tR41 X+' {showLeaves s.xPlus}\n\tR41 Y' {showLeaves s.y}"
+    if !k.startsWith "R40 EQUAL | R42 EQUAL" then
+      let s := w.site.sets true spec42 w.origin
+      IO.println s!"\tcallee {showCallee w.callee}, other starts {w.ext.map showFact}\n\tOrigin {showRows w.origin}\n\tR42 X' {showLeaves s.x}\n\tR42 X+' {showLeaves s.xPlus}\n\tR42 Y' {showLeaves s.y}"
 
-/-- Family I under round 41: the pairs that round 40 or round 41 relates (DM1 relates more pairs). -/
-def familyI41 (rc : RunCtx) : List Wit :=
+/-- Family I under round 42: the pairs that round 40 or round 42 relates. -/
+def familyI42 (rc : RunCtx) : List Wit :=
   let facts := factsR rc
-  let pairs := dedup (relatedV spec40 facts ++ relatedV spec41 facts ++ relatedV spec41rw facts)
+  let pairs := dedup (relatedV spec40 facts ++ relatedV spec42 facts)
   pairs.flatMap fun (a, b) => flowsU.flatMap fun flow => (extsU rc).map fun ext => ⟨rc, [flow], ext, [a, b]⟩
 
 def main (args : List String) : IO Unit := do
   let rc := if args.contains "B" then rcB else if args.contains "run1" then rc1 else rcF
-  if args.contains "r41" then
+  if args.contains "r42" then
     if args.contains "witnesses" then
       for (n, w) in wits do
-        IO.println s!"{n}: R40 {showVerdict (w.verdict true spec40)} | R41 {showVerdict (w.verdict true spec41)} | R41-rw-only {showVerdict (w.verdict true spec41rw)} | G1 {w.real}"
-    if args.contains "checks" then checks41
-    if args.contains "I" then census41 s!"family I, {showRc rc}" (familyI41 rc)
+        IO.println s!"{n}: R40 {showVerdict (w.verdict true spec40)} | R42 {showVerdict (w.verdict true spec42)} | G1 {w.real}"
+    if args.contains "checks" then checks42
+    if args.contains "I" then census42 s!"family I, {showRc rc}" (familyI42 rc)
     if args.contains "II" then
-      census41 s!"family II, {showRc rc}" (familyII rc (if rc.run1 then [[]] else [[], [startX]]))
+      census42 s!"family II, {showRc rc}" (familyII rc (if rc.run1 then [[]] else [[], [startX]]))
   else
     if args.contains "witnesses" then
       for (n, w) in wits do showWit n w

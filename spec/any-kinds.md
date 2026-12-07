@@ -1,9 +1,10 @@
 # `[any]` kinds: `[ro-any]`, `[wo-any]`, `[rw-any]`
 
-Status: SPEC, 7 Dec 2026 (round 41: LF9 keeps the join, DM1), branch `saloed/bidirectional`. No engine change. Lean:
-`spec/lean/ApSpec/AnyKinds.lean` (namespace `ApSpec.AnyKinds`, on top of `ApSpec.RoAny`; 164 theorems) and
-`spec/lean/ApSpec/AnyKindsEmission.lean` (the C2 starts and the C5 image of the NEW rules; 47 theorems); the executable
-operations `ApSpec.AnyKindsOps` and their example checks `ApSpec.AnyKindsOpsExamples` (163 theorems, §11.1); `lake build` passes; axioms: `propext`, `Quot.sound`
+Status: SPEC, 7 Dec 2026 (round 41: LF9 keeps the join; round 42: DM1 of round 41 reverted), branch
+`saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean` (namespace `ApSpec.AnyKinds`, on top
+of `ApSpec.RoAny`; 164 theorems) and `spec/lean/ApSpec/AnyKindsEmission.lean` (the C2 starts and the C5 image of the NEW
+rules; 47 theorems); the executable operations `ApSpec.AnyKindsOps` and their example checks
+`ApSpec.AnyKindsOpsExamples` (160 theorems, §11.1); `lake build` passes; axioms: `propext`, `Quot.sound`
 only (§11). Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later section names its conflicts with them.
 Round 35 changed the VERIFIED part by the fixes the user named: X1 (§2.2, MD8), X2 (`moveKind`, §2.1), X4 (`entryExcl`,
 §4.5); round 37 by X7 (the Notation row "companion": CP1, §4.3.1); round 39 by Y1 (K.2: MD6, DS12) and Y3 (§2: the read,
@@ -1574,11 +1575,10 @@ Blurb: the kind is part of the fact (round 40). At an equal position the kinds j
 changes the kind gives a new fact, which is delivered (DV1). A row of another position is dropped only under an `rw` row
 (the CURRENT `[any]`) or, as CURRENT, under a row without a kind; an `ro` or `wo` row drops no other row, and both rows
 stay (Q-B, DV-K). The same law in F and B. Round 41: a derivation that excludes a mark adds no flow for it, so the join
-keeps the joined kind (LF9, ST10, ST11); in the D layer a TAINT must row drops the `[any]` rows strictly below it (DM1,
-ST12).
+keeps the joined kind (LF9, ST10, ST11).
 
 ```
-insertNEW(store, row) :=                                                                  -- round 40; round 41: LF9, DM1
+insertNEW(store, row) :=                                                                  -- round 40; round 41: LF9
   if a stored row has position(row) then
        that row becomes kind(stored) ⊔ kind(row)            -- Q-A: one row; a changed kind is a new fact (DV1)
                                                             -- LF9: no rw for a mark that one derivation excludes
@@ -1586,28 +1586,12 @@ insertNEW(store, row) :=                                                        
   else if a stored row drops row then row is dropped
   else row :: (store without the rows that row drops)
 drops(stored, row) := covers(stored, row) (CURRENT) and kind(stored) ∈ {rw, none}   -- none: STAR, `$`, [any-taint]
-                   or dm1(stored, row)                                                -- round 41
-dm1(stored, row) := one premise, layer D, one concrete mark (TAINT),
-                    stored = p.[any-taint]/E,  row = p·q.[kind-any] with q ≠ [] and first(q) ∉ E (any kind)
-forget(insertNEW): the CURRENT rows and the rows that an ro or wo row covers (DV-K), less the D [any] rows that DM1
-                   drops; the same claims
+forget(insertNEW): the CURRENT rows and the rows that an ro or wo row covers (DV-K); the same facts
 ```
 
 A stored row and a new row with one position and kinds `ro` and `wo` are two facts until the join makes the `rw` row;
 the store keeps one row per position. With every kind `rw` the law is CURRENT (`insertKeep_rw`).
 
-DM1 (round 41, user decision on O3 of `spec/subsumption-invariant-proof.md` §R7). A D must fact is a may fact (K.2): the
-must row `p.[any-taint](markT)/E` D claims every source of the instance at each location below `p` that `E` admits
-(LF8). So it claims every location triple of an `[any](markT)` D row strictly below `p` through an admitted first
-accessor, and DM1 drops that row. The must row has no kind, so it drops as the CURRENT rows without a kind do (`drops`),
-whatever the kind of the covered row, as an `[rw-any]` row drops the `[ro-any]` rows below it (ST6d). A DM1 for `rw`
-rows only depends on the arrival order (Z1): an `[rw-any]` row that the must row dropped cannot join a later `[ro-any]`
-row at its own path (`dm1_rw_only_order_vector`). K.4 ("only an `rw` row drops a row of another position") reads the
-rows with a kind; a row without a kind drops as CURRENT (`drops`), and DM1 adds pairs to that case, so K.4 holds. DM1 is
-the D layer only: in the N layer the rule can lose a source/sink pair (user). At the same path DM1 does not act: LJ3 lets `p.[rw-any](markT)` D cover the must row (CURRENT).
-A B run has no must row (K13, EX5), so DM1 acts in F runs and in run 1. What DM1 removes: the call results where a
-caller fact gives a D must result and another caller fact (or the call cut) gives an `[any]` D result below it (C10 of
-`spec/subsumption-invariant-violations.md`; proof §R9).
 
 Why only `rw` drops a row. `lift(covered)` (LF1-LF9 below) is the kind that the flows of one covered row give on the
 region of the covering row. A cover with `lift(covered) ⊑ kind(covering)` is sound for that pair
@@ -1663,15 +1647,9 @@ The lift of one covered derivation (per pair; round 40 does not apply it in the 
 | ST9b | F, B | `x.*(markT)/∅ → ret.[ro-any](markT)` D | `x.*(markT)/∅ → ret.*(markT)/∅` D (TAINT identity, at) | the `[any]` row covers it | both rows stay | CHANGED (Q-B, Z2: the STAR row can hold a `/{g}` derivation; DV-K) (`z2_vector`) |
 | ST10 | F, B | `x.*/∅ → ret.[ro-any]∖{markA}` D | `x.*/∅ → ret.[ro-any]∖{markB}` D (one root and tail, other mark exclusions) | one row `x.*/∅ → ret.[any]` D: the mark exclusions intersect (`FlowGroup.insert` `Groups.kt:37-49`) | one row `x.*/∅ → ret.[ro-any]` D: the intersection, the join `ro ⊔ ro` (round 41, LF9; round 40: `ret.[rw-any]`, DV1); a `[wo-any]∖{markB}` row gives `ret.[rw-any]` (K.4) | CHANGED (an equal position, Q-A; LF9) (`st10_st11`) |
 | ST11 | F, B | `x.*/∅ → ret.[ro-any]` D | `x.*/∅ → ret.[ro-any]∖{markA}` D (at, more excluded marks) | new row dropped | new row dropped; the stored row stays `x.*/∅ → ret.[ro-any]` D (round 41, LF9; round 40: it became `ret.[rw-any]`, DV1) | CHANGED (kinds; LF9) (`st10_st11`) |
-| ST12 | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` D | `x.*(markT)/∅ → ret.f.[rw-any](markT)` D; `x.*(markT)/∅ → ret.f.[ro-any](markT)` D; `x.*(markT)/∅ → ret.f.[wo-any](markT)` D (below); the same rows first, then the must row | two rows | one row: the must row | CHANGED (round 41, DM1) (`st12`) |
-| ST12a | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/{f}` D | `x.*(markT)/∅ → ret.f.[rw-any](markT)` D (`f` excluded) | two rows | two rows | CURRENT (`st12`) |
-| ST12b | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` N | `x.*(markT)/∅ → ret.f.[rw-any](markT)` (N layer) | two rows | two rows: DM1 is the D layer only (user) | CURRENT (`st12`) |
-| ST12c | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` D | `x.*(markT)/∅ → ret.[rw-any](markT)` D; `x.*(markT)/∅ → ret.[ro-any](markT)` D (at) | `[rw-any]`: one row, the `[rw-any]` row (LJ3) | `[rw-any]`: the same; `[ro-any]`: two rows | CURRENT (`st12`) |
-| ST12d | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` D | `x.*(markT)/∅ → ret.f.[rw-any](markS)` D (another mark) | two rows | two rows | CURRENT (`st12`) |
 
-PROVED: `st10_st11`, `st12` (round 41: LF9, DM1), `insertNew_order_taint_must` (the round-41 law gives the same
-claims in each order of three rows with D must rows), `dm1_rw_only_order_vector` (DM1 for `rw` rows only depends on the
-order), `insertNew40_order` (the round-40 law); `insertKeep_rw` (with every kind `rw` the store is CURRENT), `insertRw_permits` (every drop is by an `rw` row),
+PROVED: `st10_st11` (round 41: LF9), `insertNew40_order` (the round-40 law gives the same claims in each order);
+`insertKeep_rw` (with every kind `rw` the store is CURRENT), `insertRw_permits` (every drop is by an `rw` row),
 `keep_both_grows` (Q-B: two rows where CURRENT keeps one), `rejoin_removes`, `st7d` (a join to `rw` drops the rows
 below), `changes_le_one`; bounded checks: `insertRw_order_triples`, `insertNew_order_taint`, `insertNew_order_flow`
 (one store for every order); vectors: `permitted_order_vector` (Z1), `z2_vector`, `insertLift39_order_vector` (Z2),
@@ -1684,7 +1662,7 @@ Where else a cover meets kinds (VERIFIED in code):
 | --- | --- | --- | --- |
 | LJ1 | `FlowGroup.subtractSubsumed` `Groups.kt:183`, `compactPacket` `:163`, `canonicalize` `:86` | a FLOW `[any]` leaf covers leaves at or below it (same layer, mark exclusion ⊆) | only an `rw` leaf covers; an `ro` or `wo` leaf covers only the equal leaf of its own kind (the same fact), and its tree is not compacted: ST6-ST7d |
 | LJ2 | `FlowGroup.insert` `Groups.kt:37-49` | two FLOW trees with one root and tail and other mark exclusions: one tree with the intersection | an equal position (Q-A): one tree with the intersection; its kind is the join of the kinds: a derivation that excludes a mark adds no flow for it (round 41, LF9; ST10, ST11) |
-| LJ3 | `TaintGroup.canonicalize` `Groups.kt:285`, `subtractSubsumed` `:372` | a TAINT `[any]` leaf covers `$`, `*`, `[any-taint]` and `[any]` leaves at or below | only an `rw` leaf covers (ST9); an `ro` or `wo` tree covers only its own equal leaves and is not compacted (ST9a, ST9b). Round 41 (DM1): in the D layer a must leaf covers the `[any]` leaves strictly below it through an admitted accessor, of every kind (ST12) |
+| LJ3 | `TaintGroup.canonicalize` `Groups.kt:285`, `subtractSubsumed` `:372` | a TAINT `[any]` leaf covers `$`, `*`, `[any-taint]` and `[any]` leaves at or below | only an `rw` leaf covers (ST9); an `ro` or `wo` tree covers only its own equal leaves and is not compacted (ST9a, ST9b). |
 | LJ4 | `removeFlowCovered` `FlowBackedCoverage.kt:39-57` via `FlowBackedSummaries.normalize` `:136-149` and `addPacket` `:95-131` | the FLOW `[any]` row of the FLOW form of a premise covers TAINT `[any](markT)` leaves (and TAINT STAR leaves at equal paths) of the TAINT premise at or below (`flowInitialForCoverage` `:8-14`: the same locations; FLOW premises at prefix paths: `coveringFlows` `FlowBackedSummaries.kt:19-33`) | only an `rw` FLOW leaf removes TAINT leaves; the FLOW row never changes. The stores with `replaceCovered = true` (B17, CLOSED): RunSummaryStore summaries and port summaries (`BlockRunState.kt:55`, `:60`), PublicationIndex (`BlockSummaryLinks.kt:125`, `RunManager.kt:77`), RecordStore (`RecordStore.kt:145`); MethodEdges has `replaceCovered = false` (`:89`, `:121`). NF1: it acts only where a FLOW start of the same path runs (a FLOW pair, the static carry); CURRENT gives one next to every TAINT STAR start (NF1e) |
 | LJ5 | `removeAlignedFlowCovered` `AlignedFlowRelations.kt:26-40` | N STAR rows only | no `[any]`: no kind |
 | LJ6 | `mergeMustOverlap` `Groups.kt:142`, `promotion` `:105`, `mergeSpanExclusions` `:323` | `[any-taint]` and STAR leaves only | no `[any]`: no kind |
@@ -2129,29 +2107,6 @@ stops at the time limit and loses 2 results and 2 provisional ones. FLOW form of
 13 (p ≈ 0.11). The FLOW form adds work in every run, so the link is weak; the only way a FLOW-form row removes work is
 LJ4 (NF1e). Not a rule question: NF1 and SC1 stand, and the storm is fixed later. Data: history §10.1 (G1a-G1f).
 
-### 10.2 G2. The form of DM1: every kind (spec) or `[rw-any]` only (round 41)
-
-The user decision on O3 of `spec/subsumption-invariant-proof.md` §R7 asks for a D-layer rule: a must row covers the rows
-below it. O3 named `[rw-any]` rows. The spec drops the `[any]` rows of every kind below (DM1, §6), because the `rw`-only
-form gives a store that depends on the arrival order.
-
-```java
-// premise p.$(markT) (a TAINT start); the rows of one D lane of p at a call r = m(a):
-//   a.[any-taint](markT)/∅  D        (a D must fact, MD1-MD8)
-//   a.f.[ro-any](markT)      D
-//   a.f.[rw-any](markT)      D
-Obj m(Obj x) { return x.f; }
-```
-
-| Option | Store of the three rows | Results at `r = m(a)` of the must row and `a.f.[ro-any]` | Census (proof §R9) |
-| --- | --- | --- | --- |
-| A, every kind (spec) | one row `a.[any-taint](markT)/∅` D in every order (`insertNew_order_taint_must`) | `r.[any-taint](markT)/∅` D; an order that applies `a.f.[ro-any]` before the must row arrives also gives `r.[ro-any](markT)` D | no LOSS; I F 222,884 EQUAL of 235,040; I run 1 27,200 of 27,456 |
-| B, `[rw-any]` only | `a.f.[ro-any]`, `a.f.[rw-any]`, must: one row (the join `rw` is dropped); must, `a.f.[rw-any]`, `a.f.[ro-any]`: two rows, `a.f.[ro-any]` stays (`dm1_rw_only_order_vector`) | `r.[any-taint](markT)/∅` D and, in the orders that keep it, `r.[ro-any](markT)` D | no LOSS; I F 224,300 EQUAL; I run 1 27,076; the store order is not counted |
-
-Preferred: A. The round-40 law keeps the store independent of the order (Z1, `insertNew_order_*`), and A keeps it so;
-the `ro` claim that A drops is a kind claim, never a triple (a delay, as K1 of the proof). B keeps 1,416 + 36 more
-census sites EQUAL. The user confirms A or names B.
-
 ## 11. Lean model
 
 `spec/lean/ApSpec/AnyKinds.lean` (151 theorems; its own section numbers, §1 Meaning to §14 `$` start) and
@@ -2237,10 +2192,10 @@ the run-1 mark requests, and the run-2 static completion of C2 (`StaticEntryLook
 | --- | --- | --- |
 | M13 | the store keeps one row per position, merges FLOW `[any]` leaves per leaf, merges before the cover test, and covers within one premise and one layer (`insertCur`, `insertNew`) | the store merges FLOW `[any]` trees only when their roots are equal (`Groups.kt:37-51`); it subtracts covered parts before it merges (`:29-30`); it also merges STAR and must trees by the union of their exclusions (`Groups.kt:37-51`, `mergeSpanExclusions`, `fillMustHole` `:323-370`); its cover reads the premise exclusion (`AlignedFlowRelations.kt:13,35`); it covers FLOW rows across premises (`FlowBackedSummaries.kt:19-29,42-60,100,105`) and TAINT rows by the FLOW rows of the same locations, across premises and layers (`:108-149`, LJ4); it re-checks the rows that a widened row covers (`canonicalize`); it keeps protected and plain TAINT lanes apart (`Groups.kt:220`); it offers the pairs in the order control pairs, `byEntry`, carry, seed, walk. The ST and LF examples hold in both |
 
-`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (163 theorems): the §4
+`spec/lean/ApSpec/AnyKindsOpsExamples.lean` checks the examples of this spec by `decide` (160 theorems): the §4
 matrices (FLOW and TAINT columns, at, above, below, apart, run 2), ES1-ES3, EA1, EAV1, EE1, MA1-MA6, VK, SC1, SC2,
 SC-C2, SC-C3, CA1-CA20, CA14-CA14c, MV1-MV9, K1-K13, RV1-RV2, the §5 cells, RF1-RF2, NZ1-NZ6, NZ5c (C5C1-C5C7), LX,
-NZE (NZE6b: the input), IAE1-IAE3, LF, ST1-ST12 (round 41: LF9, DM1), SB3, DV-N2, XR1, HN, HS1, DC1-DC14, PD1, PD2, PD5, H4, H5, DS12, MD6,
+NZE (NZE6b: the input), IAE1-IAE3, LF, ST1-ST11 (round 41: LF9), SB3, DV-N2, XR1, HN, HS1, DC1-DC14, PD1, PD2, PD5, H4, H5, DS12, MD6,
 the §9 rows (E16: also `k(s);`), XF2-XF7 (§4.6), CP-E1-CP-E7 (§4.3.1), EAC1-EAC10 (§4.4), the tree form (`trees_*`), the
 engine checks on the examples (`wf_examples`), the read (`read_differs`, `read_sweep`), the run-1 cover, the B
 discharge and the call cut (`run1_cover_keeps_tail`, `b_discharge_call_cut`), and the C2 field cut (`c2_cut_carry`).

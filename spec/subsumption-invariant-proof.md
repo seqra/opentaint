@@ -1,9 +1,9 @@
 # Subsumption invariant: the proof for `[any]` kinds
 
 Status: PROOF RESULT, round 2, 7 Dec 2026, branch `saloed/bidirectional`. Round 1 (6 Dec, commit `4bcadab25`) is §1-§8;
-round 2 (§R1-§R8) corrects and extends it after the user review of 7 Dec; §R9 checks the rules of spec round 41 (LF9,
-DM1) that the user decided on O1 and O3. No engine change. The proof changes no spec rule; spec round 41 applies the
-user decisions. The
+round 2 (§R1-§R8) corrects and extends it after the user review of 7 Dec; §R9 checks LF9 of spec round 41 (user
+decision on O1); spec round 42 reverted the DM1 rule of round 41 (O3). No engine change. The proof changes no spec rule;
+spec rounds 41 and 42 apply the user decisions. The
 task: `spec/subsumption-invariant.md`. The spec: `spec/any-kinds.md` (round 40) and the CURRENT engine rules that it
 keeps. Lean: `spec/lean/ApSpec/SubsumptionInvariant.lean` (round 1) and `spec/lean/ApSpec/SubsumptionDelay.lean`
 (round 2); `lake build ApSpec` passes; axioms: `propext` only. Counts: `spec/lean/investigations/
@@ -23,10 +23,9 @@ Result of round 2: **no arrival order loses a finding** (in the bounded model of
 * The round-1 witnesses at a call site (kernel, §R6.1): K1-K5, C4, C10 DELAY-KIND; C3, C6, C7 DELAY-COARSE; K9
   JOIN-ONLY (EQUAL with LF9 keep-ro); K6, K7, K8, C1, C2, C5, C8, C11, M1 EQUAL; C9 does not occur (run 1 has no
   exclusions).
-* Spec round 41 (§R9, user decisions on O1 and O3): LF9 keeps the join, and DM1 lets a D must row drop the `[any]` D
-  rows below it. The checks pass under round 41 (0 counterexamples), and the census has no LOSS. K9 and C10 become
-  EQUAL. DM1 drops rows of every kind below: a DM1 for `[rw-any]` rows only gives an order-dependent store (open choice,
-  spec §10.2).
+* Spec round 42 (§R9): LF9 keeps the join (round 41, O1); the D-layer must cover DM1 of round 41 (O3) is reverted (the
+  SA rule has this purpose; a cover outside SA can lose a source/sink pair). The checks pass under round 42 (0
+  counterexamples), and the census has no LOSS. K9 becomes EQUAL; C10 stays DELAY-KIND.
 * The kinds stay true in every order: a kind that holds on one derivation holds on every union with it (T1
   `holds_mono`), and the kind join holds per mark (T2 `join_per_mark`). So the `ro` of K1-K5 is sound, and LF9 could
   keep `ro` (T2 `lf9_keep_ro`; a spec change: OPEN, §R7).
@@ -305,13 +304,13 @@ The classes behind the counts (the smallest site of each class: `results/family-
 ### R7. Open questions (for the user)
 
 Blurb: decisions that the round-2 results suggest. The proof made none. The user answered them on 7 Dec (column
-Answer); spec round 41 applies O1 and O3 (§R9).
+Answer); spec round 41 applied O1 and O3, and round 42 reverted O3 (§R9).
 
 | ID | Question | What round 2 shows | Answer (user, 7 Dec) |
 | --- | --- | --- | --- |
 | O1 | LF9: should the join keep the joined kind when a derivation lost a mark (`mergeEqual` without the `rw` of LF9)? | T2 `join_per_mark` and `lf9_keep_ro` prove it sound per mark. It turns K9 into EQUAL and removes the JOIN-ONLY and DELAY-KIND classes of a lost mark (§R6.3: e.g. I F 1,116 → 260 JOIN-ONLY). Spec rows: LF9, ST10, ST11 | DECIDED: "let's update the LF9". Spec round 41: LF9, ST10, ST11 (§R9) |
 | O2 | The companion `$` row (NZ1 re-key) over a callee field write gives a wider must result in one order (DELAY-COARSE, PRE). Accept, or keep the NZ1 re-key from a companion start? | a precision difference in one order (a MUST claim on a written field), no loss; CURRENT has it | "not a question" |
-| O3 | A D must leaf does not cover an `[rw-any]` D leaf below it (C4, C10). Add the case to the D-layer cover? | the two leaves claim the same triples (a D must leaf is a may leaf, K.2), so the cover keeps the claims (an H2 case); it turns the class into EQUAL. PRE | DECIDED: "we add a new subsumption rule for the D layer facts. We don't apply this rule to the N facts, since it may lose the source/sink pair". Spec round 41: DM1 (§R9). Correction: C10 is the case below; C4 has the two leaves at one path, where LJ3 decides (§R9) |
+| O3 | A D must leaf does not cover an `[rw-any]` D leaf below it (C4, C10). Add the case to the D-layer cover? | the two leaves claim the same triples (a D must leaf is a may leaf, K.2), so the cover keeps the claims (an H2 case); it turns the class into EQUAL. PRE | DECIDED: "we add a new subsumption rule for the D layer facts. We don't apply this rule to the N facts, since it may lose the source/sink pair". Spec round 41: DM1. REVERTED (round 42): "Let's revert the DM rule. We already have an SA rule for this purpose. The cases which are not coverd by SA may lead to source/sink pair lose" (§R9). Correction: C10 is the case below; C4 has the two leaves at one path, where LJ3 decides |
 | O4 | The fix directions FX1-FX8 of round 1 | none is needed for soundness. FX1 and FX2 would lose `ro`/`wo` that T1 shows sound. FX5 and FX6 match round 2 (accept). FX7 and FX8 only shorten a delay | "not a question" |
 | O5 | The arguments Z1 and Z2 of spec round 40 ("Why only `rw` drops a row") read K.4 per derivation | with T1, a kind needs to hold on the union only, so the `ro` that Z2 names is sound; Z1 and Z2 show an order dependence (a delay). The round-40 law stays sound; no change proposed | "not a question" |
 
@@ -329,79 +328,60 @@ Answer); spec round 41 applies O1 and O3 (§R9).
 * A claim is a MAY claim. The census does not check the truth of a kind; §R5 point 2 uses T1, T2 and spec §1-§3.
 * The arrival orders between `Y'` and `X⁺'` (§R2) are argued, not checked over each order.
 
-### R9. Round 41: LF9 and DM1 (7 Dec 2026)
+### R9. Spec rounds 41 and 42: LF9; DM1 reverted (7 Dec 2026)
 
-Blurb: the rules that the user decided on O1 and O3 (spec/any-kinds.md round 41), the round-2 checks and census under
-them, and one open choice (the form of DM1).
+Blurb: the rules that the user decided on O1 and O3, the round-2 checks and census under the law of spec round 42, and
+what the reverted DM1 showed.
 
-| Rule | Round 41 (spec §6) | Lean |
+| Rule | Spec | Lean |
 | --- | --- | --- |
-| LF9 | two rows at one position join into `kind1 ⊔ kind2`; a derivation that excludes a mark adds no flow for it, so no `rw` for a lost mark. ST10 gives `x.*/∅ → ret.[ro-any]` D; ST11 keeps the stored `ro` row | `AnyKindsOps.mergeEqual`; T2 `join_per_mark`, `lf9_keep_ro`; `st10_st11` |
-| DM1 | D layer, TAINT: a must row `p.[any-taint](markT)/E` drops each `[any](markT)` row strictly below `p` through a first accessor that `E` admits, of every kind. Not in the N layer (user). Not at the same path (LJ3 decides there) | `AnyKindsOps.dMustCovers`, `dropsCovered`, `insertNew`; `st12`, `insertNew_order_taint_must`, `dm1_rw_only_order_vector` |
+| LF9 (round 41, O1) | two rows at one position join into `kind1 ⊔ kind2`; a derivation that excludes a mark adds no flow for it, so no `rw` for a lost mark. ST10 gives `x.*/∅ → ret.[ro-any]` D; ST11 keeps the stored `ro` row | `AnyKindsOps.mergeEqual`, `insertNew`; T2 `join_per_mark`, `lf9_keep_ro`; `st10_st11`; variant `spec42` |
+| DM1 (round 41, O3; reverted in round 42) | D layer, TAINT: a must row `p.[any-taint](markT)/E` dropped each `[any](markT)` row strictly below `p` through an admitted first accessor, of every kind | removed; the round-41 text: spec history §10.20; the round-41 model and records: commit `259a8276d` (`sd r41`, `results/round41/`) |
 
-The form of DM1. O3 named `[rw-any]` rows below. With that form the store depends on the arrival order (Z1):
-`ret.f.[ro-any](T)`, `ret.f.[rw-any](T)`, `ret.[any-taint](T)/∅` (all D) give one row, the must row (the join `ro ⊔ rw`
-is `rw`, which the must row drops); the order `ret.[any-taint](T)/∅`, `ret.f.[rw-any](T)`, `ret.f.[ro-any](T)` gives two
-rows (`dm1_rw_only_order_vector`). So the spec drops the rows of every kind below, as the round-40 law lets a row
-without a kind drop what it covers (`insertNew_order_taint_must`: the same claims in every order). The cost: an `ro` or
-`wo` row below a D must row loses its kind claim, never a triple. The census compares both forms (column R41-rw-only,
-`spec41rw`). The choice is open for the user (spec §10.2).
+The law of spec round 42 is the round-40 law with the LF9 join: `insertNew` (`mergeEqual`, `dropsCovered`). The
+round-2 records use `insertNew40` (`mergeEqual40`, the same cover).
 
-Witnesses (`sd r41 witnesses`, `results/round41/witnesses.txt`; MEASURED): K9 and C10 become EQUAL; the other verdicts
-do not change. Correction to O3: C4 is not the case below. Its two D leaves `ret.h.f.[rw-any](T)` and
-`ret.h.f.[any-taint](T)/∅` are at one path, where LJ3 lets the `[rw-any]` leaf cover the must leaf; it stays
-DELAY-KIND (the same triples, another tail).
+Witnesses (`sd r42 witnesses`, `results/round42/witnesses.txt`; MEASURED): K9 becomes EQUAL; the other verdicts do not
+change (C10 DELAY-KIND).
 
-The checks of the T5 hypotheses under round 41 (`sd r41 checks`, `results/round41/checks.txt`; CHECKED): H1 (the
-round-41 insert), H2 caller and result (with DM1), the joins, hF, H3, H6 and H5 give 0 counterexamples in the
-restricted F run (508 facts, 157 rows), the restricted B run (292, 87) and run 1 (188, 20). So T5 holds for round 41 on
-the bounded universe: no arrival order loses a finding.
+The checks of the T5 hypotheses under round 42 (`sd r42 checks`, `results/round42/checks.txt`; CHECKED): H1 (the
+round-42 insert), H2 caller and result, the joins, hF, H3, H6 and H5 give 0 counterexamples in the restricted F run (508
+facts, 157 rows), the restricted B run (292, 87) and run 1 (188, 20). So T5 holds for round 42 on the bounded universe.
 
-The census under round 41 (`sd r41 I`, `sd r41 II`; MEASURED). Family I takes the pairs that round 40, round 41 or the
-`rw`-only form relates, so it has more sites than in §R6.3 (I F 235,040, I run 1 27,456); family II is the same:
+The census under round 42 (`sd r42 I`, `sd r42 II`; MEASURED). The families are the families of §R6.3 (round 42 relates
+no pair that round 40 does not relate):
 
 | Family, run | Sites | Law | EQUAL | JOIN-ONLY | DELAY-KIND | DELAY-COARSE | LOSS |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| I, F | 235,040 | round 40 | 223,838 | 1,116 | 2,618 | 7,468 | 0 |
-| | | round 41 | 222,884 | 260 | 2,916 | 8,980 | 0 |
-| | | round 41, DM1 `rw` only | 224,300 | 260 | 2,508 | 7,972 | 0 |
-| | | CURRENT | 226,892 | 260 | 420 | 7,468 | 0 |
+| I, F | 225,680 | round 40 | 214,478 | 1,116 | 2,618 | 7,468 | 0 |
+| | | round 42 | 215,468 | 260 | 2,484 | 7,468 | 0 |
+| | | CURRENT | 217,532 | 260 | 420 | 7,468 | 0 |
 | I, B | 75,296 | round 40 | 73,292 | 504 | 1,500 | 0 | 0 |
-| | | round 41 (both forms) | 73,888 | 0 | 1,408 | 0 | 0 |
-| I, run 1 | 27,456 | round 40 | 26,880 | 76 | 500 | 0 | 0 |
-| | | round 41 | 27,200 | 0 | 256 | 0 | 0 |
-| | | round 41, DM1 `rw` only | 27,076 | 0 | 380 | 0 | 0 |
-| | | CURRENT | 27,152 | 0 | 304 | 0 | 0 |
+| | | round 42 | 73,888 | 0 | 1,408 | 0 | 0 |
+| I, run 1 | 25,584 | round 40 | 25,176 | 76 | 332 | 0 | 0 |
+| | | round 42 | 25,280 | 0 | 304 | 0 | 0 |
+| | | CURRENT | 25,280 | 0 | 304 | 0 | 0 |
 | II, F | 330,200 | round 40 | 329,024 | 216 | 960 | 0 | 0 |
-| | | round 41 (both forms) | 329,672 | 0 | 528 | 0 | 0 |
+| | | round 42 | 329,672 | 0 | 528 | 0 | 0 |
 | II, B | 189,800 | round 40 | 188,854 | 184 | 762 | 0 | 0 |
-| | | round 41 (both forms) | 189,368 | 0 | 432 | 0 | 0 |
+| | | round 42 | 189,368 | 0 | 432 | 0 | 0 |
 | II, run 1 | 61,100 | round 40 | 60,347 | 40 | 713 | 0 | 0 |
-| | | round 41 (both forms) | 60,419 | 0 | 681 | 0 | 0 |
+| | | round 42 | 60,419 | 0 | 681 | 0 | 0 |
 
-CURRENT of I B and of family II: every site EQUAL. The census reads a store as a set (`reduceV`), so it does not count
-the order dependence of the `rw`-only store.
+CURRENT of I B and of family II: every site EQUAL. The sites that round 42 changes are the class of a lost mark: I F
+134 + 856, I B 92 + 504, I run 1 28 + 76, II F 432 + 216, II B 330 + 184, II run 1 32 + 40, all EQUAL (K9, LF9). The
+other classes of §R6.3 stay; C10 (I F 180, I run 1 116) stays DELAY-KIND (PRE, CURRENT has it too).
 
-The classes that round 41 changes (the smallest site of each: `results/round41/family-*.txt`):
+What the reverted DM1 showed (round 41, commit `259a8276d`; MEASURED in the model):
 
-| Class | Sites | Round 40 | Round 41 | `rw` only | Example (caller facts; callee) | Mechanism |
-| --- | --- | --- | --- | --- | --- | --- |
-| a lost mark | I F 134 + 856; I B 92 + 504; I run 1 28 + 76; II F 432 + 216; II B 330 + 184; II run 1 32 + 40 | DELAY-KIND, JOIN-ONLY | EQUAL | EQUAL | K9 | LF9 |
-| a D must result over an `[any]` D result below | I F 180; I run 1 116 | DELAY-KIND (PRE) | EQUAL | EQUAL | C10 | DM1 in the result store |
-| the same with `[ro-any]` below (run 1) | I run 1 156 + 4 | DELAY-KIND | EQUAL | DELAY-KIND | `x.[any-taint](T)/∅` D, `x.f.[ro-any](T)` D; `ret = x` | DM1 drops the result `ret.f.[ro-any](T)` D below `ret.[any-taint](T)/∅` D |
-| DM1 in the caller store removes a coarse result | I F 504 (`[rw-any]`) + 1,008 (`[ro-any]`) | EQUAL | DELAY-COARSE | 504 DELAY-COARSE, 1,008 EQUAL | `x.[any-taint](T)/∅` D, `x.f.[ro-any](T)` D; `ret = x` after `x.f = z` | the `[any]` caller fact emits the companion start; its NZ1 row ignores the write of `f` (O2), so the must fact gives `ret.[any-taint](T)/∅`. The order with the DM1 drop gives the precise `ret.[any-taint](T)/{f}`. Round 40 gives the coarse result in every order |
-| DM1 in the caller store, a result at the path of the must result | I F 204 + 408; I run 1 24 + 36 | EQUAL | DELAY-KIND | 204, 24 DELAY-KIND; 408, 36 EQUAL | `x.[any-taint](T)/∅` D, `x.f.[ro-any](T)` D; `ret = x.f` | the order that applies the `[any]` caller fact first also has `ret.[ro-any](T)` D (or `ret.[rw-any](T)` D) at the path of `ret.[any-taint](T)/∅` D; DM1 does not act at one path. For `[ro-any]`: an `ro` kind claim in one order only |
-| unchanged | I F 240; I run 1 184 + 12 | DELAY-KIND | DELAY-KIND | DELAY-KIND | C4; run 1 `x.$(T)` D, `x.[any-taint](T)/∅` N | LJ3 at one path; a `$` leaf |
-
-What round 41 gives:
-
-* No loss (CHECKED as above). The verdict of no site is LOSS.
-* LF9 removes every JOIN-ONLY and DELAY-KIND site of a lost mark (K9).
-* DM1 removes the PRE class of a D must result over an `[any]` D result below (C10). In the caller store it also drops
-  `[any]` caller facts below a must fact before the call. That gives new arrival-order differences, all of them delays:
-  the order with the drop is more precise (DELAY-COARSE, 1,512 sites) or has the same claims with another tail or
-  without an `ro` kind (DELAY-KIND, 612 + 60 sites). The `rw`-only form keeps the `ro` caller facts (1,416 + 36 of these
-  sites EQUAL), loses 160 run-1 EQUAL sites, and makes the store depend on the order.
+* The round-2 checks passed under DM1 (0 counterexamples), and C10 became EQUAL. This does not show that DM1 is safe.
+  The claims of the model are the location triples of one call site (§R3), and the model reads a D must fact as a may
+  claim (K.2). The user's reason for the revert, a source/sink pair that a cover outside SA can lose, is outside what
+  the model compares (a gap of the model, as G1-G4 of §R1).
+* DM1 in the caller store drops caller facts before the call, so it gave new arrival-order differences (I F 1,512
+  DELAY-COARSE, 612 DELAY-KIND; I run 1 60 DELAY-KIND).
+* The `rw`-only form of DM1 (the words of O3) gave a store that depends on the arrival order (the round-41 vector
+  `dm1_rw_only_order_vector`).
 
 ## Round 1 (6 Dec 2026): the literal scheme
 
@@ -663,6 +643,7 @@ cd spec/lean/investigations/subsumption-delay-20261207 && lake build && ./.lake/
 ./.lake/build/bin/sd checks                       # §R6.2, about 2 min
 cd spec/lean && lake build ApSpec.SubsumptionDelayChecks   # §R6.2 kernel part, about 4 min, up to 19 GB: run it alone
 ./.lake/build/bin/sd I                            # §R6.3, family I, F (B, run1: add the argument); about 2 min
+./.lake/build/bin/sd r42 checks                   # §R9: the checks under spec round 42 (r42 witnesses, r42 I, r42 II)
 ```
 
 The explorer arguments and the output formats: the `README.md` of each explorer directory.

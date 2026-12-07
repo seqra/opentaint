@@ -1,0 +1,20 @@
+== round 42, family I, restricted ApSpec.AnyKindsOps.Dir.B limit 2: 75296 sites
+92	R40 DELAY-KIND | R42 EQUAL | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*∖{A}/∅ N]
+	R42 X' [ret.[ro-any] D]
+	R42 X+' [ret.[ro-any] D]
+	R42 Y' [ret.[ro-any] D]
+504	R40 JOIN-ONLY | R42 EQUAL | CURRENT EQUAL
+	callee {ret = x clean(A)}, other starts []
+	Origin [p.*/∅ → x.[ro-any] D, p.*/∅ → x.[ro-any]∖{A} D]
+	R42 X' [ret.[ro-any]∖{A} D]
+	R42 X+' [ret.[ro-any]∖{A} D]
+	R42 Y' [ret.[ro-any]∖{A} D]
+1408	R40 DELAY-KIND | R42 DELAY-KIND | CURRENT EQUAL
+	callee {ret = x.f}, other starts []
+	Origin [p.*/∅ → x.*/∅ N, p.*/∅ → x.*/{f} N]
+	R42 X' [ret.[rw-any] D]
+	R42 X+' [ret.[rw-any] D]
+	R42 Y' [ret.[ro-any] D]
+73292	R40 EQUAL | R42 EQUAL | CURRENT EQUAL

@@ -19,14 +19,14 @@ lake build                          # builds ApSpec from ../.. and the explorer,
 ./.lake/build/bin/sd I run1         # family I, run 1
 ./.lake/build/bin/sd II             # family II census (one caller fact, two-flow callees), restricted F run
 ./.lake/build/bin/sd II B           # family II, restricted B run (II run1: run 1)
-./.lake/build/bin/sd r41 witnesses  # round 41 (spec/any-kinds.md: LF9, DM1): the witness verdicts (results/round41/)
-./.lake/build/bin/sd r41 checks     # round 41: the local checks under `spec41`
-./.lake/build/bin/sd r41 I          # round 41: family I (the pairs that round 40, round 41 or the rw-only DM1 relate)
+./.lake/build/bin/sd r42 witnesses  # spec round 42 (LF9 keeps the join; DM1 reverted): the witness verdicts
+./.lake/build/bin/sd r42 checks     # round 42: the local checks under `spec42` (results/round42/)
+./.lake/build/bin/sd r42 I          # round 42: family I (the pairs that round 40 or round 42 relates)
 ```
 
-The round-2 commands (without `r41`) run the round-40 law (`spec40`, `insertNew40`) and reproduce `results/*.txt`. With
-`r41` the census key is `R40 | R41 | R41-rw-only | CURRENT`: round 40, round 41 (`spec41`), round 41 with a DM1 that
-drops only `[rw-any]` leaves (`spec41rw`, not the law), and CURRENT.
+The round-2 commands (without `r42`) run the round-40 law (`spec40`, `insertNew40`) and reproduce `results/*.txt`. With
+`r42` the census key is `R40 | R42 | CURRENT`. The DM1 rule of spec round 41 (reverted in round 42) and its census are
+in commit `259a8276d` (`sd r41`, `results/round41/`).
 
 ## Output
 

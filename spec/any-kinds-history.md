@@ -527,7 +527,7 @@ pair. If so, let's do it -- add the rule to the spec / O4 -- not a question / O5
   `x.*/∅ → ret.[ro-any]` D, ST11 keeps the stored `ro` row; neither is a DV1 kind change now. LJ2 and DV1 follow. HN3
   stays `rw`: there the pair claims a mark for which the producer row has no flow at all. The subsumption-invariant
   witness K9 becomes EQUAL (round 2: JOIN-ONLY).
-* DM1 (O3): in the D layer a TAINT must row `p.[any-taint](markT)/E` drops the `[any](markT)` rows strictly below `p`
+* DM1 (O3; reverted in round 42): in the D layer a TAINT must row `p.[any-taint](markT)/E` drops the `[any](markT)` rows strictly below `p`
   through an admitted first accessor (ST12-ST12d). A D must fact is a may fact (K.2, LF8), so it claims every triple of
   the dropped row. Not in the N layer (the user's reason: the N rule can lose a source/sink pair). Not at the same path
   (LJ3, CURRENT, covers the must row by the `[rw-any]` row there).
@@ -547,6 +547,21 @@ pair. If so, let's do it -- add the rule to the spec / O4 -- not a question / O5
   `mergeEqual40`. `SubsumptionInvariant` and `SubsumptionDelay` (`spec40`, `lf9ro`, `noXl`) keep the round-40 law;
   `SubsumptionDelay.spec41` is round 41. 164 + 163 theorems; `lake build` passes; axioms `propext`, `Quot.sound`. The
   replaced spec text: §10.19. No engine change.
+
+Round 42 (user, 7 Dec, on round 41): "Let's revert the DM rule. We already have an SA rule for this purpose. The cases
+which are not coverd by SA may lead to source/sink pair lose":
+
+* DM1 reverted: the §6 law, its paragraph, ST12-ST12d, the LJ3 note and the open question §10.2 G2 are gone from the
+  spec (text: §10.20). The case of O3 is the purpose of the SA rule (user); a cover of these rows outside SA can
+  lose a source/sink pair (user). The location claims of the subsumption-invariant model (proof §R3) read
+  a D must fact as a may claim of every source of its instance (K.2) and do not see such a loss; so the round-41 check
+  "DM1 keeps the claims" held only inside that model (proof §R9).
+* LF9 of round 41 stays.
+* The subsumption-invariant witness C10 is DELAY-KIND again (round 2); K9 stays EQUAL (LF9).
+* Lean: `AnyKindsOps`: `dMustCovers`, `dMustCoversRw`, `dropsCoveredRw`, `dropsCovered40` removed; `dropsCovered` is
+  the round-40 cover again; `insertNew40` = the round-40 join with that cover. `AnyKindsOpsExamples`: `st12`,
+  `insertNew_order_taint_must`, `dm1_rw_only_order_vector` removed. `SubsumptionDelay`: `spec42` (= `lf9ro`) replaces
+  `spec41`, `spec41rw`. 164 + 160 theorems; `lake build` passes; axioms `propext`, `Quot.sound`. No engine change.
 
 ## 4. Rejected and superseded options
 
@@ -3200,4 +3215,73 @@ forget(insertNEW): the CURRENT rows and the rows that an ro or wo row covers (DV
 | # | Deviation | Bound | Open |
 | --- | --- | --- | --- |
 | DV1 | Kind decay (conservative join, Q-A): when a join changes a stored kind, the store holds a new fact (`ro → rw`, `wo → rw`) and delivers it to the callers that applied the row. `ro → rw` (ST2, ST7d, ST10, ST11): there the key rule no longer fires, so they get the D reply; the produced fact of the first delivery stays (sound on its derivation), so such a caller has one fact more than CURRENT. `wo → rw` (ST5, as ST2): the caller kinds made from the row (`wo` of CA7-CA9, `ro` after a reversal, RV1) become `rw`. A cover changes no kind (round 40). No new edge, start or demand row. | at most one change per row (`changes_le_one`); the engine delivers a position at most twice (`deliveries_le_two`) | B2 |
+
+### 10.20 Text moved out of the spec (round 42, 7 Dec 2026)
+
+Blurb: round 42 reverted DM1 of round 41. The blocks below are the round-41 spec text of DM1, word for word.
+
+§6 blurb (the DM1 part): "; in the D layer a TAINT must row drops the `[any]` rows strictly below it (DM1, ST12)."
+
+§6 law (the DM1 lines):
+
+```
+drops(stored, row) := covers(stored, row) (CURRENT) and kind(stored) ∈ {rw, none}   -- none: STAR, `$`, [any-taint]
+                   or dm1(stored, row)                                                -- round 41
+dm1(stored, row) := one premise, layer D, one concrete mark (TAINT),
+                    stored = p.[any-taint]/E,  row = p·q.[kind-any] with q ≠ [] and first(q) ∉ E (any kind)
+forget(insertNEW): the CURRENT rows and the rows that an ro or wo row covers (DV-K), less the D [any] rows that DM1
+                   drops; the same claims
+```
+
+§6 paragraph:
+
+DM1 (round 41, user decision on O3 of `spec/subsumption-invariant-proof.md` §R7). A D must fact is a may fact (K.2): the
+must row `p.[any-taint](markT)/E` D claims every source of the instance at each location below `p` that `E` admits
+(LF8). So it claims every location triple of an `[any](markT)` D row strictly below `p` through an admitted first
+accessor, and DM1 drops that row. The must row has no kind, so it drops as the CURRENT rows without a kind do (`drops`),
+whatever the kind of the covered row, as an `[rw-any]` row drops the `[ro-any]` rows below it (ST6d). A DM1 for `rw`
+rows only depends on the arrival order (Z1): an `[rw-any]` row that the must row dropped cannot join a later `[ro-any]`
+row at its own path (`dm1_rw_only_order_vector`). K.4 ("only an `rw` row drops a row of another position") reads the
+rows with a kind; a row without a kind drops as CURRENT (`drops`), and DM1 adds pairs to that case, so K.4 holds. DM1 is
+the D layer only: in the N layer the rule can lose a source/sink pair (user). At the same path DM1 does not act: LJ3 lets `p.[rw-any](markT)` D cover the must row (CURRENT).
+A B run has no must row (K13, EX5), so DM1 acts in F runs and in run 1. What DM1 removes: the call results where a
+caller fact gives a D must result and another caller fact (or the call cut) gives an `[any]` D result below it (C10 of
+`spec/subsumption-invariant-violations.md`; proof §R9).
+
+§6 rows:
+
+| # | Dir | Stored row | New row | After: OLD | After: NEW (round 41) | Label, reason |
+| --- | --- | --- | --- | --- | --- | --- |
+| ST12 | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` D | `x.*(markT)/∅ → ret.f.[rw-any](markT)` D; `x.*(markT)/∅ → ret.f.[ro-any](markT)` D; `x.*(markT)/∅ → ret.f.[wo-any](markT)` D (below); the same rows first, then the must row | two rows | one row: the must row | CHANGED (round 41, DM1) (`st12`) |
+| ST12a | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/{f}` D | `x.*(markT)/∅ → ret.f.[rw-any](markT)` D (`f` excluded) | two rows | two rows | CURRENT (`st12`) |
+| ST12b | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` N | `x.*(markT)/∅ → ret.f.[rw-any](markT)` (N layer) | two rows | two rows: DM1 is the D layer only (user) | CURRENT (`st12`) |
+| ST12c | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` D | `x.*(markT)/∅ → ret.[rw-any](markT)` D; `x.*(markT)/∅ → ret.[ro-any](markT)` D (at) | `[rw-any]`: one row, the `[rw-any]` row (LJ3) | `[rw-any]`: the same; `[ro-any]`: two rows | CURRENT (`st12`) |
+| ST12d | F, run 1 | `x.*(markT)/∅ → ret.[any-taint](markT)/∅` D | `x.*(markT)/∅ → ret.f.[rw-any](markS)` D (another mark) | two rows | two rows | CURRENT (`st12`) |
+
+LJ3, the round-41 note: "Round 41 (DM1): in the D layer a must leaf covers the `[any]` leaves strictly below it through an admitted accessor, of every kind (ST12)".
+
+§10.2 (the open question of round 41):
+
+#### G2. The form of DM1: every kind (spec) or `[rw-any]` only (round 41)
+
+The user decision on O3 of `spec/subsumption-invariant-proof.md` §R7 asks for a D-layer rule: a must row covers the rows
+below it. O3 named `[rw-any]` rows. The spec drops the `[any]` rows of every kind below (DM1, §6), because the `rw`-only
+form gives a store that depends on the arrival order.
+
+```java
+// premise p.$(markT) (a TAINT start); the rows of one D lane of p at a call r = m(a):
+//   a.[any-taint](markT)/∅  D        (a D must fact, MD1-MD8)
+//   a.f.[ro-any](markT)      D
+//   a.f.[rw-any](markT)      D
+Obj m(Obj x) { return x.f; }
+```
+
+| Option | Store of the three rows | Results at `r = m(a)` of the must row and `a.f.[ro-any]` | Census (proof §R9) |
+| --- | --- | --- | --- |
+| A, every kind (spec) | one row `a.[any-taint](markT)/∅` D in every order (`insertNew_order_taint_must`) | `r.[any-taint](markT)/∅` D; an order that applies `a.f.[ro-any]` before the must row arrives also gives `r.[ro-any](markT)` D | no LOSS; I F 222,884 EQUAL of 235,040; I run 1 27,200 of 27,456 |
+| B, `[rw-any]` only | `a.f.[ro-any]`, `a.f.[rw-any]`, must: one row (the join `rw` is dropped); must, `a.f.[rw-any]`, `a.f.[ro-any]`: two rows, `a.f.[ro-any]` stays (`dm1_rw_only_order_vector`) | `r.[any-taint](markT)/∅` D and, in the orders that keep it, `r.[ro-any](markT)` D | no LOSS; I F 224,300 EQUAL; I run 1 27,076; the store order is not counted |
+
+Preferred: A. The round-40 law keeps the store independent of the order (Z1, `insertNew_order_*`), and A keeps it so;
+the `ro` claim that A drops is a kind claim, never a triple (a delay, as K1 of the proof). B keeps 1,416 + 36 more
+census sites EQUAL. The user confirms A or names B.
 

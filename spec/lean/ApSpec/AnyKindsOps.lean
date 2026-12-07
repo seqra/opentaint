@@ -1105,36 +1105,11 @@ def insertLift39 (run1 : Bool) (store : List Row) (row : Row) : List Row :=
       (fun acc covered => joinOpt acc (lift run1 row.premise row.concl covered.concl)) row.concl.kind
     store.filter (fun stored => !rowCovers row stored) ++ [{ row with concl := row.concl.withKindOpt kind }]
 
-/-- DM1 (round 41): in the D layer a TAINT must leaf `p.[any-taint](markT)/E` covers each `[any](markT)` leaf strictly
-    below `p` through a first accessor that `E` admits, of every kind. A D must fact is a may fact (K.2): it claims
-    every source of the instance at each location that `E` admits (LF8), so it claims every triple of the covered leaf.
-    The must leaf has no kind, so by the round-40 law (`drops`: a row without a kind drops what it covers) it drops the
-    covered leaf whatever its kind, as an `[rw-any]` row drops the `[ro-any]` rows below it (ST6d). Only `rw` would
-    give an order-dependent store (Z1): an `[rw-any]` leaf that the must leaf dropped cannot join a later `[ro-any]`
-    leaf at its own path (`dm1_rw_only_order_vector`). Not in the N layer: there it can lose a source/sink pair (user,
-    round 41). Not at the same path: there LJ3 lets the `[rw-any]` leaf cover the must leaf. -/
-def dMustCovers (covering covered : Fact) : Bool :=
-  covering.layer == .D && covered.layer == .D && covering.base == covered.base && !covering.mark.isStar &&
-    covering.mark == covered.mark && covering.tail == .must && covered.tail.isMay &&
-    covering.path.length < covered.path.length && covering.path.isPrefixOf covered.path &&
-    exclAdmits covering.excl (covered.path.drop covering.path.length)
-
-/-- The DM1 variant with `rw` only (not the law): kept for `dm1_rw_only_order_vector`. -/
-def dMustCoversRw (covering covered : Fact) : Bool :=
-  dMustCovers covering covered && covered.tail == .any (some .rw)
-
-/-- The round-40 cover (Q-B, Z1, Z2): a stored row drops another row only where it covers it (CURRENT) and it has no
-    `ro` or `wo` kind: an `[rw-any]` leaf, or a leaf without a kind (STAR, `$`, `[any-taint]`, as CURRENT). -/
-def dropsCovered40 (stored row : Row) : Bool :=
-  rowCovers stored row && (stored.concl.kind == none || stored.concl.kind == some .rw)
-
-/-- The round-41 cover: the round-40 cover, and DM1 at one premise. -/
+/-- The cover (round 40; round 41 kept it, round 42 reverted DM1 of round 41) (Q-B, Z1, Z2): a stored row drops
+    another row only where it covers it (CURRENT) and it has no `ro` or `wo` kind: an `[rw-any]` leaf, or a leaf without
+    a kind (STAR, `$`, `[any-taint]`, as CURRENT). -/
 def dropsCovered (stored row : Row) : Bool :=
-  dropsCovered40 stored row || (stored.premise == row.premise && dMustCovers stored.concl row.concl)
-
-/-- The cover with the `rw`-only DM1 variant (not the law). -/
-def dropsCoveredRw (stored row : Row) : Bool :=
-  dropsCovered40 stored row || (stored.premise == row.premise && dMustCoversRw stored.concl row.concl)
+  rowCovers stored row && (stored.concl.kind == none || stored.concl.kind == some .rw)
 
 /-- The store insert for a join and a cover. An equal position joins (Q-A, `merge`); where the join gives `rw` to a
     row that had `ro` or `wo`, the row drops the rows that it covers. A new row that a stored row drops is dropped.
@@ -1150,17 +1125,17 @@ def insertWith (merge : Row → Row → Row) (drops : Row → Row → Bool) (sto
   else if store.any (drops · row) then store
   else store.filter (fun stored => !drops row stored) ++ [row]
 
-/-- NEW store insert (round 41, §6 `insertNEW`): the round-41 join (`mergeEqual`, LF9) and cover (`dropsCovered`,
-    DM1). -/
+/-- NEW store insert (round 41, §6 `insertNEW`): the round-41 join (`mergeEqual`, LF9) and the cover
+    (`dropsCovered`). -/
 def insertNew (run1 : Bool) (store : List Row) (row : Row) : List Row :=
   let _ := run1
   insertWith mergeEqual dropsCovered store row
 
-/-- The round-40 store insert (replaced in round 41): `mergeEqual40`, `dropsCovered40`. Kept for the records of the
+/-- The round-40 store insert (replaced in round 41): the join `mergeEqual40`. Kept for the records of the
     subsumption invariant (`SubsumptionInvariant`, `SubsumptionDelay`). -/
 def insertNew40 (run1 : Bool) (store : List Row) (row : Row) : List Row :=
   let _ := run1
-  insertWith mergeEqual40 dropsCovered40 store row
+  insertWith mergeEqual40 dropsCovered store row
 
 /-- CURRENT insert (`FlowGroup`, `TaintGroup`): no kinds; an equal position merges, a covered row is dropped, a new row
     removes the rows that it covers. -/
