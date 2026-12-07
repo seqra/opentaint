@@ -84,7 +84,7 @@ internal fun cleanSelectedFullMask(m: ApManager, c: Facts, cl: Cleaner, selected
             // Selected nonstatic FLOW cleaning intentionally has no spatial test.
             val mx = m.intern(c.markExclusion + selected)
             request(selected) // incoming mx does not remove requested memberships
-            out.result(m.flowTree(c.base, c.layer, c.exclusion, mx, c.root, c.tail))
+            out.result(m.flowTree(c.base, c.layer, c.exclusion, mx, c.root, c.tail, c.anyKind))  // keeps its tail and kind
         }
         is TaintTree -> TaintClean(m, c, cl, mode, out, selected).run()
     }
@@ -99,7 +99,8 @@ private class FlowClean(private val m: ApManager, private val c: FlowTree, priva
         val selected = cl.mark?.let { m.marks.runtimeAtom(it, mode.markMode) }
         if (selected != null) {
             if (mode.run1 && c.base == STATIC) { selectedStatic(selected); return }
-            results.flow(c.layer, c.exclusion, m.intern(c.markExclusion + selected), c.root, c.tail)
+            // A selected-mark cleaner keeps the tail and the kind of the tree (spec §3.3, LF9).
+            results.flow(c.layer, c.exclusion, m.intern(c.markExclusion + selected), c.root, c.tail, c.anyKind)
             if (mode.run1) out.markRequest(selected)
             results.flush(out)
             return
@@ -116,7 +117,7 @@ private class FlowClean(private val m: ApManager, private val c: FlowTree, priva
                     }
                     FlowLeaf.NONE
                 }
-            }, { null })?.let { results.flow(c.layer, c.exclusion, c.markExclusion, it, c.tail) }
+            }, { null })?.let { results.flow(c.layer, c.exclusion, c.markExclusion, it, c.tail, c.anyKind) } // CL2: kept
         results.flush(out.run1Policy(m, mode))
     }
 
@@ -127,7 +128,7 @@ private class FlowClean(private val m: ApManager, private val c: FlowTree, priva
         var matched = false
         fun add(node: FlowNode) {
             matched = true
-            results.flow(c.layer, c.exclusion, mx, node, c.tail)
+            results.flow(c.layer, c.exclusion, mx, node, c.tail, c.anyKind)
         }
         val kept = FlowAlgebra.cleanSpine(c.root, cl.pathArray, cl.reach, 0, m.cancellation,
             { depth, leaf ->
@@ -142,7 +143,7 @@ private class FlowClean(private val m: ApManager, private val c: FlowTree, priva
                 add(FlowAlgebra.prepend(m, cl.path, children))
                 null
             })
-        kept?.let { results.flow(c.layer, c.exclusion, c.markExclusion, it, c.tail) }
+        kept?.let { results.flow(c.layer, c.exclusion, c.markExclusion, it, c.tail, c.anyKind) }
         if (matched) out.markRequest(selected)
         results.flush(out)
     }
@@ -168,7 +169,7 @@ private class TaintClean(private val m: ApManager, private val c: TaintTree, pri
             m.taintAlg.mapLeaves(kids, m.cancellation) {
                 m.taintLeaves(it.exact - gone(it.exact), it.any - gone(it.any))
             }
-        }?.let { results.taint(c.layer, it, c.exclusion, c.anyTail) }
+        }?.let { results.taint(c.layer, it, c.exclusion, c.anyTail, c.anyKind) }   // CL2: the kept leaves keep the kind
         results.flush(out)
     }
 

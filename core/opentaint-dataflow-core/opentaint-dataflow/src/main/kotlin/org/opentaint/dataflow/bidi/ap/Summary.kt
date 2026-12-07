@@ -171,8 +171,10 @@ internal fun applyRecordLeafPart(ops: ApOps, a: Facts, view: RecordLeafView, non
     m.cancellation.checkpoint()
     val edge = ops.compiled(summaryEdge(view.premise, view.result))
     val one = CollectingOut()
-    // §2.4: a must-record view has the kind `wo` (RV1, RV2); it applies as a row of that kind.
-    ops.applyCompiledEdge(a, edge, view.result.demand, -1, mode, one, kindRule = KindRule.Row(view.result.kind, start))
+    // §2.4: a must-record view has the kind `wo` (RV1, RV2); it applies as a row of that kind. A view is the reversed
+    // leaf of an opposite-direction record, so the read role is SAVED_OPPOSITE (Lean `callKind`, `moveKind`: MV9).
+    ops.applyCompiledEdge(a, edge, view.result.demand, -1, mode, one,
+        kindRule = KindRule.Row(view.result.kind, start, SummaryReadRole.SAVED_OPPOSITE))
     for (mark in one.markRequests) {
         m.cancellation.checkpoint()
         out.markRequest(mark)

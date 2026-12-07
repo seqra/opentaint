@@ -338,8 +338,6 @@ class AnyKindTransportTest {
         assertEquals(setOf(k(b, p(f), kind = RW, mark = t)), cut(tree, taintStart(x)))
     }
 
-    @Disabled("SUSPECT: CT1 with K.4: spec b.f.[wo-any](T) (only the cut leaf moves to b.f); code b.f.[rw-any](T): " +
-        "taintCutKind (Limit.kt:41-52) joins the kind of every leaf of the tree, also of the kept `$` leaf at b")
     @Test
     fun `CT1 a kept dollar leaf above the cut does not join the cut kind`() {
         val root = m.taintAlg.mergeAdd(taintNode(t, false, p(f, g)), taintNode(t, true, p()), m.cancellation)
@@ -462,23 +460,16 @@ class AnyKindTransportTest {
 
     // The spec has no row for a cleaner at a disjoint path of the same base. The cleaner does not touch y.g, so the
     // spec value comes from CL2 (the fact is unchanged) and from §1 (NEW is the maximal sound kind).
-    @Disabled("SUSPECT: rule K at a TAINT cleaner (CL2 at a disjoint path): spec y.g.[ro-any](T) unchanged; code " +
-        "y.g.[rw-any](T): TaintClean.run (Clean.kt:171) rebuilds the kept leaves without the kind")
     @Test
     fun `CL2 a TAINT cleaner at a disjoint path keeps the kind of the untouched leaves`() {
         assertEquals(setOf(k(y, p(g), kind = RO, mark = t)), clean(anyTaint(y, t, RO, p(g)), removeMark(y, t, f)))
     }
 
-    @Disabled("SUSPECT: rule K at a FLOW cleaner (CL2 at a disjoint path): spec y.g.[ro-any] unchanged; code " +
-        "y.g.[rw-any]: FlowClean.run (Clean.kt:119) rebuilds the kept leaves without the kind")
     @Test
     fun `CL2 a FLOW cleaner at a disjoint path keeps the kind of the untouched leaves`() {
         assertEquals(setOf(k(y, p(g), kind = RO)), clean(anyFlow(y, RO, p(g)), removeAll(y, f, element)))
     }
 
-    @Disabled("SUSPECT: rule K at a selected-mark FLOW cleaner (spec §3.3: 'gets a mark exclusion and keeps its tail'; " +
-        "LF9: an excluded mark adds no flow): spec y.[ro-any]\\{U}; code y.[rw-any]\\{U}: FlowClean.run " +
-        "(Clean.kt:102) builds the header without the kind")
     @Test
     fun `selected-mark FLOW cleaner keeps the kind of the other marks`() {
         val out = CollectingOut()

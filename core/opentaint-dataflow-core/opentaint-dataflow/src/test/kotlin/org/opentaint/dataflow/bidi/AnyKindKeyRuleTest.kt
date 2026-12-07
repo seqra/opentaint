@@ -351,8 +351,6 @@ class AnyKindKeyRuleTest {
         assertEquals(setOf(anyObs(emptyList(), AnyKind.RW)), call(anyD(kind = AnyKind.RO), premiseX, row, run1))
     }
 
-    @Disabled("SUSPECT: MV9: spec ret.[ro-any] (cover_above, SAVED_OPPOSITE), code ret.[rw-any]: Summary.kt:175 " +
-        "builds KindRule.Row without the read role, so moveKind never sees SAVED_OPPOSITE")
     @Test fun `MV9 a STAR fact above the premise of a saved opposite record view gets ro`() {
         // The B record ret.*/∅ → a.f.*/∅ N, read in F through its reversed leaf a.f.*/∅ → ret.*/∅ N.
         val record = assertNotNull(reverseRecordLeaf(Direction.BACKWARD, pattern(ret, emptyList(), Tail.STAR),
