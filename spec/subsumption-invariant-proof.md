@@ -4,7 +4,7 @@ Status: PROOF RESULT, round 2, 7 Dec 2026, branch `saloed/bidirectional`. Round 
 round 2 (§R1-§R8) corrects and extends it after the user review of 7 Dec; §R9 checks LF9 of spec round 41 (user
 decision on O1); spec round 42 reverted the DM1 rule of round 41 (O3). No engine change. The proof changes no spec rule;
 spec rounds 41 and 42 apply the user decisions. The
-task: `spec/subsumption-invariant.md`. The spec: `spec/any-kinds.md` (round 40) and the CURRENT engine rules that it
+task, and the procedure of a later proof round: `spec/subsumption-invariant.md` (the guide). The spec: `spec/any-kinds.md` (round 40) and the CURRENT engine rules that it
 keeps. Lean: `spec/lean/ApSpec/SubsumptionInvariant.lean` (round 1) and `spec/lean/ApSpec/SubsumptionDelay.lean`
 (round 2); `lake build ApSpec` passes; axioms: `propext` only. Counts: `spec/lean/investigations/
 subsumption-invariant-20261206/` (round 1) and `spec/lean/investigations/subsumption-delay-20261207/` (round 2). The
@@ -347,6 +347,8 @@ change (C10 DELAY-KIND).
 The checks of the T5 hypotheses under round 42 (`sd r42 checks`, `results/round42/checks.txt`; CHECKED): H1 (the
 round-42 insert), H2 caller and result, the joins, hF, H3, H6 and H5 give 0 counterexamples in the restricted F run (508
 facts, 157 rows), the restricted B run (292, 87) and run 1 (188, 20). So T5 holds for round 42 on the bounded universe.
+PROVED in the kernel: H2 caller, H2 result, H6 and H5 of run 1 under `spec42` (`ApSpec.SubsumptionDelayChecks`,
+`*_run1_r42`; the module with both variants takes about 7 min).
 
 The census under round 42 (`sd r42 I`, `sd r42 II`; MEASURED). The families are the families of §R6.3 (round 42 relates
 no pair that round 40 does not relate):

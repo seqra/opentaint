@@ -2,7 +2,7 @@
 
 Status: VIOLATIONS FOUND (round 1, 6 Dec 2026); CLASSIFIED (round 2, 7 Dec 2026): no witness loses a finding. Spec
 round 41 (7 Dec: LF9 keeps the join) makes K9 EQUAL; its DM1 (C10 EQUAL) is reverted in round 42 (proof §R9). Branch
-`saloed/bidirectional`. No engine change. No spec rule change. The task: `spec/subsumption-invariant.md`. The proof,
+`saloed/bidirectional`. No engine change. No spec rule change. The guide (the task and the procedure of a proof round): `spec/subsumption-invariant.md`. The proof,
 the model and the counts: `spec/subsumption-invariant-proof.md` (round 1: §1-§8; round 2: §R1-§R8). Lean:
 `spec/lean/ApSpec/SubsumptionInvariant.lean`, §7 (round 1: one `decide +kernel` theorem per witness), and
 `spec/lean/ApSpec/SubsumptionDelay.lean`, §8 (round 2: the witnesses at a call site); axioms: `propext` only.

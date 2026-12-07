@@ -1,6 +1,7 @@
 # Subsumption invariant, round 2: the explorer
 
-This package runs the round-2 model of the subsumption invariant (`spec/subsumption-invariant.md`) over its universes:
+This package runs the round-2 model of the subsumption invariant over its universes (the guide of a proof round,
+with the steps that add a round to this explorer: `spec/subsumption-invariant.md` §4):
 the scheme at a call site with the summary-edge emission, the location claims, and the categories EQUAL, JOIN-ONLY,
 DELAY-KIND, DELAY-COARSE, LOSS. It runs the same Lean definitions as the kernel theorems
 (`spec/lean/ApSpec/SubsumptionDelay.lean`), compiled to a native program. The counts are MEASURED (a compiled
