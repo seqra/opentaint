@@ -73,11 +73,20 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
                     for (row in terminal.rows) origins += compactor.target(owner,row)
                 }
             }
+            // PD1, PD5: the payload of an entry pattern joins over every projected pair, also over the pairs of an
+            // origin that the exact-service selection drops (a joined payload claims less).
+            val entryInfos = HashMap<Pair<Pair<MethodKey, org.opentaint.dataflow.bidi.store.BlockScope?>, Pattern>, EntryInfo>()
+            for (origin in origins) for (row in origin.rows) {
+                val entry = (row.entry as? DemandEntry.Data)?.pattern ?: continue
+                entryInfos.merge(origin.owner.entryOwner to entry, row.info, EntryInfo::join)
+            }
             val selection = compactor.select(origins)
             val demand = DemandStore.Builder(shared.ap)
-            for (origin in selection.kept) for (row in origin.rows) {
+            for (origin in selection.kept) for (projected in origin.rows) {
                 shared.cancellation.checkpoint()
                 val owner = origin.owner
+                val info = (projected.entry as? DemandEntry.Data)?.let { entryInfos[owner.entryOwner to it.pattern] }
+                val row = if (info == null) projected else PairedDemand(projected.entry, projected.exit, info)
                 val added = if (owner.scope == null) demand.add(owner.method,row)
                     else demand.add(owner.method,owner.scope,checkNotNull(owner.exit),row)
                 if (added) counts.merge(owner.method,1,Int::plus)
@@ -93,7 +102,7 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
 
         private inline fun forEachDemandPiece(result: RunResult<RunMethodAnalyzer>, shared: SharedObjects,
                                              direction: Direction,
-                                             body: (MethodKey, Pattern, Pattern) -> Unit) {
+                                             body: (MethodKey, Pattern, Pattern, EntryInfo) -> Unit) {
             for (actor in result.analyzers) {
                 shared.cancellation.checkpoint()
                 for ((premise, facts) in actor.summaries.demandEdges(direction)) {
@@ -109,7 +118,7 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
                             is DemandExit.Data -> e.pattern
                             DemandExit.Zero -> shared.ap.zero.toPattern()
                         }
-                        body(actor.key,entry,exit)
+                        body(actor.key,entry,exit,row.info)
                     }
                 }
             }
@@ -152,9 +161,9 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
             }
             val seedCaptureTime = completionStart.elapsedNow()
             val projectionStart = TimeSource.Monotonic.markNow()
-            forEachDemandPiece(result, shared, Direction.FORWARD) { method, entry, from ->
+            forEachDemandPiece(result, shared, Direction.FORWARD) { method, entry, from, info ->
                 completion?.addBoundary(method, from, entry)
-                if (demand.add(method,DemandPattern(entry,from))) counts.merge(method,1,Int::plus)
+                if (demand.add(method,DemandPattern(entry,from),info)) counts.merge(method,1,Int::plus)
             }
             projectTargets(result, shared, demand, counts)
             projectBlocks(result, shared, Direction.FORWARD, run1, demand, counts, completion)
@@ -199,8 +208,8 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
         private fun toForward(result: RunResult<RunMethodAnalyzer>, shared: SharedObjects,
                               counts: MutableMap<MethodKey, Int>): Pair<DemandStore, SeedIndex> {
             val demand = DemandStore.Builder(shared.ap)
-            forEachDemandPiece(result, shared, Direction.BACKWARD) { method, entry, from ->
-                if (demand.add(method,DemandPattern(entry,from))) counts.merge(method,1,Int::plus)
+            forEachDemandPiece(result, shared, Direction.BACKWARD) { method, entry, from, info ->
+                if (demand.add(method,DemandPattern(entry,from),info)) counts.merge(method,1,Int::plus)
             }
             projectTargets(result, shared, demand, counts)
             projectBlocks(result, shared, Direction.BACKWARD, false, demand, counts)

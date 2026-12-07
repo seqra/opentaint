@@ -498,6 +498,9 @@ fun concPart(cl: Cleaner, c: Conclusion): List<Conclusion> {
         return if (cl.reach == CleanReach.AT_AND_BELOW) listOf(kept)
                else listOf(kept, c.copy(fact = c.fact.copy(path = p, tail = Tail.EXACT), exclusion = ExclusionSet.Empty))   // + x.p.f.$
     }
+    // CL10 (spec any-kinds §3.3): an all-marks cleaner strictly below a TAINT STAR fact takes the FLOW rule (CL4).
+    if (c.fact.tail == Tail.STAR && cl.mark == null && p.size > q.size && p.startsWith(q))
+        return wholeFlowClean(cl, c).map { it.copy(demand = true) }
     return listOf(
         if ((c.fact.tail.isAny || c.fact.tail == Tail.STAR) && cl.reach == CleanReach.BELOW && q == p)
             c.copy(fact = c.fact.copy(tail = Tail.EXACT), exclusion = ExclusionSet.Empty)   // in the layer of c

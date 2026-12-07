@@ -199,6 +199,13 @@ private class TaintClean(private val m: ApManager, private val c: TaintTree, pri
                     // existing protection are carried by the caller.
                     tail == Tail.STAR && (selected != null || cl.mark != null) ->
                         put(Layer.DEMAND, at, Tail.ANY, removed)
+                    // CL10 (spec any-kinds §3.3): an all-marks cleaner strictly below a TAINT STAR leaf takes the
+                    // FLOW rule (wholeFlowClean, CL4): the kept leaf excludes the cleaned field, and a residual
+                    // `[any]` leaf at that field keeps a may claim, unless the cleaner is one accessor below.
+                    tail == Tail.STAR && d < path.size -> {
+                        put(Layer.DEMAND, at, Tail.STAR, removed, c.exclusion.union(ExclusionSet.of(path[d])))
+                        if (d < path.size - 1) put(Layer.DEMAND, m.path(path.copyOf(d + 1)), Tail.ANY, removed)
+                    }
                     else -> put(Layer.DEMAND, at, tail, removed, c.exclusion)
                 }
             }

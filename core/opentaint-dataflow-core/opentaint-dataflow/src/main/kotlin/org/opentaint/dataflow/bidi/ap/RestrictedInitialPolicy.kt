@@ -69,21 +69,54 @@ class RestrictedInitialPolicy(
         return InitialEmission(emitted, admissionLayer(emitted, actual, actualLayer))
     }
 
-    /** Every admitted start is an identity. Companions require a successful primary. */
-    fun emitAdmissions(demand: Pattern, actual: Pattern, actualLayer: Layer): List<InitialEmission> {
+    /** EA1 (spec any-kinds §4.4): a STAR added fact strictly above the entry, whose exclusion admits the first accessor
+     * of the rest of the entry path, gets the start `x.q.*(boundMark)/∅` at its own path. The guards of [emit] before the
+     * position test apply (EX1, EX3); [legalInitial] applies to the start (EX2, EX4). Lean `Policy.ea1`. */
+    fun ea1(demand: Pattern, actual: Pattern): Pattern? {
+        if (!validDemand(demand)) return null
+        val d = normalizeDemandFieldExclusion(demand)
+        if (d.fact.base != actual.fact.base || !markSub(d.fact.mark, actual.fact.mark, catalog)) return null
+        if (d.fact.base == AccessPathBase.Zero && !canonicalZero(actual)) return null
+        if (!fitsBudget(d) || !fitsBudget(actual)) return null
+        val p = d.fact.path
+        val q = actual.fact.path
+        if (actual.fact.tail != Tail.STAR || q.size >= p.size || !p.startsWith(q) ||
+            !actual.tailAdmits(p.drop(q.size)) || d.fact.tail == Tail.ANY_TAINT) return null
+        val start = Pattern(PathFact(d.fact.base, q, Tail.STAR, boundMark(d.fact.mark, actual.fact.mark)),
+            ExclusionSet.Empty)
+        return start.takeIf(::legalInitial)
+    }
+
+    /** The C2 starts of one entry and one added fact (spec any-kinds §4, `emitNEW`; Lean `Policy.emitNew`). The first
+     * case that applies: EA1; EE1 (below a STAR entry the added fact passes the entry exclusion of the pairs,
+     * [EntryInfo.excl]); the primary and, at a FLOW entry, the companion (CP1). No FLOW form (NF1).
+     * Every admitted start is an identity. Companions require a successful primary. */
+    fun emitAdmissions(demand: Pattern, actual: Pattern, actualLayer: Layer,
+                       info: EntryInfo = EntryInfo.RW): List<InitialEmission> {
+        ea1(demand, actual)?.let { return listOf(InitialEmission(it, admissionLayer(it, actual, actualLayer))) }
+        val p = demand.fact.path
+        val q = actual.fact.path
+        val below = p.size < q.size && q.startsWith(p)
+        if (demand.fact.tail == Tail.STAR && below && !info.excl.admits(q[p.size])) return emptyList()   // EE1
         val primary = emitAdmission(demand, actual, actualLayer) ?: return emptyList()
         val result = linkedSetOf(primary)
-        val shape = primary.pattern
-        if (shape.fact.tail == Tail.STAR && shape.fact.mark is MarkSlot.Concrete) {
-            result += InitialEmission(shape.copy(fact = shape.fact.copy(mark = MarkSlot.STAR)), Layer.NORMAL)
-        }
-        if (demand.fact.tail == Tail.ANY && actual.fact.path.size > demand.fact.path.size &&
-            actual.fact.path.startsWith(demand.fact.path)) {
+        if (demand.fact.tail == Tail.ANY && demand.fact.mark is MarkSlot.Star && below) {             // CP1
             result += InitialEmission(Pattern(PathFact(demand.fact.base, demand.fact.path, Tail.EXACT,
                 MarkSlot.STAR), ExclusionSet.Empty), Layer.NORMAL)
         }
         check(result.none { it.pattern.fact.tail == Tail.ANY })
         return result.toList()
+    }
+
+    /** IA1 (spec any-kinds §5.2; Lean `Policy.aboveImage`): the EA1 image, a STAR `/∅` start of the same base at a
+     * strict prefix of the entry path, with a rendered mark; the guards of [canEmitInitial] apply, `insideDemand` is
+     * not asked. */
+    fun aboveImage(entry: Pattern, raw: Pattern): Boolean {
+        val d = normalizeDemandFieldExclusion(entry)
+        return validDemand(entry) && legalInitial(raw) && fitsBudget(d) && d.fact.base == raw.fact.base &&
+            renderedMark(d.fact.mark, raw.fact.mark) && raw.fact.tail == Tail.STAR &&
+            raw.exclusion == ExclusionSet.Empty && raw.fact.path.size < d.fact.path.size &&
+            d.fact.path.startsWith(raw.fact.path) && d.fact.tail != Tail.ANY_TAINT
     }
 
     /** Complete structural output image, including the non-idempotent run-2 requested STAR. */
@@ -109,21 +142,19 @@ class RestrictedInitialPolicy(
             (initial.fact.tail == Tail.STAR || initial.fact.tail == Tail.EXACT && initial.fact.mark is MarkSlot.Concrete)
     }
 
-    /** Public C5 keys use the complete normalized C2 image, without interning query witnesses. */
+    /** Public C5 keys use the complete normalized C2 image, without interning query witnesses (Lean
+     * `Policy.canStoreInitialNew`): no FLOW-form clause (NF1), a FLOW start is admitted only under a FLOW entry; and the
+     * EA1 image (IA1). */
     fun canStoreInitial(entry: Pattern, stored: Pattern): Boolean {
+        fun fits(raw: Pattern): Boolean =
+            canEmitInitial(entry, raw) && insideDemand(raw, entry, catalog) || aboveImage(entry, raw)
         fun primaryImage(candidate: Pattern): Boolean {
-            fun fits(raw: Pattern): Boolean = canEmitInitial(entry, raw) && insideDemand(raw, entry, catalog)
             if (fits(candidate)) return true
             return candidate.fact.mark is MarkSlot.Star && candidate.fact.tail == Tail.STAR &&
                 candidate.exclusion == ExclusionSet.Empty &&
                 fits(candidate.copy(fact = candidate.fact.copy(tail = Tail.EXACT)))
         }
-        if (!validDemand(entry)) return false
-        if (primaryImage(stored)) return true
-        if (stored.fact.mark !is MarkSlot.Star || !stored.fact.mark.excluded.isEmpty ||
-            stored.fact.tail != Tail.STAR || entry.fact.mark !is MarkSlot.Concrete) return false
-        // A concrete STAR primary authorizes exactly its FLOW companion. This does not synthesize T.
-        return primaryImage(stored.copy(fact = stored.fact.copy(mark = entry.fact.mark)))
+        return validDemand(entry) && primaryImage(stored)
     }
 
     private fun boundMark(required: MarkSlot, actual: MarkSlot): MarkSlot =

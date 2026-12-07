@@ -175,10 +175,13 @@ internal class InitialEmissionResults(private val policy: RestrictedInitialPolic
                                       private val actualLayer: Layer,
                                       private val statistics: DemandQueryStatistics? = null) {
     val keys = LinkedHashSet<InitialEmission>()
-    private val offered = HashSet<Pair<Pattern, Pattern>>()
-    fun offer(entry: Pattern, actual: Pattern, visit: (InitialEmission) -> DemandVisit): DemandVisit {
-        if (!offered.add(entry to actual)) return DemandVisit.CONTINUE
-        val emissions = policy.emitAdmissions(entry, actual, actualLayer)
+    // The payload is a function of the entry within one index; an entry of another source (the static carry, the
+    // run-2 static completion) with the same pattern has its own payload, and its starts are offered too.
+    private val offered = HashSet<Triple<Pattern, Pattern, EntryInfo>>()
+    fun offer(entry: Pattern, actual: Pattern, visit: (InitialEmission) -> DemandVisit,
+              info: EntryInfo = EntryInfo.RW): DemandVisit {
+        if (!offered.add(Triple(entry, actual, info))) return DemandVisit.CONTINUE
+        val emissions = policy.emitAdmissions(entry, actual, actualLayer, info)
         statistics?.admission(entry, actual, emissions.firstOrNull()?.pattern)
         for (emitted in emissions) if (keys.add(emitted) && visit(emitted) == DemandVisit.STOP)
             return DemandVisit.STOP
@@ -195,21 +198,21 @@ internal class InitialDemandResults(private val ap: ApManager, private val polic
     private val missing = HashSet<InitialEmission>()
     val fullyCovered: Boolean get() = missing.isEmpty()
 
-    fun offer(entry: Pattern, actual: Pattern) {
+    fun offer(entry: Pattern, actual: Pattern, info: EntryInfo = EntryInfo.RW) {
         ap.cancellation.checkpoint()
-        emissions.offer(entry, actual) { emitted ->
+        emissions.offer(entry, actual, { emitted ->
             initials += AdmittedInitial(ap.initial(emitted.pattern), emitted.layer)
             missing.remove(emitted)
             DemandVisit.CONTINUE
-        }
+        }, info)
     }
     fun has(entry: Pattern, actual: Pattern): Boolean {
         ap.cancellation.checkpoint()
         return policy.emitAdmissions(entry, actual, actualLayer).all { it in emissions.keys }
     }
-    fun requireFamily(target: Pattern, flow: Boolean, actual: Pattern) {
+    fun requireFamily(target: Pattern, flow: Boolean, actual: Pattern, info: EntryInfo = EntryInfo.RW) {
         fun require(entry: Pattern) {
-            for (potential in policy.emitAdmissions(entry, actual, actualLayer))
+            for (potential in policy.emitAdmissions(entry, actual, actualLayer, info))
                 if (potential !in emissions.keys) missing += potential
         }
         require(target)

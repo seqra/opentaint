@@ -16,7 +16,7 @@ class DemandStore private constructor(
     private val scoped: Map<OwnedScope, ScopedDemandIndex>,
     private val scopedCompletions: Map<OwnedScope, FrozenCompletion>,
 ) {
-    private class MethodDemandIndex(val entries: FrozenDemandTrie<Pattern>, val rows: List<DemandPattern>,
+    private class MethodDemandIndex(val entries: FrozenDemandTrie<C2Entry>, val rows: List<DemandPattern>,
                                    val byEntry: PathTrie<Int>, val byExit: PathTrie<Int>, val entryCount: Int)
     private class ScopedDemandIndex(
         val data: MethodDemandIndex,
@@ -76,7 +76,8 @@ class DemandStore private constructor(
         var occurrences = 0
         for (member in templates) {
             ap.cancellation.checkpoint()
-            if (local != null) for (id in local.byEntry.lookupPrefixes(member.fact.base, member.fact.path.toIntArray())) {
+            // IA3: the pairs of a start are among the entries at, above and below its path; IA1 decides.
+            if (local != null) for (id in local.byEntry.around(member.fact.base, member.fact.path.toIntArray())) {
                 if (query.scope != null && query.exit != null &&
                     scoped.getValue(OwnedScope(query.method, query.scope)).rowPorts[id] != query.exit) continue
                 if (occurrences + templates.size == 2048) return fallback(PreparedPlanFallback.OCCURRENCE_BUDGET)
@@ -147,7 +148,7 @@ class DemandStore private constructor(
         for (leaf in ApOps(ap).leaves(actual)) {
             ap.cancellation.checkpoint()
             val status = entries.visitCountedUntil(leaf, DemandQueryKind.INITIAL_C2, ap.marks, entryTrieCounts) {
-                result.offer(it, leaf, visit)
+                result.offer(it.pattern, leaf, visit, it.info)
             }
             if (status == DemandScan.STOPPED) return status
         }
@@ -173,8 +174,10 @@ class DemandStore private constructor(
         val local = local(query)
         for (leaf in leaves) {
             ap.cancellation.checkpoint()
-            local?.entries?.visitCountedNativeOrder(leaf, DemandQueryKind.INITIAL_C2, ap.marks, entryTrieCounts) { result.offer(it, leaf) }
-            staticCarry(leaf)?.let { result.offer(it.entry, leaf) }
+            local?.entries?.visitCountedNativeOrder(leaf, DemandQueryKind.INITIAL_C2, ap.marks, entryTrieCounts) {
+                result.offer(it.pattern, leaf, it.info)
+            }
+            staticCarryEntry(leaf)?.let { result.offer(it, leaf) }
         }
         val skipped = completion(query) ?: return result.initials // run-3 onward: local only
         val query = StaticEntryLookup(ap, method, skipped, leaves, result, statistics)
@@ -183,7 +186,7 @@ class DemandStore private constructor(
         for (leaf in leaves) {
             ap.cancellation.checkpoint()
             local?.entries?.visitCountedNativeOrder(leaf, DemandQueryKind.INITIAL_C2, ap.marks, entryTrieCounts) {
-                result.requireFamily(it, false, leaf)
+                result.requireFamily(it.pattern, false, leaf, it.info)
             }
             skipped.visitPossibleTargets(method, leaf) { target, flow ->
                 result.requireFamily(target, flow, leaf); true
@@ -244,7 +247,8 @@ class DemandStore private constructor(
             local.byExit.visitAround(leaf.fact.base, leaf.fact.path.toIntArray()) { outputIds += it }
         original.forEachMember { member ->
             ap.cancellation.checkpoint()
-            if (local != null) for (id in local.byEntry.lookupPrefixes(member.base,
+            // IA3: the pairs of a start are among the entries at, above and below its path; IA1 decides.
+            if (local != null) for (id in local.byEntry.around(member.base,
                     member.path?.toIntArray() ?: EMPTY_PATH)) {
                 if (id in outputIds && (query.scope == null || query.exit == null ||
                         scoped[OwnedScope(method, query.scope)]!!.rowPorts[id] == query.exit))
@@ -399,6 +403,15 @@ class DemandStore private constructor(
             is DemandEntry.Data -> !member.isZero && policy.canStoreInitial(entry.pattern, member.toPattern())
         }
 
+    /** SC1 (spec any-kinds §7.4): C2 reads the run-2 static carry of a static added fact with the mark `*`; the carry
+     * has no producer row, so its payload is [EntryInfo.RW]. C5 keeps [staticCarry] (SC2). */
+    private fun staticCarryEntry(actual: Pattern): Pattern? {
+        ap.cancellation.checkpoint()
+        if (!hasSharedStaticCarry || actual.fact.base != STATIC) return null
+        val pattern = guidancePattern(actual)
+        return pattern.copy(fact = pattern.fact.copy(mark = MarkSlot.STAR))
+    }
+
     /** Same actual slot and mark only. This family does not connect different fields. */
     private fun staticCarry(actual: Pattern): DemandPattern? {
         ap.cancellation.checkpoint()
@@ -408,9 +421,10 @@ class DemandStore private constructor(
     }
 
     class Builder(private val m: ApManager) {
-        private val seen = LinkedHashSet<Pair<MethodKey, DemandPattern>>()
+        // Each pair keeps its payload outside the key; equal pairs join it (PD1).
+        private val seen = LinkedHashMap<Pair<MethodKey, DemandPattern>, EntryInfo>()
         private val controlRows = LinkedHashSet<Pair<MethodKey, PairedDemand>>()
-        private val scopedRows = LinkedHashSet<Pair<ScopedSummaryKey, DemandPattern>>()
+        private val scopedRows = LinkedHashMap<Pair<ScopedSummaryKey, DemandPattern>, EntryInfo>()
         private val scopedControls = LinkedHashSet<Pair<ScopedSummaryKey, PairedDemand>>()
         private var staticCarry = false
         private var completion: FrozenCompletion? = null
@@ -424,12 +438,13 @@ class DemandStore private constructor(
         fun withSharedStaticCarry() { staticCarry = true }
 
         /** Count only a new exact normalized pattern. Validate the typed hand-off boundary. */
-        fun add(method: MethodKey, d: DemandPattern): Boolean = add(method, null, d)
+        fun add(method: MethodKey, d: DemandPattern, info: EntryInfo = EntryInfo.RW): Boolean = add(method, null, d, info)
 
-        fun add(method: MethodKey, scope: BlockScope, exit: PortId, d: DemandPattern): Boolean =
-            add(method, ScopedSummaryKey(method, scope, exit), d)
+        fun add(method: MethodKey, scope: BlockScope, exit: PortId, d: DemandPattern,
+                info: EntryInfo = EntryInfo.RW): Boolean =
+            add(method, ScopedSummaryKey(method, scope, exit), d, info)
 
-        private fun add(method: MethodKey, key: ScopedSummaryKey?, d: DemandPattern): Boolean {
+        private fun add(method: MethodKey, key: ScopedSummaryKey?, d: DemandPattern, info: EntryInfo): Boolean {
             m.cancellation.checkpoint()
             if (!RuntimeDataDomain.base(d.entry.fact.base) ||
                 d.exit?.let { !RuntimeDataDomain.base(it.fact.base) } == true) return false
@@ -461,7 +476,14 @@ class DemandStore private constructor(
                 "Only STAR demand endpoints can exclude fields"
             }
             val owned = ownDemand(m, DemandPattern(entry, exit))
-            return if (key == null) seen.add(method to owned) else scopedRows.add(key to owned)
+            return if (key == null) seen.joinPayload(method to owned, info)
+                else scopedRows.joinPayload(key to owned, info)
+        }
+
+        private fun <K> LinkedHashMap<K, EntryInfo>.joinPayload(key: K, info: EntryInfo): Boolean {
+            val old = this[key]
+            this[key] = old?.join(info) ?: info
+            return old == null
         }
 
         /** Data pairs keep the current AP index; control rows use only this local list. */
@@ -475,7 +497,7 @@ class DemandStore private constructor(
             if (row.entry is DemandEntry.Data && !RuntimeDataDomain.base(row.entry.pattern.fact.base) ||
                 row.exit is DemandExit.Data && !RuntimeDataDomain.base(row.exit.pattern.fact.base)) return false
             if (row.entry is DemandEntry.Data && row.exit is DemandExit.Data)
-                return add(method, key, DemandPattern(row.entry.pattern, row.exit.pattern))
+                return add(method, key, DemandPattern(row.entry.pattern, row.exit.pattern), row.info)
             fun ownData(p: Pattern): Pattern {
                 val normalized = normalizeDemandFieldExclusion(p)
                 check(normalized.fact.base != AccessPathBase.Zero) { "Use a typed ZERO control endpoint" }
@@ -501,10 +523,10 @@ class DemandStore private constructor(
         /** The new index has no mutable alias in this builder or in earlier snapshots. */
         fun build(): DemandStore {
             m.cancellation.checkpoint()
-            val grouped = LinkedHashMap<MethodKey, MutableList<DemandPattern>>()
-            for ((method, demand) in seen) {
+            val grouped = LinkedHashMap<MethodKey, MutableList<Pair<DemandPattern, EntryInfo>>>()
+            for ((pair, info) in seen) {
                 m.cancellation.checkpoint()
-                grouped.getOrPut(method) { ArrayList() } += demand
+                grouped.getOrPut(pair.first) { ArrayList() } += pair.second to info
             }
             val controls = LinkedHashMap<MethodKey, MutableList<PairedDemand>>()
             for ((method, row) in controlRows) {
@@ -515,11 +537,12 @@ class DemandStore private constructor(
             for ((method, rows) in grouped) {
                 byMethod[method] = index(rows, controls[method].orEmpty())
             }
-            val scopeData = LinkedHashMap<OwnedScope, MutableList<Pair<PortId, DemandPattern>>>()
+            val scopeData = LinkedHashMap<OwnedScope, MutableList<Triple<PortId, DemandPattern, EntryInfo>>>()
             val scopeControls = LinkedHashMap<OwnedScope, MutableList<Pair<PortId, PairedDemand>>>()
-            for ((key, row) in scopedRows) {
+            for ((pair, info) in scopedRows) {
                 m.cancellation.checkpoint()
-                scopeData.getOrPut(OwnedScope(key.method, key.scope)) { ArrayList() } += key.exit to row
+                val (key, row) = pair
+                scopeData.getOrPut(OwnedScope(key.method, key.scope)) { ArrayList() } += Triple(key.exit, row, info)
             }
             for ((key, row) in scopedControls) {
                 m.cancellation.checkpoint()
@@ -531,7 +554,7 @@ class DemandStore private constructor(
             for ((owner, rows) in scopeData) {
                 m.cancellation.checkpoint()
                 val control = scopeControls[owner].orEmpty()
-                scopes[owner] = ScopedDemandIndex(index(rows.map { it.second }, control.map { it.second }),
+                scopes[owner] = ScopedDemandIndex(index(rows.map { it.second to it.third }, control.map { it.second }),
                     Collections.unmodifiableList(rows.map { it.first }), Collections.unmodifiableList(control.toList()))
             }
             return DemandStore(Collections.unmodifiableMap(byMethod),
@@ -540,26 +563,39 @@ class DemandStore private constructor(
                 Collections.unmodifiableMap(LinkedHashMap(scopedCompletions)))
         }
 
-        private fun index(rows: List<DemandPattern>, controls: List<PairedDemand>): MethodDemandIndex {
-            val entries = FrozenDemandTrie.Builder<Pattern>(m.cancellation)
+        private fun index(rows: List<Pair<DemandPattern, EntryInfo>>, controls: List<PairedDemand>): MethodDemandIndex {
+            // PD5: the C2 entry index keeps the join of the payloads of the pairs of each entry pattern. A control
+            // pair has the payload RW (PD2).
+            val infos = HashMap<Pattern, EntryInfo>()
+            for ((demand, info) in rows) infos.merge(demand.entry, info, EntryInfo::join)
+            for (row in controls) {
+                val entry = (row.entry as? DemandEntry.Data)?.pattern ?: continue
+                infos.merge(entry, EntryInfo.RW, EntryInfo::join)
+            }
+            val entries = FrozenDemandTrie.Builder<C2Entry>(m.cancellation)
             val byEntry = PathTrie<Int>(m.cancellation)
             val byExit = PathTrie<Int>(m.cancellation)
             var entryCount = 0
-            for ((id, demand) in rows.withIndex()) {
+            for ((id, row) in rows.withIndex()) {
                 m.cancellation.checkpoint()
-                if (entries.add(demand.entry, demand.entry)) entryCount++
+                val demand = row.first
+                if (entries.add(demand.entry, C2Entry(demand.entry, infos.getValue(demand.entry)))) entryCount++
                 byEntry.add(demand.entry.fact.base, demand.entry.fact.path.toIntArray(), id)
                 demand.exit?.let { byExit.add(it.fact.base, it.fact.path.toIntArray(), id) }
             }
             for (row in controls) {
                 m.cancellation.checkpoint()
                 val entry = (row.entry as? DemandEntry.Data)?.pattern ?: continue
-                if (entries.add(entry, entry)) entryCount++
+                if (entries.add(entry, C2Entry(entry, infos.getValue(entry)))) entryCount++
             }
-            return MethodDemandIndex(entries.build(), Collections.unmodifiableList(rows.toList()), byEntry, byExit, entryCount)
+            return MethodDemandIndex(entries.build(), Collections.unmodifiableList(rows.map { it.first }),
+                byEntry, byExit, entryCount)
         }
     }
 }
+
+/** A C2 entry of the frozen index with the joined payload of its pairs (PD5). */
+internal data class C2Entry(val pattern: Pattern, val info: EntryInfo)
 
 private fun normalizedMarks(p: Pattern): Boolean =
     (p.fact.mark as? MarkSlot.Star)?.excluded?.isEmpty != false

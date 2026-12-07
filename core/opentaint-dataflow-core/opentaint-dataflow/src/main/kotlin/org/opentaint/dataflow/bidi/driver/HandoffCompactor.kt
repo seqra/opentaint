@@ -113,12 +113,16 @@ internal fun projectSummaryGuidance(ap: ApManager, premise: PremiseKey, facts: F
     for (leaf in ApOps(ap).leaves(facts)) {
         ap.cancellation.checkpoint()
         val entry = guidancePattern(leaf)
+        // The payload keeps the leaf exclusion that guidancePattern drops (EE1, HN7).
+        val info = EntryInfo.ofLeaf(leaf)
         premise.forEachMember { member ->
             ap.cancellation.checkpoint()
             val from = guidancePattern(member.toPattern())
+            val zero = entry.fact.base == AccessPathBase.Zero || from.fact.base == AccessPathBase.Zero
             result += PairedDemand(
                 if (entry.fact.base == AccessPathBase.Zero) DemandEntry.Zero else DemandEntry.Data(entry),
-                if (from.fact.base == AccessPathBase.Zero) DemandExit.Zero else DemandExit.Data(from))
+                if (from.fact.base == AccessPathBase.Zero) DemandExit.Zero else DemandExit.Data(from),
+                if (zero) EntryInfo.RW else info)
         }
     }
     return result
