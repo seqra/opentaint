@@ -227,6 +227,11 @@ start in IA3, or a narrower start), with the Lean model. It must keep
 the EAE1-EAE3 routes (`InviteLinkController:285` is one) and every
 source/sink pair of the parent.
 
+**Design (8 December).** `docs/design/ea1-alternative-caller-side-20261208.md`:
+motivation examples M1-M6 on the head, the no-EA1 arm and the carrier arm,
+and the proposal PJ (the start at the entry path) + PR (the read from
+above), which replaces EA1 and IA1-IA4. Open: D-E1 to D-E5.
+
 ## K3. Conductor run 6 without EA1
 
 **Current.** The rule ablation (report §7.3) puts the larger Conductor
