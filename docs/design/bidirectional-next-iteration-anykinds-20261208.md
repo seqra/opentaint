@@ -351,6 +351,20 @@ Stirling-PDF part). O1 is void: OWASP now ends by empty demand at run 7.
 | D-8 | T-RW: run 1 handles 6-27 fewer events (≤ 0.02%) under forced `rw` than step 1 (cause not found): accept? (The G-2 delivery difference is now closed leaf by leaf: DV-K, DV1 and arrival order only.) | §1.4, §1.5 |
 | D-9 | The selection for the next iteration from §0. | — |
 
+**User answers (8 December 2026):**
+
+- **Slowdowns:** accepted for this iteration. The Stirling-PDF and
+  Conductor slowdowns are fixed in the next iteration through K7 and K6,
+  with a spec design first. So K7 and K6 are selected (D-9, in part).
+- **D-1:** the 4 re-pinned recursive tests are accepted. A1 can change
+  them again if it lands.
+- **D-5:** both extra Stirling-PDF results stay until K6/K7. The gate of
+  K6/K7 requires that `AdminLicenseController:337` goes and that
+  `InviteLinkController:285` is explained.
+- **D-8:** the T-RW run-1 difference (≤ 0.02%) is accepted as a known
+  open point.
+- Still open: D-2, D-3, D-4, D-6, D-7, and the rest of D-9.
+
 ## Not proposed
 
 - A stop when the hand-off repeats (Stirling-PDF runs 7-11, the

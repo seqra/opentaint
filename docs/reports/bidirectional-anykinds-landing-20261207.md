@@ -79,6 +79,12 @@ Next iteration:
 - **Last reached run:** OWASP 7 (end), Conductor 6 (timeout),
   ThingsBoard 1 (OOM), Stirling-PDF 11 (run limit).
 
+- **User answers (8 Dec):** the slowdowns are accepted for this
+  iteration and fixed next through K7/K6; the re-pinned recursive tests
+  (D-1) and the T-RW difference (D-8) are accepted; the 2 extra
+  Stirling-PDF results stay until K6/K7, whose gate removes
+  `AdminLicenseController:337` (D-5). See the proposal, "User answers".
+
 ## 1. Implementation
 
 ### 1.1 Commits
