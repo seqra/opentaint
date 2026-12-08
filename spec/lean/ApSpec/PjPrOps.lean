@@ -294,6 +294,52 @@ theorem pr_current_none (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (htail 
   unfold applyNew applyRaw
   simp only [r2, hsel, Bool.not_false, ↓reduceIte, List.map_nil]
 
+/-! ## 3b. PR on target rows -/
+
+/-- The binding of a target row (a sink `NormalTarget`, a `DemandTarget`) to the caller leaf (`applyTarget`
+    `RunMethodCallServices.kt:507-522`): the leaf must be selected; the binding is D when the caller layer or the
+    layer of the selected leaf is D; a `NormalTarget` binds only N, and not in B. -/
+def targetBind (ctx : Ctx) (role : Role) (record : Bool) (callerLayer : Layer) (normalTarget : Bool) (premise : Pat)
+    (c : Fact) : Option Layer :=
+  if ctx.dir == .B && normalTarget then none
+  else if !selects Catalog.plain ctx.run1 record role premise c.forget then none
+  else
+    let layer : Layer := if callerLayer == .D || c.layer == .D then .D else .N
+    if normalTarget && layer != .N then none else some layer
+
+/-- PR on a target row of a PJ start: the binding of the MAY form by the CURRENT read. -/
+def targetPr (ctx : Ctx) (callerLayer : Layer) (normalTarget : Bool) (premise : Pat) (c : Fact) : Option Layer :=
+  targetBind ctx .current false callerLayer normalTarget premise (mayForm c)
+
+/-- PR on a target row binds only D: a sink (`NormalTarget`) of a PJ start gives the caller no report from above. -/
+theorem target_pr_demand_only (ctx : Ctx) (callerLayer : Layer) (premise : Pat) (c : Fact) :
+    targetPr ctx callerLayer true premise c = none ∧
+      (targetPr ctx callerLayer false premise c = none ∨ targetPr ctx callerLayer false premise c = some .D) := by
+  have hD : ((mayForm c).layer == .D) = true := rfl
+  constructor
+  · unfold targetPr targetBind
+    split
+    · rfl
+    · split
+      · rfl
+      · simp only [hD, Bool.or_true, ↓reduceIte]
+        rfl
+  · unfold targetPr targetBind
+    split
+    · exact Or.inl rfl
+    · split
+      · exact Or.inl rfl
+      · simp only [hD, Bool.or_true, ↓reduceIte]
+        exact Or.inr rfl
+
+/-- PR on a target row selects the target premise exactly where the read of a saved opposite record selects it
+    (`selects_pr`): strictly above the premise, with an admitted first accessor. -/
+theorem target_pr_selects (ctx : Ctx) (c : Fact) (premise : Pat) (rest : Path) (htail : c.tail = .star)
+    (hpath : premise.path = c.path ++ rest) (hne : rest ≠ []) (hadm : exclAdmits c.excl rest = true) :
+    selects Catalog.plain ctx.run1 false .current premise (mayForm c).forget =
+      selects Catalog.plain ctx.run1 true .savedOpposite premise c.forget :=
+  (selects_pr Catalog.plain ctx.run1 c premise rest htail hpath hne hadm).symm
+
 /-! ## 4. The example checks -/
 
 namespace Ex
@@ -430,13 +476,19 @@ theorem eac_pj :
     c2Pj polB [pair (pA ret [f] (some .ro)) (pS y []) .ro] (pS ret []).n = [(pE ret [f]).n] := by
   decide
 
-/-- PJ-S (the static base): a TAINT added fact `static.C.*(T)` D above the entry `static.C.f.[rw-any](T)`. EA1 gives
-    none, since its start `static.C.*(T)` is not a legal start (`legalInitial`: a TAINT static start needs the class and
-    a field); PJ gives `static.C.f.*(T)` D. FLOW: EA1 `static.C.*/∅` N, PJ `static.C.f.*/∅` N. -/
+/-- PJ-S (the static base): the TAINT added fact `static.C.*(T)` D above the TAINT entry `static.C.f.[rw-any](T)`.
+    EA1 gives none, since its start `static.C.*(T)` is not a legal start (`legalInitial`
+    `RestrictedInitialPolicy.kt:195-198`: a TAINT static start at the class alone must be `$`); PJ gives the TAINT start
+    `static.C.f.*(T)/∅` D only: the TAINT entry binds the mark `T`, so there is no FLOW start (NF1). -/
 theorem pj_static :
     polF.c2New [pair (pA .static [C, f] none T) (pS ret [] [] T) .rw] (pS .static [C] [] T).d = [] ∧
     c2Pj polF [pair (pA .static [C, f] none T) (pS ret [] [] T) .rw] (pS .static [C] [] T).d =
-      [(pS .static [C, f] [] T).d] ∧
+      [(pS .static [C, f] [] T).d] := by
+  decide
+
+/-- Not a PJ-S cell: the FLOW added fact `static.C.*/∅` N above the FLOW entry `static.C.f.[rw-any]` is the ordinary
+    PJa cell (a FLOW static start has no legality condition): EA1 `static.C.*/∅` N, PJ `static.C.f.*/∅` N. -/
+theorem pj_static_flow :
     polF.c2New [pair (pA .static [C, f]) (pS ret []) .rw] (pS .static [C]).n = [(pS .static [C]).n] ∧
     c2Pj polF [pair (pA .static [C, f]) (pS ret []) .rw] (pS .static [C]).n = [(pS .static [C, f]).n] := by
   decide
@@ -558,6 +610,118 @@ theorem ca13_pj :
     callNew ctxF .current (callW x y) (pS x []).n (row (pS a [fr]) (pS ret [] [g]).n) = [] := by
   decide
 
+/-! ### PR on target rows -/
+
+/-- PR-T (B): the PJ start `ret.f.$` has a target row (a `DemandTarget`, for example a source inside `m`); the caller
+    leaf `r.*/∅` N above it: CURRENT does not bind it; PR binds it as D. (The model reads the leaf at the callee base.) -/
+theorem pr_target_b :
+    targetBind ctxB .current false .N false (pS ret [f]) (pS ret []).n = none ∧
+    targetPr ctxB .N false (pS ret [f]) (pS ret []).n = some .D := by
+  decide
+
+/-- PR-T (F): a sink row (`NormalTarget`) and a `DemandTarget` row of the TAINT PJ start `a.f.$(T)`; the caller leaf
+    `a.*(T)/∅` D above it. CURRENT: neither binds. PR: the `DemandTarget` binds D, the sink does not (no report from
+    above). VECTOR (the role form): with the read of `SAVED_OPPOSITE`, an N TAINT STAR leaf would bind the sink as N. -/
+theorem pr_target_f :
+    targetBind ctxF .current false .N true (pE a [f] T) (pS a [] [] T).d = none ∧
+    targetBind ctxF .current false .N false (pE a [f] T) (pS a [] [] T).d = none ∧
+    targetPr ctxF .N true (pE a [f] T) (pS a [] [] T).d = none ∧
+    targetPr ctxF .N false (pE a [f] T) (pS a [] [] T).d = some .D ∧
+    targetBind ctxF .savedOpposite true .N true (pE a [f] T) (pS a [] [] T).n = some .N := by
+  decide
+
+/-! ### D-E2: the opposite read on every deeper row (1) against PR on the PJ links (2) -/
+
+/-- D-E2, NZ1: a FLOW `$` start is stored under the STAR premise of its path, so the FLOW `$` start of another added
+    fact at an `[rw-any]` entry has the premise of the PJ start `x.p.*/∅`: (2) reads its rows. -/
+theorem de2_nz1_key :
+    (nz1 (row (pE ret [f]) (pE y [h]).n)).premise = pS ret [f] ∧
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .rw] (pS ret []).n = [(pS ret [f]).n] ∧
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .rw] (pE ret [f]).n = [(pE ret [f]).n] := by
+  decide
+
+/-- D-E2, X1 (C1, B run 2, TAINT): `m7` has the entry `ret.f.[rw-any](T)`. `k7` gives `r.*(T)/∅` D: the PJ start
+    `ret.f.*(T)/∅` D. `k7b` gives `r2.f.$(T)` D: the start `ret.f.$(T)` D (not re-keyed). The rows of `ret.f = y.h`:
+    `ret.f.*(T)/∅ → y.h.*(T)/∅` D and `ret.f.$(T) → y.h.$(T)` D. At `k7`: (1) reads both (`a.h.[ro-any](T)` D,
+    `a.h.$(T)` D); (2) reads the PJ row only (`a.h.[ro-any](T)` D); CURRENT reads neither. -/
+theorem de2_x1 :
+    c2Pj pol2 [pair (pA ret [f] none T) (pS y [] [] T) .rw] (pS ret [] [] T).d = [(pS ret [f] [] T).d] ∧
+    c2Pj pol2 [pair (pA ret [f] none T) (pS y [] [] T) .rw] (pE ret [f] T).d = [(pE ret [f] T).d] ∧
+    callNew ctxB .savedOpposite bindM (pS r [] [] T).d (row (pS ret [f] [] T) (pS y [h] [] T).d) =
+      [(pA a [h] (some .ro) T).d] ∧
+    callNew ctxB .savedOpposite bindM (pS r [] [] T).d (row (pE ret [f] T) (pE y [h] T).d) = [(pE a [h] T).d] ∧
+    callPr ctxB bindM (pS r [] [] T).d (row (pS ret [f] [] T) (pS y [h] [] T).d) = [(pA a [h] (some .ro) T).d] ∧
+    callNew ctxB .current bindM (pS r [] [] T).d (row (pS ret [f] [] T) (pS y [h] [] T).d) = [] ∧
+    callNew ctxB .current bindM (pS r [] [] T).d (row (pE ret [f] T) (pE y [h] T).d) = [] := by
+  decide
+
+/-- D-E2, C1: a concrete must start (F) below the leaf: (1) reads it from above (`y.[rw-any](T)` D). -/
+theorem de2_c1_must :
+    callNew ctxF .savedOpposite (callW x y) (pS x [] [] T).d (row (pM a [f] [] T) (pM ret [] [] T).n) =
+      [(pA y [] (some .rw) T).d] ∧
+    callNew ctxF .current (callW x y) (pS x [] [] T).d (row (pM a [f] [] T) (pM ret [] [] T).n) = [] := by
+  decide
+
+/-- D-E2, X2 (C2, B run 2, FLOW): `m8` has the entry `ret.f.[rw-any]`. `k8` gives `r.*/∅` N: the PJ start
+    `ret.f.*/∅` N. `k8b` gives `r2.f.g.$` N: the first-field-end start `ret.f.g.*/∅` N and `ret.f.$` N (re-keyed to
+    `ret.f.*/∅`, `de2_nz1_key`). At `k8`: (1) also reads `ret.f.g.*/∅ → y.h.g.*/∅` N (`a.h.g.[ro-any]` D); (2) reads
+    the PJ row (`a.h.[ro-any]` D), which holds `a.h.g`. -/
+theorem de2_x2 :
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .rw] (pS ret []).n = [(pS ret [f]).n] ∧
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .rw] (pE ret [f, g]).n = [(pS ret [f, g]).n, (pE ret [f]).n] ∧
+    callNew ctxB .savedOpposite bindM (pS r []).n (row (pS ret [f, g]) (pS y [h, g]).n) =
+      [(pA a [h, g] (some .ro)).d] ∧
+    callNew ctxB .current bindM (pS r []).n (row (pS ret [f, g]) (pS y [h, g]).n) = [] ∧
+    callPr ctxB bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [(pA a [h] (some .ro)).d] := by
+  decide
+
+/-- D-E2, X3 (C3, the CA13 class, F run 3): `w` has the entry `a.[rw-any]`. `k9` gives `x.*/∅` N at the entry path:
+    the start `a.*/∅` N (no PJ: no entry strictly below the leaf). `k9b` gives `z.r.$` N: the starts `a.r.*/∅` N and
+    `a.$` N. The rows: `a.*/∅ → ret.*/∅` N and `a.r.*/∅ → ret.r.*/∅` N. At `k9`: CURRENT and (2) read the first
+    (`y.*/∅` N). VECTOR: (1) also reads the second (`y.r.[ro-any]` D, a D fact below the N fact). -/
+theorem de2_x3 :
+    c2Pj polF [pair (pA a []) (pS ret []) .rw] (pS a []).n = [(pS a []).n] ∧
+    c2Pj polF [pair (pA a []) (pS ret []) .rw] (pE a [fr]).n = [(pS a [fr]).n, (pE a []).n] ∧
+    callNew ctxF .current (callW x y) (pS x []).n (row (pS a []) (pS ret []).n) = [(pS y []).n] ∧
+    callNew ctxF .savedOpposite (callW x y) (pS x []).n (row (pS a [fr]) (pS ret [fr]).n) =
+      [(pA y [fr] (some .ro)).d] ∧
+    callNew ctxF .current (callW x y) (pS x []).n (row (pS a [fr]) (pS ret [fr]).n) = [] := by
+  decide
+
+/-- D-E2, X4 (C4, B run 4, M1): `k1` meets `r.*/∅` N at `r = m1(a)` again; `m1` has no entry in run 4, so C2 gives no
+    start and there is no PJ link. NEW: the only record of the region is the B run-2 record `ret.f.*/∅ → y.h.*/∅` N of
+    the PJ start: the read of a same-direction record (`SAVED_DIRECT`) gives nothing, (1) gives `a.h.[ro-any]` D.
+    r43: `m1` ran in F run 3 (the EA1 pair) and left the F record `y.h.*/∅ → ret.f.*/∅` N; its view is the row
+    `ret.f.*/∅ → y.h.*/∅` N, read from above (`SAVED_OPPOSITE`, the third conjunct): `a.h.[ro-any]` D. -/
+theorem de2_x4 :
+    c2Pj pol2 [] (pS ret []).n = [] ∧
+    callNew ctxB .savedDirect bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [] ∧
+    callNew ctxB .savedOpposite bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [(pA a [h] (some .ro)).d] ∧
+    viewNew .F (pS y [h]) (pS ret [f]).n = some (row (pS ret [f]) (pS y [h]).n) := by
+  decide
+
+/-- D-E2, X4b (C4, the gap of the head): in B run 2 only `k1b` (`r2.f.$` N) starts `m1`: the at-entry start
+    `ret.f.$` N, the same in r43 and NEW, with the record `ret.f.*/∅ → y.h.*/∅` N. `k1` meets `r.*/∅` first in run 4,
+    with no entry in `m1`: r43 and (2) read nothing, (1) reads `a.h.[ro-any]` D. -/
+theorem de2_x4b :
+    pol2.c2New [pair (pA ret [f] (some .ro)) (pS y []) .ro] (pE ret [f]).n = [(pE ret [f]).n] ∧
+    c2Pj pol2 [pair (pA ret [f] (some .ro)) (pS y []) .ro] (pE ret [f]).n = [(pE ret [f]).n] ∧
+    nz1 (row (pE ret [f]) (pE y [h]).n) = row (pS ret [f]) (pS y [h]).n ∧
+    callNew ctxB .savedDirect bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [] ∧
+    callNew ctxB .savedOpposite bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [(pA a [h] (some .ro)).d] := by
+  decide
+
+/-- D-E2, X5 (targets, F run 3): `s` has the TAINT entry `a.f.[ro-any](T)` (from `sink(a.f)`); `k10` gives
+    `x.*(T)/∅` N. r43: the EA1 start `a.*(T)/∅` D. NEW: the PJ start `a.f.$(T)` N, with the sink row
+    `a.f.$(T) → sink`. (2) (the MAY form): the sink does not bind. (1) (the role): the sink binds as N, a report that
+    r43 does not give (its EA1 start is D). -/
+theorem de2_x5 :
+    polF.c2New [pair (pA a [f] none T) (pS ret [] [] T) .ro] (pS a [] [] T).n = [(pS a [] [] T).d] ∧
+    c2Pj polF [pair (pA a [f] none T) (pS ret [] [] T) .ro] (pS a [] [] T).n = [(pE a [f] T).n] ∧
+    targetPr ctxF .N true (pE a [f] T) (pS a [] [] T).n = none ∧
+    targetBind ctxF .savedOpposite true .N true (pE a [f] T) (pS a [] [] T).n = some .N := by
+  decide
+
 /-! ### The engine checks of the examples -/
 
 def pjRows : List Row :=
@@ -619,6 +783,7 @@ end ApSpec.PjPrOps
 #print axioms ApSpec.PjPrOps.Ex.pj_h
 #print axioms ApSpec.PjPrOps.Ex.eac_pj
 #print axioms ApSpec.PjPrOps.Ex.pj_static
+#print axioms ApSpec.PjPrOps.Ex.pj_static_flow
 #print axioms ApSpec.PjPrOps.Ex.c5_pj
 #print axioms ApSpec.PjPrOps.Ex.m1_c5
 #print axioms ApSpec.PjPrOps.Ex.m2_c5_handoff
@@ -632,3 +797,15 @@ end ApSpec.PjPrOps
 #print axioms ApSpec.PjPrOps.Ex.pr_kinds
 #print axioms ApSpec.PjPrOps.Ex.ca13_pj
 #print axioms ApSpec.PjPrOps.Ex.wf_examples_pj
+#print axioms ApSpec.PjPrOps.target_pr_demand_only
+#print axioms ApSpec.PjPrOps.target_pr_selects
+#print axioms ApSpec.PjPrOps.Ex.pr_target_b
+#print axioms ApSpec.PjPrOps.Ex.pr_target_f
+#print axioms ApSpec.PjPrOps.Ex.de2_nz1_key
+#print axioms ApSpec.PjPrOps.Ex.de2_x1
+#print axioms ApSpec.PjPrOps.Ex.de2_c1_must
+#print axioms ApSpec.PjPrOps.Ex.de2_x2
+#print axioms ApSpec.PjPrOps.Ex.de2_x3
+#print axioms ApSpec.PjPrOps.Ex.de2_x4
+#print axioms ApSpec.PjPrOps.Ex.de2_x4b
+#print axioms ApSpec.PjPrOps.Ex.de2_x5

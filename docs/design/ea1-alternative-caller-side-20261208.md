@@ -475,8 +475,9 @@ Why PJ loses no demand edge that the next run needs (INFERENCE, checked on the e
 
 ## 7. Spec changes (after the answers in §9)
 
-Done (8 December): `spec/pj-pr.md` (round 44, proposed) with the Lean models `ApSpec.PjPr` and `ApSpec.PjPrOps`. The
-list below is the plan that it follows; §9 there gives the edits to `spec/any-kinds.md`.
+Done (8 December): `spec/pj-pr.md`, a new work on top of `spec/any-kinds.md` round 43, with the Lean models
+`ApSpec.PjPr` and `ApSpec.PjPrOps`. It does not change `spec/any-kinds.md` (user, D-P2). The list below is the plan
+that it follows; the items on `spec/any-kinds.md` are not applied.
 
 - §4.4: EA1 → PJ (rule, steps EA-S1..S5, the cells EA1a-EA1h of the §4 matrices, EAC1-EAC10, EAE1-EAE3 with the new
   arms). EAV1 stays: it shows why the PJ start of an `ro` entry is `x.p.$` at the entry, not `x.q.$`.
