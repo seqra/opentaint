@@ -89,7 +89,7 @@ class AnyTaintIterationTest {
                     override fun freeze(): Unit = (handler as SubscriptionHandler).freeze()
                 }
             }
-            return RunManager(config, shared, observed, quantum = 1).run(timeout).also(f.results::add)
+            return RunManager(config, shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(observed), quantum = 1).run(timeout).also(f.results::add)
         }
 
         fun analyze(root: MethodKey, limits: List<Int>, historicalGolden: Map<String, HistoricalState>? = null,

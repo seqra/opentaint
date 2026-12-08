@@ -315,6 +315,7 @@ class MethodAnalysisFixtures(
                 receive(event)
             }
             override fun startInitials(callee: MethodKey, initials: Collection<AdmittedInitial>) {
+                StartAudit.initials("run ${config.index} startInitials", callee, initials)
                 val event = RunEvent.InitialsIn(callee, initials)
                 sentInitials += event
                 onInitials?.invoke(event) ?: run {
@@ -328,6 +329,7 @@ class MethodAnalysisFixtures(
                 return actor
             }
             override val onProcess: ((MethodKey, EdgeDelta) -> Unit)? = if (!observe) null else { key, edge ->
+                StartAudit.delta("run ${config.index} processed premise", key, edge)
                 processed += edge
                 this@MethodAnalysisFixtures.onProcess?.invoke(key, edge)
             }

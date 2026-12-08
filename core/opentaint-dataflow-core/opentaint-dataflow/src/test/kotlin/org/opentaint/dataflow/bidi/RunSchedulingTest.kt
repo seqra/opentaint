@@ -123,7 +123,7 @@ class RunSchedulingTest {
                     }
                 }
             }
-            run = RunManager(f.config(), shared, factory, quantum = 1000)
+            run = RunManager(f.config(), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1000)
             val result = run.run(5.seconds)
             assertEquals(RunStatus.COMPLETE, result.status)
             assertEquals(listOf("A-zero", "Delivery", "B", "A-rest"), trace.toList())
@@ -212,7 +212,7 @@ class RunSchedulingTest {
                         }
                     }
                     val config = f.config(L = 1)
-                    run = RunManager(config, shared, factory, steps = steps, quantum = 1)
+                    run = RunManager(config, shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), steps = steps, quantum = 1)
                     val finalPublications = AtomicReference<List<Pair<Publication, Int>>>()
                     run.joinedPreparationObserver = { phase ->
                         if (phase == JoinedPreparationPhase.CAPTURED) {

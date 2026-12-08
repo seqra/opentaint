@@ -73,7 +73,7 @@ class MustCoverApplyPairTest {
                 }
             }, MethodCallServicesFactory(::RunMethodCallServices))
             f.configs += config
-            RunManager(config, shared, factory, quantum = 1).run(timeout).also(f.results::add).also { result ->
+            RunManager(config, shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1).run(timeout).also(f.results::add).also { result ->
                 val actor = result.analyzers.singleOrNull { it.key == watched }
                 if (actor != null && config.direction == Direction.FORWARD) {
                     fun show(fact: PathFact): String {

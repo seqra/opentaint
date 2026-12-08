@@ -73,7 +73,7 @@ class Run1StaticDriverSafetyTest {
                             }
                         })
                     }
-                    return RunManager(config, shared, factory, quantum = 1).run(timeout).also { seen.results += it }
+                    return RunManager(config, shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1).run(timeout).also { seen.results += it }
             }
             val driver = withRun1MarkMode(MarkMode.GROUP) {
                 IterationDriver(FixedLimits(limits), owner, 20.seconds,

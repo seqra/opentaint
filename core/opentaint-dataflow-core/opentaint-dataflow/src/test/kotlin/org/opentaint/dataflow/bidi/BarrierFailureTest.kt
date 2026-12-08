@@ -56,7 +56,7 @@ class BarrierFailureTest {
                         }
                     }
                 }
-                RunManager(config, owner, factory, quantum = 1).run(timeout)
+                RunManager(config, owner, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1).run(timeout)
             }
         }
         assertEquals(fault.status, result.status)

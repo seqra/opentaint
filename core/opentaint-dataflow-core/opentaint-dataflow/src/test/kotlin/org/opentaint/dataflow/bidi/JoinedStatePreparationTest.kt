@@ -36,7 +36,7 @@ class JoinedStatePreparationTest {
                 }
             }
             val phases = ArrayList<JoinedPreparationPhase>()
-            val run = RunManager(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(root)), f.shared, factory, quantum = 1)
+            val run = RunManager(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(root)), f.shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1)
             var native: org.opentaint.dataflow.bidi.store.RunSummaryStore? = null
             var targets: Set<TargetSummary>? = null
             run.joinedPreparationObserver = { phase ->
@@ -80,7 +80,7 @@ class JoinedStatePreparationTest {
                     override fun createActor(key: MethodKey) = actual.createActor(key).also(actors::add)
                 }
             }
-            val run = RunManager(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(root)), f.shared, factory, quantum = 1)
+            val run = RunManager(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(root)), f.shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1)
             val phases = ArrayList<JoinedPreparationPhase>()
             run.joinedPreparationObserver = { phase ->
                 phases += phase

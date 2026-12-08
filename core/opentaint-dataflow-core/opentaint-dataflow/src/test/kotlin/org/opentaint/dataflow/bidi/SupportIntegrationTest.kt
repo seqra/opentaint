@@ -98,7 +98,7 @@ class SupportIntegrationTest {
                     port.link(callee, ref, linkLayer, added)
                 }
             }) }
-        val manager = RunManager(config, f.shared, observed, quantum = 1)
+        val manager = RunManager(config, f.shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(observed), quantum = 1)
         val result = manager.run(10.seconds)
         assertEquals(RunStatus.COMPLETE, result.status, f.describe())
         assertEquals(Direction.FORWARD, result.direction)

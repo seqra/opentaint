@@ -75,7 +75,7 @@ class DriverFixtures(threads: Int = 1, markDeclarations: MarkDeclarations = COMM
                     port.onProcess?.invoke(key, delta)
                 }
             }
-            actual.create(observed)
+            actual.create(StartAudit.port(observed))
         }
         return RunManager(config, owner, factory, quantum = 1)
     }

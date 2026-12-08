@@ -67,7 +67,7 @@ class RequestBatchCycleTest {
                         }
                     }
                 }
-                run = RunManager(f.config(roots = listOf(f.a, f.b)), shared, factory, quantum = quantum)
+                run = RunManager(f.config(roots = listOf(f.a, f.b)), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = quantum)
                 val finalRequests = LinkedHashMap<MethodKey, RequestMarkSet>()
                 run.joinedPreparationObserver = { phase ->
                     if (phase == JoinedPreparationPhase.CAPTURED) {
@@ -127,12 +127,12 @@ class RequestBatchCycleTest {
                     }
                 }
             }
-            val first = RunManager(f.config(), shared, firstFactory, quantum = 1)
+            val first = RunManager(f.config(), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(firstFactory), quantum = 1)
             assertEquals(RunStatus.FAILED, first.run(5.seconds).status)
             assertTrue(collectedBeforeCommit)
             assertFailsWith<org.opentaint.dataflow.util.Cancellation.Cancelled> { f.config(index = 3) }
             f.cancellation.activate()
-            val second = RunManager(f.config(index = 3), shared, actual, quantum = 1)
+            val second = RunManager(f.config(index = 3), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(actual), quantum = 1)
             val result = second.run(5.seconds)
             assertEquals(RunStatus.COMPLETE, result.status)
             assertEquals(0L, second.inFlight.pending)

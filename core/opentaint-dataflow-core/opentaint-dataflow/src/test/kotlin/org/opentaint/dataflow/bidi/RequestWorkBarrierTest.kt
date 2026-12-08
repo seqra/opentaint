@@ -131,7 +131,7 @@ class RequestWorkBarrierTest {
                     }
                 }
             }
-            run = RunManager(f.config(), shared, factory, quantum = 1)
+            run = RunManager(f.config(), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1)
             val result = run.run(5.seconds)
             assertEquals(RunStatus.COMPLETE, result.status)
             assertTrue(enqueues.get() > 0)

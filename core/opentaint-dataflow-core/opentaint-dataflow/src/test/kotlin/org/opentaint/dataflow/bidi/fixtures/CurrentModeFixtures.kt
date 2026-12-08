@@ -61,7 +61,7 @@ class CurrentModeFixtures : AutoCloseable {
         }
         val handlers = RunMethodHandlers(local, MethodCallServicesFactory(::RunMethodCallServices))
         val factory = RunnerHandlerFactory<RunMethodAnalyzer> { port ->
-            handlers.create(object : RunnerPort<RunMethodAnalyzer> by port {
+            handlers.create(StartAudit.port(object : RunnerPort<RunMethodAnalyzer> by port {
                 override fun subscribe(sub: Subscription) {
                     // Restricted calls deliver canonical initial keys. Observe the
                     // eligible original input at its retained caller-side route.
@@ -82,7 +82,7 @@ class CurrentModeFixtures : AutoCloseable {
                     cutRows += CurrentCut(config.index, cut, facts)
                     port.onCut?.invoke(cut, facts)
                 }
-            })
+            }))
         }
         return RunManager(config, shared, factory, quantum = 1).run(timeout).also(actual.results::add)
     }

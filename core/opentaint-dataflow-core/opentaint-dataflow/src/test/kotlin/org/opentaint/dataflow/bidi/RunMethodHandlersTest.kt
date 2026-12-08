@@ -216,7 +216,7 @@ class RunMethodHandlersTest {
         f.shared(threads = 2).use { shared ->
             val factory = RunMethodHandlers(MethodLocalServicesFactory(::RunMethodLocalServices),
                 MethodCallServicesFactory { finiteCalls(it) })
-            val run = RunManager(f.config(roots = emptyList()), shared, factory)
+            val run = RunManager(f.config(roots = emptyList()), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory))
             val first = run.summaryStorage(f.a)
             val reads = CopyOnWriteArrayList<SummaryStorage>()
             val threads = List(8) { Thread { repeat(10) { reads += run.summaryStorage(f.a) } } }
@@ -227,7 +227,7 @@ class RunMethodHandlersTest {
             assertNotSame(first, run.summaryStorage(f.key(context = "other")))
             assertEquals(RunStatus.COMPLETE, run.run(5.seconds).status)
             assertFails { run.summaryStorage(f.a) }
-            val next = RunManager(f.config(roots = emptyList()), shared, factory)
+            val next = RunManager(f.config(roots = emptyList()), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory))
             assertNotSame(first, next.summaryStorage(f.a))
             assertEquals(RunStatus.COMPLETE, next.run(5.seconds).status)
         }
@@ -263,7 +263,7 @@ class RunMethodHandlersTest {
                         }
                     }
                 }
-                val run = RunManager(f.config(), shared, factory)
+                val run = RunManager(f.config(), shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory))
                 val result = run.run(5.seconds)
                 assertEquals(RunStatus.COMPLETE, result.status)
                 assertEquals(setOf(f.a, f.b), result.analyzers.map { it.key }.toSet())

@@ -195,8 +195,8 @@ class Run1MarkModeTest {
                 emptyList(), emptyMap(), sources = listOf(SourceRuleOccurrence(occurrence, predicate, actions))),
                 StatementSummary.EMPTY, emptyList()))
             val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(main), run1MarkMode = MarkMode.FULL)
-            val result = RunManager(config, f.shared, RunMethodHandlers(
-                MethodLocalServicesFactory(::RunMethodLocalServices), MethodCallServicesFactory(::RunMethodCallServices)))
+            val result = RunManager(config, f.shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(RunMethodHandlers(
+                MethodLocalServicesFactory(::RunMethodLocalServices), MethodCallServicesFactory(::RunMethodCallServices))))
                 .run(5.seconds)
             assertEquals(RunStatus.COMPLETE, result.status)
             assertEquals(MarkMode.FULL, result.markMode)

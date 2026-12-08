@@ -188,6 +188,7 @@ class ProductionSchedule(
         }
 
         override fun startInitials(callee: MethodKey, initials: Collection<AdmittedInitial>) {
+            StartAudit.initials("run ${config.index} startInitials", callee, initials)
             val destination = owner(callee)
             val event = RunEvent.InitialsIn(callee, initials)
             if (destination === this) {
@@ -197,6 +198,7 @@ class ProductionSchedule(
         }
 
         override val onProcess: (MethodKey, EdgeDelta) -> Unit = { method, edge ->
+            StartAudit.delta("run ${config.index} processed premise", method, edge)
             val rows = observedEdges(ops, method, edge.premise, edge.facts, edge.node)
             processed += rows
             log += "process $rows"
