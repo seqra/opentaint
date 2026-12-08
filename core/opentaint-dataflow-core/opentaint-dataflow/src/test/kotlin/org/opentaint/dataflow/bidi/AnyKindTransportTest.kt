@@ -458,6 +458,60 @@ class AnyKindTransportTest {
             clean(starTaint(x, t, ex(g), Layer.DEMAND, p()), removeAll(x, element)))
     }
 
+    // CL8 (F, B): `clean(y);` with RemoveAllMarks(arg(0).f[*]) on `y.$` (mark `*`, a `$` start).
+    // Spec: `y.$` + residual `y.f.[any]` D; NEW: the residual is `y.f.[rw-any]` (`empty_conn_rw`).
+    // The spec row states the kept `$` fact without its exclusion, so the test reads only its path, tail and layer.
+    @Test
+    fun `CL8 the residual of a FLOW dollar fact under an element cleaner is rw`() {
+        val cl = removeAll(y, f, element)
+        for (mode in listOf(forward, backward)) {
+            val out = CollectingOut()
+            ops.clean(exactFlow(y, none, Layer.NORMAL, p()), flowStart(y, Tail.EXACT), cl, mode, out)
+            val result = kinded(out.results)
+            assertTrue(k(y, p(f), kind = RW) in result, "CL8 ${mode.direction}: the residual y.f.[rw-any] D, got $result")
+            val rest = result - k(y, p(f), kind = RW)
+            assertEquals(1, rest.size, "CL8 ${mode.direction}: one kept fact, got $result")
+            val kept = rest.single()
+            assertEquals(Triple(y, p(), Tail.EXACT), Triple(kept.base, kept.path, kept.tail),
+                "CL8 ${mode.direction}: the kept fact is y.$")
+            assertFalse(kept.demand, "CL8 ${mode.direction}: the kept y.$ stays N")
+            assertTrue(result.none { it.tail == Tail.ANY && it.kind != RW }, "CL8 ${mode.direction}: no ro or wo fact")
+        }
+    }
+
+    // CL11 and CL12 (F, B): `clean(x);` with RemoveAllMarks(arg(0).f.g). The transfer lowers the rule (S16) to a read of
+    // `x.f.g`, a clean and a write-back. The write-back keeps the proper prefixes (`strongKeep(x, [f, g])`):
+    // `x.* → x.*/{f}` and `x.f.* → x.f.*/{g}`. These are statement edges (`KindRule.Statement`).
+    private fun writeBackKeeps(): List<PathEdge> = listOf(
+        edge(x, p(), x, p(), ex(f)),                // x.* → x.*/{f}
+        edge(x, p(f), x, p(f), ex(g)),              // x.f.* → x.f.*/{g}
+    )
+
+    private fun applyAll(c: Facts, start: InitialAp, edges: List<PathEdge>, mode: ApMode): Set<K> {
+        val out = CollectingOut()
+        for (e in edges) ops.applyEdge(c, start, e, true, mode, out, false, kindRule = KindRule.Statement)
+        return kinded(out.results)
+    }
+
+    @Test
+    fun `CL11 the keep of the write-back read from above by a STAR fact gives rw`() {
+        // Spec CL11: `x.*/∅` N → `x.*/{f}` N + `x.f.[any]` D; NEW: `x.f.[rw-any]` (the keep has an exclusion).
+        for (mode in listOf(forward, backward)) assertEquals(
+            setOf(k(x, p(), Tail.STAR, excl = ex(f), demand = false), k(x, p(f), kind = RW)),
+            applyAll(starFlow(x, none, Layer.NORMAL, p()), flowStart(x), writeBackKeeps(), mode),
+            "CL11 ${mode.direction}")
+    }
+
+    @Test
+    fun `CL12 the excluded identity keep of a FLOW dollar start gives rw`() {
+        // Spec CL12: `x.$` N (mark `*`, a `$` start) → `x.$/{f}` N, `x.f.[any]` D (the excluded identity keep);
+        // NEW: `x.f.[rw-any]` (`empty_conn_rw`: no location below x.f is connected to the premise root).
+        for (mode in listOf(forward, backward)) assertEquals(
+            setOf(k(x, p(), Tail.EXACT, excl = ex(f), demand = false), k(x, p(f), kind = RW)),
+            applyAll(exactFlow(x, none, Layer.NORMAL, p()), flowStart(x, Tail.EXACT), writeBackKeeps(), mode),
+            "CL12 ${mode.direction}")
+    }
+
     // The spec has no row for a cleaner at a disjoint path of the same base. The cleaner does not touch y.g, so the
     // spec value comes from CL2 (the fact is unchanged) and from §1 (NEW is the maximal sound kind).
     @Test

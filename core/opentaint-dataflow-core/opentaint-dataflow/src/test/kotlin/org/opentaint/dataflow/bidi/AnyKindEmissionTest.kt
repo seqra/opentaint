@@ -551,6 +551,101 @@ class AnyKindEmissionTest {
         assertEquals(admitted(start(emptyList(), Tail.STAR, t, D)), initials(vk2, vkAdded, D), "VK2 (NF1)")
     }
 
+    @Test fun `VK4 - a row that changes its kind in the run does not change the frozen entry kind`() {
+        // Spec K.4 VK4: run 3 as VK1; during run 3 a row of `m` changes `ro → rw`. C2 gives `x.$(T)` D for the whole
+        // run. The change re-delivers the row in run 3, and its pair goes to the store of run 4.
+        val run3 = store(DemandPattern(vkEntry, pat(emptyList(), Tail.STAR, t, base = ret)) to EntryInfo(AnyKind.RO, none))
+        val vk1 = admitted(start(emptyList(), Tail.EXACT, t, D))
+        assertEquals(vk1, initials(run3, vkAdded, D), "VK4 at the start of run 3")
+        // A row of `m` in run 3 (F): x.*(T)/∅ → ret.[ro-any](T) D, then a second derivation ret.[wo-any](T) D.
+        val premise = ap.initial(pat(emptyList(), Tail.STAR, t))
+        fun row(kind: AnyKind) = ap.factsOf(PathFact(ret, emptyList(), Tail.ANY, t), none, D, kind)
+        val rows = TaintGroup(ap, ap.newInterners().taint)
+        rows.addAll(row(AnyKind.RO) as TaintTree)
+        val delivered = rows.addAll(row(AnyKind.WO) as TaintTree)
+        assertEquals(listOf(AnyKind.RW), delivered.map { it.anyKind }, "K.4: the join ro ⊔ wo is delivered as rw (DV1)")
+        assertEquals(vk1, initials(run3, vkAdded, D), "VK4: the frozen store of run 3 keeps entryKind = ro")
+        // The hand-off after run 3 projects the joined row into the store of run 4 (B).
+        val run4 = DemandStore.Builder(ap).apply {
+            for (tree in rows.all()) for (pair in org.opentaint.dataflow.bidi.driver.projectSummaryGuidance(ap, premise, tree))
+                add(fx.method, pair)
+        }.build()
+        val retAdded = pat(emptyList(), Tail.STAR, t, base = ret)
+        assertEquals(setOf(AdmittedInitial(ap.initial(pat(emptyList(), Tail.STAR, t, base = ret)), D)),
+            initials(run4, retAdded, D, run = 4), "VK4: run 4 reads the rw pair (NF1 start)")
+        // Without the change the pair is ro, and run 4 gives the `$` start (ES2b).
+        val unchanged = DemandStore.Builder(ap).apply {
+            for (pair in org.opentaint.dataflow.bidi.driver.projectSummaryGuidance(ap, premise, row(AnyKind.RO)))
+                add(fx.method, pair)
+        }.build()
+        assertEquals(setOf(AdmittedInitial(ap.initial(pat(emptyList(), Tail.EXACT, t, base = ret)), D)),
+            initials(unchanged, retAdded, D, run = 4), "VK4 contrast: an ro pair gives ret.$(T) D")
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // EX2-EX5 (spec §4, the cases that the tables do not show; Lean `AnyKindsOpsExamples.ex2` … `ex5`). The NEW
+    // rules do not change them, for every kind of the entry.
+
+    @Test fun `EX2 - a STATIC added fact below the entry whose first counted accessor is not a field gets no start`() {
+        // Lean `ex2`: polF.emitNew (pA .static [C]) .rw (pS .static [C, el]).n = []; the CURRENT cell with the
+        // field `fp` gives the primary and the companion.
+        val cls = ap.accessors.index(ClassStaticAccessor("C"))
+        val element = ap.accessors.index(org.opentaint.dataflow.ap.ifds.ElementAccessor)
+        val entry = pat(listOf(cls), Tail.ANY, base = STATIC)
+        val added = pat(listOf(cls, element), Tail.STAR, base = STATIC)
+        for (kind in kinds) assertCell(emptySet(), entry, kind, added, N, rule = "EX2 $kind: no primary, no companion")
+        // Contrast (CURRENT, Lean `ex2` third part): a field below the class gives the primary and the companion.
+        val withField = pat(listOf(cls, f), Tail.STAR, base = STATIC)
+        assertCell(setOf(InitialEmission(pat(listOf(cls, f), Tail.STAR, base = STATIC), N),
+            InitialEmission(pat(listOf(cls), Tail.EXACT, base = STATIC), N)), entry, AnyKind.RW, withField, N,
+            rule = "EX2 contrast rw")
+    }
+
+    @Test fun `EX3 - the ZERO base gets only the canonical zero start and an ANY entry has no ZERO base`() {
+        // Lean `ex3`: polF.emitNew (pE .zero [] ZERO) .rw (pE .zero [] ZERO).n = [(pE .zero [] ZERO).n];
+        //             polF.emitNew (pA .zero []) .rw (pE .zero [] ZERO).n = [].
+        val zero = Pattern(PathFact(AccessPathBase.Zero, emptyList(), Tail.EXACT, MarkSlot.Concrete(TaintMark.ZERO)), none)
+        assertCell(setOf(InitialEmission(zero, N)), zero, AnyKind.RW, zero, N, rule = "EX3 canonical zero")
+        for (kind in kinds) assertCell(emptySet(), pat(emptyList(), Tail.ANY, base = AccessPathBase.Zero), kind, zero, N,
+            rule = "EX3 an ANY entry with the ZERO base, $kind")
+    }
+
+    @Test fun `EX4 - a group-mark entry binds the mark of the added fact and never starts with the group mark`() {
+        // Lean `ex4`: polG.emitNew (pA x [] none G) .rw (pS x [] [] T).d = [(pS x [] [] T).d]. The other cells are
+        // `#eval ([Kind.ro, .wo, .rw].map fun k => polG.emitNew (pA x [] none G) k added)` for each added fact below.
+        val group = MarkSlot.Concrete(ap.marks.group(ap.marks.groupOf(t.mark)))
+        val entry = pat(emptyList(), Tail.ANY, group)
+        val dollarT = setOf(start(emptyList(), Tail.EXACT, t, D))
+        val starT = setOf(start(emptyList(), Tail.STAR, t, D))
+        val cases = listOf(
+            // added fact                            ro            wo                                   rw
+            Triple(pat(emptyList(), Tail.STAR, t), dollarT, starT) to starT,
+            Triple(pat(listOf(f, g), Tail.STAR, t), emptySet<InitialEmission>(),
+                setOf(start(listOf(f), Tail.STAR, t, D))) to setOf(start(listOf(f), Tail.STAR, t, D)),
+            Triple(pat(emptyList(), Tail.EXACT, t), dollarT, dollarT) to dollarT,
+            Triple(pat(emptyList(), Tail.ANY, t), dollarT, starT) to starT,
+        )
+        for ((first, rw) in cases) {
+            val (added, ro, wo) = first
+            assertCell(ro, entry, AnyKind.RO, added, D, rule = "EX4 ro")
+            assertCell(wo, entry, AnyKind.WO, added, D, rule = "EX4 wo")
+            assertCell(rw, entry, AnyKind.RW, added, D, rule = "EX4 rw")
+        }
+    }
+
+    @Test fun `EX5 - a backward run gives no must start for a must added fact`() {
+        // Lean `ex5`: polB.emitNew (pA x []) .rw (pM x []).n = []. The other cells are
+        // `#eval ([Kind.ro, .wo, .rw].map fun k => pol.emitNew (pA x [] none m) k (pM x [] e m).n)` for pol = polB, pol2,
+        // m = *, T and e = [], [g]: ro gives the ES1d / ES2d start `x.$(m)` N, wo and rw give none.
+        for (run in listOf(2, 4)) for (mark in listOf(star, t)) for (e in listOf(none, ex(g))) {
+            val added = pat(emptyList(), Tail.ANY_TAINT, mark, e)
+            assertCell(setOf(start(emptyList(), Tail.EXACT, mark, N)), anyEntry(emptyList(), mark), AnyKind.RO, added, N,
+                run = run, rule = "EX5 ro run $run")
+            for (kind in listOf(AnyKind.WO, AnyKind.RW))
+                assertCell(emptySet(), anyEntry(emptyList(), mark), kind, added, N, run = run, rule = "EX5 $kind run $run")
+        }
+    }
+
     @Test fun `PD1 - one pair added with RO and then WO joins to RW`() {
         val pair = DemandPattern(vkEntry, pat(emptyList(), Tail.STAR, t, base = ret))
         val joined = store(pair to EntryInfo(AnyKind.RO, none), pair to EntryInfo(AnyKind.WO, none))
