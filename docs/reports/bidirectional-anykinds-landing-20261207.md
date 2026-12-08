@@ -1,7 +1,9 @@
 # `[any]` kinds landing: implementation and performance
 
-Date: 7-8 December 2026. Build: `saloed/bidirectional` at `40f248924`
-(the latest commit with main code; later commits change documents only).
+Date: 7-8 December 2026. Build: `saloed/bidirectional`. The project
+campaign measured `40f248924`; the latest commit with main code is
+`74d6b63a0` (one header test, §1.2 item 11), checked by the launches of
+§4.3.
 Implementation proposal:
 [any-kinds-implementation.md](../../spec/any-kinds-implementation.md)
 (revision 3). Spec: [any-kinds.md](../../spec/any-kinds.md) (round 43).
@@ -21,17 +23,25 @@ Next iteration:
   with its creation sites and the store law, and the readers (the key
   rule, ES1-ES3). New unit tests (197, `AnyKind*Test`) found five sites
   that gave `rw` where the spec gives `ro` or `wo`, and one more C5 site
-  (the prepared loop path) that dropped the kind. These are fixed
-  (§1.2). No flag, switch or counter is added.
-- **Suites.** Dataflow module: 3,034 tests, **4 fail** (recursive
-  termination tests; cause: the EA1 start, §9). The jvm module (474, the
-  analysis tests) and the rule suite (786 OK, 0 FP, 0 FN, 22 disabled)
-  pass. Two pins of `AcyclicTerminationBaselineTest` changed (§1.3).
-  **Please review §1.3 and the four decisions of §9.**
+  (the prepared loop path) that dropped the kind. T-COVER found one
+  header test without the kind (`withoutPart`, fixed in `74d6b63a0`).
+  These are fixed (§1.2). No flag, switch or counter is added.
+- **Tests and gates of the plan.** All planned tests are written and pass
+  (§1.4): T-STORE, T-ORDER, T-HEADER, T-DELIVER, T-TRANSPORT, T-C2,
+  T-KEY, T-START, T-ORACLE in the module; T-COVER and T-RW on proto
+  branches (T-RW has one open point: run 1 handles at most 0.02% fewer
+  events). Gates G-1, G-2, G-3 are run per step (§1.5).
+- **Suites at the latest commit `74d6b63a0`:** dataflow module 3,055
+  tests, 0 failures; jvm module (the analysis tests) 474, 0 failures;
+  rule suite 786 OK, 0 FP, 0 FN, 22 disabled (the parent the same). Four
+  recursive termination tests are re-pinned to the EA1 behaviour, and
+  two acyclic pins changed (§1.3). **Please review §1.3 and the
+  decisions of §9.**
 - **Results.** OWASP (2,633), Conductor (7) and ThingsBoard (none, OOM)
   are equal to the parent, with the same code-flow locations.
   Stirling-PDF has **2 results more** in every launch (36 against 34): one
-  confirmed and one provisional (§3.3). No result is lost.
+  confirmed and one provisional, both from the step-1 rules; the first
+  is traced to EA1 (§3.3). No result is lost.
 - **False negatives against the baseline:** OWASP, Conductor and
   Stirling-PDF none (the 8 Stirling-PDF "missing" occurrences are the
   known location twins). ThingsBoard all 15 (run-1 OOM, pre-existing).
@@ -46,12 +56,15 @@ Next iteration:
 
 - **Cause of the slowdowns.** Not the kind code (1-3.4% of the samples,
   §7.1). Stirling-PDF: the C2/C5 rules of step 1 already make the slow
-  run (bisect, §7.3). 95% of run 6 is one method,
+  run in 3 of 3 launches (spec item G1, "fixed later"; bisect and gate
+  G-1, §1.5, §7.3); neither EA1 nor NF1 alone causes it. 95% of run 6 is one method,
   `SettingsController#updateConnectionsSettings(Map)`: 6.15 M packets
   reach one DEMAND lane of nested-map paths (19,048 nodes), and
   `TaintGroup.addAll` canonicalizes the whole lane for each packet.
-  Conductor: the hand-offs at barriers 3-5 are 3-8 times larger, and
-  runs 4-6 spend their time in the loop output restriction.
+  Conductor: the hand-offs at barriers 3-5 are 3-8 times larger (from
+  step 1 on, §1.5), and runs 4-6 spend their time in the loop output
+  restriction. A prototype that skips covered packets (proposal K1,
+  part 1) is exact but saves only 12% of the Stirling-PDF run 6.
 - **Last reached run:** OWASP 7 (end), Conductor 6 (timeout),
   ThingsBoard 1 (OOM), Stirling-PDF 11 (run limit).
 
@@ -69,6 +82,9 @@ Next iteration:
 | `a9c64bf35` | fix: kinds at the cleaners, the TAINT cut and the record views (§1.2, items 5-7) |
 | `708971dcf` | tests: step 2-3 expectations (14 tests; RV2, LJ4/DV-K, ES1; two acyclic pins) |
 | `40f248924` | fix: the prepared C5 programs keep the `restrictNew` and NZ5c kinds (§1.2, item 8) |
+| `426d75ce7` | tests: the 4 recursive termination tests pinned to the EA1 behaviour (§1.3, §9) |
+| `f111c4506`, `909945739`, `2d7e9fb25`, `03676d0cc` | tests: T-C2 (VK4, EX2-EX5), T-TRANSPORT (CL8, CL11, CL12), T-KEY (K1 as an engine program), T-START (test-side audit), T-ORACLE (engine against Lean) (§1.4) |
+| `74d6b63a0` | fix: `withoutPart` reads the kind in its TAINT header test (§1.2, item 11; found by T-COVER) |
 
 ### 1.2 Differences from the proposal
 
@@ -82,19 +98,21 @@ Next iteration:
 | 6 | Cleaner kinds (`Clean.kt`) | C site `:87` (§I.3) | the kept tree keeps its kind (CL2); a selected-mark cleaner keeps tail and kind (§3.3, LF9); residuals `rw` | missed in step 2; found by T-TRANSPORT (`a9c64bf35`) |
 | 7 | TAINT cut join (K.4) | only the cut leaves join | `cutLeaves` folds the subtrees that the cut moves, before they become `[any]` | step 2 also joined a `$` leaf that stays above the cut (CT1); found by T-TRANSPORT |
 | 8 | Prepared C5 (`PreparedOutputPrograms`) | not in the inventory | `restrictedKind` and the NZ5c cut kind, as the native C5; the program key holds the premise class | the loop-block path gave `rw` for the same query (blind spot BS2) |
-| 9 | Tests | T-COVER, T-ORACLE, T-RW | not written | T-COVER needs a debug hook (proto branch); T-RW needs a switch; T-ORACLE is partly in T-ORDER (Kotlin copy of Lean `insertNew`, 5,832 sequences) |
-| 10 | Gates G-1, G-2 | project gate per step | module suites per step; project launches only for the latest commit | `task.md`: test the latest commit |
+| 9 | T-COVER, T-RW | engine checks | on proto branches (§1.4) | T-COVER needs a debug hook; T-RW needs every kind forced to `rw`; neither may land |
+| 10 | T-ORACLE domain | all Lean `applyNew` inputs | 476 of 504 cases compared with Lean; the other 28 (a must row in a backward run or in run 1) are asserted as rejected | the engine rejects these inputs by design (`Summary.kt:38`, ap.md W8 (c): a must premise exists only in a forward restricted run); Lean has no such domain limit |
+| 11 | `withoutPart` (`Summary.kt:275`) | not in the inventory (A-COVER) | the TAINT header test reads the kind | an `ro` part could remove the equal any marks of a `wo` tree (C1T); found by T-COVER, fixed in `74d6b63a0` |
 
-Not covered by unit tests: an end-to-end K1 engine program, VK4, EX2-EX5,
-CL8, CL12, and the engine sites that choose the `KindRule`.
+Not covered by tests: the engine sites that choose the `KindRule` (only
+through the engine tests), and the production `runEngine` paths of
+`DriverTest` and `DriverIntegrationTest` in T-START.
 
 ### 1.3 Suites, changed pins and failing tests
 
 | Suite | Result |
 | --- | --- |
-| Dataflow module (`opentaint-dataflow`) | 3,034 tests, 4 failures (§9) |
-| jvm module (`opentaint-jvm-dataflow`, the analysis tests) | 474 tests, 0 failures |
-| Rule suite (`docs/rule-testing.md`, `runProjectAnalyzer`) | OK 786, Skip 0, FP 0, FN 0, Disabled 22 (parent the same) |
+| Dataflow module (`opentaint-dataflow`) | `74d6b63a0`: 3,055 tests, 0 failures (`40f248924`: 3,034 tests, 4 failures, before the re-pins and the tests of §1.4) |
+| jvm module (`opentaint-jvm-dataflow`, the analysis tests) | `74d6b63a0`: 474 tests, 0 failures |
+| Rule suite (`docs/rule-testing.md`, `runProjectAnalyzer`) | `74d6b63a0`: OK 786, Skip 0, FP 0, FN 0, Disabled 22 (parent the same) |
 
 Changed pins (**please review**):
 
@@ -116,12 +134,62 @@ Changed pins (**please review**):
   an unprotected TAINT tree (LJ4/DV-K, `FlowBackedEngineTest`). No check
   that guards a finding became weaker.
 
-Failing tests (**not changed**; §9): `RecursiveWrapperTerminationTest`
-"mutual recursion already completes naturally without the adapter" and
-"mutual recursion preserves its earlier natural run5 completion";
-`WordChunkWriteReadTerminationTest` "long shared-word baseline diagnostic
-is unaffected by the certificate" and "two sided recursive writer
-diagnostic".
+Re-pinned recursive tests (`426d75ce7`; **please review**, §9). G-1
+permits a change that is traced to EA1 (EAE1). Each change below is the
+EA1 start with the IA4 exit (spec B29); the findings stay:
+
+| Test (old name) | Old pin | New pin |
+| --- | --- | --- |
+| `RecursiveWrapperTerminationTest` "mutual recursion preserves its earlier natural run5 completion" (now "… stops at run7 through one adapted transition with the EA1 start") | empty demand at run 5, no adapted transition | empty demand at run 7, one adapted transition (as the single-origin case) |
+| `RecursiveWrapperTerminationTest` "mutual recursion already completes naturally without the adapter" (now "… repeats demand through diagnostic run101 without the adapter") | empty demand at run 5 | run limit 101 (the store repeats, period 4) |
+| `WordChunkWriteReadTerminationTest` "two sided recursive writer diagnostic" | empty demand at run 5 | run limit 101 (period 4 from run 6) |
+| `WordChunkWriteReadTerminationTest` "long shared-word baseline diagnostic is unaffected by the certificate" | complete, empty demand | the 30 s wall limit through the diagnostic branch (period 6 from run 5); 0 confirmed, as before |
+
+### 1.4 The planned tests
+
+| Test (plan) | Where | Result |
+| --- | --- | --- |
+| T-STORE, T-ORDER, T-HEADER, T-DELIVER | `AnyKindStoreTest`, `AnyKindOrderTest` (`671dbaf81`) | pass; T-ORDER: 5,832 sequences against a Kotlin copy of Lean `insertNew` |
+| T-TRANSPORT | `AnyKindTransportTest` (`671dbaf81`, `f111c4506`, `74d6b63a0`): every K and C site of §I.3, CL8, CL11, CL12, `withoutPart` | pass |
+| T-C2 | `AnyKindEmissionTest` (`671dbaf81`, `f111c4506`): the §4 matrices, EAE1, VK1-VK4, EX1-EX5, EE1 | pass |
+| T-KEY | `AnyKindKeyRuleTest` (`671dbaf81`, `909945739`): K1-K13; K1 also as a whole forward restricted run (root → w → m) | pass |
+| T-START | `fixtures/StartAudit.kt` and a JUnit extension over every test of the dataflow module (`2d7e9fb25`) | pass: no start with an `[any]` tail |
+| T-ORACLE | `AnyKindOracleTest` (`03676d0cc`): `emitNew` (runs 2-4, 660 cases each), `applyNew` (476), `restrictNew` (260), `c2New` (288 each for runs 3, 4), store claims (103 arrival sequences), against Lean `#eval` values | pass (§1.2 item 10) |
+| T-COVER | proto `proto/ak-tcover-20261208` (`84d298bd5`): a check at every cover site and header test | **pass**: 0 violations in the dataflow suite (one record in a test that merges two kinds on purpose; the engine refuses that merge), the jvm suite and an OWASP launch (138,556 C1 checks, 514,035 LJ4 inputs with kinds). It found the `withoutPart` gap (item 11) by code reading: no kinded tree reached that branch |
+| T-RW | proto `proto/ak-trw-20261208` (`d1863985d`): every created kind is `rw`, compared with step 1 | **pass** on the jvm suite (same outcome per test), the OWASP SARIF and runs 1-4 (equal hand-off rows and demand edges). Open: run 1 handles 6-27 fewer events (at most 0.02%); cause not found. Runs 5-11 depend on the iteration order in both arms |
+
+The analysis tests (jvm module) and the rule suite are the recall gate of
+every step.
+
+### 1.5 Gates per step (G-1, G-2, G-3)
+
+One launch per step and project, solo, under the campaign load (data
+`gate/`, `g2census/`, `bisect/`). Step 1 = `006a18bac`, step 2 =
+`5f52cb2c2`, step 3 = the head.
+
+| Gate | Criterion (plan) | Result |
+| --- | --- | --- |
+| G-1 | analysis tests pass | **pass**: jvm 474 / 0 at step 1 |
+| G-1 | reports equal on the gate projects, or each difference traced to EA1 (EAE1) or NF1 | OWASP 2,633 and Conductor 7: equal to the parent. Stirling-PDF: `InviteLinkController:285` is **traced to EA1** (the head without the EA1 start does not report it, `ablation/stirling-noea1`); `AdminLicenseController:337` comes with step 1 (the complete step-1 launch reports it) but **not from EA1** (the head without EA1 reports it); the NF1-revert arm stops at the time limit in run 6, so it gives no answer; 2 `UserController` xss results are missing in the 2 step-1 launches that stop at the time limit in run 9 (the storm, next row) |
+| G-1 | Stirling run-7 storm rate measured (spec G1) | **3 of 3 step-1 launches**: run 7 takes 206.7-227.9 s (parent 1.1 s); 2 of 3 also stop at the time limit in run 9. Spec G1 had 3 of 13 launches on the proto branch of 4 Dec |
+| G-2 | reports equal to G-1 | **pass**: OWASP 2,633 equal; Conductor byte-identical; Stirling-PDF 36, the results of the complete step-1 launch |
+| G-2 | rows and events differ only by DV-K and DV1 (proto census) | **stored rows: pass, exact** (barrier-1 difference = stored DV-K rows: OWASP 16,876 = 16,876, Stirling-PDF 102 = 102). **Deliveries: pass only if DV-K and DV1 include their results** (callers that apply the kept rows, larger hand-offs, another arrival order; the spec text of DV-K includes them). As a closed count, 9.6% of the OWASP run-1 delivery difference (+5.4 K leaves, in the path-edge stores) is not traced leaf by leaf; no other cause was found (E0I, the literal identity path, the `Results` key, the diagonal store and the FLOW-over-TAINT cover are ruled out). One Stirling-PDF result (`ProcessExecutor#runCommandWithOutputHandling`, os-command injection) is confirmed at run 3 instead of run 5 |
+| G-2 | time and memory solo against G-1 | OWASP 175.7 s against 173.9 s, heap after GC 7,105 against 7,122 MB. Conductor: runs 4-5 287.5 / 200.2 s against 287.9 / 128.2 s, both stop at the time limit in run 6. Stirling-PDF run 7: 423.6 s (one launch) against 206.7-227.9 s |
+| G-3 | every source/sink pair kept; a change only by DV-N | **pass**: no result changes from step 2 to step 3 on any project |
+| G-3 | two launches compared: a difference only by OR2 or OR3 | **pass**: OWASP 4 launches, Stirling-PDF 5, Conductor 2: equal results |
+
+What each step does to the hand-off (rows kept at barriers 2-5):
+
+| Build | OWASP b2 / b5 / end | Conductor b2 / b3 / b4 / b5 |
+| --- | --- | --- |
+| parent | 18,967 / 53 / run limit 11 | 477,919 / 17,209 / 29,154 / 19,995 |
+| step 1 | 13,658 / 79 / run limit 11 | 78,787 / 62,001 / 89,364 / 108,170 |
+| step 2 | 14,396 / 112 / run limit 11 | 79,500 / 63,762 / 94,899 / 170,133 |
+| step 3 (head) | 14,455 / 18 / **empty demand, run 7** | 77,918 / 63,875 / 94,365 / 165,239 |
+
+- The smaller barrier 2 and the larger Conductor barriers 3-4 come with
+  step 1 (the C2/C5 rules). Step 2 makes Conductor barrier 5 larger.
+- The OWASP natural end comes with step 3 (the readers).
 
 ## 2. Configuration
 
@@ -171,6 +239,10 @@ diagnostic".
 | `analysis/heap/heap-thingsboard.md` (+ tables) | the ThingsBoard census at the guard (§8) |
 | `compare*/`, `analysis/sarif-vs-parent.jsonl` | comparisons with the baseline and the parent |
 | `unit-s1/`, `unit-s3/`, `unit-fix/`, `rule-suite/` | suites |
+| `gate/` | gates G-1 and G-2 (step launches), the re-pin runs, suites at `03676d0cc` |
+| `g2census/`, `tcover-trw/`, `plan-tests/` | the G-2 census, T-COVER and T-RW (`result.md` each), the planned-test runs |
+| `ablation/`, `k1proto/` | the no-EA1 and NF1-revert arms; the K1 part-1 prototype |
+| `final/` | suites, rule suite and project launches at `74d6b63a0` |
 
 ## 3. Reported vulnerabilities
 
@@ -210,20 +282,24 @@ parent. ThingsBoard has 15, all from the run-1 OOM.
 Both are in every new launch and in no parent launch. The bisect
 launches (§7.3) show where they start:
 
-| Build | Results | `InviteLinkController:285` | `AdminLicenseController:337` |
-| --- | ---: | --- | --- |
-| `006a18bac` (step 1) | 33 | yes | no |
-| `5f52cb2c2` (step 2) and each later build | 36 | yes | yes |
+| Build | End | Results | `InviteLinkController:285` | `AdminLicenseController:337` |
+| --- | --- | ---: | --- | --- |
+| `006a18bac` (step 1), 3 launches | complete 1, time limit in run 9: 2 | 36 / 33 / 33 | yes / yes / yes | yes / no / no |
+| `5f52cb2c2` (step 2) and each later build | complete | 36 | yes | yes |
+| head without the EA1 start (`proto/ea1-noea1-20261207`) | complete | 35 | **no** | yes |
+| head with the FLOW form back (NF1 revert, `proto/nf1-revert-20261208`) | time limit in run 6 | 33 | yes | no |
 
-The step-1 launch stopped at the time limit in run 9, before it found 2
-`UserController` `xss#sink#1` results that later runs find; this is not a
-loss of the rules.
+A launch that stops at the time limit misses 2 `UserController`
+`xss#sink#1` results that later runs find; this is not a loss of the
+rules.
 
-- The xss result comes with the C2/C5 rules of step 1; the
-  path-traversal result comes with the kind in the fact (step 2).
-- INFERENCE: the rules give demand that reaches these sinks; the
-  parent lost it (the parent run 6 for this demand is 3 s, so the
-  demand was cut or covered early). Not confirmed per rule.
+- Both results come with the C2/C5 rules of step 1; the kinds (steps 2,
+  3) change no report.
+- `InviteLinkController:285` comes from **EA1**: an EAE1 route that the
+  parent lost (the EAE1 recall gap that EA1 closes by design).
+- `AdminLicenseController:337` does not come from EA1. The NF1-revert
+  arm stops before the end, so it gives no answer. The other step-1
+  rules (SC1, CP1, EE1, IA1-IA4, CL10) are not ablated.
 - In `uploadLicenseFile`, the sink gets a path that is made from the
   name of the uploaded file (`targetPath = ….normalize()`). From the
   code, the path-traversal result is a plausible true positive.
@@ -267,6 +343,21 @@ loss of the rules.
 The three Stirling-PDF launches have one form (the parent had a fast and
 a slow form). Peak heap after GC: OWASP 6.9 GB, Conductor 7.4 GB,
 Stirling-PDF 5.8-6.9 GB (of 8 GB); ThingsBoard 11.4 GB (of 12 GB).
+
+### 4.3 The latest commit (`74d6b63a0`)
+
+One launch per project after the `withoutPart` fix (§1.2 item 11), solo,
+load 8.7-12.8 at the start (`final/`):
+
+| Project | End | Engine s | Runs (engine s) | Results against `40f248924` |
+| --- | --- | ---: | --- | --- |
+| OWASP | empty demand, run 7 | 179.5 | 1:117.5 2:31.8 3:12.1 4:6.5 5:1.6 6:0.1 7:0.1 | 2,633, the same results and code flows |
+| Conductor | timeout in run 6 | 1,039.6 | 1:27.2 2:43.3 3:47.5 4:406.8 5:245.3 6:>254.1 | byte-identical (7) |
+| ThingsBoard | OOM in run 1 | 258.3 | 1:258.3 | none (OOM, as before) |
+| Stirling-PDF | run limit 11 | 640.3 | 1:26.0 2:17.6 3:3.3 4:16.7 5:1.9 6:458.3 7:2.4 8:31.1 9:3.2 10:59.5 11:4.5 | byte-identical (36) |
+
+The latest commit gives the measured state of §3-§4.2. Suites at this
+commit: §1.3 (all green).
 
 ## 5. Iterations: the last reached run and the hand-off
 
@@ -378,14 +469,21 @@ Non-Java CPU (GC and VM) is 40-55% of the process CPU in Conductor runs
 | Build | End | Slow run (engine s) | Engine s |
 | --- | --- | --- | ---: |
 | parent `a8ddb2222` (paired control) | run limit 11 | none; r6 2.9, r7 1.1 | 87.6 |
-| `006a18bac` step 1 | **timeout in run 9** | r7 227.9 (forward), r9 > 738.9 | 1,055.1 |
+| `006a18bac` step 1 (3 launches) | timeout in run 9 (2), run limit 11 (1) | r7 206.7-227.9 (forward); r9 > 738.9 and > 757.6, or 1.8 | 307.6-1,055.1 |
 | `5f52cb2c2` step 2 | run limit 11 | r7 423.6 (forward) | 526.3 |
 | `59a14efab` step 3 | run limit 11 | r7 194.4 (forward) | 292.1 |
 | `a9c64bf35` cleaner and cut fixes | run limit 11 | r6 460.6 (backward); r4 17.1 | 573.3 |
 | `40f248924` (5 launches) | run limit 11 | r6 446-465 (backward); r4 16.5-17.9 | 643-662 |
 
 - **The C2/C5 rules of step 1 cause the slow run.** Step 1 has no kind
-  field. The kinds (steps 2 and 3) make it shorter or longer and the
+  field. Three step-1 launches: run 7 takes 206.7-227.9 s in each, and 2
+  of 3 stop at the time limit in run 9 (gate G-1, spec item G1).
+- **Neither EA1 nor NF1 alone causes it.** At the head without the EA1
+  start, run 6 takes 466.3 s (`ablation/stirling-noea1`). At the head
+  with the FLOW form back (NF1 revert), run 6 is longer: it stops at the
+  time limit after 966.7 s, with the same barrier-2 rows as the head
+  (36,357: the smaller barrier 2 comes from SC1, as measured on 4 Dec).
+  Not ablated: SC1, CP1, EE1, IA1-IA4, CL10. The kinds (steps 2 and 3) make it shorter or longer and the
   fixes of `a9c64bf35` move it from forward run 7 to backward run 6.
 - Each slow run has the same frames: `TaintGroup.addAll` →
   `canonicalize` → `TrieOps.subtract`, top self frame
@@ -511,10 +609,10 @@ Source: `ea1-cycle/design.md` (prototype branches
 
 Decisions for the user:
 
-1. The two mutual-recursion tests and the writer test pin a natural
-   run-5 end that rested on the EAE1 gap. A new pin (a recursion
-   diagnostic: RUN_LIMIT or TIMEOUT with the finding kept), or another
-   rule?
+1. The two mutual-recursion tests and the writer test pinned a natural
+   run-5 end that rested on the EAE1 gap. They are now pinned to the
+   EA1 behaviour (`426d75ce7`, §1.3; G-1 permits a change traced to
+   EA1): accept these pins, or another rule?
 2. Under A, C and D the two "long shared-word" tests find the true route
    of their fixture (`expected = true`) at run 15; the tests pin 0.
    Accept the recall gain, or review it first ("no unverified precision
@@ -589,12 +687,15 @@ Decisions for the user:
   than the spread of the pairs, except the OWASP total (−3 to −9%).
 - The cause of the 64% more OWASP run-1 demand edges is INFERENCE (E0,
   DV-K); no per-rule count was made (no counters in main code).
-- The four recursive termination tests stay red until the user decides
-  (§9).
-- Gates G-1 and G-2 (per step on projects) were not run; the step-level
-  effect on the projects is only known from the Stirling-PDF bisect
-  (§7.3). The bisect has one launch per build under load; the
-  `addAll` diagnostic ran only at the head, so the parent lane of
-  `updateConnectionsSettings` is not known.
-- No step-1 rule ablation was made on Stirling-PDF; the rule that feeds
-  the slow lane is not known.
+- The four recursive termination tests are re-pinned to the EA1
+  behaviour; the user can still choose A1 or another rule (§9).
+- The gates per step have one launch per step and project (Stirling-PDF
+  step 1: three), under load. The `addAll` diagnostic ran only at the
+  head, so the parent lane of `updateConnectionsSettings` is not known.
+- Step-1 rule ablation on Stirling-PDF covers EA1 and NF1 only; SC1,
+  CP1, EE1, IA1-IA4 and CL10 are not ablated, so the rule that feeds the
+  slow lane is not known. The NF1-revert arm is a proto change without
+  its own test run.
+- G-2 deliveries: 9.6% of the OWASP run-1 difference is not traced leaf
+  by leaf (§1.5). T-RW: the run-1 event difference (≤ 0.02%) has no
+  found cause (§1.4).

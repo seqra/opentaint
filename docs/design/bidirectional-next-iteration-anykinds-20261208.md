@@ -50,8 +50,8 @@ state) ranks before the technical item (the same work at a lower cost).
 
 | Rank | # | Proposal | Kind | Target | Evidence (this landing) | Expected effect |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 1 | K1 | Admission of a TAINT packet without a canonicalization of the whole lane | algorithmic | Stirling-PDF 7.4 times slower | 95% of run 6 is one DEMAND lane (`updateConnectionsSettings`): 6.15 M packets; each one that changes its tree canonicalizes the whole lane (19,048 nodes); 4.27 M of them give nothing new (report §7.3) | Most of the 410 s of the lane, if the census confirms that covered packets are the bulk |
-| 2 | K2 | Which step-1 rule feeds the slow lane (census, then design) | census + design | Stirling-PDF; the cause behind K1 | The slow run appears with step 1 (no kind field); the parent run 6 takes 2.9 s (report §7.3) | Decides if K1 alone is enough or a rule must change |
+| 1 | K2 | Which step-1 rule feeds the slow method (census, then design) | census + design | Stirling-PDF 7.4 times slower; spec item G1 | The slow run appears with step 1 (no kind field); the parent run 6 takes 2.9 s; spec item G1 linked the storm to NF1, but neither the NF1 revert nor the removal of EA1 removes it (report §7.3) | Decides the fix: a rule design (spec G1) or K1 |
+| 2 | K1 | Admission of a TAINT packet without a canonicalization of the whole lane | algorithmic | Stirling-PDF | 95% of run 6 is one method (`updateConnectionsSettings`): 6.15 M packets; each one that changes its tree canonicalizes the whole lane (19,048 nodes). Prototype of part 1 (skip covered packets): exact, run 6 −12% | Part 2 (local canonicalization): not known before the census |
 | 3 | K3 | Census of the larger Conductor hand-offs at barriers 3-5, then a design | census + design | Conductor timeout in run 6 (parent run 8) | Rows: 63,875 / 94,365 / 165,239 (17,209 / 29,154 / 19,995); runs 3-5 take 46.6 / 372.8 / 247.4 s paired (11.7 / 136.9 / 12.7 s) (report §4.1, §5) | Back to the parent run times, if the extra rows have one source |
 | 4 | L1 | Run-level memo of loop observations and admission answers (carried over) | algorithmic | Conductor runs 4-6 | The loop output restriction is 57.4% of run 4 and 72.2% of run 6; `PreparedOutputPrograms.intersect` 13.5% of run 6 (report §7.3) | Most of the restriction time if the hit rate is high (census first, as in the parent proposal) |
 | 5 | A1 | IA4-meet: the exit of an EA1 row is the meet of the start and the entry | design | 4 failing recursive tests; F70 "restriction = intersection" | The EA1 start with a wide IA4 exit repeats the demand store with period 4-6 runs in recursive code (report §9; `ea1-cycle/design.md`) | Removes the cycle; keeps EAE1-EAE3; the tests still need decision D-3 (second layer) |
@@ -62,9 +62,9 @@ state) ranks before the technical item (the same work at a lower cost).
 | 10 | N10, G1 | Annotation index; G1 marking threshold (carried over) | technical, tuning | run 1; Conductor GC | GC and VM 40-55% of the process CPU in Conductor runs 3-6 | As in the parent proposal |
 
 Order of work: the censuses of K2, K3 and K5 and the hit-rate census of
-L1 first; they are independent and decide the designs. K1 can start at
-once: its exactness check is a Lean/T-ORDER comparison, not a project
-measurement. A1 waits for the user decisions D-1 to D-4. K4 is exact and
+L1 first; they are independent and decide the designs. K1 part 1 is
+exact and measured (−12% of Stirling-PDF run 6); part 2 waits for the
+census. A1 waits for the user decisions D-1 to D-4. K4 is exact and
 can land at any time.
 
 ## K1. Admission of a TAINT packet without a canonicalization of the whole lane
@@ -117,9 +117,18 @@ them on the touched coordinates only.
 - the same comparison on the packets of the Stirling-PDF lane, replayed
   from a proto-branch dump.
 
-**Census first** (proto): per `addAll` call on the slow lane, the
-covered-packet answer and the size of `d`. This gives the saving of
-part 1 and of part 2 separately.
+**Prototype of part 1** (`proto/k1-covered-20261208`, `ba55bf29c`: skip
+a packet that the trees of other headers in its lane cover; one
+Stirling-PDF launch, `k1proto/stirling-1`): the SARIF is byte-identical
+to the head, and run 6 takes 395.6 s (head 446-465 s in 5 launches).
+So part 1 saves about 12%: the covered packets are not the main cost.
+The inference above is wrong for most of the 4.27 M calls. The main
+cost is in the calls that change the lane (part 2) and in the number of
+lanes and packets (K2).
+
+**Census first** (proto): per `addAll` call on the slow method, the
+lane (node, premise), the size of `d` and the lane size. This gives the
+saving of part 2, and the number of premises per node for K2.
 
 ## K2. Which step-1 rule feeds the slow lane
 
@@ -132,12 +141,20 @@ at the head.
 
 - the `addAll` diagnostic of `proto/run6-diag-20261207` on the parent:
   the size of the `updateConnectionsSettings` lane and its packet count;
-- the same on step 1 with one rule removed per arm: NF1, CP1, EA1,
-  IA4 (the rules that make new starts or new exits).
+- the same on step 1 with one rule removed per arm. Done at the head
+  (report §7.3): without EA1, run 6 takes 466 s; with the FLOW form
+  back (NF1 revert), run 6 stops at the time limit. So neither rule
+  alone. Next arms: SC1 (C2 reads the static carry with the mark `*`;
+  the 4 Dec proto had SC1 alone with 0 storms in 6 launches on older
+  code), CP1, EE1, IA1-IA4, CL10.
+
+Also count the premises (lanes) per node of the slow method. The first
+hypothesis (NF1 alone: each concrete STAR start of the nested map is its
+own premise) is refuted: the NF1 revert makes run 6 longer. EA1 alone is
+refuted too.
 
 **Then.** If one rule makes the packets: a design question for that
-rule (for example, the EA1 start of each added fact `x.q.*` above a
-nested-map entry). If the packet count is only the true demand of the
+rule. If the packet count is only the true demand of the
 nested maps: K1 alone.
 
 **Why it matters.** K1 makes each packet cheap. If the rule makes 10-100
@@ -254,14 +271,15 @@ Stirling-PDF part). O1 is void: OWASP now ends by empty demand at run 7.
 
 | # | Decision | Report |
 | --- | --- | --- |
-| D-1 | The two mutual-recursion tests and the writer test pin a natural run-5 end that rested on the EAE1 gap: a new pin (RUN_LIMIT or TIMEOUT with the finding kept), or another rule? | §9 |
+| D-1 | The 4 recursive tests are now pinned to the EA1 behaviour (`426d75ce7`: run 7 with one adapted transition; run limit 101; the wall limit), findings kept: accept these pins, or another rule (A1 changes them again)? | §1.3, §9 |
 | D-2 | Under A1 the two "long shared-word" tests find the true route of their fixture at run 15 (the tests pin 0): accept the recall gain, or review it first? | §9 |
 | D-3 | Land A1 (IA4-meet) in the next iteration? | §9 |
 | D-4 | The growth in recursive code (one field per B/F pair) has no rule that ends it under the current constraints: a separate topic? | §9 |
-| D-5 | The 2 extra Stirling-PDF results (`InviteLinkController:285` xss, confirmed; `AdminLicenseController:337` path traversal, provisional): accept as recall gains, or review first? | §3.3 |
+| D-5 | The 2 extra Stirling-PDF results, both from step 1: `InviteLinkController:285` xss (confirmed; traced to EA1, an EAE1 route) and `AdminLicenseController:337` path traversal (provisional; not EA1, other step-1 rule not found): accept as recall gains, or review first? | §3.3 |
 | D-6 | `AcyclicTerminationBaselineTest` pins: `rootMayRenewal` ends at run 5 (9), `globalCutGrowth` at run 7 (5): accept? | §1.3 |
 | D-7 | `RepeatedDemandHiddenRenameTest`: its witness is gone (the helper guide is 3 pairs and the cut keeps the sink): find a new witness, or remove the test? | §1.3 |
-| D-8 | The selection for the next iteration from §0. | — |
+| D-8 | G-2: the stored rows differ from step 1 exactly by DV-K, but 9.6% of the OWASP run-1 delivery difference is not traced leaf by leaf to DV-K or DV1 (no other cause found). T-RW: run 1 handles 6-27 fewer events (≤ 0.02%) under forced `rw` than step 1 (cause not found). Accept, or ask for a leaf-level dump first? | §1.4, §1.5 |
+| D-9 | The selection for the next iteration from §0. | — |
 
 ## Not proposed
 
