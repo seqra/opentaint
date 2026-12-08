@@ -716,4 +716,15 @@ class AnyKindTransportTest {
         assertEquals(RW, tree.anyKind)
         assertEquals(RW, m.flowTree(y, Layer.NORMAL, none, MarkSet.EMPTY, flowNode(p(f)), Tail.STAR, RO).anyKind)
     }
+
+    @Test fun `E0T and C1T - withoutPart removes the any marks of a TAINT tree only with a part of its kind`() {
+        // Plan §III (A-COVER, C1T): an RO or WO leaf drops only an equal leaf of its own kind. withoutPart compares the
+        // TAINT header; the FLOW branch compares groupKey, which has the kind.
+        val wo = anyTaint(x, t, WO, p(f))
+        assertEquals(wo, withoutPart(m, wo, anyTaint(x, t, RO, p(f))), "an RO part keeps the WO tree")
+        assertEquals(wo, withoutPart(m, wo, anyTaint(x, t, RW, p(f))), "an RW part keeps the WO tree (other header)")
+        assertEquals(null, withoutPart(m, wo, anyTaint(x, t, WO, p(f))), "an equal WO part removes it")
+        val woFlow = anyFlow(x, WO, p(f))
+        assertEquals(woFlow, withoutPart(m, woFlow, anyFlow(x, RO, p(f))), "FLOW: an RO part keeps the WO tree")
+    }
 }

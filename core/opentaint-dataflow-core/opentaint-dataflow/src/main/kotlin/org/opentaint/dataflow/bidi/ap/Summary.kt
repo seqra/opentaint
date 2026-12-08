@@ -276,9 +276,11 @@ internal fun withoutPart(manager: ApManager, c: Facts, part: Facts): Facts? {
     manager.cancellation.checkpoint()
     return when {
         c.base != part.base -> c
+        // E0T, C1T: an `[any]` part removes only the equal any marks of a tree of its own kind (the FLOW branch below
+        // reads the kind through `groupKey`).
         c is TaintTree && part is TaintTree ->
             if (c.layer != part.layer || (part.root.hasAny &&
-                    (part.exclusion != c.exclusion || part.anyTail != c.anyTail))) c
+                    (part.exclusion != c.exclusion || part.anyTail != c.anyTail || part.anyKind != c.anyKind))) c
             else manager.taintAlg.minusNode(c.root, part.root, manager.cancellation)
                 ?.let { if (it === c.root) c else c.withRoot(it) }
         c.groupKey != part.groupKey -> c
