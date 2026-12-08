@@ -10,8 +10,11 @@ Parent proposal:
 > and added 2 Stirling-PDF results. OWASP now ends by empty demand at
 > run 7, for the first time. Two projects became slower: Stirling-PDF
 > 7.4 times (one backward run of 446-465 s), Conductor times out in
-> run 6 (parent run 8). The bisect puts the Stirling-PDF cause in the
-> C2/C5 rules of step 1, not in the kind code. ThingsBoard runs out of
+> run 6 (parent run 8). A rule ablation (report §7.3) finds two
+> planned rules behind the Stirling-PDF slowdown, each enough for a slow
+> run: EA1 with IA1 and IA3 (step 1), and the cleaner kinds CL2/LF9
+> (`a9c64bf35`). Without both, the head takes 91.3 s (parent 87.6 s)
+> with the parent results exactly. ThingsBoard runs out of
 > memory in run 1 as before (15 false negatives). This document ranks
 > the next changes.
 
@@ -21,8 +24,8 @@ every item:
 - The confirmed and provisional results are identical to the parent
   build (`40f248924`).
 - All suites are green: module, jvm, the rule suite in bidirectional
-  mode, and Lean. The 4 failing recursive tests of the parent (report
-  §9) are the exception until the user decides D-3.
+  mode, and Lean. The 4 recursive tests are pinned to the EA1 behaviour
+  (`426d75ce7`); an item that changes them needs decision D-1.
 - Time, heap after GC (Young and Full pauses only) and GC pause time
   are not worse than the parent. Compare them in **paired, interleaved
   launches on the same machine state**: in this campaign the load was
@@ -50,19 +53,21 @@ state) ranks before the technical item (the same work at a lower cost).
 
 | Rank | # | Proposal | Kind | Target | Evidence (this landing) | Expected effect |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 1 | K2 | Which step-1 rule feeds the slow method (census, then design) | census + design | Stirling-PDF 7.4 times slower; spec item G1 | The slow run appears with step 1 (no kind field); the parent run 6 takes 2.9 s; spec item G1 linked the storm to NF1, but neither the NF1 revert nor the removal of EA1 removes it (report §7.3) | Decides the fix: a rule design (spec G1) or K1 |
-| 2 | K1 | Admission of a TAINT packet without a canonicalization of the whole lane | algorithmic | Stirling-PDF | 95% of run 6 is one method (`updateConnectionsSettings`): 6.15 M packets; each one that changes its tree canonicalizes the whole lane (19,048 nodes). Prototype of part 1 (skip covered packets): exact, run 6 −12% | Part 2 (local canonicalization): not known before the census |
-| 3 | K3 | Census of the larger Conductor hand-offs at barriers 3-5, then a design | census + design | Conductor timeout in run 6 (parent run 8) | Rows: 63,875 / 94,365 / 165,239 (17,209 / 29,154 / 19,995); runs 3-5 take 46.6 / 372.8 / 247.4 s paired (11.7 / 136.9 / 12.7 s) (report §4.1, §5) | Back to the parent run times, if the extra rows have one source |
-| 4 | L1 | Run-level memo of loop observations and admission answers (carried over) | algorithmic | Conductor runs 4-6 | The loop output restriction is 57.4% of run 4 and 72.2% of run 6; `PreparedOutputPrograms.intersect` 13.5% of run 6 (report §7.3) | Most of the restriction time if the hit rate is high (census first, as in the parent proposal) |
-| 5 | A1 | IA4-meet: the exit of an EA1 row is the meet of the start and the entry | design | 4 failing recursive tests; F70 "restriction = intersection" | The EA1 start with a wide IA4 exit repeats the demand store with period 4-6 runs in recursive code (report §9; `ea1-cycle/design.md`) | Removes the cycle; keeps EAE1-EAE3; the tests still need decision D-3 (second layer) |
-| 6 | T1-T3 | ThingsBoard run-1 memory (carried over) | algorithmic + technical | ThingsBoard OOM: 15 false negatives | The same wall at the same event count; the kinds add ≤ 43 MB (report §8) | As in the parent proposal: T1 + T2 about 1.8-2.4 GB, T3 the rest |
-| 7 | K4 | One guard pass per demand in `emitAdmissions`; a cheap common-leaf test in `FlowGroup.kindJoin` | technical | Conductor runs 2-6; Stirling-PDF runs 8, 10 | `ea1` and `aboveImage` repeat the `emit` guards: 2,162 of 2,674 kind samples of Conductor; `kindJoin` is 13-15% of Stirling-PDF runs 8 and 10 (report §7.1) | 2-3% of Conductor; up to 13% of Stirling-PDF runs 8, 10 |
-| 8 | K5 | Census of the 64% more OWASP run-1 demand edges | census | OWASP run 1 (CI project) | Run-1 demand edges 111,438 (67,953) with the same methods; Java worker CPU +28% (report §6) | Run-1 time only; decides if a design is needed |
-| 9 | R1, E1, C1 | Barrier index, root-list scan, `fitsBudget` state, form building (carried over) | algorithmic + technical | all projects | Barrier 1 is still led by the root-list scan; compaction costs 12.8-30.9 ms per 1,000 rows (5.0-10.6) (report §6) | As in the parent proposal |
-| 10 | N10, G1 | Annotation index; G1 marking threshold (carried over) | technical, tuning | run 1; Conductor GC | GC and VM 40-55% of the process CPU in Conductor runs 3-6 | As in the parent proposal |
+| 1 | K6 | The lane of the cleaner kinds: census, then a rule or cost design | census + design | Stirling-PDF run 6 (446-465 s; parent 2.9 s) | The cleaner kinds (CL2, LF9) with the record-view role make the run-6 slow run at the head; reverted, run 6 takes 7.8 s and the EA1 run 7 comes back (report §7.3) | Run 6 back to seconds, if the census finds the packets that the kept `ro` trees make |
+| 2 | K7 | The EA1 start in forward run 7: census, then a rule design (A1 is part of it) | census + design | Stirling-PDF run 7 (step 1: 206-228 s; parent 1.1 s); spec item G1 | On step 1, EA1 + IA alone make the slow run, and step 1 with every other rule on is fast (74.6 s). A1 (meet exit) cuts run 7 to 67.5 s, not to the parent (report §7.3) | With K6: Stirling-PDF back near 91 s, and the 2 extra results gone or explained |
+| 3 | K1 | Admission of a TAINT packet without a canonicalization of the whole lane | algorithmic | Stirling-PDF | 95% of run 6 is one method (`updateConnectionsSettings`): 6.15 M packets; each one that changes its tree canonicalizes the whole lane (19,048 nodes). Prototype of part 1 (skip covered packets): exact, run 6 −12% | Part 2 (local canonicalization): the cost of each packet, after K6 |
+| 4 | K3 | Census of the larger Conductor hand-offs at barriers 3-5, then a design | census + design | Conductor timeout in run 6 (parent run 8) | Rows: 63,875 / 94,365 / 165,239 (17,209 / 29,154 / 19,995); runs 3-5 take 46.6 / 372.8 / 247.4 s paired (11.7 / 136.9 / 12.7 s) (report §4.1, §5) | Back to the parent run times, if the extra rows have one source |
+| 5 | L1 | Run-level memo of loop observations and admission answers (carried over) | algorithmic | Conductor runs 4-6 | The loop output restriction is 57.4% of run 4 and 72.2% of run 6; `PreparedOutputPrograms.intersect` 13.5% of run 6 (report §7.3) | Most of the restriction time if the hit rate is high (census first, as in the parent proposal) |
+| 6 | A1 | IA4-meet: the exit of an EA1 row is the meet of the start and the entry | design | 4 failing recursive tests; F70 "restriction = intersection" | The EA1 start with a wide IA4 exit repeats the demand store with period 4-6 runs in recursive code (report §9; `ea1-cycle/design.md`) | Removes the cycle; keeps EAE1-EAE3; the tests still need decision D-3 (second layer) |
+| 7 | T1-T3 | ThingsBoard run-1 memory (carried over) | algorithmic + technical | ThingsBoard OOM: 15 false negatives | The same wall at the same event count; the kinds add ≤ 43 MB (report §8) | As in the parent proposal: T1 + T2 about 1.8-2.4 GB, T3 the rest |
+| 8 | K4 | One guard pass per demand in `emitAdmissions`; a cheap common-leaf test in `FlowGroup.kindJoin` | technical | Conductor runs 2-6; Stirling-PDF runs 8, 10 | `ea1` and `aboveImage` repeat the `emit` guards: 2,162 of 2,674 kind samples of Conductor; `kindJoin` is 13-15% of Stirling-PDF runs 8 and 10 (report §7.1) | 2-3% of Conductor; up to 13% of Stirling-PDF runs 8, 10 |
+| 9 | K5 | Census of the 64% more OWASP run-1 demand edges | census | OWASP run 1 (CI project) | Run-1 demand edges 111,438 (67,953) with the same methods; Java worker CPU +28% (report §6) | Run-1 time only; decides if a design is needed |
+| 10 | R1, E1, C1 | Barrier index, root-list scan, `fitsBudget` state, form building (carried over) | algorithmic + technical | all projects | Barrier 1 is still led by the root-list scan; compaction costs 12.8-30.9 ms per 1,000 rows (5.0-10.6) (report §6) | As in the parent proposal |
+| 11 | N10, G1 | Annotation index; G1 marking threshold (carried over) | technical, tuning | run 1; Conductor GC | GC and VM 40-55% of the process CPU in Conductor runs 3-6 | As in the parent proposal |
 
-Order of work: the censuses of K2, K3 and K5 and the hit-rate census of
-L1 first; they are independent and decide the designs. K1 part 1 is
+Order of work: the censuses of K6, K7, K3 and K5 and the hit-rate
+census of L1 first; they are independent and decide the designs. K2 is
+done (report §7.3, the section K2 below). K1 part 1 is
 exact and measured (−12% of Stirling-PDF run 6); part 2 waits for the
 census. A1 waits for the user decisions D-1 to D-4. K4 is exact and
 can land at any time.
@@ -130,37 +135,91 @@ lanes and packets (K2).
 lane (node, premise), the size of `d` and the lane size. This gives the
 saving of part 2, and the number of premises per node for K2.
 
-## K2. Which step-1 rule feeds the slow lane
+## K2. Which rule feeds the slow lane: done
 
-**Current.** The bisect (report §7.3) shows that step 1 (`006a18bac`:
-NF1, CP1, SC1, EA1, EE1, IA1-IA4, CL10; no kind field) already makes a
-run of 228-739 s. The parent run 6 takes 2.9 s. The diagnostic ran only
-at the head.
+**Result** (report §7.3; one Stirling-PDF launch per arm, data
+`k2abl/`, branches `proto/k2-<arm>-20261208`):
 
-**Census** (proto, Stirling-PDF, one launch per arm, paired):
+| Arm | Slow run | Engine s | Results (parent 34) |
+| --- | --- | ---: | --- |
+| step 1, all 8 step-1 rules in the parent form | none | 90.4 | 34, equal |
+| step 1, one rule group only: NF1 / CP1 / EE1 / SC1 / CL10 | none | 66-122 | equal (NF1 without SC1: −4) |
+| step 1, all rules but EA1, IA1, IA3 | none | 74.6 | 34, equal |
+| step 1, EA1, IA1, IA3 only | run 7 (stopped at 120 s) | — | — |
+| head, one of SC1, CP1, EE1, CL10, EA1 + IA off | run 6, 440-591 s | 627-796 | 31-36 |
+| head, the cleaner part of `a9c64bf35` reverted | run 6 7.8 s; run 7 (stopped) | — | — |
+| head, EA1 + IA off and the cleaner part reverted | none | 91.3 | 34, equal |
+| head, cleaner part reverted, A1 (meet exit) on | run 7 67.5 s | 190.4 | 36: +2 |
 
-- the `addAll` diagnostic of `proto/run6-diag-20261207` on the parent:
-  the size of the `updateConnectionsSettings` lane and its packet count;
-- the same on step 1 with one rule removed per arm. Done at the head
-  (report §7.3): without EA1, run 6 takes 466 s; with the FLOW form
-  back (NF1 revert), run 6 stops at the time limit. So neither rule
-  alone. Next arms: SC1 (C2 reads the static carry with the mark `*`;
-  the 4 Dec proto had SC1 alone with 0 storms in 6 launches on older
-  code), CP1, EE1, IA1-IA4, CL10.
+So there are two sources, and each is enough for a slow run:
 
-Also count the premises (lanes) per node of the slow method. The first
-hypothesis (NF1 alone: each concrete STAR start of the nested map is its
-own premise) is refuted: the NF1 revert makes run 6 longer. EA1 alone is
-refuted too.
+1. **EA1 with IA1 and IA3** (forward run 7). This is spec item G1; the
+   spec linked it to NF1, but NF1 does not make it.
+2. **The cleaner kinds** CL2 and LF9, with the record-view role
+   (backward run 6 at the head). Before `a9c64bf35`, a cleaner gave
+   `rw`, so its kept `ro` tree merged into the `rw` tree.
 
-**Then.** If one rule makes the packets: a design question for that
-rule. If the packet count is only the true demand of the
-nested maps: K1 alone.
+Both are rules of the spec and are implemented as the spec gives them.
+The 2 extra Stirling-PDF results come from the same rules:
+`InviteLinkController:285` from EA1, and `AdminLicenseController:337`
+from EA1 and from the cleaner kinds. The rest of the landing costs
+about 4% on Stirling-PDF (91.3 s against 87.6 s).
 
-**Why it matters.** K1 makes each packet cheap. If the rule makes 10-100
-times more packets than the parent, a cheap packet is not enough for the
-next field limits (runs 8 and 10 grow too: 32-34 s and 60-70 s against
-5.5 s and 7.1 s).
+## K6. The lane of the cleaner kinds
+
+**Current.** A cleaner keeps the kind of the tree that it keeps (CL2),
+and a selected-mark cleaner keeps the tail and the kind (LF9). The
+record view applies with the read role SAVED_OPPOSITE. In
+`SettingsController#updateConnectionsSettings(Map)`, backward run 6, the
+DEMAND lane at the entry (`arg(0)`, `[any]`) then has an `ro` tree
+(1,143 nodes) and an `rw` tree (19,048 nodes). It gets 6.15 M packets,
+and 1.88 M of them change it. With the cleaner part reverted, the whole
+run takes 7.8 s.
+
+**Census** (proto, Stirling-PDF, two arms: the head, and the head with
+the cleaner part reverted):
+
+- per `addAll` call on the slow method: the header (tail, exclusion,
+  kind) of the packet, whether it changes the lane, and the statement
+  that made it;
+- per cleaner on the path to the slow method: the kind of the kept tree
+  and the number of facts it sends on;
+- the hand-off rows into run 6, by kind.
+
+**Then.** One of two designs, chosen by the census:
+
+- **A rule design**, if the packets come from facts that are equal
+  except for the kind: a spec change of where the kept `ro` tree meets
+  the `rw` tree (the Q-A join, KJ). It must keep the maximum sound claim
+  (memory rule: `rw` only with a counterexample) and add no cover outside
+  SA.
+- **A cost design (K1 part 2)**, if the packets are distinct facts that
+  the spec needs: the work per packet becomes the packet size.
+
+**Why first.** At the head this source alone makes the slow run (with
+or without EA1), and it costs 440-590 s of the 640-660 s.
+
+## K7. The EA1 start in forward run 7
+
+**Current.** EA1 gives the start `x.q.*/∅` for a STAR added fact
+strictly above the entry `x.p`. IA3 finds the pairs of a start among the
+entries at, above and below its path, and IA4 hands off the wide exit
+`x.q.*/∅`. On step 1 this alone makes run 7 take 206-228 s (parent
+1.1 s), and step 1 with every other rule on is fast (74.6 s).
+
+**Evidence for A1.** A1 (the meet exit, `69ef2fd37`) on the head with
+the cleaner part reverted: run 7 takes 67.5 s and the total 190.4 s,
+with the same 36 results. So the wide exit is a part of the cost, but
+not all of it.
+
+**Census** (proto, Stirling-PDF, step 1 and step 1 + A1): per EA1 start
+in runs 6-7, the entry, the added fact, the number of pairs that IA3
+binds, and the rows and hand-off pairs that the start makes.
+
+**Then.** A spec design for the EA1 start (for example, fewer pairs per
+start in IA3, or a narrower start), with the Lean model. It must keep
+the EAE1-EAE3 routes (`InviteLinkController:285` is one) and every
+source/sink pair of the parent.
 
 ## K3. Census of the larger Conductor hand-offs at barriers 3-5
 
@@ -211,7 +270,9 @@ intersection again. The start stays, so EAE1-EAE3 keep their pairs.
 
 **Evidence** (proto `proto/ea1-meet-20261207`): the cycle goes away; no
 emission test changes; the 4 recursive tests still do not end naturally
-(they grow by one field per B/F pair, the "second layer").
+(they grow by one field per B/F pair, the "second layer"). On Stirling-PDF
+(head, cleaner part reverted) it cuts the EA1 run 7 from more than 120 s
+to 67.5 s (K7).
 
 **Needs.** Spec rows (IA4, DV-A, B29), the Lean model of the meet exit,
 a project gate, and decisions D-1 to D-4.
@@ -275,10 +336,10 @@ Stirling-PDF part). O1 is void: OWASP now ends by empty demand at run 7.
 | D-2 | Under A1 the two "long shared-word" tests find the true route of their fixture at run 15 (the tests pin 0): accept the recall gain, or review it first? | §9 |
 | D-3 | Land A1 (IA4-meet) in the next iteration? | §9 |
 | D-4 | The growth in recursive code (one field per B/F pair) has no rule that ends it under the current constraints: a separate topic? | §9 |
-| D-5 | The 2 extra Stirling-PDF results, both from step 1: `InviteLinkController:285` xss (confirmed; traced to EA1, an EAE1 route) and `AdminLicenseController:337` path traversal (provisional; not EA1, other step-1 rule not found): accept as recall gains, or review first? | §3.3 |
+| D-5 | The 2 extra Stirling-PDF results: `InviteLinkController:285` xss (confirmed; from EA1, an EAE1 route; the same class as the parent's stored-data results) and `AdminLicenseController:337` path traversal (provisional; from EA1 and from the cleaner kinds; its path is a constant in the source code, so it is not a true positive). Keep them until K6/K7, or require their removal as a condition of K6/K7? | §3.3, §7.3 |
 | D-6 | `AcyclicTerminationBaselineTest` pins: `rootMayRenewal` ends at run 5 (9), `globalCutGrowth` at run 7 (5): accept? | §1.3 |
 | D-7 | `RepeatedDemandHiddenRenameTest`: its witness is gone (the helper guide is 3 pairs and the cut keeps the sink): find a new witness, or remove the test? | §1.3 |
-| D-8 | G-2: the stored rows differ from step 1 exactly by DV-K, but 9.6% of the OWASP run-1 delivery difference is not traced leaf by leaf to DV-K or DV1 (no other cause found). T-RW: run 1 handles 6-27 fewer events (≤ 0.02%) under forced `rw` than step 1 (cause not found). Accept, or ask for a leaf-level dump first? | §1.4, §1.5 |
+| D-8 | T-RW: run 1 handles 6-27 fewer events (≤ 0.02%) under forced `rw` than step 1 (cause not found): accept? (The G-2 delivery difference is now closed leaf by leaf: DV-K, DV1 and arrival order only.) | §1.4, §1.5 |
 | D-9 | The selection for the next iteration from §0. | — |
 
 ## Not proposed
@@ -286,7 +347,9 @@ Stirling-PDF part). O1 is void: OWASP now ends by empty demand at run 7.
 - A stop when the hand-off repeats (Stirling-PDF runs 7-11, the
   recursive tests): rejected before (no report-based or repetition
   stops).
-- A switch that turns the step-1 rules off for large map lanes: a scope
-  switch (rejected before); K2 finds the rule first.
+- A switch that turns EA1 or the cleaner kinds off for large map lanes,
+  or a revert of CL2/LF9 to `rw`: a scope switch, and a claim wider than
+  the spec without a counterexample (both rejected before). K6 and K7
+  change the rule or its cost instead.
 - A cap on the lane size in `TaintGroup`: a cut by a number (rejected
   before).

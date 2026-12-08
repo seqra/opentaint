@@ -30,7 +30,9 @@ Next iteration:
   (§1.4): T-STORE, T-ORDER, T-HEADER, T-DELIVER, T-TRANSPORT, T-C2,
   T-KEY, T-START, T-ORACLE in the module; T-COVER and T-RW on proto
   branches (T-RW has one open point: run 1 handles at most 0.02% fewer
-  events). Gates G-1, G-2, G-3 are run per step (§1.5).
+  events). Gates G-1, G-2, G-3 are run per step (§1.5); the G-2
+  delivery difference is closed leaf by leaf (no leaf without DV-K, DV1
+  or an arrival-order cause).
 - **Suites at the latest commit `74d6b63a0`:** dataflow module 3,055
   tests, 0 failures; jvm module (the analysis tests) 474, 0 failures;
   rule suite 786 OK, 0 FP, 0 FN, 22 disabled (the parent the same). Four
@@ -40,8 +42,11 @@ Next iteration:
 - **Results.** OWASP (2,633), Conductor (7) and ThingsBoard (none, OOM)
   are equal to the parent, with the same code-flow locations.
   Stirling-PDF has **2 results more** in every launch (36 against 34): one
-  confirmed and one provisional, both from the step-1 rules; the first
-  is traced to EA1 (§3.3). No result is lost.
+  confirmed and one provisional. Both are traced (§3.3, §7.3):
+  `InviteLinkController:285` to EA1; `AdminLicenseController:337` to EA1
+  and, at the head, also to the cleaner kinds. The second is not a true
+  positive in the source code (its path is a constant). No result is
+  lost.
 - **False negatives against the baseline:** OWASP, Conductor and
   Stirling-PDF none (the 8 Stirling-PDF "missing" occurrences are the
   known location twins). ThingsBoard all 15 (run-1 OOM, pre-existing).
@@ -54,10 +59,15 @@ Next iteration:
   | ThingsBoard | OOM in run 1 (same) | none: the same wall at the same event count (§8) |
   | Stirling-PDF | run limit, run 11 (same) | **7.4 times slower**: 644-653 s (88 s); backward run 6 takes 449-465 s (3 s) |
 
-- **Cause of the slowdowns.** Not the kind code (1-3.4% of the samples,
-  §7.1). Stirling-PDF: the C2/C5 rules of step 1 already make the slow
-  run in 3 of 3 launches (spec item G1, "fixed later"; bisect and gate
-  G-1, §1.5, §7.3); neither EA1 nor NF1 alone causes it. 95% of run 6 is one method,
+- **Cause of the slowdowns.** Not the cost of the kind code (1-3.4% of
+  the samples, §7.1). Stirling-PDF (rule ablation, §7.3): **two planned
+  rules, each enough for a slow run**: EA1 with IA1 and IA3 (step 1;
+  forward run 7; on step 1 it alone makes the slow run, and step 1 with
+  all other rules on is fast) and the cleaner kinds CL2 and LF9 (the fix
+  `a9c64bf35`; backward run 6 at the head). With both removed, the head
+  takes 91.3 s against 87.6 s and gives the 34 parent results exactly;
+  NF1, CP1, SC1, EE1, CL10 do not make it. Both rules are implemented as
+  the spec gives them, so the fix is a design item (proposal). 95% of run 6 is one method,
   `SettingsController#updateConnectionsSettings(Map)`: 6.15 M packets
   reach one DEMAND lane of nested-map paths (19,048 nodes), and
   `TaintGroup.addAll` canonicalizes the whole lane for each packet.
@@ -170,10 +180,10 @@ One launch per step and project, solo, under the campaign load (data
 | Gate | Criterion (plan) | Result |
 | --- | --- | --- |
 | G-1 | analysis tests pass | **pass**: jvm 474 / 0 at step 1 |
-| G-1 | reports equal on the gate projects, or each difference traced to EA1 (EAE1) or NF1 | OWASP 2,633 and Conductor 7: equal to the parent. Stirling-PDF: `InviteLinkController:285` is **traced to EA1** (the head without the EA1 start does not report it, `ablation/stirling-noea1`); `AdminLicenseController:337` comes with step 1 (the complete step-1 launch reports it) but **not from EA1** (the head without EA1 reports it); the NF1-revert arm stops at the time limit in run 6, so it gives no answer; 2 `UserController` xss results are missing in the 2 step-1 launches that stop at the time limit in run 9 (the storm, next row) |
+| G-1 | reports equal on the gate projects, or each difference traced to EA1 (EAE1) or NF1 | OWASP 2,633 and Conductor 7: equal to the parent. Stirling-PDF: `InviteLinkController:285` is **traced to EA1** (the head without the EA1 start does not report it, `ablation/stirling-noea1`); `AdminLicenseController:337` comes with step 1 (the complete step-1 launch reports it): **step 1 without EA1 + IA does not report it**; at the head the cleaner kinds of `a9c64bf35` are a second source (K2 ablation, §7.3); 2 `UserController` xss results are missing in the 2 step-1 launches that stop at the time limit in run 9 (the storm, next row) |
 | G-1 | Stirling run-7 storm rate measured (spec G1) | **3 of 3 step-1 launches**: run 7 takes 206.7-227.9 s (parent 1.1 s); 2 of 3 also stop at the time limit in run 9. Spec G1 had 3 of 13 launches on the proto branch of 4 Dec |
 | G-2 | reports equal to G-1 | **pass**: OWASP 2,633 equal; Conductor byte-identical; Stirling-PDF 36, the results of the complete step-1 launch |
-| G-2 | rows and events differ only by DV-K and DV1 (proto census) | **stored rows: pass, exact** (barrier-1 difference = stored DV-K rows: OWASP 16,876 = 16,876, Stirling-PDF 102 = 102). **Deliveries: pass only if DV-K and DV1 include their results** (callers that apply the kept rows, larger hand-offs, another arrival order; the spec text of DV-K includes them). As a closed count, 9.6% of the OWASP run-1 delivery difference (+5.4 K leaves, in the path-edge stores) is not traced leaf by leaf; no other cause was found (E0I, the literal identity path, the `Results` key, the diagonal store and the FLOW-over-TAINT cover are ruled out). One Stirling-PDF result (`ProcessExecutor#runCommandWithOutputHandling`, os-command injection) is confirmed at run 3 instead of run 5 |
+| G-2 | rows and events differ only by DV-K and DV1 (proto census) | **stored rows: pass, exact** (barrier-1 difference = stored DV-K rows: OWASP 16,876 = 16,876, Stirling-PDF 102 = 102). **Deliveries: pass only if DV-K and DV1 include their results** (callers that apply the kept rows, larger hand-offs, another arrival order; the spec text of DV-K includes them). **Leaf by leaf: pass, closed** (`g2census/result.md` §10; a leaf dump at run 1 on both proto branches, 2 launches per step). Main pair: +20,204 path-edge leaves only in step 2 = DV-K 5,969 + DV1 4,280 (= the census DV1 count) + arrival order 10,368 + 16 that print two accessors with one name; **no leaf without a cause** (class (e) = 0); 429 leaves only in step 1 each have an `rw` cover at the same point in step 2 (no loss). The order class: 10,523 of 10,545 leaves are in a method with DV-K or DV1 leaves and come after the first of them (DV-K and DV1 change the work order of the method). One step-2 launch has 44-56 more leaves of one family (`StrBuilder#buffer` on the receiver of a reflective virtual call); the two step-2 launches differ by the same family, so this is launch spread of one jar, not a step difference. One Stirling-PDF result (`ProcessExecutor#runCommandWithOutputHandling`, os-command injection) is confirmed at run 3 instead of run 5 |
 | G-2 | time and memory solo against G-1 | OWASP 175.7 s against 173.9 s, heap after GC 7,105 against 7,122 MB. Conductor: runs 4-5 287.5 / 200.2 s against 287.9 / 128.2 s, both stop at the time limit in run 6. Stirling-PDF run 7: 423.6 s (one launch) against 206.7-227.9 s |
 | G-3 | every source/sink pair kept; a change only by DV-N | **pass**: no result changes from step 2 to step 3 on any project |
 | G-3 | two launches compared: a difference only by OR2 or OR3 | **pass**: OWASP 4 launches, Stirling-PDF 5, Conductor 2: equal results |
@@ -240,6 +250,7 @@ What each step does to the hand-off (rows kept at barriers 2-5):
 | `compare*/`, `analysis/sarif-vs-parent.jsonl` | comparisons with the baseline and the parent |
 | `unit-s1/`, `unit-s3/`, `unit-fix/`, `rule-suite/` | suites |
 | `gate/` | gates G-1 and G-2 (step launches), the re-pin runs, suites at `03676d0cc` |
+| `k2abl/` | the rule ablation of §7.3 (Stirling-PDF and Conductor arms; logs `k2*.log`, scripts `scripts/k2*.sh`) |
 | `g2census/`, `tcover-trw/`, `plan-tests/` | the G-2 census, T-COVER and T-RW (`result.md` each), the planned-test runs |
 | `ablation/`, `k1proto/` | the no-EA1 and NF1-revert arms; the K1 part-1 prototype |
 | `final/` | suites, rule suite and project launches at `74d6b63a0` |
@@ -288,6 +299,8 @@ launches (§7.3) show where they start:
 | `5f52cb2c2` (step 2) and each later build | complete | 36 | yes | yes |
 | head without the EA1 start (`proto/ea1-noea1-20261207`) | complete | 35 | **no** | yes |
 | head with the FLOW form back (NF1 revert, `proto/nf1-revert-20261208`) | time limit in run 6 | 33 | yes | no |
+| step 1, all but EA1, IA1, IA3 (K2, §7.3) | complete | 34 | no | **no** |
+| head, all but EA1, IA1, IA3, cleaner kinds reverted (§7.3) | complete | 34 | no | **no** |
 
 A launch that stops at the time limit misses 2 `UserController`
 `xss#sink#1` results that later runs find; this is not a loss of the
@@ -296,13 +309,31 @@ rules.
 - Both results come with the C2/C5 rules of step 1; the kinds (steps 2,
   3) change no report.
 - `InviteLinkController:285` comes from **EA1**: an EAE1 route that the
-  parent lost (the EAE1 recall gap that EA1 closes by design).
-- `AdminLicenseController:337` does not come from EA1. The NF1-revert
-  arm stops before the end, so it gives no answer. The other step-1
-  rules (SC1, CP1, EE1, IA1-IA4, CL10) are not ablated.
-- In `uploadLicenseFile`, the sink gets a path that is made from the
-  name of the uploaded file (`targetPath = ….normalize()`). From the
-  code, the path-traversal result is a plausible true positive.
+  parent lost (the EAE1 recall gap that EA1 closes by design). Line 285
+  is the last return of `listInviteLinks()` (a `catch` block with a
+  constant body); the parent reports the same location form at
+  `InviteLinkController:391`. The return that can carry data is line
+  281: the invite list that the method reads from the repository (the
+  method has no parameter). The result has no code flow, so its source
+  is not known; it is the same class as the parent's stored-data results
+  (`UserController:753`, `:768`).
+- `AdminLicenseController:337` has the same two sources as the slow
+  run (§7.3): on step 1 it needs EA1 + IA (step 1 without them does not
+  report it); at the head it also comes from the cleaner kinds (the head
+  without EA1 reports it; the head without EA1 and with the cleaner part
+  of `a9c64bf35` reverted does not). Without both sources the head gives
+  the 34 parent results exactly.
+- **Correction (8 Dec).** Line 337 is `Files.createDirectories(backupDir)`
+  with `backupDir = configPath.resolve("backup")` and
+  `configPath = Paths.get(InstallationPathConfig.getConfigPath())` (a
+  static path; environment and system properties are not sources in the
+  rule set). The upload file name reaches only `targetPath =
+  configPath.resolve(filename)`; the parent already reports the sinks of
+  `targetPath` (lines 335, 342, 347). So line 337 is **not a true
+  positive in the source code**. A route needs `configPath` to get the
+  taint as the receiver of `resolve(filename)`: a may claim of the call
+  model (INFERENCE, the route is provisional and has no code flow). This
+  is a precision loss against the parent, not a recall gain.
 - **Decision for the user.** By the rule "no unverified precision
   gains", a result change fails the gate. Accept both as recall gains,
   or review them first?
@@ -475,16 +506,67 @@ Non-Java CPU (GC and VM) is 40-55% of the process CPU in Conductor runs
 | `a9c64bf35` cleaner and cut fixes | run limit 11 | r6 460.6 (backward); r4 17.1 | 573.3 |
 | `40f248924` (5 launches) | run limit 11 | r6 446-465 (backward); r4 16.5-17.9 | 643-662 |
 
-- **The C2/C5 rules of step 1 cause the slow run.** Step 1 has no kind
-  field. Three step-1 launches: run 7 takes 206.7-227.9 s in each, and 2
-  of 3 stop at the time limit in run 9 (gate G-1, spec item G1).
-- **Neither EA1 nor NF1 alone causes it.** At the head without the EA1
-  start, run 6 takes 466.3 s (`ablation/stirling-noea1`). At the head
-  with the FLOW form back (NF1 revert), run 6 is longer: it stops at the
-  time limit after 966.7 s, with the same barrier-2 rows as the head
-  (36,357: the smaller barrier 2 comes from SC1, as measured on 4 Dec).
-  Not ablated: SC1, CP1, EE1, IA1-IA4, CL10. The kinds (steps 2 and 3) make it shorter or longer and the
-  fixes of `a9c64bf35` move it from forward run 7 to backward run 6.
+- Step 1 has no kind field. Three step-1 launches: run 7 takes
+  206.7-227.9 s in each, and 2 of 3 stop at the time limit in run 9
+  (gate G-1, spec item G1). The fixes of `a9c64bf35` move the slow run
+  from forward run 7 to backward run 6.
+
+**Rule ablation (K2, 8 Dec).** Stirling-PDF, one launch per arm, under
+the campaign load (data `k2abl/`, branches `proto/k2-<arm>-20261208`).
+"Stopped" = the launch was stopped when a run ≥ 4 had run 120 s (the
+longest such parent run is 7.4 s), so it gives no results. Results are
+against the parent (34).
+
+| Base | Arm: rules on | Slow run | Engine s | Results |
+| --- | --- | --- | ---: | --- |
+| step 1 `006a18bac` | all (gate G-1, 3 launches) | r7 206.7-227.9 | 307.6-1,055.1 | 36 / 33 / 33 |
+| step 1 | **none** (all 8 in the parent form) | none: r6 3.8, r7 0.7 | 90.4 | **34, equal** |
+| step 1 | NF1 only | none | 102.1 | 30: −4 (below) |
+| step 1 | CP1 only / EE1 only / SC1 only / CL10 only | none | 87.0 / 121.7 / 114.0 / 122.4 | 34, equal |
+| step 1 | NF1 + CP1 / NF1 + SC1 | none | 66.1 / 113.4 | 30: −4 / 34, equal |
+| step 1 | **all but EA1, IA1, IA3** | none: r7 0.9 | 74.6 | **34, equal** |
+| step 1 | **EA1, IA1, IA3 only** | **r7 (stopped)** | — | — |
+| head `74d6b63a0` | all (5 launches) | r6 446-465 | 640-662 | 36 |
+| head | all but SC1 / CP1 / EE1 / CL10 | r6 461.9 / 487.6 / 591.3 / 440.2 | 653.8 / time limit r10 / 795.6 / 631.4 | 31 / 33 / 36 / 36 |
+| head | all but EA1, IA1, IA3 | r6 448.8 | 627.5 | 35: +`AdminLicenseController:337` |
+| head | all but NF1 (the FLOW form back) | r6, time limit | — | 33 |
+| head | none of step 1 (kinds on, ES1-ES3 kept) / NF1 only | r6 (stopped) / r6 (stopped) | — | — |
+| head | `a9c64bf35` reverted: cleaner part / cut part / view part / all 3 | r6 7.8, **r7 (stopped)** / r6 (stopped) / r6 19.9, r7 (stopped) / r6 7.6, r7 (stopped) | — | — |
+| head | **all but EA1, IA1, IA3, and the cleaner part reverted** | **none**: r6 2.8, r7 1.1 | **91.3** | **34, equal** |
+| head | all but EA1, IA1, IA3, and `a9c64bf35` reverted | none | 94.4 | 34, equal |
+| head | all; cleaner part reverted; **A1 (meet exit, `69ef2fd37`) on** | r7 67.5 | 190.4 | 36: +2 (both) |
+
+- **Two sources, each enough for a slow run, both planned rules:**
+  1. **EA1 with IA1 and IA3** (step 1, spec §4.4, §5.2): the forward
+     run-7 slow run. On step 1, it alone gives the slow run, and each
+     arm without it is fast. At the head it comes back when the second
+     source is reverted. A1 (the meet exit of proposal A1) cuts this run
+     to 67.5 s, not to the parent 1.1 s.
+  2. **The cleaner kinds** (CL2: the kept tree keeps its kind; LF9: a
+     selected-mark cleaner keeps its tail and kind; spec §3.3, the
+     `Clean.kt` part of `a9c64bf35`, found by T-TRANSPORT): the backward
+     run-6 slow run at the head, with or without the step-1 rules. The
+     record-view role (the `Summary.kt` part, SAVED_OPPOSITE) is needed
+     too: with only it reverted, run 6 takes 19.9 s. INFERENCE (the lane
+     is not measured under the revert): before the fix the cleaners gave
+     `rw`, so the kept `ro` facts merged into `rw` trees that cover more
+     packets.
+- **NF1, CP1, SC1, EE1 and CL10 do not make the slow run.** Spec item G1
+  linked the storm to the FLOW form (NF1); the data puts it on EA1 + IA.
+  NF1 without SC1 loses 4 parent results
+  (`AuthController:135`, `InviteLinkController:391`,
+  `UserController:753`, `:768`); with SC1 it loses none (the round-26
+  reason for SC1).
+- **Without both sources the head is at the parent:** 91.3 s against
+  87.6 s, the 34 parent results exactly. So the rest of the landing (the
+  kinds, the store law, the readers, NF1, CP1, SC1, EE1, CL10) costs
+  about 4% on Stirling-PDF.
+- Both rules are implemented as the spec gives them (T-TRANSPORT,
+  T-ORACLE and T-COVER pass). A fix changes a rule or the cost of the
+  lane, so it is a design item (proposal K6, K7, K1, A1), not a defect
+  fix.
+- An earlier "none of step 1" head arm (`8487b3585`) also dropped ES1-ES3
+  by mistake; it is not used.
 - Each slow run has the same frames: `TaintGroup.addAll` →
   `canonicalize` → `TrieOps.subtract`, top self frame
   `Intrinsics.areEqual` (47-49% at the head, 33% at step 2). Near the
@@ -673,7 +755,11 @@ Decisions for the user:
   the parent time. The end does not change (run limit 11).
 - **Run 1:** 25-26 s, form building 76-79% (the parent).
 - **Transition:** barrier 2 hands off 86% fewer rows; run 2 17-18 s.
-- **Cause of the slow run 6:** the step-1 C2/C5 rules (bisect). 95% of
+- **Cause of the slow runs** (rule ablation, §7.3): two planned rules,
+  each enough for a slow run: EA1 with IA1 and IA3 (forward run 7; step
+  1) and the cleaner kinds CL2/LF9 with the record-view role (backward
+  run 6; `a9c64bf35`). Without both, 91.3 s and the parent results
+  exactly. The same two rules give the 2 extra results. 95% of
   run 6 is one DEMAND lane of
   `SettingsController#updateConnectionsSettings(Map)`: 6.15 M packets,
   each followed by a canonicalization of the whole lane (§7.3).
@@ -692,10 +778,12 @@ Decisions for the user:
 - The gates per step have one launch per step and project (Stirling-PDF
   step 1: three), under load. The `addAll` diagnostic ran only at the
   head, so the parent lane of `updateConnectionsSettings` is not known.
-- Step-1 rule ablation on Stirling-PDF covers EA1 and NF1 only; SC1,
-  CP1, EE1, IA1-IA4 and CL10 are not ablated, so the rule that feeds the
-  slow lane is not known. The NF1-revert arm is a proto change without
-  its own test run.
-- G-2 deliveries: 9.6% of the OWASP run-1 difference is not traced leaf
-  by leaf (§1.5). T-RW: the run-1 event difference (≤ 0.02%) has no
-  found cause (§1.4).
+- The rule ablation (§7.3) has one launch per arm. A fast arm can miss
+  a storm that comes in some launches only (spec G1 had 3 of 13 on the
+  4 Dec proto); a slow arm is decisive. The ablation arms are proto
+  changes without their own test runs.
+- `IA2` and `IA4` are CURRENT code and are not ablated apart from EA1;
+  EA1 without IA1 stores no row (spec EAD4), so the arms take EA1, IA1
+  and IA3 as one group.
+- T-RW: the run-1 event difference (≤ 0.02%) has no found cause (§1.4).
+  The G-2 delivery difference is closed leaf by leaf (§1.5).
