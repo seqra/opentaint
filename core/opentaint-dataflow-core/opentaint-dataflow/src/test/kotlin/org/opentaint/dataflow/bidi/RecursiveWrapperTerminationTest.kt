@@ -109,9 +109,14 @@ class RecursiveWrapperTerminationTest {
                 assertEquals(EndReason.NO_DEMAND_EDGE,report.end.reason)
                 assertEquals(3,report.end.run)
             } else if (mutual) {
-                assertEquals(EndReason.NO_DEMAND_EDGE,report.end.reason)
-                assertEquals(5,report.end.run)
-                assertEquals(0,adaptedTransitions)
+                // EA1 (EAE1) with IA4 (spec any-kinds B29): in a B run the caller fact at the recursive call is above
+                // the callee entry, so it gets the start x.q.*; IA4 hands off its wider exit, and the next F run cuts
+                // it back to the old entry. The earlier run-5 end rested on the EAE1 gap (no start, the pair lost).
+                // With the adapter the store empties at run 7 after one adapted transition, as in the single-origin
+                // case; without it the store repeats (period 4).
+                assertEquals(if (repair) EndReason.NO_DEMAND_EDGE else EndReason.RUN_LIMIT,report.end.reason)
+                assertEquals(if (repair) 7 else TERMINATION_BASELINE_LAST_RUN,report.end.run)
+                assertEquals(if (repair) 1 else 0,adaptedTransitions)
             } else if (repair) {
                 assertEquals(EndReason.NO_DEMAND_EDGE,report.end.reason)
                 assertEquals(if (twoOrigins) 9 else 7,report.end.run)
@@ -125,8 +130,8 @@ class RecursiveWrapperTerminationTest {
     }
     @Test fun `recursive field wrappers repeat root demand through diagnostic run101`() = run(false)
     @Test fun `covered root terminal handoff stops at run7 and retains the normal observation`() = run(true)
-    @Test fun `mutual recursion preserves its earlier natural run5 completion`() = run(true,mutual=true)
-    @Test fun `mutual recursion already completes naturally without the adapter`() = run(false,mutual=true)
+    @Test fun `mutual recursion stops at run7 through one adapted transition with the EA1 start`() = run(true,mutual=true)
+    @Test fun `mutual recursion repeats demand through diagnostic run101 without the adapter`() = run(false,mutual=true)
     @Test fun `an unreachable sibling observation remains absent without a coverage certificate`() = run(true,negative=true)
     @Test fun `two recursive marking origins still repeat without the adapter`() = run(false,twoOrigins=true)
     @Test fun `both recursive marking origins are served before natural run9`() = run(true,twoOrigins=true)
