@@ -1,0 +1,138 @@
+# Summary application: when does a caller fact need a summary edge?
+
+8 December 2026. Branch `saloed/bidirectional`, head engine `74d6b63a0` ([any] kinds landed). Follow
+[design-guide.md](../../spec/design-guide.md) and [proof-guide.md](../../spec/proof-guide.md). This note is the plan and
+the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
+`spec/any-kinds.md`.
+
+Status: PLAN. No result yet.
+
+## 1. The question
+
+User (8 Dec): "When we have a fact (caller) and a callee summary (record/current/whatever), how we should decide, do we
+need to apply this summary edge or not? We need some sound approach with the minimal redundant summary applications.
+Let's design PJ + some new summary application strategy." And: "if you think that something is required for summary
+application soundness, write a code example (test) first, which can't be soundly handled without this property."
+
+So the work has two outputs:
+
+1. A decision rule `apply(c, s)` for a caller leaf `c` at a call and a summary edge `s` of any source. The rule must be
+   sound (it keeps every source/sink pair; memory rule "serve every route") and must make as few redundant
+   applications as possible. An application is redundant when another application of the same leaf at the same call
+   gives a result that covers its result: the same or a larger region, the same or a stronger layer (N is stronger
+   than D).
+2. For each property that the rule needs for soundness: a test (a Java sample) that the analysis cannot handle soundly
+   without the property. The test comes first.
+
+## 2. The head (CURRENT) and PJ + PR
+
+The full algorithm is in `spec/pj-pr.md` §3.5. In short, for one caller leaf `c` at a call of `m` in a restricted run
+(`RunMethodCallServices.enterCallees`, `:336-370`):
+
+| # | Source | When | Read (`selects`, `Summary.kt:34-140`) | Code |
+| --- | --- | --- | --- | --- |
+| A1 | same-direction records of `m` | every offer | `SAVED_DIRECT`: applicable part; inside part at the path | `replayPersistedSummaries`, `PersistedSummaryReplay.kt:22-31` |
+| A2 | views of the opposite records | every offer | `SAVED_OPPOSITE`: applicable part; inside part, also from above | `PersistedSummaryReplay.kt:32-44` |
+| A3 | saved targets (F) | every offer | `SAVED_DIRECT` | `RunMethodCallServices.kt:359-362` |
+| A4 | C2 | every offer | — | `emitRestrictedInitials`, `:364`; no start: no subscription |
+| A5 | rows and target rows of `m` in this run | when A4 gives a start | CURRENT: applicable part for a `*`-mark or STAR premise; inside part at the path | `SubscriptionManager`, `PublicationIndex.candidateMembers` (`:80-112`), `applySummary` `:404` |
+| A6 | PR (PJ only): rows of the PJ starts of `c` | when A4 gives a PJ start | the CURRENT read of `mayForm(c)` | `spec/pj-pr.md` §3.1 |
+
+Run 1 has no A1-A4 and no A6: the leaf subscribes at every call and reads every row by the run-1 read (the applicable
+part of every premise, and the inside part at the path).
+
+Words: the *applicable part* reads a premise at or above the leaf path; the *inside part at the path* reads a premise
+at the leaf path; the *inside part from above* reads a premise strictly below the leaf path (a STAR leaf only for
+`SAVED_OPPOSITE`, `allowStarInside`, `Summary.kt:128`).
+
+## 3. The application classes
+
+Each application at a call is one (caller leaf `c`, summary edge `s` with premise `j`). The census (§6) counts the
+classes below; the ablation arms (§5) remove one class each.
+
+| Dimension | Values |
+| --- | --- |
+| source | RUN (a row of this run), TGT (a target row of this run), REC (a same-direction record), SREC (a saved target), VIEW (an opposite record view) |
+| position of `j` against `c` | ABOVE (`j` at a strict prefix of the leaf path: the applicable part), AT (the same path), BELOW (`j` strictly below the leaf: from above) |
+| own | OWN: the key of `j` (after NZ1) is the key of a start that C2 gives `c` at this call; NONOWN: other; NOSTART: C2 gives `c` no start at this call |
+| result | NEW: the result is not covered by a result of an OWN application of the same leaf at the same call; COVERED; SAME (equal) |
+
+## 4. The candidate principle and its hypotheses
+
+Candidate principle (OWN-FIRST, a hypothesis, not a decision):
+
+* In the run, a leaf reads the rows of its own starts only: the starts that C2 gives it at this call (the leaf itself,
+  a PJ start, a static carry), with the read of their position (ABOVE: applicable; AT; BELOW: PR). Reason: every start
+  of a restricted run lies under an entry; an entry on the chain of `c` gives `c` its own start between `c` and the
+  premise; that start covers the region of the deeper premise (the chain argument).
+* Saved summaries (records, views) serve the parts of `c` that no own start of this run serves, at every position
+  (also from above: this closes the 17 Nov prefix-return loss, rule R34 of the termination work, option (b) of D-E2).
+
+Hypotheses and the known risks against them (each is a question for §5 and §6):
+
+| # | Hypothesis | Risk against it |
+| --- | --- | --- |
+| H1 | RUN NONOWN BELOW (other starts below a STAR leaf) is redundant | none known; the head does not read it except by PR |
+| H2 | RUN NONOWN AT (an exclusion or mark variant at the leaf path) is redundant when an own start is at the path | the variant can be the only row after a store cover |
+| H3 | RUN NONOWN ABOVE (a broader start above the leaf) is redundant or only imprecise | LJ5 (`removeAlignedFlowCovered`) removes an own row when the specialized row of a provider at a prefix path gives it: then the provider row above is the only carrier (pj-pr.md B12). A broader row can also add an imprecise result: removing it is a precision change (memory rule "no unverified precision gains") |
+| H4 | REC on a chain with an own start is redundant | a restricted start can be D (DS1) where the record is N: the record gives the N result (a confirmed finding) |
+| H5 | VIEW on a chain with an own start is redundant | as H4 |
+| H6 | REC BELOW a STAR leaf with no start is required (R7) | the 17 Nov trace is on a reference model; not re-run at the head |
+| H7 | VIEW BELOW (from above) is required | no test shows it yet |
+| H8 | PR (A6) is required with PJ | M1 (`spec/pj-pr.md` §5.1) |
+| H9 | SREC BELOW a STAR leaf with no start is required | no example known |
+
+## 5. Ablation arms and the soundness tests (test first)
+
+Branch `proto/sapp-ablation-20261208` from `74d6b63a0`. Each arm is one system property `-Dopentaint.sapp.<arm>=true`
+(proto only; the landed rule will have no flag). Each arm removes or adds one class. For each arm: the dataflow and jvm
+suites (all included builds), and the list of failed tests with the reason of each failure.
+
+| Arm | Change | Question |
+| --- | --- | --- |
+| X1 | skip RUN/TGT NONOWN (all positions) | OWN-FIRST in the run: which tests need a NONOWN row? |
+| X1a | skip RUN/TGT NONOWN AT | H2 |
+| X1b | skip RUN/TGT NONOWN ABOVE | H3 |
+| X2 | skip REC/SREC when C2 gives the leaf a start at this call | H4 |
+| X3 | skip VIEW when C2 gives the leaf a start at this call | H5 |
+| X4 | no VIEW BELOW (`allowStarInside` off for `SAVED_OPPOSITE`) | H7 |
+| Y1 | add REC BELOW for a STAR leaf: the CURRENT read of `mayForm(c)`, D | H6 (R34, D-E2 (b)) |
+
+A failed test of an X arm is a test that the analysis cannot handle without that class: it is the evidence that the
+class is required. When an X arm fails no test, the class is a candidate for removal: the census (§6) gives its volume
+and its NEW results, and a new test must try to break the removal (design guide rule 10).
+
+New tests (Java samples, `runBidiAcceptance`): T1 the prefix-return trace of
+`docs/reports/bidirectional-prefix-return-soundness-gap-20261117.md` (H6); one test for each X arm that fails no
+existing test, written to break the removal if a break exists.
+
+## 6. The census (shadow mode)
+
+Branch `proto/sapp-census-20261208` from `74d6b63a0`. Counters only, no change of results (design guide rule 4). Per
+run and per project: the number of applications and of results in each class of §3; for each X arm, the applications
+that the arm would skip and the results among them that are NEW. Projects: OWASP, Stirling-PDF, Conductor (one launch
+each, under the projects lock; Conductor to its run limit or a time limit). This gives the trigger count of each class
+(design guide rule 1) and the volume of each site (rule 5).
+
+## 7. Plan
+
+1. This note (PLAN).
+2. In parallel: the ablation arms and the tests (§5); the census (§6); the PJ + PR prototype
+   (`proto/ea1-pj-20261208`, `spec/pj-pr.md` §8 and §10).
+3. The decision rule from the results of step 2: which classes are required (failed tests), which are redundant (no
+   failed test, census NEW = 0 or only covered), which are imprecise (NEW results that a removal would drop).
+4. The rule on top of the PJ prototype: shadow first, then active; the gates of the design guide rule 6 (confirmed
+   findings equal to the baseline; time and memory not worse; one launch per project).
+5. A reviewer attacks the rule against the code (rule 10); compare with the trivial alternative.
+6. WI classification; then the spec text and the Lean proofs for each WI rule.
+
+Campaign data: `/drive-testcomp/opentaint-go-rules/sapp-20261208/`. Projects lock:
+`/drive-testcomp/opentaint-go-rules/termination-next-20261119/.projects.lock` (one project launch at a time).
+
+## 8. Results
+
+(none yet)
+
+## 9. Blind spots
+
+(to fill)
