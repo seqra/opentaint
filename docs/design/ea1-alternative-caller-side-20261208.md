@@ -2,7 +2,8 @@
 
 Date: 8 December 2026. Base: `saloed/bidirectional` at `fe98b2c76` (engine `74d6b63a0`). Spec: `spec/any-kinds.md`
 rounds 0-43: the read (§2), C2 (§4), EA1 (§4.4), IA1-IA4 (§5.2). Status: a design for review. This note changes no
-code on the main branch. The spec round comes after the answers in §9.
+code on the main branch. The spec round comes after the answers in §9. Rev 2 (8 December): §10 checks the ideas of
+`demand-idea.md` (I, II, III and the general direction) and keeps PJ + PR as the proposal.
 
 Data: `/drive-testcomp/opentaint-go-rules/anykinds-landing-20261207/ea1-alt/` (`run.sh`, `extract.py`; one folder
 per engine, `m6-*` for the second M6 launch). Diagnostic branches (not for landing):
@@ -62,6 +63,22 @@ per engine, `m6-*` for the second M6 launch). Diagnostic branches (not for landi
    PR) gives the caller pair. The carrier arm measures the first two parts. PR is not measured.
 8. **Next** (§8): a proto of PJ + PR, the recall and suite gates, then Stirling-PDF, Conductor and OWASP against the
    head. Decisions: §9.
+9. **The ideas of `demand-idea.md`** (§10).
+   - I (EA1): the con holds (MEASURED, §2.4).
+   - III is PJ + PR. Its con ("no context, work only to keep the demand edge") does not hold for a live route. The PJ
+     start is the first analysis of the entry region in its direction: in M1, M3, M4 and E2V1 it gives a record, and
+     in M2 it narrows the premise side `y.*` to `y.h` (MEASURED, carrier arm). CURRENT gives the same start to an
+     added fact at the entry and to the MAY form above it. The PR row tells the caller which part of its argument
+     matters (`a.h`, not `a`).
+   - II and the general direction have a direct form: read the pair of the run as the opposite demand edge (PA), and
+     keep the demand (K1-K3). On M1 this moves the same callee analysis from run 2 to run 4, runs the caller two more
+     times, widens the caller demand from `a.h.[ro-any]` to `a.[rw-any]`, and needs the store and the new end rule of
+     II (INFERENCE, §10.4).
+   - A lower bound (§10.5): a live route through the entry needs an analysis of the callee from the entry region in
+     that direction in some run. A lazy rule only moves it.
+   - Proposal (§10.7): keep PJ + PR. PR is the CURRENT read path of a saved opposite record, used for one more row
+     source, and its result is the result of the MAY form of the caller leaf. Proto counters P-1..P-4 check the con of
+     III on Stirling-PDF and Conductor. Decisions D-E6, D-E7.
 
 ## 1. Notation
 
@@ -492,3 +509,178 @@ Why PJ loses no demand edge that the next run needs (INFERENCE, checked on the e
 | D-E3 | EA1h: a PJ start below an entry that already has a start for the same added fact | (a) no skip; SA decides (recommended, memory rule "no cover beyond SA"); (b) skip when the higher start is a STAR start |
 | D-E4 | The 4 recursive tests (D-1 pins) | (a) pin them again to the PJ behaviour after the proto (expected as A and C); (b) keep the EA1 pins until the gate |
 | D-E5 | The gate for the two extra Stirling-PDF results | (a) `InviteLinkController:285` must stay (an EAE1 route), `AdminLicenseController:337` must go or be traced (recommended, D-5); (b) both as the parent |
+| D-E6 | A lazy rule for the situation (idea II, or PA with the keep K1-K3, §10.4)? | (a) no: PJ + PR (recommended: §10.5 shows that a live route needs the analysis anyway; §10.4 shows a wider caller demand, more runs of the caller, a store over several barriers and a new end rule); (b) a PA + K1-K3 proto, to measure the dead-route share (C-a) against the wider caller demand |
+| D-E7 | The proto counters P-1..P-4 (§10.7) | (a) yes, on the proto branch only, compared with the EA1 starts of the head (recommended: they check the con of III on the quantity it names); (b) no |
+
+## 10. The ideas in `demand-idea.md` (rev 2)
+
+Blurb: `demand-idea.md` (commits `915ee23a3`, `601049feb`) gives three ideas for the situation and a general direction.
+This section checks each idea and each named con against the examples of §4 and the code, and gives the proposal
+(§10.7). It changes no code. An INFERENCE row is not measured; the proto of §8 measures it.
+
+| Idea | Content (short) | Con in `demand-idea.md` |
+| --- | --- | --- |
+| I | EA1 (the head) | the code is analyzed again where no demand progress is possible; the worst case of the con of III |
+| II | keep the demand edges of all runs as a refinement tree (each edge marked with its premise and conclusion field chains). At a call, follow the fact path in the tree of the other direction: an N leaf gives nothing; a D node that the fact can refine gives a start; a D node that the fact cannot refine is applied as an edge | all demand edges of all runs are kept; a major redesign |
+| III | no applicable summary: find the demand edges below the fact, start the callee at the entry with `*`, apply the result edge as an opposite edge. This is PJ + PR (§5.3) | the demand `x.f.[rw]` is analyzed again for the fact `x.*` as `x.f.*`: the fact adds no context, and the work only keeps the demand edge |
+| direction | (1) an opposite N summary is already applied with a deeper field chain; (2) the demand edges need the same mechanism; (3) keep the demand edges, transitive for all callees, with no new analysis | — |
+
+### 10.1 Requirements
+
+R1 comes from §5.1. R2-R6 come from the cons above and from the rules of the campaign.
+
+| # | Requirement | From |
+| --- | --- | --- |
+| R1 | keep the route: the caller gets a row at the call (N3), and the callee demand for `region(x.p)` reaches the next run (N1 or N2), also for the callees of the callee | §5.1; direction (3) |
+| R2 | no analysis of `region(x.q)` outside `region(x.p)` | §3; the con of I |
+| R3 | no pair exit wider than the entry | §2.4, §4.2, §4.7 (IA4) |
+| R4 | no analysis that repeats a start with no demand progress | the cons of I and III; direction (3) |
+| R5 | no store that keeps rows or pairs over more than one barrier; no new end rule | the cons of II |
+| R6 | the caller demand is not wider than at the head: no new SOURCE_HIT, no new report entry | the rule "no unverified precision change" |
+
+### 10.2 Idea I (EA1): the con holds
+
+MEASURED (§2.4, §4): EA1 analyzes all of `region(x.q)` (EA-S3). It drops the caller exclusion, so M4 does work for an
+overwritten route. IA4 hands off the exit `x.q.*/∅`, so the next run cuts at `depth(q) + 1`: `m2` runs again in runs 4
+and 5 (M2), and the recursive writer cycles with the period 4-6 (§4.7). EA1 fails R2, R3 and R4.
+
+### 10.3 Idea III: what the start at the entry does
+
+Idea III is PJ + PR. Three checks of its con.
+
+**Check 1: is the PJ start a repeat?** No. The pair of the callee comes from a row of the other direction (the
+producer). The PJ start is the first analysis of `region(x.p)` in the direction of the run for that pair. Its row is the
+refinement step of the producer row (carrier arm, MEASURED; the carrier start is the PJ start, §5.3):
+
+| # | Producer row (F run 1) | PJ start (B run 2) | Its row | What the row adds |
+| --- | --- | --- | --- | --- |
+| M1 | `y.* → ret.f.[ro-any]` D | `ret.f.$` | `ret.f.* → y.h.*` N | the flow is complete: a record. `m1` does not run again |
+| M2 | `y.* → ret.n.[rw-any]` D (a cut at `L = 1`) | `ret.n.*/∅` | `ret.n.* → y.h.[ro-any]` D | the premise side `y.*` becomes `y.h`. Run 3 gives `y.h.* → ret.n.h.*` N |
+| M3 | `y.* → ret.f.[ro-any]` D and `y.* → ret.g.[ro-any]` D | `ret.f.$`, `ret.g.$` | `ret.f.* → y.h.*` N, `ret.g.* → y.k.*` N | complete: two records. `m3` does not run again |
+| M4 | as M3 | `ret.f.$` only (`{g}` excludes `ret.g`) | `ret.f.* → y.h.*` N | complete. No work for the overwritten `ret.g` |
+| E2V1 wrapped | FLOW `y.* → ret.f.[ro-any]` D | `ret.f.$` | `ret.f.* → y.h.*` N | complete |
+
+**Check 2: "the fact adds no context".** This is true, and no context is necessary. The STAR fact `x.q.*` gets the
+start that CURRENT gives to an added fact at the entry (the at-entry cell), and to the MAY form `x.q.[any]` above the
+entry (`emit` `RestrictedInitialPolicy.kt:53-61`: `x.p.*`, or `x.p.$` at an `ro` entry by ES1e; VERIFIED). The context of
+a refinement is the pair, not the caller fact. CURRENT already does this work for these two added facts, so the con of
+III is a con of the CURRENT at-entry and MAY-above cells too. A STAR fact claims more than its MAY form (K.2). A rule
+that gives the MAY form a start and the STAR fact none is not monotone in the claim, and the EAE1 loss is the result.
+
+**Check 3: "the work only keeps the demand edge".** No. The work also serves the caller in the same run. PR reads
+`ret.f.* → y.h.*` and gives `k1: ret.f.* → a.h.[ro-any]` D: the caller learns which part of its argument the callee
+reads. A read without a start gives `a.[rw-any]` (§10.4). In the next run the caller starts at `a.h.$`, not at
+`a.*/∅`, and it passes the call through the record of the PJ start (M1, run 3: `k1: a.h.* → ret.f.f.*` N; MEASURED in
+the carrier arm, which reads the reader row instead of PR).
+
+Where the con holds. Each case below is CURRENT behaviour for an added fact at the entry too, so it is not a property
+of the situation:
+
+| # | Case | Effect | CURRENT |
+| --- | --- | --- | --- |
+| C-a | dead route: later in the run, C5 of the caller drops the PR row at the caller exit | the PJ start gave rows that no caller uses; its pairs go to the next run, where maybe no added fact meets them | the same for an added fact at the entry; not known before the run |
+| C-b | no progress: the row of the PJ start is the producer row reversed (for example through a pass rule, `CopyAllMarks`), so the next pair is the old pair again | the same start comes again every two runs | the same for an added fact at the entry (INFERENCE) |
+| C-c | overlap (EA1h): another start of the same added fact at `x` covers `region(x.p)` | `region(x.p)` is analyzed two times in one run | the same for two callers with the facts `x.*` and `x.p.*`; the head has one start more at an `ro` entry |
+
+### 10.4 Idea II and the direction: the read of the pair (PA)
+
+The opposite demand edge is already in the store of the run. The pair (`x.p`, `X`) of run j is the producer row `ρ`
+reversed, with its pair kind (spec §7.3, `transport_sound`). So item (2) of the direction has a direct form, PA: the
+STAR caller fact reads the pair from above, as SAVED_OPPOSITE reads a record view, and gets a MAY result. PA gives no
+start and no analysis in run j. PA is option 3 of idea II ("apply the latest reached demand edge").
+
+PA alone is C0b (§5.2): in run j+1 the callee has no pair and no record for the flow, and the route goes. So PA needs
+the keep of idea II:
+
+| # | Keep | Why |
+| --- | --- | --- |
+| K1 | the producer row `ρ` stays applicable in run j+1 (the direction of `ρ`) | the caller passes the call in run j+1 |
+| K2 | the pair stays in the store of run j+2 and later, until an added fact at or below `x.p` meets it | the callee gets its refinement later |
+| K3 | K1 and K2 for each callee of the callee that the route passes | the callee did not run in run j, so the pairs of its callees in run j had no added fact either |
+
+M1 with PA + K1-K3 (INFERENCE; the field limits of §4):
+
+| Run | PA + K1-K3 | PJ + PR (carrier arm; the `k1` row of run 2 is INFERENCE, §5.4) |
+| --- | --- | --- |
+| 2 B | `k1` reads the pair (`ret.f.[ro-any]`, `y.*/∅`) from above: `k1: ret.f.* → a.[rw-any]` D (a STAR fact above a view premise gives `rw`, CA3). `m1` does not run | `m1` starts at `ret.f.$`: `ret.f.* → y.h.*` N. `k1: ret.f.* → a.h.[ro-any]` D |
+| 3 F | `k1` starts at `a.*/∅`. `m1` has no pair, so K1 applies `y.* → ret.f.[ro-any]` D: `k1: a.* → ret.f.f.[ro-any]` D | `k1` starts at `a.h.$` and reads the record of `m1`: `k1: a.h.* → ret.f.f.*` N. `m1` does not run |
+| 4 B | `k1` starts at `ret.f.f.$`. `r.f.$` meets the kept pair (K2), and `m1` starts at `ret.f.$`: `ret.f.* → y.h.*` N. `k1: ret.f.f.* → a.h.*` N | no work for `k1` and `m1` |
+| 5 F | N hit | N hit: confirmed (MEASURED) |
+
+What the table shows:
+
+1. `m1` runs backward from `ret.f.$` in both columns: in run 4 instead of run 2. PA moves the analysis to a later run.
+   It does not remove it (§10.5).
+2. `k1` runs two more times: F run 3 from `a.*/∅`, and B run 4.
+3. The caller demand is wider: `a.[rw-any]` in place of `a.h.[ro-any]`. The caller of `k1` reads this row in run 2, so
+   a source in any field of `a` gets a SOURCE_HIT and a forward start in run 3, not only a source in `a.h` (INFERENCE).
+   The head gives `a.h` (§4.1). This fails R6, and it gives more work in each method above the call (R4).
+4. K1-K3 keep rows and pairs over two or more barriers. K3 needs a tree over the call graph: which callee pairs belong
+   to the route of a kept pair. A kept pair stays in the hand-off, so `handOff.demandEdges.isEmpty()`
+   (`IterationDriver.kt:222`, the NO_DEMAND_EDGE end) does not become true again: a new end rule is necessary
+   (VERIFIED: the end test). These are the two cons of idea II. They come with the keep, so no variant of PA removes
+   them (R5).
+
+PA does less work only where the route dies before the caller fact reaches `x.p` (C-a): then it saves the PJ start.
+The cost is a wider caller demand on every route.
+
+### 10.5 Why the analysis cannot go (a lower bound)
+
+Statement (INFERENCE; it holds in M1-M4 and E2V1): if a route of a kept source/sink pair passes the callee through
+`region(x.p)`, then some run analyzes the callee from the locations of `region(x.p)` (a start inside or above the
+entry) in the direction of run j. This is necessary unless another route gives the callee a deeper fact on the other
+side.
+
+1. The pair comes from the producer row `ρ = X' → x.p.[kind]` D. `ρ` is MAY because the producer read below a STAR
+   fact (TR1, BR7: `[ro-any]` at every field limit) or cut at the field limit (CT1-CT10).
+2. A confirmed route needs N rows through the callee, so `ρ` must be refined. Each pair of a restricted run comes from
+   a row of the run before (spec §7.3). So the callee runs again in the direction of `ρ` only from a pair that a start
+   covering `region(x.p)` made in run j or later. A K1 application of `ρ` refines nothing.
+3. For a TR1 or BR7 cause, the analysis from `region(x.p)` is also the only one that finds the read path: the row
+   `ret.f.* → y.h.*` names `y.h`. A run in the other direction from `y.*` gives `ret.f.[ro-any]` again at every field
+   limit.
+4. So each arm that keeps the route makes this analysis: the head inside the EA1 start `ret.*` (run 2), the carrier arm
+   (run 2), PA + K1-K3 (run 4, §10.4). The no-EA1 arm does not make it, and the route goes (MEASURED).
+
+The only freedom is the run. PJ makes the analysis in the first run where the route reaches the call, and on the
+smallest region.
+
+### 10.6 The direction, item by item
+
+| # | Item | PJ + PR |
+| --- | --- | --- |
+| 1 | an opposite N summary is applied with a deeper field chain | CURRENT: a SAVED_OPPOSITE read of a record view. It serves the part outside the entry (M6) and the next run of the caller: in M1, M3 and E2V1 the caller passes the call through the record of the PJ start (MEASURED) |
+| 2 | the same mechanism for the demand edges | PR. The STAR caller leaf reads a D row with a deeper premise through the same read path: `insidePart` with `allowStarInside` (`Summary.kt:120-140`), and the kind clause of the SAVED_OPPOSITE role (`EdgeApplication.kt:323`, `:360`). It reads the row of the PJ start (this run), not the pair (the run before): the row knows `y.h`, the pair knows only `y.*` |
+| 3 | keep the demand edges, transitive for all callees, with no new analysis | the PJ start is the keep: its D rows give the pairs of the next run (N1), and its N rows are records (N2). It is transitive: the PJ start reaches the callees of the callee, and C2 or PJ starts them. The new analysis is only `region(x.p)`, one start for each entry and run (the start key), with the exit inside the entry (F70). No row or pair is kept over two barriers. "No new analysis at all" is not possible for a live route (§10.5) |
+
+### 10.7 Proposal
+
+PJ + PR (§5.3) replaces EA1 + IA1-IA4. It meets R1, R2, R3, R5 and R6 by construction. It meets R4 except for C-a,
+C-b and C-c, which are CURRENT cases. The lazy rules (PA, PA + K1-K3, idea II) are not proposed: by §10.5 they move
+the analysis to a later run, and by §10.4 they widen the caller demand and need the store and the end rule of idea II.
+
+Changes to the text of §5.3. The rule does not change.
+
+- PR is the CURRENT read path of a saved opposite record, used for one more row source: the rows of the PJ starts of
+  the added fact, in the same direction. Its result is the result that the MAY form `x.q.[ro-any]/E` of the caller leaf
+  gets by the CURRENT read. `insidePart` reads a MAY leaf above a premise, and the ABOVE clause of `callKind` and
+  `moveKind` has the two cases `starId ∧ SAVED_OPPOSITE` and `tail = ANY ∧ kind = ro`, which give the same kind
+  (VERIFIED in code). Both shapes give `[any]` D at the caller target (`above`, `Reference.kt:308-309`). So the Lean
+  debt of §5.6 is one lemma: a STAR identity leaf read from above gives the result of its MAY form, as `promotion_ro`
+  gives it for a statement (TR1).
+- §5.7, "A new read clause": the clause is new only for rows of the same direction. The read path is CURRENT, and it
+  is MEASURED for record views (CA3, MV9).
+
+Proto counters (on the proto branch only, as the K2 diagnostics), so that the con of III is checked on the quantity
+that it names:
+
+| # | Count, for each run and project | Question |
+| --- | --- | --- |
+| P-1 | PJ starts; their rows N and D; the time in their methods | how much work PJ adds, and how much of it completes (records) |
+| P-2 | PJ starts with the same method, start pattern and direction as a start of an earlier run | C-b: repeats with no progress |
+| P-3 | PJ starts whose PR rows C5 of the caller drops | C-a: dead routes |
+| P-4 | PJ starts of an added fact that also has a start at or above the PJ start in the same callee | C-c: overlap |
+
+Compare P-1..P-4 with the same counts for the EA1 starts of the head. If P-2 is large on a project, the next item is a
+rule for the class that repeats. That rule must act on the CURRENT at-entry starts too (C-b is not specific to PJ), so
+it is outside this note. Decisions: D-E6, D-E7 (§9).
