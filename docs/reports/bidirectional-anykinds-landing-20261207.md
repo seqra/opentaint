@@ -71,9 +71,10 @@ Next iteration:
   `SettingsController#updateConnectionsSettings(Map)`: 6.15 M packets
   reach one DEMAND lane of nested-map paths (19,048 nodes), and
   `TaintGroup.addAll` canonicalizes the whole lane for each packet.
-  Conductor: the hand-offs at barriers 3-5 are 3-8 times larger (from
-  step 1 on, §1.5), and runs 4-6 spend their time in the loop output
-  restriction. A prototype that skips covered packets (proposal K1,
+  Conductor: the hand-offs at barriers 3-5 are 3-8 times larger, from
+  EA1 + IA (without them, barriers 3-4 and runs 3-5 are near the parent,
+  §7.3); run 6 is still slower than the parent (774-785 s against 426 s,
+  under heap pressure). A prototype that skips covered packets (proposal K1,
   part 1) is exact but saves only 12% of the Stirling-PDF run 6.
 - **Last reached run:** OWASP 7 (end), Conductor 6 (timeout),
   ThingsBoard 1 (OOM), Stirling-PDF 11 (run limit).
@@ -623,9 +624,24 @@ step):
 - Run 5: new deepest frame `CallerMarkRelations.root` 5.47% (0.80%),
   95.9% of it from `CallerInputValues.snapshot` ←
   `CalleeSubscriptions.candidates` ← `SubscriptionManager.onDelivery`.
-- INFERENCE: the Conductor slowdown follows the larger later hand-offs.
-  Which rows grow (kind splits, EA1 starts, CP1 companions, ES1 `$`
-  starts) is not measured.
+- **Rule ablation on Conductor** (K2, 8 Dec; one full launch per arm,
+  `k2abl/cond-*`):
+
+  | Build | Runs 3 / 4 / 5 / 6 (s) | Rows b3 / b4 / b5 | Results |
+  | --- | --- | --- | --- |
+  | parent (paired control) | 11.7 / 136.9 / 12.7 / 426.4 (time limit in run 8) | 17,207 / 29,148 / 19,993 | 7 |
+  | head (paired control) | 46.6 / 372.8 / 247.4 / > 286.0 | 63,905 / 94,644 / 172,268 | 7 |
+  | head, EA1 + IA off | 10.9 / 163.2 / 18.2 / > 785.1 | 17,293 / 34,176 / 25,954 | 7, equal |
+  | head, EA1 + IA off, cleaner part reverted | 11.2 / 164.4 / 25.2 / > 774.5 | 17,265 / 33,033 / 30,787 | 7, equal |
+
+- **The larger Conductor hand-offs and the slow runs 3-5 come from EA1 +
+  IA.** Without them, barriers 3-4 and runs 3-5 are near the parent. The
+  cleaner kinds do not matter on Conductor.
+- **Run 6 is still slower than the parent:** it stops at the time limit
+  after 774-785 s, against 426.4 s in the parent, with a barrier 5 of
+  26-31 K rows (20 K). Near the time limit, 68-70% of the samples are G1
+  concurrent marking (heap after GC 7.3 GB of 8 GB), and the loop output
+  restriction is 8-20%. This rest has no measured source (proposal K3).
 
 ## 8. ThingsBoard OOM: the source of memory consumption
 
@@ -728,6 +744,10 @@ Decisions for the user:
 - **Performance: worse.** Paired: runs 3, 4, 5 take 46.6, 372.8,
   247.4 s (11.7, 136.9, 12.7 s); the timeout comes in run 6 (parent
   run 8). The hand-offs at barriers 3-5 are 3-8 times larger (§5).
+- **Cause** (rule ablation, §7.3): EA1 + IA give the larger hand-offs
+  and the slow runs 3-5. Without them, run 6 still takes more than 774 s
+  (parent 426 s), with G1 marking near a full heap; its source is not
+  measured.
 - **Run 1:** 26-28 s, form building 59%.
 - **Transition:** barrier 2 hands off 84% fewer rows, and the memory
   guard no longer fires in run 2 or barrier 2.

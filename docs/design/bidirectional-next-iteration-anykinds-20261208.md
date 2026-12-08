@@ -14,7 +14,9 @@ Parent proposal:
 > planned rules behind the Stirling-PDF slowdown, each enough for a slow
 > run: EA1 with IA1 and IA3 (step 1), and the cleaner kinds CL2/LF9
 > (`a9c64bf35`). Without both, the head takes 91.3 s (parent 87.6 s)
-> with the parent results exactly. ThingsBoard runs out of
+> with the parent results exactly. On Conductor, EA1 with IA gives the
+> larger hand-offs and the slow runs 3-5; without it, run 6 is still
+> slower than the parent (K3). ThingsBoard runs out of
 > memory in run 1 as before (15 false negatives). This document ranks
 > the next changes.
 
@@ -53,10 +55,10 @@ state) ranks before the technical item (the same work at a lower cost).
 
 | Rank | # | Proposal | Kind | Target | Evidence (this landing) | Expected effect |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 1 | K6 | The lane of the cleaner kinds: census, then a rule or cost design | census + design | Stirling-PDF run 6 (446-465 s; parent 2.9 s) | The cleaner kinds (CL2, LF9) with the record-view role make the run-6 slow run at the head; reverted, run 6 takes 7.8 s and the EA1 run 7 comes back (report §7.3) | Run 6 back to seconds, if the census finds the packets that the kept `ro` trees make |
-| 2 | K7 | The EA1 start in forward run 7: census, then a rule design (A1 is part of it) | census + design | Stirling-PDF run 7 (step 1: 206-228 s; parent 1.1 s); spec item G1 | On step 1, EA1 + IA alone make the slow run, and step 1 with every other rule on is fast (74.6 s). A1 (meet exit) cuts run 7 to 67.5 s, not to the parent (report §7.3) | With K6: Stirling-PDF back near 91 s, and the 2 extra results gone or explained |
+| 1 | K7 | The EA1 start in forward run 7: census, then a rule design (A1 is part of it) | census + design | Stirling-PDF run 7 (step 1: 206-228 s; parent 1.1 s), spec item G1; Conductor barriers 3-5 and runs 3-5 | On step 1, EA1 + IA alone make the slow run, and step 1 with every other rule on is fast (74.6 s). A1 (meet exit) cuts run 7 to 67.5 s, not to the parent. On Conductor, without EA1 + IA, barriers 3-4 and runs 3-5 are near the parent (report §7.3) | Conductor runs 3-5 near the parent; with K6, Stirling-PDF near 91 s and the 2 extra results gone or explained |
+| 2 | K6 | The lane of the cleaner kinds: census, then a rule or cost design | census + design | Stirling-PDF run 6 (446-465 s; parent 2.9 s) | The cleaner kinds (CL2, LF9) with the record-view role make the run-6 slow run at the head; reverted, run 6 takes 7.8 s and the EA1 run 7 comes back (report §7.3) | Run 6 back to seconds, if the census finds the packets that the kept `ro` trees make |
 | 3 | K1 | Admission of a TAINT packet without a canonicalization of the whole lane | algorithmic | Stirling-PDF | 95% of run 6 is one method (`updateConnectionsSettings`): 6.15 M packets; each one that changes its tree canonicalizes the whole lane (19,048 nodes). Prototype of part 1 (skip covered packets): exact, run 6 −12% | Part 2 (local canonicalization): the cost of each packet, after K6 |
-| 4 | K3 | Census of the larger Conductor hand-offs at barriers 3-5, then a design | census + design | Conductor timeout in run 6 (parent run 8) | Rows: 63,875 / 94,365 / 165,239 (17,209 / 29,154 / 19,995); runs 3-5 take 46.6 / 372.8 / 247.4 s paired (11.7 / 136.9 / 12.7 s) (report §4.1, §5) | Back to the parent run times, if the extra rows have one source |
+| 4 | K3 | Conductor run 6 without EA1: census of the barrier-5 rows and the heap | census + design | Conductor timeout in run 6 (parent run 8) | The larger hand-offs and runs 3-5 come from EA1 + IA (K7). Without EA1 + IA, run 6 still takes > 774 s (parent 426 s), barrier 5 26-31 K rows (20 K), 68-70% G1 marking near the time limit (report §7.3) | Conductor back to run 8 |
 | 5 | L1 | Run-level memo of loop observations and admission answers (carried over) | algorithmic | Conductor runs 4-6 | The loop output restriction is 57.4% of run 4 and 72.2% of run 6; `PreparedOutputPrograms.intersect` 13.5% of run 6 (report §7.3) | Most of the restriction time if the hit rate is high (census first, as in the parent proposal) |
 | 6 | A1 | IA4-meet: the exit of an EA1 row is the meet of the start and the entry | design | 4 failing recursive tests; F70 "restriction = intersection" | The EA1 start with a wide IA4 exit repeats the demand store with period 4-6 runs in recursive code (report §9; `ea1-cycle/design.md`) | Removes the cycle; keeps EAE1-EAE3; the tests still need decision D-3 (second layer) |
 | 7 | T1-T3 | ThingsBoard run-1 memory (carried over) | algorithmic + technical | ThingsBoard OOM: 15 false negatives | The same wall at the same event count; the kinds add ≤ 43 MB (report §8) | As in the parent proposal: T1 + T2 about 1.8-2.4 GB, T3 the rest |
@@ -196,8 +198,10 @@ the cleaner part reverted):
 - **A cost design (K1 part 2)**, if the packets are distinct facts that
   the spec needs: the work per packet becomes the packet size.
 
-**Why first.** At the head this source alone makes the slow run (with
-or without EA1), and it costs 440-590 s of the 640-660 s.
+**Why second.** At the head this source alone makes the Stirling-PDF
+slow run (with or without EA1), and it costs 440-590 s of the
+640-660 s. It does not change Conductor. K7 ranks first because EA1
+slows two projects.
 
 ## K7. The EA1 start in forward run 7
 
@@ -205,14 +209,16 @@ or without EA1), and it costs 440-590 s of the 640-660 s.
 strictly above the entry `x.p`. IA3 finds the pairs of a start among the
 entries at, above and below its path, and IA4 hands off the wide exit
 `x.q.*/∅`. On step 1 this alone makes run 7 take 206-228 s (parent
-1.1 s), and step 1 with every other rule on is fast (74.6 s).
+1.1 s), and step 1 with every other rule on is fast (74.6 s). On
+Conductor it makes the hand-offs at barriers 3-5 3-8 times larger and
+runs 3-5 slower (report §7.3, K3).
 
 **Evidence for A1.** A1 (the meet exit, `69ef2fd37`) on the head with
 the cleaner part reverted: run 7 takes 67.5 s and the total 190.4 s,
 with the same 36 results. So the wide exit is a part of the cost, but
 not all of it.
 
-**Census** (proto, Stirling-PDF, step 1 and step 1 + A1): per EA1 start
+**Census** (proto, Stirling-PDF and Conductor, step 1 and step 1 + A1): per EA1 start
 in runs 6-7, the entry, the added fact, the number of pairs that IA3
 binds, and the rows and hand-off pairs that the start makes.
 
@@ -221,26 +227,29 @@ start in IA3, or a narrower start), with the Lean model. It must keep
 the EAE1-EAE3 routes (`InviteLinkController:285` is one) and every
 source/sink pair of the parent.
 
-## K3. Census of the larger Conductor hand-offs at barriers 3-5
+## K3. Conductor run 6 without EA1
 
-**Current.** Barrier 2 is 84% smaller than in the parent (77,918
-against 477,919 rows), but barriers 3, 4 and 5 are 3.7, 3.2 and 8.3
-times larger. Runs 4-6 spend 57-72% in the loop output restriction. The
-paired control: runs 3-5 take 46.6, 372.8 and 247.4 s (11.7, 136.9,
-12.7 s), and the timeout comes in run 6 (run 8).
+**Current.** The rule ablation (report §7.3) puts the larger Conductor
+hand-offs at barriers 3-5 and the slow runs 3-5 on EA1 + IA (K7):
+without them, the barrier-3 and barrier-4 rows are 17.3 K and 33-34 K
+(parent 17.2 K and 29.1 K), and runs 3-5 take 10.9-11.2, 163-164 and
+18-25 s (11.7, 136.9, 12.7 s), with the 7 parent results. Run 6 still
+stops at the time limit after 774-785 s (parent 426.4 s). Barrier 5 has
+26-31 K rows (20.0 K). Near the time limit, 68-70% of the samples are
+G1 concurrent marking (heap after GC 7.3 GB of 8 GB); the loop output
+restriction is 8-20%.
 
-**Census** (proto, Conductor, one launch per arm): classify each kept
-row of barriers 3-5 by its source:
-
-- a kind split (rows that differ only by the pair kind);
-- an EA1 start, a CP1 companion, an ES1 `$` start;
-- an IA4 exit wider than its entry (the §9 mechanism);
-- a row that the parent also hands off.
+**Census** (proto, Conductor, the head with EA1 + IA off, one launch per
+arm): classify each kept row of barrier 5 by its source (a kind split,
+a CP1 companion, an ES1 `$` start, a row that the parent also hands
+off), and take a heap census at the start of run 6 (memory rule: on an
+event, not with `jmap`).
 
 **Then.** If one class is the growth: a design for that class, in the
 spec first. A row of the same pair with an `rw` kind covers the `ro` and
 `wo` rows only where the store law already says so (C1T, KJT). No new
-cover outside SA (memory rule "no cover beyond SA").
+cover outside SA (memory rule "no cover beyond SA"). If the heap is the
+limit: T1-T3 (ThingsBoard) first, as they lower the same footprint.
 
 ## L1. Run-level memo of loop observations (carried over)
 
