@@ -340,6 +340,44 @@ theorem target_pr_selects (ctx : Ctx) (c : Fact) (premise : Pat) (rest : Path) (
       selects Catalog.plain ctx.run1 true .savedOpposite premise c.forget :=
   (selects_pr Catalog.plain ctx.run1 c premise rest htail hpath hne hadm).symm
 
+/-! ## 3c. The aligned cover of the summary store (LJ5) and the cross-layer cover (HZ, HS2)
+
+  Single-leaf models of two store laws that decide what a caller leaf is offered (D-E2, §3.4.3). -/
+
+/-- `specializeNormalFlow` (`AlignedFlowRelations.kt:7-22`): the N STAR conclusion of a FLOW STAR premise `src`, moved to
+    the deeper FLOW STAR premise `tgt` by the shift `tgt.path - src.path`; the first accessor of the shift must pass the
+    exclusions. -/
+def specializeFlow (src : Pat) (flow : Fact) (tgt : Pat) : Option Fact :=
+  if src.mark.isStar && src.tail == .star && tgt.tail == .star && src.base == tgt.base && flow.layer == .N &&
+      flow.tail == .star && src.path.isPrefixOf tgt.path then
+    let shift := tgt.path.drop src.path.length
+    let excl := src.excl ++ flow.excl
+    if !shift.isEmpty && !exclAdmits excl shift then none
+    else some ⟨{ flow.toPat with path := flow.path ++ shift, excl := if shift.isEmpty then excl else [] }, .N⟩
+  else none
+
+/-- `removeAlignedFlowCovered` (`AlignedFlowRelations.kt:26-40`) for one provider row and one row with one leaf each: the
+    row leaves the store when it is a FLOW STAR row with an N STAR conclusion and the specialized provider conclusion
+    is the same leaf (`minusNode` subtracts at equal paths, `TrieOps.kt:358-365`). Every store with
+    `replaceCovered = true` applies it: the publication index of a run (`RunManager.kt:76-77`), the summaries, the
+    records (`RecordStore.kt:145`). -/
+def alignedCovered (provider row : Row) : Bool :=
+  row.premise.mark.isStar && row.premise.tail == .star && row.concl.layer == .N && row.concl.tail == .star &&
+    provider.concl.base == row.concl.base && provider.concl.mark == row.concl.mark &&
+    match specializeFlow provider.premise provider.concl row.premise with
+    | some view => view.excl.all (fun a => (row.premise.excl ++ row.concl.excl).contains a) &&
+        view.path == row.concl.path
+    | none => false
+
+/-- `crossLayerRemainingFlow` (`CrossLayerCover.kt:43-62`, HS2) for one N leaf and one D leaf of the same premise:
+    the N leaf covers the D leaf at its path with the same tail (STAR, `$`) or as a must leaf; below its path only as a
+    must leaf. -/
+def hzCoversFlow (n d : Fact) : Bool :=
+  n.layer == .N && d.layer == .D && n.base == d.base && n.excl.all (fun a => d.excl.contains a) &&
+    ((n.path == d.path && (n.tail == .must || (n.tail == .exact && d.tail == .exact) ||
+        (n.tail == .star && d.tail == .star))) ||
+      (n.tail == .must && n.path.isPrefixOf d.path && n.path != d.path))
+
 /-! ## 4. The example checks -/
 
 namespace Ex
@@ -711,15 +749,48 @@ theorem de2_x4b :
     callNew ctxB .savedOpposite bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [(pA a [h] (some .ro)).d] := by
   decide
 
-/-- D-E2, X5 (targets, F run 3): `s` has the TAINT entry `a.f.[ro-any](T)` (from `sink(a.f)`); `k10` gives
-    `x.*(T)/∅` N. r43: the EA1 start `a.*(T)/∅` D. NEW: the PJ start `a.f.$(T)` N, with the sink row
+/-- D-E2, X5 (targets, F run 3): `s` has the TAINT entry `a.f.$(T)` (the B seed of `sink(a.f)` and its B ZERO row);
+    `k10` gives `x.*(T)/∅` N. r43: the EA1 start `a.*(T)/∅` D (DS1). NEW: the PJ start `a.f.$(T)` N, with the sink row
     `a.f.$(T) → sink`. (2) (the MAY form): the sink does not bind. (1) (the role): the sink binds as N, a report that
     r43 does not give (its EA1 start is D). -/
 theorem de2_x5 :
-    polF.c2New [pair (pA a [f] none T) (pS ret [] [] T) .ro] (pS a [] [] T).n = [(pS a [] [] T).d] ∧
-    c2Pj polF [pair (pA a [f] none T) (pS ret [] [] T) .ro] (pS a [] [] T).n = [(pE a [f] T).n] ∧
+    polF.c2New [pair (pE a [f] T) (pS ret [] [] T) .rw] (pS a [] [] T).n = [(pS a [] [] T).d] ∧
+    c2Pj polF [pair (pE a [f] T) (pS ret [] [] T) .rw] (pS a [] [] T).n = [(pE a [f] T).n] ∧
     targetPr ctxF .N true (pE a [f] T) (pS a [] [] T).n = none ∧
     targetBind ctxF .savedOpposite true .N true (pE a [f] T) (pS a [] [] T).n = some .N := by
+  decide
+
+/-- D-E2, X1 and the store: the TAINT `$` row S2 keeps its key (NZ1 re-keys a FLOW pair only), and the aligned cover
+    does not take a TAINT row; S1 and S2 stay two rows. With the mark `*` NZ1 makes the `$` row the STAR row
+    (`de2_nz1_key`). -/
+theorem de2_x1_store :
+    nz1 (row (pE ret [f] T) (pE y [h] T).d) = row (pE ret [f] T) (pE y [h] T).d ∧
+    alignedCovered (row (pS ret [f] [] T) (pS y [h] [] T).d) (row (pE ret [f] T) (pE y [h] T).d) = false ∧
+    nz1 (row (pE ret [f]) (pE y [h]).n) = row (pS ret [f]) (pS y [h]).n := by
+  decide
+
+/-- D-E2, X2 and the store: S1 `ret.f.*/∅ → y.h.*/∅` N covers S2 `ret.f.g.*/∅ → y.h.g.*/∅` N (the shift `g`); S2 does
+    not cover S1. -/
+theorem de2_x2_store :
+    alignedCovered (row (pS ret [f]) (pS y [h]).n) (row (pS ret [f, g]) (pS y [h, g]).n) = true ∧
+    alignedCovered (row (pS ret [f, g]) (pS y [h, g]).n) (row (pS ret [f]) (pS y [h]).n) = false := by
+  decide
+
+/-- D-E2, X3 and the store: S1 `a.*/∅ → ret.*/∅` N covers S2 `a.r.*/∅ → ret.r.*/∅` N, and NZ1 gives the row of the
+    start `a.$` the key and the row of S1. HS2: the N leaf `y.*/∅` does not cover the D leaf `y.r.[ro-any]` below it
+    (only a must leaf covers below), so a D fact that (1) adds stays in the hand-off. -/
+theorem de2_x3_store :
+    alignedCovered (row (pS a []) (pS ret []).n) (row (pS a [fr]) (pS ret [fr]).n) = true ∧
+    nz1 (row (pE a []) (pE ret []).n) = row (pS a []) (pS ret []).n ∧
+    hzCoversFlow (pS y []).n (pA y [fr] (some .ro)).d = false ∧
+    hzCoversFlow (pS y []).n (pS y []).d = true := by
+  decide
+
+/-- D-E2, a PJ row under the aligned cover: the PJ row `ret.f.g.*/∅ → y.h.g.*/∅` N leaves the store under the row
+    `ret.f.*/∅ → y.h.*/∅` N of a start at `ret.f`; a D row (M2: `ret.n.*/∅ → y.h.[ro-any]` D) is not covered. -/
+theorem de2_pj_row_covered :
+    alignedCovered (row (pS ret [f]) (pS y [h]).n) (row (pS ret [f, g]) (pS y [h, g]).n) = true ∧
+    alignedCovered (row (pS ret []) (pS y []).n) (row (pS ret [n]) (pA y [h] (some .ro)).d) = false := by
   decide
 
 /-! ### The engine checks of the examples -/
@@ -809,3 +880,7 @@ end ApSpec.PjPrOps
 #print axioms ApSpec.PjPrOps.Ex.de2_x4
 #print axioms ApSpec.PjPrOps.Ex.de2_x4b
 #print axioms ApSpec.PjPrOps.Ex.de2_x5
+#print axioms ApSpec.PjPrOps.Ex.de2_x1_store
+#print axioms ApSpec.PjPrOps.Ex.de2_x2_store
+#print axioms ApSpec.PjPrOps.Ex.de2_x3_store
+#print axioms ApSpec.PjPrOps.Ex.de2_pj_row_covered
