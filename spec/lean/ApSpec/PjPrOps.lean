@@ -1,0 +1,634 @@
+import ApSpec.AnyKindsOpsExamples
+
+/-!
+  ApSpec.PjPrOps — PJ and PR (spec/pj-pr.md) on the executable operations of `ApSpec.AnyKindsOps`, and the example
+  checks of the spec.
+
+  Definitions.
+  * `pjApplies policy d a`: the guards of `emit` before the position test (EX1, EX3) and the EA1 position test: a STAR
+    added fact strictly above the entry, whose tail admits the rest of the entry path, at an entry that is not must.
+    It is the condition of `Policy.ea1` without the legality test of the EA1 start at the added path.
+  * `projectPat d a = x.p.*(markA)/∅`; `emitBase` is `Policy.emitNew` without EA1; `emitPj` is the NEW C2 of one entry
+    with PJ; `c2Pj` is the C2 of one added fact against the pairs of a store.
+  * `canStoreInitialPj`, `publishPj`: C5 without IA (the NF1 image of any-kinds.md §4, `lookupPrefixes`).
+  * `mayForm c`: the MAY form `x.q.[ro-any]` D of a caller leaf; `applyPr`: a row of a PJ start applied with the read
+    of a saved opposite record (`Role.savedOpposite`).
+
+  Results.
+  * `emitNew_of_ea1_none`, `ea1_none_of_not_pj`, `emitPj_off`: where PJ does not apply, `emitPj` is `Policy.emitNew`.
+  * `emitPj_on`: where PJ applies, `emitPj` is the NEW at-entry cell of the projection.
+  * `canStoreInitialPj_cur`, `canStoreInitialPj_new`: the C5 image of PJ lies in the CURRENT image and in the
+    image of any-kinds.md.
+  * `pr_eq_may_form` (THE PR LAW): a STAR caller leaf strictly above a row premise, with an exclusion that admits the
+    rest of the premise path, gets from the PR read exactly the results of its MAY form `[ro-any]` D by the CURRENT
+    read: the same facts, the same layer (D), the same kind.
+  * `pr_current_none`: the CURRENT read gives no result there (CA13).
+  * The example checks (namespace `Ex`), one theorem per example of the spec, named by its spec id.
+-/
+
+namespace ApSpec.PjPrOps
+
+open ApSpec.AnyKindsOps
+open ApSpec.AnyKinds (Kind)
+
+/-! ## 1. C2 with PJ -/
+
+/-- The PJ condition: the guards of `emit` before the position test, and the EA1 position test (§4.4). -/
+def pjApplies (policy : Policy) (demand actual : Pat) : Bool :=
+  if !validDemand demand then false
+  else
+    let d := normalizeDemandFieldExclusion demand
+    if d.base != actual.base || !markSub policy.cat d.mark actual.mark then false
+    else if d.base == .zero && !canonicalZero actual then false
+    else if !policy.fitsBudget d || !policy.fitsBudget actual then false
+    else
+      let p := d.path
+      let q := actual.path
+      actual.tail == .star && q.length < p.length && q.isPrefixOf p && actual.tailAdmits (p.drop q.length) &&
+        d.tail != .must
+
+/-- `project(a, p) = x.p.*(markA)/∅`. -/
+def projectPat (demand actual : Pat) : Pat :=
+  ⟨actual.base, (normalizeDemandFieldExclusion demand).path, .star, actual.mark, []⟩
+
+/-- `Policy.emitNew` without EA1: ES1, ES2, ES3, EE1, NF1, CP1. -/
+def emitBase (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact) (cp1 : Bool := true) : List Fact :=
+  let d := entry.forget
+  let a := added.toPat.forget
+  let isBelow := d.path.length < a.path.length && d.path.isPrefixOf a.path
+  if d.tail == .star && isBelow && !exclAdmits d.excl (a.path.drop d.path.length) then []
+  else if d.tail.isMay && entryKind == .ro then
+    if isBelow then
+      if !d.mark.isStar then []
+      else if (policy.emitAdmission d a added.layer).isSome then [companion d] else []
+    else (policy.emitAdmission { d with tail := .star, excl := [] } a added.layer).toList
+  else if d.tail.isMay && entryKind == .wo && isBelow then (policy.emitAdmission d a added.layer).toList
+  else policy.emitAdmissionsNF1 d a added.layer cp1
+
+/-- NEW C2 of one entry with PJ: the at-entry cell of the projection where PJ applies, in the layer of the added
+    fact (`admissionLayer(start, project(a), layer(a))`). -/
+def emitPj (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact) : List Fact :=
+  let d := entry.forget
+  let a := added.toPat.forget
+  if pjApplies policy d a then emitBase policy entry entryKind ⟨projectPat d a, added.layer⟩
+  else emitBase policy entry entryKind added
+
+/-- C2 of one added fact with PJ (`Policy.c2New` with `emitPj`). -/
+def c2Pj (policy : Policy) (pairs : List Pair) (added : Fact) : List Fact :=
+  let a := limit added policy.fieldLimit
+  let carry := if policy.carries a then emitPj policy (carryEntryNew a.toPat) .rw a else []
+  dedup ((entriesOf pairs).flatMap (fun entry => emitPj policy entry (entryKindOf pairs entry) a) ++ carry)
+
+theorem emitNew_of_ea1_none (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact)
+    (h : policy.ea1 entry.forget added.toPat.forget = none) :
+    policy.emitNew entry entryKind added = emitBase policy entry entryKind added := by
+  simp only [Policy.emitNew, h]
+  rfl
+
+theorem ea1_none_of_not_pj (policy : Policy) (d a : Pat) (h : pjApplies policy d a = false) : policy.ea1 d a = none := by
+  unfold pjApplies at h
+  unfold Policy.ea1
+  simp only at h ⊢
+  simp_all
+  intro h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+  refine absurd (h h1 h2 h3 ?_ h5 h6 h7 h8 h9 h10) h11
+  by_cases hz : a.base = .zero
+  · exact Or.inr (h4 hz)
+  · exact Or.inl hz
+
+/-- Where PJ does not apply, the starts are the starts of any-kinds.md. -/
+theorem emitPj_off (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact)
+    (h : pjApplies policy entry.forget added.toPat.forget = false) :
+    emitPj policy entry entryKind added = policy.emitNew entry entryKind added := by
+  rw [emitNew_of_ea1_none policy entry entryKind added (ea1_none_of_not_pj policy _ _ h)]
+  simp [emitPj, h]
+
+/-- Where PJ applies, the starts are the at-entry cell of the projection. -/
+theorem emitPj_on (policy : Policy) (entry : Pat) (entryKind : Kind) (added : Fact)
+    (h : pjApplies policy entry.forget added.toPat.forget = true) :
+    emitPj policy entry entryKind added =
+      emitBase policy entry entryKind ⟨projectPat entry.forget added.toPat.forget, added.layer⟩ := by
+  simp [emitPj, h]
+
+/-! ## 2. C5 without IA -/
+
+/-- The C5 image of this spec: the NF1 image of any-kinds.md (no FLOW-form clause) without IA1 (`aboveImage`). -/
+def canStoreInitialPj (policy : Policy) (entry stored : Pat) : Bool :=
+  let fits : Pat → Bool := fun raw => policy.canEmitInitial entry raw && insideDemand policy.cat raw entry
+  let primaryImage : Pat → Bool := fun candidate =>
+    fits candidate ||
+      (candidate.mark.isStar && candidate.tail == .star && candidate.excl.isEmpty &&
+        fits { candidate with tail := .exact })
+  validDemand entry && primaryImage stored
+
+/-- C5 of one row: NZ1 with the kind kept, the pair look-up `lookupPrefixes` (no IA3), the image without IA1, the
+    restriction kinds of any-kinds.md §5, NZ4, `normalize`, the NZ5c cut. -/
+def publishPj (policy : Policy) (pairs : List Pair) (row : Row) : List Row :=
+  let normal := nz1 row
+  let indexed := pairs.filter fun pair => lookupPrefixes pair.entry.forget normal.premise
+  (indexed ++ policy.carryPairs normal.premise).flatMap fun pair =>
+    let entry := pair.entry.forget
+    if canStoreInitialPj policy entry normal.premise then
+      match restrictNew policy.cat normal.concl pair.exit with
+      | none => []
+      | some c => [⟨normal.premise, limitNew (policy.c5Budget pair.exit) normal.premise false (normalizeFact (nz4 c))⟩]
+    else []
+
+theorem canStoreInitialPj_cur (policy : Policy) (entry stored : Pat) (h : canStoreInitialPj policy entry stored = true) :
+    policy.canStoreInitial entry stored = true := by
+  unfold canStoreInitialPj at h
+  unfold Policy.canStoreInitial
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨hv, hp⟩ := h
+  simp only at hp ⊢
+  rw [if_neg (by simp [hv]), if_pos hp]
+
+theorem canStoreInitialPj_new (policy : Policy) (entry stored : Pat) (h : canStoreInitialPj policy entry stored = true) :
+    policy.canStoreInitialNew entry stored = true := by
+  unfold canStoreInitialPj at h
+  unfold Policy.canStoreInitialNew
+  simp only [Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+  refine ⟨h.1, ?_⟩
+  rcases h.2 with h2 | h2
+  · exact Or.inl (Or.inl h2)
+  · exact Or.inr ⟨h2.1, Or.inl h2.2⟩
+
+/-! ## 3. PR: the read of a PJ row -/
+
+/-- The MAY form of a caller leaf: `x.q.[ro-any]` D. -/
+def mayForm (c : Fact) : Fact := ⟨{ c.toPat with tail := .any (some .ro), excl := [] }, .D⟩
+
+/-- PR: a row of a PJ start applied with the read of a saved opposite record. -/
+def applyPr (ctx : Ctx) (c : Fact) (row : Row) : List Fact := applyNew ctx .savedOpposite c row
+
+theorem prefix_not_longer (path rest : Path) (hne : rest ≠ []) : (path ++ rest).isPrefixOf path = false := by
+  cases h : (path ++ rest).isPrefixOf path
+  · rfl
+  · have hlen := (List.isPrefixOf_iff_prefix.1 h).length_le
+    simp only [List.length_append] at hlen
+    exact absurd (List.eq_nil_of_length_eq_zero (by omega)) hne
+
+theorem prefix_append_true (path rest : Path) : path.isPrefixOf (path ++ rest) = true :=
+  List.isPrefixOf_iff_prefix.2 (List.prefix_append _ _)
+
+theorem relPos_above (path rest : Path) (hne : rest ≠ []) : relPos (path ++ rest) path = .aboveBy rest := by
+  have h1 : ¬ (path = path ++ rest) := fun h => hne (by simpa using h)
+  simp [relPos, h1, prefix_not_longer path rest hne, prefix_append_true]
+
+theorem len_lt_ne (path rest : Path) (hne : rest ≠ []) : (path.length == (path ++ rest).length) = false := by
+  cases rest with
+  | nil => exact absurd rfl hne
+  | cons first tail =>
+    simp only [List.length_append, List.length_cons]
+    exact beq_false_of_ne (by omega)
+
+theorem drop_rest (path rest : Path) : (path ++ rest).drop path.length = rest := List.drop_left
+
+/-- No leaf strictly above the premise is in `applicablePart`. -/
+theorem applicable_above (j : Pat) (a : Fact) (rest : Path) (hpath : j.path = a.path ++ rest) (hne : rest ≠ []) :
+    applicableLeaf j a = false := by
+  unfold applicableLeaf
+  rw [hpath, prefix_not_longer _ _ hne, Bool.false_and]
+
+/-- No STAR or `[any]` leaf is a must leaf. -/
+theorem definite_not_must (j : Pat) (a : Fact) (htail : a.tail = .star ∨ a.tail = .any none) :
+    definiteMustLeaf j a = false := by
+  unfold definiteMustLeaf
+  rcases htail with h | h <;> rw [h] <;> rfl
+
+/-- `insidePart` strictly above the premise: the STAR leaf in the SAVED_OPPOSITE role and the `[any]` leaf in the
+    CURRENT role. -/
+theorem inside_above_star (j : Pat) (a : Fact) (rest : Path) (htail : a.tail = .star)
+    (hpath : j.path = a.path ++ rest) (hne : rest ≠ []) (hadm : exclAdmits a.excl rest = true) :
+    insideLeaf .savedOpposite j a = true := by
+  unfold insideLeaf leafFlag
+  rw [hpath, prefix_append_true, len_lt_ne _ _ hne, drop_rest, htail]
+  simp only [hadm]
+  rfl
+
+theorem inside_above_any (j : Pat) (a : Fact) (rest : Path) (htail : a.tail = .any none) (hexcl : a.excl = [])
+    (hpath : j.path = a.path ++ rest) (hne : rest ≠ []) : insideLeaf .current j a = true := by
+  unfold insideLeaf leafFlag
+  rw [hpath, prefix_append_true, len_lt_ne _ _ hne, drop_rest, htail, hexcl]
+  cases rest with
+  | nil => exact absurd rfl hne
+  | cons first tail => rfl
+
+theorem selects_pr (cat : Catalog) (run1 : Bool) (c : Fact) (j : Pat) (rest : Path) (htail : c.tail = .star)
+    (hpath : j.path = c.path ++ rest) (hne : rest ≠ []) (hadm : exclAdmits c.excl rest = true) :
+    selects cat run1 true .savedOpposite j c.forget = selects cat run1 false .current j (mayForm c).forget := by
+  have ht1 : c.forget.tail = .star := by simp only [Fact.forget, htail]; rfl
+  have ht2 : (mayForm c).forget.tail = .any none := rfl
+  have ha1 := applicable_above j c.forget rest hpath hne
+  have ha2 := applicable_above j (mayForm c).forget rest hpath hne
+  have hd1 := definite_not_must j c.forget (Or.inl ht1)
+  have hd2 := definite_not_must j (mayForm c).forget (Or.inr ht2)
+  have hi1 := inside_above_star j c.forget rest ht1 hpath hne hadm
+  have hi2 := inside_above_any j (mayForm c).forget rest ht2 rfl hpath hne
+  unfold selects
+  simp only [ha1, ha2, hd1, hd2, hi1, hi2, Bool.and_false, Bool.false_or, Bool.and_true]
+  rfl
+
+theorem concatProd_pr (c : Fact) (edge : Edge) (rest : Path) (htail : c.tail = .star)
+    (hpath : edge.frm.path = c.path ++ rest) (hne : rest ≠ []) (hadm : exclAdmits c.excl rest = true)
+    (edgeDemand restricted : Bool) :
+    concatProd c.forget edge edgeDemand restricted false =
+      concatProd (mayForm c).forget edge edgeDemand restricted false := by
+  obtain ⟨first, tail, rfl⟩ : ∃ first tail, rest = first :: tail := by
+    cases rest with
+    | nil => exact absurd rfl hne
+    | cons f t => exact ⟨f, t, rfl⟩
+  have hnot : first ∉ c.excl := by
+    intro hm
+    simp [exclAdmits, hm] at hadm
+  have hlen : c.path.length < edge.frm.path.length := by rw [hpath]; simp
+  simp [concatProd, concat, above, Fact.forget, Tail.forget, mayForm, htail, hpath, prefix_not_longer _ _ hne,
+    prefix_append_true, exclAdmits, hnot]
+
+theorem callKind_pr (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (hrun : ctx.run1 = false)
+    (htail : c.tail = .star) (hpath : row.premise.path = c.path ++ rest) (hne : rest ≠ [])
+    (hadm : exclAdmits c.excl rest = true) :
+    callKind ctx .savedOpposite c row = callKind ctx .current (mayForm c) row := by
+  have hrel := relPos_above c.path rest hne
+  rw [← hpath] at hrel
+  simp [callKind, moveKind, hrel, hrun, htail, mayForm, hadm]
+
+theorem keyFires_pr (ctx : Ctx) (c : Fact) (row : Row) (htail : c.tail = .star) :
+    keyFires ctx c row = false ∧ keyFires ctx (mayForm c) row = false := by
+  constructor <;> simp [keyFires, htail, mayForm]
+
+theorem pr_eq_may_form (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (hrun : ctx.run1 = false)
+    (htail : c.tail = .star) (hpath : row.premise.path = c.path ++ rest) (hne : rest ≠ [])
+    (hadm : exclAdmits c.excl rest = true) :
+    applyPr ctx c row = applyNew ctx .current (mayForm c) row := by
+  have hsel := selects_pr Catalog.plain false c row.premise rest htail hpath hne hadm
+  have hcon := concatProd_pr c (summaryEdge row.premise row.concl.forget.toPat) rest htail
+    (by simp [summaryEdge, hpath]) hne hadm (row.concl.layer == .D) true
+  have hkind := callKind_pr ctx c row rest hrun htail hpath hne hadm
+  obtain ⟨hk1, hk2⟩ := keyFires_pr ctx c row htail
+  have r1 : (Role.savedOpposite != Role.current) = true := by decide
+  have r2 : (Role.current != Role.current) = false := by decide
+  have r3 : (Role.savedOpposite == Role.savedDirect) = false := by decide
+  have r4 : (Role.current == Role.savedDirect) = false := by decide
+  unfold applyPr applyNew applyRaw
+  simp only [hrun, Bool.not_false, r1, r2, r3, r4, hsel, hcon, hkind, hk1, hk2, Bool.false_and]
+
+/-- CA13: the CURRENT read gives a STAR caller leaf strictly above a row premise no result. -/
+theorem pr_current_none (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (htail : c.tail = .star)
+    (hz : c.base ≠ .zero) (hpath : row.premise.path = c.path ++ rest) (hne : rest ≠ []) :
+    applyNew ctx .current c row = [] := by
+  have hpath' : row.premise.path = c.forget.path ++ rest := hpath
+  have ht1 : c.forget.tail = .star := by simp only [Fact.forget, htail]; rfl
+  have ha := applicable_above row.premise c.forget rest hpath' hne
+  have hd := definite_not_must row.premise c.forget (Or.inl ht1)
+  have hi : insideLeaf .current row.premise c.forget = false := by
+    unfold insideLeaf leafFlag
+    rw [hpath', prefix_append_true, len_lt_ne _ _ hne, drop_rest, ht1]
+    rfl
+  have hz' : (c.forget.base == .zero) = false := beq_false_of_ne hz
+  have hsel : selects Catalog.plain ctx.run1 false .current row.premise c.forget = false := by
+    unfold selects
+    simp only [hz', ha, hd, hi, Bool.and_false, Bool.false_or, ite_self]
+    split <;> rfl
+  have r2 : (Role.current != Role.current) = false := rfl
+  unfold applyNew applyRaw
+  simp only [r2, hsel, Bool.not_false, ↓reduceIte, List.map_nil]
+
+/-! ## 4. The example checks -/
+
+namespace Ex
+
+open ApSpec.AnyKindsOps.Ex
+
+def k : Acc := .fld 6
+def n : Acc := .fld 7
+
+/-- F run 3 with the field limit 2 (M2, the NZ5c budget). -/
+def polF2 : Policy := ⟨3, 2, .F, Catalog.plain⟩
+
+/-- `r = m(a)` seen from the caller: the result `ret` is `r`, the formal `y` is `a`. -/
+def bindM : Bind := [(ret, r), (y, a)]
+
+def cellsPj (policy : Policy) (cols : List (Pat × Kind)) (added : Fact) : List (List Fact) :=
+  cols.map fun col => emitPj policy col.1 col.2 added
+
+def callPr (ctx : Ctx) (bind : Bind) (fact : Fact) (summary : Row) : List Fact :=
+  atCall (applyPr ctx · summary) bind fact
+
+/-! ### C2: the cells (§3 of the spec) -/
+
+/-- PJa (FLOW entries, the entry path `x.f`): the STAR added fact `x.*/{g}` N. CURRENT none, EA1 `x.*/∅` N in every
+    column, PJ the at-entry cell: `x.f.$` N at `[ro-any]` (ES1), `x.f.*/∅` N at `[wo-any]` and `[rw-any]`, `x.f.$` N at
+    `x.f.*/{h}` and `x.f.$`. -/
+theorem pja_flow :
+    cellsCur polF flowColsF (pS x [] [g]).n = List.replicate 5 [] ∧
+    cellsNew polF flowColsF (pS x [] [g]).n = List.replicate 5 [(pS x []).n] ∧
+    cellsPj polF flowColsF (pS x [] [g]).n =
+      [[(pE x [f]).n], [(pS x [f]).n], [(pS x [f]).n], [(pE x [f]).n], [(pE x [f]).n]] := by
+  decide
+
+/-- PJb (TAINT entries `x.f(T)`): the added fact `x.*(T)/{g}` D. CURRENT none, EA1 `x.*(T)/∅` D, PJ `x.f.$(T)` D at
+    `[ro-any](T)` (ES2), `x.f.*(T)/∅` D at `[wo-any](T)` and `[rw-any](T)`, `x.f.$(T)` D at the STAR and `$` entries. -/
+theorem pjb_taint :
+    cellsCur polF taintColsF (pS x [] [g] T).d = List.replicate 5 [] ∧
+    cellsNew polF taintColsF (pS x [] [g] T).d = List.replicate 5 [(pS x [] [] T).d] ∧
+    cellsPj polF taintColsF (pS x [] [g] T).d =
+      [[(pE x [f] T).d], [(pS x [f] [] T).d], [(pS x [f] [] T).d], [(pE x [f] T).d], [(pE x [f] T).d]] := by
+  decide
+
+/-- PJc (EAC7): a TAINT STAR added fact above a FLOW entry: the FLOW entry binds the mark `*`. EA1 `x.*/∅` N; PJ the
+    FLOW at-entry cell. -/
+theorem pjc_taint_added_flow_entry :
+    cellsNew polF flowColsF (pS x [] [] T).d = List.replicate 5 [(pS x []).n] ∧
+    cellsPj polF flowColsF (pS x [] [] T).d =
+      [[(pE x [f]).n], [(pS x [f]).n], [(pS x [f]).n], [(pE x [f]).n], [(pE x [f]).n]] := by
+  decide
+
+/-- PJd-PJf: a `$` added fact (PJd), a STAR added fact that excludes `f` (PJe), a FLOW added fact at a TAINT entry
+    (PJf): none, as EA1 and CURRENT. -/
+theorem pjdef_none :
+    cellsPj polF flowColsF (pE x []).n = List.replicate 5 [] ∧
+    cellsPj polF flowColsF (pS x [] [f]).n = List.replicate 5 [] ∧
+    cellsPj polF taintColsF (pS x [] [g]).n = List.replicate 5 [] ∧
+    cellsPj polF taintColsF (pE x [] T).d = List.replicate 5 [] ∧
+    cellsPj polF taintColsF (pS x [] [f] T).d = List.replicate 5 [] := by
+  decide
+
+/-- Every other cell of the §4 matrices of any-kinds.md is unchanged: PJ acts only above the entry with a STAR added
+    fact. -/
+theorem pj_other_cells_unchanged :
+    ([(pE x []).d, (pS x [] [g]).n, (pA x [] (some .ro)).d, (pA x [] (some .wo)).d, (pA x [] (some .rw)).d,
+        (pM x [] [g]).n].all fun added => cellsPj polF flowCols added == cellsNew polF flowCols added) ∧
+    ([(pE x [] T).n, (pE x [] T).d, (pS x [] [g] T).d, (pS x [] [g] T).n, (pA x [] (some .rw) T).d,
+        (pM x [] [g] T).n].all fun added => cellsPj polF taintCols added == cellsNew polF taintCols added) ∧
+    ([(pA x [] (some .rw)).d, (pM x [] [g]).n, (pS x [f, g]).n, (pS y []).n].all fun added =>
+        cellsPj polF flowColsF added == cellsNew polF flowColsF added) ∧
+    ([(pA x [] (some .rw) T).d, (pM x [] [g] T).n, (pS x [f, g] [] T).d, (pE x [f, g] T).n, (pS y [] [] T).d].all
+        fun added => cellsPj polF taintColsF added == cellsNew polF taintColsF added) := by
+  decide
+
+/-! ### C2: the examples M1-M5, EAC, the static base -/
+
+/-- M1 (EAE1, B run 2): the added fact `ret.*/∅` N above `m1`'s entry `ret.f.[ro-any]`: CURRENT none, EA1 `ret.*/∅` N,
+    PJ `ret.f.$` N. -/
+theorem m1_c2 :
+    pol2.c2Cur [pair (pA ret [f]) (pS y []) .ro] (pS ret []).n = [] ∧
+    pol2.c2New [pair (pA ret [f]) (pS y []) .ro] (pS ret []).n = [(pS ret []).n] ∧
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .ro] (pS ret []).n = [(pE ret [f]).n] := by
+  decide
+
+/-- M2: the entry `ret.n.[rw-any]`: EA1 `ret.*/∅` N, PJ `ret.n.*/∅` N. -/
+theorem m2_c2 :
+    pol2.c2New [pair (pA ret [n]) (pS y []) .rw] (pS ret []).n = [(pS ret []).n] ∧
+    c2Pj pol2 [pair (pA ret [n]) (pS y []) .rw] (pS ret []).n = [(pS ret [n]).n] := by
+  decide
+
+/-- M3 (EA1g): two entries `ret.f`, `ret.g` below one added fact: EA1 one start `ret.*/∅` N, PJ one start for each
+    entry. -/
+theorem m3_c2 :
+    pol2.c2New [pair (pA ret [f]) (pS y []) .ro, pair (pA ret [g]) (pS y []) .ro] (pS ret []).n = [(pS ret []).n] ∧
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .ro, pair (pA ret [g]) (pS y []) .ro] (pS ret []).n =
+      [(pE ret [f]).n, (pE ret [g]).n] := by
+  decide
+
+/-- M4: the added fact `ret.*/{g}`: EA1 `ret.*/∅` N (the exclusion goes), PJ `ret.f.$` N only. -/
+theorem m4_c2 :
+    pol2.c2New [pair (pA ret [f]) (pS y []) .ro, pair (pA ret [g]) (pS y []) .ro] (pS ret [] [g]).n =
+      [(pS ret []).n] ∧
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .ro, pair (pA ret [g]) (pS y []) .ro] (pS ret [] [g]).n =
+      [(pE ret [f]).n] := by
+  decide
+
+/-- M5: the added fact `ret.*/{f}` holds no location of the entry `ret.f`: none (CURRENT, EA1, PJ). -/
+theorem m5_c2 :
+    pol2.c2Cur [pair (pA ret [f]) (pS y []) .ro] (pS ret [] [f]).n = [] ∧
+    pol2.c2New [pair (pA ret [f]) (pS y []) .ro] (pS ret [] [f]).n = [] ∧
+    c2Pj pol2 [pair (pA ret [f]) (pS y []) .ro] (pS ret [] [f]).n = [] := by
+  decide
+
+/-- EA1h: an `ro` entry at `x` and an entry `x.f`: the cell at `x` (`x.$` N, ES1b) and the PJ start `x.f.*/∅` N. -/
+theorem pj_h :
+    polF.c2New [pair (pA x []) (pS ret []) .ro, pair (pA x [f]) (pS ret []) .rw] (pS x []).n =
+      [(pE x []).n, (pS x []).n] ∧
+    c2Pj polF [pair (pA x []) (pS ret []) .ro, pair (pA x [f]) (pS ret []) .rw] (pS x []).n =
+      [(pE x []).n, (pS x [f]).n] := by
+  decide
+
+/-- EAC1-EAC10 with PJ (F; the callee `n(z)` has the pair (`z.g.[rw-any]`, `ret.*/∅`); EAC8 a TAINT pair; EAC9 two
+    pairs; EAC10 B, `m3`'s pair). -/
+theorem eac_pj :
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pS z []).n = [(pS z [g]).n] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pS z [] [h]).n = [(pS z [g]).n] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pS z [] [g]).n = [] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pE z []).n = [] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pE z [] T).d = [] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pA z [] (some .rw)).d = [(pS z [g]).n] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pS z [] [] T).d = [(pS z [g]).n] ∧
+    c2Pj polF [pair (pA z [g] none T) (pS ret [] [] T) .rw] (pS z [] [] T).d = [(pS z [g] [] T).d] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw, pair (pA z [h]) (pS y []) .rw] (pS z []).n =
+      [(pS z [g]).n, (pS z [h]).n] ∧
+    c2Pj polB [pair (pA ret [f] (some .ro)) (pS y []) .ro] (pS ret []).n = [(pE ret [f]).n] := by
+  decide
+
+/-- PJ-S (the static base): a TAINT added fact `static.C.*(T)` D above the entry `static.C.f.[rw-any](T)`. EA1 gives
+    none, since its start `static.C.*(T)` is not a legal start (`legalInitial`: a TAINT static start needs the class and
+    a field); PJ gives `static.C.f.*(T)` D. FLOW: EA1 `static.C.*/∅` N, PJ `static.C.f.*/∅` N. -/
+theorem pj_static :
+    polF.c2New [pair (pA .static [C, f] none T) (pS ret [] [] T) .rw] (pS .static [C] [] T).d = [] ∧
+    c2Pj polF [pair (pA .static [C, f] none T) (pS ret [] [] T) .rw] (pS .static [C] [] T).d =
+      [(pS .static [C, f] [] T).d] ∧
+    polF.c2New [pair (pA .static [C, f]) (pS ret []) .rw] (pS .static [C]).n = [(pS .static [C]).n] ∧
+    c2Pj polF [pair (pA .static [C, f]) (pS ret []) .rw] (pS .static [C]).n = [(pS .static [C, f]).n] := by
+  decide
+
+/-- NZE6c with PJ (any-kinds.md §5.1): the FLOW D STAR added fact `z.*/∅` D above the entry `z.g.[rw-any]`: round 43
+    (EA1) `z.*/∅` N, PJ `z.g.*/∅` N; the `$` added fact `z.$(T)` D gets none (EAC5). -/
+theorem nze6c_pj :
+    polF.c2New [pair (pA z [g]) (pS ret []) .rw] (pS z []).d = [(pS z []).n] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pS z []).d = [(pS z [g]).n] ∧
+    c2Pj polF [pair (pA z [g]) (pS ret []) .rw] (pE z [] T).d = [] := by
+  decide
+
+/-- E2V1 wrapped (EAE2), B run 2: `m` has the TAINT pair (`ret.[rw-any](T)`, `y.*(T)/∅`) and the FLOW pair
+    (`ret.f.[ro-any]`, `y.*/∅`). The FLOW added fact `r.*/∅` N gets the PJ start `ret.f.$` N (round 43: `ret.*/∅` N);
+    the TAINT added fact `r.*(T)/∅` D gets the CURRENT start `ret.*(T)/∅` D at the TAINT entry and the FLOW PJ start
+    `ret.f.$` N (round 43: `ret.*/∅` N, EAD3). -/
+theorem e2v1_wrapped_c2 :
+    c2Pj pol2 [pair (pA ret [] none T) (pS y [] [] T) .rw, pair (pA ret [f]) (pS y []) .ro] (pS ret []).n =
+      [(pE ret [f]).n] ∧
+    pol2.c2New [pair (pA ret [] none T) (pS y [] [] T) .rw, pair (pA ret [f]) (pS y []) .ro] (pS ret []).n =
+      [(pS ret []).n] ∧
+    c2Pj pol2 [pair (pA ret [] none T) (pS y [] [] T) .rw, pair (pA ret [f]) (pS y []) .ro] (pS ret [] [] T).d =
+      [(pS ret [] [] T).d, (pE ret [f]).n] ∧
+    pol2.c2New [pair (pA ret [] none T) (pS y [] [] T) .rw, pair (pA ret [f]) (pS y []) .ro] (pS ret [] [] T).d =
+      [(pS ret [] [] T).d, (pS ret []).n] := by
+  decide
+
+/-- M3, PR: `r.*/∅` N reads the two PJ rows `ret.f.*/∅ → y.h.*/∅` N and `ret.g.*/∅ → y.k.*/∅` N: `a.h.[ro-any]` D and
+    `a.k.[ro-any]` D. -/
+theorem m3_pr :
+    callPr ctxB bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [(pA a [h] (some .ro)).d] ∧
+    callPr ctxB bindM (pS r []).n (row (pS ret [g]) (pS y [k]).n) = [(pA a [k] (some .ro)).d] := by
+  decide
+
+/-! ### C5 without IA, and the hand-off -/
+
+/-- No IA1: C5 stores no row of the EA1 start (PJ does not make it); it stores the row of the PJ start, as CURRENT. -/
+theorem c5_pj :
+    publishPj polF [pair (pA z [g]) (pS ret []) .rw] (row (pS z []) (pS ret []).n) = [] ∧
+    publishPj polF [pair (pA z [g]) (pS ret []) .rw] (row (pS z [g]) (pS ret []).n) =
+      [row (pS z [g]) (pS ret []).n] ∧
+    polF.publishCur [pair (pA z [g]) (pS ret []) .rw] (row (pS z [g]) (pS ret []).n) =
+      [row (pS z [g]) (pS ret []).n] := by
+  decide
+
+/-- M1, C5 and the hand-off: the row `ret.f.$ → y.h.$` N of the PJ start, re-keyed by NZ1, is stored as
+    `ret.f.*/∅ → y.h.*/∅` N (CURRENT the same); it is N, so it hands off no pair: it is a record. -/
+theorem m1_c5 :
+    publishPj pol2 [pair (pA ret [f] (some .ro)) (pS y []) .ro] (row (pE ret [f]) (pE y [h]).n) =
+      [row (pS ret [f]) (pS y [h]).n] ∧
+    pol2.publishCur [pair (pA ret [f] (some .ro)) (pS y []) .ro] (row (pE ret [f]) (pE y [h]).n) =
+      [row (pS ret [f]) (pS y [h]).n] ∧
+    handoffNew .B [pS ret [f]] .N [(pS y [h]).n] = [] := by
+  decide
+
+/-- M2, C5 and the hand-off: the D row `ret.n.*/∅ → y.h.[ro-any]` of the PJ start gives the pair
+    (`y.h.[any]`, `ret.n.*/∅`), kind `ro`; EA1 gives (`y.h.[any]`, `ret.*/∅`). In F run 3 (field limit 2) the PJ exit
+    has the NZ5c budget 2, the EA1 exit 1: the row `y.h.*/∅ → ret.n.h.*/∅` N stays N under the PJ pair (a record) and is
+    cut to `ret.n.[wo-any]` D under the EA1 pair (CT1), so `m2` runs again in runs 4 and 5. -/
+theorem m2_c5_handoff :
+    publishPj pol2 [pair (pA ret [n]) (pS y []) .rw] (row (pS ret [n]) (pA y [h] (some .ro)).d) =
+      [row (pS ret [n]) (pA y [h] (some .ro)).d] ∧
+    handoffNew .B [pS ret [n]] .D [(pA y [h] (some .ro)).d] = [hp (pA y [h]) (pS ret [n]) (some .ro)] ∧
+    handoffNew .B [pS ret []] .D [(pA y [h] (some .ro)).d] = [hp (pA y [h]) (pS ret []) (some .ro)] ∧
+    polF2.c5Budget (pS ret [n]) = 2 ∧ polF2.c5Budget (pS ret []) = 1 ∧
+    publishPj polF2 [pair (pA y [h]) (pS ret [n]) .ro] (row (pS y [h]) (pS ret [n, h]).n) =
+      [row (pS y [h]) (pS ret [n, h]).n] ∧
+    polF2.publishNew [pair (pA y [h]) (pS ret []) .ro] (row (pS y [h]) (pS ret [n, h]).n) =
+      [row (pS y [h]) (pA ret [n] (some .wo)).d] := by
+  decide
+
+/-! ### PR -/
+
+/-- M1, PR (B run 2, `k1`): the caller fact `r.*/∅` N reads the row `ret.f.*/∅ → y.h.*/∅` N of the PJ start from above
+    and gets `a.h.[ro-any]` D, the result of its MAY form `r.[ro-any]` D; the CURRENT read gives nothing (CA13). -/
+theorem m1_pr :
+    callPr ctxB bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [(pA a [h] (some .ro)).d] ∧
+    callNew ctxB .current bindM (pS r []).n (row (pS ret [f]) (pS y [h]).n) = [] ∧
+    callNew ctxB .current bindM (mayForm (pS r []).n) (row (pS ret [f]) (pS y [h]).n) =
+      [(pA a [h] (some .ro)).d] := by
+  decide
+
+/-- M2, PR: the D row `ret.n.*/∅ → y.h.[ro-any]` read from above: `a.h.[ro-any]` D. -/
+theorem m2_pr :
+    callPr ctxB bindM (pS r []).n (row (pS ret [n]) (pA y [h] (some .ro)).d) = [(pA a [h] (some .ro)).d] := by
+  decide
+
+/-- M4, PR: `r.*/{g}` N reads the PJ row of `ret.f`: `a.h.[ro-any]` D, and no `a.k` row. EA1: the rows of `ret.*/∅`
+    read at the premise with the caller exclusion `{g}`: `a.h.[rw-any]` D and `a.k.[rw-any]` D (`{g} ⊄ ∅`). -/
+theorem m4_pr :
+    callPr ctxB bindM (pS r [] [g]).n (row (pS ret [f]) (pS y [h]).n) = [(pA a [h] (some .ro)).d] ∧
+    callNew ctxB .current bindM (pS r [] [g]).n (row (pS ret []) (pA y [h] (some .ro)).d) =
+      [(pA a [h] (some .rw)).d] ∧
+    callNew ctxB .current bindM (pS r [] [g]).n (row (pS ret []) (pA y [k] (some .ro)).d) =
+      [(pA a [k] (some .rw)).d] := by
+  decide
+
+/-- PR at a TAINT `$` PJ start (ES2, not re-keyed): `r.*(T)/∅` D reads `ret.f.$(T) → y.h.$(T)` N from above:
+    `a.h.$(T)` D, as the MAY form. -/
+theorem pr_taint_dollar :
+    callPr ctxB bindM (pS r [] [] T).d (row (pE ret [f] T) (pE y [h] T).n) = [(pE a [h] T).d] ∧
+    callNew ctxB .current bindM (mayForm (pS r [] [] T).d) (row (pE ret [f] T) (pE y [h] T).n) =
+      [(pE a [h] T).d] := by
+  decide
+
+/-- PR kinds: a `wo` row and an `rw` row give `rw` from above (`sub_read_not_wo`); a move with a row exclusion gives
+    `rw` (`pr_move_excl_vector`); an excluded first accessor gives no read (M5). -/
+theorem pr_kinds :
+    callPr ctxB bindM (pS r []).n (row (pS ret [f]) (pA y [h] (some .wo)).d) = [(pA a [h] (some .rw)).d] ∧
+    callPr ctxB bindM (pS r []).n (row (pS ret [f]) (pA y [h] (some .rw)).d) = [(pA a [h] (some .rw)).d] ∧
+    callPr ctxB bindM (pS r []).n (row (pS ret [f] [g]) (pS y [h] [g]).n) = [(pA a [h] (some .rw)).d] ∧
+    callPr ctxB bindM (pS r [] [f]).n (row (pS ret [f]) (pS y [h]).n) = [] := by
+  decide
+
+/-- CA13 is unchanged: the added fact `a.*/∅` at the entry `a.[rw-any]` gets the CURRENT start `a.*/∅` only, so the
+    deeper start `a.r.*/∅` is no PJ start and is not read. -/
+theorem ca13_pj :
+    c2Pj polF [pair (pA a []) (pS ret []) .rw] (pS a []).n = [(pS a []).n] ∧
+    callNew ctxF .current (callW x y) (pS x []).n (row (pS a [fr]) (pS ret [] [g]).n) = [] := by
+  decide
+
+/-! ### The engine checks of the examples -/
+
+def pjRows : List Row :=
+  [row (pS z []) (pS ret []).n, row (pS z [g]) (pS ret []).n, row (pE ret [f]) (pE y [h]).n,
+   row (pS ret [f]) (pS y [h]).n, row (pS ret [n]) (pA y [h] (some .ro)).d, row (pS y [h]) (pS ret [n, h]).n,
+   row (pS ret []) (pA y [h] (some .ro)).d, row (pS ret []) (pA y [k] (some .ro)).d,
+   row (pE ret [f] T) (pE y [h] T).n, row (pS ret [f]) (pA y [h] (some .wo)).d,
+   row (pS ret [f]) (pA y [h] (some .rw)).d, row (pS ret [f] [g]) (pS y [h] [g]).n]
+
+def pjPairs : List Pair :=
+  [pair (pA ret [f]) (pS y []) .ro, pair (pA ret [g]) (pS y []) .ro, pair (pA ret [n]) (pS y []) .rw,
+   pair (pA z [g]) (pS ret []) .rw, pair (pA z [h]) (pS y []) .rw, pair (pA z [g] none T) (pS ret [] [] T) .rw,
+   pair (pA y [h]) (pS ret [n]) .ro, pair (pA y [h]) (pS ret []) .ro,
+   pair (pA .static [C, f] none T) (pS ret [] [] T) .rw, pair (pA .static [C, f]) (pS ret []) .rw,
+   pair (pA x []) (pS ret []) .ro, pair (pA x [f]) (pS ret []) .rw, pair (pA x [f]) (pS ret []) .ro,
+   pair (pA x [g]) (pS ret []) .rw, pair (pA a []) (pS ret []) .rw]
+
+theorem wf_examples_pj :
+    [polF, polB, pol2, polF2].all Policy.wf ∧ pjRows.all Row.wf ∧ pjPairs.all Pair.wf := by
+  decide
+
+end Ex
+
+end ApSpec.PjPrOps
+
+/-! ## Axioms -/
+
+#print axioms ApSpec.PjPrOps.emitNew_of_ea1_none
+#print axioms ApSpec.PjPrOps.ea1_none_of_not_pj
+#print axioms ApSpec.PjPrOps.emitPj_off
+#print axioms ApSpec.PjPrOps.emitPj_on
+#print axioms ApSpec.PjPrOps.canStoreInitialPj_cur
+#print axioms ApSpec.PjPrOps.canStoreInitialPj_new
+#print axioms ApSpec.PjPrOps.prefix_not_longer
+#print axioms ApSpec.PjPrOps.prefix_append_true
+#print axioms ApSpec.PjPrOps.relPos_above
+#print axioms ApSpec.PjPrOps.len_lt_ne
+#print axioms ApSpec.PjPrOps.drop_rest
+#print axioms ApSpec.PjPrOps.applicable_above
+#print axioms ApSpec.PjPrOps.definite_not_must
+#print axioms ApSpec.PjPrOps.inside_above_star
+#print axioms ApSpec.PjPrOps.inside_above_any
+#print axioms ApSpec.PjPrOps.selects_pr
+#print axioms ApSpec.PjPrOps.concatProd_pr
+#print axioms ApSpec.PjPrOps.callKind_pr
+#print axioms ApSpec.PjPrOps.keyFires_pr
+#print axioms ApSpec.PjPrOps.pr_eq_may_form
+#print axioms ApSpec.PjPrOps.pr_current_none
+#print axioms ApSpec.PjPrOps.Ex.pja_flow
+#print axioms ApSpec.PjPrOps.Ex.pjb_taint
+#print axioms ApSpec.PjPrOps.Ex.pjc_taint_added_flow_entry
+#print axioms ApSpec.PjPrOps.Ex.pjdef_none
+#print axioms ApSpec.PjPrOps.Ex.pj_other_cells_unchanged
+#print axioms ApSpec.PjPrOps.Ex.m1_c2
+#print axioms ApSpec.PjPrOps.Ex.m2_c2
+#print axioms ApSpec.PjPrOps.Ex.m3_c2
+#print axioms ApSpec.PjPrOps.Ex.m4_c2
+#print axioms ApSpec.PjPrOps.Ex.m5_c2
+#print axioms ApSpec.PjPrOps.Ex.pj_h
+#print axioms ApSpec.PjPrOps.Ex.eac_pj
+#print axioms ApSpec.PjPrOps.Ex.pj_static
+#print axioms ApSpec.PjPrOps.Ex.c5_pj
+#print axioms ApSpec.PjPrOps.Ex.m1_c5
+#print axioms ApSpec.PjPrOps.Ex.m2_c5_handoff
+#print axioms ApSpec.PjPrOps.Ex.m1_pr
+#print axioms ApSpec.PjPrOps.Ex.m3_pr
+#print axioms ApSpec.PjPrOps.Ex.nze6c_pj
+#print axioms ApSpec.PjPrOps.Ex.e2v1_wrapped_c2
+#print axioms ApSpec.PjPrOps.Ex.m2_pr
+#print axioms ApSpec.PjPrOps.Ex.m4_pr
+#print axioms ApSpec.PjPrOps.Ex.pr_taint_dollar
+#print axioms ApSpec.PjPrOps.Ex.pr_kinds
+#print axioms ApSpec.PjPrOps.Ex.ca13_pj
+#print axioms ApSpec.PjPrOps.Ex.wf_examples_pj

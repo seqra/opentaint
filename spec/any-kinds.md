@@ -10,7 +10,9 @@ only (§11). Notation, Kinds and §1-§3 are VERIFIED (user): a rule of a later 
 Round 35 changed the VERIFIED part by the fixes the user named: X1 (§2.2, MD8), X2 (`moveKind`, §2.1), X4 (`entryExcl`,
 §4.5); round 37 by X7 (the Notation row "companion": CP1, §4.3.1); round 39 by Y1 (K.2: MD6, DS12) and Y3 (§2: the read,
 RX1, RX2; its citations in §2.1); round 40 by Q-B (K.4: only an `rw` row drops a row of another position, §6). History (the requests and decisions per round, rejected options, measurements,
-prototype data, and the text moved out of this file): `spec/any-kinds-history.md`.
+prototype data, and the text moved out of this file): `spec/any-kinds-history.md`. Round 44 (proposed, 8 Dec):
+`spec/pj-pr.md` drops EA1 (§4.4) and IA1-IA4 (§5.2) and adds PJ (C2) and PR (the read); this file keeps the text of
+round 43 until the gate of `spec/pj-pr.md` §10 (the edits: §9 there).
 
 Requirements:
 
@@ -1096,6 +1098,8 @@ Lean: `es2e5`, `taint_below`, `taint_below_dollar`, `cp1_taint_only`, `cp1_cases
 
 ### 4.4 A STAR added fact above an entry (EA1)
 
+Round 44 (proposed): `spec/pj-pr.md` replaces EA1 by PJ (§2 there) and PR (§3 there).
+
 Blurb: CURRENT gives a STAR added fact above a demand entry no start: `emit` returns none (`:53-63`), and the entry trie
 does not even offer the deeper entries (`FrozenDemandTrie.kt:129-133`). A start at the entry would not help either: a
 STAR caller fact reads only callee premises at or above its path (§2: `insidePart` `Summary.kt:128`; CA13). So
@@ -1533,6 +1537,8 @@ Does not occur:
   premise before the hand-off (INFERENCE).
 
 ### 5.2 The start above its entry (IA)
+
+Round 44 (proposed): `spec/pj-pr.md` drops IA1-IA4; the C5 of a PJ start is CURRENT (§4 there).
 
 Blurb: CURRENT binds a start to a demand pair only when the start is a C2 image inside the entry. The checks are
 `canStoreInitial` → `insideDemand` (`RestrictedInitialPolicy.kt:113-127`, `Reference.kt:210-213`), used by

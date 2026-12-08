@@ -2,7 +2,7 @@
 
 Date: 8 December 2026. Base: `saloed/bidirectional` at `fe98b2c76` (engine `74d6b63a0`). Spec: `spec/any-kinds.md`
 rounds 0-43: the read (§2), C2 (§4), EA1 (§4.4), IA1-IA4 (§5.2). Status: a design for review. This note changes no
-code on the main branch. The spec round comes after the answers in §9. Rev 2 (8 December): §10 checks the ideas of
+code on the main branch. The spec round: `spec/pj-pr.md` (§7). Rev 2 (8 December): §10 checks the ideas of
 `demand-idea.md` (I, II, III and the general direction) and keeps PJ + PR as the proposal.
 
 Data: `/drive-testcomp/opentaint-go-rules/anykinds-landing-20261207/ea1-alt/` (`run.sh`, `extract.py`; one folder
@@ -474,6 +474,9 @@ Why PJ loses no demand edge that the next run needs (INFERENCE, checked on the e
 | R-S1 | the outside part is served | records (CURRENT) or nothing (§3) | INFERENCE; M6 MEASURED |
 
 ## 7. Spec changes (after the answers in §9)
+
+Done (8 December): `spec/pj-pr.md` (round 44, proposed) with the Lean models `ApSpec.PjPr` and `ApSpec.PjPrOps`. The
+list below is the plan that it follows; §9 there gives the edits to `spec/any-kinds.md`.
 
 - §4.4: EA1 → PJ (rule, steps EA-S1..S5, the cells EA1a-EA1h of the §4 matrices, EAC1-EAC10, EAE1-EAE3 with the new
   arms). EAV1 stays: it shows why the PJ start of an `ro` entry is `x.p.$` at the entry, not `x.q.$`.

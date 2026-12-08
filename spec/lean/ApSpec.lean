@@ -220,3 +220,5 @@ import ApSpec.AnyKindsOpsExamples
 import ApSpec.AnyKindsImpl
 import ApSpec.SubsumptionInvariant
 import ApSpec.SubsumptionDelay
+import ApSpec.PjPr
+import ApSpec.PjPrOps
