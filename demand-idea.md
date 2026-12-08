@@ -1,3 +1,10 @@
+I 
+Current -- EA1
+
+Pros: works?
+Cons: reanalyze code when we can't make a demand progress. The worst case of III cons.  
+------------------------------------------------------------
+II
 Keep demand through iterations
 Keep the demand refinement set
 So, if we have x.[rw], we should record all rw refinements (like f, g). We don't need to analyze twice for the same refinement
@@ -22,7 +29,7 @@ We have 3 options:
 Pros: probably works
 Cons: 1) keep all demand edges from all iterations, 2) major redesign
 ---------------------------------------------------------------
-
+III
 Same as now, but when we have no applicable summary, we search for relevant demand edges (probably more precise than the fact)
 We:
 1) Analyze the demand edge with * refinement. This will preserve the demand edge for the future iteration
