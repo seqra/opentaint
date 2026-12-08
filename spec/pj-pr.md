@@ -5,11 +5,12 @@ head); it does not change any-kinds.md (D-P2). No engine change. This spec drops
 (any-kinds.md §4.4) and IA1-IA4 (§5.2), and adds PJ (C2) and PR (the read). Design, traces and the check of the ideas
 of `demand-idea.md`: `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2). Lean: `spec/lean/ApSpec/PjPr.lean`
 (namespace `ApSpec.PjPr`, on top of `ApSpec.AnyKindsEmission`; 36 theorems) and `spec/lean/ApSpec/PjPrOps.lean`
-(namespace `ApSpec.PjPrOps`, on top of `ApSpec.AnyKindsOpsExamples`; 23 theorems on the executable operations and 41
+(namespace `ApSpec.PjPrOps`, on top of `ApSpec.AnyKindsOpsExamples`; 25 theorems on the executable operations and 45
 example checks); `lake build` passes; axioms: `propext`, `Quot.sound` only (§12). Rev 2 (8 Dec): the user answers
 (§11); PJ-S has the TAINT start only (§2.2); PR also binds the target rows of a PJ start (§3.1, HC13); the D-E2
 analysis with the examples X1-X5 and the hidden change HC14 (§3.4). Rev 3 (8 Dec): D-P1 (a); the user review of X1-X3
-and the store laws LJ5, HS2 (§3.4.1, §3.4.3).
+and the store laws LJ5, HS2 (§3.4.1, §3.4.3). Rev 4 (8 Dec): the full algorithm of the summary application at a call
+with PR (§3.5).
 
 Requirements:
 
@@ -502,6 +503,94 @@ What follows for PR:
   it (§10, step 2).
 
 
+### 3.5 The summary application at a call (the full algorithm)
+
+Blurb: the application of the summaries at one call in a restricted run, NEW, with PR, in the order of the code
+(`enterCallees`, `RunMethodCallServices.kt:336-370`). Same in F and B. In short (the user's form): the applicable part
+of the records and of the summaries of the run; the views of the opposite records also inside; and PR: the summaries
+inside the leaf that the starts of the leaf above the demand entries produced, checked by the intersection.
+
+The parts of a read, for a premise `j` and a caller leaf `c` at the callee base (`selects`, `Summary.kt:56-128`; Lean
+`selects`, `applicableLeaf`, `insideLeaf`):
+
+| Part | Where `c` lies | Which leaf reads it | Which read takes it |
+| --- | --- | --- | --- |
+| applicable | at or below `j`, inside the region of `j` | every leaf | a saved read, run 1, and a premise with the mark `*` or the STAR tail |
+| inside, at the path | at the path of `j`, and the region of `c` holds `j` | STAR (exclusions), `[any]`, must, `$` (an `$` premise) | every read |
+| inside, from above | strictly above `j`, the exclusion of `c` admits the first accessor below it | `[any]`, must: every read; STAR: only `SAVED_OPPOSITE` (`allowStarInside`) | as said |
+
+The algorithm, for one caller leaf `c` (the added fact at the callee base) at a call of `m`, in a restricted run of the
+direction `d`:
+
+```
+applyAtCall(c, m):
+  -- A1, A2: the saved records, on every offer; no start is needed      (replayPersistedSummaries, PersistedSummaryReplay.kt:22-44)
+  A1   for each record R of m, direction d, premise around c (byEntry):  apply(c, R, SAVED_DIRECT)
+         -- the applicable part, and the inside part at the path (a STAR c)
+  A1'  [D-E2 (b) only] if c is STAR: for each such R with premise strictly below c:  apply(mayForm(c), R, CURRENT)
+  A2   for each view V of a record of m of the other direction, output around c (byExit, forEachReversedAt):
+         apply(c, V, SAVED_OPPOSITE)
+         -- the applicable part, and the inside part, also from above (allowStarInside; the ABOVE clause of the kinds)
+  -- A3: the saved targets (F)                                            (RunMethodCallServices.kt:359-362)
+  A3   for each saved target T of m around c:  bind(c, T, SAVED_DIRECT)   -- CURRENT for a must premise
+  -- A4: C2                                                               (emitRestrictedInitials, :364)
+  A4   S := C2(c, entries(m))          -- emitPj: the cells of any-kinds.md §4 with PJ (§2.1) in place of EA1
+       if S = ∅: end                     -- no subscription: only A1-A3 apply
+       PR(c) := { key(j) | j ∈ S, made by PJ }
+             =  { key(atEntry(e, project(e, c))) | e ∈ entries(m), c strictly above e, E(c) admits first(path(e) − path(c)) }
+       -- key: the NZ1 key (a FLOW `$` start is stored under its STAR premise)
+       start S in m; subscribe (m, c)                                     (:367-369)
+  -- A5, A6: the rows and target rows of m in this run: the replay of the index, then every notice (SubscriptionManager)
+       offered: the premises at or below the path of c, and above it those with the mark * or the STAR tail (candidateMembers)
+  A5   for each offered row r:          apply(c, r, CURRENT)
+         -- the applicable part (a premise with the mark * or the STAR tail), and the inside part at the path (CA13)
+  A6   for each offered row r with premise(r) ∈ PR(c):  apply(mayForm(c), r, CURRENT)
+         -- PR: the inside part from above; for a row = apply(c, r, SAVED_OPPOSITE) (pr_eq_may_form)
+  A5t  for each offered target row t:   bind(c, t, CURRENT)
+  A6t  for each offered target row t with premise(t) ∈ PR(c):  bind(mayForm(c), t, CURRENT)   -- D only (HC13)
+
+apply(a, r, role):                       -- one leaf and one row (applyRaw, applyNew; EdgeApplication)
+  if not selects(a, premise(r), role): no result
+  g := concat(a, edge(r))                -- LD1 for a D edge
+  B: a ZERO g of a non-ZERO premise is a source discharge: a target, no fact (completeBackwardSource)
+  a same-direction must record: a leaf that the CURRENT read does not select is a provisional lane: g is D (nativeRecordLanes)
+  an [any] g: the key rule (F, an N must leaf, keyFires) gives [any-taint]/∅ N; else the kind callKind or moveKind(role)
+  the call cut: limitNew at the field limit (CT1-CT7); then the callee bases go back to the caller bases
+
+bind(a, t, role):                        -- one leaf and one target row (applyTarget, :504-525)
+  in B a NormalTarget does not bind; if not selects(a, premise(t), role): no binding
+  the layer: D if the caller layer, the selected leaf or the link is D, else N; a NormalTarget binds only N
+```
+
+| # | Source | When | Read | What a STAR leaf `c` reads | Label | Lean |
+| --- | --- | --- | --- | --- | --- | --- |
+| A1 | same-direction records | every offer | `SAVED_DIRECT` | applicable; inside at the path | CURRENT | `applyAtCall`, `call_record_at_path` |
+| A1' | same-direction records strictly below `c` | every offer | CURRENT read of `mayForm(c)` | inside, from above | NEW only with D-E2 (b) (K8) | `applyAtCallB`, `call_x4` |
+| A2 | views of the opposite records | every offer | `SAVED_OPPOSITE` | applicable; inside, also from above | CURRENT | `call_x4` (the r43 view) |
+| A3 | saved targets (F) | every offer | `SAVED_DIRECT` (CURRENT for a must premise) | applicable; inside at the path | CURRENT | `targetFires` |
+| A4 | C2 | every offer | — | the starts; the PR links `PR(c)` | NEW: PJ in place of EA1 (§2) | `c2Pj`, `emitPj_on` |
+| A5 | rows and target rows of the run | when A4 gives a start | CURRENT | applicable (a premise with the mark `*` or the STAR tail); inside at the path | CURRENT | `readRunRow_off` |
+| A6 | PR: rows and target rows of the PJ starts | when A4 gives a start, on the PR links | CURRENT read of `mayForm(c)`; for a row equal to `SAVED_OPPOSITE` | inside, from above; the result is D | NEW (§3.1) | `pr_eq_may_form`, `target_pr_demand_only`, `call_m1` |
+
+"Checked by the intersection" (the user's form). `PR(c)` is a function of `c` and the entries of `m` in the run: the
+PJ start of an entry `e` is the at-entry cell of `project(e, c)`, the part of `c` inside `e` (§2.1). No link is stored
+(memory rule "no new flags"); the subscription holds `c`, and the entries do not change in a run
+(`FrozenDemandTrie`). A row of a PJ start exists only after C5 admitted it: the intersection of the row with the pair
+(entry, exit) of its start, CURRENT for a PJ start (§4, F70). So PR reads only rows that the demand checked.
+
+What a STAR leaf does not read: the rows of the run of other starts strictly below it (§3.4 C1-C3: no route needs
+them), and, with option (a), the same-direction records strictly below it (C4, HC14). Run 1: no A1-A4 and no A6; the
+leaf subscribes at every call and reads every offered row by the CURRENT read of run 1, whose applicable part takes
+every premise. A leaf that is not STAR (`[any]`, must) reads the inside part from above in every read already; PJ and PR
+need a STAR added fact. A `$` leaf reads the inside part at its path only.
+
+PROVED: `readRunRow_off` (PR adds results only on the PR links), `applyAtCall_no_links` (with no PR link the
+application is the CURRENT one: A1, A2, A5), `pr_eq_may_form` (A6 on a row is the read of `SAVED_OPPOSITE`),
+`target_pr_demand_only` (A6t binds only D). Checks: `call_m1` (M1: PR gives `a.h.[ro-any]` D, the CURRENT read nothing),
+`call_x4` (X4: (a) nothing, (b) `a.h.[ro-any]` D, the r43 view by A2 the same), `call_x3` (X3: CURRENT, (b) adds
+nothing), `call_record_at_path` (A1 needs no start). The model `applyAtCall` takes the rows after the store laws
+(§3.4.3) and the C2 output as inputs; the targets are `targetBind` and `targetPr`.
+
 ## 4. C5 and the hand-off without IA
 
 Blurb: each PJ start is a C2 image inside its entry, so C5 binds it with the CURRENT test, `lookupPrefixes` finds its
@@ -817,7 +906,8 @@ each file). The proofs are constructive (no `Classical.choice`).
 | the PR law | `pr_eq_may_form` from `selects_pr`, `concatProd_pr`, `callKind_pr`, `keyFires_pr` (helpers `prefix_not_longer`, `prefix_append_true`, `relPos_above`, `len_lt_ne`, `drop_rest`, `applicable_above`, `definite_not_must`, `inside_above_star`, `inside_above_any`); `pr_current_none` |
 | the target rows (HC13) | `target_pr_demand_only`, `target_pr_selects` (the model `targetBind` of `applyTarget`, and `targetPr`) |
 | the store laws (§3.4.3) | the models `specializeFlow`, `alignedCovered` (LJ5) and `hzCoversFlow` (HS2), used by the example checks |
-| the example checks (`Ex`) | `pja_flow`, `pjb_taint`, `pjc_taint_added_flow_entry`, `pjdef_none`, `pj_other_cells_unchanged`, `m1_c2`, `m2_c2`, `m3_c2`, `m4_c2`, `m5_c2`, `pj_h`, `eac_pj`, `pj_static`, `pj_static_flow`, `nze6c_pj`, `e2v1_wrapped_c2`, `m3_pr`, `c5_pj`, `m1_c5`, `m2_c5_handoff`, `m1_pr`, `m2_pr`, `m4_pr`, `pr_taint_dollar`, `pr_kinds`, `ca13_pj`, `wf_examples_pj`; the targets `pr_target_b`, `pr_target_f`; D-E2 (§3.4) `de2_nz1_key`, `de2_x1`, `de2_c1_must`, `de2_x2`, `de2_x3`, `de2_x4`, `de2_x4b`, `de2_x5`, `de2_x1_store`, `de2_x2_store`, `de2_x3_store`, `de2_pj_row_covered` |
+| the application at a call (§3.5) | the model `CallInput`, `readRunRow`, `applyAtCall`, `applyAtCallB`; `readRunRow_off`, `applyAtCall_no_links` |
+| the example checks (`Ex`) | `pja_flow`, `pjb_taint`, `pjc_taint_added_flow_entry`, `pjdef_none`, `pj_other_cells_unchanged`, `m1_c2`, `m2_c2`, `m3_c2`, `m4_c2`, `m5_c2`, `pj_h`, `eac_pj`, `pj_static`, `pj_static_flow`, `nze6c_pj`, `e2v1_wrapped_c2`, `m3_pr`, `c5_pj`, `m1_c5`, `m2_c5_handoff`, `m1_pr`, `m2_pr`, `m4_pr`, `pr_taint_dollar`, `pr_kinds`, `ca13_pj`, `wf_examples_pj`; the targets `pr_target_b`, `pr_target_f`; D-E2 (§3.4) `de2_nz1_key`, `de2_x1`, `de2_c1_must`, `de2_x2`, `de2_x3`, `de2_x4`, `de2_x4b`, `de2_x5`, `de2_x1_store`, `de2_x2_store`, `de2_x3_store`, `de2_pj_row_covered`; the application at a call (§3.5) `call_m1`, `call_x4`, `call_x3`, `call_record_at_path` |
 
 Model differences:
 

@@ -378,6 +378,68 @@ def hzCoversFlow (n d : Fact) : Bool :=
         (n.tail == .star && d.tail == .star))) ||
       (n.tail == .must && n.path.isPrefixOf d.path && n.path != d.path))
 
+/-! ## 3d. The summary application at a call (spec §3.5)
+
+  One caller leaf at one callee in a restricted run: the five row sources of §3.5 and their reads. The model takes
+  the rows after the store laws (§3.4.3) and the C2 output of the call; the targets are `targetBind` and `targetPr`. -/
+
+/-- The inputs of the application at a call for one caller leaf (at the callee base). -/
+structure CallInput where
+  /-- A1: the same-direction records of the callee (`records.byEntry`). -/
+  directRecords : List Row
+  /-- A2: the views of the opposite-direction records (`records.byExit`, `forEachReversedAt`). -/
+  oppositeViews : List Row
+  /-- A4: the C2 starts of the leaf (`emitRestrictedInitials`); none: no subscription. -/
+  starts : List Pat
+  /-- A4: the keys (after NZ1) of the starts that the PJ case made: the PR links of the leaf. -/
+  pjKeys : List Pat
+  /-- A5: the rows of the callee in this run (the publication index). -/
+  runRows : List Row
+
+/-- A5 and A6 for one row of the run: the CURRENT read of the leaf, and on a PR link the CURRENT read of its MAY form. -/
+def readRunRow (ctx : Ctx) (c : Fact) (pjKeys : List Pat) (row : Row) : List Fact :=
+  applyNew ctx .current c row ++ (if pjKeys.contains row.premise then applyNew ctx .current (mayForm c) row else [])
+
+/-- The application at a call, option (a) of D-E2: A1 by `SAVED_DIRECT`, A2 by `SAVED_OPPOSITE`, and, when C2 gives a
+    start, A5 by the CURRENT read and A6 (PR) on the PR links. -/
+def applyAtCall (ctx : Ctx) (c : Fact) (inp : CallInput) : List Fact :=
+  inp.directRecords.flatMap (applyNew ctx .savedDirect c) ++
+    inp.oppositeViews.flatMap (applyNew ctx .savedOpposite c) ++
+    (if inp.starts.isEmpty then [] else inp.runRows.flatMap (readRunRow ctx c inp.pjKeys))
+
+/-- Option (b) of D-E2: also A1' — a same-direction record whose premise lies strictly below a STAR leaf is read as the
+    MAY form of the leaf reads it (K8). -/
+def applyAtCallB (ctx : Ctx) (c : Fact) (inp : CallInput) : List Fact :=
+  applyAtCall ctx c inp ++
+    (if c.tail == .star then
+      inp.directRecords.flatMap fun row =>
+        if c.path.isPrefixOf row.premise.path && c.path != row.premise.path then applyNew ctx .current (mayForm c) row
+        else []
+     else [])
+
+/-- On a row that is not a PR link, the application reads the leaf as CURRENT does: PR adds results only on the PR
+    links. -/
+theorem readRunRow_off (ctx : Ctx) (c : Fact) (pjKeys : List Pat) (row : Row) (h : pjKeys.contains row.premise = false) :
+    readRunRow ctx c pjKeys row = applyNew ctx .current c row := by
+  unfold readRunRow
+  rw [h]
+  exact List.append_nil _
+
+/-- With no PR link, the application at a call is the CURRENT application (A1, A2, A5). -/
+theorem applyAtCall_no_links (ctx : Ctx) (c : Fact) (inp : CallInput) (h : inp.pjKeys = []) :
+    applyAtCall ctx c inp =
+      inp.directRecords.flatMap (applyNew ctx .savedDirect c) ++
+        inp.oppositeViews.flatMap (applyNew ctx .savedOpposite c) ++
+        (if inp.starts.isEmpty then [] else inp.runRows.flatMap (applyNew ctx .current c)) := by
+  unfold applyAtCall
+  rw [h]
+  congr 1
+  split
+  · rfl
+  · congr 1
+    funext row
+    exact readRunRow_off ctx c [] row rfl
+
 /-! ## 4. The example checks -/
 
 namespace Ex
@@ -793,6 +855,43 @@ theorem de2_pj_row_covered :
     alignedCovered (row (pS ret []) (pS y []).n) (row (pS ret [n]) (pA y [h] (some .ro)).d) = false := by
   decide
 
+/-! ### The application at a call (§3.5) -/
+
+/-- §3.5, M1 (B run 2, `k1`): the leaf `r.*/∅` N; `m1` has the entry `ret.f.[ro-any]`; C2 gives the PJ start
+    `ret.f.$` N (key `ret.f.*/∅`); the run row `ret.f.*/∅ → y.h.*/∅` N. With PR: `a.h.[ro-any]` D; without the PR link
+    (r43 read, CURRENT): nothing. -/
+theorem call_m1 :
+    atCall (applyAtCall ctxB · ⟨[], [], [pE ret [f]], [pS ret [f]], [row (pS ret [f]) (pS y [h]).n]⟩) bindM
+        (pS r []).n = [(pA a [h] (some .ro)).d] ∧
+    atCall (applyAtCall ctxB · ⟨[], [], [pE ret [f]], [], [row (pS ret [f]) (pS y [h]).n]⟩) bindM
+        (pS r []).n = [] := by
+  decide
+
+/-- §3.5, X4 (B run 4, `k1`): no start, the record R1 `ret.f.*/∅ → y.h.*/∅` N of B run 2. (a): nothing; (b): the
+    MAY-form read, `a.h.[ro-any]` D. r43: the view of its F run-3 record, read by A2: `a.h.[ro-any]` D. -/
+theorem call_x4 :
+    atCall (applyAtCall ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pS r []).n = [] ∧
+    atCall (applyAtCallB ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pS r []).n =
+      [(pA a [h] (some .ro)).d] ∧
+    atCall (applyAtCall ctxB · ⟨[], [row (pS ret [f]) (pS y [h]).n], [], [], []⟩) bindM (pS r []).n =
+      [(pA a [h] (some .ro)).d] := by
+  decide
+
+/-- §3.5, X3 (F run 3, `k9`): the leaf `x.*/∅` N at the entry `a.[rw-any]`; its start `a.*/∅` N; the run row
+    `a.*/∅ → ret.*/∅` N (S2 left the store, LJ5). The application gives `y.*/∅` N, as CURRENT; (b) adds nothing. -/
+theorem call_x3 :
+    atCall (applyAtCall ctxF · ⟨[], [], [pS a []], [], [row (pS a []) (pS ret []).n]⟩) (callW x y) (pS x []).n =
+      [(pS y []).n] ∧
+    atCall (applyAtCallB ctxF · ⟨[], [], [pS a []], [], [row (pS a []) (pS ret []).n]⟩) (callW x y) (pS x []).n =
+      [(pS y []).n] := by
+  decide
+
+/-- §3.5, A1 at the path of the leaf: the same-direction N record `ret.*/∅ → y.*/∅` is read by `SAVED_DIRECT`, with
+    no start: `a.*/∅` N. -/
+theorem call_record_at_path :
+    atCall (applyAtCall ctxB · ⟨[row (pS ret []) (pS y []).n], [], [], [], []⟩) bindM (pS r []).n = [(pS a []).n] := by
+  decide
+
 /-! ### The engine checks of the examples -/
 
 def pjRows : List Row :=
@@ -884,3 +983,9 @@ end ApSpec.PjPrOps
 #print axioms ApSpec.PjPrOps.Ex.de2_x2_store
 #print axioms ApSpec.PjPrOps.Ex.de2_x3_store
 #print axioms ApSpec.PjPrOps.Ex.de2_pj_row_covered
+#print axioms ApSpec.PjPrOps.readRunRow_off
+#print axioms ApSpec.PjPrOps.applyAtCall_no_links
+#print axioms ApSpec.PjPrOps.Ex.call_m1
+#print axioms ApSpec.PjPrOps.Ex.call_x4
+#print axioms ApSpec.PjPrOps.Ex.call_x3
+#print axioms ApSpec.PjPrOps.Ex.call_record_at_path
