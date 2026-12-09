@@ -5,7 +5,7 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; §8.1-§8.4 are done; the draft rule is §9; its gates and the review are running.
+Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; §8.1-§8.5 are done; the draft rule is §9 rev 2 (after the review); its gate is running.
 
 ## 1. The question
 
@@ -208,6 +208,30 @@ Data `sapp-20261208/pj/stall.md`; PJ branch `abf115ab5`..`bad1da45e`, head censu
   applied earlier in the same run. Calls: A1 9-41%, A2 7-38%, A3 0% (Stirling-PDF and Conductor); every A1/A2 repeat
   is a part of a repeated call offer with the same packet. Loop boundaries: records 0-23%, views 8-54%.
 
+### 8.5 The review of rev 1 (design guide rule 10)
+
+Data `sapp-20261208/review/README.md`; branch `proto/sapp-review-20261209` (`194b010f7`: arms R0, R0E, Y1R; tests
+`r1`, `r1b`, `r2`, `r3` in `SappX1cBreakTest`). Single test classes only.
+
+* F1 (test): D9 with the census key loses findings at loop boundaries. `replaySaved` sends a view to the exit of its
+  record; two records can give the same view with different exits. Arm R0: `LoopBlockBreakFindingTest` (break sink
+  lost), `LoopBlocksIntegrationTest`, 2 `LoopMarkOriginServiceTest`. Arm R0E (key + exit port): 0 of 83 fail. The
+  census rates for loop views count these cases.
+* F2 (test): D8 is unsafe at the head. An EA1 start lies above its entry, and IA keeps its rows from outside the
+  entry region. `r1`/`r1b`: the head gives `r1.[any](T)` D; X1c gives nothing, in both orders; `r2` (no other
+  caller) gives nothing at the head too.
+* F3 (policy test `r3`): in B run 2 at a TAINT STAR entry, the own start of an `[any]` leaf is `x.p.$(T)`, another
+  caller gets `x.p.*(T)/{h}`. PJ does not change this cell.
+* F4 (code): the Y1 MAY form drops the protection mask of the leaf; a role read keeps it (`retainProtection`).
+* F5 (code): records are not complete: each is an N row of a restricted run, merged by LJ5; D rows are not saved.
+* F6 (code): Y1 is not in the loop consumer observation; a D3 result in an SA cover would be promoted to N, a cover
+  beyond SA.
+* F7, F8, F9: other starts not under an entry give no new break; saved targets below a leaf need a row; the rest of
+  the offer is idempotent (`emitAfter` dedup, `KaryJoin`, SA `reEmitted`).
+* The cheapest form of D3 is Y1R: read same-direction records in the role `SAVED_OPPOSITE`. The role only changes the
+  reads from above (`allowStarInside`, the ABOVE clauses `EdgeApplication.kt:323`, `:360`). T1 class: head 23/25,
+  Y1 25/25, Y1R 25/25; the 83-test record set: Y1 and Y1R flip the same 2 pinned old-loss tests.
+
 ### 8.1 The census (shadow mode, MEASURED)
 
 Branch `proto/sapp-census-20261208` (`1200b0719`, `635a512b8`, `c2f7c2703`); data and the full tables:
@@ -237,41 +261,48 @@ What follows for the decision rule:
 * In the run, the rows of other starts below the leaf give nothing new (H1). The rows of other starts above the leaf
   give imprecise results on sibling fields (H3): their removal is a precision change, not a redundancy removal.
 
-## 9. The decision rule (DRAFT, from §8)
+## 9. The decision rule (DRAFT rev 2, after the review)
 
 The answer to the question of §1, per source and position. Words: a *saved summary* is a same-direction record, a
 view of an opposite record, or a saved target; a *run row* is a row or a target row of this run.
+
+Rev 2 changes rev 1 by the review (§8.5): D3 is now a read in the `SAVED_OPPOSITE` role (F4, F6); D4a is new (F8);
+D8 is withdrawn (F2, F3); D9 keys the destination (F1); the principle has new words (F5, F7).
 
 | # | Source | Premise `j` against the leaf `c` | Apply? | Label | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | D1 | saved summary | ABOVE or AT (the region of `j` holds `c`, or `c` at `j`) | yes | CURRENT | X2, X3 (B) failures; census uncovered |
 | D2 | view | BELOW (from above) | yes | CURRENT | X4 (B): `OrdinaryAlignment` 165, `x4Twice`, 14 generated programs |
-| D3 | same-direction record | BELOW a STAR leaf whose exclusion admits the first accessor below `c` | yes, by the MAY form `x.q.[ro-any]/∅` D (R34, Y1, D-E2 (b)) | NEW | T1 (test first): the head loses the finding, Y1 keeps it; `OrdinaryAlignment` 165 broad; Conductor R7: 6 leaves |
+| D3 | same-direction record | BELOW a STAR leaf | yes, read in the role `SAVED_OPPOSITE` (as a view; Y1R). Sites: calls, loop replay, loop observation. Not in the SA3/SA4 cover replays (those stay `SAVED_DIRECT`) | NEW | T1 (test first): the head loses the finding, Y1 and Y1R keep it (25/25); `OrdinaryAlignment` 165 broad; Conductor R7: 6 leaves |
 | D4 | same-direction record | BELOW an `[any]` or must leaf | yes | CURRENT | (the head reads it) |
+| D4a | saved target | BELOW the leaf | must leaf: yes (binds N); `[any]` leaf: yes (binds D, a `NormalTarget` does not bind); STAR leaf: no (H9) | CURRENT | review F8 |
 | D5 | run row | ABOVE or AT | yes | CURRENT | X1a (B): K1; X1b: imprecise results on sibling fields (no change without a verified precision gain) |
-| D6 | run row | BELOW a STAR leaf | only on its PJ link, by the MAY form (PR) | NEW with PJ | M1 (`spec/pj-pr.md` §5.1) |
+| D6 | run row | BELOW a STAR leaf | only on its PJ link, by the MAY form (PR) | NEW with PJ | M1 (`spec/pj-pr.md` §5.1); B12 open (`spec/pj-pr.md` §3.4.3) |
 | D7 | run row | BELOW a must leaf | yes | CURRENT | X1c break (`SappX1cBreakTest` a5, a6, c2, c3): a deeper start of another form carries the N claim |
-| D8 | run row | BELOW an `[any]` leaf, not the leaf's own start | candidate: no (X1cM) | NEW, OPEN | census: 0 uncovered BELOW results on 3 projects; no break (a1-a4, c1); gate open |
-| D9 | any | the same (site, caller ref, edge, selected packet) was applied earlier in the run | candidate: no (R0) | NEW, OPEN | repeat census 7-41% at calls; gate open |
+| D8 | run row | BELOW an `[any]` leaf, not the leaf's own start | **yes** (rev 1 candidate "no" is withdrawn) | CURRENT | review F2 (`r1`, `r1b`): at the head an EA1 start lies above its entry, and its row is the only carrier of `r1.[any](T)` D; F3 (`r3`): in B run 2 the own start of an `[any]` leaf at a STAR entry is `x.p.$`, narrower than the EE1 start `x.p.*/{h}` of another caller; no measured gain |
+| D9 | saved summary | the same (site, caller ref or link, offered packet, destination) was offered earlier in the run | candidate: skip the saved replay (A1-A3, loop `replaySaved`); keep C2 and the subscription | NEW, OPEN | repeat census 7-41% at calls; F1: without the destination (the exit port at a loop boundary) the skip loses findings (`LoopBlockBreakFindingTest`); with it (R0E) 0 of 83 fail; F9: the rest of the offer is idempotent; gate running |
 
 Why (the principle):
 
-* Saved summaries are complete for their start: N rows of earlier runs. They serve the demand of the caller after the
-  call (identities, N where the run gives D; census X2, X3). So a leaf reads a saved summary at every position where
-  the premise region meets the leaf region. Below a STAR leaf it reads by the MAY form: the leaf claims no identity
-  below its path (`cover_above`).
-* Run rows are restricted to the callee demand of this run. Every start of a restricted run lies under an entry, so
-  for the region the own start of a leaf covers each deeper start (the chain argument, H1, census). For the layer it
-  does not: a deeper start of another form can carry an N claim that the own start does not carry (X1c break, K1). So
-  a must leaf keeps its reads below; an `[any]` leaf, whose read gives D only, needs only its own starts (D8,
-  candidate); a STAR leaf needs only its PJ link (D6).
-* A repeated application gives nothing new (D9, candidate).
+* Saved summaries are the N rows of earlier runs, each restricted to the demand of its run (F5: C5, LJ5 merge, D rows
+  not saved, block records restricted by the boundary demand). They serve the demand of the caller after the call:
+  the run of this call gives D where they give N, and they hold identities that the run does not (census X2, X3). So
+  a leaf reads a saved summary at every position where the premise region meets the leaf region. Below a STAR leaf
+  it reads in the role `SAVED_OPPOSITE`: the leaf claims no identity below its path (`cover_above`), so the read gives
+  D. A saved summary is complete only for the exits that an earlier run asked for; D3 closes the 17 Nov loss (R34)
+  only for those exits.
+* Run rows are restricted to the callee demand of this run. A start of another caller can lie above its entry (EA1
+  at the head) or be wider than the own start (EE1 in B run 2), and a deeper start of another form can carry an N
+  claim that the own start does not carry (X1c break, K1). So no position-only rule can skip a run row below the
+  leaf, except the STAR leaf: it claims nothing below its path, and with PJ it reads its own link (D6).
+* A repeated offer with the same destination gives nothing new (D9, candidate; F9).
 
-Gate plan: D3 alone on the head (it does not need PJ); D8 and D9 as arms; each with the suites and one launch per
-project (design guide rule 6). Then the reviewer attack (rule 10), the WI class, the spec text and the Lean proofs.
+Gate (running, §8.6): D3 in the Y1R form and D9 (R0E key at loop boundaries, a per-offer memo at calls) on the
+head, with the suites and one launch per project (design guide rule 6). D8 is not gated (withdrawn).
 
-Open: the PJ stall (§8.4) blocks PJ; the Lean model `applyAtCallB` (`spec/lean/ApSpec/PjPrOps.lean`) reads a record
-below a STAR leaf without the exclusion check that D3 needs (the proto checks it, `SappArms.strictlyBelowAdmitted`).
+Open: the PJ stall (§8.4) blocks PJ, so D6 is not gated. The Lean model `applyAtCallB` (`spec/lean/ApSpec/PjPrOps.lean`)
+reads a record below a STAR leaf by the MAY form without the exclusion check; with the D3 role form the check is the
+role read itself (`allowStarInside`), and the model must change to it.
 
 ## 10. Blind spots
 
