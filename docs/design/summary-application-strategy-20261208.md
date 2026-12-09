@@ -5,7 +5,7 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: RUNNING. The census (§8.1) is done; the ablation suites and the PJ prototype are running.
+Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; the arm X1c and the PJ prototype are running.
 
 ## 1. The question
 
@@ -130,6 +130,31 @@ Campaign data: `/drive-testcomp/opentaint-go-rules/sapp-20261208/`. Projects loc
 `/drive-testcomp/opentaint-go-rules/termination-next-20261119/.projects.lock` (one project launch at a time).
 
 ## 8. Results
+
+### 8.2 The ablation suites and the tests (MEASURED)
+
+Branch `proto/sapp-ablation-20261208` (`16b2024ac` arms, `675c9e8d6` T1, `75779cd73` tests, `cba9a47dd`, `1e3ba76b1`,
+`08a9ee066`); data `sapp-20261208/ablation/README.md`. Baseline: dataflow 3,055/0, jvm 474/0, root JVM analysis tests
+417 with 22 failures (20 fail at the clean head too; 2 are the T1 broad tests). New failures per arm; (B) = a behavior
+change (a lost finding or N result), (P) = a pin of an internal mechanism.
+
+| Arm | dataflow | jvm | root | (B) | (B) tests | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| X1 | +30 | 0 | 0 | 1 | K1 (`AnyKindKeyRuleProgramTest`): the must leaf loses `r.[any-taint]` N; it reads the row `x.* → ret.[ro-any]` D of another start at its own path | AT not OWN is required (H2 fails) |
+| X1a | +24 | 0 | 0 | 1 | K1 | as X1 |
+| X1b | 0 | 0 | 0 | 0 | — (fires twice on the hand-made programs) | no loss seen; census: imprecise results |
+| X2 | +15 | 0 | 0 | 4 | `HistoricalFixedResidual` (a ZERO leaf), `LoopBlockDeepNoLeave`, `LoopMarkOrigin` nested (2) | records are required (H4 fails) |
+| X3 | +7 | 0 | +1 | 6 | root `elementFlow`; `LoopBlockExitBoundaryFinding`; `LoopBlocksIntegration`; `StaticGroupProtocolHandoff` 2 → 1; `WordChunkWriteRead` (TIMEOUT at run 2,818; a confirmed finding becomes provisional) | views are required (H5 fails) |
+| X4 | +10 | 0 | 0 | 1 | `OrdinaryAlignment` old case 165 (named observation) 1 → 0; new tests `x4Twice`, `x4TwiceAt`, 14 generated programs: `wrapG(wrapG(y))`, the inner callee has no demand, the view read from above is the only route | the view read from above is required (H7) |
+| Y1 | +2 | 0 | −2 | 0 | T1 (4 tests) 0 → 1 confirmed; `OrdinaryAlignment` 165 broad (2 tests, they pin the old loss) 0 → 1 | the record read from above is required (H6) |
+
+T1 (test first, `SummaryApplicationSoundnessTest`, the 17 Nov prefix-return program): at the head the broad
+observation gets no confirmed finding (run 5, NO_DEMAND_EDGE), the named control gets 1. With Y1: 1 confirmed at
+run 5. The one read: in B run 4 the STAR leaf `ret.*` of `keepF` reads the record `ret.f.* → arg0.f.*` (B run 2) in
+its MAY form.
+
+Break attempts: 25 hand-made tests and 386 generated programs (`SappGenTest`). Only X4 breaks. X2 and X3 fire in 246
+generated programs with no change: their (B) failures come from the suites (ZERO leaves and loop blocks).
 
 ### 8.1 The census (shadow mode, MEASURED)
 
