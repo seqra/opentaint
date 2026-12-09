@@ -5,7 +5,7 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; §8.1-§8.5 are done; the draft rule is §9 rev 2 (after the review); its gate is running.
+Status: RUNNING. §8.1-§8.5 are done; the draft rule is §9 rev 2 (after the review); its gate is running.
 
 ## 1. The question
 
