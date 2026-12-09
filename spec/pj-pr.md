@@ -6,13 +6,13 @@ head); it does not change any-kinds.md (D-P2). No engine change. This spec drops
 of `demand-idea.md`: `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2). Lean: `spec/lean/ApSpec/PjPr.lean`
 (namespace `ApSpec.PjPr`, on top of `ApSpec.AnyKindsEmission`; 36 theorems) and `spec/lean/ApSpec/PjPrOps.lean`
 (namespace `ApSpec.PjPrOps`, on top of `ApSpec.AnyKindsOpsExamples`; 31 theorems on the executable operations and 50
-example checks); `lake build` passes; axioms: `propext`, `Quot.sound` only (§12). Rev 2 (8 Dec): the user answers
+example checks) and `spec/lean/ApSpec/SappExamples.lean` (the table of §3.7, 67 checks); `lake build` passes; axioms: `propext`, `Quot.sound` only (§12). Rev 2 (8 Dec): the user answers
 (§11); PJ-S has the TAINT start only (§2.2); PR also binds the target rows of a PJ start (§3.1, HC13); the D-E2
 analysis with the examples X1-X5 and the hidden change HC14 (§3.4). Rev 3 (8 Dec): D-P1 (a); the user review of X1-X3
 and the store laws LJ5, HS2 (§3.4.1, §3.4.3). Rev 4 (8 Dec): the full algorithm of the summary application at a call
 with PR (§3.5). Rev 5 (9 Dec): the decision rule for every summary source, from a census, ablation arms, tests written
 first, a review and a gate (§3.6); K8 in the role form, and the test T1 that shows a route needs the C4b read at the
-head (§3.4.2, §3.5, §8).
+head (§3.4.2, §3.5, §8); the examples table of the summary application, CURRENT against NEW, pinned in Lean (§3.7).
 
 Requirements:
 
@@ -668,6 +668,133 @@ K8 adds no project result: its gain shows only in the tests. The SA cover sets d
 each cover also in the role `SAVED_OPPOSITE` finds 0 changed sets of 230 on Stirling-PDF. Data:
 `sapp-20261208/{census,ablation,review,gate}/README.md`.
 
+### 3.7 Examples of the summary application (the table)
+
+Blurb: one row per caller leaf × summary edge × edge type, with the result of the head (CURRENT) and of this spec
+(NEW: PJ + PR + K8 in the role form). Every result is computed and pinned in Lean: `spec/lean/ApSpec/SappExamples.lean`
+(namespace `ApSpec.SappExamples`, on top of `ApSpec.PjPrOps`; 67 checks by `decide`; axioms: `propext` only). R10 is
+also measured on the engine.
+
+Arms.
+
+* CURRENT: the head (any-kinds.md round 43). C2 with EA1 (`Policy.c2New`); A1 by `SAVED_DIRECT`; A2 by
+  `SAVED_OPPOSITE`; A3 the saved targets; A5 the CURRENT read of the run rows when C2 gives the leaf a start. No PR, no
+  K8. Lean: `sappCur`, `bindCur`, `run1Cur`.
+* NEW: pj-pr.md rev 5. C2 with PJ (`c2Pj`), no EA1; K8 in the role form (`readRecordR`); A2, A3, A5 as CURRENT; A6
+  (PR) on the PJ links for rows and target rows. Lean: `sappNew`, `bindNew`, `run1New`.
+
+Conventions. B: `r = m(a)` in `k`; the call maps `ret` to `r` and `y` to `a`; B run 2 unless the row says otherwise.
+F: `y = w(x)`; the call maps `a` to `x` and `ret` to `y`; F run 3. The caller leaf is written at the caller base, the
+summary edge at the callee base, the result at the caller base. A target row binds the caller premise: its result is
+the binding layer, and the leaf is written at the callee base. Position is the premise `j` against the leaf `c`: AT;
+ABOVE (`c` lies at or below `j`, so the region of `j` holds `c`); BELOW (`j` lies strictly below the path of `c`);
+APART. Start: the starts of the leaf at the callee, computed by the C2 function of each arm on the callee entries the
+row gives (CURRENT / NEW); "none (no entry)" for records, views and saved targets (A1-A3 need no start). "none" in a
+result: no fact or no binding. Each Lean cell names the checks `sapp_<id>_cur` and `sapp_<id>_new`.
+
+| # | Caller leaf c | Summary edge | Edge type | Position | Start (CURRENT / NEW) | CURRENT result | NEW result | Why | Lean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Records** | *Same-direction records (A1), read on every offer. The head reads them by `SAVED_DIRECT`; NEW reads a record strictly below a STAR leaf by `SAVED_OPPOSITE` (K8, D3).* | | | | | | | | |
+| R1 | `r.*/∅` N | `ret.*/∅ → y.h.*/∅` N | `SAVED_DIRECT` record | AT | none (no entry) | `a.h.*/∅` N | `a.h.*/∅` N | applicable (a STAR premise at the path) and inside at the path | `sapp_r1_*` |
+| R2 | `r.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_DIRECT` record | BELOW, `f` admitted | none (no entry) | none | `a.h.[ro-any]` D | head: `SAVED_DIRECT` selects no STAR leaf strictly above a premise (`direct_star_above_none`). NEW: K8 reads it as a view, inside from above; the MAY-form result, `ro` by the ABOVE clause of `moveKind` (`readRecordR_below`) | `sapp_r2_*` |
+| R3 | `r.*/{f}` N | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_DIRECT` record | BELOW, `f` excluded | none (no entry) | none | none | the role read needs the exclusion of the leaf to admit `f` (`readRecordR_excluded`); the rev-4 MAY-form model `applyAtCallB` gives `a.h.[ro-any]` D here | `sapp_r3_*` |
+| R4 | `r.f.*/∅` N | `ret.*/∅ → y.h.*/∅` N | `SAVED_DIRECT` record | ABOVE | none (no entry) | `a.h.f.*/∅` N | `a.h.f.*/∅` N | applicable: the rest `f` goes below the target path; K8 reads only records below a STAR leaf | `sapp_r4_*` |
+| R5 | `r.[ro-any]` D | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_DIRECT` record | BELOW | none (no entry) | `a.h.[ro-any]` D | `a.h.[ro-any]` D | inside from above (an `[any]` leaf, every read); `ro` stays `ro` above a move; K8 changes no `[any]` leaf | `sapp_r5_*` |
+| R6 | F: `x.[any-taint]` N | `a.f.*/∅ → ret.h.*/∅` N | `SAVED_DIRECT` record | BELOW | none (no entry) | `y.h.[any-taint]` N | `y.h.[any-taint]` N | inside from above (a must leaf); `above` keeps the must tail and N | `sapp_r6_*` |
+| R7 | F: `x.g.[any-taint](T)` N | `a.[any-taint](T) → ret.f.[any-taint](T)` N (a must premise) | `SAVED_DIRECT` record | ABOVE | none (no entry) | `y.f.[any-taint](T)` D | `y.f.[any-taint](T)` D | the provisional lane: the CURRENT read does not select the leaf (a concrete must premise has no applicable part in that read); `SAVED_DIRECT` selects it by the applicable part, so the result is D (`nativeRecordLanes`) | `sapp_r7_*` |
+| R7b | F: `x.[any-taint](T)` N | `a.[any-taint](T) → ret.f.[any-taint](T)` N | `SAVED_DIRECT` record | AT | none (no entry) | `y.f.[any-taint](T)` N | `y.f.[any-taint](T)` N | the definite lane: the CURRENT read selects the leaf (inside at the path), so N | `sapp_r7b_*` |
+| R8 | F: `x.f.$(T)` N | `a.f.$(T) → ret.$(T)` N | `SAVED_DIRECT` record | AT | none (no entry) | `y.$(T)` N | `y.$(T)` N | a `$` leaf at a `$` premise: inside at the path (and applicable) | `sapp_r8_*` |
+| R9 | `r.g.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_DIRECT` record | APART | none (no entry) | none | none | no path is a prefix of the other | `sapp_r9_*` |
+| R10 | F: `x.*(T)/∅` N (model); `x.*(T)/∅` D (engine) | `a.f.[any-taint](T) → ret.[any-taint](T)` N (a must premise, concrete mark) | `SAVED_DIRECT` record | BELOW | none (no entry) | none (model and engine) | `y.[rw-any](T)` D (model); engine Y1R: `r1.[any](T)` D, kind RW, the same | head: `SAVED_DIRECT` selects no STAR leaf above the premise. NEW: the record is read in the role `SAVED_OPPOSITE` (inside from above). The CURRENT read selects nothing, so in the engine the whole leaf is the pending-demotion lane, applied with the role CURRENT. The model applies the leaf in the role `SAVED_OPPOSITE` with no lane. The value is the same: the read from above gives D, and both kind clauses give `rw` for a premise that is not STAR. MEASURED: `SappY1rMustRecordTest` (below) | `sapp_r10_*` |
+| **Views** | *Views of the records of the other direction (A2), read on every offer by `SAVED_OPPOSITE`; a STAR leaf reads them also from above (`allowStarInside`). The same in both arms.* | | | | | | | | |
+| V1 | `r.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_OPPOSITE` view | BELOW | none (no entry) | `a.h.[ro-any]` D | `a.h.[ro-any]` D | inside from above (`allowStarInside`); `ro` by the ABOVE clause (`cover_above`); D (TR1) | `sapp_v1_*` |
+| V2 | `r.f.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_OPPOSITE` view | AT | none (no entry) | `a.h.*/∅` N | `a.h.*/∅` N | applicable and inside at the path | `sapp_v2_*` |
+| V3 | `r.[wo-any]` D | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_OPPOSITE` view | BELOW | none (no entry) | `a.h.[rw-any]` D | `a.h.[rw-any]` D | inside from above; a `wo` leaf read from above is not `wo` (`sub_read_not_wo`): `moveKind` gives `rw` | `sapp_v3_*` |
+| V4 | `r.*/{f}` N | `ret.f.*/∅ → y.h.*/∅` N | `SAVED_OPPOSITE` view | BELOW, `f` excluded | none (no entry) | none | none | the exclusion of the leaf holds the first accessor below it | `sapp_v4_*` |
+| **Run rows** | *Rows of the callee in this run (A5), read only when C2 gives the leaf a start; NEW also reads the rows of a PJ start of the leaf on its link by the MAY form (A6, PR).* | | | | | | | | |
+| C1 | F: `x.*/∅` N; `w` has the entry `a.[rw-any]` | `a.*/∅ → ret.*/∅` N | run row, own start | AT | `a.*/∅` N / `a.*/∅` N, no link | `y.*/∅` N | `y.*/∅` N | applicable and inside at the path (X3) | `sapp_c1_*` |
+| C2 | F: `x.*/∅` N; entry `a.[rw-any]` | `a.fr.*/∅ → ret.fr.*/∅` N | run row, another start (`a.fr.*/∅`), not a PJ link | BELOW | `a.*/∅` N / `a.*/∅` N, no link | none | none | CA13: the CURRENT read gives a STAR leaf nothing below it (`pr_current_none`); no entry lies below the leaf, so no PJ link | `sapp_c2_*` |
+| C3 | `r.*/∅` N (M1); `m1` has the entry `ret.f.[ro-any]` | `ret.f.*/∅ → y.h.*/∅` N | PR row: the row of the PJ start `ret.f.$` (key `ret.f.*/∅`) | BELOW | `ret.*/∅` N (EA1) / `ret.f.$` N (PJ), link `ret.f.*/∅` | none (from this row) | `a.h.[ro-any]` D | head: CA13. NEW: PR reads the row by the MAY form `ret.[ro-any]` D; this is the read of `SAVED_OPPOSITE` (`pr_eq_may_form`) | `sapp_c3_*` |
+| C4 | `r.*/∅` N (M1) | `ret.*/∅ → y.h.[ro-any]` D | EA1 row (head only; C5 stores it by IA1) | AT | `ret.*/∅` N (EA1) / `ret.f.$` N (PJ) | `a.h.[ro-any]` D | no row | head: inside at the path; `ro` by the AT clause of `callKind`. NEW: no EA1 start, and C5 without IA stores no row of `ret.*/∅` for this entry (`publishPj` gives none); the same fact comes from C3 by PR | `sapp_c4_*` |
+| C5 | `r.[ro-any]` D; entry `ret.f.[ro-any]` | `ret.f.*/∅ → y.h.*/∅` N | run row, own start `ret.f.$` (ES1) | BELOW | `ret.f.$` N / `ret.f.$` N, no link | `a.h.[ro-any]` D | `a.h.[ro-any]` D | inside from above (an `[any]` leaf, every read); `ro` by the ABOVE clause of `moveKind`; PJ needs a STAR leaf | `sapp_c5_*` |
+| C6 | F: `x.[any-taint]` N; entry `a.[rw-any]` | `a.f.*/∅ → ret.f.*/∅` N | run row, another start (`a.f.*/∅`) | BELOW | `a.[any-taint]` N / `a.[any-taint]` N | `y.f.[any-taint]` N | `y.f.[any-taint]` N | inside from above (a must leaf); `above` keeps the must tail, N. The shape of D7: only this row gives the N fact, so no position rule may skip run rows below a must leaf | `sapp_c6_*` |
+| C7 | F: `x.[any-taint]` N; entry `a.[rw-any]` | `a.f.*/∅ → ret.[ro-any]` D (FLOW) | run row, another start (`a.f.*/∅`) | BELOW | `a.[any-taint]` N / `a.[any-taint]` N | `y.[any-taint]` N | `y.[any-taint]` N | the key rule (`keyFires`): F, an N must leaf that holds the premise instance `a.f`, gives `[any-taint]/∅` N. The STAR leaf `x.*/∅` gets none from this row | `sapp_c7_*` |
+| C8 | `r.*(T)/∅` D; entry `ret.[rw-any](T)` | `ret.*(T)/∅ → ZERO` (a source in `m`) | run row, own start | AT | `ret.*(T)/∅` D / `ret.*(T)/∅` D | none | none | B: a ZERO result of a non-ZERO premise is a source discharge: a target, no fact. In F the same read gives `zero.$(ZERO)` D | `sapp_c8_*` |
+| C9 | `r.g.*/∅` N, field limit 1; entry `ret.[rw-any]` | `ret.*/∅ → y.h.*/∅` N | run row, own companion start `ret.$` (key `ret.*/∅`) | ABOVE | `ret.g.*/∅` N, `ret.$` N / the same | `a.h.[wo-any]` D | `a.h.[wo-any]` D | the call cut: `a.h.g.*/∅` N is over the field limit; the cut keeps `a.h`, kind `wo` (CT1). With the limit 5: `a.h.g.*/∅` N | `sapp_c9_*` |
+| C10a | F run 1: `x.f.*/{g}` N | `a.*/∅ → ret.*/∅` N | run row (run 1) | ABOVE | run 1: the leaf subscribes at every call (given) | `y.f.*/∅` D | `y.f.*/∅` D | the applicable read of run 1; the run-1 cover drops the exclusion and gives D. The leaf `x.f.*/∅` N gives `y.f.*/∅` N | `sapp_c10a_*` |
+| C10b | F run 1: `x.*/∅` N | `a.f.*/∅ → ret.*/∅` N | run row (run 1) | BELOW | run 1 (given) | none | none | the applicable part takes only leaves at or below the premise; a STAR leaf is inside from above only for `SAVED_OPPOSITE`; run 1 has no PJ and no PR | `sapp_c10b_*` |
+| **Targets** | *A target row binds the caller premise (A3 saved, A5t run, A6t PR). The caller layer is N. A `NormalTarget` (a sink) binds only N, and never in B.* | | | | | | | | |
+| T1 | F: `a.[any-taint](T)` N | `a.f.$(T) → sink` | saved target (`NormalTarget`) | BELOW | none (no entry) | N | N | inside from above (a must leaf); an N leaf binds N (D4a) | `sapp_t1_*` |
+| T2 | F: `a.[rw-any](T)` D | `a.f.$(T) → sink` | saved target (`NormalTarget`) | BELOW | none (no entry) | none (D, dropped) | none (D, dropped) | the leaf is selected (a `DemandTarget` there binds D), but its binding is D, and a sink binds only N | `sapp_t2_*` |
+| T3 | F: `a.*(T)/∅` N | `a.f.$(T) → sink` | saved target (`NormalTarget`) | BELOW | none (no entry) | none | none | `SAVED_DIRECT` selects no STAR leaf strictly above the premise; K8 changes records only (D4a) | `sapp_t3_*` |
+| T4a | F: `a.*(T)/∅` N (X5); `s` has the entry `a.f.$(T)` | `a.f.$(T) → sink` of the PJ start `a.f.$(T)` | run target (`NormalTarget`) on a PJ link | BELOW | `a.*(T)/∅` D (EA1) / `a.f.$(T)` N (PJ), link `a.f.$(T)` | none | none (D, dropped) | head: the CURRENT read selects no STAR leaf above the premise. NEW: the MAY form selects it, but the binding is D and a sink binds only N (`target_pr_demand_only`): no report from above | `sapp_t4a_*` |
+| T4b | F: `a.*(T)/∅` N (X5) | `a.f.$(T) → DemandTarget` of the PJ start `a.f.$(T)` | run target (`DemandTarget`) on a PJ link | BELOW | `a.*(T)/∅` D (EA1) / `a.f.$(T)` N (PJ), link `a.f.$(T)` | none | D | PR on a target row (A6t): the MAY form binds the `DemandTarget` as D | `sapp_t4b_*` |
+| T4c | B: `ret.*/∅` N (M1, PR-T1) | `ret.f.*/∅ → DemandTarget` of the PJ start `ret.f.$` | run target (`DemandTarget`) on a PJ link | BELOW | `ret.*/∅` N (EA1) / `ret.f.$` N (PJ), link `ret.f.*/∅` | none | D | as T4b | `sapp_t4c_*` |
+| T5 | B: `ret.*(T)/∅` D; entry `ret.[rw-any](T)` | `ret.*(T)/∅ → sink`, of the run and saved | run target and saved target (`NormalTarget`) | AT | `ret.*(T)/∅` D / `ret.*(T)/∅` D | none | none | in B a `NormalTarget` does not bind; a `DemandTarget` there binds D | `sapp_t5_*` |
+
+#### 3.7.1 Where CURRENT and NEW differ
+
+* R2: K8 (D3, the role form). A STAR leaf reads a same-direction record strictly below it as a view: `a.h.[ro-any]` D.
+  The head gives none.
+* C3: PR (A6, D6). The leaf reads the row of its PJ start on its link by the MAY form: `a.h.[ro-any]` D. The head
+  reads the row by the CURRENT read and gives none (CA13).
+* C4: no EA1. NEW has no EA1 start, so the EA1 row `ret.*/∅ → y.h.[ro-any]` D does not exist. The head gets
+  `a.h.[ro-any]` D from it; NEW gets the same fact from C3 by PR. The caller facts of M1 are equal.
+* T4b, T4c: PR on target rows (A6t). A `DemandTarget` of a PJ start binds D on its link; the head binds nothing from
+  that row.
+* T4a: the result is the same (none), but the reason differs. NEW selects the sink premise by PR and drops the D
+  binding (a sink binds only N, HC13).
+* The start column of C3, C4, T4a-T4c: the head starts the EA1 start `x.q.*/∅` at the leaf path; NEW starts the PJ
+  start at the entry path (no EA1) and records the PR link.
+* R10: K8 (D3). A STAR leaf reads a must-premise record strictly below it: `y.[rw-any](T)` D; the head gives none. The
+  engine arm Y1R gives the same value (measured below).
+
+#### 3.7.2 R10 in the engine (MEASURED, 9 Dec)
+
+Test `SappY1rMustRecordTest` on `proto/sapp-gate-20261209` (worktree `sapp-20261208/wt-gate`, commit `a4c3c5afd`).
+One forward restricted run (run 3), F `r1 = m(p)` in `k`:
+
+* `k` has the entry `x.[any](T)` (kind rw). `root` passes `c.[any](T)` D, so C2 gives `k` the start `x.*(T)/∅` D.
+  This start is the caller leaf. It is D, not N: in the engine a TAINT STAR fact comes only from a C2 start, which is
+  D. A source edge cannot have a STAR TAINT target (`CompiledEdge`: "A concrete exact premise cannot have a STAR
+  target"), and a STAR edge keeps the tail of the fact it moves. The model gives the same value for the N and the D
+  leaf (`#eval`; only the N leaf is pinned in Lean).
+* `m` has no entry, so it has no start. Its saved FORWARD record is `x.f.[any-taint](T) → ret.[any-taint](T)` N.
+
+| Arm | Reads of the leaf | Lanes | Fact at `r1` | `y1rCall` |
+| --- | --- | --- | --- | --- |
+| head (no arm) | `SAVED_DIRECT`: none | — | none | 0 |
+| `Y1R` | `SAVED_OPPOSITE`: `x.*(T)`; CURRENT: none | one lane, pending demotion (the whole leaf) | `r1.[any](T)` D, kind RW | 1 |
+
+Where the paths differ (the value does not):
+
+* The role. Engine: `SAVED_OPPOSITE` selects the leaf (`PersistedSummaryReplay.kt:38`), and
+  `RunMethodCallServices.applyRecord` (`:623`) applies the pending lane with the role CURRENT. Model: `readRecordR`
+  applies the whole leaf with the role `SAVED_OPPOSITE`.
+* The lane. Engine: `nativeRecordLanes` (`LocalRelationApplication.kt:21-29`) splits by the CURRENT read; here it
+  selects nothing, so the whole leaf is the pending-demotion lane, and the results are demoted to D. Model: `applyRaw`
+  demotes only in the role `SAVED_DIRECT`, so there is no lane here.
+* The layer. The leaf lies strictly above the premise. Engine `EdgeApplication.taint`: `put(Layer.DEMAND, aboveTail,
+  ...)`, with `aboveTail = ANY` for an `[any-taint]` target. Model `above`: `[any]` with the demand flag. So the
+  result is D with or without the demotion.
+* The kind. The engine's `kindOf` gives RW for an `[any-taint]` target (`else -> AnyKind.RW`). Its `callKind` and
+  `moveKind` also return RW for a premise that is not STAR (`ce.fromTail != Tail.STAR`). Lean `callKind` gives `rw`
+  for a `.must` conclusion, and both clauses give `rw` for a premise that is not STAR. So the role cannot change the
+  kind of a must-premise row.
+
+So for one STAR leaf and a must-premise record, the engine arm and the model agree. The test checks one leaf; a packet
+that the CURRENT read selects in part (two lanes) is not checked.
+
+#### 3.7.3 Not in the model
+
+* The loop sites: the replay at a loop boundary, the exit port in a memo key, and D9 (no memo). The model has one call
+  and no loop.
+* The layer of a target link: "D if the link is D" (§3.5 `bind`). `targetBind` reads the caller layer and the leaf
+  layer only, so a D start does not make a binding D in the model.
+* The store laws (LJ5, HS2) and C5 are inputs: the rows are given after the store. Only C4 checks C5 (`publishNew`,
+  `publishPj`) for the one row it needs.
+* The target of a source discharge (C8): the model drops the fact but does not produce the target.
+
 ## 4. C5 and the hand-off without IA
 
 Blurb: each PJ start is a C2 image inside its entry, so C5 binds it with the CURRENT test, `lookupPrefixes` finds its
@@ -883,7 +1010,7 @@ EAC10). VECTOR `ea1_dollar_vector` (any-kinds.md) stays.
 | K5 | the delivery of the rows of a PJ start (`SubscriptionManager.matches`, `RunMethodCallServices` row application) | the CURRENT read of the added fact | on a PJ link, the CURRENT read of `mayForm(c)`, for the publications whose premise is the PJ start (after NZ1). For a row this equals the `SAVED_OPPOSITE` read (`allowStarInside`, `Summary.kt:128`; the ABOVE clause, `EdgeApplication.kt:323`, `:360`), so either form can carry it (U3) |
 | K6 | `applyTarget` (`RunMethodCallServices.kt:507-522`) | the CURRENT read of the added fact | on a PJ link, the CURRENT read of `mayForm(c)` for the target rows of the PJ start: the binding is D (HC13). Not the `SAVED_OPPOSITE` role: it binds in the layer of the leaf |
 | K7 | the hand-off, NZ5c | CURRENT code; the EA1 exit | CURRENT code; the PJ exit |
-| K8 | only with D-E2 (b): every read of a same-direction record: at a call (`replayPersistedSummaries`, `PersistedSummaryReplay.kt:23-30`), in the loop replay (`MethodBlockRuntime.replaySaved`) and in the loop observation (`LocalRelationApplication.applyRecord`) | `SAVED_DIRECT`: a STAR leaf reads no record premise below it | rev 5: the role `SAVED_OPPOSITE` (as a view, E5). The role changes only the reads of a STAR leaf from above (`allowStarInside`, `Summary.kt:128`; the ABOVE clauses, `EdgeApplication.kt:323`, `:360`), so every other read stays as it is. For an admitted record the result equals the CURRENT read of `mayForm(c)` (`readRecordR_below`); the role also checks the exclusion of the leaf (`readRecordR_excluded`) and keeps its protection mask (`retainProtection`, `ApOps.kt:73`), which a new MAY-form fact does not. The provisional lane of a must premise (`nativeRecordLanes`) and the SA cover replays (SA3, SA4, `RunMethodCallServices.kt:732`) keep `SAVED_DIRECT` (memory rule: no cover beyond SA) |
+| K8 | only with D-E2 (b): every read of a same-direction record: at a call (`replayPersistedSummaries`, `PersistedSummaryReplay.kt:23-30`), in the loop replay (`MethodBlockRuntime.replaySaved`) and in the loop observation (`LocalRelationApplication.applyRecord`) | `SAVED_DIRECT`: a STAR leaf reads no record premise below it | rev 5: the role `SAVED_OPPOSITE` (as a view, E5). The role changes only the reads of a STAR leaf from above (`allowStarInside`, `Summary.kt:128`; the ABOVE clauses, `EdgeApplication.kt:323`, `:360`), so every other read stays as it is. For an admitted record the result equals the CURRENT read of `mayForm(c)` (`readRecordR_below`); the role also checks the exclusion of the leaf (`readRecordR_excluded`) and keeps its protection mask (`retainProtection`, `ApOps.kt:73`), which a new MAY-form fact does not. The provisional lane of a must premise (`nativeRecordLanes`) keeps the role CURRENT, as at the head; a STAR leaf above a must premise is all provisional, so its result is D (§3.7 R10, MEASURED). The SA cover replays (SA3, SA4, `RunMethodCallServices.kt:732`) keep `SAVED_DIRECT` (memory rule: no cover beyond SA) |
 
 The PJ link needs no new field: at the call the engine knows the caller leaf, the start and the callee entries
 (`readsPr`). The implementation can keep the link in the subscription that C2 makes for the start; that is a cache of a
@@ -999,8 +1126,9 @@ Model differences:
   start is checked by `emit` itself: HC10). The PR law needs a restricted run (`ctx.run1 = false`), the plain catalog,
   and a single caller leaf (the engine applies a row to each leaf of a caller access tree).
 * K8 in the role form (rev 5) is proved at a call, for one leaf and one record. The model has no loop replay or loop
-  observation (the other sites of K8), no protection mask, and no provisional lane of a must premise below a STAR leaf
-  (the CURRENT read does not select such a leaf, so its result is D in both roles).
+  observation (the other sites of K8) and no protection mask. For a must-premise record below a STAR leaf the model
+  reads the leaf in the role `SAVED_OPPOSITE` with no lane; the engine applies it as the pending-demotion lane with
+  the role CURRENT. The value is the same (§3.7 R10: MEASURED, `SappY1rMustRecordTest`).
 * The PR law is proved for the role parameter of `applyNew`; that the engine reads exactly the PJ links with the MAY
   form is a requirement on the code (K5, K6), checked by the proto (§10).
 * `targetBind` models `applyTarget` for one member at the callee base: the selection, the layer of the binding, and the
