@@ -629,7 +629,7 @@ row or a target row of this run. The position is that of the premise `j` against
 | D6 | run row | BELOW a STAR leaf | only on the PR links, A6 | NEW with PJ | M1 (§5.1); B12 |
 | D7 | run row | BELOW a must leaf | yes, A5 | CURRENT | without them (arm X1c) four engine tests (`SappX1cBreakTest` a5, a6, c2, c3) lose the N fact `r1.a.[any-taint]`: the leaf `x.[any-taint]` gets it only from the N STAR row of the start `x.a.*` of another caller; its own start gives D |
 | D8 | run row | BELOW an `[any]` leaf | yes, A5 | CURRENT | without them (arm X1cM) the tests `r1`, `r1b` lose `r1.[any](T)` D: at the head an EA1 start lies above its entry, and its row is the only carrier; in B run 2 (EE1, `r3`) the own start of an `[any]` leaf at a STAR entry is `x.p.$`, narrower than the start `x.p.*/{h}` of another caller |
-| D9 | saved summary | a repeat of an earlier offer in the run | yes (no memo) | CURRENT | a memo that skips the saved replay of a repeated offer is correct only with the destination in its key (the exit port at a loop boundary: without it `LoopBlockBreakFindingTest` loses its finding). With the key it gives equal results, but on Conductor the loop memo costs +10-12 % time and +0.7-1.16 GB heap (0.4-4 % loop repeats). The call-only memo: §3.6.1 |
+| D9 | saved summary | a repeat of an earlier offer in the run | yes (no memo) | CURRENT | a memo that skips the saved replay of a repeated offer is correct only with the destination in its key (the exit port at a loop boundary: without it `LoopBlockBreakFindingTest` loses its finding). With the key it gives equal results, but on Conductor the loop memo costs +0.7-1.16 GB heap after GC (0.4-4 % loop repeats). The call-only memo passes the gate but gains nothing: the repeated A1-A3 work is 0.32 % of the CPU on Conductor (§3.6.1). So the cheapest rule is no memo |
 
 The principle:
 
@@ -643,8 +643,9 @@ The principle:
   start of another caller can lie above its entry (EA1), be wider than the own start (EE1, run 2), or carry an N claim
   that the own start does not carry (a deeper start of another form). So no rule by position alone can skip a run row,
   except for the STAR leaf, which claims nothing below its path: it reads its own PJ links (D6).
-* The repeats are not the cost: a repeated offer gives no new result (the outputs are deduplicated), and a memo of the
-  offers costs more than the repeated work at loop boundaries.
+* The repeats are not the cost: a repeated offer gives no new result (the outputs are deduplicated). At loop
+  boundaries a memo of the offers costs more memory than it saves; at calls the repeated work is 0.32 % of the CPU on
+  Conductor (§3.6.1).
 
 So the minimal sound set is the head set plus D3 (and D6 with PJ). The census shows where the redundant work is: run
 rows below a leaf that the leaf does not own (0 uncovered results on three projects) and repeats (7-41 % of the
@@ -655,9 +656,13 @@ no position rule finds the redundant part of it.
 
 | Rule | Arm | Suites | OWASP | Stirling-PDF | Conductor | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| D3 | Y1R (every same-direction record read in the role `SAVED_OPPOSITE`; the provisional lanes and the SA cover replays keep their roles) | 3 pins, 0 behavior; T1 recovered | 2,633 equal; time equal; 0 reads | 36 equal; time in the range of two head launches; 605 call and 1,511 loop reads | 7 equal; runs 1-5 731 s (heads 770, 757 s); memory in the head range; 13,634 call and 8,599 loop reads | PASS |
-| D9 | R0 (call memo and loop memo with the exit port) | 1 pin, 0 behavior | equal | equal; RSS +300 MB | equal; runs 1-5 +10-12 %; heap after GC +0.7-1.16 GB | FAIL |
-| D9 | R0C (call memo only) | (running) | | | | (running) |
+| D3 | Y1R (every same-direction record read in the role `SAVED_OPPOSITE`; the provisional lanes and the SA cover replays keep their roles) | 3 pins, 0 behavior; T1 recovered | 2,633 equal; time equal; 0 reads | 36 equal; time in the range of two head launches; 605 call and 1,511 loop reads | 7 equal; runs 1-5 731 s (heads 770, 757, 744 s); memory in the head range; 13,634 call and 8,599 loop reads | PASS |
+| D9 | R0 (call memo and loop memo with the exit port) | 1 pin, 0 behavior | equal | equal; RSS +300 MB | equal; heap after GC +0.7-1.16 GB in runs 4-6; GC pauses 36 s (others 23-24 s) | FAIL (memory) |
+| D9 | R0C (call memo only: a repeated offer skips A1-A3, keeps C2) | 1 pin, 0 behavior | equal; time and memory in the head range | equal; time in the head range; RSS +90 MB | equal; memo 0.34-0.73 million entries (about 45 MB); 8-41 % of the call offers skipped; time in the head range | PASS, no gain: the skipped work is 0.32 % of the CPU (14.4 of 4,489 s, timed by a shadow arm) |
+
+Engine time on Conductor varies by up to 17 % between launches of one build (run 5: 210-292 s), so a time change
+below that is not visible with one launch. All A1-A3 work, first offers included, is 1.7 % of the CPU on Conductor,
+4.4 % on Stirling-PDF and 0.2 % on OWASP: the reads of saved summaries at calls are not where the time goes.
 
 K8 adds no project result: its gain shows only in the tests. The SA cover sets do not change: a shadow that computes
 each cover also in the role `SAVED_OPPOSITE` finds 0 changed sets of 230 on Stirling-PDF. Data:

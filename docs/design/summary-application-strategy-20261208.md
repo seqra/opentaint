@@ -5,7 +5,8 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: RUNNING. §8.1-§8.6 are done; §9 rev 2: D3 passes the gate, D8 and D9 (with the loop memo) fail; the call-only D9 (R0C) is in the gate.
+Status: DONE (9 Dec). The rule is §9 rev 2 = `spec/pj-pr.md` rev 5 §3.6: the head reads plus D3 (K8 in the role form;
+PASS) and D6 with PJ (blocked by the PJ stall, §8.4). Every skip rule fails (D7, D8 by tests; D9 by memory or no gain).
 
 ## 1. The question
 
@@ -242,15 +243,21 @@ tests), rule suite OK 786.
 | Rule | Arm | Suites | OWASP | Stirling-PDF | Conductor | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | D3 | Y1R | dataflow 3 pins (2 `OrdinaryAlignment` old-loss pins, 1 `NestedSavedReplayCycleComponents` pin "a same-direction record is not read from above"; its Y1R result is D, equal to the opposite view result there), 0 behavior; root 20 (T1 broad recovered); jvm 0; rules OK 786 | 2,633 equal, time equal, 0 Y1R reads | 36 equal; time between the two heads; 605 call + 1,511 loop reads | 7 equal; runs 1-5 731 s (heads 770, 757); heap in the head range; 13,634 call + 8,599 loop reads | **PASS** |
-| D9 | R0 (call memo + loop memo with the exit port) | 1 pin (`SelectedCallPolicyTest` counts saved replays), 0 behavior | equal, time equal | equal; RSS +300 MB | equal; runs 1-5 847 s (+10-12 %); heap after GC +0.7 to +1.16 GB in runs 4-6 | **FAIL** |
+| D9 | R0 (call memo + loop memo with the exit port) | 1 pin (`SelectedCallPolicyTest` counts saved replays), 0 behavior | equal, time equal | equal; RSS +300 MB | equal; runs 1-5 847 s (in the launch noise); heap after GC +0.7 to +1.16 GB in runs 4-6 | **FAIL** (memory) |
+| D9 | R0C (call memo only) | 1 pin, 0 behavior | equal; time, memory in range | equal; RSS +90 MB | equal; runs 1-5 704 s (heads 770, 757, 744); memo about 45 MB | **PASS, no gain** (0.32 % CPU) |
 | D8 | X1CM | 0 behavior before the review tests; `r1`, `r1b` (and the gate's `d2a`, `d2b`, `d4a`) break | - | - | - | **FAIL** |
 
 * Y1R adds no project result: the gain shows only in the tests (T1, `OrdinaryAlignment` 165 broad).
 * SA covers: the cover replay keeps `SAVED_DIRECT` and `CURRENT`, so the cover sets are the head's. A shadow that
   also computes each cover in the Y1R role finds 0 changed sets of 5 (root suite) and 0 of 230 (Stirling-PDF).
 * R0 memo: up to 5.28 million entries in one run (Conductor run 6), 4.8 million of them at loop boundaries, with
-  0.4-4 % loop repeats; about 200-350 B per entry by the heap. Call repeats are 7.5-39.6 % on Conductor (runs 2-6)
-  with about 0.4-0.9 million call entries per run. The cost is the loop memo. A call-only form (R0C) is in the gate.
+  0.4-4 % loop repeats; about 200-350 B per entry by the heap. The time loss first seen (+10-12 % on Conductor runs
+  1-5) is within the launch noise (a later head launch and the shadow arm R0CT: up to 17 % between launches); the
+  memory loss stands (GC pauses 36 s against 23-24 s).
+* R0C (call memo only, `e3356765e`): suites as R0 (1 pin); OWASP, Stirling-PDF and Conductor equal, time and memory in
+  the head range; memo 0.34-0.73 million entries per run (about 45 MB); 8-41 % of the Conductor call offers skipped.
+  The shadow arm R0CT times the repeated A1-A3 work: 14.4 s of 4,489 CPU s on Conductor (0.32 %). All A1-A3 work is
+  1.7 % of the CPU on Conductor, 4.4 % on Stirling-PDF, 0.2 % on OWASP. PASS by rule 6, no gain.
 
 ### 8.1 The census (shadow mode, MEASURED)
 
@@ -300,7 +307,7 @@ D8 is withdrawn (F2, F3); D9 keys the destination (F1); the principle has new wo
 | D6 | run row | BELOW a STAR leaf | only on its PJ link, by the MAY form (PR) | NEW with PJ | M1 (`spec/pj-pr.md` §5.1); B12 open (`spec/pj-pr.md` §3.4.3) |
 | D7 | run row | BELOW a must leaf | yes | CURRENT | X1c break (`SappX1cBreakTest` a5, a6, c2, c3): a deeper start of another form carries the N claim |
 | D8 | run row | BELOW an `[any]` leaf, not the leaf's own start | **yes** (rev 1 candidate "no" is withdrawn) | CURRENT | review F2 (`r1`, `r1b`): at the head an EA1 start lies above its entry, and its row is the only carrier of `r1.[any](T)` D; F3 (`r3`): in B run 2 the own start of an `[any]` leaf at a STAR entry is `x.p.$`, narrower than the EE1 start `x.p.*/{h}` of another caller; no measured gain |
-| D9 | saved summary | the same (site, caller ref or link, offered packet, destination) was offered earlier in the run | candidate: skip the saved replay (A1-A3, loop `replaySaved`); keep C2 and the subscription | NEW, OPEN | repeat census 7-41% at calls; F1: without the destination (the exit port at a loop boundary) the skip loses findings (`LoopBlockBreakFindingTest`); with it (R0E) 0 of 83 fail; F9: the rest of the offer is idempotent; gate running |
+| D9 | saved summary | the same (site, caller ref or link, offered packet, destination) was offered earlier in the run | **yes** (no memo; rev 1 candidate "skip" is withdrawn) | CURRENT | F1: without the destination (the exit port at a loop boundary) the skip loses findings (`LoopBlockBreakFindingTest`); with it the loop memo fails on memory (§8.6); the call-only memo R0C passes but the skipped work is 0.32 % of the Conductor CPU |
 
 Why (the principle):
 
@@ -317,8 +324,9 @@ Why (the principle):
   leaf, except the STAR leaf: it claims nothing below its path, and with PJ it reads its own link (D6).
 * A repeated offer with the same destination gives nothing new (D9, candidate; F9).
 
-Gate (§8.6): D3 in the Y1R form PASSES. D9 with the loop memo FAILS (Conductor time +10-12 %, heap +0.7-1.16 GB);
-the call-only form R0C is in the gate. D8 FAILS (withdrawn).
+Gate (§8.6): D3 in the Y1R form PASSES. D9 with the loop memo FAILS on memory (Conductor heap +0.7-1.16 GB); the
+call-only form R0C passes with no gain (0.32 % of the CPU). D8 FAILS (withdrawn). So the rule is the head plus D3 (and
+D6 with PJ).
 
 Spec: `spec/pj-pr.md` rev 5 (`09a92cdb1`) §3.6 states this rule (D7, D8, D9 as CURRENT reads with their break
 tests); K8 there is D3 in the role form, with the Lean model `readRecordR`, `applyAtCallR` and the theorems
@@ -330,4 +338,22 @@ role form `applyAtCallR` has the check (`readRecordR_excluded`).
 
 ## 10. Blind spots
 
-(to fill)
+| # | Item | Status |
+| --- | --- | --- |
+| BS1 | One launch per project per arm, on a shared machine (load 9-15); Conductor time varies by up to 17 % between launches of one build | MEASURED noise; a time effect below it is not visible |
+| BS2 | D3 adds no project result: its need is shown by tests only (T1, `OrdinaryAlignment` 165) | MEASURED |
+| BS3 | D7, D8: the losses without the run rows below a leaf are in single engine runs (a lost N or D fact); a lost source/sink pair over a full iteration is not shown | MEASURED (tests); the census found 0 such results on three projects |
+| BS4 | D8 under PJ: the EE1 cell of B run 2 (`r3`) is a policy test; the engine effect is not built | INFERENCE |
+| BS5 | D6 (PR) is not gated: PJ fails on Stirling-PDF (§8.4, an EXACT enumeration in one loop fed by more precise PJ conclusions) | OPEN: needs a rule for the loop enumeration, or the PJ conclusions, before a PJ gate |
+| BS6 | The census, ablation and gate ran on the head (`74d6b63a0`), not on PJ; under PJ, EA1 starts are gone, so the class of D8 (an EA1 start above its entry) shrinks, but EE1 stays | INFERENCE |
+| BS7 | The R0C timing covers the A1-A3 block only; work downstream of a repeat is deduplicated later and is not timed | MEASURED (block), INFERENCE (downstream) |
+| BS8 | The Lean model of K8 is one leaf and one record at a call; the loop sites and the protection mask are not modeled | PROVED (model); the gate covers the loop sites |
+
+## 11. Decisions for the user
+
+| # | Question | Options (recommendation first) |
+| --- | --- | --- |
+| D-E2 (`spec/pj-pr.md` §11) | How wide is PR / K8? | (b) in the role form: every same-direction record strictly below a STAR leaf read as a view (D3). The test T1 needs it at the head, it passes the gate, and it does not need PJ; (a) PJ links only: keeps the T1 loss |
+| D-S1 | Land D3 alone on the head before PJ? | (a) yes: it is independent of PJ (T1 is a head loss) and passed the gate; an implementation proposal first; (b) wait for PJ |
+| D-S2 | The PJ stall (BS5) | (a) a design round on the loop enumeration of EXACT leaves (`decodeMimeHeader`), before PJ lands; (b) drop PJ and keep EA1 + IA |
+
