@@ -5,12 +5,14 @@ head); it does not change any-kinds.md (D-P2). No engine change. This spec drops
 (any-kinds.md §4.4) and IA1-IA4 (§5.2), and adds PJ (C2) and PR (the read). Design, traces and the check of the ideas
 of `demand-idea.md`: `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2). Lean: `spec/lean/ApSpec/PjPr.lean`
 (namespace `ApSpec.PjPr`, on top of `ApSpec.AnyKindsEmission`; 36 theorems) and `spec/lean/ApSpec/PjPrOps.lean`
-(namespace `ApSpec.PjPrOps`, on top of `ApSpec.AnyKindsOpsExamples`; 25 theorems on the executable operations and 45
+(namespace `ApSpec.PjPrOps`, on top of `ApSpec.AnyKindsOpsExamples`; 31 theorems on the executable operations and 50
 example checks); `lake build` passes; axioms: `propext`, `Quot.sound` only (§12). Rev 2 (8 Dec): the user answers
 (§11); PJ-S has the TAINT start only (§2.2); PR also binds the target rows of a PJ start (§3.1, HC13); the D-E2
 analysis with the examples X1-X5 and the hidden change HC14 (§3.4). Rev 3 (8 Dec): D-P1 (a); the user review of X1-X3
 and the store laws LJ5, HS2 (§3.4.1, §3.4.3). Rev 4 (8 Dec): the full algorithm of the summary application at a call
-with PR (§3.5).
+with PR (§3.5). Rev 5 (9 Dec): the decision rule for every summary source, from a census, ablation arms, tests written
+first, a review and a gate (§3.6); K8 in the role form, and the test T1 that shows a route needs the C4b read at the
+head (§3.4.2, §3.5, §8).
 
 Requirements:
 
@@ -115,7 +117,7 @@ CURRENT versus NEW for each change: §2 (PJ: the cells), §3 (PR: the read and t
 | HC11 | PO-E2-4 (§4.2.2) | the FLOW start that covers a TAINT STAR start of a TAINT-only pair is the PJ start at the FLOW entry `e'`, not `e.*/∅` | `covered(T)` holds inside `region(e')` only; the FLOW record or pair at `e'` serves the TAINT `ro` leaves (§4.3) | PROVED `taint_added_flow_cover_pj`, `pj_covers_taint_star` (with the VECTOR part); the rest INFERENCE (B24); MEASURED (carrier) on E2V1 wrapped |
 | HC12 | the static carry (SC1) | `c2Pj` applies PJ to the carry entry too | the carry entry is at the path of its own added fact, so the PJ condition fails | VERIFIED (the definition of `carryEntryNew`) |
 | HC13 | source/sink: the target rows | a target row of a PJ start (a sink in F, a `DemandTarget` such as a source hit) lies below the caller leaf, so the CURRENT `applyTarget` does not bind it (`RunMethodCallServices.kt:513`). r43 bound the target rows of the EA1 start at the leaf path. The EA1 start reaches a target of the entry part only through a read from above, which gives D (BR7, as in HC2). So r43 bound such a target as D: a `DemandTarget` gave demand, a sink gave no report (`applyTarget` drops a D sink binding, `:518`) | PR binds it as the MAY form does: a `DemandTarget` as D, a sink not at all. That is the r43 binding. The read of `SAVED_OPPOSITE` would bind it in the layer of the leaf, so an N STAR leaf would report a sink that r43 does not report (an unverified result change); the MAY form avoids it | PROVED `target_pr_demand_only`, `target_pr_selects`, `pr_target_b`, `pr_target_f` (with the VECTOR of the role form); INFERENCE: r43 binds D (BR7); no example of §5 has a target inside the entry (test M7, §9) |
-| HC14 | the direction of the record of the entry region | an N row of a PJ start is a record of the direction of the run of the call | r43 kept that flow in a record that a later run of the same direction reads at the leaf: an EA1 record at the leaf path (an N EA1 row), or the record of the other direction from the re-analysis of the region (a D EA1 row; its view is read from above). With (2) a later run of the same direction, with no entry of the callee below the leaf, reads the PJ record not at all (§3.4 X4, C4a) | PROVED (the reads) `de2_x4`; OPEN whether a route needs it; D-E2 (b) keeps the read |
+| HC14 | the direction of the record of the entry region | an N row of a PJ start is a record of the direction of the run of the call | r43 kept that flow in a record that a later run of the same direction reads at the leaf: an EA1 record at the leaf path (an N EA1 row), or the record of the other direction from the re-analysis of the region (a D EA1 row; its view is read from above). With (2) a later run of the same direction, with no entry of the callee below the leaf, reads the PJ record not at all (§3.4 X4, C4a) | PROVED (the reads) `de2_x4`; C4a: OPEN whether a route needs it; C4b: a route needs it at the head (rev 5, T1, §3.6); D-E2 (b) keeps the read |
 
 # Part B. The rules
 
@@ -451,8 +453,8 @@ static Obj k10(Obj x) { s(x); return x; } // start x.*(T)/∅ N: x.*(T)/∅ N at
 | C1 | E1, E2: the rows of another TAINT start strictly below the leaf, at the entry of a PJ start: a TAINT `$` start where PJ gives `x.p.*(markT)/∅`; the run-2 start `x.p.*(markT)/∅` below a TAINT STAR entry (EE1) where PJ gives `x.p.$(markT)`; a concrete must start (F). A FLOW `$` start has the PJ premise (NZ1), so it is not in C1 | X1, `de2_c1_must` | no: the result of the PJ row is at the same position (INFERENCE, C2K). (1) adds a D fact and a pair there, in every order | r43 reads none of them |
 | C2 | E1, E2: the rows of a first-field-end start below the entry of a PJ start | X2 | no. An aligned N row leaves the store under the PJ row (LJ5), so (1) reads it only when it is published before the PJ row; then (1) adds a D fact and a pair | r43 reads none of them |
 | C3 | E1, E2: the rows of a deeper start below an entry at the path of the leaf (CA13 class) | X3 | no. As C2: (1) reads an aligned N row only in the order S2, S1; then it adds a D fact below the N fact, and HS2 keeps it (new demand) | r43 = (2) |
-| C4a | E3: a same-direction record of a PJ start (a PJ row that was N), when the callee has no entry below the leaf in the run | X4 | OPEN | (2) loses a read that r43 has (HC14) |
-| C4b | E3: a same-direction record of another start below the leaf, under the same condition | X4b | OPEN | r43 = (2): a gap of the head |
+| C4a | E3: a same-direction record of a PJ start (a PJ row that was N), when the callee has no entry below the leaf in the run | X4 | OPEN (no program shows it) | (2) loses a read that r43 has (HC14) |
+| C4b | E3: a same-direction record of another start below the leaf, under the same condition | X4b | yes (rev 5): T1 (§3.6) loses a confirmed finding at the head; K8 keeps it | r43 = (2): a gap of the head |
 | T | E2, E4: target rows below the leaf, bound by the role | X5 | no; (1) adds reports | (2) = r43 |
 
 Why C4a occurs: PJ analyzes the entry region in the run of the call (B run 2 in M1), so an N row of the region becomes
@@ -468,7 +470,7 @@ The options for D-E2:
 | Option | What PR reads | C1, C2 | C3 | C4a | C4b | Targets |
 | --- | --- | --- | --- | --- | --- | --- |
 | (a) = (2) | the rows and targets of the PJ starts on their links | out (no loss) | as r43 | lost (HC14) | as r43 (not read) | as r43 |
-| (b) | (a), and also every same-direction record (E3) strictly below a STAR leaf, as the MAY form reads it | out (no loss) | as r43 for the rows of the run. Records: an aligned N record leaves the record store under the record at the path of the leaf, in every order (§3.4.3); a record that is not covered gives new demand, as E5 gives now for the views | read, as r43 | read (new against r43) | as r43: a saved target (E4) is a sink, and the MAY form binds no sink |
+| (b) | (a), and also every same-direction record (E3) strictly below a STAR leaf, as a view is read (rev 5: the role `SAVED_OPPOSITE`; for an admitted record this is the read of the MAY form) | out (no loss) | as r43 for the rows of the run. Records: an aligned N record leaves the record store under the record at the path of the leaf, in every order (§3.4.3); a record that is not covered gives new demand, as E5 gives now for the views | read, as r43 | read (new against r43) | as r43: a saved target (E4) is a sink, and the MAY form binds no sink |
 | (c) = (1) | every summary edge strictly below a STAR leaf, by the role `SAVED_OPPOSITE` | C1: a D fact and a pair more; C2: the same in the order S2, S1 (no new route) | new demand in the order S2, S1 (X3) | read | read | new reports (X5) |
 
 Recommendation: (b). It keeps the r43 read of X4 without a link and without a store over the barrier; it treats the
@@ -477,6 +479,11 @@ records of the two directions alike (E5 reads the views from above now, E3 does 
 the order of the publications in C2 and C3; the targets). Its cost is more D demand in C4b and for the records that the
 record store does not cover, which the gate measures (counter P-6, §10). (a) is the rule of §3.1 as written; with (a)
 HC14 stays, and the proto must show that no route needs C4a. D-E2 stays OPEN.
+
+Rev 5: the test T1 (`SummaryApplicationSoundnessTest`, `SummaryApplicationSample.java`, the prefix-return loss of 17
+Nov) shows that a route needs C4b at the head: the head ends with no confirmed finding in the broad entries, and K8
+keeps it. K8 in the role form passes the gate on OWASP, Stirling-PDF and Conductor (§3.6). So (a) keeps a gap of the
+head that a test shows, and the recommendation (b) is stronger. D-E2 stays OPEN for the user.
 
 #### 3.4.3 The store laws and PR
 
@@ -527,7 +534,8 @@ applyAtCall(c, m):
   -- A1, A2: the saved records, on every offer; no start is needed      (replayPersistedSummaries, PersistedSummaryReplay.kt:22-44)
   A1   for each record R of m, direction d, premise around c (byEntry):  apply(c, R, SAVED_DIRECT)
          -- the applicable part, and the inside part at the path (a STAR c)
-  A1'  [D-E2 (b) only] if c is STAR: for each such R with premise strictly below c:  apply(mayForm(c), R, CURRENT)
+  A1'  [D-E2 (b) only, K8] if c is STAR: for each such R with premise strictly below c:  apply(c, R, SAVED_OPPOSITE)
+         -- = apply(mayForm(c), R, CURRENT) when E(c) admits the first accessor below c (pr_eq_may_form); else nothing
   A2   for each view V of a record of m of the other direction, output around c (byExit, forEachReversedAt):
          apply(c, V, SAVED_OPPOSITE)
          -- the applicable part, and the inside part, also from above (allowStarInside; the ABOVE clause of the kinds)
@@ -565,7 +573,7 @@ bind(a, t, role):                        -- one leaf and one target row (applyTa
 | # | Source | When | Read | What a STAR leaf `c` reads | Label | Lean |
 | --- | --- | --- | --- | --- | --- | --- |
 | A1 | same-direction records | every offer | `SAVED_DIRECT` | applicable; inside at the path | CURRENT | `applyAtCall`, `call_record_at_path` |
-| A1' | same-direction records strictly below `c` | every offer | CURRENT read of `mayForm(c)` | inside, from above | NEW only with D-E2 (b) (K8) | `applyAtCallB`, `call_x4` |
+| A1' | same-direction records strictly below `c` | every offer | `SAVED_OPPOSITE` (as a view); for an admitted record equal to the CURRENT read of `mayForm(c)` | inside, from above; the result is D | NEW only with D-E2 (b) (K8; rev 5: the role form) | `applyAtCallR`, `readRecordR_below`, `readRecordR_excluded`, `applyAtCallR_mem`, `call_x4_role`, `call_excl_role` |
 | A2 | views of the opposite records | every offer | `SAVED_OPPOSITE` | applicable; inside, also from above | CURRENT | `call_x4` (the r43 view) |
 | A3 | saved targets (F) | every offer | `SAVED_DIRECT` (CURRENT for a must premise) | applicable; inside at the path | CURRENT | `targetFires` |
 | A4 | C2 | every offer | — | the starts; the PR links `PR(c)` | NEW: PJ in place of EA1 (§2) | `c2Pj`, `emitPj_on` |
@@ -588,8 +596,72 @@ PROVED: `readRunRow_off` (PR adds results only on the PR links), `applyAtCall_no
 application is the CURRENT one: A1, A2, A5), `pr_eq_may_form` (A6 on a row is the read of `SAVED_OPPOSITE`),
 `target_pr_demand_only` (A6t binds only D). Checks: `call_m1` (M1: PR gives `a.h.[ro-any]` D, the CURRENT read nothing),
 `call_x4` (X4: (a) nothing, (b) `a.h.[ro-any]` D, the r43 view by A2 the same), `call_x3` (X3: CURRENT, (b) adds
-nothing), `call_record_at_path` (A1 needs no start). The model `applyAtCall` takes the rows after the store laws
+nothing), `call_record_at_path` (A1 needs no start). K8 in the role form (rev 5, model `readRecordR`, `applyAtCallR`):
+`direct_star_above_none` (the head `SAVED_DIRECT` read gives a STAR leaf nothing from a record strictly below it),
+`readRecordR_below` (the role read of an admitted record equals the MAY-form read), `readRecordR_excluded` (the role
+read gives nothing when the exclusion of the leaf holds the first accessor below it), `readRecordR_off`,
+`applyAtCallR_mem` (the role form adds to `applyAtCall` exactly the MAY-form reads of the admitted records strictly
+below a STAR leaf), `applyAtCallR_not_star` (it changes no other leaf). Checks: `call_x4_role` (X4: `a.h.[ro-any]` D, as
+`applyAtCallB`), `call_excl_role` (the leaf `r.*/{f}`: the role form gives nothing, `applyAtCallB` gives `a.h.[ro-any]`
+D: the MAY-form model of rev 4 lacks the exclusion check), `call_x3_role`, `call_m1_role`, `call_not_star_role`. The model `applyAtCall` takes the rows after the store laws
 (§3.4.3) and the C2 output as inputs; the targets are `targetBind` and `targetPr`.
+
+### 3.6 Which summary edge a leaf reads (the decision rule)
+
+Blurb: the answer, per source and position, to the question "does this caller leaf need this summary edge?". It comes
+from the summary application campaign (`docs/design/summary-application-strategy-20261208.md` §8, §9): a shadow
+census on three projects, ablation arms that skip one class each, tests written first, a review that attacks the rule,
+and a gate. Every row is a read of §3.5. Only D3 (K8) is NEW; every skip rule that the campaign tried fails, and the
+table says why.
+
+Words: a *saved summary* is a same-direction record, a view of an opposite record, or a saved target; a *run row* is a
+row or a target row of this run. The position is that of the premise `j` against the leaf `c`: ABOVE (the region of
+`j` holds `c`), AT, or BELOW (`j` strictly below the path of `c`).
+
+| # | Source | Position | Read | Label | Why it is needed (a test or a measured loss without it) |
+| --- | --- | --- | --- | --- | --- |
+| D1 | saved summary | ABOVE, AT | yes, A1-A3 | CURRENT | without them (arms X2, X3) the suites lose findings (`HistoricalFixedResidual`, `LoopBlockDeepNoLeave`, `LoopMarkOrigin`; `LoopBlockExitBoundaryFinding`, `StaticGroupProtocolHandoff`, ...). The census: records and views give N rows (identities; N where the run gives D) that the run of the call does not give, also when C2 gives the leaf a start |
+| D2 | view | BELOW | yes, A2 from above | CURRENT | without it (arm X4) `OrdinaryAlignment` 165, `x4Twice`, `x4TwiceAt` and 14 generated programs lose findings |
+| D3 | same-direction record | BELOW a STAR leaf | yes, A1' in the role `SAVED_OPPOSITE` | NEW (K8, D-E2 (b)) | T1: the head loses the finding (0 confirmed); with the read, 1. Also `OrdinaryAlignment` 165 broad. PROVED: the result is the D MAY-form result of an admitted record (`readRecordR_below`, `applyAtCallR_mem`) |
+| D4 | same-direction record | BELOW an `[any]` or must leaf | yes, A1 | CURRENT | (the head reads it) |
+| D4a | saved target | BELOW | a must leaf binds N; an `[any]` leaf binds D (a `NormalTarget` drops it); a STAR leaf does not bind | CURRENT | the review (F8) |
+| D5 | run row | ABOVE, AT | yes, A5 | CURRENT | without the rows of other starts at the path (arm X1a) the key rule test K1 loses its finding: the row of another start carries the flow |
+| D6 | run row | BELOW a STAR leaf | only on the PR links, A6 | NEW with PJ | M1 (§5.1); B12 |
+| D7 | run row | BELOW a must leaf | yes, A5 | CURRENT | without them (arm X1c) four engine tests (`SappX1cBreakTest` a5, a6, c2, c3) lose the N fact `r1.a.[any-taint]`: the leaf `x.[any-taint]` gets it only from the N STAR row of the start `x.a.*` of another caller; its own start gives D |
+| D8 | run row | BELOW an `[any]` leaf | yes, A5 | CURRENT | without them (arm X1cM) the tests `r1`, `r1b` lose `r1.[any](T)` D: at the head an EA1 start lies above its entry, and its row is the only carrier; in B run 2 (EE1, `r3`) the own start of an `[any]` leaf at a STAR entry is `x.p.$`, narrower than the start `x.p.*/{h}` of another caller |
+| D9 | saved summary | a repeat of an earlier offer in the run | yes (no memo) | CURRENT | a memo that skips the saved replay of a repeated offer is correct only with the destination in its key (the exit port at a loop boundary: without it `LoopBlockBreakFindingTest` loses its finding). With the key it gives equal results, but on Conductor the loop memo costs +10-12 % time and +0.7-1.16 GB heap (0.4-4 % loop repeats). The call-only memo: §3.6.1 |
+
+The principle:
+
+* Saved summaries are the N rows of earlier runs, each restricted to the demand of its run (C5; merged by LJ5; D rows
+  are not saved). They serve the demand of the caller after the call, which the run of the call does not serve: so a
+  leaf reads a saved summary at every position where the premise region meets the leaf region. Below a STAR leaf the
+  read is from above, as a view (`allowStarInside`): the leaf claims no identity below its path (`cover_above`), so the
+  result is D. A saved summary is complete only for the exits that an earlier run asked for, so D3 closes the 17 Nov
+  loss only for those exits.
+* Run rows are restricted to the callee demand of this run, and the starts of the run are not ordered by position: a
+  start of another caller can lie above its entry (EA1), be wider than the own start (EE1, run 2), or carry an N claim
+  that the own start does not carry (a deeper start of another form). So no rule by position alone can skip a run row,
+  except for the STAR leaf, which claims nothing below its path: it reads its own PJ links (D6).
+* The repeats are not the cost: a repeated offer gives no new result (the outputs are deduplicated), and a memo of the
+  offers costs more than the repeated work at loop boundaries.
+
+So the minimal sound set is the head set plus D3 (and D6 with PJ). The census shows where the redundant work is: run
+rows below a leaf that the leaf does not own (0 uncovered results on three projects) and repeats (7-41 % of the
+record and view applications at calls). The tests D7 and D8 show that the first class is needed in some programs, and
+no position rule finds the redundant part of it.
+
+#### 3.6.1 The gate of D3 and D9 (MEASURED, one launch per project)
+
+| Rule | Arm | Suites | OWASP | Stirling-PDF | Conductor | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| D3 | Y1R (every same-direction record read in the role `SAVED_OPPOSITE`; the provisional lanes and the SA cover replays keep their roles) | 3 pins, 0 behavior; T1 recovered | 2,633 equal; time equal; 0 reads | 36 equal; time in the range of two head launches; 605 call and 1,511 loop reads | 7 equal; runs 1-5 731 s (heads 770, 757 s); memory in the head range; 13,634 call and 8,599 loop reads | PASS |
+| D9 | R0 (call memo and loop memo with the exit port) | 1 pin, 0 behavior | equal | equal; RSS +300 MB | equal; runs 1-5 +10-12 %; heap after GC +0.7-1.16 GB | FAIL |
+| D9 | R0C (call memo only) | (running) | | | | (running) |
+
+K8 adds no project result: its gain shows only in the tests. The SA cover sets do not change: a shadow that computes
+each cover also in the role `SAVED_OPPOSITE` finds 0 changed sets of 230 on Stirling-PDF. Data:
+`sapp-20261208/{census,ablation,review,gate}/README.md`.
 
 ## 4. C5 and the hand-off without IA
 
@@ -806,7 +878,7 @@ EAC10). VECTOR `ea1_dollar_vector` (any-kinds.md) stays.
 | K5 | the delivery of the rows of a PJ start (`SubscriptionManager.matches`, `RunMethodCallServices` row application) | the CURRENT read of the added fact | on a PJ link, the CURRENT read of `mayForm(c)`, for the publications whose premise is the PJ start (after NZ1). For a row this equals the `SAVED_OPPOSITE` read (`allowStarInside`, `Summary.kt:128`; the ABOVE clause, `EdgeApplication.kt:323`, `:360`), so either form can carry it (U3) |
 | K6 | `applyTarget` (`RunMethodCallServices.kt:507-522`) | the CURRENT read of the added fact | on a PJ link, the CURRENT read of `mayForm(c)` for the target rows of the PJ start: the binding is D (HC13). Not the `SAVED_OPPOSITE` role: it binds in the layer of the leaf |
 | K7 | the hand-off, NZ5c | CURRENT code; the EA1 exit | CURRENT code; the PJ exit |
-| K8 | only with D-E2 (b): the read of a same-direction record (`replayPersistedSummaries`, `PersistedSummaryReplay.kt:23-30`) | `SAVED_DIRECT`: a STAR leaf reads no record premise below it | a STAR leaf also reads a record premise strictly below it as `mayForm(c)` reads it (CURRENT read); for a row this equals the read of a view (E5) |
+| K8 | only with D-E2 (b): every read of a same-direction record: at a call (`replayPersistedSummaries`, `PersistedSummaryReplay.kt:23-30`), in the loop replay (`MethodBlockRuntime.replaySaved`) and in the loop observation (`LocalRelationApplication.applyRecord`) | `SAVED_DIRECT`: a STAR leaf reads no record premise below it | rev 5: the role `SAVED_OPPOSITE` (as a view, E5). The role changes only the reads of a STAR leaf from above (`allowStarInside`, `Summary.kt:128`; the ABOVE clauses, `EdgeApplication.kt:323`, `:360`), so every other read stays as it is. For an admitted record the result equals the CURRENT read of `mayForm(c)` (`readRecordR_below`); the role also checks the exclusion of the leaf (`readRecordR_excluded`) and keeps its protection mask (`retainProtection`, `ApOps.kt:73`), which a new MAY-form fact does not. The provisional lane of a must premise (`nativeRecordLanes`) and the SA cover replays (SA3, SA4, `RunMethodCallServices.kt:732`) keep `SAVED_DIRECT` (memory rule: no cover beyond SA) |
 
 The PJ link needs no new field: at the call the engine knows the caller leaf, the start and the callee entries
 (`readsPr`). The implementation can keep the link in the subscription that C2 makes for the start; that is a cache of a
@@ -832,6 +904,10 @@ Tests that pin the behavior of the head (to change in the proto, each with its r
 | NEW: a unit check | — | the PJ start equals the carrier start on every EA1 cell |
 | NEW: M7, a target inside the entry region | — | `m7(y) { ret = new Obj(); ret.f = cond() ? y.h : src(); return ret; }` (the source inside the entry `ret.f`), and a sink variant in F: the target row of the PJ start binds as D (HC13); the result as the head |
 | NEW: `De2ExamplesTest` (X1-X5, §3.4.1) | — | the results of the option that the user selects for D-E2; X2 and X3 in both orders of the publications; X4 and X4b pin C4a and C4b |
+| NEW (rev 5): `SummaryApplicationSoundnessTest` (root project, 25 tests; T1 is `SummaryApplicationSample.java`) | the head fails the 2 T1 broad tests (0 confirmed; the 17 Nov loss) | with K8: 1 confirmed in each; the named controls as before |
+| `OrdinaryAlignmentSoundnessTest` (2 tests, 165) | the old missed witness | with K8 the witness is found (pin again) |
+| `NestedSavedReplayCycleComponentsTest` (1 test) | "a same-direction record is not read from above" | with K8 it is read; the result is D, equal to the view result in the same test (pin again) |
+| NEW (rev 5): the break tests of §3.6 (`SappX1cBreakTest` a5, a6, c2, c3, `r1`, `r1b`, `r3`; `SappGateBreakTest`) | — | pin D7, D8 (the run rows below a leaf stay read) and D9 (a repeat skip needs the destination) |
 
 ## 10. Proto and gate plan
 
@@ -873,7 +949,7 @@ Open:
 
 | # | Question | Options (recommendation first) |
 | --- | --- | --- |
-| D-E2 | How wide is PR? (§3.4.2, the examples X1-X5) | (b) the PJ links, and every same-direction record below a STAR leaf as its MAY form reads it (K8): keeps the r43 read of X4 (C4a), closes C4b, more D demand for records; (a) only the PJ links (the rule of §3.1): HC14 stays, the proto must show that no route needs C4a; (c) (1), the opposite read on every deeper edge: also new demand in C3 (X3) and new reports (X5) |
+| D-E2 | How wide is PR? (§3.4.2, the examples X1-X5) | (b) the PJ links, and every same-direction record below a STAR leaf read as a view (K8 in the role form, rev 5): keeps the r43 read of X4 (C4a), closes C4b (T1: a route needs it at the head), passes the gate as the arm Y1R (§3.6.1), more D demand for records; (a) only the PJ links (the rule of §3.1): HC14 stays, the proto must show that no route needs C4a; (c) (1), the opposite read on every deeper edge: also new demand in C3 (X3) and new reports (X5) |
 | D-E7 | The proto counters P-1..P-6 | (a) yes, on the proto branch only; (b) no |
 
 # Part E. Lean and limits
@@ -907,7 +983,8 @@ each file). The proofs are constructive (no `Classical.choice`).
 | the target rows (HC13) | `target_pr_demand_only`, `target_pr_selects` (the model `targetBind` of `applyTarget`, and `targetPr`) |
 | the store laws (§3.4.3) | the models `specializeFlow`, `alignedCovered` (LJ5) and `hzCoversFlow` (HS2), used by the example checks |
 | the application at a call (§3.5) | the model `CallInput`, `readRunRow`, `applyAtCall`, `applyAtCallB`; `readRunRow_off`, `applyAtCall_no_links` |
-| the example checks (`Ex`) | `pja_flow`, `pjb_taint`, `pjc_taint_added_flow_entry`, `pjdef_none`, `pj_other_cells_unchanged`, `m1_c2`, `m2_c2`, `m3_c2`, `m4_c2`, `m5_c2`, `pj_h`, `eac_pj`, `pj_static`, `pj_static_flow`, `nze6c_pj`, `e2v1_wrapped_c2`, `m3_pr`, `c5_pj`, `m1_c5`, `m2_c5_handoff`, `m1_pr`, `m2_pr`, `m4_pr`, `pr_taint_dollar`, `pr_kinds`, `ca13_pj`, `wf_examples_pj`; the targets `pr_target_b`, `pr_target_f`; D-E2 (§3.4) `de2_nz1_key`, `de2_x1`, `de2_c1_must`, `de2_x2`, `de2_x3`, `de2_x4`, `de2_x4b`, `de2_x5`, `de2_x1_store`, `de2_x2_store`, `de2_x3_store`, `de2_pj_row_covered`; the application at a call (§3.5) `call_m1`, `call_x4`, `call_x3`, `call_record_at_path` |
+| K8 in the role form (§3.5, §3.6 D3; rev 5) | the model `strictlyBelow`, `readRecordR`, `applyAtCallR`; `direct_star_above_none`, `readRecordR_below`, `readRecordR_excluded`, `readRecordR_off`, `applyAtCallR_mem`, `applyAtCallR_not_star` |
+| the example checks (`Ex`) | `pja_flow`, `pjb_taint`, `pjc_taint_added_flow_entry`, `pjdef_none`, `pj_other_cells_unchanged`, `m1_c2`, `m2_c2`, `m3_c2`, `m4_c2`, `m5_c2`, `pj_h`, `eac_pj`, `pj_static`, `pj_static_flow`, `nze6c_pj`, `e2v1_wrapped_c2`, `m3_pr`, `c5_pj`, `m1_c5`, `m2_c5_handoff`, `m1_pr`, `m2_pr`, `m4_pr`, `pr_taint_dollar`, `pr_kinds`, `ca13_pj`, `wf_examples_pj`; the targets `pr_target_b`, `pr_target_f`; D-E2 (§3.4) `de2_nz1_key`, `de2_x1`, `de2_c1_must`, `de2_x2`, `de2_x3`, `de2_x4`, `de2_x4b`, `de2_x5`, `de2_x1_store`, `de2_x2_store`, `de2_x3_store`, `de2_pj_row_covered`; the application at a call (§3.5) `call_m1`, `call_x4`, `call_x3`, `call_record_at_path`; K8 in the role form `call_x4_role`, `call_excl_role`, `call_x3_role`, `call_m1_role`, `call_not_star_role` |
 
 Model differences:
 
@@ -916,6 +993,9 @@ Model differences:
 * `ApSpec.PjPrOps`: `pjApplies` is the condition of `Policy.ea1` without the legality test of the EA1 start (the PJ
   start is checked by `emit` itself: HC10). The PR law needs a restricted run (`ctx.run1 = false`), the plain catalog,
   and a single caller leaf (the engine applies a row to each leaf of a caller access tree).
+* K8 in the role form (rev 5) is proved at a call, for one leaf and one record. The model has no loop replay or loop
+  observation (the other sites of K8), no protection mask, and no provisional lane of a must premise below a STAR leaf
+  (the CURRENT read does not select such a leaf, so its result is D in both roles).
 * The PR law is proved for the role parameter of `applyNew`; that the engine reads exactly the PJ links with the MAY
   form is a requirement on the code (K5, K6), checked by the proto (§10).
 * `targetBind` models `applyTarget` for one member at the callee base: the selection, the layer of the binding, and the
@@ -936,7 +1016,9 @@ method runs in which run, which record exists) come from the traces of §5 and t
 | B7 | reports against the head: the EA1 analysis outside the entry made results that can go (HC7) | the gate (§10, step 5; D-E5) |
 | B8 | the `cover_above` case gets its first JVM instances (HC9) | PROVED on the model; the proto traces PR1 and PR2 |
 | B9 | HC13: r43 binds a target of the entry part as D (the EA1 start reaches it through a read from above) | INFERENCE (BR7); test M7 and the gate (§10) |
-| B10 | §3.4 C4: a STAR leaf above a same-direction record, with no entry below it, reads no record of the callee in that run: C4a (a PJ record, HC14: r43 had a read) and C4b (another start, a gap of the head). Whether a route needs the read is not known | the reads PROVED (`de2_x4`, `de2_x4b`); the route OPEN: no project data; counters P-6a, P-6b; D-E2 |
+| B10 | §3.4 C4: a STAR leaf above a same-direction record, with no entry below it, reads no record of the callee in that run: C4a (a PJ record, HC14: r43 had a read) and C4b (another start, a gap of the head). Whether a route needs the read is not known | the reads PROVED (`de2_x4`, `de2_x4b`); C4b: a route needs it at the head (rev 5, T1, §3.6); C4a: OPEN (P-6a only on Conductor run 5 of the PJ proto: 10 offers, 5 leaves); D-E2 |
 | B11 | §3.4 C1, C2: the PJ start holds the flows of the other starts below the leaf, so (2) loses no route | INFERENCE (C2K on locations); the proto checks that the PJ link reads no other premise (§10, step 2) |
 | B12 | §3.4.3: a PJ row that leaves the index under the aligned cover (LJ5) of another start: PR finds the flow in the covering row | INFERENCE (the covering start is a PJ start of the leaf or a start at or above it; one case rests on a D PJ row); the proto checks it (§10, step 2) |
 | B13 | §3.4.1: the rows of X1-X5 come from the models (`c2Pj`, `applyNew`, `alignedCovered`, `hzCoversFlow`, `targetBind`); the runs (which method runs, the order of the publications) come from the code read | the reads PROVED on the model; the runs INFERENCE; `De2ExamplesTest` (§9) |
+| B14 | §3.6: K8 adds no project result; its gain is shown by tests only (T1, `OrdinaryAlignment` 165) | MEASURED (one launch per project, a loaded machine) |
+| B15 | §3.6 D7, D8: the losses without the run rows below a leaf are shown in single engine runs; a lost source/sink pair over a full iteration is not shown | MEASURED (tests); the census found 0 such results on three projects |

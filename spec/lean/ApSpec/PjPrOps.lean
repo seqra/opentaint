@@ -417,6 +417,21 @@ def applyAtCallB (ctx : Ctx) (c : Fact) (inp : CallInput) : List Fact :=
         else []
      else [])
 
+/-- The premise of the row lies strictly below the path of the leaf. -/
+def strictlyBelow (c : Fact) (row : Row) : Bool := c.path.isPrefixOf row.premise.path && c.path != row.premise.path
+
+/-- K8 in the role form (rule D3 of `docs/design/summary-application-strategy-20261208.md` §9): a STAR leaf reads a
+    same-direction record whose premise lies strictly below it as a view is read (`SAVED_OPPOSITE`); every other
+    same-direction read stays `SAVED_DIRECT`. -/
+def readRecordR (ctx : Ctx) (c : Fact) (row : Row) : List Fact :=
+  if c.tail == .star && strictlyBelow c row then applyNew ctx .savedOpposite c row else applyNew ctx .savedDirect c row
+
+/-- The application at a call with K8 in the role form. -/
+def applyAtCallR (ctx : Ctx) (c : Fact) (inp : CallInput) : List Fact :=
+  inp.directRecords.flatMap (readRecordR ctx c) ++
+    inp.oppositeViews.flatMap (applyNew ctx .savedOpposite c) ++
+    (if inp.starts.isEmpty then [] else inp.runRows.flatMap (readRunRow ctx c inp.pjKeys))
+
 /-- On a row that is not a PR link, the application reads the leaf as CURRENT does: PR adds results only on the PR
     links. -/
 theorem readRunRow_off (ctx : Ctx) (c : Fact) (pjKeys : List Pat) (row : Row) (h : pjKeys.contains row.premise = false) :
@@ -439,6 +454,164 @@ theorem applyAtCall_no_links (ctx : Ctx) (c : Fact) (inp : CallInput) (h : inp.p
   · congr 1
     funext row
     exact readRunRow_off ctx c [] row rfl
+
+/-- The head reads nothing strictly below a STAR leaf in a same-direction record: `SAVED_DIRECT` selects no STAR leaf
+    strictly above the premise. -/
+theorem direct_star_above_none (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (htail : c.tail = .star)
+    (hz : c.base ≠ .zero) (hpath : row.premise.path = c.path ++ rest) (hne : rest ≠ []) :
+    applyNew ctx .savedDirect c row = [] := by
+  have hpath' : row.premise.path = c.forget.path ++ rest := hpath
+  have ht1 : c.forget.tail = .star := by simp only [Fact.forget, htail]; rfl
+  have ha := applicable_above row.premise c.forget rest hpath' hne
+  have hd := definite_not_must row.premise c.forget (Or.inl ht1)
+  have hi : insideLeaf .savedDirect row.premise c.forget = false := by
+    unfold insideLeaf leafFlag
+    rw [hpath', prefix_append_true, len_lt_ne _ _ hne, drop_rest, ht1]
+    rfl
+  have hz' : (c.forget.base == .zero) = false := beq_false_of_ne hz
+  have hsel : selects Catalog.plain ctx.run1 true .savedDirect row.premise c.forget = false := by
+    unfold selects
+    simp only [hz', ha, hd, hi, Bool.and_false, Bool.false_or, ite_self]
+    split <;> rfl
+  have r : (Role.savedDirect != Role.current) = true := rfl
+  unfold applyNew applyRaw
+  simp only [r, hsel, Bool.not_false, ↓reduceIte, List.map_nil]
+
+/-- Where the role form reads a record as a view (a STAR leaf strictly above the premise, with an admitted first
+    accessor), it gives the MAY-form read of the leaf (`pr_eq_may_form`). -/
+theorem readRecordR_below (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (hrun : ctx.run1 = false)
+    (htail : c.tail = .star) (hpath : row.premise.path = c.path ++ rest) (hne : rest ≠ [])
+    (hadm : exclAdmits c.excl rest = true) :
+    readRecordR ctx c row = applyNew ctx .current (mayForm c) row := by
+  have h1 : c.path ≠ c.path ++ rest := fun h => hne (by simpa using h)
+  have hb : strictlyBelow c row = true := by
+    unfold strictlyBelow
+    rw [hpath, prefix_append_true, Bool.true_and]
+    exact bne_iff_ne.2 h1
+  have hc : (c.tail == .star && strictlyBelow c row) = true := by rw [htail, hb]; rfl
+  unfold readRecordR
+  rw [if_pos hc]
+  exact pr_eq_may_form ctx c row rest hrun htail hpath hne hadm
+
+/-- Where the exclusion of the STAR leaf holds the first accessor below it, the role form reads nothing: the record
+    lies outside the region of the leaf. -/
+theorem readRecordR_excluded (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (htail : c.tail = .star)
+    (hz : c.base ≠ .zero) (hpath : row.premise.path = c.path ++ rest) (hne : rest ≠ [])
+    (hexcl : exclAdmits c.excl rest = false) :
+    readRecordR ctx c row = [] := by
+  have h1 : c.path ≠ c.path ++ rest := fun h => hne (by simpa using h)
+  have hb : strictlyBelow c row = true := by
+    unfold strictlyBelow
+    rw [hpath, prefix_append_true, Bool.true_and]
+    exact bne_iff_ne.2 h1
+  have hpath' : row.premise.path = c.forget.path ++ rest := hpath
+  have ht1 : c.forget.tail = .star := by simp only [Fact.forget, htail]; rfl
+  have hexcl' : exclAdmits c.forget.excl rest = false := hexcl
+  have ha := applicable_above row.premise c.forget rest hpath' hne
+  have hd := definite_not_must row.premise c.forget (Or.inl ht1)
+  have hi : insideLeaf .savedOpposite row.premise c.forget = false := by
+    unfold insideLeaf leafFlag
+    rw [hpath', prefix_append_true, len_lt_ne _ _ hne, drop_rest, ht1]
+    simp only [hexcl', Bool.and_false]
+    rfl
+  have hz' : (c.forget.base == .zero) = false := beq_false_of_ne hz
+  have hsel : selects Catalog.plain ctx.run1 true .savedOpposite row.premise c.forget = false := by
+    unfold selects
+    simp only [hz', ha, hd, hi, Bool.and_false, Bool.false_or, ite_self]
+    split <;> rfl
+  have r : (Role.savedOpposite != Role.current) = true := rfl
+  have hc : (c.tail == .star && strictlyBelow c row) = true := by rw [htail, hb]; rfl
+  unfold readRecordR
+  rw [if_pos hc]
+  unfold applyNew applyRaw
+  simp only [r, hsel, Bool.not_false, ↓reduceIte, List.map_nil]
+
+/-- Off a STAR leaf strictly above the premise, the role form is the read of a same-direction record. -/
+theorem readRecordR_off (ctx : Ctx) (c : Fact) (row : Row) (h : (c.tail == .star && strictlyBelow c row) = false) :
+    readRecordR ctx c row = applyNew ctx .savedDirect c row := by
+  unfold readRecordR
+  rw [h]
+  rfl
+
+/-- For a STAR leaf, the role form adds to option (a) exactly the MAY-form reads of the same-direction records strictly
+    below the leaf whose first accessor below it the exclusion of the leaf admits. -/
+theorem applyAtCallR_mem (ctx : Ctx) (c : Fact) (inp : CallInput) (x : Fact) (hrun : ctx.run1 = false)
+    (htail : c.tail = .star) (hz : c.base ≠ .zero) :
+    x ∈ applyAtCallR ctx c inp ↔ x ∈ applyAtCall ctx c inp ∨
+      ∃ row ∈ inp.directRecords, ∃ rest, row.premise.path = c.path ++ rest ∧ rest ≠ [] ∧
+        exclAdmits c.excl rest = true ∧ x ∈ applyNew ctx .current (mayForm c) row := by
+  have key : ∀ row : Row, x ∈ readRecordR ctx c row ↔ x ∈ applyNew ctx .savedDirect c row ∨
+      ∃ rest, row.premise.path = c.path ++ rest ∧ rest ≠ [] ∧ exclAdmits c.excl rest = true ∧
+        x ∈ applyNew ctx .current (mayForm c) row := by
+    intro row
+    cases hb : strictlyBelow c row with
+    | false =>
+      rw [readRecordR_off ctx c row (by rw [hb, Bool.and_false])]
+      constructor
+      · exact Or.inl
+      · rintro (hx | ⟨rest, hpath, hne, _, _⟩)
+        · exact hx
+        · have h1 : c.path ≠ c.path ++ rest := fun h => hne (by simpa using h)
+          have hb' : strictlyBelow c row = true := by
+            unfold strictlyBelow
+            rw [hpath, prefix_append_true, Bool.true_and]
+            exact bne_iff_ne.2 h1
+          rw [hb] at hb'
+          exact absurd hb' (by decide)
+    | true =>
+      have hb' := hb
+      unfold strictlyBelow at hb'
+      rw [Bool.and_eq_true] at hb'
+      obtain ⟨rest, hrest⟩ := List.isPrefixOf_iff_prefix.1 hb'.1
+      have hpath : row.premise.path = c.path ++ rest := hrest.symm
+      have hne : rest ≠ [] := by
+        rintro rfl
+        rw [hpath, List.append_nil] at hb'
+        simp at hb'
+      have huniq : ∀ rest', row.premise.path = c.path ++ rest' → rest' = rest := fun rest' h =>
+        List.append_cancel_left (h.symm.trans hpath)
+      rw [direct_star_above_none ctx c row rest htail hz hpath hne]
+      cases hadm : exclAdmits c.excl rest with
+      | true =>
+        rw [readRecordR_below ctx c row rest hrun htail hpath hne hadm]
+        constructor
+        · intro hx
+          exact Or.inr ⟨rest, hpath, hne, hadm, hx⟩
+        · rintro (hx | ⟨_, _, _, _, hx⟩)
+          · simp at hx
+          · exact hx
+      | false =>
+        rw [readRecordR_excluded ctx c row rest htail hz hpath hne hadm]
+        constructor
+        · intro hx
+          simp at hx
+        · rintro (hx | ⟨rest', hpath', _, hadm', _⟩)
+          · exact hx
+          · rw [huniq rest' hpath', hadm] at hadm'
+            exact absurd hadm' (by decide)
+  unfold applyAtCallR applyAtCall
+  simp only [List.mem_append, List.mem_flatMap]
+  constructor
+  · rintro ((⟨row, hrow, hx⟩ | hx) | hx)
+    · rcases (key row).1 hx with hd | ⟨rest, h1, h2, h3, h4⟩
+      · exact Or.inl (Or.inl (Or.inl ⟨row, hrow, hd⟩))
+      · exact Or.inr ⟨row, hrow, rest, h1, h2, h3, h4⟩
+    · exact Or.inl (Or.inl (Or.inr hx))
+    · exact Or.inl (Or.inr hx)
+  · rintro (((⟨row, hrow, hx⟩ | hx) | hx) | ⟨row, hrow, rest, h1, h2, h3, h4⟩)
+    · exact Or.inl (Or.inl ⟨row, hrow, (key row).2 (Or.inl hx)⟩)
+    · exact Or.inl (Or.inr hx)
+    · exact Or.inr hx
+    · exact Or.inl (Or.inl ⟨row, hrow, (key row).2 (Or.inr ⟨rest, h1, h2, h3, h4⟩)⟩)
+
+/-- The role form changes only STAR leaves. -/
+theorem applyAtCallR_not_star (ctx : Ctx) (c : Fact) (inp : CallInput) (h : (c.tail == .star) = false) :
+    applyAtCallR ctx c inp = applyAtCall ctx c inp := by
+  have hr : readRecordR ctx c = applyNew ctx .savedDirect c := by
+    funext row
+    exact readRecordR_off ctx c row (by rw [h, Bool.false_and])
+  unfold applyAtCallR applyAtCall
+  rw [hr]
 
 /-! ## 4. The example checks -/
 
@@ -892,6 +1065,54 @@ theorem call_record_at_path :
     atCall (applyAtCall ctxB · ⟨[row (pS ret []) (pS y []).n], [], [], [], []⟩) bindM (pS r []).n = [(pS a []).n] := by
   decide
 
+/-! ### K8 in the role form (rule D3) -/
+
+/-- §3.5, X4 with the role form: the leaf `r.*/∅` N reads the record R1 `ret.f.*/∅ → y.h.*/∅` N strictly below it as a
+    view: `a.h.[ro-any]` D, as (b). -/
+theorem call_x4_role :
+    atCall (applyAtCallR ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pS r []).n =
+      [(pA a [h] (some .ro)).d] ∧
+    atCall (applyAtCallB ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pS r []).n =
+      [(pA a [h] (some .ro)).d] := by
+  decide
+
+/-- The exclusion gap of the MAY-form model: the leaf `r.*/{f}` N holds no location of R1 (`ret.f`). The role form reads
+    nothing, as (a); (b) drops the exclusion in the MAY form and reads `a.h.[ro-any]` D. -/
+theorem call_excl_role :
+    atCall (applyAtCallR ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pS r [] [f]).n = [] ∧
+    atCall (applyAtCall ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pS r [] [f]).n = [] ∧
+    atCall (applyAtCallB ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pS r [] [f]).n =
+      [(pA a [h] (some .ro)).d] := by
+  decide
+
+/-- §3.5, X3 with the role form: no same-direction record, so the same result as (a): `y.*/∅` N. -/
+theorem call_x3_role :
+    atCall (applyAtCallR ctxF · ⟨[], [], [pS a []], [], [row (pS a []) (pS ret []).n]⟩) (callW x y) (pS x []).n =
+      [(pS y []).n] := by
+  decide
+
+/-- §3.5, M1 with the role form: no same-direction record, so the same results as (a): `a.h.[ro-any]` D with the PR
+    link, nothing without it. -/
+theorem call_m1_role :
+    atCall (applyAtCallR ctxB · ⟨[], [], [pE ret [f]], [pS ret [f]], [row (pS ret [f]) (pS y [h]).n]⟩) bindM
+        (pS r []).n = [(pA a [h] (some .ro)).d] ∧
+    atCall (applyAtCallR ctxB · ⟨[], [], [pE ret [f]], [], [row (pS ret [f]) (pS y [h]).n]⟩) bindM
+        (pS r []).n = [] := by
+  decide
+
+/-- The role form changes only STAR leaves: the `[ro-any]` D leaf `r.[ro-any]` and the must leaf `r.[any-taint]` N read
+    R1 strictly below them by `SAVED_DIRECT`, as (a): `a.h.[ro-any]` D and `a.h.[any-taint]` N. -/
+theorem call_not_star_role :
+    atCall (applyAtCallR ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pA r [] (some .ro)).d =
+      [(pA a [h] (some .ro)).d] ∧
+    atCall (applyAtCall ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pA r [] (some .ro)).d =
+      [(pA a [h] (some .ro)).d] ∧
+    atCall (applyAtCallR ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pM r []).n =
+      [(pM a [h]).n] ∧
+    atCall (applyAtCall ctxB · ⟨[row (pS ret [f]) (pS y [h]).n], [], [], [], []⟩) bindM (pM r []).n =
+      [(pM a [h]).n] := by
+  decide
+
 /-! ### The engine checks of the examples -/
 
 def pjRows : List Row :=
@@ -989,3 +1210,14 @@ end ApSpec.PjPrOps
 #print axioms ApSpec.PjPrOps.Ex.call_x4
 #print axioms ApSpec.PjPrOps.Ex.call_x3
 #print axioms ApSpec.PjPrOps.Ex.call_record_at_path
+#print axioms ApSpec.PjPrOps.direct_star_above_none
+#print axioms ApSpec.PjPrOps.readRecordR_below
+#print axioms ApSpec.PjPrOps.readRecordR_excluded
+#print axioms ApSpec.PjPrOps.readRecordR_off
+#print axioms ApSpec.PjPrOps.applyAtCallR_mem
+#print axioms ApSpec.PjPrOps.applyAtCallR_not_star
+#print axioms ApSpec.PjPrOps.Ex.call_x4_role
+#print axioms ApSpec.PjPrOps.Ex.call_excl_role
+#print axioms ApSpec.PjPrOps.Ex.call_x3_role
+#print axioms ApSpec.PjPrOps.Ex.call_m1_role
+#print axioms ApSpec.PjPrOps.Ex.call_not_star_role
