@@ -320,9 +320,13 @@ Why (the principle):
 Gate (§8.6): D3 in the Y1R form PASSES. D9 with the loop memo FAILS (Conductor time +10-12 %, heap +0.7-1.16 GB);
 the call-only form R0C is in the gate. D8 FAILS (withdrawn).
 
+Spec: `spec/pj-pr.md` rev 5 (`09a92cdb1`) §3.6 states this rule (D7, D8, D9 as CURRENT reads with their break
+tests); K8 there is D3 in the role form, with the Lean model `readRecordR`, `applyAtCallR` and the theorems
+`direct_star_above_none`, `readRecordR_below`, `readRecordR_excluded`, `applyAtCallR_mem`, `applyAtCallR_not_star`.
+
 Open: the PJ stall (§8.4) blocks PJ, so D6 is not gated. The Lean model `applyAtCallB` (`spec/lean/ApSpec/PjPrOps.lean`)
-reads a record below a STAR leaf by the MAY form without the exclusion check; with the D3 role form the check is the
-role read itself (`allowStarInside`), and the model must change to it.
+reads a record below a STAR leaf by the MAY form without the exclusion check (`call_excl_role` shows the gap); the
+role form `applyAtCallR` has the check (`readRecordR_excluded`).
 
 ## 10. Blind spots
 
