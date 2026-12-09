@@ -5,7 +5,7 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; the arm X1c and the PJ prototype are running.
+Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; the PJ prototype is built (§8.3); the arm X1c and the Stirling-PDF stall diagnosis are running.
 
 ## 1. The question
 
@@ -155,6 +155,26 @@ its MAY form.
 
 Break attempts: 25 hand-made tests and 386 generated programs (`SappGenTest`). Only X4 breaks. X2 and X3 fire in 246
 generated programs with no change: their (B) failures come from the suites (ZERO leaves and loop blocks).
+
+### 8.3 The PJ + PR prototype (MEASURED)
+
+Branch `proto/ea1-pj-20261208` (`d443e881c` K1, K3-K6, K8 behind `OPENTAINT_PJ_K8`, counters; `88f9a46e3` M7;
+`a159b57a3` tests); data `sapp-20261208/pj/README.md`.
+
+* Recall: M1-M7s and E2V1 give the head end, run and confirmed count; the traces show the NEW columns of
+  `spec/pj-pr.md` §5 and §6 (PR reads `a.h.[ro-any]` D in M1; the callee does not run again in run 3).
+* Suites: dataflow 3,068 tests, 5 failures that the spec does not explain (`nestedSavedReplay` ends at run 19 in
+  place of the run limit; K1 relies on the EA1 start reading outside the entry; `RepeatedDemandHiddenRename` one D
+  edge fewer; two WordChunk pins: one more confirmed finding on a true route, one natural end); jvm 474/0; rule suite
+  786 OK.
+* Projects (one launch each, paired with the head): OWASP natural end run 7, the same 2,633 results and flows.
+  Conductor: runs 3-5 24.9, 251.2, 51.1 s against 48.9, 393.6, 242.1 s at the head; time limit in run 6 as the head;
+  7 results byte-identical. **Stirling-PDF: the gate fails**: forward run 7 stops making events after 10 s and hits
+  the time limit (head run 7: 6.2 s); 33 results (`AdminLicenseController:337` goes; `UserController:753`, `:768`
+  come after run 7 at the head). The profile is in the saved-record replay at loop boundaries
+  (`MethodBlockRuntime.replaySaved` → `LocalRelationApplication.applyMatchedRecord`), not in the PR read. A diagnostic
+  arm without PJ starts at loop boundaries gives the same stall. Diagnosis running (§8.4).
+* Counters: P-6 (the K8 / Y1 case) only on Conductor run 5 (10 offers, 5 leaves, all P-6a: a PJ-start record).
 
 ### 8.1 The census (shadow mode, MEASURED)
 
