@@ -1,6 +1,6 @@
 # PJ: keep the demand, end the Stirling-PDF stall
 
-Status: RUNNING (O1 refuted, §6.1; the stall cause is in work), 9 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
+Status: RUNNING (O1 refuted, §6.1; the stall is class (iii), §6.2; O3 with the loop rule LB1 is the draft, §7), 9 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
 `spec/pj-pr.md` rev 5, `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2),
 `docs/design/summary-application-strategy-20261208.md` §8.3, §8.4, data `sapp-20261208/pj/{README,stall}.md`.
 
@@ -89,4 +89,50 @@ Confirmed findings (end run); every launch ends with `NO_DEMAND_EDGE`:
 
 So a callee start for the part of the added fact inside the entry, in the run where the fact reaches the call, is
 needed (the lower bound of K2, now with tests). PJ + K8 is the only arm with 0 battery failures.
+
+### 6.2 The stall cause (Agent S, MEASURED)
+
+Data `sapp-20261208/stall2/README.md`; branches `proto/pj-stall-20261209` (`4c2267494`..`0a01f6e90`, switch
+`-Dorg.opentaint.bidi.stallAbl=<letters>`) and `proto/head-stall-20261209` (`d30729873`, `32e68b52d`, `e225cebe5`).
+
+* The cost: the `while (matcher.find())` loop of `decodeMimeHeader` enumerates concrete EXACT leaves (T91) in one run:
+  146,242 offers, 133,601 distinct leaves (131,829 `T.EXACT`) in 7m51s, under 177-181 block-scope starts. The head
+  run 7: 319 offers, 308 leaves (`[any]`, `[any-taint]`), 7.4 s.
+* The input: the run-7 starts `arg(0).$(T91)`, `arg(0).input.$(T91)`, `arg(0).group.$(T91)` of `decodeMimeHeader`,
+  admitted by CURRENT C2 from EXACT demand entries. These come from run-6 D rows `[ret.*(T91)] → arg(0).$(T91)`, made
+  by a CURRENT view read under the STAR leaf `ret.*(T91)` at a loop block, and the B path through the loop. Steps 3-7 of
+  the chain are CURRENT rules; step 2 is the call-site PJ start. The run-6 base rows depend on the order (S4b, not
+  traced).
+* H1 holds: `StallRegexLoopTest.jAnyReal` (`org.opentaint.jvm.sast.dataflow`) grows `T.EXACT` block starts 13, 32,
+  118, 312 in runs 3, 5, 7, 9 at the head with no PJ (leaves 507 → 12,572; the 60 s test budget ends in run 10); the
+  control `jBaseReal` completes. In the test the start set grows each run; on Stirling-PDF the leaves grow in one run.
+* Ablations (one Stirling-PDF launch each, PJ build; run 7):
+
+  | Arm | Change | Run 7 | Results |
+  | --- | --- | --- | --- |
+  | n | counts only | stall | - |
+  | a | a PJ EXACT start becomes STAR (a PJ cell change) | stall | - |
+  | b, b2 | at a block boundary every EXACT start becomes STAR (static base kept; diagnostic) | **8.0 s, 7.4 s** | 36 = head |
+  | c | no run-4 PJ start for `generateEnhancedEmailHtml` | stall in 2 of 3 | 36 in the 1 that ends |
+  | c6 | no run-6 PJ for `decodeMimeHeader`, `safeMimeDecode` | stall | - |
+  | e | no PJ at all | **6.9 s** | 35 (loses `InviteLinkController:285`) |
+  | f | no PJ at block boundaries | stall | - |
+  | g, g2 | no PJ at call sites | **8.7 s, 3.0 s** | 35 (the same loss) |
+  | d | EXACT from a non-EXACT leaf at a call becomes STAR | run 6 hit the time limit (load 30-35): no verdict | - |
+
+* Class (iii): the call-site PJ cell supplies the input (e, g end the stall but lose a result, as §6.1 predicts); a
+  CURRENT core gap turns it into the stall (H1 at the head; b ends the stall with PJ on and the head results).
+
+## 7. The decision (DRAFT)
+
+* O1 is refuted (§6.1). O2 in the simple form (a PJ cell change, arm a) does not end the stall. O3 holds: keep PJ as it
+  is, and close the core gap at the loop boundary, which the head also has (H1).
+* The candidate rule LB1 comes from arm b: the block-boundary C2 (S6, `DemandStore.initials` with a block scope, from
+  `MethodBlockRuntime.offerChild`) admits a STAR start where it admits a concrete EXACT start now. A STAR start holds the
+  rows of the EXACT start (its region contains the value at the path), so LB1 loses no flow; it can add flows of the
+  fields of the path, so the gate must show equal results. Its exact form (every EXACT start, the concrete marks only,
+  the static base) is for the prototype.
+* Next (design guide rules 3-7, 10): a shadow count of LB1 on three projects; the native prototype on the head (the
+  core gap alone) and on PJ; suites, the recall set (M1-M7, E2V1, the battery), `jAnyReal`; one launch per project;
+  then the review, the spec text and Lean.
 
