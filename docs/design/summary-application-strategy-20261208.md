@@ -5,7 +5,7 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: RUNNING. §8.1-§8.5 are done; the draft rule is §9 rev 2 (after the review); its gate is running.
+Status: RUNNING. §8.1-§8.6 are done; §9 rev 2: D3 passes the gate, D8 and D9 (with the loop memo) fail; the call-only D9 (R0C) is in the gate.
 
 ## 1. The question
 
@@ -232,6 +232,26 @@ Data `sapp-20261208/review/README.md`; branch `proto/sapp-review-20261209` (`194
   reads from above (`allowStarInside`, the ABOVE clauses `EdgeApplication.kt:323`, `:360`). T1 class: head 23/25,
   Y1 25/25, Y1R 25/25; the 83-test record set: Y1 and Y1R flip the same 2 pinned old-loss tests.
 
+### 8.6 The gate of rev 2 (MEASURED)
+
+Data `sapp-20261208/gate/README.md`; branch `proto/sapp-gate-20261209` (`61e15ef2e` for every Y1R and R0 run). One
+launch per project; load 10.9-15.6; run-1 engine time within 1.2 s of the heads (load control). Head baseline:
+dataflow 3,090/0 (with the 35 break tests), jvm 474/0, root 22 failures (20 at the clean head + the 2 T1 broad
+tests), rule suite OK 786.
+
+| Rule | Arm | Suites | OWASP | Stirling-PDF | Conductor | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| D3 | Y1R | dataflow 3 pins (2 `OrdinaryAlignment` old-loss pins, 1 `NestedSavedReplayCycleComponents` pin "a same-direction record is not read from above"; its Y1R result is D, equal to the opposite view result there), 0 behavior; root 20 (T1 broad recovered); jvm 0; rules OK 786 | 2,633 equal, time equal, 0 Y1R reads | 36 equal; time between the two heads; 605 call + 1,511 loop reads | 7 equal; runs 1-5 731 s (heads 770, 757); heap in the head range; 13,634 call + 8,599 loop reads | **PASS** |
+| D9 | R0 (call memo + loop memo with the exit port) | 1 pin (`SelectedCallPolicyTest` counts saved replays), 0 behavior | equal, time equal | equal; RSS +300 MB | equal; runs 1-5 847 s (+10-12 %); heap after GC +0.7 to +1.16 GB in runs 4-6 | **FAIL** |
+| D8 | X1CM | 0 behavior before the review tests; `r1`, `r1b` (and the gate's `d2a`, `d2b`, `d4a`) break | - | - | - | **FAIL** |
+
+* Y1R adds no project result: the gain shows only in the tests (T1, `OrdinaryAlignment` 165 broad).
+* SA covers: the cover replay keeps `SAVED_DIRECT` and `CURRENT`, so the cover sets are the head's. A shadow that
+  also computes each cover in the Y1R role finds 0 changed sets of 5 (root suite) and 0 of 230 (Stirling-PDF).
+* R0 memo: up to 5.28 million entries in one run (Conductor run 6), 4.8 million of them at loop boundaries, with
+  0.4-4 % loop repeats; about 200-350 B per entry by the heap. Call repeats are 7.5-39.6 % on Conductor (runs 2-6)
+  with about 0.4-0.9 million call entries per run. The cost is the loop memo. A call-only form (R0C) is in the gate.
+
 ### 8.1 The census (shadow mode, MEASURED)
 
 Branch `proto/sapp-census-20261208` (`1200b0719`, `635a512b8`, `c2f7c2703`); data and the full tables:
@@ -297,8 +317,8 @@ Why (the principle):
   leaf, except the STAR leaf: it claims nothing below its path, and with PJ it reads its own link (D6).
 * A repeated offer with the same destination gives nothing new (D9, candidate; F9).
 
-Gate (running, §8.6): D3 in the Y1R form and D9 (R0E key at loop boundaries, a per-offer memo at calls) on the
-head, with the suites and one launch per project (design guide rule 6). D8 is not gated (withdrawn).
+Gate (§8.6): D3 in the Y1R form PASSES. D9 with the loop memo FAILS (Conductor time +10-12 %, heap +0.7-1.16 GB);
+the call-only form R0C is in the gate. D8 FAILS (withdrawn).
 
 Open: the PJ stall (§8.4) blocks PJ, so D6 is not gated. The Lean model `applyAtCallB` (`spec/lean/ApSpec/PjPrOps.lean`)
 reads a record below a STAR leaf by the MAY form without the exclusion check; with the D3 role form the check is the
