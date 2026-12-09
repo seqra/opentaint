@@ -148,6 +148,18 @@ change (a lost finding or N result), (P) = a pin of an internal mechanism.
 | X4 | +10 | 0 | 0 | 1 | `OrdinaryAlignment` old case 165 (named observation) 1 → 0; new tests `x4Twice`, `x4TwiceAt`, 14 generated programs: `wrapG(wrapG(y))`, the inner callee has no demand, the view read from above is the only route | the view read from above is required (H7) |
 | Y1 | +2 | 0 | −2 | 0 | T1 (4 tests) 0 → 1 confirmed; `OrdinaryAlignment` 165 broad (2 tests, they pin the old loss) 0 → 1 | the record read from above is required (H6) |
 
+X1c (added after the first round: skip only RUN/TGT rows strictly BELOW the leaf that the leaf does not own; `3b5e5673a`,
+attempts `e67007cd4`): dataflow +6, jvm 0, root 0; no (B) failure in the suites (5 program runs that end earlier or
+give 2 more D results with the same report; 1 harness pin). Y1 + X1c = the sum of the two arms. **But the test-first
+attempts break it** (`SappX1cBreakTest`, 4 of 14 engine tests, one forward restricted run each): a must leaf
+`x.[any-taint]` reads the N STAR row of another start `x.a.*` strictly below it and gets the N fact `r1.a.[any-taint]`;
+its own start gives only D. X1c keeps the D fact and loses the N fact. The aligned cover (LJ5) is not needed for the
+break. The same shape at the leaf path is the K1 failure of X1a. An `[any]` leaf is not broken (a1-a4, c1): its read
+from above gives D anyway. So the chain argument holds for the region but not for the layer: a start of another form
+below the leaf can carry an N claim that the own start does not carry. A full iteration that loses a finding by this
+shape is not shown; the projects show 0 uncovered BELOW results (the census counts a lost N with a D cover as
+uncovered).
+
 T1 (test first, `SummaryApplicationSoundnessTest`, the 17 Nov prefix-return program): at the head the broad
 observation gets no confirmed finding (run 5, NO_DEMAND_EDGE), the named control gets 1. With Y1: 1 confirmed at
 run 5. The one read: in B run 4 the STAR leaf `ret.*` of `keepF` reads the record `ret.f.* → arg0.f.*` (B run 2) in
