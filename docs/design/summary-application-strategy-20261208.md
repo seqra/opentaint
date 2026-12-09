@@ -5,7 +5,7 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; the PJ prototype is built (§8.3); the arm X1c and the Stirling-PDF stall diagnosis are running.
+Status: RUNNING. The census (§8.1) and the ablation suites (§8.2) are done; §8.1-§8.4 are done; the draft rule is §9; its gates and the review are running.
 
 ## 1. The question
 
@@ -188,6 +188,26 @@ Branch `proto/ea1-pj-20261208` (`d443e881c` K1, K3-K6, K8 behind `OPENTAINT_PJ_K
   arm without PJ starts at loop boundaries gives the same stall. Diagnosis running (§8.4).
 * Counters: P-6 (the K8 / Y1 case) only on Conductor run 5 (10 offers, 5 leaves, all P-6a: a PJ-start record).
 
+### 8.4 The Stirling-PDF stall of PJ and the repeat census (MEASURED)
+
+Data `sapp-20261208/pj/stall.md`; PJ branch `abf115ab5`..`bad1da45e`, head census branch
+`proto/head-repeat-census-20261209`.
+
+* The stall is one loop: `EmlProcessingUtils#decodeMimeHeader(String)`, the `while (matcher.find())` loop (block B2).
+  PJ stalls in 5 of 6 launches. In run 7 the loop gets 82-85k `replaySaved` calls (head: 320) and 1.1M record and
+  0.8M view applications in 4 min (head: about 2k each). Each offer is a delta (one leaf, 96% new on the link): no
+  work repeats. The loop enumerates new EXACT `T91` leaves along the regex-model fields (`input`, `group`, `pattern`,
+  `regex`, `bytes`, `content`) up to the field limit 6: 20-28k distinct leaves per link, still growing.
+* The chain (runs 4-7): a PJ start `ret.content.*(T91)` in `generateEnhancedEmailHtml` (run 4) → a caller leaf
+  `arg(0).content.*(T91)` → rows of `appendAttachmentsSection` with EXACT conclusions where the head has `[rw-any]` →
+  EXACT demand entries (run 5) → EXACT starts that reach `decodeMimeHeader` → in run 7 three plain EXACT C2 starts
+  `arg(0).$(T91)`, `arg(0).input.$(T91)`, `arg(0).group.$(T91)` (head: `[any-taint]` starts only). So PJ is more
+  precise than EA1 (EA1 analyzed the whole region and widened to `[rw-any]`), and the precise EXACT paths feed an EXACT
+  enumeration in a loop. This is not a summary application redundancy. No rule is proposed here (§10, open item).
+* Repeats: an application repeats when the same (site, caller ref or link, record or view, selected packet) was
+  applied earlier in the same run. Calls: A1 9-41%, A2 7-38%, A3 0% (Stirling-PDF and Conductor); every A1/A2 repeat
+  is a part of a repeated call offer with the same packet. Loop boundaries: records 0-23%, views 8-54%.
+
 ### 8.1 The census (shadow mode, MEASURED)
 
 Branch `proto/sapp-census-20261208` (`1200b0719`, `635a512b8`, `c2f7c2703`); data and the full tables:
@@ -217,6 +237,42 @@ What follows for the decision rule:
 * In the run, the rows of other starts below the leaf give nothing new (H1). The rows of other starts above the leaf
   give imprecise results on sibling fields (H3): their removal is a precision change, not a redundancy removal.
 
-## 9. Blind spots
+## 9. The decision rule (DRAFT, from §8)
+
+The answer to the question of §1, per source and position. Words: a *saved summary* is a same-direction record, a
+view of an opposite record, or a saved target; a *run row* is a row or a target row of this run.
+
+| # | Source | Premise `j` against the leaf `c` | Apply? | Label | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| D1 | saved summary | ABOVE or AT (the region of `j` holds `c`, or `c` at `j`) | yes | CURRENT | X2, X3 (B) failures; census uncovered |
+| D2 | view | BELOW (from above) | yes | CURRENT | X4 (B): `OrdinaryAlignment` 165, `x4Twice`, 14 generated programs |
+| D3 | same-direction record | BELOW a STAR leaf whose exclusion admits the first accessor below `c` | yes, by the MAY form `x.q.[ro-any]/∅` D (R34, Y1, D-E2 (b)) | NEW | T1 (test first): the head loses the finding, Y1 keeps it; `OrdinaryAlignment` 165 broad; Conductor R7: 6 leaves |
+| D4 | same-direction record | BELOW an `[any]` or must leaf | yes | CURRENT | (the head reads it) |
+| D5 | run row | ABOVE or AT | yes | CURRENT | X1a (B): K1; X1b: imprecise results on sibling fields (no change without a verified precision gain) |
+| D6 | run row | BELOW a STAR leaf | only on its PJ link, by the MAY form (PR) | NEW with PJ | M1 (`spec/pj-pr.md` §5.1) |
+| D7 | run row | BELOW a must leaf | yes | CURRENT | X1c break (`SappX1cBreakTest` a5, a6, c2, c3): a deeper start of another form carries the N claim |
+| D8 | run row | BELOW an `[any]` leaf, not the leaf's own start | candidate: no (X1cM) | NEW, OPEN | census: 0 uncovered BELOW results on 3 projects; no break (a1-a4, c1); gate open |
+| D9 | any | the same (site, caller ref, edge, selected packet) was applied earlier in the run | candidate: no (R0) | NEW, OPEN | repeat census 7-41% at calls; gate open |
+
+Why (the principle):
+
+* Saved summaries are complete for their start: N rows of earlier runs. They serve the demand of the caller after the
+  call (identities, N where the run gives D; census X2, X3). So a leaf reads a saved summary at every position where
+  the premise region meets the leaf region. Below a STAR leaf it reads by the MAY form: the leaf claims no identity
+  below its path (`cover_above`).
+* Run rows are restricted to the callee demand of this run. Every start of a restricted run lies under an entry, so
+  for the region the own start of a leaf covers each deeper start (the chain argument, H1, census). For the layer it
+  does not: a deeper start of another form can carry an N claim that the own start does not carry (X1c break, K1). So
+  a must leaf keeps its reads below; an `[any]` leaf, whose read gives D only, needs only its own starts (D8,
+  candidate); a STAR leaf needs only its PJ link (D6).
+* A repeated application gives nothing new (D9, candidate).
+
+Gate plan: D3 alone on the head (it does not need PJ); D8 and D9 as arms; each with the suites and one launch per
+project (design guide rule 6). Then the reviewer attack (rule 10), the WI class, the spec text and the Lean proofs.
+
+Open: the PJ stall (§8.4) blocks PJ; the Lean model `applyAtCallB` (`spec/lean/ApSpec/PjPrOps.lean`) reads a record
+below a STAR leaf without the exclusion check that D3 needs (the proto checks it, `SappArms.strictlyBelowAdmitted`).
+
+## 10. Blind spots
 
 (to fill)
