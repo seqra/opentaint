@@ -5,7 +5,7 @@
 the record of the campaign. It is a new work on top of `spec/pj-pr.md` rev 4 (PJ + PR); it does not change
 `spec/any-kinds.md`.
 
-Status: PLAN. No result yet.
+Status: RUNNING. The census (§8.1) is done; the ablation suites and the PJ prototype are running.
 
 ## 1. The question
 
@@ -131,7 +131,34 @@ Campaign data: `/drive-testcomp/opentaint-go-rules/sapp-20261208/`. Projects loc
 
 ## 8. Results
 
-(none yet)
+### 8.1 The census (shadow mode, MEASURED)
+
+Branch `proto/sapp-census-20261208` (`1200b0719`, `635a512b8`, `c2f7c2703`); data and the full tables:
+`sapp-20261208/census/README.md`. One launch per project. The SARIF result sets are equal to the head on the three
+projects (OWASP 2,633, Stirling-PDF 36, Conductor 7). The census adds 3-8% engine time in the restricted runs (one
+launch each, at a higher load than the head launches).
+
+Words: a result of a skipped application is *uncovered* when no kept application of the same leaf at the same site
+gives it or a covering result (computed at the run end, 1 site in 16). This is an upper bound of the loss at the site;
+it is not a route loss.
+
+| Arm (what it would skip) | Uncovered results at calls / at loop boundaries: OWASP; Stirling-PDF; Conductor | Verdict |
+| --- | --- | --- |
+| X1 BELOW part: RUN rows strictly below the leaf that are not OWN | 0; 0; 0 (Conductor: 141k sampled leaf applications at calls) | H1 holds: redundant |
+| X1a: RUN rows at the leaf path that are not OWN | 0/0; 0/0; 55/0 (21 differ only by the layer) | H2 almost holds |
+| X1b: RUN rows above the leaf that are not OWN | 1/0; 12/0; 25k/338 | H3 fails: the only source of these results. In the examples the results are D facts on sibling fields of the leaf (the broader start above the leaf gives its whole region): imprecise, not redundant |
+| X2: records when C2 gives the leaf a start | 1,119/932; 266/3,047; 7,437/1,179 | H4 fails. The run rows of the own start do not give what the records give: in the examples the record gives an unchanged-argument identity (N) that C5 does not admit for the own start |
+| X3: views when C2 gives the leaf a start | 0/79; 376/351; 8,754/554 (7,881 differ only by the layer: the view gives N, the run gives D) | H5 fails |
+| X4: views from above | 0/98; 99/0; 927/1 | H7 holds: required |
+| Y1 / R7 trigger: a STAR leaf with no start and a same-direction record strictly below it, no record read at or above | 0; 0; 6 leaves in runs 4 and 6 (12 results each) | rare, real (design guide rule 1) |
+
+What follows for the decision rule:
+
+* The need of the caller is set by the demand of the caller after the call, not by the entries of the callee. C2 and
+  C5 restrict the rows of the own start to the callee demand; records and views carry complete N rows (identities,
+  N where the run gives D). So "OWN-FIRST" for saved summaries (H4, H5) is refuted.
+* In the run, the rows of other starts below the leaf give nothing new (H1). The rows of other starts above the leaf
+  give imprecise results on sibling fields (H3): their removal is a precision change, not a redundancy removal.
 
 ## 9. Blind spots
 
