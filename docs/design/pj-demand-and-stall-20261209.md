@@ -1,6 +1,6 @@
 # PJ: keep the demand, end the Stirling-PDF stall
 
-Status: PLAN, 9 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
+Status: RUNNING (O1 refuted, §6.1; the stall cause is in work), 9 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
 `spec/pj-pr.md` rev 5, `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2),
 `docs/design/summary-application-strategy-20261208.md` §8.3, §8.4, data `sapp-20261208/pj/{README,stall}.md`.
 
@@ -52,4 +52,41 @@ and Conductor give the head results.
 
 ## 6. Results
 
-(to fill)
+### 6.1 O1: no PJ start, with D3 (Agent N, MEASURED)
+
+Data `sapp-20261208/demand/README.md`; branches `proto/pj-demand-20261209` (`df114e2f3`, `5bd71b027`, `40d5ec384`: the
+arm `OPENTAINT_NO_EA1=true`, the barrier dump, the examples) and `proto/pj-demand-pj-20261209` (`4e46ab91d`).
+
+Confirmed findings (end run); every launch ends with `NO_DEMAND_EDGE`:
+
+| Example | head | no EA1 | no EA1 + D3 | PJ | PJ + K8 |
+| --- | --- | --- | --- | --- | --- |
+| M1, M2, M3, M4 | 1 (5) | **0 (3)** | **0 (3)** | 1 (5) | 1 (5) |
+| M5 | 0 (3) | 0 (3) | 0 (3) | 0 (3) | 0 (3) |
+| M6 | 1 (3) | 1 (3) | 1 (3) | 1 (3) | 1 (3) |
+| M7 | 1 (5) | 1 (3), the `a.h.q` route lost | 1 (3), the same | 1 (5) | 1 (5) |
+| M7s | 1 (5) | 1 (5) | 1 (5) | 1 (5) | 1 (5) |
+| E2V1 direct | 1 (3) | 1 (3) | 1 (3) | 1 (3) | 1 (3) |
+| E2V1 plain, wrapped | 1 (5) | **0 (3)** | **0 (3)** | 1 (5) | 1 (5) |
+| battery `m1`, `m4` | 1 (3) | **0 (3)** | **0 (3)** | 1 (3) | 1 (3) |
+| battery `c1x1`, `h3x2` | 2 (3) | **1 (3)** | **1 (3)** | 2 (3) | 2 (3) |
+| battery T1 broad (2) | 0 (5) | 0 (5) | 1 (5) | 0 (5) | 1 (5) |
+| battery failures (of 25) | 2 | 6 | 4 | 2 | **0** |
+
+**H3 holds; O1 is refuted** by `AltEa1ExamplesTest.m1`-`m4`, `Ea1RecallE2V1Test.plain`, `wrapped` and
+`SummaryApplicationSoundnessTest.m1`, `m4`, `c1x1`, `h3x2`. D3 fires in none of them. What is missing:
+
+* M1-M4, E2V1 plain, battery `m1`, `m4`: in B run 2 the STAR fact `ret.*` reaches the call above the entry and gets
+  no start. N1, N2 and N3 are missing. Nothing exists to read: run 2 is the first B run (no B record for A1 or D3);
+  the F records are identities (no view for A2); the flow `y.h → ret.f` is only a run-1 D row, and D rows are not
+  saved; no saved target; run rows need a subscription, which needs a start.
+* E2V1 wrapped: the FLOW N1-N3 are missing; the route stops in F run 3, where the fact `a.h.q.$(T)` lies below a TAINT
+  `[ro-any]` entry that gives no start below it (ES2f).
+* `c1x1`, `h3x2` (new): N2 exists, because a second caller starts `m` inside the entry and its N row becomes a
+  record. But the row is of the same run, and the leaf has no subscription; D3 could read the record only in a later
+  B run, which this route never gets. So a saved record alone does not close the gap: the leaf needs the row in the
+  run where it reaches the call.
+
+So a callee start for the part of the added fact inside the entry, in the run where the fact reaches the call, is
+needed (the lower bound of K2, now with tests). PJ + K8 is the only arm with 0 battery failures.
+
