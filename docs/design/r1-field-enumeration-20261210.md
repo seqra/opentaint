@@ -88,6 +88,44 @@ head size); (b) the deep route is confirmed, the no-route test has 0 confirmed; 
 
 The campaign branch also carries the gap-search tests and re-pins of the test-change study (`06eb17e86`).
 
-### 7.2 S1-S2 (RUNNING)
+### 7.2 S2: mechanism (DONE)
 
-S1 census on the projects; S2 mechanism trace (`r1/mech`) and ablations H1-H3, C0 (`r1/abl`).
+Data `sapp-20261208/r1/mech/README.md`; prints on `proto/r1-mech-20261210` `d68bb8736`.
+
+* The demand is a word enumeration of the frontier. A transparent start (writer F `a.*`, reader B `ret.*`) has one D
+  row for each exit and child field, because the NZ5c budget `depth(exit) + 1` lets each leaf go one field deeper;
+  each D row becomes one pair. Factor 2.00 per round trip when the exits are a full word layer.
+* No-route test: CURRENT rules fill the layer (the view of the base-branch B record, ordinary starts at equal paths).
+  Without PJ the writer counts are the same; pairs at run 14: 1,734 without PJ, 1,828 with PJ.
+* Deep-route test: PJ fills the layer through PR. At the recursive call of `reader` the leaf `a.*` lies above the
+  entries `a.2`, `a.3`; the PR read gives the caller start a D row (572 of 576 reader F starts with a D row at run 13
+  have the field `3`). Without PJ: 12-21 pairs per run, the deep route still confirmed (F run 11).
+* The head cuts the depth: EA1 gives one start `ret.*`; IA4 makes its exit empty, so the budget is 1; the cut leaf
+  `[rw-any]` covers the deeper D leaves; period 4, depth at most 3, the deep route (depth 7) is lost.
+* The smallest demand that keeps N1-N3 for the deep route: the route chain, 1-6 pairs per run (a keep-chain filter
+  confirms at F run 11). A merged pair keeps the route only if its budget is the deepest merged entry depth + 1 (the
+  head uses the merged exit depth + 1 and loses the route).
+
+### 7.3 S2: ablations (DONE)
+
+Data `sapp-20261208/r1/abl/README.md`; switches on `proto/r1-abl-20261210` `150d40b4a`.
+
+| Arm | Change | R1 no route (run 14) | R1 deep route (max) | Deep route | Gap routes, P1 quick set |
+| --- | --- | --- | --- | --- | --- |
+| landing | — | 1,828 | 1,184 | kept | kept |
+| `cap0` | no PJ | 1,734 | 21 | kept | lost (M1-M4, E2V1, ...) |
+| head, head with EA1 and IA off | — | 9 / 1,734 | 19 / — | lost / — | — |
+| `first`, `join` (H1 (i), (ii)) | one start at the first field / at the join | unchanged / ends | — / ends | lost (`join`) | need the IA1 image and IA3 lookup back: 10-11 acyclic variants to RUN_LIMIT, 2 provisional entries added |
+| `exitE` (H3) | the PJ exit = the old entry | unchanged | unchanged | kept | a PJ start already sits at its entry |
+| `exitP`, `exitA`, `exitP-both`, `join+exitB` | cut the exit back above the entry | ends | ends | lost | 4-7 gap routes lost |
+| `exitB` | every start strictly below its entry hands off its entry | 320 | 257 | kept, 2 runs later | kept |
+| **`cap1`** | at most one PJ start per added leaf in one C2 query (the first entry in visit order) | 1,771 | **36** | kept (F run 11) | kept; `DtestEss5Test` 24/24; T1 battery as the landing arm |
+| `cap2`, `cap4` | at most 2 / 4 | landing | landing | kept | kept |
+| `lcapN` | the cap on the PR read only | — | 141 | — | — |
+
+Verdicts: H2 confirmed (the no-route growth is CURRENT; the head hid it with its IA4 cycle). H1 confirmed for the
+deep-route test only: the second PJ start of one added leaf and its PR read make the growth (PR read 1,184 → 141, the
+start 141 → 36). H3 refuted as stated (a PJ start already hands off its own entry). Every arm that ends R1 in both
+tests cuts the refinement back above the entry and loses the deep route.
+
+### 7.4 S1: census (RUNNING)
