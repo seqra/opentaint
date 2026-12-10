@@ -1,6 +1,6 @@
 # PJ: keep the demand, end the Stirling-PDF stall
 
-Status: RUNNING (O1 refuted, §6.1; the stall is class (iii), §6.2; LB1 form (iii) passes the gate, §8; review next), 10 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
+Status: OPEN (O1 refuted, §6.1; the stall is class (iii), §6.2; LB1 passes the gate (§8) but the review shows it does not bound the loop (§9); the N EXACT loop enumeration needs a design round, §10), 10 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
 `spec/pj-pr.md` rev 5, `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2),
 `docs/design/summary-application-strategy-20261208.md` §8.3, §8.4, data `sapp-20261208/pj/{README,stall}.md`.
 
@@ -175,7 +175,46 @@ Open:
 * No quiet-host launch of (iii); the time verdict rests on the load controls.
 * The SARIF files have no code flows; "traced" means "present".
 
-## 9. Decision (DRAFT rev 2)
+## 9. The review of LB1 (iii) (design guide rule 10)
 
-O3: keep PJ as it is (§6.1: no PJ loses demand) and add LB1 in the form (iii) (§8). Next: the review (design guide rule
-10), a quiet-host time check, the spec text and Lean, and a separate design round for the H1 growth of N EXACT starts.
+Data `sapp-20261208/lb1-review/README.md`; branch `proto/lb1-review-20261210` (`f8170cf84`: probes, the forms B-only and
+F-only, `Lb1.actsIn`).
+
+* F1 (data): **(iii) does not bound the loop.** The leaves that stall run 7 are N (42,238 `T.EXACT/N` leaves in 180 s),
+  and (iii) never changes an N start. The stall ends because (iii) changes the D chain of runs 4-6, so run 7 never gets
+  the N EXACT start `arg(0).$(T91)`. (iii) in the B runs only, or in the F runs only, also ends it: any change of that D
+  chain is enough on Stirling-PDF. §8 "why (iii) ends the stall" is wrong in its reason; the core gap stays open.
+* F2 (reading, test): four code sources of the cost: STAR exits in the hand-off widen the next C5; STAR premises go
+  through the flow-backed store; a field read under a STAR start is promoted to `[ro-any]` D; HS2 trims less (the N and
+  D starts sit on different premises). `jBaseReal` B runs 6, 8, 10: 18.6, 65.9, 68.2 s against 20.9, 25.3, 24.3 s.
+* F3 (reading): (iii) adds only D facts; it can add provisional entries at a run-limit end or move the run of a
+  finding. Not seen in any gate or probe.
+* F4 (reading): the block C5 clause stores any concrete STAR `/∅` block start whose EXACT form is an image, also one
+  that LB1 did not make (D rows only).
+* F5: no loss. Every soundness suspect is refuted (the read, kinds, ES1/ES2/NZ1, C5, the hand-off, NZ5c, SA, HS2, LJ5,
+  the loop restriction, must leaves, static, ZERO, B); 12 loop probes give identical reports in all forms. Weak: the
+  probes reach few D block starts.
+* The cheaper forms (one Stirling-PDF launch each, 36 = head; no suites, no Conductor, no OWASP):
+
+  | Form | `jBaseReal` | `jAnyReal` | Stirling-PDF changed offers |
+  | --- | --- | --- | --- |
+  | base | 91.5 s | 135.5 s | stalls (3 of 3) |
+  | (iii) | 170.7 s | 74.1 s | 27,071 |
+  | B only | 73.7 s | 123.7 s | 184 |
+  | F only | 65.5 s | 66.3 s | 29,369 |
+
+* H1: the same loop mechanism in the N layer. The `T.EXACT/N` block starts of `jAnyReal` are equal in all four forms
+  (12, 31, 116, 445, 1,471). An N STAR start cannot close it without the loss of (ii) (a field read under a STAR fact is
+  promoted to D); a bound on the block entries does not avoid it. The reviewer's direction: a STAR premise that refines
+  on a read (`x.p.f.*` next to `x.p.*/{f}`), so an N leaf reads a row at its own path and stays N. That changes DS1 and
+  the read rule: a design round, not a form of LB1.
+
+## 10. Decision (DRAFT rev 3)
+
+* PJ stays (O1 refuted, §6.1). O2 in the simple form does not help (§6.2, arm a).
+* LB1 is not the fix of the stall. It changes the D input of one route on Stirling-PDF and so hides the stall there;
+  the real failure, the enumeration of N EXACT leaves in a loop (Stirling-PDF in one run, `jAnyReal` over runs), stays
+  in the core at the head and with PJ (design guide rule 7: the rule count grows while the real failure stays, so go
+  back to rule 1). So LB1 is not proposed for landing.
+* Next (a user decision): a design round on the N EXACT loop enumeration (H1), from the real trace (`decodeMimeHeader`,
+  run 7, 42,238 `T.EXACT/N` leaves) and the reduction `jAnyReal`; the reviewer's direction is one candidate.
