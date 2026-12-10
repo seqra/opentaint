@@ -234,6 +234,8 @@ and a sink on `k1`'s result in `.f.f.k`):
 | K8 alone on the head (arm `Y1R`) | PASS: OWASP 2,633, Stirling-PDF 36, Conductor 7, all equal to the head; time and memory in the head range; suites: 3 re-pins, 0 behavior changes; T1 recovered. No project result added | `sapp-20261208/gate/README.md` |
 | PJ + PR (`proto/ea1-pj-20261208`) | OWASP: equal, natural end in run 7. Conductor: equal, runs 3-5 take 327 s against 685 s at the head. Stirling-PDF: the known issue (§6). Recall tests as expected. Dataflow suite: 5 failures that are not explained yet (§7) | `sapp-20261208/pj/README.md` |
 | PJ + K8 | the recall set and the T1 battery: 0 failures (the only arm with 0) | `sapp-20261208/demand/README.md` |
+| the landing arm `proto/pj-y1r-20261210` (PJ + PR + K8 at the three record read sites) | suites: dataflow 8 failures = the 5 PJ re-pins + the 3 K8 re-pins of §7, no other change; jvm 474/0; root 20 = the failures of the clean head (T1 recovered); rule suite OK 786, SARIF equal to PJ. No project launch yet | `sapp-20261208/dtests/pjy1r/README.md` |
+| probes for a gap (test first) | no confirmed loss: 1,746 generated programs (ES-S5 shape: a `$` PJ start at an `ro` entry), 25 + 19 K1 programs, 20 acyclic, 11 recursive (PJ confirms 4 more true routes) | `docs/design/dataflow-test-changes-20261210.md` |
 
 ## 6. Known issue KI1: the Stirling-PDF regex loop (planned for the iteration after the next one)
 
@@ -248,6 +250,17 @@ and a sink on `k1`'s result in `.f.f.k`):
 | Gate | for this spec the Stirling-PDF gate accepts KI1; OWASP and Conductor must give the head results |
 
 Data: `sapp-20261208/{stall2,lb1,lb1-review}/README.md`.
+
+### 6.1 Known risk R1: demand growth in recursion with several branch fields (OPEN, user decision)
+
+| Item | Content |
+| --- | --- |
+| Shape | a recursive method whose sink side reads k branch fields (`f`, `g`): its demand entries are the words over `{f, g}` (`ret.f.g.f`, `ret.g.g.f`, ...) |
+| What | PJ gives one start for each entry below an added fact (PJ8), and each start hands off its own pairs: about k^d pairs at depth d. The head gave one EA1 start, and its IA4 cycle cut the depth back (and lost the deeper routes) |
+| Measured | synthetic, k = 2: 72, 440, 1,930, 8,230 pairs at runs 6, 10, 14, 18; a B run 10-18 s; head at most 28 pairs. No change of findings. Not seen on OWASP, Conductor, Stirling-PDF |
+| Bound | the field-limit schedule; with the production run limit d is near 5 |
+
+Data: `sapp-20261208/dtests/wordchunk/README.md` §7.
 
 ## 7. Landing
 
@@ -265,13 +278,22 @@ Tests: new `SummaryApplicationSoundnessTest` (T1 battery), `AltEa1ExamplesTest` 
 emission tests (`AnyKindEmissionTest`, `EmissionTest`, `RedesignedInitialEmissionTest`, `RestrictedDemandBoundaryTest`,
 `AbstractDemandExclusionTest`, `RestrictionTest`), `AnyKindOracleData` (from Lean). Re-pin with K8: two
 `OrdinaryAlignmentSoundnessTest` tests (the old missed witness is found), one `NestedSavedReplayCycleComponentsTest`
-test (a record is read from above; the result is D). OPEN, to explain before landing: five PJ changes
-(`nestedSavedReplay` ends at run 19 in place of the run limit, same report; `AnyKindKeyRuleProgramTest` K1 no longer
-fires; `RepeatedDemandHiddenRenameTest` 2 helper demand edges in place of 3; two WordChunk tests gain a confirmed
-finding on a true route).
+test (a record is read from above; the result is D). Re-pin with PJ (each explained in
+`docs/design/dataflow-test-changes-20261210.md`):
 
-Gate before landing: PJ + PR + K8 together, one launch per project (OWASP and Conductor equal to the head; Stirling-PDF
-KI1), and the suites with every included build.
+| Test | Change | Why |
+| --- | --- | --- |
+| `AcyclicTerminationBaselineTest.nestedSavedReplay` | RUN_LIMIT run 101 → NO_DEMAND_EDGE run 19, the same report | the head cycles in acyclic code (EA1 + IA keep a shallow start under a deeper entry); PJ ends |
+| `RepeatedDemandHiddenRenameTest` | helper D edges at run 3: 3 → 2 (4 → 3 with the rename) | one IA1 row goes; the report is equal |
+| `AnyKindKeyRuleProgramTest` K1 | a new program: `w(a) { b.f = a; r = m(b); }`, `m(x) { ret = x.f.g; }`, entry `x.[any]` | the old program seeded an entry `x.f` while `m` reads `x.g`; a whole run never makes it |
+| WordChunk "long shared-word ..." (2 tests) | 0 → 1 confirmed (one ends at run 15 by the test adapter) | a true route that the head loses in its IA4 cycle |
+| WordChunk "two sided recursive writer", 2 RecursiveWrapper tests | the values stay; the comments say growth, not a repeating store | R1 (§6.1) |
+
+New: `PjAcyclicEndVariantsTest`, `WordChunkGapSearchTest`, `DtestEss5Test`, `DtestK1FixedTest` (branches
+`proto/dtest-{term,word,ess5,k1}-20261210`).
+
+Gate before landing: the landing arm `proto/pj-y1r-20261210`, one launch per project (OWASP and Conductor equal to the
+head; Stirling-PDF KI1). Its suites are done (§5).
 
 ## 8. Lean
 

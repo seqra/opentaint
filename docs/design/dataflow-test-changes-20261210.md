@@ -1,6 +1,7 @@
 # The dataflow test changes of the landing set (PJ + PR + K8)
 
-Status: RUNNING (ES-S5 probe open), 10 Dec 2026. Spec: `spec/summary-application.md` (§7 listed five PJ test
+Status: DONE, 10 Dec 2026. No unexpected gap: every change is expected (E) or a sound gain (G); no probe lost a
+confirmed finding. Open for the user: risk R1 (§4) and the landing gate (§8). Spec: `spec/summary-application.md` (§7 listed five PJ test
 changes as OPEN). Data: `/drive-testcomp/opentaint-go-rules/sapp-20261208/dtests/` (one README per topic).
 
 Question (user, 10 Dec): explain each dataflow test change, so that the design has no unexpected gap.
@@ -65,11 +66,40 @@ Gap search (test first; no variant may lose a confirmed finding):
 * This is not a recall or precision change. It is the same class as KI1 (an enumeration of deep entries), at calls in
   recursion and not at a loop boundary.
 
-## 5. ES-S5 under PJ (RUNNING)
+## 5. ES-S5 under PJ: no loss
 
 At an `[ro-any]` entry `x.f.[ro-any]` below the added fact `x.*`, the head gave the EA1 STAR start `x.*/∅`; PJ gives the
-`$` start `x.f.$`. ES-S5 (any-kinds.md §4.1, GAP B23) is a known gap of a `$` start at an `ro` entry. A probe tries
-to make PJ lose a confirmed finding there (`dtests/ess5`).
+`$` start `x.f.$`. ES-S5 (any-kinds.md §4.1, GAP B23) is a known gap of a `$` start at an `ro` entry: a consumer flow
+below `x` that no producer leaf has. Probe `dtests/ess5`, `proto/dtest-ess5-20261210` `e345bc715` (`DtestEss5Test`).
+
+* 1,746 generated whole-driver programs (FLOW and TAINT, B and F, exclusions off the route, deeper entries, two
+  callees, may passes, deep sources): the same report on the head, PJ and the landing arm (4,571 confirmed, 542
+  provisional entries; 634 programs with no finding). PJ changes the starts in 301 programs, and gives a `$` start that
+  the head does not give in 156 of them. The landing arm gives the same starts and reports as PJ.
+* Two programs end earlier with the same report (gen199: run 7 → 5; gen364: run 5 → 3).
+* B23 part (1) is answered by code read: the ESE5 producer does not occur. A record read as a row is always `wo` or
+  `rw` (a must-record view is `wo`, `Reference.kt:95-117`; every other view `rw`, `Reference.kt:12`; `callKind` gives a
+  `wo` row only `wo` or `rw`, `EdgeApplication.kt:268-276`; `moveKind` gives `ro` only for moved derivations). So no
+  producer `ro` leaf misses a derivation.
+* What serves the flow under PJ: a flow that is not moved has its own leaf at its read address, and the `$` start there
+  runs the read with the exact fact; the moved part above the entry is an N row, not an entry; at field limits 1 and 2
+  the cut leaves are `rw`, and an `rw` entry keeps a STAR start; PR lets the STAR caller fact read the rows of the PJ
+  start.
+* The probe found that the call helper of the K1 whole-run families G and H does not touch the callee formal in
+  BIND_IN, so in B the callee results of `x` appear as the caller's own `x`. The re-pinned K1 test (a seeded F run) is
+  not affected. The G and H families are re-run with the fixed helper (§5.1).
+
+### 5.1 K1 families with the fixed helper
+
+`DtestK1FixedTest` (`proto/dtest-ess5-20261210` `c7ea20af3`): 19 cases (G1-G5, H1-H3k), with the fixed helper and with
+the old helper.
+
+* The confirmed and provisional entries and the end run are equal on the head, PJ and the landing arm.
+* In every H case `m` gets the B entry `ret.*/∅ → x.g.[wo-any]` D in run 2. With a may pass, `x` or `k`, it also gets
+  the N record `ret.*/∅ → x.g.q.*/∅` (run 4 on PJ and the landing arm, run 6 on the head). Every F start and link of
+  `m` is at `x`, `x.g` or `x.k`, never at `x.f`. A whole run never makes the seeded-only entry of the old K1 test.
+* The old helper gave the head a false row and start in H1x; with the fixed helper the head confirms sink `v` in run
+  5 and PJ in run 3 (the same report).
 
 ## 6. Re-pins
 
@@ -82,7 +112,28 @@ to make PJ lose a confirmed finding there (`dtests/ess5`).
 | WordChunk writer diagnostic, 2 RecursiveWrapper names and comments | the values stay; the comments say growth, not a repeating store | the same |
 | new tests | `PjAcyclicEndVariantsTest`, `WordChunkGapSearchTest` | the same branches |
 
-## 7. Blind spots
+## 7. Verdict
+
+| Change | Verdict |
+| --- | --- |
+| `nestedSavedReplay` | E: the head cycle in acyclic code (EA1 + IA) goes; the acyclic requirement now holds here |
+| `RepeatedDemandHiddenRenameTest` | E: one IA1 row goes; the report is equal |
+| K1 | E: the test seeded an entry that a whole run never makes; re-pinned with a valid K1 program |
+| WordChunk long shared-word (2) | G: a true route that the head loses in its IA4 cycle; the N chain has only real steps |
+| recursion growth (passing tests) | E, with the cost risk R1 |
+| K8 re-pins (3) | as the spec says |
+| ES-S5 under PJ | no loss (1,746 programs); the ESE5 producer does not occur |
+
+## 8. Open items (user decisions)
+
+* R1: accept it as a known risk of the landing (like KI1), or measure it first (a census of PJ starts in recursive
+  methods with several branch fields on the projects).
+* `RepeatedDemandHiddenRenameTest`: its name says the guide repeats; with PJ it does not. Rename it, or change the
+  program so that the guide repeats again.
+* The landing gate of the spec (§7) is still open: one launch per project of the landing arm
+  `proto/pj-y1r-20261210`.
+
+## 9. Blind spots
 
 * All probes are small fixtures: no loops in the recursion probes, no statics, aliases or cleaners; the K8 loop sites
   are exercised only by the suites.
