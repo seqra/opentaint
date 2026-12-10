@@ -1,6 +1,6 @@
 # PJ: keep the demand, end the Stirling-PDF stall
 
-Status: RUNNING (O1 refuted, §6.1; the stall is class (iii), §6.2; O3 with the loop rule LB1 is the draft, §7), 9 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
+Status: RUNNING (O1 refuted, §6.1; the stall is class (iii), §6.2; LB1 form (iii) passes the gate, §8; review next), 10 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
 `spec/pj-pr.md` rev 5, `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2),
 `docs/design/summary-application-strategy-20261208.md` §8.3, §8.4, data `sapp-20261208/pj/{README,stall}.md`.
 
@@ -136,3 +136,46 @@ Data `sapp-20261208/stall2/README.md`; branches `proto/pj-stall-20261209` (`4c22
   core gap alone) and on PJ; suites, the recall set (M1-M7, E2V1, the battery), `jAnyReal`; one launch per project;
   then the review, the spec text and Lean.
 
+## 8. LB1: shadow, prototype, gate (MEASURED, 9-10 Dec)
+
+Data `sapp-20261208/lb1/README.md`; branches `proto/lb1-head-20261209` (`379879311`, `e00a6b552`, `668365cc0`, from
+74d6b63a0) and `proto/lb1-pj-20261209` (`8a8b71bfb`, `b407ecf76`, `a87b1c82d`, from `4e46ab91d`); switches
+`OPENTAINT_LB1=shadow|true`, `OPENTAINT_LB1_FORM=all|taint|taintD`. Other jobs held the host load at 20-40 for the whole
+gate; times compare only with base launches of the same trees 1-3 h later (load 16-33), with run 1 (no LB1 action) as
+the control.
+
+| Form | What it changes at a block boundary | Verdict | Evidence |
+| --- | --- | --- | --- |
+| (i) `all` | every non-static EXACT start → STAR | not run | it makes the N → D change of (ii) on the same starts |
+| (ii) `taint` | concrete EXACT starts → STAR D | **FAIL** | suites: 18 behavior failures (11 lose a loop finding or route, 4 time out, 1 never ends, 2 end in another run): an N EXACT start becomes a D STAR start, so its loop route ends in a `DemandTarget`, not a confirmed finding. OWASP no longer ends (run 11 RUN_LIMIT, head run 7). Project results equal; it ends the Stirling-PDF stall |
+| (iii) `taintD` | concrete EXACT starts that C2 admits as D → STAR, still D; N, FLOW, static and ZERO starts keep EXACT | **PASS** on results, ends, suites, memory; time not worse within the load noise, with the costs below | results equal in all 7 launches (OWASP 2,633 × 2; Stirling-PDF 36 × 3, the head set; Conductor 7 × 2); ends equal the head; PJ + (iii) Stirling-PDF ends (run 11 RUN_LIMIT, run 7 in 5.6 s and 6.8 s; PJ alone stalls in run 7 in 2 of 2). Suites equal the base on both trees (dataflow head 0, PJ the same 5; jvm 474/0; root the same 22; rules OK 786; 92 loop tests; recall M1-M7s, E2V1 and the battery unchanged). Peak RSS 9.7-10.1 GB (base 9.7-9.9 GB) |
+
+The PJ expectations (`spec/pj-pr.md` §10, D-E5) with (iii): Stirling-PDF ends; `InviteLinkController:285` stays;
+`AdminLicenseController:337`, `UserController:753`, `:768` stay (they were missing only because PJ stopped in run 7);
+Conductor runs 3-5 sum to 721 s (PJ + (iii)) against 1,332 s (head + (iii)); OWASP 2,633.
+
+Costs of (iii) (after division by the run-1 ratio): Conductor F run 3 1.24-1.57×, F run 5 1.05-1.20×, B run 4
+0.55-0.86×; through run 5 the totals 1.11× (head) and 1.24× (PJ) against run-1 ratios 1.39× and 1.28×. Stirling-PDF
+head 1.14× over all runs (run 1 1.05×). Max heap after GC: Stirling-PDF head 5,830 MB against 4,947 MB; PJ 4,222 and
+6,601 MB against 5,414 MB. Volume: the largest site is Conductor run 5, 134,051 (PJ) and 376,895 (head) changed
+offers; constant cost per offer.
+
+Why (iii) is sound: a STAR start covers the region of the EXACT start and the block transfer is monotone, so its rows
+cover the old rows; the leaf that made the EXACT start reads them; the block C5 clause stores them. (iii) touches only
+D starts, so no confirmed route becomes provisional; that layer change is why (ii) fails. On paper; no Lean model yet.
+
+Why (iii) ends the stall: in run 7 the `decodeMimeHeader` block boundaries get no `T.EXACT` leaf (648-722 offers of
+`[any]` D and `[any-taint]` N), where the stalled shadow had 42,238 distinct `T.EXACT` N leaves. (iii) changes 13
+distinct D starts in run 6 and 2 in run 7 there; which one ends the stall is not traced.
+
+Open:
+
+* H1 is not closed. `jAnyReal` grows under (iii) too (2× faster); `jBaseReal` B runs 8 and 10 are 2-3× slower. The
+  growth of N EXACT starts in a loop over runs stays a core gap (memory rule: the core must stop the fact explosion).
+* No quiet-host launch of (iii); the time verdict rests on the load controls.
+* The SARIF files have no code flows; "traced" means "present".
+
+## 9. Decision (DRAFT rev 2)
+
+O3: keep PJ as it is (§6.1: no PJ loses demand) and add LB1 in the form (iii) (§8). Next: the review (design guide rule
+10), a quiet-host time check, the spec text and Lean, and a separate design round for the H1 growth of N EXACT starts.
