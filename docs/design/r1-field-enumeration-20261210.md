@@ -63,4 +63,31 @@ callee record, N3 a caller pair; `spec/pj-pr.md` §1) so that a later run can re
 
 ## 7. Results
 
-(Filled per step.)
+### 7.1 S0: the R1 test (DONE)
+
+`PjRecursionFieldEnumerationTest`, `proto/r1-20261210` `28b2661b0` (a known-failing reproduction). Data:
+`sapp-20261208/r1/test/README.md`.
+
+```
+main()    { x = source(); y = writer(x); z = reader(y); sink(z) }
+writer(a) { ret.1 = a } | { n = writer(a); ret.2 = n } | { n = writer(a); ret.3 = n }
+reader(a) { ret = a.B } | { ret = reader(a.2) } | { ret = reader(a.3) }
+```
+
+"R1 no route": `B = 2`. "R1 deep route": `B = 2.2.2.2.2.2.1` (one true route of depth 7). Run limit 15, no adapter.
+Asserts: (a) pairs(r) <= 30 + 6r (3 methods, at most one new pair per branch field per run, plus a constant of the
+head size); (b) the deep route is confirmed, the no-route test has 0 confirmed; (c) no wall timeout.
+
+| Test | Arm | r6 | r8 | r10 | r12 | r14 | (a) | (b) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| no route | landing | 86 | 159 | 419 | 717 | 1,828 | FAIL | PASS |
+| deep route | landing | 60 | 88 | 272 | 400 | 1,184 | FAIL | PASS (F run 11) |
+| no route | head | 9 | 21 | 9 | 21 | 9 | PASS | PASS |
+| deep route | head | 9 | 19 | 9 | 19 | 9 | PASS | FAIL |
+| bound | | 66 | 78 | 90 | 102 | 114 | | |
+
+The campaign branch also carries the gap-search tests and re-pins of the test-change study (`06eb17e86`).
+
+### 7.2 S1-S2 (RUNNING)
+
+S1 census on the projects; S2 mechanism trace (`r1/mech`) and ablations H1-H3, C0 (`r1/abl`).
