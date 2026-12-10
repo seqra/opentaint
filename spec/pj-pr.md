@@ -1,5 +1,8 @@
 # PJ + PR: a STAR added fact above a demand entry
 
+> The compact landing spec is `spec/summary-application.md` (10 Dec 2026). This file keeps the full derivation, the
+> examples with their reasons, and the open items.
+
 Status: SPEC, 8 Dec 2026, branch `saloed/bidirectional`. A new work on top of `spec/any-kinds.md` round 43 (the
 head); it does not change any-kinds.md (D-P2). No engine change. This spec drops two rules of the head, EA1
 (any-kinds.md §4.4) and IA1-IA4 (§5.2), and adds PJ (C2) and PR (the read). Design, traces and the check of the ideas

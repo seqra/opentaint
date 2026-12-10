@@ -1,0 +1,271 @@
+# Start emission and summary application at a call
+
+Status: SPEC, 10 Dec 2026, branch `saloed/bidirectional`. It is the rule set to land next. It is built on top of the
+head (commit 74d6b63a0, the any-kinds rules round 43), and it replaces the EA1 start and the IA rules of the head.
+History, analysis and the full evidence: `spec/pj-pr.md` rev 5, `docs/design/summary-application-strategy-20261208.md`,
+`docs/design/pj-demand-and-stall-20261209.md`. You do not need them to read this spec.
+
+In short:
+
+* **Start emission (§2).** A STAR added fact above a demand entry of the callee gets the start that the entry gives
+  to the part of the fact inside the entry (PJ). The head gives the start `x.q.*/∅` at the path of the fact (EA1).
+* **Summary application (§3).** A caller leaf reads every summary source that the head reads, at every position. Two
+  reads are added: a STAR leaf reads a same-direction record below it as a view (K8), and a STAR leaf reads the rows
+  of its PJ starts in the same way (PR). Both reads give D facts. No read is skipped.
+* **Known issue (§6).** A regex loop in Stirling-PDF stalls forward run 7 with PJ. The investigation is planned for
+  the iteration after the next one, after this spec lands.
+
+## 1. Notation
+
+| Name | Meaning |
+| --- | --- |
+| run | run 1 is forward (F) and unrestricted; runs 2, 3, ... are restricted and alternate backward (B) and forward. A restricted run analyzes a method only from its starts |
+| fact `x.p.tail(mark)/excl` | base `x`, path `p` (a list of fields), a tail, a mark, an exclusion set `excl` (the fields that the fact does not hold right below `p`; `∅` is the empty set) |
+| tail | `*` (STAR): the value at `x.p` and every field below it, except `excl`. `$` (EXACT): the value at `x.p` only. `[ro-any]`, `[wo-any]`, `[rw-any]` (MAY, with the kind `ro`, `wo` or `rw`): some locations at or below `x.p`. `[any-taint]` (MUST): a must claim at or below `x.p` |
+| mark | `*` (FLOW): the abstract mark; a concrete mark such as `T` (TAINT) |
+| layer | N (normal): the fact can give a confirmed report. D (demand): the fact gives demand for the next run and never a report |
+| demand entry `x.p.tail(mark)` | a pattern of a callee in a restricted run, from the pairs (entry, exit) that the previous run handed off |
+| added fact | the caller fact at a call, after the call maps the base to the callee formal |
+| `x.q`, `x.p` | the path of the added fact and the path of the entry. `x.q` is **above** `x.p` when `q` is a strict prefix of `p`; `first(p after q)` is the first field of `p` after `q` |
+| start | a fact from which a restricted run analyzes the callee. **C2** (start emission) gives the starts of an added fact from the entries of the callee |
+| C5 | the restriction: a row of a start is kept only inside the pairs (entry, exit) of the entry of the start |
+| row | a summary edge `premise → conclusion` with a layer; the premise is a start. A **target row** has a target as its conclusion: a sink (`NormalTarget`, F only) or a `DemandTarget` |
+| FLOW `$` re-key | the rows of a FLOW `$` start `x.p.$` are stored under the STAR premise `x.p.*/∅` |
+| record | an N row of an earlier run, saved at the end of that run, per method and direction |
+| view | a record of the other direction, read reversed (its conclusion is read as the premise) |
+| saved target | a target row of an earlier run |
+| read role | how a caller leaf reads a row: `CURRENT` (a row of this run), `SAVED_DIRECT` (a same-direction record), `SAVED_OPPOSITE` (a view) |
+| position | the premise against the caller leaf: **premise above** (the leaf lies in the premise region, at or below the premise path), **premise at** (the same path), **premise below** (the premise path lies strictly below the leaf path), **apart** |
+| read part | **applicable**: the leaf at or below the premise. **Inside at the path**: the leaf at the premise path holds the premise. **Inside from above**: the leaf strictly above the premise, and its exclusion admits the first field below it |
+| MAY form | `mayForm(x.q.*(mark)/excl) = x.q.[ro-any](mark)/∅` D: what a STAR leaf claims about a location below its path |
+| PJ start, PJ link | a start that PJ gives (§2); a PJ link is the pair (caller leaf, PJ start) that C2 made at one call |
+| ZERO | the fact that holds on every path (the source of a fact that a statement creates) |
+| SA cover | the subsumption step that removes a row when another row of the same store gives all its results (`RunMethodCallServices`, `BlockSummaryLinks`); no other cover is allowed |
+| recall tests | `AltEa1ExamplesTest` M1-M7s and `Ea1RecallE2V1Test` (plain, wrapped): programs whose finding needs a start for an added fact above an entry |
+
+| Label | Meaning |
+| --- | --- |
+| CURRENT | as the head (code cited) |
+| NEW | new in this spec |
+| DROPPED | a head rule that this spec removes |
+| PROVED / VECTOR / MEASURED / VERIFIED / OPEN | a Lean theorem / a Lean counterexample / a count on a native prototype / a code read / not known |
+
+The rules are the same in F and B, except where a row says F or B.
+
+## 2. Start emission at a call (C2)
+
+Blurb: one cell of C2 changes, the cell of a STAR added fact strictly above a demand entry. Every other cell is the
+CURRENT cell (`RestrictedInitialPolicy.emit`).
+
+### 2.1 The rule
+
+```
+pjApplies(entry = x.p.tail(entryMark), added = x.q.*(addedMark)/addedExcl) :=
+      the CURRENT guards of C2: a valid entry, the same base, the ZERO test, the field budget of both facts,
+        and the mark: a FLOW entry takes every added mark, a TAINT entry only its own mark
+    ∧ q is a strict prefix of p  ∧  first(p after q) ∉ addedExcl  ∧  tail ≠ [any-taint]
+projection(entry, added) := x.p.*(addedMark)/∅, in the layer of the added fact
+startsNEW(entry, added)  := atEntryCell(entry, projection(entry, added))    if pjApplies(entry, added)   -- NEW (PJ)
+                         := the CURRENT cell of (entry, added)               otherwise
+```
+
+`atEntryCell` is the CURRENT cell for an added fact at the path of the entry. One added fact gets one PJ start for
+each entry below it. The PJ link of the start is recorded for PR (§3); it is a cache of a function of the inputs, not a
+flag in a fact.
+
+### 2.2 The cells
+
+| # | Entry | Added fact | CURRENT start (EA1) | NEW start | Lean |
+| --- | --- | --- | --- | --- | --- |
+| PJ1 | FLOW `x.p.[ro-any]` | `x.q.*/excl` above it | `x.q.*/∅` N | `x.p.$` N (rows re-keyed to `x.p.*/∅`) | `pja_flow`, `m1_c2` |
+| PJ2 | FLOW `x.p.[wo-any]`, `x.p.[rw-any]` | the same | `x.q.*/∅` N | `x.p.*/∅` N | `pja_flow`, `m2_c2` |
+| PJ3 | FLOW `x.p.*/entryExcl`, `x.p.$` | the same | `x.q.*/∅` N | `x.p.$` N | `pja_flow` |
+| PJ4 | TAINT `x.p.[ro-any](T)` | `x.q.*(T)/excl` above it | `x.q.*(T)/∅` D | `x.p.$(T)`, the layer of the added fact | `pjb_taint` |
+| PJ5 | TAINT `x.p.[wo-any](T)`, `x.p.[rw-any](T)` | the same | `x.q.*(T)/∅` D | `x.p.*(T)/∅` D | `pjb_taint` |
+| PJ6 | TAINT `x.p.*(T)/entryExcl`, `x.p.$(T)` | the same | `x.q.*(T)/∅` D | `x.p.$(T)`, the layer of the added fact | `pjb_taint` |
+| PJ7 | FLOW entry | a TAINT `x.q.*(T)/excl` above it | `x.q.*/∅` N | the FLOW cell of PJ1-PJ3 | `pjc_taint_added_flow_entry` |
+| PJ8 | two entries `x.p1`, `x.p2` below one added fact | `x.q.*/excl` | one start `x.q.*/∅` | one PJ start for each entry | `m3_c2` |
+| PJ9 | an entry at `x.q` and an entry `x.p` below it | `x.q.*/excl` | the cell at `x.q`, and `x.q.*/∅` | the cell at `x.q`, and the PJ start at `x.p` (no skip) | `pj_h` |
+| PJ10 | TAINT static `static.C.f.[rw-any](T)` | `static.C.*(T)` D | none (the start `static.C.*(T)` is not legal) | `static.C.f.*(T)/∅` D | `pj_static` |
+| PJ11 | any entry | `first(p after q)` ∈ `addedExcl`; or a `$`, MAY or MUST added fact; or a FLOW added fact at a TAINT entry; or a `[any-taint]` entry | none | none (CURRENT) | `pjdef_none`, `pj_other_cells_unchanged` |
+
+### 2.3 C5 and the hand-off
+
+Each PJ start lies inside its entry, so the head rules for a start above its entry (IA) go, and C5, the pair lookup and
+the hand-off are the CURRENT rules for a start at an entry.
+
+| Item | Head | NEW | Lean |
+| --- | --- | --- | --- |
+| C5 image | also admits the EA1 start above the entry (`canStoreInitial`, the above image) | DROPPED: the PJ start is in the CURRENT image | `pj_in_image`, `canStoreInitialPj_cur` |
+| pair lookup | `byEntry.around` | `lookupPrefixes` (CURRENT for a start at an entry) | `pj_lookup` |
+| hand-off exit of a D row | the EA1 start `x.q.*/∅`, wider than the entry | the PJ start, inside the entry | `pj_exit_inside` |
+| field budget of the next run | `min(L, depth(q) + 1)` | `min(L, depth(p) + 1)` | `budget_mono`, `pj_budget_gt` |
+
+At a loop boundary C2 uses the same cells (one policy). PR acts at calls only (§3): a PJ start of a loop boundary gets
+no PR read. MEASURED: an arm with no PJ start at loop boundaries gives the same results and times.
+
+## 3. Summary application at a call
+
+Blurb: one caller leaf `c` at a call of `m` in a restricted run. The application reads five sources in the order of
+`enterCallees`. A1-A5 are CURRENT except one read (K8); A6 is new (PR).
+
+### 3.1 The algorithm
+
+```
+applyAtCall(c, m):                                                       -- restricted run; same in F and B
+  A1  each same-direction record R of m around c:                          -- replayPersistedSummaries
+        if c is STAR and premise(R) is below c:  apply(c, R, SAVED_OPPOSITE)                        -- NEW (K8)
+        else:                                    apply(c, R, SAVED_DIRECT)                          -- CURRENT
+  A2  each view V of an opposite record of m around c:  apply(c, V, SAVED_OPPOSITE)                 -- CURRENT
+  A3  each saved target T of m around c (F):  bind(c, T, SAVED_DIRECT)                              -- CURRENT
+  A4  starts := C2(c, entries(m))  (§2);  if starts = ∅: end            -- emitRestrictedInitials
+      start the starts in m; subscribe c to m
+  A5  each row r of m in this run (index replay, then every notice):  apply(c, r, CURRENT)          -- CURRENT
+      each target row t:  bind(c, t, CURRENT)
+  A6  each row r of a PJ start of c, on its PJ link:  apply(mayForm(c), r, CURRENT)                 -- NEW (PR)
+      each target row t of a PJ start of c, on its link:  bind(mayForm(c), t, CURRENT)
+
+apply(leaf, row, role):            -- applyRaw, applyNew, EdgeApplication (CURRENT)
+  no result unless the role selects the leaf (read parts, §1)
+  result := concat(leaf, edge(row)), the kind by callKind / moveKind of the role
+  a STAR or `[any]` leaf strictly above the premise gives a D result; a must leaf keeps its layer
+  B: a ZERO result of a non-ZERO premise is a source discharge (a target, no fact)
+  a same-direction record with a must premise splits the leaf (nativeRecordLanes): the part that the CURRENT read
+    selects keeps the role of A1; the rest is the pending lane, read with the role CURRENT, and its results are D
+  F: an N must leaf over a FLOW STAR row to [ro-any] gives [any-taint]/∅ N (the key rule)
+  the call cut at the field limit
+
+bind(leaf, target, role):          -- applyTarget (CURRENT)
+  B: a NormalTarget does not bind; no binding unless the role selects the leaf
+  the binding is D when the leaf or the selected part is D, else N; a NormalTarget (sink) binds only N
+```
+
+The same K8 read acts at the other two sites that read same-direction records: the replay of block records at a loop
+boundary (`MethodBlockRuntime.replaySaved`) and the loop observation (`LocalRelationApplication.applyRecord`). The SA
+cover replays keep `SAVED_DIRECT` (no cover beyond SA).
+
+### 3.2 Which summary edge a leaf reads
+
+Rows: the source. Columns: the position of the premise and the tail of the leaf. "Yes" means the edge is applied; the
+role is the role of §3.1. A `$` leaf reads only inside at its path.
+
+| Source | Premise above or at the leaf | Premise below a STAR leaf | Premise below an `[any]` leaf | Premise below a must leaf |
+| --- | --- | --- | --- | --- |
+| same-direction record | yes, `SAVED_DIRECT` (CURRENT) | **yes, `SAVED_OPPOSITE`, D (NEW: K8)** | yes (CURRENT) | yes (CURRENT) |
+| view | yes (CURRENT) | yes, D (CURRENT) | yes (CURRENT) | yes (CURRENT) |
+| saved target | yes (CURRENT) | no (CURRENT) | selected, but D: a sink drops it (CURRENT) | yes, N (CURRENT) |
+| row of this run | yes (CURRENT) | **only the rows of its PJ starts, D (NEW: PR)** | yes (CURRENT) | yes (CURRENT) |
+| target row of this run | yes (CURRENT) | **only the target rows of its PJ starts: a `DemandTarget` binds D, a sink does not bind (NEW: PR)** | as a saved target (CURRENT) | as a saved target (CURRENT) |
+| a repeated offer (the same leaf, callee and packet earlier in the run) | applied again (CURRENT) | | | |
+
+The rows of this run are read only when C2 gives the leaf a start (A4), as at the head.
+
+### 3.3 Why these reads, and why no read is skipped
+
+| # | Rule | Why it is needed | Why it is sound |
+| --- | --- | --- | --- |
+| W1 | K8 | MEASURED: `SummaryApplicationSoundnessTest`, the two broad tests of T1 (the prefix-return program): 0 confirmed findings at the head, 1 with K8 | the read of a view, which the head already has for the other direction; the result is the D MAY-form result (PROVED `readRecordR_below`, `applyAtCallR_mem`); no other leaf changes (`applyAtCallR_not_star`) |
+| W2 | PJ | MEASURED: with no start for the part of the added fact inside the entry, the recall tests M1-M4, E2V1 plain and wrapped, and the battery tests `m1`, `m4`, `c1x1`, `h3x2` lose their finding, also with K8: no callee pair, no callee record and no caller pair reach the next run | the PJ start is a CURRENT at-entry start; its locations lie inside the entry and inside the added fact (PROVED `c2_contract_pj`, `pj_locs_inside`) |
+| W3 | PR | the caller reads the rows of its PJ start only by PR (PROVED `pr_current_none`, VECTOR `pr_needed`) | PR is the `SAVED_OPPOSITE` read of the row (PROVED `pr_eq_may_form`); a PR target binding is D or none (`target_pr_demand_only`) |
+| W4 | no skip of saved summaries | MEASURED (ablation): without records or views at or above the leaf (also when the leaf has a start), or without views from above, the suites lose findings: records and views give N rows and identities that the run of the call gives only as D | CURRENT |
+| W5 | no skip of rows of other starts below a must or `[any]` leaf | MEASURED (engine tests `SappX1cBreakTest` a5, a6, c2, c3 for must leaves, `r1`, `r1b` for `[any]` leaves): the row of another start can carry a claim that the rows of the own start do not carry | CURRENT |
+| W6 | no skip of repeated offers | a memo with the loop exit in its key is correct, but on Conductor it costs +0.7-1.16 GB heap; the call-only memo saves 0.32 % of the CPU | CURRENT |
+
+## 4. Principal examples
+
+Calls: B `r = m(a)` (the call maps `ret` to `r`, `y` to `a`), B run 2; F `y = w(x)` (the call maps `a` to `x`, `ret` to
+`y`), F run 3. The leaf is at the caller base, the edge at the callee base, the result at the caller base. Every row is
+pinned in `spec/lean/ApSpec/SappExamples.lean` (`sapp_<id>_cur`, `sapp_<id>_new`).
+
+| # | Caller leaf | Summary edge | Source | Position | CURRENT result | NEW result |
+| --- | --- | --- | --- | --- | --- | --- |
+| R1 | `r.*/∅` N | `ret.*/∅ → y.h.*/∅` N | record | at | `a.h.*/∅` N | `a.h.*/∅` N |
+| R2 | `r.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | record | below a STAR leaf | none | **`a.h.[ro-any]` D** (K8) |
+| R3 | `r.*/{f}` N | `ret.f.*/∅ → y.h.*/∅` N | record | below, `f` excluded | none | none |
+| R4 | `r.f.*/∅` N | `ret.*/∅ → y.h.*/∅` N | record | above | `a.h.f.*/∅` N | `a.h.f.*/∅` N |
+| R5 | `r.[ro-any]` D | `ret.f.*/∅ → y.h.*/∅` N | record | below an `[any]` leaf | `a.h.[ro-any]` D | `a.h.[ro-any]` D |
+| R6 | F `x.[any-taint]` N | `a.f.*/∅ → ret.h.*/∅` N | record | below a must leaf | `y.h.[any-taint]` N | `y.h.[any-taint]` N |
+| R7 | F `x.g.[any-taint](T)` N | `a.[any-taint](T) → ret.f.[any-taint](T)` N | record, must premise | above | `y.f.[any-taint](T)` D (pending lane) | the same |
+| R10 | F `x.*(T)/∅` N | `a.f.[any-taint](T) → ret.[any-taint](T)` N | record, must premise | below a STAR leaf | none | **`y.[rw-any](T)` D** (K8; the engine agrees, MEASURED `SappY1rMustRecordTest`) |
+| V1 | `r.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | view | below a STAR leaf | `a.h.[ro-any]` D | `a.h.[ro-any]` D |
+| V3 | `r.[wo-any]` D | `ret.f.*/∅ → y.h.*/∅` N | view | below | `a.h.[rw-any]` D | `a.h.[rw-any]` D |
+| C1 | F `x.*/∅` N (own start `a.*/∅`) | `a.*/∅ → ret.*/∅` N | run row, own start | at | `y.*/∅` N | `y.*/∅` N |
+| C2 | F `x.*/∅` N | `a.fr.*/∅ → ret.fr.*/∅` N | run row, another start, no PJ link | below a STAR leaf | none | none |
+| C3 | `r.*/∅` N; `m` has the entry `ret.f.[ro-any]` | `ret.f.*/∅ → y.h.*/∅` N (PJ start `ret.f.$`) | run row on a PJ link | below a STAR leaf | none | **`a.h.[ro-any]` D** (PR) |
+| C4 | the same | `ret.*/∅ → y.h.[ro-any]` D (EA1 start) | run row of the EA1 start | at | `a.h.[ro-any]` D | no such row (DROPPED); C3 gives the same fact |
+| C6 | F `x.[any-taint]` N | `a.f.*/∅ → ret.f.*/∅` N (another start) | run row | below a must leaf | `y.f.[any-taint]` N | `y.f.[any-taint]` N |
+| C7 | F `x.[any-taint]` N | `a.f.*/∅ → ret.[ro-any]` D (FLOW) | run row | below a must leaf | `y.[any-taint]` N (key rule) | the same |
+| C8 | `r.*(T)/∅` D | `ret.*(T)/∅ → ZERO` | run row | at | none (B source discharge) | none |
+| T1 | F `a.[any-taint](T)` N | `a.f.$(T) → sink` | saved target | below a must leaf | N | N |
+| T2 | F `a.[rw-any](T)` D | `a.f.$(T) → sink` | saved target | below | none (D dropped) | none |
+| T3 | F `a.*(T)/∅` N | `a.f.$(T) → sink` | saved target | below a STAR leaf | none | none |
+| T4a | F `a.*(T)/∅` N; `s` has the entry `a.f.$(T)` | `a.f.$(T) → sink` of the PJ start `a.f.$(T)` | run target on a PJ link | below | none | none (D dropped) |
+| T4b | the same | `a.f.$(T) → DemandTarget` of the PJ start | run target on a PJ link | below | none | **D** (PR) |
+
+One route, M1 (`m1(y) { ret = new Obj(); ret.f = y.h; return ret; }`, `k1(a) { r = m1(a); ... }`, a source in `a.h.q`
+and a sink on `k1`'s result in `.f.f.q`):
+
+| Run | CURRENT (EA1) | NEW (PJ + PR) |
+| --- | --- | --- |
+| 2 B | `m1` start `ret.*/∅` N: `ret.*/∅ → y.h.[ro-any]` D; `k1: ret.f.*/∅ → a.h.[ro-any]` D | `m1` start `ret.f.$` N: `ret.f.*/∅ → y.h.*/∅` N (a record); `k1` reads it by PR: `ret.f.*/∅ → a.h.[ro-any]` D |
+| 3 F | `m1` runs again from its pair; `k1: a.h.*/∅ → ret.f.f.*/∅` N | `m1` does not run; `k1: a.h.*/∅ → ret.f.f.*/∅` N through the record of `m1` |
+| 5 F | confirmed | confirmed |
+
+## 5. Measured state
+
+| Item | Result | Data |
+| --- | --- | --- |
+| K8 alone on the head (arm `Y1R`) | PASS: OWASP 2,633, Stirling-PDF 36, Conductor 7, all equal to the head; time and memory in the head range; suites: 3 re-pins, 0 behavior changes; T1 recovered. No project result added | `sapp-20261208/gate/README.md` |
+| PJ + PR (`proto/ea1-pj-20261208`) | OWASP: equal, natural end in run 7. Conductor: equal, runs 3-5 take 327 s against 685 s at the head. Stirling-PDF: the known issue (§6). Recall tests as expected. Dataflow suite: 5 failures that are not explained yet (§7) | `sapp-20261208/pj/README.md` |
+| PJ + K8 | the recall set and the T1 battery: 0 failures (the only arm with 0) | `sapp-20261208/demand/README.md` |
+
+## 6. Known issue KI1: the Stirling-PDF regex loop (planned for the iteration after the next one)
+
+| Item | Content |
+| --- | --- |
+| Where | Stirling-PDF, `EmlProcessingUtils#decodeMimeHeader(String)`, the `while (matcher.find())` loop, forward run 7, with PJ |
+| What | the loop enumerates concrete-mark EXACT leaves: 133,601 distinct leaves at the loop boundaries in 7 min 51 s, most at depth 4-6 (head: 308 leaves, all `[any]` or `[any-taint]`, depth 0-2, 7.4 s). The run hits the time limit: 33 results against 36. It depends on the order of the rows: 5 of 6 PJ launches stalled |
+| Input | the run-7 N starts `arg(0).$(T91)`, `arg(0).input.$(T91)`, `arg(0).group.$(T91)`: CURRENT C2 gives them because the run-6 D rows give EXACT entries. PJ starts at call sites feed that D chain in runs 4-6 (without them run 7 takes 3.0-8.7 s); no single PJ start is necessary; every later step is a CURRENT rule |
+| Class | a gap of the core. The head has it without PJ: test `StallRegexLoopTest.jAnyReal` (`proto/head-stall-20261209`) grows the N EXACT loop starts 12, 31, 116, 445, 1,471 over the forward runs |
+| Not the fix | LB1 (a D EXACT start at a loop boundary becomes STAR) ends the Stirling-PDF stall with equal results, but it changes only the D input chain; it does not bound the loop and does not change `jAnyReal`. It is not part of this spec |
+| Plan | the investigation in the iteration after the next one, after this spec lands, from the trace above and `jAnyReal`. One candidate: a STAR premise that refines on a read, so that an N leaf reads a row at its own path and stays N |
+| Gate | for this spec the Stirling-PDF gate accepts KI1; OWASP and Conductor must give the head results |
+
+Data: `sapp-20261208/{stall2,lb1,lb1-review}/README.md`.
+
+## 7. Landing
+
+| # | Item | Code (head) | NEW |
+| --- | --- | --- | --- |
+| L1 | PJ in C2 | `RestrictedInitialPolicy.emit`, the EA1 cell | `pjApplies`, `projection`, the at-entry cell (§2.1); record the PJ link |
+| L2 | C5 image | `FrozenDemandTrie.canStoreInitial` | no above image |
+| L3 | pair lookup | `DemandStore` `byEntry.around` | `lookupPrefixes` |
+| L4 | PR on rows | `SubscriptionManager`, `RunMethodCallServices` row application | on a PJ link, apply the row to `mayForm(c)` with the CURRENT read (or to `c` with `SAVED_OPPOSITE`: the same result) |
+| L5 | PR on target rows | `RunMethodCallServices.applyTarget` | on a PJ link, bind `mayForm(c)` (a D binding) |
+| L6 | K8 | `PersistedSummaryReplay`, `MethodBlockRuntime.replaySaved`, `LocalRelationApplication.applyRecord` | a STAR leaf over a premise below it: role `SAVED_OPPOSITE`; the pending lane keeps the role CURRENT; the SA cover replays keep `SAVED_DIRECT` |
+
+Tests: new `SummaryApplicationSoundnessTest` (T1 battery), `AltEa1ExamplesTest` (M1-M7s), `Ea1RecallE2V1Test`,
+`PjCellTest`, `PrLawTest`, `SappY1rMustRecordTest`, the break tests of W5 and W6. Re-pin with the PJ cell: the EA1
+emission tests (`AnyKindEmissionTest`, `EmissionTest`, `RedesignedInitialEmissionTest`, `RestrictedDemandBoundaryTest`,
+`AbstractDemandExclusionTest`, `RestrictionTest`), `AnyKindOracleData` (from Lean). Re-pin with K8: two
+`OrdinaryAlignmentSoundnessTest` tests (the old missed witness is found), one `NestedSavedReplayCycleComponentsTest`
+test (a record is read from above; the result is D). OPEN, to explain before landing: five PJ changes
+(`nestedSavedReplay` ends at run 19 in place of the run limit, same report; `AnyKindKeyRuleProgramTest` K1 no longer
+fires; `RepeatedDemandHiddenRenameTest` 2 helper demand edges in place of 3; two WordChunk tests gain a confirmed
+finding on a true route).
+
+Gate before landing: PJ + PR + K8 together, one launch per project (OWASP and Conductor equal to the head; Stirling-PDF
+KI1), and the suites with every included build.
+
+## 8. Lean
+
+`spec/lean`, `lake build` passes; axioms `propext` and `Quot.sound` only.
+
+| File | Content |
+| --- | --- |
+| `ApSpec/PjPr.lean` | the set model: the PJ cell, C2K, the locations, the C5 image, the PR kinds, the hand-off |
+| `ApSpec/PjPrOps.lean` | the executable model: `emitPj`, `c2Pj`; the PR law `pr_eq_may_form`, `pr_current_none`, `target_pr_demand_only`; the application at a call `applyAtCall`, `applyAtCallR` (K8), `readRecordR_below`, `readRecordR_excluded`, `applyAtCallR_mem`, `applyAtCallR_not_star` |
+| `ApSpec/SappExamples.lean` | the 33 example rows of §4 and `spec/pj-pr.md` §3.7, CURRENT and NEW, by `decide` |
+
+Not in the model: the loop sites of K8, the leaf protection (`retainProtection`), the store covers (inputs only), the link layer of a target
+binding.

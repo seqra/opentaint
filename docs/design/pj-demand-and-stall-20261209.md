@@ -1,6 +1,6 @@
 # PJ: keep the demand, end the Stirling-PDF stall
 
-Status: OPEN (O1 refuted, §6.1; the stall is class (iii), §6.2; LB1 passes the gate (§8) but the review shows it does not bound the loop (§9); the N EXACT loop enumeration needs a design round, §10), 10 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
+Status: OPEN (O1 refuted, §6.1; the stall is class (iii), §6.2; LB1 passes the gate (§8) but the review shows it does not bound the loop (§9); the N EXACT loop enumeration is known issue KI1, planned for the iteration after the next one, §10), 10 Dec 2026, branch `saloed/bidirectional`. Follows `spec/design-guide.md`. Inputs:
 `spec/pj-pr.md` rev 5, `docs/design/ea1-alternative-caller-side-20261208.md` (rev 2),
 `docs/design/summary-application-strategy-20261208.md` §8.3, §8.4, data `sapp-20261208/pj/{README,stall}.md`.
 
@@ -216,5 +216,7 @@ F-only, `Lb1.actsIn`).
   the real failure, the enumeration of N EXACT leaves in a loop (Stirling-PDF in one run, `jAnyReal` over runs), stays
   in the core at the head and with PJ (design guide rule 7: the rule count grows while the real failure stays, so go
   back to rule 1). So LB1 is not proposed for landing.
-* Next (a user decision): a design round on the N EXACT loop enumeration (H1), from the real trace (`decodeMimeHeader`,
+* User decision (10 Dec): the Stirling-PDF loop is the known issue KI1 of `spec/summary-application.md`; the design
+  round below is planned for the iteration after the next one, after that spec lands.
+* The planned round: a design round on the N EXACT loop enumeration (H1), from the real trace (`decodeMimeHeader`,
   run 7, 42,238 `T.EXACT/N` leaves) and the reduction `jAnyReal`; the reviewer's direction is one candidate.
