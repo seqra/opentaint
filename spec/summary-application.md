@@ -8,7 +8,8 @@ History, analysis and the full evidence: `spec/pj-pr.md` rev 5, `docs/design/sum
 In short:
 
 * **Start emission (§2).** A STAR added fact above a demand entry of the callee gets the start that the entry gives
-  to the part of the fact inside the entry (PJ). The head gives the start `x.q.*/∅` at the path of the fact (EA1).
+  to the part of the fact inside the entry (PJ). Example: the added fact `x.f.*` and the entry `x.f.g.[ro-any]`.
+  The head gives the start `x.f.*/∅` at the path of the fact (EA1); PJ gives `x.f.g.$` at the path of the entry.
 * **Summary application (§3).** A caller leaf reads every summary source that the head reads, at every position. Two
   reads are added: a STAR leaf reads a same-direction record below it as a view (K8), and a STAR leaf reads the rows
   of its PJ starts in the same way (PR). Both reads give D facts. No read is skipped.
@@ -17,27 +18,31 @@ In short:
 
 ## 1. Notation
 
+Bases are `x`, `y`, `a`, `r`, `ret`, `static.C`. Fields are `f`, `g`, `h`, `k`: different letters are different
+fields. Every rule is written on these concrete paths; a longer path behaves in the same way (§2.1 says how).
+
 | Name | Meaning |
 | --- | --- |
 | run | run 1 is forward (F) and unrestricted; runs 2, 3, ... are restricted and alternate backward (B) and forward. A restricted run analyzes a method only from its starts |
-| fact `x.p.tail(mark)/excl` | base `x`, path `p` (a list of fields), a tail, a mark, an exclusion set `excl` (the fields that the fact does not hold right below `p`; `∅` is the empty set) |
-| tail | `*` (STAR): the value at `x.p` and every field below it, except `excl`. `$` (EXACT): the value at `x.p` only. `[ro-any]`, `[wo-any]`, `[rw-any]` (MAY, with the kind `ro`, `wo` or `rw`): some locations at or below `x.p`. `[any-taint]` (MUST): a must claim at or below `x.p` |
+| fact | for example `x.f.*(T)/{h}`: base `x`, path `f`, tail `*`, mark `T`, exclusion `{h}` (the fields that the fact does not hold right below its path; `∅` is the empty set) |
+| tail | `x.f.*/{h}` (STAR): the value at `x.f` and every location below it (`x.f.g`, `x.f.g.k`, ...) except `x.f.h` and below. `x.f.$` (EXACT): the value at `x.f` only. `x.f.[ro-any]`, `x.f.[wo-any]`, `x.f.[rw-any]` (MAY, with the kind `ro`, `wo` or `rw`): some locations at or below `x.f`. `x.f.[any-taint]` (MUST): a must claim at or below `x.f` |
 | mark | `*` (FLOW): the abstract mark; a concrete mark such as `T` (TAINT) |
 | layer | N (normal): the fact can give a confirmed report. D (demand): the fact gives demand for the next run and never a report |
-| demand entry `x.p.tail(mark)` | a pattern of a callee in a restricted run, from the pairs (entry, exit) that the previous run handed off |
+| above, below, apart | `x.f` is **above** `x.f.g` and `x.f.g.h`; `x.f.g` is **below** `x.f`; `x.f` and `x.g` are **apart**. "Strictly" excludes the same path |
+| first field below | for `x.f` above `x.f.g.h` it is `g`. A STAR fact `x.f.*/excl` holds a location below it only if the first field below is not in `excl`: `x.f.*/{g}` holds no location of `x.f.g.h` |
+| demand entry | a pattern of a callee in a restricted run, for example `x.f.g.[ro-any]`, from the pairs (entry, exit) that the previous run handed off |
 | added fact | the caller fact at a call, after the call maps the base to the callee formal |
-| `x.q`, `x.p` | the path of the added fact and the path of the entry. `x.q` is **above** `x.p` when `q` is a strict prefix of `p`; `first(p after q)` is the first field of `p` after `q` |
 | start | a fact from which a restricted run analyzes the callee. **C2** (start emission) gives the starts of an added fact from the entries of the callee |
 | C5 | the restriction: a row of a start is kept only inside the pairs (entry, exit) of the entry of the start |
 | row | a summary edge `premise → conclusion` with a layer; the premise is a start. A **target row** has a target as its conclusion: a sink (`NormalTarget`, F only) or a `DemandTarget` |
-| FLOW `$` re-key | the rows of a FLOW `$` start `x.p.$` are stored under the STAR premise `x.p.*/∅` |
+| FLOW `$` re-key | the rows of a FLOW `$` start `x.f.$` are stored under the STAR premise `x.f.*/∅` |
 | record | an N row of an earlier run, saved at the end of that run, per method and direction |
 | view | a record of the other direction, read reversed (its conclusion is read as the premise) |
 | saved target | a target row of an earlier run |
 | read role | how a caller leaf reads a row: `CURRENT` (a row of this run), `SAVED_DIRECT` (a same-direction record), `SAVED_OPPOSITE` (a view) |
-| position | the premise against the caller leaf: **premise above** (the leaf lies in the premise region, at or below the premise path), **premise at** (the same path), **premise below** (the premise path lies strictly below the leaf path), **apart** |
-| read part | **applicable**: the leaf at or below the premise. **Inside at the path**: the leaf at the premise path holds the premise. **Inside from above**: the leaf strictly above the premise, and its exclusion admits the first field below it |
-| MAY form | `mayForm(x.q.*(mark)/excl) = x.q.[ro-any](mark)/∅` D: what a STAR leaf claims about a location below its path |
+| position | the premise against the caller leaf, on the callee base. For the leaf `x.f.*`: the premise `x.*` is **above** the leaf, `x.f.*` is **at** the leaf, `x.f.g.*` is **below** the leaf, `x.g.*` is **apart** |
+| read part | **applicable**: the leaf at or below the premise (leaf `x.f.*`, premise `x.*` or `x.f.*`). **Inside at the path**: the leaf at the premise path holds the premise (leaf `x.f.*`, premise `x.f.$`). **Inside from above**: the leaf strictly above the premise, and the first field below is not excluded (leaf `x.*/{h}`, premise `x.f.*`; not the leaf `x.*/{f}`) |
+| MAY form | `mayForm(x.f.*(T)/excl) = x.f.[ro-any](T)/∅` D: what the STAR leaf `x.f.*` claims about a location below `x.f` |
 | PJ start, PJ link | a start that PJ gives (§2); a PJ link is the pair (caller leaf, PJ start) that C2 made at one call |
 | ZERO | the fact that holds on every path (the source of a fact that a statement creates) |
 | SA cover | the subsumption step that removes a row when another row of the same store gives all its results (`RunMethodCallServices`, `BlockSummaryLinks`); no other cover is allowed |
@@ -59,15 +64,23 @@ CURRENT cell (`RestrictedInitialPolicy.emit`).
 
 ### 2.1 The rule
 
+The rule on the shape `added = x.f.*(addedMark)/addedExcl`, `entry = x.f.g.tail(entryMark)`:
+
 ```
-pjApplies(entry = x.p.tail(entryMark), added = x.q.*(addedMark)/addedExcl) :=
+pjApplies(entry, added) :=
       the CURRENT guards of C2: a valid entry, the same base, the ZERO test, the field budget of both facts,
         and the mark: a FLOW entry takes every added mark, a TAINT entry only its own mark
-    ∧ q is a strict prefix of p  ∧  first(p after q) ∉ addedExcl  ∧  tail ≠ [any-taint]
-projection(entry, added) := x.p.*(addedMark)/∅, in the layer of the added fact
+    ∧ the entry x.f.g is strictly below the added fact x.f
+    ∧ g ∉ addedExcl                                       -- the added fact holds locations of the entry
+    ∧ tail ≠ [any-taint]
+projection(entry, added) := x.f.g.*(addedMark)/∅, in the layer of the added fact   -- the part of x.f.* inside x.f.g
 startsNEW(entry, added)  := atEntryCell(entry, projection(entry, added))    if pjApplies(entry, added)   -- NEW (PJ)
                          := the CURRENT cell of (entry, added)               otherwise
 ```
+
+Other path lengths: for the added fact `x.f.*/excl` and the entry `x.f.g.h`, the test is still `g ∉ excl` (the first
+field below the added fact) and the projection is `x.f.g.h.*/∅`. For the added fact `x.*/excl` at the base and the
+entry `x.f`, the test is `f ∉ excl` and the projection is `x.f.*/∅`.
 
 `atEntryCell` is the CURRENT cell for an added fact at the path of the entry. One added fact gets one PJ start for
 each entry below it. The PJ link of the start is recorded for PR (§3); it is a cache of a function of the inputs, not a
@@ -75,19 +88,21 @@ flag in a fact.
 
 ### 2.2 The cells
 
+The added fact is `x.f.*/excl` with `g ∉ excl`, unless the row says otherwise.
+
 | # | Entry | Added fact | CURRENT start (EA1) | NEW start | Lean |
 | --- | --- | --- | --- | --- | --- |
-| PJ1 | FLOW `x.p.[ro-any]` | `x.q.*/excl` above it | `x.q.*/∅` N | `x.p.$` N (rows re-keyed to `x.p.*/∅`) | `pja_flow`, `m1_c2` |
-| PJ2 | FLOW `x.p.[wo-any]`, `x.p.[rw-any]` | the same | `x.q.*/∅` N | `x.p.*/∅` N | `pja_flow`, `m2_c2` |
-| PJ3 | FLOW `x.p.*/entryExcl`, `x.p.$` | the same | `x.q.*/∅` N | `x.p.$` N | `pja_flow` |
-| PJ4 | TAINT `x.p.[ro-any](T)` | `x.q.*(T)/excl` above it | `x.q.*(T)/∅` D | `x.p.$(T)`, the layer of the added fact | `pjb_taint` |
-| PJ5 | TAINT `x.p.[wo-any](T)`, `x.p.[rw-any](T)` | the same | `x.q.*(T)/∅` D | `x.p.*(T)/∅` D | `pjb_taint` |
-| PJ6 | TAINT `x.p.*(T)/entryExcl`, `x.p.$(T)` | the same | `x.q.*(T)/∅` D | `x.p.$(T)`, the layer of the added fact | `pjb_taint` |
-| PJ7 | FLOW entry | a TAINT `x.q.*(T)/excl` above it | `x.q.*/∅` N | the FLOW cell of PJ1-PJ3 | `pjc_taint_added_flow_entry` |
-| PJ8 | two entries `x.p1`, `x.p2` below one added fact | `x.q.*/excl` | one start `x.q.*/∅` | one PJ start for each entry | `m3_c2` |
-| PJ9 | an entry at `x.q` and an entry `x.p` below it | `x.q.*/excl` | the cell at `x.q`, and `x.q.*/∅` | the cell at `x.q`, and the PJ start at `x.p` (no skip) | `pj_h` |
+| PJ1 | FLOW `x.f.g.[ro-any]` | `x.f.*/excl` | `x.f.*/∅` N | `x.f.g.$` N (rows re-keyed to `x.f.g.*/∅`) | `pja_flow`, `m1_c2` |
+| PJ2 | FLOW `x.f.g.[wo-any]`, `x.f.g.[rw-any]` | `x.f.*/excl` | `x.f.*/∅` N | `x.f.g.*/∅` N | `pja_flow`, `m2_c2` |
+| PJ3 | FLOW `x.f.g.*/entryExcl`, `x.f.g.$` | `x.f.*/excl` | `x.f.*/∅` N | `x.f.g.$` N | `pja_flow` |
+| PJ4 | TAINT `x.f.g.[ro-any](T)` | `x.f.*(T)/excl` | `x.f.*(T)/∅` D | `x.f.g.$(T)`, the layer of the added fact | `pjb_taint` |
+| PJ5 | TAINT `x.f.g.[wo-any](T)`, `x.f.g.[rw-any](T)` | `x.f.*(T)/excl` | `x.f.*(T)/∅` D | `x.f.g.*(T)/∅` D | `pjb_taint` |
+| PJ6 | TAINT `x.f.g.*(T)/entryExcl`, `x.f.g.$(T)` | `x.f.*(T)/excl` | `x.f.*(T)/∅` D | `x.f.g.$(T)`, the layer of the added fact | `pjb_taint` |
+| PJ7 | a FLOW entry at `x.f.g` | a TAINT `x.f.*(T)/excl` | `x.f.*/∅` N | the FLOW cell of PJ1-PJ3 | `pjc_taint_added_flow_entry` |
+| PJ8 | two entries `x.f.g`, `x.f.h` | `x.f.*/excl` (`g`, `h` ∉ `excl`) | one start `x.f.*/∅` | one PJ start for each entry, at `x.f.g` and at `x.f.h` | `m3_c2` |
+| PJ9 | an entry at `x.f` and an entry at `x.f.g` | `x.f.*/excl` | the cell at `x.f`, and `x.f.*/∅` | the cell at `x.f`, and the PJ start at `x.f.g` (no skip) | `pj_h` |
 | PJ10 | TAINT static `static.C.f.[rw-any](T)` | `static.C.*(T)` D | none (the start `static.C.*(T)` is not legal) | `static.C.f.*(T)/∅` D | `pj_static` |
-| PJ11 | any entry | `first(p after q)` ∈ `addedExcl`; or a `$`, MAY or MUST added fact; or a FLOW added fact at a TAINT entry; or a `[any-taint]` entry | none | none (CURRENT) | `pjdef_none`, `pj_other_cells_unchanged` |
+| PJ11 | an entry at `x.f.g` | `x.f.*/{g}` (`g` excluded); or a `$`, MAY or MUST added fact (`x.f.$`, `x.f.[rw-any]`, `x.f.[any-taint]`); or a FLOW `x.f.*` at a TAINT entry; or the entry `x.f.g.[any-taint]` | none | none (CURRENT) | `pjdef_none`, `pj_other_cells_unchanged` |
 
 ### 2.3 C5 and the hand-off
 
@@ -98,8 +113,8 @@ the hand-off are the CURRENT rules for a start at an entry.
 | --- | --- | --- | --- |
 | C5 image | also admits the EA1 start above the entry (`canStoreInitial`, the above image) | DROPPED: the PJ start is in the CURRENT image | `pj_in_image`, `canStoreInitialPj_cur` |
 | pair lookup | `byEntry.around` | `lookupPrefixes` (CURRENT for a start at an entry) | `pj_lookup` |
-| hand-off exit of a D row | the EA1 start `x.q.*/∅`, wider than the entry | the PJ start, inside the entry | `pj_exit_inside` |
-| field budget of the next run | `min(L, depth(q) + 1)` | `min(L, depth(p) + 1)` | `budget_mono`, `pj_budget_gt` |
+| hand-off exit of a D row | the EA1 start `x.f.*/∅`, wider than the entry `x.f.g` | the PJ start, inside the entry | `pj_exit_inside` |
+| field budget of the next run (`L` the field limit) | the depth of the added fact path plus 1: `min(L, 2)` for `x.f` | the depth of the entry path plus 1: `min(L, 3)` for `x.f.g` | `budget_mono`, `pj_budget_gt` |
 
 At a loop boundary C2 uses the same cells (one policy). PR acts at calls only (§3): a PJ start of a loop boundary gets
 no PR read. MEASURED: an arm with no PJ start at loop boundaries gives the same results and times.
@@ -146,10 +161,11 @@ cover replays keep `SAVED_DIRECT` (no cover beyond SA).
 
 ### 3.2 Which summary edge a leaf reads
 
-Rows: the source. Columns: the position of the premise and the tail of the leaf. "Yes" means the edge is applied; the
-role is the role of §3.1. A `$` leaf reads only inside at its path.
+Rows: the source. Columns: the position of the premise and the tail of the leaf, for the leaf `x.f.…`: premise `x.*`
+(above) or `x.f.*` (at); premise `x.f.g.*` (below). "Yes" means the edge is applied; the role is the role of §3.1. A
+`$` leaf reads only inside at its path.
 
-| Source | Premise above or at the leaf | Premise below a STAR leaf | Premise below an `[any]` leaf | Premise below a must leaf |
+| Source | Premise above or at the leaf | Premise below a STAR leaf `x.f.*/excl` (`g` ∉ `excl`) | Premise below an `[any]` leaf `x.f.[ro-any]` | Premise below a must leaf `x.f.[any-taint]` |
 | --- | --- | --- | --- | --- |
 | same-direction record | yes, `SAVED_DIRECT` (CURRENT) | **yes, `SAVED_OPPOSITE`, D (NEW: K8)** | yes (CURRENT) | yes (CURRENT) |
 | view | yes (CURRENT) | yes, D (CURRENT) | yes (CURRENT) | yes (CURRENT) |
@@ -190,7 +206,7 @@ pinned in `spec/lean/ApSpec/SappExamples.lean` (`sapp_<id>_cur`, `sapp_<id>_new`
 | V1 | `r.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | view | below a STAR leaf | `a.h.[ro-any]` D | `a.h.[ro-any]` D |
 | V3 | `r.[wo-any]` D | `ret.f.*/∅ → y.h.*/∅` N | view | below | `a.h.[rw-any]` D | `a.h.[rw-any]` D |
 | C1 | F `x.*/∅` N (own start `a.*/∅`) | `a.*/∅ → ret.*/∅` N | run row, own start | at | `y.*/∅` N | `y.*/∅` N |
-| C2 | F `x.*/∅` N | `a.fr.*/∅ → ret.fr.*/∅` N | run row, another start, no PJ link | below a STAR leaf | none | none |
+| C2 | F `x.*/∅` N | `a.g.*/∅ → ret.g.*/∅` N | run row, another start, no PJ link | below a STAR leaf | none | none |
 | C3 | `r.*/∅` N; `m` has the entry `ret.f.[ro-any]` | `ret.f.*/∅ → y.h.*/∅` N (PJ start `ret.f.$`) | run row on a PJ link | below a STAR leaf | none | **`a.h.[ro-any]` D** (PR) |
 | C4 | the same | `ret.*/∅ → y.h.[ro-any]` D (EA1 start) | run row of the EA1 start | at | `a.h.[ro-any]` D | no such row (DROPPED); C3 gives the same fact |
 | C6 | F `x.[any-taint]` N | `a.f.*/∅ → ret.f.*/∅` N (another start) | run row | below a must leaf | `y.f.[any-taint]` N | `y.f.[any-taint]` N |
@@ -202,8 +218,8 @@ pinned in `spec/lean/ApSpec/SappExamples.lean` (`sapp_<id>_cur`, `sapp_<id>_new`
 | T4a | F `a.*(T)/∅` N; `s` has the entry `a.f.$(T)` | `a.f.$(T) → sink` of the PJ start `a.f.$(T)` | run target on a PJ link | below | none | none (D dropped) |
 | T4b | the same | `a.f.$(T) → DemandTarget` of the PJ start | run target on a PJ link | below | none | **D** (PR) |
 
-One route, M1 (`m1(y) { ret = new Obj(); ret.f = y.h; return ret; }`, `k1(a) { r = m1(a); ... }`, a source in `a.h.q`
-and a sink on `k1`'s result in `.f.f.q`):
+One route, M1 (`m1(y) { ret = new Obj(); ret.f = y.h; return ret; }`, `k1(a) { r = m1(a); ... }`, a source in `a.h.k`
+and a sink on `k1`'s result in `.f.f.k`):
 
 | Run | CURRENT (EA1) | NEW (PJ + PR) |
 | --- | --- | --- |
