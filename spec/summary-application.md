@@ -251,16 +251,80 @@ and a sink on `k1`'s result in `.f.f.k`):
 
 Data: `sapp-20261208/{stall2,lb1,lb1-review}/README.md`.
 
-### 6.1 Known risk R1: demand growth in recursion with several branch fields (OPEN, user decision)
+### 6.1 Known risk R1: demand growth in recursion with several branch fields (OPEN, design campaign)
 
 | Item | Content |
 | --- | --- |
 | Shape | a recursive method whose sink side reads k branch fields (`f`, `g`): its demand entries are the words over `{f, g}` (`ret.f.g.f`, `ret.g.g.f`, ...) |
-| What | PJ gives one start for each entry below an added fact (PJ8), and each start hands off its own pairs: about k^d pairs at depth d. The head gave one EA1 start, and its IA4 cycle cut the depth back (and lost the deeper routes) |
-| Measured | synthetic, k = 2: 72, 440, 1,930, 8,230 pairs at runs 6, 10, 14, 18; a B run 10-18 s; head at most 28 pairs. No change of findings. Not seen on OWASP, Conductor, Stirling-PDF |
-| Bound | the field-limit schedule; with the production run limit d is near 5 |
+| Goal of PJ | keep the demand edge for a later run that can refine it. Analysis of every entry in this run is not a goal in itself. A change must keep a callee pair or callee record (or the same refinement service), and a caller pair where a route needs them (N1-N3 in `spec/pj-pr.md`) |
+| PJ mechanism | PJ8 can give one start and PR read for each entry below an added fact. In the R1 deep-route test the PR reads make D rows of caller starts that hand off more word pairs. The callee starts also have ordinary origins in this trace |
+| Separate CURRENT mechanism | a transparent start (at the writer or reader) can give one D row for each exit and child field. The NZ5c budget is the exit depth plus 1, so a full word layer can double in one round trip, also with PJ off. The head's IA4 cycle cuts the depth back and loses deep routes |
+| Synthetic measure | k = 2, original test: 72, 440, 1,930, 8,230 pairs at runs 6, 10, 14, 18; head at most 28. R1 reduction at run 14: no route 1,828 pairs (1,734 with PJ off); deep route 1,184 pairs (21 with PJ off, but other recall tests lose findings). The head loses the deep route |
+| Real trace | Stirling-PDF `AdminSettingsController#getNestedProperty`: self-call fan 7 in F3, 8 in B4, 7 distinct entry paths in F3 and 52 in F5; B4 hands off 468 leaf/member pairs, 416 with PJ premise keys. Conductor has self-call fan 6 and short-cycle fan 56. These show the local trigger and word growth, not sustained exponential growth. OWASP fan at most 1 |
+| Bound | the field-limit schedule; with the production run limit d is near 5. The old reduction used 30 + 6r logical pairs in run r. User decision: an exact compact logical relation can have exponential membership; bound its materialized rows, starts and field/graph visits instead. Keep the decoded pair count for equivalence. The deep route, report identities and natural completion gates stay |
+| Rejected candidates | a canonical one-PJ-start cap loses confirmed reports in 24 of 72 native programs. A prefix merge with the maximum old exit depth either loses the deep route or increases pair growth and causes an abnormal end. No rule is WI |
+| Exact-family evidence | the 468 native pairs of the Stirling-PDF owner in F5 are one complete relation of 52 entry paths and 9 exit paths, with the same payload. The two exact path DAGs have 4 and 2 nodes (22 and 8 arcs). This keeps all independent paths, but storage compression alone does not stop C2/PR enumeration |
 
-Data: `sapp-20261208/dtests/wordchunk/README.md` §7.
+Data: `sapp-20261208/dtests/wordchunk/README.md` §7, `sapp-20261208/r1/{test,mech,abl,census}/README.md`.
+Campaign: [R1 investigation and design](../docs/design/r1-field-enumeration-20261210.md).
+Follow-up: [direct demand carrier](../docs/design/r1-pj-demand-carrier-20261210.md). The native direct D read
+and virtual-row keep preserves all 110 reduced report cases, but causes an acyclic cycle and does not
+reduce the deep R1 pair count or distinct analyzed starts. No rule is WI. No change of the PJ, PR, K8
+or CURRENT hand-off rules is selected by this risk note.
+Idea II follow-up: [reversible demand refinement forest / exact family service](../docs/design/r1-reversible-refinement-forest-20261210.md).
+An always-active retained selector bank loses a deep refinement, even with exact old pairs.
+Use a reversible exact carrier separate from active permissions. Native component tests show
+compact correlated path relations and exact selector replay/queries are feasible. The candidate
+retains native logical semantics with family operations; direct reuse needs an exact service
+certificate. The proposed physical experiment retains the 30 + 6r explicit-row/start envelope
+and adds a total actual-work ceiling 128(r+1)^2, calibrated against a native one-field control.
+The exact definition and required counters are in the linked design. A guarded active native R1 prototype preserves both reduced R1 reports,
+F11 confirmation, cutoff, the exact paired demand with joined payload, and NORMAL records.
+The current exact family design separates a fixed-origin first-side publication stream
+from a bounded-output terminal return cone. It uses exact projected C2/read queries,
+typed D cover, and canonical N record coordinates; the native preactivation guard
+checks the actual oriented forms, full frozen service and observers before selection.
+The strong R1 comparisons, including the ordered first-side waves, pass. The
+native fallback also matches 110 reduced report/end cases and 26 acyclic end
+traces. Packed immutable keys reduce counted physical work; the measured reduced
+F19 full-driver time and heap pool peak sum also decrease. The full physical-work
+gate is not met. The fuller counter audit shows that the original W0-based
+ceiling is lower than the measured work of the unchanged native one-field
+control; its calibration requires an explicit decision (see the linked investigation).
+An exact native no-local C5 query and structural FLOW packet compaction
+remove the observed preservation-only leaf lists; the latest reduced arm has
+seven native leaf patterns per late run, zero fresh native nonzero starts and
+zero graph expansion. These sites stay bounded in an observer-free reduced
+F31 stress with more than 500,000 exact selected D members in each case
+(no scalar-native oracle beyond F19, no general bound proof).
+The named real Stirling owner has masked/external/observer forms outside the
+pure whole-owner guard. Native D carrier handoff and NORMAL record index
+preserve actual captured real pairs/positions without scalar projection.
+The standalone D carrier does not pass the matched OWASP wall gate
+(including one outer cost repair); withdraw its global selection, not the
+exact representation as an internal family operation. A preselected storage
+lease passes real reduced F1–F7 driver snapshot/order/report tests, but
+fixed-exit descriptors still enumerate the reverse axis. The actual F3
+selected FLOW lane gives exact detached family closure; B4 exact segmented
+provider service preserves all captured full packet/recipient order.
+The actual typed D/N seal uses the real next RunConfig, not a private
+count-only snapshot. A mixed native uniform service prototype also
+preserves native root/CP1 residuals and same/cross-unit event behavior,
+but its incomplete scalar return/handoff path does not pass the local
+cost gate. It stays a semantic test seam, not a selected rule. The
+actual live B4 D-body and direct seal reduce local charged work and keep
+all 468 demand pairs without scalar handoff rows. The nominated B4
+Stirling diagnostic confirms real activation and direct compact retention
+through F5. Actual F3 live body has a cost regression and stays native.
+The OWASP nominated null-path gate keeps the exact reports and end, but
+IFDS wall and RSS are slightly higher in the single measured launch.
+Withdraw this deployment arm; the Stirling diagnostic is not a full
+project pass.
+The complete live mixed actor and scheduler are not certified; native
+SAVED replay order can change later admitted starts. The separate late
+returned FLOW cache has no charged-work gain; do not select it. Full
+physical accounting, whole-owner eligibility and reference-project
+gates remain open. No WI.
 
 ## 7. Landing
 
