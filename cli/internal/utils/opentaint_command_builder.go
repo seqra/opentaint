@@ -310,25 +310,6 @@ func (cb *OpentaintCommandBuilder) Build() string {
 	return strings.Join(parts, " ")
 }
 
-// BuildCompileCommandWithDocker builds a docker run command string for compiling a project
-// using the opentaint Docker image. The base builder carries all user-specified compile flags
-// so that new flags added to the builder factory are automatically included.
-// Path-based flags (output) are remapped to container paths.
-func BuildCompileCommandWithDocker(base *OpentaintCommandBuilder, projectPath, outputPath string) string {
-	absProjectPath, _ := filepath.Abs(projectPath)
-	absOutputPath, _ := filepath.Abs(outputPath)
-	outputDir := filepath.Dir(absOutputPath)
-	outputName := filepath.Base(absOutputPath)
-
-	compileCmd := NewCompileCommand("/project").
-		CopyFlagsFrom(base).
-		WithOutput("/database/" + outputName).
-		Build()
-
-	return fmt.Sprintf("docker run --rm -v %s -v %s ghcr.io/seqra/opentaint:latest %s",
-		ShellQuote(absProjectPath+":/project"), ShellQuote(outputDir+":/database"), compileCmd)
-}
-
 // BuildScanCommandWithDocker builds a docker run command string for scanning a project
 // using the opentaint Docker image. The base builder carries all user-specified scan flags
 // (timeout, semgrep-compatibility, etc.) so that new flags added to the builder factory

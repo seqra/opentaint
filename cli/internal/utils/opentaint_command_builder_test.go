@@ -194,15 +194,6 @@ func TestScanCommandWithoutArgument(t *testing.T) {
 	}
 }
 
-func TestBuildCompileCommandWithDocker(t *testing.T) {
-	base := NewCompileCommand("").WithOutput("/path/to/output")
-	cmd := BuildCompileCommandWithDocker(base, "/path/to/project", "/path/to/output")
-	expected := "docker run --rm -v /path/to/project:/project -v /path/to:/database ghcr.io/seqra/opentaint:latest opentaint compile /project --output /database/output"
-	if cmd != expected {
-		t.Errorf("BuildCompileCommandWithDocker() = %q, want %q", cmd, expected)
-	}
-}
-
 func TestBuildScanCommandWithDocker(t *testing.T) {
 	tests := []struct {
 		name            string

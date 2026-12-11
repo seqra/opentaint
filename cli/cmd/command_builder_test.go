@@ -118,7 +118,7 @@ func containsFlagPair(args []string, flag, value string) bool {
 func TestAutobuilderBuildNativeCommandRoutesDependenciesToDependencyFlag(t *testing.T) {
 	cmd := NewAutobuilderBuilder().
 		SetProjectRootDir("/src").
-		SetResultDir("/out").
+		SetProjectModel("/out").
 		SetBuildType("cp").
 		AddClasspath("/app.jar").
 		AddDependency("/dep.jar").
@@ -136,6 +136,25 @@ func TestAutobuilderBuildNativeCommandRoutesDependenciesToDependencyFlag(t *test
 	}
 	if !containsFlagPair(cmd, "--pkg", "com.example") {
 		t.Fatalf("package com.example not passed as --pkg; command was %v", cmd)
+	}
+}
+
+// The classes that the build produces must stay inside the project model: project.yaml refers to
+// them, and the autobuilder otherwise puts them into a temporary directory.
+func TestAutobuilderBuildNativeCommandKeepsBuildOutputInProjectModel(t *testing.T) {
+	cmd := NewAutobuilderBuilder().
+		SetProjectRootDir("/src").
+		SetProjectModel("/out").
+		BuildNativeCommand()
+
+	for flag, value := range map[string]string{
+		"--build":     "simple",
+		"--result":    filepath.Join("/out", "project.yaml"),
+		"--build-dir": filepath.Join("/out", "build"),
+	} {
+		if !containsFlagPair(cmd, flag, value) {
+			t.Errorf("%s %s not passed; command was %v", flag, value, cmd)
+		}
 	}
 }
 

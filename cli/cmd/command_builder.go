@@ -350,10 +350,9 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 type AutobuilderBuilder struct {
 	*BaseCommandBuilder
 	projectRootDir string
-	resultDir      string
+	projectModel   string
 	logsFile       string
 	buildType      string
-	buildMode      string
 	classpaths     []string
 	dependencies   []string
 	packages       []string
@@ -366,8 +365,11 @@ func (a *AutobuilderBuilder) SetProjectRootDir(projectRootDir string) *Autobuild
 	return a
 }
 
-func (a *AutobuilderBuilder) SetResultDir(resultDir string) *AutobuilderBuilder {
-	a.resultDir = resultDir
+// SetProjectModel sets the directory of the project model. The autobuilder writes project.yaml
+// and status.json there and keeps the files that it produces, as the compiled classes, in the
+// build directory of the model. The model refers to the sources and the dependencies in place.
+func (a *AutobuilderBuilder) SetProjectModel(projectModel string) *AutobuilderBuilder {
+	a.projectModel = projectModel
 	return a
 }
 
@@ -378,11 +380,6 @@ func (a *AutobuilderBuilder) SetLogsFile(logsFile string) *AutobuilderBuilder {
 
 func (a *AutobuilderBuilder) SetBuildType(buildType string) *AutobuilderBuilder {
 	a.buildType = buildType
-	return a
-}
-
-func (a *AutobuilderBuilder) SetBuildMode(buildMode string) *AutobuilderBuilder {
-	a.buildMode = buildMode
 	return a
 }
 
@@ -419,11 +416,9 @@ func (a *AutobuilderBuilder) BuildNativeCommand() []string {
 
 	flags := []string{
 		"--project-root-dir", a.projectRootDir,
-		"--result-dir", a.resultDir,
-	}
-
-	if a.buildMode != "" {
-		flags = append(flags, "--build", a.buildMode)
+		"--build", "simple",
+		"--result", filepath.Join(a.projectModel, "project.yaml"),
+		"--build-dir", filepath.Join(a.projectModel, "build"),
 	}
 
 	if a.logsFile != "" {

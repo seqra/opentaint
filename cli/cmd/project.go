@@ -131,8 +131,7 @@ func (c *JavaAutobuilderConfig) runAutobuilder() error {
 
 	builder := NewAutobuilderBuilder().
 		SetProjectRootDir(c.sourceRoot).
-		SetResultDir(c.outputDir).
-		SetBuildMode("portable").
+		SetProjectModel(c.outputDir).
 		SetBuildType("cp").
 		SetMaxMemory("-Xmx1G").
 		SetJarPath(autobuilderJarPath)
@@ -182,7 +181,7 @@ func (c *JavaAutobuilderConfig) runAutobuilder() error {
 
 func (c *JavaAutobuilderConfig) printProjectSummary(config *project.Config) error {
 	c.logProjectSummary(config)
-	// The scan writes its report to its default place, <project model>/sources/opentaint.sarif.
+	// The scan writes its report to its default place, <project model>/opentaint.sarif.
 	out.Suggest("To scan the generated model, run:", utils.NewScanCommand("").WithProjectModel(c.userOutputDir).Build())
 	return nil
 }

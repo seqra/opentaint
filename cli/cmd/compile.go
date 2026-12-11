@@ -26,14 +26,6 @@ var ProjectPath string
 var DryRunCompile bool
 var CompileLogFile string
 
-// currentCompileBuilder returns a builder pre-populated with the user's current compile flags.
-// All compile command suggestions should use this as the base to ensure that adding a new
-// flag in one place automatically propagates to every suggestion.
-func currentCompileBuilder(projectPath string) *utils.OpentaintCommandBuilder {
-	return utils.NewCompileCommand(projectPath).
-		WithOutput(OutputProjectModelPath)
-}
-
 var compileCmd = &cobra.Command{
 	Use:   "compile <source-path>",
 	Short: "Compile a Java, Kotlin, or Go project into a project model",
@@ -97,10 +89,7 @@ var compileCmd = &cobra.Command{
 		if err != nil {
 			// The output did not exist before the compile, and a rerun needs it not to exist.
 			_ = os.RemoveAll(absOutputProjectModelPath)
-			failCompile(err, status, projectRoot, output.Suggestion{
-				Description: "If the required Java is missing, set JAVA_HOME or compile in a container instead:",
-				Command:     utils.BuildCompileCommandWithDocker(currentCompileBuilder(""), ProjectPath, OutputProjectModelPath),
-			})
+			failCompile(err, status, projectRoot)
 		}
 		warnSkippedProjects(status, projectRoot)
 		out.Blank()
@@ -182,8 +171,7 @@ func compileProjectWithLogs(absOutputProjectModelPath, absProjectRoot, autobuild
 
 	builder := NewAutobuilderBuilder().
 		SetProjectRootDir(absProjectRoot).
-		SetBuildMode("portable").
-		SetResultDir(absOutputProjectModelPath).
+		SetProjectModel(absOutputProjectModelPath).
 		SetLogsFile(tempLogsFile).
 		SetJarPath(autobuilderJarPath)
 
