@@ -35,9 +35,6 @@ goProjects:
 	if len(config.JavaProjects) != 1 || len(config.GoProjects) != 1 {
 		t.Fatalf("expected 1 java + 1 go project, got %d/%d", len(config.JavaProjects), len(config.GoProjects))
 	}
-	if got := config.PrimarySourceRoot(); got != "/proj" {
-		t.Errorf("PrimarySourceRoot = %q, want /proj", got)
-	}
 	if got := config.AllModules(); len(got) != 1 || got[0].Packages[0] != "com.example" {
 		t.Errorf("AllModules = %+v", got)
 	}
@@ -75,22 +72,5 @@ dependencies: [lib/commons-io.jar]
 	}
 	if got := config.AllDependencies(); len(got) != 1 || got[0] != "lib/commons-io.jar" {
 		t.Errorf("AllDependencies = %+v", got)
-	}
-	if got := config.PrimarySourceRoot(); got != "src" {
-		t.Errorf("PrimarySourceRoot = %q, want src", got)
-	}
-}
-
-func TestGetSourceRootRelativeResolved(t *testing.T) {
-	dir := writeProjectYaml(t, `javaProjects:
-  - sourceRoot: java_0/sources
-    modules: []
-`)
-	got, err := GetSourceRoot(dir)
-	if err != nil {
-		t.Fatalf("GetSourceRoot: %v", err)
-	}
-	if want := filepath.Join(dir, "java_0/sources"); got != want {
-		t.Errorf("GetSourceRoot = %q, want %q", got, want)
 	}
 }

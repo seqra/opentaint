@@ -53,7 +53,6 @@ type AnalyzerBuilder struct {
 	sarifCodeFlowLimit                    int64
 	sarifToolVersion                      string
 	sarifToolSemanticVersion              string
-	sarifUriBase                          string
 	semgrepCompatibility                  bool
 	partialFingerprints                   bool
 	ifdsAnalysisTimeout                   int64
@@ -110,11 +109,6 @@ func (a *AnalyzerBuilder) SetSarifToolVersion(version string) *AnalyzerBuilder {
 
 func (a *AnalyzerBuilder) SetSarifToolSemanticVersion(version string) *AnalyzerBuilder {
 	a.sarifToolSemanticVersion = version
-	return a
-}
-
-func (a *AnalyzerBuilder) SetSarifUriBase(uriBase string) *AnalyzerBuilder {
-	a.sarifUriBase = uriBase
 	return a
 }
 
@@ -268,10 +262,6 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 
 	if a.sarifToolSemanticVersion != "" {
 		flags = append(flags, "--sarif-tool-semantic-version", a.sarifToolSemanticVersion)
-	}
-
-	if a.sarifUriBase != "" {
-		flags = append(flags, "--sarif-uri-base", a.sarifUriBase)
 	}
 
 	if a.semgrepCompatibility {

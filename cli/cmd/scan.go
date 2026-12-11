@@ -282,11 +282,6 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 	absSarifReportPath := log.AbsPathOrExit(sarifReportPath, "output")
 
-	sourceRoot, err := sarifSourceRoot(cfg.ProjectModelPath != "", absUserProjectRoot, absProjectModelPath)
-	if err != nil {
-		fail("Failed to read the source root of the project model", err)
-	}
-
 	loadReportDir, err := utils.GetProjectLogPath(absUserProjectRoot)
 	if err != nil {
 		fail("Failed to prepare the rule load report", err)
@@ -396,7 +391,6 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		SetSarifCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
 		SetSarifToolVersion(utils.ArtifactDisplayVersion(globals.ArtifactByKind("analyzer"))).
 		SetSarifToolSemanticVersion(version.GetVersion()).
-		SetSarifUriBase(sourceRoot + string(filepath.Separator)).
 		SetIfdsAnalysisTimeout(int64(globals.Config.Scan.Timeout / time.Second)).
 		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnablePartialFingerprints()
@@ -658,16 +652,6 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 		needsCompilation: true,
 		cacheLock:        cacheLock,
 	}
-}
-
-// sarifSourceRoot is the directory that the paths in the SARIF report are relative to. A scan of
-// sources uses the project of the user, also with a project model from the cache, so that a
-// rescan reports the paths that the first scan did. A scan of a project model uses its source root.
-func sarifSourceRoot(scansModel bool, absUserProjectRoot, absProjectModelPath string) (string, error) {
-	if !scansModel {
-		return absUserProjectRoot, nil
-	}
-	return project.GetSourceRoot(absProjectModelPath)
 }
 
 func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType) {
