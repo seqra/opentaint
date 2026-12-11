@@ -334,7 +334,7 @@ func extractAbsolutePath(location *Location, absProjectPath, locationName string
 func (report *Report) projectPath(runIdx int) (string, error) {
 	run := report.Runs[runIdx]
 
-	if base, ok := run.OriginalURIBaseIDS["%SRCROOT%"]; ok {
+	if base, ok := run.OriginalURIBaseIDS[sourceRootBaseID]; ok {
 		if base.URI == nil {
 			output.LogInfo("%SRCROOT% base has nil URI")
 			return "", fmt.Errorf("%%SRCROOT%% URI is nil")

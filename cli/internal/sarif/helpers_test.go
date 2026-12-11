@@ -26,7 +26,7 @@ func makeResult(ruleID string, level Level, relPath string, line int64, fingerpr
 // buildFindingTree's projectPath() lookup succeeds.
 func makeReport(results ...Result) *Report {
 	return &Report{Runs: []Run{{
-		OriginalURIBaseIDS: map[string]ArtifactLocation{"%SRCROOT%": {URI: strptr("/project")}},
+		OriginalURIBaseIDS: map[string]ArtifactLocation{sourceRootBaseID: {URI: strptr("/project")}},
 		Results:            results,
 	}}}
 }
