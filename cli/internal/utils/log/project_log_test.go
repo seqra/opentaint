@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestOpenProjectLog(t *testing.T) {
@@ -34,6 +35,9 @@ func TestOpenProjectLog(t *testing.T) {
 
 		if _, err := os.Stat(logPath); err != nil {
 			t.Fatalf("log file not created: %v", err)
+		}
+		if _, err := time.Parse("2006-01-02_15-04-05.000000.log", filepath.Base(logPath)); err != nil {
+			t.Errorf("expected a log timestamp with microseconds: %v", err)
 		}
 	})
 }
