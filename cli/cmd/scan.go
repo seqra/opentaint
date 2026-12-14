@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/seqra/opentaint/internal/analyzer"
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/sarif"
 	"github.com/seqra/opentaint/internal/triage"
@@ -231,7 +232,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 		// The check names the path as the user wrote it. It resolves it against the current
 		// directory, as the absolute path is.
-		if err := validation.ValidateSourceProject(userProjectPath); err != nil {
+		if err := validation.ValidateSourceDir(userProjectPath); err != nil {
 			out.FatalErr(err)
 		}
 	}
@@ -300,8 +301,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
-	hasGo := scanHasGo(plan, absUserProjectRoot)
-	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets, hasGo)
+	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets)
 
 	maxMemory, err := validation.ValidateScanInputs(userProjectPath, absProjectModelPath, customRulesets, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
 	if err == nil {
@@ -318,10 +318,13 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
-	// Check for `go` before the long steps and in a dry run. The project model decides again before
-	// the analyzer, as the autobuilder can find a go.mod deeper than scanHasGo does.
-	if hasGo {
-		requireGoToolchain()
+	var buildStatus *project.BuildStatus
+	if cfg.ProjectModelPath != "" {
+		buildStatus = loadBuildStatus(absProjectModelPath)
+		checkBuildStatus(buildStatus, "")
+	} else if !plan.needsCompilation {
+		buildStatus = loadBuildStatus(absProjectModelPath)
+		checkBuildStatus(buildStatus, userProjectPath)
 	}
 
 	if cfg.DryRun {
@@ -354,17 +357,20 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			}
 		}
 
-		if err := out.RunWithSpinner("Compiling project model", func() error {
-			return compile(absUserProjectRoot, plan.absProjectModel, autobuilderJarPath, compileJavaRunner)
-		}); err != nil {
+		err = out.RunWithSpinner("Compiling project model", func() (err error) {
+			buildStatus, err = compile(absUserProjectRoot, plan.absProjectModel, autobuilderJarPath, compileJavaRunner)
+			return err
+		})
+		if err != nil {
 			if plan.projectCachePath != "" {
 				_ = os.RemoveAll(plan.absProjectModel)
 			}
-			fail("Failed to compile the project", err, scanSteps(cfg, output.Suggestion{
+			failCompile(err, buildStatus, userProjectPath, scanSteps(cfg, output.Suggestion{
 				Description: "If the required Java is missing, set JAVA_HOME or scan in a container instead:",
 				Command:     utils.BuildScanCommandWithDocker(currentScanBuilder(cfg, ""), absUserProjectRoot, absSarifReportPath, cfg.Ruleset),
 			})...)
 		}
+		warnSkippedProjects(buildStatus, userProjectPath)
 
 		// Mark the cache as valid, then downgrade to a reader so other scans
 		// can run the analyzer against the freshly-compiled model in parallel.
@@ -439,7 +445,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if err != nil {
 		fail("Failed to read the project model", err)
 	}
-	nativeBuilder.SetGoServerBinary(goServerBinary(config))
+	nativeBuilder.SetGoServerBinary(goServerBinary(config, buildStatus))
 	analyzerJavaRunner := requireAnalyzerJava()
 
 	// A report left by an earlier scan would pass for the result of this one when the analyzer
@@ -664,17 +670,7 @@ func sarifSourceRoot(scansModel bool, absUserProjectRoot, absProjectModelPath st
 	return project.GetSourceRoot(absProjectModelPath)
 }
 
-// scanHasGo reports whether the project has Go code: by the Go projects of the project model, or,
-// before the compile, by a go.mod in the project.
-func scanHasGo(plan scanPlan, absUserProjectRoot string) bool {
-	if plan.needsCompilation {
-		return slices.Contains(validation.DetectLanguages(absUserProjectRoot), "Go")
-	}
-	config, err := project.LoadConfig(plan.absProjectModel)
-	return err == nil && len(config.GoProjects) > 0
-}
-
-func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType, hasGo bool) {
+func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType) {
 	sb := out.Section(plan.title())
 	addConfigFields(cmd, sb)
 	if globals.Config.Output.Debug {
@@ -728,9 +724,10 @@ func requireGoToolchain() {
 }
 
 // goServerBinary returns the path of the Go server for the Go projects of a project model, or ""
-// for a model without Go projects.
-func goServerBinary(config *project.Config) string {
-	if len(config.GoProjects) == 0 {
+// for a model with no Go project to analyze. The autobuilder also lists a Go project that it
+// failed to build in the model, and the analyzer skips it.
+func goServerBinary(config *project.Config, status *project.BuildStatus) string {
+	if len(config.GoProjects) == 0 || (status != nil && !status.HasBuilt(language.Go)) {
 		return ""
 	}
 	requireGoToolchain()

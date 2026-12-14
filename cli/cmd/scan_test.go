@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/seqra/opentaint/internal/globals"
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/utils/project"
 	"github.com/spf13/viper"
 )
@@ -127,8 +128,18 @@ func TestGoServerBinaryWithoutGoProjects(t *testing.T) {
 	globals.Config.GoServer.Binary = filepath.Join(t.TempDir(), "does-not-exist")
 
 	config := &project.Config{JavaProjects: []project.JavaProject{{SourceRoot: "java_0/sources"}}}
-	if got := goServerBinary(config); got != "" {
+	if got := goServerBinary(config, nil); got != "" {
 		t.Errorf("goServerBinary() = %q, want none for a model without Go projects", got)
+	}
+
+	// The model lists a Go project that failed to build, and the analyzer skips it.
+	config.GoProjects = []project.GoProject{{ProjectDir: "go_0"}}
+	status := &project.BuildStatus{Projects: []project.ProjectStatus{
+		{Language: language.Java, Project: "/app"},
+		{Language: language.Go, Project: "/app/svc", Errors: []project.BuildError{}},
+	}}
+	if got := goServerBinary(config, status); got != "" {
+		t.Errorf("goServerBinary() = %q, want none for a model whose Go projects failed to build", got)
 	}
 }
 
@@ -145,7 +156,7 @@ func TestGoServerBinaryPointsAtTheGoServer(t *testing.T) {
 	globals.Config.GoServer.Binary = bin
 
 	config := &project.Config{GoProjects: []project.GoProject{{ProjectDir: "go_0"}}}
-	if got := goServerBinary(config); got != bin {
+	if got := goServerBinary(config, nil); got != bin {
 		t.Errorf("goServerBinary() = %q, want %q", got, bin)
 	}
 }
