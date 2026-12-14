@@ -1,16 +1,22 @@
 package utils
 
 import (
+	"fmt"
 	"os"
 )
 
+// RemoveIfExists removes a previous output file. os.Remove alone would
+// also delete an empty directory passed as the output path.
 func RemoveIfExists(path string) error {
-	err := os.Remove(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
+	info, err := os.Lstat(path)
+	if err == nil {
+		if info.IsDir() {
+			return fmt.Errorf("`%s` is a directory", path)
 		}
-		return err
+		err = os.Remove(path)
 	}
-	return nil
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
 }
