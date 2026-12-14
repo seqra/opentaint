@@ -420,9 +420,7 @@ enumerated just to preserve demand. This supersedes the logical-pair cost
 assertion in P2; the deep-recall, report identity and completion gates
 are unchanged. Track P2-PJ and P2-CURRENT separately as before.
 
-See [reversible demand refinement forest / exact family service](r1-reversible-refinement-forest-20261210.md)
-for the native lifetime ablations, exact family representation and
-query/transfer probes, selected conservative design and proposed physical
-gate. Keep the native logical selector and iteration contract. No WI
-and no new production rule until the integrated physical and project
-gates pass.
+See [PJ then demand keeping](r1-reversible-refinement-forest-20261210.md)
+for the current proposal. User selects native PJ through F3; from B4
+no PJ/PR, retain demand and use exact family refinement if needed.
+No WI until the native gates pass.

@@ -44,6 +44,9 @@ fields. Every rule is written on these concrete paths; a longer path behaves in 
 | read part | **applicable**: the leaf at or below the premise (leaf `x.f.*`, premise `x.*` or `x.f.*`). **Inside at the path**: the leaf at the premise path holds the premise (leaf `x.f.*`, premise `x.f.$`). **Inside from above**: the leaf strictly above the premise, and the first field below is not excluded (leaf `x.*/{h}`, premise `x.f.*`; not the leaf `x.*/{f}`) |
 | MAY form | `mayForm(x.f.*(T)/excl) = x.f.[ro-any](T)/∅` D: what the STAR leaf `x.f.*` claims about a location below `x.f` |
 | PJ start, PJ link | a start that PJ gives (§2); a PJ link is the pair (caller leaf, PJ start) that C2 made at one call |
+| PR | read the current rows and targets of a PJ start through its PJ link, with the caller leaf in MAY form (§3.1 A6) |
+| K8 | let a STAR leaf read a same-direction saved N record below it with the opposite read role; this read gives D (§3.1 A1) |
+| KEEP | R1 proposal with native PJ/PR/K8 through F3. From B4, keep exact D and its lineage, disable PJ/PR, and use exact family refinement for unresolved service. K8 stays in effect (§6.1) |
 | ZERO | the fact that holds on every path (the source of a fact that a statement creates) |
 | SA cover | the subsumption step that removes a row when another row of the same store gives all its results (`RunMethodCallServices`, `BlockSummaryLinks`); no other cover is allowed |
 | recall tests | `AltEa1ExamplesTest` M1-M7s and `Ea1RecallE2V1Test` (plain, wrapped): programs whose finding needs a start for an added fact above an entry |
@@ -234,7 +237,8 @@ and a sink on `k1`'s result in `.f.f.k`):
 | K8 alone on the head (arm `Y1R`) | PASS: OWASP 2,633, Stirling-PDF 36, Conductor 7, all equal to the head; time and memory in the head range; suites: 3 re-pins, 0 behavior changes; T1 recovered. No project result added | `sapp-20261208/gate/README.md` |
 | PJ + PR (`proto/ea1-pj-20261208`) | OWASP: equal, natural end in run 7. Conductor: equal, runs 3-5 take 327 s against 685 s at the head. Stirling-PDF: the known issue (§6). Recall tests as expected. Dataflow suite: 5 failures that are not explained yet (§7) | `sapp-20261208/pj/README.md` |
 | PJ + K8 | the recall set and the T1 battery: 0 failures (the only arm with 0) | `sapp-20261208/demand/README.md` |
-| the landing arm `proto/pj-y1r-20261210` (PJ + PR + K8 at the three record read sites) | suites: dataflow 8 failures = the 5 PJ re-pins + the 3 K8 re-pins of §7, no other change; jvm 474/0; root 20 = the failures of the clean head (T1 recovered); rule suite OK 786, SARIF equal to PJ. No project launch yet | `sapp-20261208/dtests/pjy1r/README.md` |
+| the landing arm `proto/pj-y1r-20261210` (PJ + PR + K8 at the three record read sites) | suites: dataflow 8 failures = the 5 PJ re-pins + the 3 K8 re-pins of §7, no other change; jvm 474/0; root 20 = the failures of the clean head (T1 recovered); rule suite OK 786, SARIF equal to PJ | `sapp-20261208/dtests/pjy1r/README.md` |
+| Full landing-arm project launches (`b9b525623`) | OWASP completes F7 with no outgoing demand. Conductor times out in B6. Stirling-PDF completes at the F11 run limit. All three have the same sink fingerprints as the CURRENT measurements. | [Iteration times, RSS, and stop reasons](../docs/reports/summary-application-project-performance-20261211.md) |
 | probes for a gap (test first) | no confirmed loss: 1,746 generated programs (ES-S5 shape: a `$` PJ start at an `ro` entry), 25 + 19 K1 programs, 20 acyclic, 11 recursive (PJ confirms 4 more true routes) | `docs/design/dataflow-test-changes-20261210.md` |
 
 ## 6. Known issue KI1: the Stirling-PDF regex loop (planned for the iteration after the next one)
@@ -269,62 +273,17 @@ Data: `sapp-20261208/dtests/wordchunk/README.md` §7, `sapp-20261208/r1/{test,me
 Campaign: [R1 investigation and design](../docs/design/r1-field-enumeration-20261210.md).
 Follow-up: [direct demand carrier](../docs/design/r1-pj-demand-carrier-20261210.md). The native direct D read
 and virtual-row keep preserves all 110 reduced report cases, but causes an acyclic cycle and does not
-reduce the deep R1 pair count or distinct analyzed starts. No rule is WI. No change of the PJ, PR, K8
-or CURRENT hand-off rules is selected by this risk note.
-Idea II follow-up: [reversible demand refinement forest / exact family service](../docs/design/r1-reversible-refinement-forest-20261210.md).
-An always-active retained selector bank loses a deep refinement, even with exact old pairs.
-Use a reversible exact carrier separate from active permissions. Native component tests show
-compact correlated path relations and exact selector replay/queries are feasible. The candidate
-retains native logical semantics with family operations; direct reuse needs an exact service
-certificate. The proposed physical experiment retains the 30 + 6r explicit-row/start envelope
-and adds a total actual-work ceiling 128(r+1)^2, calibrated against a native one-field control.
-The exact definition and required counters are in the linked design. A guarded active native R1 prototype preserves both reduced R1 reports,
-F11 confirmation, cutoff, the exact paired demand with joined payload, and NORMAL records.
-The current exact family design separates a fixed-origin first-side publication stream
-from a bounded-output terminal return cone. It uses exact projected C2/read queries,
-typed D cover, and canonical N record coordinates; the native preactivation guard
-checks the actual oriented forms, full frozen service and observers before selection.
-The strong R1 comparisons, including the ordered first-side waves, pass. The
-native fallback also matches 110 reduced report/end cases and 26 acyclic end
-traces. Packed immutable keys reduce counted physical work; the measured reduced
-F19 full-driver time and heap pool peak sum also decrease. The full physical-work
-gate is not met. The fuller counter audit shows that the original W0-based
-ceiling is lower than the measured work of the unchanged native one-field
-control; its calibration requires an explicit decision (see the linked investigation).
-An exact native no-local C5 query and structural FLOW packet compaction
-remove the observed preservation-only leaf lists; the latest reduced arm has
-seven native leaf patterns per late run, zero fresh native nonzero starts and
-zero graph expansion. These sites stay bounded in an observer-free reduced
-F31 stress with more than 500,000 exact selected D members in each case
-(no scalar-native oracle beyond F19, no general bound proof).
-The named real Stirling owner has masked/external/observer forms outside the
-pure whole-owner guard. Native D carrier handoff and NORMAL record index
-preserve actual captured real pairs/positions without scalar projection.
-The standalone D carrier does not pass the matched OWASP wall gate
-(including one outer cost repair); withdraw its global selection, not the
-exact representation as an internal family operation. A preselected storage
-lease passes real reduced F1–F7 driver snapshot/order/report tests, but
-fixed-exit descriptors still enumerate the reverse axis. The actual F3
-selected FLOW lane gives exact detached family closure; B4 exact segmented
-provider service preserves all captured full packet/recipient order.
-The actual typed D/N seal uses the real next RunConfig, not a private
-count-only snapshot. A mixed native uniform service prototype also
-preserves native root/CP1 residuals and same/cross-unit event behavior,
-but its incomplete scalar return/handoff path does not pass the local
-cost gate. It stays a semantic test seam, not a selected rule. The
-actual live B4 D-body and direct seal reduce local charged work and keep
-all 468 demand pairs without scalar handoff rows. The nominated B4
-Stirling diagnostic confirms real activation and direct compact retention
-through F5. Actual F3 live body has a cost regression and stays native.
-The OWASP nominated null-path gate keeps the exact reports and end, but
-IFDS wall and RSS are slightly higher in the single measured launch.
-Withdraw this deployment arm; the Stirling diagnostic is not a full
-project pass.
-The complete live mixed actor and scheduler are not certified; native
-SAVED replay order can change later admitted starts. The separate late
-returned FLOW cache has no charged-work gain; do not select it. Full
-physical accounting, whole-owner eligibility and reference-project
-gates remain open. No WI.
+reduce the deep R1 pair count or distinct analyzed starts. That proposal is withdrawn.
+Idea II follow-up: [PJ then demand keeping](../docs/design/r1-reversible-refinement-forest-20261210.md).
+User decision: runs 1–3 keep native PJ and discard previous demand at
+native handoff. From B4 disable PJ and PR. Keep exact demand, read only
+current or authorized opposite D, and use exact family refinement when
+necessary. Retained lineage does not itself grant C5 permission or keep
+the analysis active. The prior EFS prototype preserves logical PJ
+service and is component evidence, not a validation of the new policy.
+Native early equality, late recall, termination and calibrated physical
+work, and all reference-project gates stay mandatory. No WI; §§2–5
+stay unchanged until the new rule passes.
 
 ## 7. Landing
 
