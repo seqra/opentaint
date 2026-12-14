@@ -74,6 +74,7 @@ func joinUserPath(base string, elems ...string) string {
 
 // rerun returns the command line of this run for a next step: without the flag drop and its
 // value, and with add at the end. A renamed command or flag is named by its new name.
+// Omit the GitHub token because suggestions also go to the log.
 func rerun(drop string, add ...string) string {
 	cmd, rest, _ := rootCmd.Find(os.Args[1:])
 	names := []string{"--" + drop}
@@ -92,8 +93,9 @@ func rerun(drop string, add ...string) string {
 	}
 	for i := 0; i < len(args); i++ {
 		name, _, hasValue := strings.Cut(args[i], "=")
-		if slices.Contains(names, name) {
-			if takesValue && !hasValue {
+		token := name == "--github-token"
+		if token || slices.Contains(names, name) {
+			if (token || takesValue) && !hasValue {
 				i++
 			}
 			continue

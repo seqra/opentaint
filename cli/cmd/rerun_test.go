@@ -34,6 +34,24 @@ func TestRerunWithoutDryRunStripsEqualsForm(t *testing.T) {
 	}
 }
 
+func TestRerunOmitsGithubToken(t *testing.T) {
+	tests := []struct {
+		args []string
+		drop string
+		want string
+	}{
+		{[]string{"--github-token", "secret", "scan", ".", "--dry-run"}, "dry-run", "opentaint scan ."},
+		{[]string{"scan", ".", "--github-token=secret", "-t", "1m", "--quiet"}, "timeout", "opentaint scan . --quiet"},
+		{[]string{"test", "approximation", "run", "model", "--github-token", "secret", "--max-memory=4G"}, "max-memory", "opentaint test model run model"},
+	}
+	for _, tt := range tests {
+		withOSArgs(t, append([]string{"opentaint"}, tt.args...))
+		if got := rerun(tt.drop); got != tt.want {
+			t.Errorf("rerun(%q) = %q, want %q", tt.drop, got, tt.want)
+		}
+	}
+}
+
 func TestRerunWithoutDryRunQuotesSpaces(t *testing.T) {
 	withOSArgs(t, []string{"opentaint", "scan", "my project", "--dry-run"})
 	got := rerun("dry-run")
