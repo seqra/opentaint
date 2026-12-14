@@ -291,17 +291,17 @@ class TestProjectAnalyzer(
     }
 
     override fun ProjectAnalysisContext.sarifGenerator(): SarifGenerator<*> {
-        val sourcesResolver = project.sourceResolver(projectClasses)
+        val sourcesResolver = projectClasses.sourceResolver()
         return JirSarifGenerator(
-            options.sarifGenerationOptions, project.sourceRoot,
+            options.sarifGenerationOptions, sarifPaths,
             sourcesResolver, JIRSarifTraits(cp)
         )
     }
 
     override fun ProjectAnalysisContext.debugSarifGenerator(): DebugFactReachabilitySarifGenerator<*> {
-        val sourcesResolver = project.sourceResolver(projectClasses)
+        val sourcesResolver = projectClasses.sourceResolver()
         return JirDebugFactReachabilitySarifGenerator(
-            options.sarifGenerationOptions,
+            options.sarifGenerationOptions, sarifPaths,
             sourcesResolver, JIRSarifTraits(cp)
         )
     }

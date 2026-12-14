@@ -83,13 +83,6 @@ class PortableProjectCreator(
         portableProject.dump(portableProjectRootPath.resolve("project.yaml"))
     }
 
-    fun create(javaOnlyProject: JavaProject) {
-        val portableJava = createJava(javaOnlyProject, portableProjectRootPath)
-            ?: return
-
-        portableJava.dump(portableProjectRootPath.resolve("project.yaml"))
-    }
-
     private fun createGo(rootProject: GoProject, portableProjectPath: Path): GoProject? {
         logger.info { "Start portable project creation" }
 
@@ -104,7 +97,7 @@ class PortableProjectCreator(
 
         copy(rootProject.projectDir, portableProjectPath)
 
-        val portableProject = GoProject(portableProjectPath, rootProject.goToolchain)
+        val portableProject = rootProject.copy(projectDir = portableProjectPath)
         val relativeProject = portableProject.relativeTo(portableProjectRootPath)
         return relativeProject
     }
@@ -135,7 +128,7 @@ class PortableProjectCreator(
         return relativeProject
     }
 
-    private fun create(ctx: ProjectPortContext, project: JavaProject): JavaProject = JavaProject(
+    private fun create(ctx: ProjectPortContext, project: JavaProject): JavaProject = project.copy(
         sourceRoot = project.sourceRoot?.let { copySources(ctx, project, it) },
         javaToolchain = project.javaToolchain?.let { copyToolchain(ctx, it) },
         modules = project.modules.map { create(ctx, project, it) },

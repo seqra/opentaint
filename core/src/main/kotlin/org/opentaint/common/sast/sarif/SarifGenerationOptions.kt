@@ -1,5 +1,7 @@
 package org.opentaint.common.sast.sarif
 
+import java.nio.file.Path
+
 data class SarifGenerationOptions(
     val sarifFileName: String = DEFAULT_FILE_NAME,
     val sarifCodeFlowLimit: Int? = null,
@@ -7,6 +9,7 @@ data class SarifGenerationOptions(
     val toolVersion: String = DEFAULT_VERSION,
     val toolSemanticVersion: String = DEFAULT_SEMANTIC_VERSION,
     val uriBase: String? = null,
+    val modelRoot: Path? = null,
     val generateFingerprint: Boolean = false,
 ) {
     companion object {

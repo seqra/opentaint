@@ -6,7 +6,8 @@ import org.opentaint.dataflow.ap.ifds.access.FinalFactAp
 import org.opentaint.ir.api.common.cfg.CommonInst
 
 abstract class DebugFactReachabilitySarifGenerator<IL>(
-    val options: SarifGenerationOptions
+    val options: SarifGenerationOptions,
+    private val paths: SarifPaths,
 ) {
     abstract val locationResolver: SarifLocationResolver<IL>
 
@@ -24,6 +25,7 @@ abstract class DebugFactReachabilitySarifGenerator<IL>(
 
         val run = LazyToolRunReport(
             tool = generateSarifAnalyzerToolDescription(metadatas = emptyList(), options),
+            originalURIBaseIDS = paths.originalUriBaseIds,
             results = results,
         )
 

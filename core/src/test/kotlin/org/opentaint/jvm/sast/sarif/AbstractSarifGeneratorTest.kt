@@ -6,10 +6,12 @@ import io.github.detekt.sarif4k.ThreadFlowLocation
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.TestInstance
 import org.opentaint.common.sast.sarif.SarifGenerationOptions
+import org.opentaint.common.sast.sarif.SarifPaths
 import org.opentaint.dataflow.ap.ifds.trace.VulnerabilityWithTrace
 import org.opentaint.dataflow.configuration.jvm.serialized.SerializedTaintConfig
 import org.opentaint.jvm.sast.JIRSourceFileResolver
 import org.opentaint.jvm.sast.dataflow.AnalysisTest
+import org.opentaint.project.JavaProject
 import java.nio.file.Path
 import java.util.BitSet
 
@@ -22,12 +24,12 @@ abstract class AbstractSarifGeneratorTest: AnalysisTest() {
 
     fun generateSarifReport(traces: List<VulnerabilityWithTrace>): SarifData {
         val locs = cp.registeredLocations.filter { !it.isRuntime }
-        val sourceFileResolver = JIRSourceFileResolver(sourcesDir, locs.associateWith { sourcesDir })
+        val sourceFileResolver = JIRSourceFileResolver(locs.associateWith { sourcesDir })
         val options = SarifGenerationOptions()
 
         val generator = JirSarifGenerator(
             options = options,
-            sourceRoot = sourcesDir,
+            paths = SarifPaths(JavaProject(sourcesDir), options),
             sourceFileResolver = sourceFileResolver,
             traits = traits
         )

@@ -1,6 +1,5 @@
 package org.opentaint.common.sast.sarif
 
-import io.github.detekt.sarif4k.ArtifactLocation
 import io.github.detekt.sarif4k.CodeFlow
 import io.github.detekt.sarif4k.Level
 import io.github.detekt.sarif4k.Message
@@ -12,16 +11,14 @@ import org.opentaint.dataflow.ap.ifds.trace.VulnerabilityWithTrace
 import org.opentaint.dataflow.ap.ifds.trace.path.TracePathGenerationResult
 import org.opentaint.dataflow.configuration.CommonTaintConfigurationSinkMeta.Severity
 import org.opentaint.semgrep.pattern.RuleMetadata
-import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.Arrays
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
-import kotlin.io.path.absolutePathString
 
 abstract class SarifGenerator<IL>(
     val options: SarifGenerationOptions,
-    val sourceRoot: Path?
+    private val paths: SarifPaths
 ) {
     abstract val locationResolver: SarifLocationResolver<IL>
 
@@ -40,14 +37,9 @@ abstract class SarifGenerator<IL>(
     ): LazyToolRunReport {
         val sarifResults = traces.mapNotNull { generateSarifResult(it.vulnerability, it.trace) }
 
-        val uriBase = options.uriBase ?: sourceRoot?.absolutePathString()
-        val sourceUri = uriBase?.let {
-            mapOf(SarifGenerationOptions.LOCATION_URI to ArtifactLocation(uri = it))
-        }
-
         val run = LazyToolRunReport(
             tool = generateSarifAnalyzerToolDescription(metadatas, options),
-            originalURIBaseIDS = sourceUri,
+            originalURIBaseIDS = paths.originalUriBaseIds,
             results = sarifResults.toList().asSequence(),
         )
 

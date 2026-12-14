@@ -100,6 +100,9 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
 
     private val sarifUriBase: String? by option(help = "Sarif sources root uri")
 
+    private val sarifUseModelPaths: Boolean by option(help = "Report paths relative to the project model directory")
+        .flag()
+
     private val experimentalAAInterProcCallDepth: Int by option(help = "Experimental options: inter-proc alias analysis call depth")
         .int().default(1)
 
@@ -110,6 +113,7 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
         toolVersion = sarifToolVersion,
         toolSemanticVersion = sarifToolSemanticVersion,
         uriBase = sarifUriBase,
+        modelRoot = if (sarifUseModelPaths) modelRoot else null,
         generateFingerprint = sarifGenerateFingerprint,
     )
 

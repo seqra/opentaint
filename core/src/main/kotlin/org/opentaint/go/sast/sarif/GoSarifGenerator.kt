@@ -2,6 +2,7 @@ package org.opentaint.go.sast.sarif
 
 import org.opentaint.common.sast.sarif.SarifGenerationOptions
 import org.opentaint.common.sast.sarif.SarifGenerator
+import org.opentaint.common.sast.sarif.SarifPaths
 import org.opentaint.common.sast.sarif.TracePathNode
 import org.opentaint.dataflow.ap.ifds.taint.TaintSinkTracker
 import org.opentaint.ir.api.common.cfg.CommonInst
@@ -10,14 +11,13 @@ import org.opentaint.ir.go.inst.GoInstLocation
 import org.opentaint.jvm.sast.sarif.InstructionInfo
 import org.opentaint.jvm.sast.sarif.IntermediateLocation
 import org.opentaint.jvm.sast.sarif.LocationType
-import java.nio.file.Path
 import java.security.MessageDigest
 
 class GoSarifGenerator(
     options: SarifGenerationOptions,
-    sourceRoot: Path?,
-): SarifGenerator<IntermediateLocation>(options, sourceRoot) {
-    override val locationResolver = GoLocationResolver(sourceRoot)
+    paths: SarifPaths,
+): SarifGenerator<IntermediateLocation>(options, paths) {
+    override val locationResolver = GoLocationResolver(paths)
 
     override fun generateThreadFlow(
         path: List<TracePathNode>,

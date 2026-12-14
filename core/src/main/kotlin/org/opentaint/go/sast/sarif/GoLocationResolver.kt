@@ -9,12 +9,11 @@ import io.github.detekt.sarif4k.Region
 import io.github.detekt.sarif4k.ThreadFlowLocation
 import org.opentaint.common.sast.sarif.SarifGenerationOptions
 import org.opentaint.common.sast.sarif.SarifLocationResolver
+import org.opentaint.common.sast.sarif.SarifPaths
 import org.opentaint.ir.go.api.GoIRPosition
 import org.opentaint.ir.go.inst.GoIRInst
 import org.opentaint.jvm.sast.sarif.IntermediateLocation
-import java.nio.file.Path
 import kotlin.io.path.Path
-import kotlin.io.path.relativeTo
 
 /**
  * Builds SARIF physical/logical locations for Go IR instructions from
@@ -22,7 +21,7 @@ import kotlin.io.path.relativeTo
  * have no end coordinates. Missing positions fall back to the instruction's
  * recorded line number (or line 1) and the function's fully-qualified name as URI.
  */
-class GoLocationResolver(private val sourceRoot: Path?): SarifLocationResolver<IntermediateLocation> {
+class GoLocationResolver(private val paths: SarifPaths): SarifLocationResolver<IntermediateLocation> {
 
     override fun generateSarifLocation(location: IntermediateLocation): Location {
         val position = (location.inst as? GoIRInst)?.location?.position
@@ -67,8 +66,6 @@ class GoLocationResolver(private val sourceRoot: Path?): SarifLocationResolver<I
     private fun uriFor(position: GoIRPosition?, location: IntermediateLocation): String {
         val filename = position?.filename?.takeIf { it.isNotBlank() }
             ?: return location.info.fullyQualified.ifEmpty { "<unknown>" }
-        val path = Path(filename)
-        val relative = sourceRoot?.let { root -> runCatching { path.relativeTo(root) }.getOrNull() }
-        return (relative ?: path).toString()
+        return paths.uri(Path(filename))
     }
 }

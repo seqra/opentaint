@@ -4,6 +4,7 @@ import io.github.detekt.sarif4k.Result
 import mu.KLogging
 import org.opentaint.common.sast.sarif.SarifGenerationOptions
 import org.opentaint.common.sast.sarif.SarifGenerator
+import org.opentaint.common.sast.sarif.SarifPaths
 import org.opentaint.common.sast.sarif.TracePathNode
 import org.opentaint.common.sast.sarif.TracePathNodeEntry
 import org.opentaint.dataflow.ap.ifds.taint.TaintSinkTracker
@@ -28,17 +29,16 @@ import org.opentaint.jvm.sast.JIRSourceFileResolver
 import org.opentaint.jvm.sast.ast.AstSpanResolverProvider
 import org.opentaint.jvm.sast.project.servlet.ServletAnnotator
 import org.opentaint.jvm.sast.project.spring.SpringAnnotator
-import java.nio.file.Path
 import java.security.MessageDigest
 
 class JirSarifGenerator(
     options: SarifGenerationOptions,
-    sourceRoot: Path?,
+    paths: SarifPaths,
     sourceFileResolver: JIRSourceFileResolver,
     private val traits: SarifTraits<CommonMethod, CommonInst>
-): SarifGenerator<IntermediateLocation>(options, sourceRoot) {
+): SarifGenerator<IntermediateLocation>(options, paths) {
     private val spanResolver = AstSpanResolverProvider(traits as JIRSarifTraits)
-    override val locationResolver = LocationResolver(sourceFileResolver, traits, spanResolver)
+    override val locationResolver = LocationResolver(sourceFileResolver, traits, spanResolver, paths)
     private val annotators = listOf(
         SpringAnnotator(sourceFileResolver, spanResolver),
         ServletAnnotator(sourceFileResolver, spanResolver),

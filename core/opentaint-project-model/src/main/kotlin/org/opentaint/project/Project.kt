@@ -19,6 +19,9 @@ import kotlin.io.path.outputStream
 import kotlin.io.path.relativeTo
 
 sealed interface CommonProject {
+    /** Original source directory relative to the scan root, independent of the model location. */
+    val relativePath: String?
+
     fun sourceRoot(): Path?
 }
 
@@ -31,10 +34,11 @@ data class JavaProject(
     val dependencies: List<@Serializable(with = PathAsStringSerializer::class) Path> = emptyList(),
     @Deprecated("Use top-level Project.javaProjects instead")
     val subProjects: List<JavaProject> = emptyList(),
+    override val relativePath: String? = null,
 ): CommonProject {
     override fun sourceRoot(): Path? = sourceRoot
 
-    fun relativeTo(path: Path): JavaProject = JavaProject(
+    fun relativeTo(path: Path): JavaProject = copy(
         sourceRoot?.relativeTo(path),
         javaToolchain?.relativeTo(path),
         modules.map { it.relativeTo(path) },
@@ -42,7 +46,7 @@ data class JavaProject(
         subProjects.map { it.relativeTo(path) }
     )
 
-    fun resolve(base: Path): JavaProject = JavaProject(
+    fun resolve(base: Path): JavaProject = copy(
         sourceRoot?.let { base.resolve(it) },
         javaToolchain?.let { base.resolve(it) },
         modules.map { it.resolve(base) },
@@ -86,12 +90,13 @@ data class ProjectModuleClasses(
 data class GoProject(
     val projectDir: @Serializable(with = PathAsStringSerializer::class) Path,
     val goToolchain: @Serializable(with = PathAsStringSerializer::class) Path? = null,
+    override val relativePath: String? = null,
 ): CommonProject {
     override fun sourceRoot(): Path = projectDir
 
-    fun relativeTo(path: Path): GoProject = GoProject(projectDir.relativeTo(path), goToolchain)
+    fun relativeTo(path: Path): GoProject = copy(projectDir = projectDir.relativeTo(path))
 
-    fun resolve(base: Path): GoProject = GoProject(base.resolve(projectDir), goToolchain)
+    fun resolve(base: Path): GoProject = copy(projectDir = base.resolve(projectDir))
 }
 
 @Serializable

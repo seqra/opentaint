@@ -65,6 +65,8 @@ abstract class AbstractAnalyzerRunner : CliWithLogger() {
         .file()
         .required()
 
+    protected val modelRoot: Path get() = project.toAbsolutePath().normalize().parent
+
     protected val projectKind: ProjectKind by option(help = "Project kind")
         .choice(ProjectKind.entries.associateBy { it.name.lowercase().replace('_', '-') })
         .default(ProjectKind.UNKNOWN)
@@ -102,7 +104,7 @@ abstract class AbstractAnalyzerRunner : CliWithLogger() {
             }
             .getOrThrow()
 
-        val resolvedProject = project.resolve(this.project.parent)
+        val resolvedProject = project.resolve(modelRoot)
 
         outputDir.createDirectories()
 

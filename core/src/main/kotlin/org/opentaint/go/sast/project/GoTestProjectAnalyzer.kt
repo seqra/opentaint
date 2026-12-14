@@ -248,10 +248,10 @@ class GoTestProjectAnalyzer(
     }
 
     override fun AnalysisCtx.sarifGenerator() =
-        GoSarifGenerator(options.sarifGenerationOptions, project.sourceRoot())
+        GoSarifGenerator(options.sarifGenerationOptions, sarifPaths)
 
     override fun AnalysisCtx.debugSarifGenerator() =
-        GoDebugFactReachabilitySarifGenerator(options.sarifGenerationOptions, project.sourceRoot())
+        GoDebugFactReachabilitySarifGenerator(options.sarifGenerationOptions, sarifPaths)
 
     override fun AnalysisCtx.runSeAnalyzer(
         engine: TaintAnalysisUnitRunnerManager,

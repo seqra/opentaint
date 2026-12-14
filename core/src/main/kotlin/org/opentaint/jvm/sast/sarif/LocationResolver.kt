@@ -10,6 +10,7 @@ import io.github.detekt.sarif4k.ThreadFlowLocation
 import mu.KLogging
 import org.opentaint.common.sast.sarif.SarifGenerationOptions
 import org.opentaint.common.sast.sarif.SarifLocationResolver
+import org.opentaint.common.sast.sarif.SarifPaths
 import org.opentaint.common.sast.sarif.TracePathNode
 import org.opentaint.ir.api.common.CommonMethod
 import org.opentaint.ir.api.common.cfg.BytecodeGraph
@@ -65,7 +66,8 @@ data class IntermediateLocation(
 class LocationResolver(
     private val sourceFileResolver: JIRSourceFileResolver,
     private val traits: SarifTraits<CommonMethod, CommonInst>,
-    private val spanResolver: AstSpanResolverProvider
+    private val spanResolver: AstSpanResolverProvider,
+    private val paths: SarifPaths,
 ): SarifLocationResolver<IntermediateLocation> {
     override fun resolve(locations: List<IntermediateLocation>): List<ThreadFlowLocation> {
         var currentIdx = 0
@@ -255,7 +257,7 @@ class LocationResolver(
             )
         }
 
-        val fileLocation = sourceLoc?.let { sourceFileResolver.relativeToRoot(it.path) }
+        val fileLocation = sourceLoc?.let { paths.uri(it.path) }
             ?: fallbackPhysicalLocation(location)
 
         return Location(
