@@ -10,6 +10,7 @@ data class SarifGenerationOptions(
     val toolSemanticVersion: String = DEFAULT_SEMANTIC_VERSION,
     val uriBase: String? = null,
     val modelRoot: Path? = null,
+    val useOriginalPaths: Boolean = false,
     val generateFingerprint: Boolean = false,
 ) {
     companion object {

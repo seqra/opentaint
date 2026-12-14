@@ -19,16 +19,16 @@ class SarifPaths(project: CommonProject, options: SarifGenerationOptions) {
         val modelRoot = options.modelRoot
         val base: String?
         when {
+            options.useOriginalPaths -> {
+                base = options.uriBase
+                prefix = project.relativePath
+            }
             modelRoot != null && sourceRoot != null && sourceRoot.startsWith(modelRoot) -> {
                 base = options.uriBase ?: modelRoot.absolutePathString() + File.separator
                 prefix = sourceRoot.relativeTo(modelRoot).invariantSeparatorsPathString
             }
-            modelRoot == null && options.uriBase != null -> {
-                base = options.uriBase
-                prefix = project.relativePath
-            }
             else -> {
-                // A standalone analyzer or a model referencing external sources uses the actual source root.
+                // Models can reference sources outside the model directory.
                 base = sourceRoot?.absolutePathString()
                 prefix = null
             }
