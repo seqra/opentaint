@@ -399,10 +399,12 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		SetSarifCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
 		SetSarifToolVersion(utils.ArtifactDisplayVersion(globals.ArtifactByKind("analyzer"))).
 		SetSarifToolSemanticVersion(version.GetVersion()).
-		SetSarifPaths(absUserProjectRoot, cfg.ProjectModelPath != "").
 		SetIfdsAnalysisTimeout(int64(globals.Config.Scan.Timeout / time.Second)).
 		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnablePartialFingerprints()
+	if cfg.ProjectModelPath == "" {
+		nativeBuilder.UseOriginalSarifPaths(absUserProjectRoot)
+	}
 	if cfg.SemgrepCompatibilitySarif {
 		nativeBuilder.EnableSemgrepCompatibility()
 	}

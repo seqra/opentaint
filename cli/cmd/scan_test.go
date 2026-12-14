@@ -163,27 +163,28 @@ func TestGoServerBinaryPointsAtTheGoServer(t *testing.T) {
 
 func TestScanSarifPaths(t *testing.T) {
 	root := t.TempDir()
+	model := prepareScanConfig(ScanConfig{ProjectModelPath: root}, nil)
+	if model.UserProjectPath != root {
+		t.Fatalf("scan root = %q, want model directory %q", model.UserProjectPath, root)
+	}
+
 	for _, tc := range []struct {
-		name  string
-		model bool
+		name     string
+		builder  *AnalyzerBuilder
+		original bool
 	}{
-		{"sources", false},
-		{"model", true},
+		{"model", NewAnalyzerBuilder(), false},
+		{"sources", NewAnalyzerBuilder().UseOriginalSarifPaths(root), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := ScanConfig{}
-			args := []string{root}
-			if tc.model {
-				cfg.ProjectModelPath = root
-				args = nil
-			}
-			cfg = prepareScanConfig(cfg, args)
-			b := NewAnalyzerBuilder().SetSarifPaths(cfg.UserProjectPath, cfg.ProjectModelPath != "")
-			cmd := b.BuildNativeCommand()
-			t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(b.LogsFile())) })
-			if !containsFlagPair(cmd, "--sarif-uri-base", root+string(filepath.Separator)) ||
-				slices.Contains(cmd, "--sarif-use-model-paths") != tc.model {
+			cmd := tc.builder.BuildNativeCommand()
+			t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(tc.builder.LogsFile())) })
+			if slices.Contains(cmd, "--sarif-use-original-paths") != tc.original ||
+				slices.Contains(cmd, "--sarif-uri-base") != tc.original {
 				t.Fatalf("unexpected SARIF path options: %v", cmd)
+			}
+			if tc.original && !containsFlagPair(cmd, "--sarif-uri-base", root+string(filepath.Separator)) {
+				t.Fatalf("wrong SARIF base: %v", cmd)
 			}
 		})
 	}
