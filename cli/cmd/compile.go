@@ -95,8 +95,6 @@ var compileCmd = &cobra.Command{
 			return err
 		})
 		if err != nil {
-			// The output did not exist before the compile, and a rerun needs it not to exist.
-			_ = os.RemoveAll(absOutputProjectModelPath)
 			failCompile(err, status, projectRoot, output.Suggestion{
 				Description: "If the required Java is missing, set JAVA_HOME or compile in a container instead:",
 				Command:     utils.BuildCompileCommandWithDocker(currentCompileBuilder(""), ProjectPath, OutputProjectModelPath),
