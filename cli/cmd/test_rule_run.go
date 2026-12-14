@@ -157,6 +157,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		SetProject(nativeProjectPath).
 		SetOutputDir(outputDir).
 		SetSarifFileName(testSarifFile).
+		SetSarifPaths(projectPath, true).
 		SetIfdsAnalysisTimeout(int64(opts.timeout / time.Second)).
 		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnableRunRuleTests()

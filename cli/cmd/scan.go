@@ -29,6 +29,7 @@ import (
 )
 
 type ScanConfig struct {
+	// UserProjectPath is the input directory. A cache hit keeps the original source directory.
 	UserProjectPath           string
 	ProjectModelPath          string
 	SarifReportPath           string
@@ -116,9 +117,12 @@ func prepareScanConfig(cfg ScanConfig, args []string) ScanConfig {
 	if cfg.ErrorOnFindings && len(cfg.ErrorOnSeverity) > 0 {
 		out.Fatalf("Cannot use --error-on-findings with --error-on-severity")
 	}
-	if len(args) > 0 {
+	switch {
+	case cfg.ProjectModelPath != "":
+		cfg.UserProjectPath = cfg.ProjectModelPath
+	case len(args) > 0:
 		cfg.UserProjectPath = args[0]
-	} else {
+	default:
 		cfg.UserProjectPath = "."
 	}
 	return cfg
@@ -151,7 +155,7 @@ func addScanFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArrayVar(&scanFlags.Ruleset, "ruleset", []string{"builtin"}, "Rules file or directory, or builtin for the built-in ruleset (repeatable)")
 
 	cmd.Flags().BoolVar(&scanFlags.SemgrepCompatibilitySarif, "semgrep-compatibility-sarif", true, "Use Semgrep-style dotted rule IDs in the SARIF report")
-	cmd.Flags().StringVarP(&scanFlags.SarifReportPath, "output", "o", "", "Path to the SARIF report (default: .opentaint/results/report.sarif in the project)")
+	cmd.Flags().StringVarP(&scanFlags.SarifReportPath, "output", "o", "", "Path to the SARIF report (default: .opentaint/results/report.sarif in the project or opentaint.sarif in the model)")
 
 	cmd.Flags().StringArrayVar(&scanFlags.Severity, "severity", []string{"warning", "error"}, "Run only the rules of this severity: note, warning, or error (repeatable)")
 	cmd.Flags().StringVar(&globals.Config.Scan.MaxMemory, "max-memory", "8G", "Maximum analyzer heap size (e.g. 8G, 1024m)")
@@ -282,11 +286,6 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 	absSarifReportPath := log.AbsPathOrExit(sarifReportPath, "output")
 
-	sourceRoot, err := sarifSourceRoot(cfg.ProjectModelPath != "", absUserProjectRoot, absProjectModelPath)
-	if err != nil {
-		fail("Failed to read the source root of the project model", err)
-	}
-
 	loadReportDir, err := utils.GetProjectLogPath(absUserProjectRoot)
 	if err != nil {
 		fail("Failed to prepare the rule load report", err)
@@ -301,7 +300,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
-	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets)
+	cfg.printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets)
 
 	maxMemory, err := validation.ValidateScanInputs(userProjectPath, absProjectModelPath, customRulesets, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
 	if err == nil {
@@ -318,13 +317,16 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
+	var config *project.Config
 	var buildStatus *project.BuildStatus
-	if cfg.ProjectModelPath != "" {
+	if !plan.needsCompilation {
+		config = loadScanModel(absProjectModelPath)
 		buildStatus = loadBuildStatus(absProjectModelPath)
-		checkBuildStatus(buildStatus, "")
-	} else if !plan.needsCompilation {
-		buildStatus = loadBuildStatus(absProjectModelPath)
-		checkBuildStatus(buildStatus, userProjectPath)
+		if cfg.ProjectModelPath != "" {
+			checkBuildStatus(buildStatus, "")
+		} else {
+			checkBuildStatus(buildStatus, userProjectPath)
+		}
 	}
 
 	if cfg.DryRun {
@@ -371,6 +373,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			})...)
 		}
 		warnSkippedProjects(buildStatus, userProjectPath)
+		config = loadScanModel(absProjectModelPath)
 
 		// Mark the cache as valid, then downgrade to a reader so other scans
 		// can run the analyzer against the freshly-compiled model in parallel.
@@ -396,7 +399,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		SetSarifCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
 		SetSarifToolVersion(utils.ArtifactDisplayVersion(globals.ArtifactByKind("analyzer"))).
 		SetSarifToolSemanticVersion(version.GetVersion()).
-		SetSarifUriBase(sourceRoot + string(filepath.Separator)).
+		SetSarifPaths(absUserProjectRoot, cfg.ProjectModelPath != "").
 		SetIfdsAnalysisTimeout(int64(globals.Config.Scan.Timeout / time.Second)).
 		SetRuleLoadReportPath(ruleLoadReportPath).
 		EnablePartialFingerprints()
@@ -441,10 +444,6 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	nativeBuilder.SetJarPath(analyzerJarPath)
 	addDataflowModels(nativeBuilder, dataflowModels)
 
-	config, err := project.LoadConfig(absProjectModelPath)
-	if err != nil {
-		fail("Failed to read the project model", err)
-	}
 	nativeBuilder.SetGoServerBinary(goServerBinary(config, buildStatus))
 	analyzerJavaRunner := requireAnalyzerJava()
 
@@ -581,11 +580,17 @@ func noteSeverityScanCommand(cfg ScanConfig) string {
 	return b.Build()
 }
 
+func loadScanModel(path string) *project.Config {
+	config, err := project.LoadConfig(path)
+	if err != nil {
+		fail("Failed to read the project model", err)
+	}
+	return config
+}
+
 func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 	if cfg.ProjectModelPath != "" {
-		return scanPlan{
-			absProjectModel: log.AbsPathOrExit(filepath.Clean(cfg.ProjectModelPath), "project model path"),
-		}
+		return scanPlan{absProjectModel: absUserProjectRoot}
 	}
 
 	if cfg.DryRun {
@@ -660,30 +665,23 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 	}
 }
 
-// sarifSourceRoot is the directory that the paths in the SARIF report are relative to. A scan of
-// sources uses the project of the user, also with a project model from the cache, so that a
-// rescan reports the paths that the first scan did. A scan of a project model uses its source root.
-func sarifSourceRoot(scansModel bool, absUserProjectRoot, absProjectModelPath string) (string, error) {
-	if !scansModel {
-		return absUserProjectRoot, nil
-	}
-	return project.GetSourceRoot(absProjectModelPath)
-}
-
-func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType) {
+func (cfg ScanConfig) printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType) {
 	sb := out.Section(plan.title())
 	addConfigFields(cmd, sb)
 	if globals.Config.Output.Debug {
 		sb.FieldNode("Rule load report", ruleLoadReportPath)
 		sb.Line()
 	}
-	if plan.needsCompilation {
+	if cfg.ProjectModelPath != "" {
+		sb.FieldNode("Project model", plan.absProjectModel)
+	} else {
 		sb.FieldNode("Project", absUserProjectRoot)
-		if plan.projectCachePath != "" {
+		if !plan.needsCompilation {
+			sb.Text("Using cached project model")
+		}
+		if globals.Config.Output.Debug && plan.projectCachePath != "" {
 			sb.FieldNode("Project model", plan.absProjectModel)
 		}
-	} else {
-		sb.FieldNode("Project model", plan.absProjectModel)
 	}
 	for _, r := range rulesets {
 		if r.Builtin {

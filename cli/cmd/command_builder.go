@@ -54,6 +54,7 @@ type AnalyzerBuilder struct {
 	sarifToolVersion                      string
 	sarifToolSemanticVersion              string
 	sarifUriBase                          string
+	sarifUseModelPaths                    bool
 	semgrepCompatibility                  bool
 	partialFingerprints                   bool
 	ifdsAnalysisTimeout                   int64
@@ -113,8 +114,9 @@ func (a *AnalyzerBuilder) SetSarifToolSemanticVersion(version string) *AnalyzerB
 	return a
 }
 
-func (a *AnalyzerBuilder) SetSarifUriBase(uriBase string) *AnalyzerBuilder {
-	a.sarifUriBase = uriBase
+func (a *AnalyzerBuilder) SetSarifPaths(root string, useModelPaths bool) *AnalyzerBuilder {
+	a.sarifUriBase = root + string(filepath.Separator)
+	a.sarifUseModelPaths = useModelPaths
 	return a
 }
 
@@ -272,6 +274,10 @@ func (a *AnalyzerBuilder) BuildNativeCommand() []string {
 
 	if a.sarifUriBase != "" {
 		flags = append(flags, "--sarif-uri-base", a.sarifUriBase)
+	}
+
+	if a.sarifUseModelPaths {
+		flags = append(flags, "--sarif-use-model-paths")
 	}
 
 	if a.semgrepCompatibility {
