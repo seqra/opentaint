@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync/atomic"
 
 	"github.com/charmbracelet/colorprofile"
 	"golang.org/x/term"
@@ -16,90 +17,144 @@ import (
 // through a Printer instance. It holds the active theme, the output writer,
 // and knows whether it's writing to a TTY.
 type Printer struct {
-	baseW   io.Writer
-	w       io.Writer
-	debugW  io.Writer
-	logW    io.Writer
-	debug   bool
-	theme   *Theme
-	isTTY   bool
-	quiet   bool
-	profile colorprofile.Profile
+	baseW io.Writer
+	// baseErrW receives the errors and the warnings, so that they stay apart from the output
+	// that a user redirects or pipes.
+	baseErrW io.Writer
+	w        io.Writer
+	errW     io.Writer
+	debugW   io.Writer
+	logW     io.Writer
+	debug    bool
+	theme    *Theme
+	isTTY    bool
+	quiet    bool
+	profile  colorprofile.Profile
+	// started reports that the output has begun on any of the writers. A blank line separates
+	// parts of the output, so none is printed before the first part. The spinner writes from its
+	// own goroutine.
+	started atomic.Bool
+}
+
+// startTracker forwards to its writer and records that the output has begun.
+type startTracker struct {
+	io.Writer
+	started *atomic.Bool
+}
+
+func (t startTracker) Write(b []byte) (int, error) {
+	if len(b) > 0 {
+		t.started.Store(true)
+	}
+	return t.Writer.Write(b)
+}
+
+// setWriters makes w the writer of the output and errW the writer of the errors and warnings.
+func (p *Printer) setWriters(w, errW io.Writer) {
+	p.w = p.tracked(w)
+	p.errW = p.tracked(errW)
+}
+
+// tracked returns w that records that the output has begun.
+func (p *Printer) tracked(w io.Writer) io.Writer {
+	return startTracker{Writer: w, started: &p.started}
 }
 
 var ansiEscapePattern = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 
-// New creates a Printer that writes to os.Stdout with the default theme.
-// Color support is auto-detected based on the terminal.
+// New creates a Printer that writes the output to os.Stdout and the errors to os.Stderr.
 func New() *Printer {
-	w := os.Stdout
-	tty := term.IsTerminal(int(w.Fd()))
-	cw := colorprofile.NewWriter(w, os.Environ())
-	return &Printer{
-		baseW:   w,
-		w:       cw,
-		debugW:  colorprofile.NewWriter(os.Stderr, os.Environ()),
-		theme:   DefaultTheme(cw.Profile),
-		isTTY:   tty,
-		profile: cw.Profile,
-	}
+	return newPrinter(os.Stdout, os.Stderr)
 }
 
-// NewWithWriter creates a Printer that writes to the given writer.
+// NewWithWriter creates a Printer that writes all of its output, the errors too, to w.
 func NewWithWriter(w io.Writer) *Printer {
+	return newPrinter(w, w)
+}
+
+func newPrinter(w, errW io.Writer) *Printer {
 	tty := false
 	if f, ok := w.(*os.File); ok {
 		tty = term.IsTerminal(int(f.Fd()))
 	}
 	cw := colorprofile.NewWriter(w, os.Environ())
-	return &Printer{
-		baseW:   w,
-		w:       cw,
-		debugW:  colorprofile.NewWriter(os.Stderr, os.Environ()),
-		theme:   DefaultTheme(cw.Profile),
-		isTTY:   tty,
-		profile: cw.Profile,
+	p := &Printer{
+		baseW:    w,
+		baseErrW: errW,
+		theme:    DefaultTheme(cw.Profile),
+		isTTY:    tty,
+		profile:  cw.Profile,
 	}
-}
-
-// NewConfigured creates a Printer and applies color/quiet configuration.
-func NewConfigured(colorMode string, quiet bool) *Printer {
-	p := New()
-	p.Configure(colorMode, quiet)
+	p.debugW = p.tracked(colorprofile.NewWriter(os.Stderr, os.Environ()))
+	p.setWriters(cw, colorprofile.NewWriter(errW, os.Environ()))
 	return p
 }
 
-// Configure applies the given options to the Printer.
-func (p *Printer) Configure(colorMode string, quiet bool) {
-	p.quiet = quiet
-	mode := strings.ToLower(strings.TrimSpace(colorMode))
-	if mode == "" {
-		mode = "auto"
-	}
+// defaultLineWidth is the width of a line of the output when stdout is not a terminal.
+// minLineWidth keeps a narrow terminal from cutting lines that are short enough to read.
+const (
+	defaultLineWidth = 160
+	minLineWidth     = 100
+)
 
-	switch mode {
-	case "never":
-		p.profile = colorprofile.NoTTY
-		p.w = &colorprofile.Writer{Forward: p.baseW, Profile: p.profile}
-		p.theme = PlainTheme()
-		return
-	case "always":
-		p.profile = colorprofile.TrueColor
-		p.w = &colorprofile.Writer{Forward: p.baseW, Profile: p.profile}
-		p.theme = DefaultTheme(p.profile)
-		return
-	default:
+// lineWidth is the width that a line of the output fits in: the width of the terminal, or
+// defaultLineWidth when stdout is not one, and not less than minLineWidth.
+func (p *Printer) lineWidth() int {
+	width := defaultLineWidth
+	if f, ok := p.baseW.(*os.File); ok && p.isTTY {
+		if w, _, err := term.GetSize(int(f.Fd())); err == nil && w > 0 {
+			width = w
+		}
+	}
+	return max(width, minLineWidth)
+}
+
+// Configure sets the color mode, auto, always, or never, and the quiet mode.
+func (p *Printer) Configure(colorMode string, quiet bool) error {
+	switch strings.ToLower(strings.TrimSpace(colorMode)) {
+	case "", "auto":
 		cw := colorprofile.NewWriter(p.baseW, os.Environ())
 		p.profile = cw.Profile
-		p.w = cw
-	}
-
-	colored := p.resolveColor(colorMode)
-	if !colored {
+		p.setWriters(cw, colorprofile.NewWriter(p.baseErrW, os.Environ()))
 		p.theme = PlainTheme()
-		return
+		if p.autoColor() {
+			p.theme = DefaultTheme(p.profile)
+		}
+	case "always":
+		p.setProfile(colorprofile.TrueColor)
+		p.theme = DefaultTheme(p.profile)
+	case "never":
+		p.setProfile(colorprofile.NoTTY)
+		p.theme = PlainTheme()
+	default:
+		return fmt.Errorf("invalid --color value `%s`, use auto, always, or never", colorMode)
 	}
-	p.theme = DefaultTheme(p.profile)
+	p.quiet = quiet
+	return nil
+}
+
+func (p *Printer) setProfile(profile colorprofile.Profile) {
+	p.profile = profile
+	p.setWriters(&colorprofile.Writer{Forward: p.baseW, Profile: profile},
+		&colorprofile.Writer{Forward: p.baseErrW, Profile: profile})
+}
+
+func (p *Printer) autoColor() bool {
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	if os.Getenv("FORCE_COLOR") != "" {
+		return true
+	}
+	if !p.isTTY {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		if os.Getenv("TERM") == "" && os.Getenv("WT_SESSION") == "" && os.Getenv("ANSICON") == "" {
+			return false
+		}
+	}
+	return true
 }
 
 // Theme returns the active theme.
@@ -161,6 +216,9 @@ func (p *Printer) Printf(format string, a ...any) {
 
 // Blank prints an empty line.
 func (p *Printer) Blank() {
+	if !p.started.Load() {
+		return
+	}
 	fmt.Fprintln(p.w) //nolint:errcheck
 }
 
@@ -172,87 +230,10 @@ func (p *Printer) InteractiveBlank() {
 	}
 }
 
-// Error prints an error-styled message.
-func (p *Printer) Error(a ...any) {
-	text := fmt.Sprint(a...)
-	fmt.Fprintln(p.w, p.theme.Error.Render(text)) //nolint:errcheck
-}
-
-// ErrorErr prints an error value as a human-friendly, capitalized message.
-func (p *Printer) ErrorErr(err error) {
-	p.Error(Humanize(err))
-}
-
-// FatalErr prints an error value as a human-friendly, capitalized message
-// and terminates the process with exit code 1.
-func (p *Printer) FatalErr(err error) {
-	p.ErrorErr(err)
-	os.Exit(1)
-}
-
-// Warn prints a warning-styled message.
-func (p *Printer) Warn(a ...any) {
-	text := fmt.Sprint(a...)
-	fmt.Fprintln(p.w, p.theme.Warning.Render(text)) //nolint:errcheck
-}
-
-// Warnf prints a formatted warning message.
-func (p *Printer) Warnf(format string, a ...any) {
-	text := fmt.Sprintf(format, a...)
-	fmt.Fprintln(p.w, p.theme.Warning.Render(text)) //nolint:errcheck
-}
-
 // Successf prints a formatted success message.
 func (p *Printer) Successf(format string, a ...any) {
 	text := fmt.Sprintf(format, a...)
 	fmt.Fprintln(p.w, p.theme.Success.Render(text)) //nolint:errcheck
-}
-
-// Fatal prints an error-styled message and terminates the process with exit code 1.
-func (p *Printer) Fatal(a ...any) {
-	p.Error(a...)
-	os.Exit(1)
-}
-
-// Fatalf prints a formatted error-styled message and terminates the process with exit code 1.
-func (p *Printer) Fatalf(format string, a ...any) {
-	p.Error(fmt.Sprintf(format, a...))
-	os.Exit(1)
-}
-
-// resolveColor determines whether colors should be enabled.
-func (p *Printer) resolveColor(mode string) bool {
-	mode = strings.ToLower(strings.TrimSpace(mode))
-	if mode == "" {
-		mode = "auto"
-	}
-
-	switch mode {
-	case "always":
-		return true
-	case "never":
-		return false
-	case "auto":
-		// continue
-	default:
-		return false
-	}
-
-	if os.Getenv("NO_COLOR") != "" {
-		return false
-	}
-	if os.Getenv("FORCE_COLOR") != "" {
-		return true
-	}
-	if !p.isTTY {
-		return false
-	}
-	if runtime.GOOS == "windows" {
-		if os.Getenv("TERM") == "" && os.Getenv("WT_SESSION") == "" && os.Getenv("ANSICON") == "" {
-			return false
-		}
-	}
-	return true
 }
 
 // WrapText wraps text to fit within the given column width, preserving

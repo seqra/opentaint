@@ -351,12 +351,12 @@ main() {
     # Install bundled lib and jre if present (next to the binary)
     if [ -d "$tmp_dir/lib" ]; then
         mkdir -p "$install_dir/lib"
-        cp -r "$tmp_dir/lib/"* "$install_dir/lib/"
+        cp -R "$tmp_dir/lib/"* "$install_dir/lib/"
     fi
 
     if [ -d "$tmp_dir/jre" ]; then
         mkdir -p "$install_dir/jre"
-        cp -r "$tmp_dir/jre/"* "$install_dir/jre/"
+        cp -R "$tmp_dir/jre/"* "$install_dir/jre/"
     fi
 
     # For root installs, symlink into /usr/local/bin so the binary is in PATH

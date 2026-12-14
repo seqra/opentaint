@@ -181,13 +181,13 @@ func findingFiles(report *Report) int {
 func formatLevelCounts(th *output.Theme, errors, warnings, notes int) string {
 	parts := make([]string, 0, 3)
 	if errors > 0 {
-		parts = append(parts, th.Error.Render(fmt.Sprintf("%d %s", errors, pluralize(errors, "error"))))
+		parts = append(parts, th.Error.Render(output.Plural(errors, "error")))
 	}
 	if warnings > 0 {
-		parts = append(parts, th.Warning.Render(fmt.Sprintf("%d %s", warnings, pluralize(warnings, "warning"))))
+		parts = append(parts, th.Warning.Render(output.Plural(warnings, "warning")))
 	}
 	if notes > 0 {
-		parts = append(parts, th.Note.Render(fmt.Sprintf("%d %s", notes, pluralize(notes, "note"))))
+		parts = append(parts, th.Note.Render(output.Plural(notes, "note")))
 	}
 	if len(parts) == 0 {
 		return th.Success.Render("0 findings")
@@ -195,20 +195,15 @@ func formatLevelCounts(th *output.Theme, errors, warnings, notes int) string {
 	return strings.Join(parts, ", ")
 }
 
-func pluralize(count int, singular string) string {
-	if count == 1 {
-		return singular
-	}
-	return singular + "s"
-}
-
-// PrintSummary prints a human-readable summary of the SARIF report
-func (report *Report) PrintSummary(out *output.Printer, absSarifReportPath string) {
+// PrintSummary prints a human-readable summary of the SARIF report, and returns it. The Output
+// group lists the report, then extraOutputs, then the log.
+func (report *Report) PrintSummary(out *output.Printer, absSarifReportPath string, extraOutputs ...any) Summary {
 	summary := GenerateSummary(report)
 	ruleSummary := generateRuleSummary(report)
 
 	th := out.Theme()
 
+	// The count of all findings is the value of the Findings key.
 	totalLine := formatLevelCounts(
 		th,
 		summary.FindingsByLevel["error"],
@@ -245,20 +240,20 @@ func (report *Report) PrintSummary(out *output.Printer, absSarifReportPath strin
 	}
 
 	out.Section("Scan Summary").
-		Group("Findings",
-			out.FieldItem("Total", totalLine),
+		Group(out.FieldItem("Findings", totalLine),
 			out.FieldItem("Files affected", findingFiles(report)),
 			out.FieldItem("Rules executed", summary.TotalRulesExecuted),
 			rulesTriggered,
 		).
 		Group("Output",
-			outputItems(out, absSarifReportPath)...,
+			outputItems(out, absSarifReportPath, extraOutputs)...,
 		).
 		Render()
+	return summary
 }
 
-func outputItems(out *output.Printer, absSarifReportPath string) []any {
-	items := []any{out.FieldItem("Report", absSarifReportPath)}
+func outputItems(out *output.Printer, absSarifReportPath string, extraOutputs []any) []any {
+	items := append([]any{out.FieldItem("Report", absSarifReportPath)}, extraOutputs...)
 	if globals.LogPath != "" {
 		items = append(items, out.FieldItem("Log", globals.LogPath))
 	}

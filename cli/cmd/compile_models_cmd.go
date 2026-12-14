@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"github.com/seqra/opentaint/internal/models"
+	"github.com/seqra/opentaint/internal/output"
+	"github.com/seqra/opentaint/internal/utils"
 	"github.com/seqra/opentaint/internal/utils/log"
 	"github.com/spf13/cobra"
 )
@@ -13,47 +15,38 @@ var compileModelsOutput string
 var compileModelsCmd = &cobra.Command{
 	Use:   "models <model-project>",
 	Short: "Compile a dataflow model project",
-	Long: `Compile the dataflow models in <model-project> against the
-dependencies that project pins in its own build file.
-
-This is the model project, not the project to scan: its build.gradle.kts lists the exact
-library versions the models are written against, so the same models compile identically
-wherever they are applied.
-
-Scanning and testing build a model project on demand, so running this is only
-needed to compile ahead of time or to see compilation errors on their own.`,
-	Args: cobra.ExactArgs(1),
+	Long:  "Compile a dataflow model project.\n\nArguments:\n  <model-project>  Model project from `opentaint model init`",
+	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		projectPath := log.AbsPathOrExit(args[0], "model-project")
-
-		if !models.IsProject(projectPath) {
-			out.Fatalf("%s is not a model project: it has no build.gradle.kts declaring the "+
-				"dependencies its models are written against.\nCreate one with 'opentaint model init %s "+
-				"--dependency <group:artifact:version>'", projectPath, args[0])
-		}
+		checkModelProject(args[0], projectPath)
 
 		outputPath := compileModelsOutput
 		if outputPath == "" {
 			outputPath = models.BuildDir(projectPath)
 		} else {
+			if err := models.CheckOutputDir(outputPath); err != nil {
+				out.Fatal("Failed to compile the model project", err)
+			}
 			outputPath = log.AbsPathOrExit(outputPath, "output")
 		}
 
-		analyzerJarPath, err := ensureAnalyzerAvailable()
+		analyzerJarPath := requireAnalyzer()
+
+		builder := newModelBuilder(analyzerJarPath, "Compiling model project")
+		err := models.Build(projectPath, outputPath, builder)
+		builder.step.Finish(err)
 		if err != nil {
-			out.Fatalf("Failed to resolve analyzer: %s", err)
+			fail("Failed to compile the model project", err, modelBuildLogSuggestions(err)...)
 		}
 
-		if err := models.Build(projectPath, outputPath, newModelBuilder(analyzerJarPath)); err != nil {
-			out.Fatalf("Model compilation failed: %s", err)
-		}
-
+		out.Blank()
 		out.Section("Model Compile Summary").
 			Field("Model project", projectPath).
-			Field("Compiled models written to", models.ClassesDir(outputPath)).
+			Field("Compiled models", outputPath).
 			Render()
-		suggest("To apply these models in a scan run",
-			fmt.Sprintf("opentaint scan <project-model> --dataflow-models %s", args[0]))
+		out.Suggest("To scan with these models, run:",
+			fmt.Sprintf("opentaint scan <source-path> --dataflow-models %s", utils.ShellQuote(args[0])))
 	},
 }
 
@@ -62,5 +55,25 @@ func init() {
 
 	compileModelsCmd.Flags().StringVarP(&compileModelsOutput, "output", "o", "",
 		"Path to the compiled models (default: <model-project>/.opentaint/build)")
-	compileCmd.AddCommand(deprecatedCommand(compileModelsCmd, "approximations", "opentaint compile models"))
+	compileCmd.AddCommand(deprecatedCommand(compileModelsCmd, "opentaint compile approximations", "opentaint compile models"))
+}
+
+// checkModelProject stops the command when path is not a model project. It explains a wrong path
+// as --dataflow-models does, and suggests init only for a directory that holds nothing yet.
+func checkModelProject(path, absPath string) {
+	const message = "Failed to compile the model project"
+	if err := models.Check(path); err != nil {
+		fail(message, err, modelProjectSuggestions(err)...)
+	}
+	if models.IsProject(absPath) {
+		return
+	}
+	var suggestions []output.Suggestion
+	if !models.HasFiles(absPath) {
+		suggestions = append(suggestions, output.Suggestion{
+			Description: "To create a model project, run:",
+			Command:     fmt.Sprintf("opentaint model init %s --dependency <group:artifact:version>", utils.ShellQuote(path)),
+		})
+	}
+	fail(message, fmt.Errorf("`%s` is not a model project", path), suggestions...)
 }

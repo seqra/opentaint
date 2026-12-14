@@ -27,8 +27,8 @@ func TestLoadTestResult(t *testing.T) {
 	if len(tr.Success) != 1 || tr.Success[0].ClassName != "test.Ok" {
 		t.Errorf("Success = %+v, want one test.Ok entry", tr.Success)
 	}
-	if got := tr.Failed(); got != 2 {
-		t.Errorf("Failed() = %d, want 2 (1 falseNegative + 1 skipped)", got)
+	if got := tr.Failed(); got != 1 {
+		t.Errorf("Failed() = %d, want 1: the falseNegative, and not the skipped sample", got)
 	}
 }
 

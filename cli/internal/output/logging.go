@@ -26,8 +26,3 @@ func LogDebugf(format string, args ...any) {
 func Fatal(args ...any) {
 	logrus.Fatal(args...)
 }
-
-// Fatalf writes a formatted fatal message and terminates the process with exit code 1.
-func Fatalf(format string, args ...any) {
-	logrus.Fatalf(format, args...)
-}
