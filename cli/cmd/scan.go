@@ -12,8 +12,8 @@ import (
 
 	"github.com/seqra/opentaint/internal/analyzer"
 	"github.com/seqra/opentaint/internal/loadreport"
-	"github.com/seqra/opentaint/internal/rules"
 	"github.com/seqra/opentaint/internal/sarif"
+	"github.com/seqra/opentaint/internal/triage"
 	"github.com/seqra/opentaint/internal/validation"
 	"github.com/seqra/opentaint/internal/version"
 
@@ -37,7 +37,8 @@ type ScanConfig struct {
 	DryRun                    bool
 	Recompile                 bool
 	LogFile                   string
-	RuleID                    []string
+	ErrorOnFindings           bool
+	ErrorOnSeverity           []string
 	PassthroughModels         []string
 	DataflowModels            []string
 	TrackExternalMethods      bool
@@ -45,7 +46,6 @@ type ScanConfig struct {
 
 	DebugFactReachabilitySarif            bool
 	DebugRunAnalysisOnSelectedEntryPoints string
-	ExpandRuleRefs                        bool
 }
 
 var scanFlags ScanConfig
@@ -112,6 +112,9 @@ func prepareScanConfig(cfg ScanConfig, args []string) ScanConfig {
 	if cfg.Recompile && cfg.ProjectModelPath != "" {
 		out.Fatalf("Cannot use --recompile with --project-model")
 	}
+	if cfg.ErrorOnFindings && len(cfg.ErrorOnSeverity) > 0 {
+		out.Fatalf("Cannot use --error-on-findings with --error-on-severity")
+	}
 	if len(args) > 0 {
 		cfg.UserProjectPath = args[0]
 	} else {
@@ -124,6 +127,7 @@ func init() {
 	rootCmd.AddCommand(scanCmd)
 	addScanFlags(scanCmd)
 	addRuleIDFlag(scanCmd)
+	addGateFlags(scanCmd)
 	addEntryPointsFlag(scanCmd)
 }
 
@@ -136,7 +140,8 @@ func addEntryPointsFlag(cmd *cobra.Command) {
 }
 
 func addRuleIDFlag(cmd *cobra.Command) {
-	cmd.Flags().StringArrayVar(&scanFlags.RuleID, "rule-id", nil, "Run only the rule with this ID (repeatable)")
+	cmd.Flags().StringArrayVar(&globals.Config.Rules.Only, "rule-id", nil, "Run only the rule with this ID: full ID or dotted ID (repeatable)")
+	cmd.Flags().StringArrayVar(&globals.Config.Rules.Exclude, "exclude-rule-id", nil, "Skip the rule with this ID: full ID or dotted ID (repeatable)")
 }
 
 func addScanFlags(cmd *cobra.Command) {
@@ -173,7 +178,10 @@ func currentScanBuilder(cfg ScanConfig, sourcePath string) *utils.OpentaintComma
 		WithCodeFlowLimit(globals.Config.Scan.CodeFlowLimit).
 		WithRuleset(cfg.Ruleset).
 		WithSemgrepCompatibility(cfg.SemgrepCompatibilitySarif).
-		WithRuleID(cfg.RuleID).
+		WithRuleID(globals.Config.Rules.Only).
+		WithExcludeRuleID(globals.Config.Rules.Exclude).
+		WithErrorOnFindings(cfg.ErrorOnFindings).
+		WithErrorOnSeverity(cfg.ErrorOnSeverity).
 		WithPassthroughModels(cfg.PassthroughModels).
 		WithDataflowModels(cfg.DataflowModels).
 		WithTrackExternalMethods(cfg.TrackExternalMethods).
@@ -198,6 +206,15 @@ func scanSteps(cfg ScanConfig, steps ...output.Suggestion) []output.Suggestion {
 }
 
 func runScan(cmd *cobra.Command, cfg ScanConfig) {
+	// A wrong --severity value would otherwise be reported as a level that the gate cannot use.
+	if err := validation.ValidateSeverities(cfg.Severity); err != nil {
+		out.FatalErr(err)
+	}
+	gateSeverities, err := triage.ParseGateSeverities(cfg.ErrorOnSeverity, cfg.Severity)
+	if err != nil {
+		out.FatalErr(err)
+	}
+	gate := triage.Gate{Enabled: cfg.ErrorOnFindings || len(gateSeverities) > 0, Severities: gateSeverities}
 	userProjectPath := filepath.Clean(cfg.UserProjectPath)
 	absUserProjectRoot := log.AbsPathOrExit(userProjectPath, "project path")
 
@@ -389,12 +406,11 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if maxMemory != "" {
 		nativeBuilder.SetMaxMemory(maxMemory)
 	}
-	ruleIDs := cfg.RuleID
-	if cfg.ExpandRuleRefs && len(ruleIDs) > 0 {
-		ruleIDs = rules.ExpandRuleIDs(ruleIDs, rulesetPaths)
-	}
-	for _, ruleID := range ruleIDs {
+	for _, ruleID := range globals.Config.Rules.Only {
 		nativeBuilder.AddRuleID(ruleID)
+	}
+	for _, ruleID := range globals.Config.Rules.Exclude {
+		nativeBuilder.AddRuleIDExclude(ruleID)
 	}
 	var passthroughReportPath string
 	if len(cfg.PassthroughModels) > 0 {
@@ -482,6 +498,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	loadreport.PrintErrors(out, runErrors)
 
 	var suggestions []output.Suggestion
+	gateFailed := false
 	if runStopped {
 		suggestions = stoppedRunSuggestions(ruleLoadReport, ruleLoadReportPath)
 	} else if analyzerFail != nil {
@@ -509,7 +526,12 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 			case cfg.DebugFactReachabilitySarif:
 				out.Successf("Reachability analysis completed")
 			case summary.TotalFindings > 0:
-				out.Successf("Scan completed")
+				if count, tripped := gate.Evaluate(report); tripped {
+					gateFailed = true
+					out.Errorf("%s", gateMessage(count, gateSeverities))
+				} else {
+					out.Successf("Scan completed")
+				}
 			default:
 				out.Successf("Scan completed with no %s findings", strings.Join(cfg.Severity, " or "))
 			}
@@ -531,6 +553,10 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	if analyzerFail != nil {
 		out.FailureSuggestions(suggestions...)
 		os.Exit(analyzerFail.ExitCode)
+	}
+	if gateFailed {
+		out.FailureSuggestions(suggestions...)
+		os.Exit(ExitFindings)
 	}
 	out.Suggestions(suggestions...)
 }
@@ -741,4 +767,21 @@ func runAnalyzer(phase string, builder *AnalyzerBuilder, javaRunner java.JavaRun
 		out.Errorf("%s", analyzerFail.Message)
 	}
 	return analyzerFail
+}
+
+// ExitFindings is the exit code of a scan that --error-on-findings or --error-on-severity fails.
+const ExitFindings = 2
+
+func addGateFlags(cmd *cobra.Command) {
+	cmd.Flags().BoolVar(&scanFlags.ErrorOnFindings, "error-on-findings", false, "Fail when the scan has findings")
+	cmd.Flags().StringArrayVar(&scanFlags.ErrorOnSeverity, "error-on-severity", nil, "Fail on findings of this severity: note, warning, or error (repeatable)")
+}
+
+// gateMessage says how many findings failed the scan: "Found 2 findings of severity error".
+func gateMessage(count int, severities []string) string {
+	message := "Found " + output.Plural(count, "finding")
+	if len(severities) > 0 {
+		message += " of severity " + strings.Join(severities, " or ")
+	}
+	return message
 }

@@ -25,6 +25,18 @@ func ValidateCompileInputs(projectRoot, outputProjectModelPath string) error {
 	return nil
 }
 
+// ValidateSeverities checks the --severity values.
+func ValidateSeverities(severities []string) error {
+	for _, severity := range severities {
+		switch severity {
+		case "error", "warning", "note":
+		default:
+			return fmt.Errorf("invalid --severity value `%s`, use note, warning, or error", severity)
+		}
+	}
+	return nil
+}
+
 // ValidateScanInputs checks the inputs of a scan. The errors name the paths as they are given, so
 // pass them as the user wrote them where there is a choice.
 func ValidateScanInputs(userProjectRoot, absProjectModelPath string, rulesetPaths, severities []string, maxMemoryValue string, requiresProjectModel bool) (string, error) {
@@ -45,12 +57,8 @@ func ValidateScanInputs(userProjectRoot, absProjectModelPath string, rulesetPath
 		}
 	}
 
-	for _, severity := range severities {
-		switch severity {
-		case "error", "warning", "note":
-		default:
-			return "", fmt.Errorf("invalid --severity value `%s`, use note, warning, or error", severity)
-		}
+	if err := ValidateSeverities(severities); err != nil {
+		return "", err
 	}
 
 	if maxMemoryValue == "" {

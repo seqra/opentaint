@@ -17,16 +17,10 @@ func TestReachabilityScanConfigAppliesPresets(t *testing.T) {
 		Severity: []string{"warning"},
 	}
 
-	cfg := reachabilityScanConfig(base, "security/sqli.yaml:sql-injection", "com.example.A#m")
+	cfg := reachabilityScanConfig(base, "com.example.A#m")
 
-	if len(cfg.RuleID) != 1 || cfg.RuleID[0] != "security/sqli.yaml:sql-injection" {
-		t.Fatalf("RuleID = %v, want [security/sqli.yaml:sql-injection]", cfg.RuleID)
-	}
 	if !cfg.DebugFactReachabilitySarif {
 		t.Error("DebugFactReachabilitySarif = false, want true")
-	}
-	if !cfg.ExpandRuleRefs {
-		t.Error("ExpandRuleRefs = false, want true")
 	}
 	if cfg.DebugRunAnalysisOnSelectedEntryPoints != "com.example.A#m" {
 		t.Errorf("entry points = %q, want com.example.A#m", cfg.DebugRunAnalysisOnSelectedEntryPoints)
@@ -41,7 +35,7 @@ func TestReachabilityScanConfigAppliesPresets(t *testing.T) {
 }
 
 func TestReachabilityScanConfigOmitsEmptyEntryPoint(t *testing.T) {
-	cfg := reachabilityScanConfig(ScanConfig{}, "r", "")
+	cfg := reachabilityScanConfig(ScanConfig{}, "")
 	if cfg.DebugRunAnalysisOnSelectedEntryPoints != "" {
 		t.Errorf("entry points = %q, want empty when no entry point given", cfg.DebugRunAnalysisOnSelectedEntryPoints)
 	}
@@ -105,7 +99,7 @@ func TestScanConfigFileAppliesWhenFlagUnset(t *testing.T) {
 
 func TestReachabilitySuggestsNoScan(t *testing.T) {
 	step := output.Suggestion{Description: "To scan the sources, run:", Command: "opentaint scan p1"}
-	if got := scanSteps(reachabilityScanConfig(ScanConfig{}, "r", ""), step); len(got) != 0 {
+	if got := scanSteps(reachabilityScanConfig(ScanConfig{}, ""), step); len(got) != 0 {
 		t.Errorf("reachability steps = %+v, want none", got)
 	}
 	if got := scanSteps(ScanConfig{}, step); len(got) != 1 {
