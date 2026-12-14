@@ -8,11 +8,14 @@ import (
 	"time"
 
 	"github.com/seqra/opentaint/internal/analyzer"
+	"github.com/seqra/opentaint/internal/language"
 	"github.com/seqra/opentaint/internal/loadreport"
 	"github.com/seqra/opentaint/internal/output"
 	"github.com/seqra/opentaint/internal/testmodel"
+	"github.com/seqra/opentaint/internal/testproject"
 	"github.com/seqra/opentaint/internal/utils"
 	"github.com/seqra/opentaint/internal/utils/log"
+	"github.com/seqra/opentaint/internal/utils/project"
 	"github.com/spf13/cobra"
 )
 
@@ -114,6 +117,24 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	if err := checkTimeout(opts.timeout); err != nil {
 		out.FatalErr(err)
 	}
+	config, err := project.LoadConfig(projectPath)
+	if err != nil {
+		out.Fatal(fmt.Sprintf("Failed to read the project model `%s`", projectModelArg), err)
+	}
+	lang, err := samplesLanguage(config, projectModelArg)
+	if err != nil {
+		out.Fatal(fmt.Sprintf("Failed to run the %s tests", opts.kind), err)
+	}
+
+	switch lang {
+	case language.Java:
+		// `opentaint compile` built the Java samples into the project model.
+	case language.Go:
+		requireGoToolchain()
+		buildGoSamples(projectPath, config)
+	default:
+		failUnsupportedLanguage(lang)
+	}
 
 	outputDir := opts.outputDir
 	if outputDir == "" {
@@ -160,7 +181,7 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 		if err := os.MkdirAll(ruleDir, 0o755); err != nil {
 			out.Fatal("Failed to write the harness rule", err)
 		}
-		if _, err := testmodel.WriteFixedRule(ruleDir); err != nil {
+		if _, err := testmodel.WriteFixedRule(ruleDir, lang); err != nil {
 			out.Fatal("Failed to write the harness rule", err)
 		}
 		builder.AddRuleSet(ruleDir)
@@ -173,15 +194,14 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	analyzerJarPath := requireAnalyzer()
 	builder.SetJarPath(analyzerJarPath)
 
-	for _, classDir := range compileDataflowModels(opts.dataflowModels, analyzerJarPath) {
-		builder.AddDataflowApproximations(classDir)
-	}
+	addDataflowModels(builder, compileDataflowModels(opts.dataflowModels, analyzerJarPath))
 	var passthroughReportPath string
 	if len(opts.passthroughModels) > 0 {
 		passthroughReportPath = filepath.Join(outputDir, "passthrough-load-report.json")
 		addPassthroughModels(builder, opts.passthroughModels, passthroughReportPath)
 	}
 
+	builder.SetGoServerBinary(goServerBinary(config))
 	javaRunner := requireAnalyzerJava()
 
 	// Results left by an earlier run would pass for the results of this one.
@@ -254,6 +274,44 @@ func runTestProject(projectModelArg string, opts testProjectOptions) {
 	os.Exit(2)
 }
 
+// buildGoSamples tidies and builds the Go projects of a test project model, so that a sample that
+// does not compile fails here and not in the analyzer log.
+func buildGoSamples(projectModelPath string, config *project.Config) {
+	err := out.RunWithSpinner("Building Go samples", func() error {
+		for _, goProject := range config.GoProjects {
+			dir := goProject.ProjectDir
+			if !filepath.IsAbs(dir) {
+				dir = filepath.Join(projectModelPath, dir)
+			}
+			if err := testproject.TidyGo(dir); err != nil {
+				return err
+			}
+			if err := testproject.BuildGo(dir); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		out.Fatal("Failed to build the samples", err)
+	}
+}
+
+// samplesLanguage returns the language of the samples in the test project model at
+// projectModelArg. The samples of a test project are in one language.
+func samplesLanguage(config *project.Config, projectModelArg string) (language.Language, error) {
+	hasJava, hasGo := len(config.JavaProjects) > 0, len(config.GoProjects) > 0
+	switch {
+	case hasJava && hasGo:
+		return "", fmt.Errorf("`%s` has both Java and Go samples", projectModelArg)
+	case hasJava:
+		return language.Java, nil
+	case hasGo:
+		return language.Go, nil
+	}
+	return "", fmt.Errorf("`%s` has no samples", projectModelArg)
+}
+
 // printTestResults prints the number of passed tests, the failed and the skipped samples by
 // category, and the outputs. ruleLoadReportPath is empty when the rule load report is not among
 // them.
@@ -293,7 +351,7 @@ func sampleItems(kind testKind, samples []analyzer.TestSampleInfo) []any {
 	}
 	names := make([]any, len(samples))
 	for i, sample := range samples {
-		names[i] = sample.Name()
+		names[i] = sample.Name
 	}
 	return names
 }
@@ -304,11 +362,11 @@ func samplesByRule(samples []analyzer.TestSampleInfo) []any {
 	var ruleIDs []string
 	byRule := map[string][]any{}
 	for _, sample := range samples {
-		id := sample.Rule.Name()
+		id := sample.RuleID
 		if _, ok := byRule[id]; !ok {
 			ruleIDs = append(ruleIDs, id)
 		}
-		byRule[id] = append(byRule[id], sample.Name())
+		byRule[id] = append(byRule[id], sample.Name)
 	}
 	groups := make([]any, len(ruleIDs))
 	for i, id := range ruleIDs {

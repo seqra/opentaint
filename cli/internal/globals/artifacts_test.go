@@ -23,14 +23,14 @@ func TestArtifacts(t *testing.T) {
 	Config.Rules.Version = "v3.0.0"
 
 	arts := Artifacts()
-	if len(arts) != 3 {
-		t.Fatalf("expected 3 artifacts, got %d", len(arts))
+	if len(arts) != 4 {
+		t.Fatalf("expected 4 artifacts, got %d", len(arts))
 	}
 
-	names := []string{"Autobuilder", "Analyzer", "Rules"}
-	for i, want := range names {
-		if arts[i].Name != want {
-			t.Errorf("Artifacts()[%d].Name = %q, want %q", i, arts[i].Name, want)
+	kinds := []string{"autobuilder", "analyzer", "rules", "go-server"}
+	for i, want := range kinds {
+		if arts[i].Kind != want {
+			t.Errorf("Artifacts()[%d].Kind = %q, want %q", i, arts[i].Kind, want)
 		}
 	}
 }
@@ -52,19 +52,19 @@ func TestCacheName(t *testing.T) {
 	}
 }
 
-func TestKind(t *testing.T) {
+func TestLabel(t *testing.T) {
 	tests := []struct {
 		name, want string
 	}{
-		{"Autobuilder", "autobuilder"},
-		{"Analyzer", "analyzer"},
-		{"Rules", "rules"},
+		{"analyzer", "Analyzer"},
+		{"built-in ruleset", "Built-in ruleset"},
+		{"Go server", "Go server"},
 	}
 	for _, tt := range tests {
 		def := ArtifactDef{Name: tt.name}
-		got := def.Kind()
+		got := def.Label()
 		if got != tt.want {
-			t.Errorf("Kind() for %q = %q, want %q", tt.name, got, tt.want)
+			t.Errorf("Label() for %q = %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
@@ -82,7 +82,7 @@ func TestIsBindVersion(t *testing.T) {
 }
 
 func TestWithVersion(t *testing.T) {
-	original := ArtifactDef{Name: "Analyzer", Version: "1.0.0", BindVersion: "1.0.0"}
+	original := ArtifactDef{Kind: "analyzer", Version: "1.0.0", BindVersion: "1.0.0"}
 	modified := original.WithVersion("2.0.0")
 
 	if modified.Version != "2.0.0" {
@@ -91,7 +91,7 @@ func TestWithVersion(t *testing.T) {
 	if original.Version != "1.0.0" {
 		t.Error("WithVersion() must not mutate the original")
 	}
-	if modified.Name != "Analyzer" {
+	if modified.Kind != "analyzer" {
 		t.Error("WithVersion() must preserve other fields")
 	}
 }
@@ -104,10 +104,10 @@ func TestArtifactByKind(t *testing.T) {
 	Config.Autobuilder.Version = "2.0.0"
 	Config.Rules.Version = "v3.0.0"
 
-	for _, kind := range []string{"autobuilder", "analyzer", "rules"} {
+	for _, kind := range []string{"autobuilder", "analyzer", "rules", "go-server"} {
 		def := ArtifactByKind(kind)
-		if def.Kind() != kind {
-			t.Errorf("ArtifactByKind(%q).Kind() = %q", kind, def.Kind())
+		if def.Kind != kind {
+			t.Errorf("ArtifactByKind(%q).Kind = %q", kind, def.Kind)
 		}
 	}
 }
@@ -119,4 +119,15 @@ func TestArtifactByKindPanics(t *testing.T) {
 		}
 	}()
 	ArtifactByKind("unknown")
+}
+
+func TestGoServerDefCarriesTheBinaryOverride(t *testing.T) {
+	old := Config.GoServer.Binary
+	defer func() { Config.GoServer.Binary = old }()
+	Config.GoServer.Binary = "/tmp/dev-go-ssa-server"
+
+	def := ArtifactByKind("go-server")
+	if def.Override != "/tmp/dev-go-ssa-server" {
+		t.Errorf("Override = %q, want the --go-server-binary value", def.Override)
+	}
 }

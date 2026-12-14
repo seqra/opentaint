@@ -11,12 +11,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	healthAutobuilder bool
-	healthAnalyzer    bool
-	healthRules       bool
-	healthRuntime     bool
-)
+// healthFlag is a --<component> flag that prints only the path of the component.
+type healthFlag struct {
+	component string
+	set       *bool
+}
+
+// healthFlags are in the order of the output.
+var healthFlags []healthFlag
 
 type healthComponent struct {
 	name    string
@@ -37,28 +39,26 @@ var healthCmd = &cobra.Command{
 
 func init() {
 	rootCmd.AddCommand(healthCmd)
-	healthCmd.Flags().BoolVar(&healthAutobuilder, "autobuilder", false, "Print only the autobuilder JAR path")
-	healthCmd.Flags().BoolVar(&healthAnalyzer, "analyzer", false, "Print only the analyzer JAR path")
-	healthCmd.Flags().BoolVar(&healthRules, "rules", false, "Print only the built-in ruleset path")
-	healthCmd.Flags().BoolVar(&healthRuntime, "runtime", false, "Print only the Java runtime path")
+	for _, def := range globals.Artifacts() {
+		addHealthFlag(def.Kind, "Print only the "+def.Name+" path")
+	}
+	addHealthFlag("runtime", "Print only the Java runtime path")
+}
+
+func addHealthFlag(component, usage string) {
+	healthFlags = append(healthFlags, healthFlag{component, healthCmd.Flags().Bool(component, false, usage)})
 }
 
 func runHealth() {
-	var requested []string
-	if healthAutobuilder {
-		requested = append(requested, "autobuilder")
-	}
-	if healthAnalyzer {
-		requested = append(requested, "analyzer")
-	}
-	if healthRules {
-		requested = append(requested, "rules")
-	}
-	if healthRuntime {
-		requested = append(requested, "runtime")
+	var requested, all []string
+	for _, flag := range healthFlags {
+		all = append(all, flag.component)
+		if *flag.set {
+			requested = append(requested, flag.component)
+		}
 	}
 	if len(requested) == 0 {
-		requested = []string{"autobuilder", "analyzer", "rules", "runtime"}
+		requested = all
 	}
 
 	components := make([]healthComponent, 0, len(requested))
@@ -118,22 +118,22 @@ func componentItems(c healthComponent, markMissing bool) []any {
 
 func resolveHealthComponent(key string) healthComponent {
 	switch key {
-	case "autobuilder", "analyzer":
-		return resolveJarComponent(key)
 	case "rules":
 		return resolveRulesComponent()
 	case "runtime":
 		return resolveRuntimeComponent()
 	default:
-		return healthComponent{name: key}
+		return resolveArtifactComponent(key)
 	}
 }
 
-func resolveJarComponent(kind string) healthComponent {
+// resolveArtifactComponent resolves a downloadable artifact through the standard tiers and the
+// dev override.
+func resolveArtifactComponent(kind string) healthComponent {
 	def := globals.ArtifactByKind(kind)
-	path, err := utils.ResolveJarPath(def)
+	path, err := utils.ArtifactPath(def)
 	version := utils.ArtifactVersion(def)
-	return healthComponent{def.Name, version, path, err == nil && utils.PathExists(path)}
+	return healthComponent{def.Label(), version, path, err == nil && utils.PathExists(path)}
 }
 
 func resolveRulesComponent() healthComponent {

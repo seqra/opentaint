@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -76,8 +78,8 @@ func (p scanPlan) title() string {
 
 var scanCmd = &cobra.Command{
 	Use:   "scan [<source-path>]",
-	Short: "Scan a Java or Kotlin project for vulnerabilities",
-	Long:  "Build a Java or Kotlin project and scan it for vulnerabilities.\n\nArguments:\n  [<source-path>]  Project root (default: the current directory)",
+	Short: "Scan a Java, Kotlin, or Go project for vulnerabilities",
+	Long:  "Build a Java, Kotlin, or Go project and scan it for vulnerabilities.\n\nArguments:\n  [<source-path>]  Project root (default: the current directory)",
 	Example: `  # Scan the project in the current directory
   opentaint scan . -o .opentaint/results/report.sarif
 
@@ -262,12 +264,9 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 	absSarifReportPath := log.AbsPathOrExit(sarifReportPath, "output")
 
-	sourceRoot := absUserProjectRoot
-	if !plan.needsCompilation {
-		var err error
-		if sourceRoot, err = project.GetSourceRoot(absProjectModelPath); err != nil {
-			fail("Failed to read the source root of the project model", err)
-		}
+	sourceRoot, err := sarifSourceRoot(cfg.ProjectModelPath != "", absUserProjectRoot, absProjectModelPath)
+	if err != nil {
+		fail("Failed to read the source root of the project model", err)
 	}
 
 	loadReportDir, err := utils.GetProjectLogPath(absUserProjectRoot)
@@ -284,7 +283,8 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		}
 	}
 
-	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets)
+	hasGo := scanHasGo(plan, absUserProjectRoot)
+	printScanInfo(cmd, plan, ruleLoadReportPath, absUserProjectRoot, rulesets, hasGo)
 
 	maxMemory, err := validation.ValidateScanInputs(userProjectPath, absProjectModelPath, customRulesets, cfg.Severity, globals.Config.Scan.MaxMemory, !plan.needsCompilation)
 	if err == nil {
@@ -295,6 +295,17 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 		out.FatalErr(err)
 	}
 	checkModelInputs(cfg.DataflowModels)
+	if goServer := globals.ArtifactByKind("go-server"); goServer.Override != "" {
+		if _, err := checkOverride(goServer); err != nil {
+			failGoServer(err)
+		}
+	}
+
+	// Check for `go` before the long steps and in a dry run. The project model decides again before
+	// the analyzer, as the autobuilder can find a go.mod deeper than scanHasGo does.
+	if hasGo {
+		requireGoToolchain()
+	}
 
 	if cfg.DryRun {
 		out.Blank()
@@ -314,7 +325,7 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 
 	analyzerJarPath := requireAnalyzer()
 	// The models compile in less time than the project, so an error in them comes first.
-	dataflowClassDirs := compileDataflowModels(cfg.DataflowModels, analyzerJarPath)
+	dataflowModels := compileDataflowModels(cfg.DataflowModels, analyzerJarPath)
 
 	if plan.needsCompilation {
 		autobuilderJarPath, compileJavaRunner := requireAutobuilder()
@@ -406,10 +417,13 @@ func runScan(cmd *cobra.Command, cfg ScanConfig) {
 	}
 
 	nativeBuilder.SetJarPath(analyzerJarPath)
-	for _, classDir := range dataflowClassDirs {
-		nativeBuilder.AddDataflowApproximations(classDir)
-	}
+	addDataflowModels(nativeBuilder, dataflowModels)
 
+	config, err := project.LoadConfig(absProjectModelPath)
+	if err != nil {
+		fail("Failed to read the project model", err)
+	}
+	nativeBuilder.SetGoServerBinary(goServerBinary(config))
 	analyzerJavaRunner := requireAnalyzerJava()
 
 	// A report left by an earlier scan would pass for the result of this one when the analyzer
@@ -614,7 +628,27 @@ func resolveScanPlan(cfg ScanConfig, absUserProjectRoot string) scanPlan {
 	}
 }
 
-func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType) {
+// sarifSourceRoot is the directory that the paths in the SARIF report are relative to. A scan of
+// sources uses the project of the user, also with a project model from the cache, so that a
+// rescan reports the paths that the first scan did. A scan of a project model uses its source root.
+func sarifSourceRoot(scansModel bool, absUserProjectRoot, absProjectModelPath string) (string, error) {
+	if !scansModel {
+		return absUserProjectRoot, nil
+	}
+	return project.GetSourceRoot(absProjectModelPath)
+}
+
+// scanHasGo reports whether the project has Go code: by the Go projects of the project model, or,
+// before the compile, by a go.mod in the project.
+func scanHasGo(plan scanPlan, absUserProjectRoot string) bool {
+	if plan.needsCompilation {
+		return slices.Contains(validation.DetectLanguages(absUserProjectRoot), "Go")
+	}
+	config, err := project.LoadConfig(plan.absProjectModel)
+	return err == nil && len(config.GoProjects) > 0
+}
+
+func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string, absUserProjectRoot string, rulesets []RulesetType, hasGo bool) {
 	sb := out.Section(plan.title())
 	addConfigFields(cmd, sb)
 	if globals.Config.Output.Debug {
@@ -642,6 +676,43 @@ func printScanInfo(cmd *cobra.Command, plan scanPlan, ruleLoadReportPath string,
 		}
 	}
 	sb.Render()
+}
+
+// failGoServer prints the error of getting the Go server and exits with code 1. A file that is
+// not executable gets the chmod step.
+func failGoServer(err error) {
+	out.Blank()
+	var suggestions []output.Suggestion
+	var notExecutable notExecutableError
+	if errors.As(err, &notExecutable) {
+		suggestions = append(suggestions, output.Suggestion{Description: "To make it executable, run:", Command: "chmod +x " + utils.ShellQuote(notExecutable.path)})
+	}
+	fail("Failed to get the Go server", err, suggestions...)
+}
+
+// requireGoToolchain stops the command when `go` is not on PATH: the Go server runs it to load
+// the packages.
+func requireGoToolchain() {
+	if _, err := exec.LookPath("go"); err == nil {
+		return
+	}
+	out.Blank()
+	fail("Failed to find the Go toolchain", errors.New("the project has Go code, and `go` is not on PATH"),
+		output.Suggestion{Description: "To install Go, see:", Command: "https://go.dev/dl/"})
+}
+
+// goServerBinary returns the path of the Go server for the Go projects of a project model, or ""
+// for a model without Go projects.
+func goServerBinary(config *project.Config) string {
+	if len(config.GoProjects) == 0 {
+		return ""
+	}
+	requireGoToolchain()
+	goServerPath, err := ensureGoServerAvailable()
+	if err != nil {
+		failGoServer(err)
+	}
+	return goServerPath
 }
 
 // runAnalyzer runs the analyzer under a spinner named phase, and prints the error of a failed run.
