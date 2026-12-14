@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -356,10 +357,8 @@ func BuildScanCommandWithDocker(base *OpentaintCommandBuilder, projectPath, sari
 			if ruleset == "builtin" {
 				containerRulesets = append(containerRulesets, "builtin")
 			} else {
-				absRuleset, _ := filepath.Abs(ruleset)
-				containerPath := fmt.Sprintf("/rules/ruleset%d", i)
-				volumes += " -v " + ShellQuote(absRuleset+":"+containerPath)
-				containerRulesets = append(containerRulesets, containerPath)
+				target := mountDockerInput(&volumes, ruleset, fmt.Sprintf("/rules/ruleset%d", i))
+				containerRulesets = append(containerRulesets, target)
 			}
 		}
 	}
@@ -377,6 +376,18 @@ func BuildScanCommandWithDocker(base *OpentaintCommandBuilder, projectPath, sari
 	return fmt.Sprintf("docker run --rm %s ghcr.io/seqra/opentaint:latest %s", volumes, scanCmd.Build())
 }
 
+// mountDockerInput returns the path to pass to the CLI in the container.
+// Keep each file's name under its own mount point: the analyzer checks the
+// YAML extension and different inputs can have the same name.
+func mountDockerInput(volumes *string, hostPath, target string) string {
+	absPath, _ := filepath.Abs(hostPath)
+	if IsFile(absPath) {
+		target = path.Join(target, filepath.Base(absPath))
+	}
+	*volumes += " -v " + ShellQuote(absPath+":"+target)
+	return target
+}
+
 func mapDockerInputPaths(
 	command *OpentaintCommandBuilder,
 	source *OpentaintCommandBuilder,
@@ -390,11 +401,9 @@ func mapDockerInputPaths(
 	}
 
 	mapped := make([]string, 0, len(paths))
-	for index, path := range paths {
-		absPath, _ := filepath.Abs(path)
-		containerPath := fmt.Sprintf("%s/input%d", containerRoot, index)
-		*volumes += " -v " + ShellQuote(absPath+":"+containerPath)
-		mapped = append(mapped, containerPath)
+	for index, hostPath := range paths {
+		target := mountDockerInput(volumes, hostPath, fmt.Sprintf("%s/input%d", containerRoot, index))
+		mapped = append(mapped, target)
 	}
 	command.arrayFlags[flag] = mapped
 }

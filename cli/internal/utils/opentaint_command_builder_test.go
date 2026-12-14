@@ -1,6 +1,8 @@
 package utils
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -233,8 +235,8 @@ func TestBuildScanCommandWithDocker(t *testing.T) {
 			base:            NewScanCommand("").WithTimeout(defaultTimeout).WithSemgrepCompatibility(true),
 			projectPath:     "/path/to/project",
 			sarifReportPath: "/path/to/output/results.sarif",
-			rulesetPaths:    []string{"builtin", "/path/to/custom-rules.yaml"},
-			expected:        "docker run --rm -v /path/to/project:/project -v /path/to/output:/output -v /path/to/custom-rules.yaml:/rules/ruleset1 ghcr.io/seqra/opentaint:latest opentaint scan /project --output /output/results.sarif --ruleset builtin --ruleset /rules/ruleset1",
+			rulesetPaths:    []string{"builtin", "/path/to/custom-rules"},
+			expected:        "docker run --rm -v /path/to/project:/project -v /path/to/output:/output -v /path/to/custom-rules:/rules/ruleset1 ghcr.io/seqra/opentaint:latest opentaint scan /project --output /output/results.sarif --ruleset builtin --ruleset /rules/ruleset1",
 		},
 	}
 
@@ -251,7 +253,7 @@ func TestBuildScanCommandWithDocker(t *testing.T) {
 func TestBuildScanCommandWithDockerMountsModelInputs(t *testing.T) {
 	base := NewScanCommand("").
 		WithDataflowModels([]string{"/host/dataflow"}).
-		WithPassthroughModels([]string{"/host/passthrough.yaml"})
+		WithPassthroughModels([]string{"/host/passthrough"})
 
 	cmd := BuildScanCommandWithDocker(
 		base,
@@ -262,7 +264,7 @@ func TestBuildScanCommandWithDockerMountsModelInputs(t *testing.T) {
 	expected := "docker run --rm " +
 		"-v /host/project:/project -v /host/output:/output " +
 		"-v /host/dataflow:/dataflow-models/input0 " +
-		"-v /host/passthrough.yaml:/passthrough-models/input0 " +
+		"-v /host/passthrough:/passthrough-models/input0 " +
 		"ghcr.io/seqra/opentaint:latest opentaint scan /project " +
 		"--output /output/results.sarif " +
 		"--dataflow-models /dataflow-models/input0 " +
@@ -270,6 +272,32 @@ func TestBuildScanCommandWithDockerMountsModelInputs(t *testing.T) {
 
 	if cmd != expected {
 		t.Fatalf("Docker model inputs = %q, want %q", cmd, expected)
+	}
+}
+
+func TestDockerScanPreservesYAMLFileNames(t *testing.T) {
+	input := func(name string) string {
+		t.Helper()
+		file := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(file, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	rules := input("custom rules.yml")
+	first, second := input("model.yaml"), input("model.yaml")
+	base := NewScanCommand("").WithPassthroughModels([]string{first, second})
+	cmd := BuildScanCommandWithDocker(base, ".", "report.sarif", []string{"builtin", rules})
+	for _, tt := range []struct{ host, target, flag string }{
+		{rules, "/rules/ruleset1/custom rules.yml", "--ruleset"},
+		{first, "/passthrough-models/input0/model.yaml", "--passthrough-models"},
+		{second, "/passthrough-models/input1/model.yaml", "--passthrough-models"},
+	} {
+		mount := "-v " + ShellQuote(tt.host+":"+tt.target)
+		arg := tt.flag + " " + ShellQuote(tt.target)
+		if !strings.Contains(cmd, mount) || !strings.Contains(cmd, arg) {
+			t.Errorf("expected %q and %q in %q", mount, arg, cmd)
+		}
 	}
 }
 
