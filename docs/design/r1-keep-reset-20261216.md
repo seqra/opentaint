@@ -35,7 +35,7 @@ Facts to re-measure on it (claims of the handoff):
 | B1 | late no-PJ keeps every report of the reduced sets (110 ES-S5 programs, 26 acyclic variants), with earlier ends | PARTLY (R0): the reduced sets keep every report (110/110, 26/26; 11 acyclic ends earlier); the full ES-S5 set does not: 6 of 1,746 (family S) lose `sink nonmoved` |
 | B2 | late no-PJ cuts the deep-route R1 growth (1,184 → 52 pairs); the no-route growth (1,734, CURRENT) stays | CONFIRMED (R2): 1,184 → 49; no route 1,828 → 1,734 |
 | B3 | late no-PJ loses the confirmed finding of g4 and g10 (`WordChunkGapSearchTest`) | CONFIRMED (R1 trace): only g4, g10; the other 9 confirm in both arms |
-| B4 | late no-PJ on Stirling-PDF reaches F11 with all 36 findings (707.95 s) | RUNNING |
+| B4 | late no-PJ on Stirling-PDF reaches F11 with all 36 findings (707.95 s) | CONFIRMED (R0): F11, 33 C + 3 P, equal fingerprints; 680.83 s on this base |
 
 ## 4. Plan
 
@@ -113,3 +113,19 @@ dataflow classes, one for the root suite.
   family S tests), 14 pinned end runs (equal reports), 2 Lean oracle tests (they expect the run-4 PJ start). The 5
   OFF-only failures: the R1 deep route and 4 WordChunk tests that stop at the 30 s wall in OFF.
 * Root suite (835 tests): equal (20 pre-existing failures); it has no PJ start at run >= 4 even in OFF.
+
+## 8. R0 result: the projects (late no-PJ)
+
+Data: `r1/reset/projects/README.md` (branch `proto/keep-reset-proj-20261216`). One launch per arm, inputs equal to
+the control bundles; the switch checked in the JVM environment.
+
+| Project | End | Findings vs both controls | Driver s / peak GiB: ON | OFF paired | PJ/PR/K8 | CURRENT |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| OWASP | F7, no demand | equal (2,633 C) | 175.99 / 9.61 | 202.47 / 9.58 | 173.66 / 9.57 | 172.28 / 9.52 |
+| Stirling-PDF | F11, run limit | equal (33 C, 3 P) | 680.83 / 9.71 | - | 748.12 / 9.64 | 732.13 / 9.78 |
+| Conductor | B6, timeout | equal (7 C) | 1,032.48 / 9.76 | 1,032.92 / 10.05 | 1,039.72 / 10.10 | 1,039.74 / 10.03 |
+
+* OWASP: no visible effect (equal demand counts in every run).
+* Stirling-PDF: fewer late demand edges (F11 2,968 vs 6,743); the gain is in B6-F11.
+* Conductor: B4 217.77 s vs 327.61 s, F5 36.76 vs 45.01 s; B6 still does not end (the deadline).
+* The 3 projects do not show the family S, g4 or g10 loss: no fingerprint changes.
