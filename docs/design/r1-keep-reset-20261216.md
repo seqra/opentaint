@@ -181,4 +181,25 @@ Data: `r1/reset/nprn/README.md`; branch `proto/nprn-20261216` (`e2c5d10d0`; on t
    The g10 PJ-only start and the R1 PJ-only starts have the same form: a coarse backward leaf above the forward
    frontier entries of the callee; R1 has two entries below each leaf, g10 one.
 
-Projects and the full dataflow suite on NPRN: RUNNING (`r1/reset/projects/nprn/`).
+
+## 11. R3 result: NPRN on the projects and the full dataflow suite
+
+Data: `r1/reset/projects/nprn/README.md`. Only `OPENTAINT_R1_LATE_PR_N_ONLY=true` in each NPRN JVM (checked).
+
+| Project | NPRN | ON | OFF paired (16 Dec) | PJ/PR/K8 (11 Dec) |
+| --- | --- | --- | --- | --- |
+| OWASP | F7 no demand, 185.26 s, 2,633 C | 175.99 s | 202.47 s | 173.66 s |
+| Stirling-PDF | F7 TIMEOUT 2 of 2 (1,050.71 s; 1,051.66 s), 33 C | F11, 680.83 s, 33 C + 3 P | F7 TIMEOUT 2 of 2 (1,056.06 s; 1,053.45 s), 33 C | F11, 748.12 s, 33 C + 3 P |
+| Conductor | B6 TIMEOUT, 1,039.24 s, 7 C | 1,032.48 s | 1,032.92 s | 1,039.72 s |
+
+1. NPRN = OFF on all three projects: equal findings, equal demand edges up to B6 on Stirling-PDF, the same F7 stall.
+2. The F7 stall is KI1 (spec §6: 5 of 6 PJ launches stalled before): 99.6 % of the samples in
+   `MethodBlockRuntime.replaySavedCounted`, 51-72 % of them in `TaintGroup.canonicalize` -> `TrieOpsKt.subtract`. Today
+   it occurs in 4 of 4 launches with late PJ (2 OFF, 2 NPRN). ON completed F7 today and on 15 Dec. The 3 provisional
+   findings go only because a TIMEOUT end keeps no provisional result.
+3. Full dataflow suite on the NPRN tree (3,181 tests): 12 failures, none only in NPRN: 7 common to all arms, the R1
+   deep route (also in OFF), 4 `PjAcyclicEndVariantsTest` pinned end runs (earlier end, equal reports; also in ON).
+   NPRN keeps the 5 ON recall losses, and passes the 4 OFF wall tests.
+
+Running: NOPR and a second ON launch on Stirling-PDF (which late part makes the stall); arm NPRN-ALL (the NPRN rule in
+every run) on the test battery.
