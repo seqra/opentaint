@@ -1,6 +1,6 @@
 # R1 KEEP: reset to a trusted base
 
-Status: RUNNING, 16 Dec 2026. Process: `spec/design-guide.md`. Handoff state: `docs/reports/r1-keep-handoff-20261216.md`
+Status: WAITING FOR THE USER DECISION (§14), 16 Dec 2026. Process: `spec/design-guide.md`. Handoff state: `docs/reports/r1-keep-handoff-20261216.md`
 (snapshot `d98a2d7dd`). Data: `/drive-testcomp/opentaint-go-rules/sapp-20261208/r1/reset/`.
 
 ## 1. Why a reset
@@ -201,8 +201,6 @@ Data: `r1/reset/projects/nprn/README.md`. Only `OPENTAINT_R1_LATE_PR_N_ONLY=true
    deep route (also in OFF), 4 `PjAcyclicEndVariantsTest` pinned end runs (earlier end, equal reports; also in ON).
    NPRN keeps the 5 ON recall losses, and passes the 4 OFF wall tests.
 
-Running: NOPR and a second ON launch on Stirling-PDF (which late part makes the stall); arm NPRN-ALL (the NPRN rule in
-every run) on the test battery.
 
 ## 12. R2 result: NPRN-ALL (the NPRN rule in every run) loses recall
 
@@ -217,3 +215,48 @@ Data: `r1/reset/nprn-all/README.md`; branch `proto/nprn-all-20261216` (`3a5853d1
   path.
 * So the D-row PR read is necessary in runs 2-3 (at PJ-only keys) and is needed by no measured report from run 4 (NPRN).
   The NPRN run index is the measured boundary, not a free choice.
+
+## 13. R3 result: which late part makes the Stirling-PDF F7 stall
+
+Data: `r1/reset/projects/nprn/README.md` §15. NOPR (late PJ starts, no PR read) stalls in F7 like OFF and NPRN (the
+same hot frames, 99.6 % under `replaySavedCounted`). The second ON launch reaches F11 with all 36 findings in
+665.07 s (first: 680.83 s).
+
+| Late PJ starts | Launches on 16 Dec | F7 |
+| --- | --- | --- |
+| yes (OFF 2, NPRN 2, NOPR 1) | 5 | stall, TIMEOUT at the deadline, 3 provisional findings go |
+| no (ON 2; also the 15 Dec late no-PJ launch) | 3 | completes in about 6 s, F11 reached |
+
+So KI1 needs the late PJ start; the PR read is not necessary for it. (One 11 Dec PJ/PR/K8 launch completed F7: KI1 is
+order dependent.)
+
+## 14. Summary and the decision
+
+| Arm (from run 4) | Test reports vs OFF | R1 deep pairs / starts | Stirling-PDF | Conductor, OWASP |
+| --- | --- | --- | --- | --- |
+| OFF = landing arm (PJ + PR) | - | 1,184 / 2,948 | KI1 stall 2 of 2 | reference |
+| ON = 11 Dec decision (no PJ, no PR) | 8 lost (g4, g10, 6 family S) | 49 / 300 | F11, 2 of 2, 665-681 s | equal; Conductor B4 218 s vs 328 s |
+| KD keep (no PJ; keep the callee pair, no analysis) | 6 lost (family S) | 532 / - | not launched | not launched |
+| NOPR (PJ starts, no PR) | 6 lost (family S) | 174 / 561 | KI1 stall 1 of 1 | not launched |
+| NPRN (PJ starts, PR of N rows only) | 0 lost | 174 / 561 | KI1 stall 2 of 2 | equal to OFF |
+
+What each needed late part does (measured):
+
+* g4, g10: the late PJ-only start keeps the callee's input pair for one more run. KD keep (no analysis) also does it.
+* Family S: the late PJ-only start's body finds a new NORMAL row, and the PR read of that N row gives the caller the
+  exact source path as a demand edge. No analysis-free rule gives it.
+* The D-row PR read from run 4 is needed by no measured report; it makes most of the R1 late growth (and the later
+  ends of nv3, nv8, nv11, nv14). In runs 2-3 it is necessary (§12).
+* The late PJ start makes the rest of the R1 growth (k^d PJ-only starts, k = 2) and the KI1 stall. No local feature
+  separates the needed late starts (g10: one entry below the leaf) from the others (R1: two).
+
+Options:
+
+1. Land NPRN as the next increment on the landing arm: no report change in any measured test, no later end, R1 deep
+   1,184 -> 174 pairs, projects equal to the landing arm (KI1 stays, as the landing spec accepts it). It keeps late PJ
+   starts, so it does not follow the letter of the 11 Dec decision.
+2. Land ON (the 11 Dec decision): bounded R1, no KI1 stall in 3 launches, faster Conductor B4; loses 8 confirmed test
+   findings, which the recall gate does not accept without a user decision.
+3. Continue the design: a late rule that serves g4, g10 and family S without a late PJ start. The measurements say
+   that family S needs late analysis at the projected entry, so this rule must start something there; the open
+   question is how to bound it (the same question as KI1).
