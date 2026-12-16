@@ -152,5 +152,33 @@ Data: `r1/reset/nopr/README.md`; branch `proto/nopr-20261216` (`8d25852cd`; the 
    starts at words over {2, 3} (B6 8, B8 30, B10 27, B12 63, B14 132), and each one keeps its own pair.
 
 Next arm, NPRN: late PJ starts + PR reads of callee N rows only (hypothesis H-N: an N-row PR read carries a found
-refinement up as a caller demand edge; a D-row PR read only copies coarse demand up and makes the growth). RUNNING,
-`r1/reset/nprn/`.
+refinement up as a caller demand edge; a D-row PR read only copies coarse demand up and makes the growth): §10.
+
+## 10. R2 result: NPRN (late PJ starts, PR reads of N rows only)
+
+Data: `r1/reset/nprn/README.md`; branch `proto/nprn-20261216` (`e2c5d10d0`; on top of NOPR, 3 code lines: from run 4,
+`applyProjected` returns when the row conclusion is not NORMAL, and `applyTarget` makes no PR target binding; OFF makes
+0 PR target bindings in all 177 tests).
+
+| Quantity | OFF | ON | NOPR | NPRN |
+| --- | --- | --- | --- | --- |
+| reports different from OFF (g-tests, ES-S5 1,746, acyclic, K1) | - | 8 | 6 | 0 |
+| acyclic ends later than OFF | - | 0 | 0 | 0 (4 earlier: nv3, nv8, nv11, nv14) |
+| R1 deep route, pairs at run 14 | 1,184 | 49 | 174 | 174 |
+| R1 deep route, distinct starts, runs 4-15 | 2,948 | 300 | 561 | 561 |
+| R1 no route, pairs at run 14 | 1,828 | 1,734 | 1,734 | 1,781 |
+| other 120 tests: failures | 10 | 11 | 8 | 6 (all 6 fail in every arm) |
+
+1. H-N holds for recall: from run 4, the N-row PR read is necessary and sufficient for family S (the only programs
+   where NOPR loses a report that NPRN keeps). The D-row PR read is needed by no measured report.
+2. H-N does not hold for growth: the R1 deep route has no N-row PR read; its remaining growth is the late PJ-only
+   starts at words over {2, 3} (NOPR §9 item 3). The N-row PR read adds about half of the late no-route growth over ON
+   (run 14: +47 pairs; OFF adds +47 more by D-row reads).
+3. The late OFF end of 7 acyclic variants comes from N-row PR reads (each round reads a callee N row at a deeper key and
+   gives a deeper exact caller demand: nv7 B8 `ret.f.* -> a0.f^5.[ro-any]` D, then `f^7`, `f^8`). NPRN ends there at
+   the OFF run.
+4. No local feature separates the needed late reads or starts from the others (twin key or PJ-only key, result shape).
+   The g10 PJ-only start and the R1 PJ-only starts have the same form: a coarse backward leaf above the forward
+   frontier entries of the callee; R1 has two entries below each leaf, g10 one.
+
+Projects and the full dataflow suite on NPRN: RUNNING (`r1/reset/projects/nprn/`).
