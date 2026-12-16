@@ -5,29 +5,35 @@ Pros: works?
 Cons: reanalyze code when we can't make a demand progress. The worst case of III cons.  
 ------------------------------------------------------------
 II
-Keep demand through iterations
-Keep the demand refinement set
-So, if we have x.[rw], we should record all rw refinements (like f, g). We don't need to analyze twice for the same refinement
 
-Demand edge application: never apply edge, if it can be refined with the fact
+Use the native handoff through F3. Keep all later demand and its
+support in the demand tree.
 
-Demand edges become reversible
+```text
+treeD_r = ∅                                                   (1 ≤ r ≤ 3)
+treeD_4 = tag(F3, selectedD(H3))
+treeD_(r+1) = treeD_r ∪ tag(r, admittedOffers_r ⊎ publications_r ⊎ demandTargets_r)  (r ≥ 4)
+activeD_(r+1) = H_r.demand                                      (r ≥ 4)
+```
 
-Now, all demand edges will have a refinement tree (after the intersection). When we compute a demand with summary intersection, we know that this summary refines the demand
-Note that the normal summaries are always tree leaves
-Also note, that all tree edges are marked with concrete field chains pairs (premise refinement, conclusion refinement)
+`⊎` keeps the event type on each member. `admittedOffers` includes every
+post-C5 D offer before actor cover.
+Keep it even if no row is published. Seal the generation even when the
+active handoff is empty. Refinement keeps the parent demand and adds its
+children. Record the exact paired field chains and all contributor links
+before result union. A NORMAL leaf records the service it supplies.
 
-When we select an applicable demand summary for the fact F, we select the closest one from the OPPOSITE demand tree
-So, the backward selects only from the forward demand edges and the forward select only from backward demand
+A live request selects exact compatible regions from the opposite tree.
+Apply native CURRENT publications from this run. Select an operation
+for each region.
 
-We follow tree edges using the fact concrete field chain.
-We have 3 options:
-1) We reach normal leaf — do nothing, normal edges already applied
-2) The latest reached node is demand, and F can refine it — add initial fact, don't apply the edge
-3) The latest reached node is demand and F can't refine it (or we have a fact base match, but can't reach the root node) — apply latest reached demand edge (or root edge)
+1. Reuse service that covers the complete request.
+2. Refine the exact family if service is still required.
+3. Reverse an authorized demand region if it has a complete direct-service certificate.
 
-Pros: probably works
-Cons: 1) keep all demand edges from all iterations, 2) major redesign
+For `x.* → y.f.[rw]` and `x.* → y.g.[rw]`, retain both branches when
+the caller receives `x.[rw]` once. Share the tree so retention requires
+no per-field analysis. See [R1 KEEP](spec/summary-application.md#61-known-risk-r1-demand-growth-in-recursion-with-several-branch-fields-open-design-campaign).
 ---------------------------------------------------------------
 III
 Same as now, but when we have no applicable summary, we search for relevant demand edges (probably more precise than the fact)

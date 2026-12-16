@@ -275,15 +275,65 @@ Follow-up: [direct demand carrier](../docs/design/r1-pj-demand-carrier-20261210.
 and virtual-row keep preserves all 110 reduced report cases, but causes an acyclic cycle and does not
 reduce the deep R1 pair count or distinct analyzed starts. That proposal is withdrawn.
 Idea II follow-up: [PJ then demand keeping](../docs/design/r1-reversible-refinement-forest-20261210.md).
-User decision: runs 1–3 keep native PJ and discard previous demand at
-native handoff. From B4 disable PJ and PR. Keep exact demand, read only
-current or authorized opposite D, and use exact family refinement when
-necessary. Retained lineage does not itself grant C5 permission or keep
-the analysis active. The prior EFS prototype preserves logical PJ
-service and is component evidence, not a validation of the new policy.
-Native early equality, late recall, termination and calibrated physical
-work, and all reference-project gates stay mandatory. No WI; §§2–5
-stay unchanged until the new rule passes.
+
+| Runs | Analysis | Demand tree |
+| --- | --- | --- |
+| 1–3 | Use native PJ/PR/K8. Replace active demand at each handoff. | Seed B4 with selected F3 demand and its support. |
+| 4 onward | Disable PJ and PR. Refine a family when exact service is still required. | Add all demand and its exact support to the tree. |
+
+```text
+K_r = ∅                                                     (1 ≤ r ≤ 3)
+I_4 = H_3.demand
+decodeD(K_4) = tag(3, decodeD(selectedDOrigins(H_3)))
+support(K_4) = tag(3, support(selectedDOrigins(H_3)))
+
+D_r = offeredD_r ⊎ publishedD_r ⊎ admittedDemandTargets_r    (r ≥ 4)
+I_(r+1) = H_r.demand                                        (r ≥ 4)
+decodeD(K_(r+1)) = decodeD(K_r) ∪ tag(r,D_r)                 (r ≥ 4)
+support(K_(r+1)) = support(K_r) ∪ tag(r,support(D_r))        (r ≥ 4)
+```
+
+`I` is the active input. `K` is the demand tree from [Idea II](../demand-idea.md).
+`⊎` keeps the event type on each member.
+From B4, `offeredD` includes every D offer after admission and before
+actor cover, including offers with an empty publication delta.
+`publishedD` includes kind joins. `admittedDemandTargets` includes
+target-only owners. `H_r` selects the next active input. Seal the tree
+generation even when that input is empty.
+
+Tag each root with its producer run, direction, owner, and physical ports.
+Keep parents when refinement adds children. At each native or family
+producer, record the paired field chains and all contributor links before
+result union. Actor cover, handoff cover, and service completion leave this
+history intact. A NORMAL leaf records the service it supplies. Share roots
+and links without enumerating pairs or analyzing code for retention.
+
+For `x.* → y.f.[rw]` and `x.* → y.g.[rw]`, keep both branches and
+both support links when a caller with `y.*` receives one `x.[rw]`
+result. A later exact request can refine either branch. The service rule
+must also preserve the required future refinement of each removed PJ start.
+
+```text
+opposite_r(q,e) ⇔ e ∈ decodeD(K_r) ∧ producer(e) < r
+                  ∧ dir(e) ≠ dir(r) ∧ authorized_r(q,e)
+applyD_r(q,e) ⇔ (producer(e) = r ∧ currentVisible_r(q,e))
+             ∨ (opposite_r(q,e) ∧ directService_r(q,e))
+```
+
+`currentVisible` uses the native publication view of run `r` at the
+query. `authorized` requires an exact selection for that request.
+Earlier same-direction D supplies lineage only. For refinement that uses
+retained permission, bind the complete C5 fiber before the current start.
+Keep the fiber and its joined PD5 local to the request. `directService`
+certifies that native service and the reverse image of the selected region
+supply all required service in native order.
+Record its certified D and exact parent support in this run's generation.
+Tree membership alone supplies no permission and keeps no run active.
+The first timed KEEP prototype kept selected handoff roots. This omits
+demand required by the tree invariant. The later archive captures native
+post-C5 membership and selected lineage. Complete lineage, request service,
+and the project gates remain open. The gates cover findings, the end
+condition, physical work, time, and memory.
 
 ## 7. Landing
 
