@@ -32,7 +32,7 @@ Facts to re-measure on it (claims of the handoff):
 
 | # | Claim | Re-measured |
 | --- | --- | --- |
-| B1 | late no-PJ keeps every report of the reduced sets (110 ES-S5 programs, 26 acyclic variants), with earlier ends | REFUTED (R2): 6 of 1,746 ES-S5 programs (family S) lose `sink nonmoved` |
+| B1 | late no-PJ keeps every report of the reduced sets (110 ES-S5 programs, 26 acyclic variants), with earlier ends | PARTLY (R0): the reduced sets keep every report (110/110, 26/26; 11 acyclic ends earlier); the full ES-S5 set does not: 6 of 1,746 (family S) lose `sink nonmoved` |
 | B2 | late no-PJ cuts the deep-route R1 growth (1,184 → 52 pairs); the no-route growth (1,734, CURRENT) stays | CONFIRMED (R2): 1,184 → 49; no route 1,828 → 1,734 |
 | B3 | late no-PJ loses the confirmed finding of g4 and g10 (`WordChunkGapSearchTest`) | CONFIRMED (R1 trace): only g4, g10; the other 9 confirm in both arms |
 | B4 | late no-PJ on Stirling-PDF reaches F11 with all 36 findings (707.95 s) | RUNNING |
@@ -100,3 +100,16 @@ Consequence: a late PJ-only start (no real start at that key) is the "exact fami
 names: its body supplies service that nothing else supplies. The late growth of R1 is the PR read, not the start.
 Next arm, NOPR: from run 4, PJ starts stay, the PR read goes (RUNNING, `r1/reset/nopr/`). It conflicts with the
 letter of §2 ("from B4 no PJ"), so it is a measurement for the user decision, not a rule choice.
+
+## 7. R0 result: the test battery (late no-PJ)
+
+Data: `r1/reset/battery/README.md` (branch `proto/keep-reset-battery-20261216`, 346c4e03d). Two samples for the
+dataflow classes, one for the root suite.
+
+* ON loses 8 confirmed findings: g4, g10, and the 6 family S programs. ON gains none and ends later nowhere.
+* ON ends earlier with equal reports: 11 of 26 acyclic programs, `nestedSavedReplay` 19 -> 13, g1/g2/g5/g7 and two
+  more recursion tests (run limit or wall -> no demand), the WordChunk long shared-word tests.
+* Full dataflow suite (3,185 tests): OFF 12 failures, ON 28. The 21 ON-only failures: 5 recall losses (g4, g10, 3
+  family S tests), 14 pinned end runs (equal reports), 2 Lean oracle tests (they expect the run-4 PJ start). The 5
+  OFF-only failures: the R1 deep route and 4 WordChunk tests that stop at the 30 s wall in OFF.
+* Root suite (835 tests): equal (20 pre-existing failures); it has no PJ start at run >= 4 even in OFF.
