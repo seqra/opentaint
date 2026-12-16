@@ -203,3 +203,17 @@ Data: `r1/reset/projects/nprn/README.md`. Only `OPENTAINT_R1_LATE_PR_N_ONLY=true
 
 Running: NOPR and a second ON launch on Stirling-PDF (which late part makes the stall); arm NPRN-ALL (the NPRN rule in
 every run) on the test battery.
+
+## 12. R2 result: NPRN-ALL (the NPRN rule in every run) loses recall
+
+Data: `r1/reset/nprn-all/README.md`; branch `proto/nprn-all-20261216` (`3a5853d19`).
+
+* 141 of 1,746 ES-S5 programs lose report entries (134 family S `sink nonmoved`; G, Gx `sink g`; gen83, gen83t,
+  gen83td `sink f`, `sink fh`; gen152n; gen265 prov), and 3 K1 programs (G2, G2w `sink v`; H1m `sink c` prov). None
+  gains. g1-g11, acyclic, TermProbe and the other 120 tests: equal to NPRN. R1 deep: 141 pairs at run 14, 434 starts.
+* Cause in all 11 traced programs: a D-row PR read in run 2 or 3 at a PJ-only key (12 reads). Example gen83:
+  `k@ret.f.*>m row=ret.h.* -> a0.f.[wo-any] D => ret.f.* -> a0.f.[rw-any] D`. Without it the caller has no D row at its
+  premise, its pair goes (or its kind goes from RW to RO), and the next run does not start the caller at the source
+  path.
+* So the D-row PR read is necessary in runs 2-3 (at PJ-only keys) and is needed by no measured report from run 4 (NPRN).
+  The NPRN run index is the measured boundary, not a free choice.
