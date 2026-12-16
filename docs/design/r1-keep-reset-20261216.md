@@ -34,7 +34,7 @@ Facts to re-measure on it (claims of the handoff):
 | --- | --- | --- |
 | B1 | late no-PJ keeps every report of the reduced sets (110 ES-S5 programs, 26 acyclic variants), with earlier ends | RUNNING |
 | B2 | late no-PJ cuts the deep-route R1 growth (1,184 → 52 pairs); the no-route growth (1,734, CURRENT) stays | RUNNING |
-| B3 | late no-PJ loses the confirmed finding of g4 and g10 (`WordChunkGapSearchTest`) | RUNNING |
+| B3 | late no-PJ loses the confirmed finding of g4 and g10 (`WordChunkGapSearchTest`) | CONFIRMED (R1 trace): only g4, g10; the other 9 confirm in both arms |
 | B4 | late no-PJ on Stirling-PDF reaches F11 with all 36 findings (707.95 s) | RUNNING |
 
 ## 4. Plan
@@ -47,3 +47,28 @@ Facts to re-measure on it (claims of the handoff):
 | R3 | gates: the battery, the suites, OWASP, Stirling-PDF, Conductor; acyclic convergence | 4-6 |
 | R4 | review against the code; the trivial alternative | 10 |
 | R5 | decision (WI), spec text, Lean | 11-13 |
+
+## 5. R1 result: the trace of g4 and g10
+
+Data: `r1/reset/trace/README.md` (prints on `proto/keep-reset-trace-20261216`, e8b0bddf6, env `R1_RESET_TRACE=1`).
+
+* Runs 1-3 are equal in the two arms. B4 differs only at the PJ visits and in the pairs they keep.
+* g10: B4, call `W(a)` in W2, caller `W2@ret.3.2.*`, STAR leaf `ret.2.*` strictly above the W input pair entry
+  `ret.2.3.[any]`. OFF: the PJ start W `ret.2.3.*`; its only row is `ret.2.3.* -> a0.[ro-any]` D; the B4 hand-off
+  keeps the W pair `(a0.[any] <- ret.2.3.*)`. ON: no start, the pair goes; F5 C5 drops the W record
+  `a0.* -> ret.2.3.1.*`; the B6 view that makes the route does not occur.
+* g4: the same at B4 for W2 entry `ret.2.2.[any]` (the W2 pair is necessary). A second caller
+  `W@ret.2.2.2.*` reads that row by PR and keeps the W pair `(a0.[any] <- ret.2.2.2.*)` (need not measured).
+* The row of each PJ-only start in runs >= 4 (g4, g10) is the callee's own input pair, reversed:
+  `entry.* -> exit.[ro-any]` D. That is the callee's D row of run r-1 (opposite direction), and it still holds in run r
+  (the same C5 restriction, the same budget). PJ in runs >= 4 only keeps the demand edge. It finds nothing new.
+
+Rule KD (candidate for R2), at the visits where `pjApplies` holds in a run r >= 4:
+
+1. Keep (callee): the callee gets the D row `entry.* -> exit.[ro-any]` of its input pair as its own row of run r; the
+   hand-off keeps the pair (kind RO). No start, no callee body.
+2. Read (caller): the caller leaf reads this row in the MAY form, as PR reads a PJ start row today.
+
+Paper check on the OFF traces of the 11 g-tests: KD gives every pair and every row that only PJ or PR gave, and no
+pair that OFF does not keep, in 10 tests. g7 differs (PJ-only starts there make 704 N rows; KD keeps 1,329 pairs that
+OFF does not); g7 confirms in both arms.
