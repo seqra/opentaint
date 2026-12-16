@@ -98,8 +98,8 @@ Measured causes:
 
 Consequence: a late PJ-only start (no real start at that key) is the "exact family refinement" the decision of §2
 names: its body supplies service that nothing else supplies. The late growth of R1 is the PR read, not the start.
-Next arm, NOPR: from run 4, PJ starts stay, the PR read goes (RUNNING, `r1/reset/nopr/`). It conflicts with the
-letter of §2 ("from B4 no PJ"), so it is a measurement for the user decision, not a rule choice.
+Next arm, NOPR: from run 4, PJ starts stay, the PR read goes (§9). It conflicts with the letter of §2 ("from B4 no
+PJ"), so it is a measurement for the user decision, not a rule choice.
 
 ## 7. R0 result: the test battery (late no-PJ)
 
@@ -129,3 +129,28 @@ the control bundles; the switch checked in the JVM environment.
 * Stirling-PDF: fewer late demand edges (F11 2,968 vs 6,743); the gain is in B6-F11.
 * Conductor: B4 217.77 s vs 327.61 s, F5 36.76 vs 45.01 s; B6 still does not end (the deadline).
 * The 3 projects do not show the family S, g4 or g10 loss: no fingerprint changes.
+
+## 9. R2 result: NOPR (late PJ starts, no PR read)
+
+Data: `r1/reset/nopr/README.md`; branch `proto/nopr-20261216` (`8d25852cd`; the rule is 3 lines in
+`RunMethodCallServices.enterCallees`: from run 4 C2 records no PJ link, so A6 makes no PR read).
+
+| Quantity | OFF | ON | NOPR |
+| --- | --- | --- | --- |
+| g4, g10 confirmed | yes | no | yes |
+| family S `sink nonmoved` (6 programs) | yes | no | no |
+| R1 deep route, pairs at run 14 | 1,184 | 49 | 174 |
+| R1 no route, pairs at run 14 | 1,828 | 1,734 | 1,734 |
+| acyclic ends later than OFF | - | 0 | 0 (ends = ON) |
+
+1. g4, g10: the late PJ-only start keeps the callee pair (as in OFF). The PR read is not necessary.
+2. Family S needs the PR read: B4, the PJ-only start w `ret.g.q.$` finds `ret.g.q.* -> a0.k.q.* N`; only the PR read by
+   the caller `m@ret.f.g.*` (leaf `ret.g.*`, above the premise) turns it into `ret.f.g.* -> a0.k.q.[ro-any] D`, which
+   gives the B4 pairs m `(a0.h.k.q.[any] <- ret.f.g.*)` and k `(a0.h.k.q.[any] <- ret.f.f.g.*)`; F5 starts k at
+   `a0.h.k.q.$` and confirms the sink.
+3. R1: in OFF the 1,552 late PJ keys are real starts only because PR reads made them. Without PR they are PJ-only
+   starts at words over {2, 3} (B6 8, B8 30, B10 27, B12 63, B14 132), and each one keeps its own pair.
+
+Next arm, NPRN: late PJ starts + PR reads of callee N rows only (hypothesis H-N: an N-row PR read carries a found
+refinement up as a caller demand edge; a D-row PR read only copies coarse demand up and makes the growth). RUNNING,
+`r1/reset/nprn/`.
