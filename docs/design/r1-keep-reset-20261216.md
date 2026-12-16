@@ -32,8 +32,8 @@ Facts to re-measure on it (claims of the handoff):
 
 | # | Claim | Re-measured |
 | --- | --- | --- |
-| B1 | late no-PJ keeps every report of the reduced sets (110 ES-S5 programs, 26 acyclic variants), with earlier ends | RUNNING |
-| B2 | late no-PJ cuts the deep-route R1 growth (1,184 → 52 pairs); the no-route growth (1,734, CURRENT) stays | RUNNING |
+| B1 | late no-PJ keeps every report of the reduced sets (110 ES-S5 programs, 26 acyclic variants), with earlier ends | REFUTED (R2): 6 of 1,746 ES-S5 programs (family S) lose `sink nonmoved` |
+| B2 | late no-PJ cuts the deep-route R1 growth (1,184 → 52 pairs); the no-route growth (1,734, CURRENT) stays | CONFIRMED (R2): 1,184 → 49; no route 1,828 → 1,734 |
 | B3 | late no-PJ loses the confirmed finding of g4 and g10 (`WordChunkGapSearchTest`) | CONFIRMED (R1 trace): only g4, g10; the other 9 confirm in both arms |
 | B4 | late no-PJ on Stirling-PDF reaches F11 with all 36 findings (707.95 s) | RUNNING |
 
@@ -72,3 +72,31 @@ Rule KD (candidate for R2), at the visits where `pjApplies` holds in a run r >= 
 Paper check on the OFF traces of the 11 g-tests: KD gives every pair and every row that only PJ or PR gave, and no
 pair that OFF does not keep, in 10 tests. g7 differs (PJ-only starts there make 704 N rows; KD keeps 1,329 pairs that
 OFF does not); g7 confirms in both arms.
+
+## 6. R2 result: KD prototype (not a WI candidate)
+
+Data: `r1/reset/kd/README.md`; branch `proto/kd-20261216` (`3ce506ece`, 74 added main lines in 7 files). Arms: OFF
+(landing arm), ON (late no-PJ), KEEP (KD part 1), KEEPREAD (KD parts 1 + 2).
+
+| Quantity | OFF | ON | KEEP | KEEPREAD |
+| --- | --- | --- | --- | --- |
+| g4, g10 confirmed | yes | no | yes | yes |
+| R1 deep route, pairs at run 14 | 1,184 | 49 | 532 | 1,184 |
+| R1 no route, pairs at run 14 | 1,828 | 1,734 | 1,734 | 1,734 |
+| acyclic ends later than OFF | - | 0 | 0 | 4 (nv4 +4, nv5 +2, nv12 +2, gen131t +2) |
+| ES-S5 reports different from OFF (of 1,746) | - | 6 | 6 | 6 |
+
+Measured causes:
+
+1. R1: in OFF, all 1,552 PJ start keys of runs >= 4 are also real start keys. There PJ makes no start; its only late
+   effect is the PR read, and that read makes the deep-route growth. The KD read copies it.
+2. nv4, g7: a KD row at a key that has a real start; the body's NORMAL row answers the input pair (HZ), so OFF keeps
+   no pair; the KD row is outside the store and adds one.
+3. ES-S5 family S (6 programs, `sink nonmoved`; claim B1 is REFUTED): the B4 PJ-only start w `ret.g.q.$` runs its body
+   and finds the NORMAL row `ret.g.q.* -> a0.k.q.* N`; F5 reads it as a view. ON and KD run no body, so they lose it.
+   "PJ in runs >= 4 finds nothing new" (§5) is false in general.
+
+Consequence: a late PJ-only start (no real start at that key) is the "exact family refinement" the decision of §2
+names: its body supplies service that nothing else supplies. The late growth of R1 is the PR read, not the start.
+Next arm, NOPR: from run 4, PJ starts stay, the PR read goes (RUNNING, `r1/reset/nopr/`). It conflicts with the
+letter of §2 ("from B4 no PJ"), so it is a measurement for the user decision, not a rule choice.
