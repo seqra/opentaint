@@ -7,7 +7,6 @@ import org.opentaint.dataflow.bidi.engine.RunStatus
 import kotlin.time.Duration
 
 interface IterationPolicy {
-    val fieldLimitSchedule: FieldLimitSchedule get() = FieldLimitSchedule.REPEAT_RUN1
     fun fieldLimit(runIndex: Int): Int
 
     /** Called only after a complete forward run and the empty-demand stop check. */
@@ -37,41 +36,18 @@ class HardRunLimitPolicy(
         if (run.index >= lastForwardRun) EndReason.RUN_LIMIT else delegate.stopReason(run)
 }
 
-/** RUN_INDEX is an opt-in experiment. The normal schedule stays unchanged. */
-enum class FieldLimitSchedule {
-    REPEAT_RUN1, RUN_INDEX;
-
-    fun fieldLimit(runIndex: Int): Int {
-        require(runIndex >= 1) { "The run index must be positive" }
-        return when (this) {
-            REPEAT_RUN1 -> maxOf(1, runIndex - 1)
-            RUN_INDEX -> runIndex
-        }
-    }
-}
-
 /** Run 1 and the first exact backward run both use field limit 1. */
 object IncreasingLimits : IterationPolicy {
-    override fun fieldLimit(runIndex: Int): Int = fieldLimitSchedule.fieldLimit(runIndex)
+    override fun fieldLimit(runIndex: Int): Int {
+        require(runIndex >= 1) { "The run index must be positive" }
+        return maxOf(1, runIndex - 1)
+    }
 
     override fun continueAfter(run: RunConfig, result: RunResult<RunMethodAnalyzer>, frontiers: List<Frontier>): Boolean = true
 }
 
-object RunIndexLimits : IterationPolicy {
-    override val fieldLimitSchedule: FieldLimitSchedule = FieldLimitSchedule.RUN_INDEX
-    override fun fieldLimit(runIndex: Int): Int = fieldLimitSchedule.fieldLimit(runIndex)
-
-    override fun continueAfter(run: RunConfig, result: RunResult<RunMethodAnalyzer>, frontiers: List<Frontier>): Boolean = true
-}
-
-/** The project entry point reads the setting once when it selects the policy. */
-fun configuredIncreasingLimits(
-    value: String? = System.getProperty("opentaint.bidi.fieldLimitSchedule"),
-): IterationPolicy = HardRunLimitPolicy(when (value) {
-    null, "REPEAT_RUN1" -> IncreasingLimits
-    "RUN_INDEX" -> RunIndexLimits
-    else -> error("Invalid opentaint.bidi.fieldLimitSchedule=$value; use REPEAT_RUN1 or RUN_INDEX")
-})
+/** The project entry point selects this policy. */
+fun configuredIncreasingLimits(): IterationPolicy = HardRunLimitPolicy(IncreasingLimits)
 
 sealed interface Next {
     class Run(val config: RunConfig) : Next

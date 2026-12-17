@@ -34,39 +34,30 @@ class FieldLimitScheduleTest {
         }
     }
 
-    @Test fun `default selection keeps the repeated first limit and unknown values fail`() {
-        val default = assertIs<HardRunLimitPolicy>(configuredIncreasingLimits(null))
+    @Test fun `default selection keeps the repeated first limit and a non-positive run fails`() {
+        val default = assertIs<HardRunLimitPolicy>(configuredIncreasingLimits())
         assertEquals(11, default.lastForwardRun)
-        assertSame(FieldLimitSchedule.REPEAT_RUN1, default.fieldLimitSchedule)
-        assertSame(FieldLimitSchedule.REPEAT_RUN1,
-            assertIs<HardRunLimitPolicy>(configuredIncreasingLimits("REPEAT_RUN1")).fieldLimitSchedule)
-        assertSame(FieldLimitSchedule.RUN_INDEX,
-            assertIs<HardRunLimitPolicy>(configuredIncreasingLimits("RUN_INDEX")).fieldLimitSchedule)
         assertEquals(listOf(1, 1, 2, 3, 4, 5), (1..6).map(IncreasingLimits::fieldLimit))
-        assertEquals((1..6).toList(), (1..6).map(RunIndexLimits::fieldLimit))
-        assertFailsWith<IllegalStateException> { configuredIncreasingLimits("RUN_INDEx") }
-        for (schedule in FieldLimitSchedule.entries) {
-            assertFailsWith<IllegalArgumentException> { schedule.fieldLimit(0) }
-            assertFailsWith<IllegalArgumentException> { schedule.fieldLimit(-1) }
-        }
+        assertEquals(listOf(1, 1, 2, 3, 4, 5), (1..6).map(default::fieldLimit))
+        assertFailsWith<IllegalArgumentException> { IncreasingLimits.fieldLimit(0) }
+        assertFailsWith<IllegalArgumentException> { IncreasingLimits.fieldLimit(-1) }
     }
 
-    @Test fun `an explicit schedule validates each config without relaxing default validation`() {
+    @Test fun `the schedule validates each config`() {
         val f = EngineShellFixtures()
         val demand = DemandStore.Builder(f.manager).build()
-        for (schedule in FieldLimitSchedule.entries) for (index in 1..8) {
-            val expected = schedule.fieldLimit(index)
+        for (index in 1..8) {
+            val expected = IncreasingLimits.fieldLimit(index)
             val config = RunConfig(index, expected, if (index == 1) null else demand,
-                f.records, SeedIndex.EMPTY, emptyList(), fieldLimitSchedule = schedule)
+                f.records, SeedIndex.EMPTY, emptyList())
             assertEquals(expected, config.mode.fieldLimit)
             assertEquals(index > 1, config.restricted)
             assertEquals(index % 2 == 1, config.direction == org.opentaint.dataflow.bidi.ap.Direction.FORWARD)
             assertEquals(index > 1 && index % 2 == 1, config.seededSources)
-            assertSame(schedule, config.fieldLimitSchedule)
             for (wrong in setOf(0, expected - 1, expected + 1)) {
                 assertFailsWith<IllegalArgumentException> {
                     RunConfig(index, wrong, if (index == 1) null else demand,
-                        f.records, SeedIndex.EMPTY, emptyList(), fieldLimitSchedule = schedule)
+                        f.records, SeedIndex.EMPTY, emptyList())
                 }
             }
         }
@@ -75,32 +66,23 @@ class FieldLimitScheduleTest {
         }
     }
 
-    @Test fun `actual driver keeps selected schedule across barriers and later demand remains local`() {
-        val property = "opentaint.bidi.fieldLimitSchedule"
-        val old = System.getProperty(property)
-        try {
-            System.setProperty(property, "RUN_INDEX")
-            val selected = configuredIncreasingLimits()
-            val policy = object : IterationPolicy by selected {
-                override fun continueAfter(run: RunConfig, result: RunResult<RunMethodAnalyzer>,
-                                           frontiers: List<Frontier>): Boolean = run.index < 3
-            }
-            DriverFixtures().use { f ->
-                val program = f.persistentDemand()
-                val driver = f.driver(policy)
-                System.setProperty(property, "REPEAT_RUN1")
-                val report = driver.analyze(listOf(program.root))
-                assertEquals(listOf(1, 2, 3), f.configs.map { it.fieldLimit })
-                assertTrue(f.configs.all { it.fieldLimitSchedule == FieldLimitSchedule.RUN_INDEX })
-                assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
-                assertEquals(listOf(1, 2, 3), driver.frontiers.map { it.run })
-                assertFalse(f.configs[2].demand!!.hasStaticCompletion)
-                assertEquals(3, report.end.run)
-                assertEquals(EndReason.POLICY, report.end.reason)
-                assertTrue(driver.frontiers.last().demandEdges.isNotEmpty(), "Intrinsic MAY still requires terminal refinement")
-            }
-        } finally {
-            if (old == null) System.clearProperty(property) else System.setProperty(property, old)
+    @Test fun `actual driver keeps the schedule across barriers and later demand remains local`() {
+        val selected = configuredIncreasingLimits()
+        val policy = object : IterationPolicy by selected {
+            override fun continueAfter(run: RunConfig, result: RunResult<RunMethodAnalyzer>,
+                                       frontiers: List<Frontier>): Boolean = run.index < 3
+        }
+        DriverFixtures().use { f ->
+            val program = f.persistentDemand()
+            val driver = f.driver(policy)
+            val report = driver.analyze(listOf(program.root))
+            assertEquals(listOf(1, 1, 2), f.configs.map { it.fieldLimit })
+            assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
+            assertEquals(listOf(1, 2, 3), driver.frontiers.map { it.run })
+            assertFalse(f.configs[2].demand!!.hasStaticCompletion)
+            assertEquals(3, report.end.run)
+            assertEquals(EndReason.POLICY, report.end.reason)
+            assertTrue(driver.frontiers.last().demandEdges.isNotEmpty(), "Intrinsic MAY still requires terminal refinement")
         }
     }
 }

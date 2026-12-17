@@ -59,7 +59,7 @@ class LoopBlockExitBoundaryFindingTest {
                         }
                         f.run(RunConfig(config.index, config.fieldLimit, demand, config.records,
                             config.seeds, config.roots, run1MarkMode = config.run1MarkMode,
-                            fieldLimitSchedule = config.fieldLimitSchedule, normalTargets = config.normalTargets),
+                            normalTargets = config.normalTargets),
                             owner, timeout)
                     }
                 })

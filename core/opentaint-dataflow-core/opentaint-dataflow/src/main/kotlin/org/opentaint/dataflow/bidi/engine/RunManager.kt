@@ -134,10 +134,6 @@ class RunManager<A : RunActor>(
     fun run(timeout: Duration): RunResult<A> {
         check(invoked.compareAndSet(false, true)) { "A run manager can run only once" }
         logger.info { "BIDI_MARK_MODE run=${config.index} mode=${config.mode.markMode} configuredRun1Mode=${config.run1MarkMode}" }
-        if (config.run1) logger.info {
-            "Run 1: DIAGNOSTIC opentaint.bidi.disableRun1Statics=${config.disableRun1Statics}; " +
-                "true disables static FIELD flows and can miss findings; exact global markers are kept"
-        }
         deadline = Deadline(TimeSource.Monotonic.markNow(), timeout)
         var joinAttempted = false
         var joined = false

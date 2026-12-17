@@ -164,7 +164,7 @@ internal object TermProgramFixtures {
                         val demand = rebuildHandoff(f, Direction.FORWARD) { origin ->
                             (origin.owner == HandoffOwner(helper)).also { if (it) removedOrigins++ } }
                         Next.Run(RunConfig(config.index, config.fieldLimit, demand, config.records, config.seeds,
-                            config.roots, config.disableRun1Statics, config.run1MarkMode, config.fieldLimitSchedule,
+                            config.roots, config.run1MarkMode,
                             config.normalTargets))
                     }
                 })

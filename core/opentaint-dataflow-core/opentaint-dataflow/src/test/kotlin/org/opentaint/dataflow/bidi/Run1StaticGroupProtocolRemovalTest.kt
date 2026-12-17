@@ -21,13 +21,13 @@ class Run1StaticGroupProtocolRemovalTest {
     private val argument = AccessPathBase.Argument(0)
     private val alias = AccessPathBase.Argument(1)
 
-    private class Fixture(val exactClass: Boolean = false, disabled: Boolean = false) : AutoCloseable {
+    private class Fixture(val exactClass: Boolean = false) : AutoCloseable {
         private val returned = AccessPathBase.Return
         private val argument = AccessPathBase.Argument(0)
         private val alias = AccessPathBase.Argument(1)
         val f = MethodAnalysisFixtures()
         val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-            disableRun1Statics = disabled, run1MarkMode = MarkMode.GROUP)
+            run1MarkMode = MarkMode.GROUP)
         val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
             callFactory = MethodCallServicesFactory(::RunMethodCallServices))
         val service = checkNotNull(actor.runnerPort.staticService)
@@ -91,16 +91,6 @@ class Run1StaticGroupProtocolRemovalTest {
             assertEquals(setOf(TargetSummary(t.initial, Target.DemandTarget)), t.actor.targets)
             assertTrue(t.actor.summaries.all().none(), "Terminal delivery skips the return suffix")
             assertTrue(t.f.processed.isEmpty())
-        }
-    }
-
-    @Test fun `static Target keeps the diagnostic field drop and exact class exception`() {
-        for (exactClass in listOf(false, true)) Fixture(exactClass, disabled = true).use { t ->
-            t.ground()
-            val row = TargetSummary(t.initial, Target.DemandTarget)
-            t.actor.applyStaticTarget(t.subscription(), row, 0)
-            assertEquals(if (exactClass) setOf(row) else emptySet(), t.actor.targets)
-            assertTrue(t.actor.staticBatch.interests.isEmpty())
         }
     }
 
@@ -257,7 +247,7 @@ class Run1StaticGroupProtocolRemovalTest {
         // occurrence: the operation-local static supply protocol runs before it.
     }
 
-    @Test fun `exact field fallback still waits and static ablation precedes the direct branch`() {
+    @Test fun `exact field fallback still waits`() {
         Fixture().use { t ->
             t.callPlan()
             val exactField = t.f.manager.initial(t.initial.toPattern().copy(fact = t.initial.toPattern().fact.copy(tail = Tail.EXACT)))
@@ -266,14 +256,6 @@ class Run1StaticGroupProtocolRemovalTest {
             assertEquals(1, t.actor.staticBatch.interests.size)
             t.f.drain(t.actor)
             assertTrue(t.actor.summaries.all().none())
-        }
-        for (exactClass in listOf(false, true)) Fixture(exactClass, disabled = true).use { t ->
-            t.ground(); t.callPlan()
-            t.actor.applyStaticSummary(t.subscription(), Publication(t.initial, t.f.run1Fact(returned)), 0)
-            t.f.drain(t.actor)
-            assertEquals(exactClass, t.actor.summaries.demandEdges(t.actor.mode.direction).any(),
-                "The diagnostic drops field premises but keeps exact global markers")
-            assertTrue(t.actor.staticBatch.interests.isEmpty())
         }
     }
 }

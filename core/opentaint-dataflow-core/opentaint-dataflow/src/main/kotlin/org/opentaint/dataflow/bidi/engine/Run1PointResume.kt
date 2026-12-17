@@ -98,12 +98,6 @@ internal class Run1PointResume(private val core: BlockRunState) {
         if (!RuntimeDataDomain.packet(at.premise, at.facts)) return
         if (at.facts !is Reach || !at.premise.isZero) return
         for (operation in summary.staticOperations) {
-            if (core.config.disableRun1Statics && when (operation) {
-                    is StaticOperation.Read -> true
-                    is StaticOperation.Write -> core.dropsStaticField(operation.target.fact)
-                    is StaticOperation.MarkInput -> operation.position.fact.path.size != 1 ||
-                        (operation.position.fact.tail != Tail.EXACT && !operation.includeBase)
-                }) continue
             val key = ReadKey(at.site, operation)
             val id = readKeys.getOrPut(key) {
                 (core.nextStaticTicket()).also { reads[it] = at to operation }
@@ -119,7 +113,7 @@ internal class Run1PointResume(private val core: BlockRunState) {
                         // A wildcard is a field-query descriptor, never a class
                         // FLOW initial. Its empty-suffix branch is an exact
                         // global marker; BELOW cleaners omit that branch.
-                        if (!exact && !core.config.disableRun1Statics)
+                        if (!exact)
                             core.staticBatch.reads += StaticReadRegistration(core.key, id, operation.position)
                         if (exact || operation.includeBase) {
                             val directId = directKeys.getOrPut(key) {

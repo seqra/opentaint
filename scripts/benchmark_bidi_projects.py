@@ -98,9 +98,7 @@ def analyzer_jvm_args(args, directory, side, memory):
         values += [f'-Dopentaint.memorySnapshotDir={directory}',
                    '-XX:+HeapDumpOnOutOfMemoryError', f'-XX:HeapDumpPath={directory}/jvm-oom.hprof']
     if side == 'bidi':
-        values += [f'-Dopentaint.bidi.run1MarkMode={args.run1_mark_mode}',
-                   '-Dopentaint.bidi.fieldLimitSchedule=' + getattr(args, 'field_limit_schedule', 'REPEAT_RUN1'),
-                   '-Dopentaint.bidi.disableRun1Statics=false']
+        values += [f'-Dopentaint.bidi.run1MarkMode={args.run1_mark_mode}']
     return values
 
 
@@ -226,7 +224,6 @@ def run(args, project, side, config):
                 'runner_args': runner_args, 'test_revision': git(args.test, 'rev-parse', 'HEAD'),
                 'guard_heap_snapshot': args.heap_snapshots,
                 'run1_mark_mode': args.run1_mark_mode if side == 'bidi' else None,
-                'field_limit_schedule': getattr(args, 'field_limit_schedule', 'REPEAT_RUN1') if side == 'bidi' else None,
                 'profile_runs': getattr(args, 'profile_runs', []) if side == 'bidi' else [],
                 'analyzer_jvm_args': jvm_args,
                 'started_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
@@ -410,8 +407,6 @@ def main():
                         help='Capture after60 engine seconds and dump JFR at observed completion for these runs')
     parser.add_argument('--run1-mark-mode', choices=['GROUP', 'FULL'], default='FULL',
                         help='Select run-1 mark precision in the analyzer JVM; later runs remain FULL')
-    parser.add_argument('--field-limit-schedule', choices=['REPEAT_RUN1', 'RUN_INDEX'], default='REPEAT_RUN1',
-                        help='Use limits 1,1,2,... (default) or the experiment 1,2,3,...')
     parser.add_argument('--heap-memory', type=heap_memory,
                         help='Override only analyzer JVM heaps for the selected projects, e.g. 16g')
     args = parser.parse_args()

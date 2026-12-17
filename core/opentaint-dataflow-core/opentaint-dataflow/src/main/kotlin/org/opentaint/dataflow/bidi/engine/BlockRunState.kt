@@ -262,7 +262,6 @@ open class BlockRunState internal constructor(
         if (!config.run1) return
         val original = at.premise as? InitialAp ?: return
         if (at.facts !is FlowTree || original.mark !is MarkSlot.Star) return
-        if (dropsStaticField(original)) return
         val atom = ap.marks.runtimeAtom(mark, mode.markMode)
         if (original.base == STATIC) {
             checkNotNull(pointResumes).request(at, MarkSet.of(atom))
@@ -275,7 +274,7 @@ open class BlockRunState internal constructor(
         if (!RuntimeDataDomain.packet(at.premise, at.facts)) return
         if (!config.run1 || marks.isEmpty) return
         val original = at.premise as? InitialAp ?: return
-        if (at.facts !is FlowTree || original.mark !is MarkSlot.Star || dropsStaticField(original)) return
+        if (at.facts !is FlowTree || original.mark !is MarkSlot.Star) return
         check(mode.markMode == MarkMode.FULL)
         if (original.base == STATIC) {
             checkNotNull(pointResumes).request(at, marks)
@@ -290,9 +289,7 @@ open class BlockRunState internal constructor(
 
     internal fun emitOperationResult(at: OperationInput, operation: StaticOperation.Write?, value: Facts, sink: ResultSink) {
         if (!RuntimeDataDomain.packet(at.premise, at.facts) || !RuntimeDataDomain.packet(at.premise, value)) return
-        if (dropsStaticPremise(at.premise)) return
-        val admitted = withoutDisabledStaticFields(value) ?: return
-        val runtime = forceRun1Layer(at.premise, admitted)
+        val runtime = forceRun1Layer(at.premise, value)
         if (config.run1 && runtime.base == STATIC) {
             val boundary = at.site as? ResumeSite.BoundaryInput
             if (operation != null) {
@@ -329,8 +326,7 @@ open class BlockRunState internal constructor(
     internal fun staticFacts(slice: RegionGroups): Facts = checkNotNull(runnerPort.staticService).facts(slice.region, slice.groups)
     internal fun staticSlices(facts: Facts): List<RegionGroups> = checkNotNull(runnerPort.staticService).slices(facts)
     internal fun staticCallInterest(part: Subscription, result: StaticCallResult, member: Int) {
-        if (!dropsStaticField(result.premise.member(member)))
-            checkNotNull(pointResumes).callInterest(part, result, member)
+        checkNotNull(pointResumes).callInterest(part, result, member)
     }
     internal fun staticCallSupply(part: Subscription, result: StaticCallResult, member: Int, supply: RegionGroups) =
         callServices.staticSupply(part, result, member, supply)
@@ -390,10 +386,8 @@ open class BlockRunState internal constructor(
         if (!RuntimeDataDomain.packet(premise, value)) return
         check(config.run1)
         checkPremise(premise)
-        if (dropsStaticPremise(premise)) return
-        val admitted = withoutDisabledStaticFields(value) ?: return
         premise.forEachMember { validateRun1Initial(it, limit) }
-        val runtime = forceRun1Layer(premise, admitted)
+        val runtime = forceRun1Layer(premise, value)
         checkKinds(premise, runtime)
         nonZeroInitial = nonZeroInitial || !premise.isZero
         resumeQueue.addLast(PointWork(premise, runtime, site, state))
@@ -506,8 +500,7 @@ open class BlockRunState internal constructor(
         val node = work.node
         var used = 0
         val plainPoint = binding == null && rootRouting == null && context.callAt(node) == null && !context.isEnd(node) &&
-            !context.isExceptionalExit(node) && runnerPort.onProcess == null && runnerPort.onCut == null &&
-            !dropsStaticField(work.batch.initialShape)
+            !context.isExceptionalExit(node) && runnerPort.onProcess == null && runnerPort.onCut == null
         if (plainPoint) forms.withStatement(key, node) { summary ->
             if (!NeutralRelationBatch.certifies(summary)) return@withStatement
             val chunk = work.batch.take(budget)
@@ -746,28 +739,6 @@ open class BlockRunState internal constructor(
         return result
     }
 
-    internal fun dropsStaticField(fact: PathFact): Boolean =
-        config.disableRun1Statics && fact.base == STATIC && fact.path.size >= 2
-
-    internal fun dropsStaticField(initial: InitialAp): Boolean =
-        config.disableRun1Statics && initial.base == STATIC && initial.pathData.size >= 2
-
-    private fun dropsStaticPremise(premise: PremiseKey): Boolean = config.disableRun1Statics &&
-        (0 until premise.size).any { dropsStaticField(premise.member(it)) }
-
-    /** The diagnostic gate runs before summary/index/publication or writer effects.
-     * A packed STATIC tree can also contain exact global class markers. Keep them. */
-    private fun withoutDisabledStaticFields(value: Facts): Facts? {
-        if (!config.disableRun1Statics || value.base != STATIC) return value
-        var kept: Facts? = null
-        for (leaf in ops.leaves(value)) {
-            if (leaf.fact.path.size != 1 || leaf.fact.tail != Tail.EXACT) continue
-            val exact = ap.factsOf(leaf.fact, leaf.exclusion, value.layer)
-            kept = kept?.let { ap.mergeAddDelta(it, exact).first } ?: exact
-        }
-        return kept
-    }
-
     /** A call result supplies its computed mark, but is not a new local writer. */
     internal fun routeStaticResultToExit(node: CommonInst, premise: PremiseKey, value: Facts) {
         check(config.run1 && value.base == STATIC) { "Static exit routing needs a run-1 static result" }
@@ -790,13 +761,11 @@ open class BlockRunState internal constructor(
 
     private fun boundedSummaryResult(premise: PremiseKey, value: Facts, sink: ResultSink) {
         checkPremise(premise)
-        if (dropsStaticPremise(premise)) return
-        val admitted = withoutDisabledStaticFields(value) ?: return
-        val runtime = if (config.run1) forceRun1Layer(premise, admitted).let {
+        val runtime = if (config.run1) forceRun1Layer(premise, value).let {
             // A nonstatic FLOW original does not itself force a static result
             // to DEMAND. Preserve the explicit static boundary assignment.
             if (it.base == STATIC) it.withLayer(Layer.DEMAND) else it
-        } else admitted
+        } else value
         if (config.run1) ops.run1Cover(runtime) { covered ->
             // Static producer routing bypasses the ordinary successor cut.
             // Preserve the same bounded AP value at that boundary.
@@ -805,8 +774,8 @@ open class BlockRunState internal constructor(
         else {
             // Native/summary producers can reach this boundary without a new
             // successor cut. Keep the producer's existing bound and annotations.
-            if (checkRun2StaticAnchors) validateStaticFullAnchors(admitted)
-            sink(premise, admitted)
+            if (checkRun2StaticAnchors) validateStaticFullAnchors(value)
+            sink(premise, value)
         }
     }
 

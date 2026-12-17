@@ -6,7 +6,7 @@ import org.opentaint.dataflow.bidi.ap.MethodKey
 import org.opentaint.dataflow.bidi.ap.MarkMode
 import org.opentaint.dataflow.bidi.ap.RestrictedInitialPolicy
 import org.opentaint.dataflow.bidi.driver.SeedIndex
-import org.opentaint.dataflow.bidi.driver.FieldLimitSchedule
+import org.opentaint.dataflow.bidi.driver.IncreasingLimits
 import org.opentaint.dataflow.bidi.store.DemandStore
 import org.opentaint.dataflow.bidi.store.RecordStore
 import java.util.Collections
@@ -19,23 +19,17 @@ class RunConfig(
     records: RecordStore,
     val seeds: SeedIndex,
     roots: List<MethodKey>,
-    disableRun1Statics: Boolean = java.lang.Boolean.getBoolean("opentaint.bidi.disableRun1Statics"),
     val run1MarkMode: MarkMode = readRun1MarkMode(),
-    val fieldLimitSchedule: FieldLimitSchedule = FieldLimitSchedule.REPEAT_RUN1,
     val normalTargets: NormalTargetView = NormalTargetView.EMPTY,
 ) {
     init {
         require(index >= 1) { "The run index must be positive" }
-        require(fieldLimit == fieldLimitSchedule.fieldLimit(index)) {
-            "Field limit $fieldLimit does not match $fieldLimitSchedule at run-$index"
+        require(fieldLimit == IncreasingLimits.fieldLimit(index)) {
+            "Field limit $fieldLimit does not match the schedule at run-$index"
         }
         require((index == 1) == (demand == null)) { "Only run 1 has no demand snapshot" }
         demand?.validateIncoming(index)
     }
-
-    /** DIAGNOSTIC ONLY: this unsound ablation can miss flows through static fields.
-     * Exact global class markers are kept. The setting has no effect after run 1. */
-    val disableRun1Statics: Boolean = index == 1 && disableRun1Statics
 
     val records: RecordStore = records.view()
     val roots: List<MethodKey> = Collections.unmodifiableList(ArrayList(roots))

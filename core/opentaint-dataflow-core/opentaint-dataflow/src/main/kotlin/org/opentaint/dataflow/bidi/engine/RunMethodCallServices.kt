@@ -454,7 +454,6 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         if (core.erasesRun1StaticSummary(pub.premise, pub.conclusion)) return
         val initial = pub.premise.member(member)
         check(initial.base == STATIC)
-        if (core.dropsStaticField(initial)) return
         if (initial.mark is MarkSlot.Star) {
             check(pub.premise is InitialAp && pub.conclusion is FlowTree)
             val value = pub.conclusion.withLayer(Layer.DEMAND)
@@ -563,7 +562,6 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         if (!RuntimeDataDomain.packet(part.ref.premise, part.added) || !RuntimeDataDomain.premise(row.premise)) return
         val initial = row.premise.member(member)
         check(initial.base == STATIC && initial.mark is MarkSlot.Concrete)
-        if (core.dropsStaticField(initial)) return
         val result = StaticCallResult.Terminal(row)
         if (core.hasKnownStaticGroupInput(row.premise))
             applyStaticInput(part, result, member, core.knownStaticInput(row.premise as InitialAp))

@@ -71,7 +71,7 @@ class RepeatedDemandRelayTest {
                         }
                         assertTrue(demand.explicitRows(relay).isEmpty())
                         Next.Run(RunConfig(config.index, config.fieldLimit, demand, config.records, config.seeds,
-                            config.roots, config.disableRun1Statics, config.run1MarkMode, config.fieldLimitSchedule,
+                            config.roots, config.run1MarkMode,
                             config.normalTargets))
                     }
                 }

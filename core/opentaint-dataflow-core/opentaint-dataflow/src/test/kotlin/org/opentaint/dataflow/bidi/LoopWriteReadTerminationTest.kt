@@ -48,7 +48,7 @@ class LoopWriteReadTerminationTest {
                     val actual = if (repair && config.direction==Direction.BACKWARD && previous!=null && !previous.run1 && (noRoute || normalBefore)) {
                         rewrites++
                         RunConfig(config.index,config.fieldLimit,withoutCertifiedRootTarget(f,previous,main),config.records,config.seeds,config.roots,
-                            run1MarkMode=config.run1MarkMode,fieldLimitSchedule=config.fieldLimitSchedule,normalTargets=config.normalTargets)
+                            run1MarkMode=config.run1MarkMode,normalTargets=config.normalTargets)
                     } else config
                     f.run(actual,owner,timeout)
                 }).analyze(listOf(main))

@@ -61,7 +61,7 @@ class BranchingWriteReadTerminationTest {
                     val actual = if (eligible) {
                         rewrites++
                         RunConfig(config.index,config.fieldLimit,withoutCertifiedRootTarget(f,previous!!,main),config.records,config.seeds,config.roots,
-                            run1MarkMode=config.run1MarkMode,fieldLimitSchedule=config.fieldLimitSchedule,
+                            run1MarkMode=config.run1MarkMode,
                             normalTargets=config.normalTargets)
                     } else config
                     f.run(actual,owner,timeout)
