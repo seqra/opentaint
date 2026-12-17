@@ -76,7 +76,7 @@ class AnyKindKeyRuleProgramTest {
         // m(x): ret = x.f.g;
         val m = p.method("k1 m", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         p.statement(m, 1, StatementSummary(setOf(AccessPathBase.Zero, x, ret), listOf(MicroEdge.of(ZERO_KEEP),
-            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, listOf(fld, g), ret, emptyList()))), emptyList(), emptyMap()))
+            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, listOf(fld, g), ret, emptyList()))), emptyMap()))
         // w(a): b.f = a; r = m(b);
         val b = AccessPathBase.LocalVar(1)
         val w = p.method("k1 w", listOf(listOf(1), listOf(2), listOf(3), emptyList()), 3).key()

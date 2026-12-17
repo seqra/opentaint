@@ -22,7 +22,7 @@ class StaticCatalogClosureTest {
     private val zero = setOf(ZERO_PATTERN)
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun call(targets: List<MethodKey>, input: AccessPathBase = STATIC,
                      steps: List<CleanStep> = emptyList()): CallPlan = CallPlan(setOf(input, STATIC, returned, result), listOf(
@@ -65,7 +65,7 @@ class StaticCatalogClosureTest {
                 val field = f.field("g"); val path = listOf(cls, field)
                 val t = MarkSlot.Concrete(f.mark("T")); val u = MarkSlot.Concrete(f.mark("U"))
                 val source = PathEdge(ZERO_FACT, PathFact(STATIC, path, Tail.EXACT, t), ExclusionSet.Empty)
-                f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), StatementSummary.EMPTY, emptyList()))
+                f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), emptyList()))
                 val first = if (shape == "diamond") {
                     val other = f.method("diamond other wrapper", wrapperGraph, 3).key("other")
                     f.call(other, 1, call(listOf(getter)))
@@ -80,8 +80,8 @@ class StaticCatalogClosureTest {
                     PathFact(returned, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)
                 f.statement(getter, 0, directStaticRead(f, getter, 0, read, summary(read)))
                 val sink = SinkRule(rule("$shape static finding"), 0,
-                    listOf(f.pattern(returned, mark = u)), emptyList())
-                f.exit(getter, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+                    listOf(f.pattern(returned, mark = u)))
+                f.exit(getter, 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
                     listOf(sink)), false, emptySet()))
                 // The field group answer uses C.f.*; the source and result stay exact.
                 val expectedReturn = selectedExpectedEdge(f.ap.marks, 1, ObservedEdge(caller, setOf(f.pattern(STATIC, path, Tail.STAR, t)),
@@ -107,7 +107,7 @@ class StaticCatalogClosureTest {
                 val field = f.field("g"); val other = f.field("f"); val path = listOf(cls, field)
                 val t = MarkSlot.Concrete(f.mark("T"))
                 val source = PathEdge(ZERO_FACT, PathFact(STATIC, path, Tail.EXACT, t), ExclusionSet.Empty)
-                f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), StatementSummary.EMPTY, emptyList()))
+                f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), emptyList()))
                 val changed = listOf(cls, if (effect.endsWith("supplied field")) field else other)
                 val steps = when {
                     effect.startsWith("kill") -> listOf(CleanStep.Kill(MicroEdgeBuilder().apply {
@@ -159,11 +159,11 @@ class StaticCatalogClosureTest {
                 val effect = summary(transfer, ZERO_KEEP)
                 f.statement(callee, 0, if (originalBase == STATIC) directStaticRead(f, callee, 0, transfer, effect)
                     else directStaticWrite(f, callee, 0, transfer, effect))
-                val sink = SinkRule(rule("$origin sink"), 0, listOf(f.pattern(targetBase, targetPath, mark = t)), emptyList())
+                val sink = SinkRule(rule("$origin sink"), 0, listOf(f.pattern(targetBase, targetPath, mark = t)))
                 val checkId = OperationId(FormKey(FormOwner(), callee.method, callee, f.inst(callee, 2)))
                 val check = if (targetBase == STATIC) StatementSummary.EMPTY.withStaticOperations(listOf(
                     StaticOperation.MarkInput(checkId, sink.patterns.single()))) else StatementSummary.EMPTY
-                f.exit(callee, 2, ExitRules(RuleStatement(check, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                f.exit(callee, 2, ExitRules(RuleStatement(check, listOf(sink)), false, emptySet()))
                 val actual = compare(f, f.config(L = limit, roots = listOf(caller)), listOf(cls, g, field),
                     listOf(t.mark), sameUnit, SchedulePolicy.SEEDED, seed)
                 assertTrue(sink.rule.id in actual.observedSinkLayers(), origin)

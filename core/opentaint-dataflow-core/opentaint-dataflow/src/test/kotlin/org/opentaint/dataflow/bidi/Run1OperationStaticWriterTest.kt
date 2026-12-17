@@ -189,7 +189,7 @@ class Run1OperationStaticWriterTest {
                 val reject = TypeFilter(object : FactTypeChecker.FactApFilter {
                     override fun check(accessor: Accessor): FactTypeChecker.FilterResult = FactTypeChecker.FilterResult.Reject
                 })
-                f.statement(1, StatementSummary(setOf(a, b), emptyList(), emptyList(), emptyMap(),
+                f.statement(1, StatementSummary(setOf(a, b), emptyList(), emptyMap(),
                     resultFilters = if (filtered) mapOf(STATIC to reject) else emptyMap(), sources = listOf(source),
                     staticOperations = listOf(StaticOperation.Write(OperationId(form), Pattern(targetFact, ExclusionSet.Empty),
                         action = if (matchingAction) actionId else actionId.copy(ordinal = 1)))))
@@ -209,37 +209,6 @@ class Run1OperationStaticWriterTest {
                 assertEquals(0, service.statistics().flowWriterRows)
                 assertEquals(if (matchingAction && !filtered) 1L else 0L, service.statistics().suppliedGroups,
                     "A completed permitted local action supplies its output mark without another caller join")
-            }
-    }
-
-    @Test fun `executed conjunction cannot use another action or transfer descriptor with the same target`() {
-        for (descriptorKind in listOf("conjunction", "other action", "other transfer"))
-            MethodAnalysisFixtures().use { f ->
-                val a = AccessPathBase.Argument(0); val b = AccessPathBase.Argument(1)
-                val t = f.mark("T"); val u = f.mark("U"); val v = f.mark("V")
-                val target = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("out"))
-                val form = FormKey(FormOwner(), f.key.method, f.key, f.inst(1))
-                val targetFact = f.run1Pattern(STATIC, target, full = v).fact
-                val left = f.run1Pattern(a, full = t); val right = f.run1Pattern(b, full = u)
-                val conjunction = ConjunctiveEdge(listOf(left, right), targetFact)
-                val descriptor = StaticOperation.Write(OperationId(form), Pattern(targetFact, ExclusionSet.Empty),
-                    transfer = if (descriptorKind == "other transfer")
-                        PathEdge(left.fact, targetFact, ExclusionSet.Empty) else null,
-                    action = if (descriptorKind == "other action")
-                        ActionId(RuleOccurrenceId(form, RuleKind.CALL_SOURCE, 0), ActionRole.SOURCE, 0) else null)
-                f.statement(1, StatementSummary(setOf(a, b), emptyList(), listOf(conjunction), emptyMap(),
-                    staticOperations = listOf(descriptor)))
-                val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
-                val service = checkNotNull(actor.runnerPort.staticService)
-                actor.addInitial(f.manager.initial(left))
-                f.drain(actor)
-                assertEquals(0, service.statistics().writeRegions, "A partial binding executes no conjunction result")
-                actor.addInitial(f.manager.initial(right))
-                f.drain(actor)
-                assertEquals(if (descriptorKind == "conjunction") 1 else 0, service.statistics().writeRegions,
-                    "Completed CJ identity must not borrow $descriptorKind metadata")
-                assertEquals(0, service.statistics().writerRows)
-                assertEquals(0, service.statistics().flowWriterRows)
             }
     }
 }

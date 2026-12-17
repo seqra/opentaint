@@ -139,50 +139,6 @@ class Run1StaticSummaryErasureTest {
         }
     }
 
-    @Test fun `complete mixed guard retains its nonstatic origin and secures the erased static arm`() {
-        for (mode in MarkMode.entries) Fixture(mode).use { t ->
-            val staticInitial = t.initial()
-            val localPattern = t.f.pattern(AccessPathBase.Argument(0), tail = Tail.EXACT,
-                mark = MarkSlot.Concrete(t.output))
-            val localInitial = t.f.manager.initial(localPattern.copy(fact = localPattern.fact.copy(tail = Tail.STAR)))
-            val actual = RegionGroups(t.f.pattern(STATIC, t.from, Tail.STAR, MarkSlot.STAR), MarkSet.of(t.input))
-            val priorAnswer = t.service.commit(StaticBatch().apply {
-                supplies += actual
-                interests += StaticInterest(t.observer, 100, actual.region, actual.groups)
-            }).filterIsInstance<StaticOwnerEffect.PointReady>().single()
-            assertEquals(actual, priorAnswer.supply)
-            val value = t.value(tail = Tail.EXACT)
-            val edge = ConjunctiveEdge(listOf(
-                staticInitial.toPattern().copy(fact = staticInitial.toPattern().fact.copy(tail = Tail.EXACT)),
-                localPattern), t.f.ops.leaves(value).single().fact)
-            val operation = OperationId(FormKey(FormOwner(), t.actor.key.method, t.actor.key, t.f.inst(1)))
-            val emitted = LinkedHashSet<PremiseKey>()
-            val emit: ResultSink = { original, facts ->
-                emitted += original
-                t.actor.emitOperationResult(OperationInput(ResumeSite.StatementInput(operation), original,
-                    t.f.fact(AccessPathBase.LocalVar(0), mark = MarkSlot.Concrete(t.output), layer = Layer.DEMAND)),
-                    StaticOperation.Write(operation, t.f.ops.leaves(facts).single()), facts) { _, _ ->
-                    fail("A static write must not enter successor work")
-                }
-            }
-            t.actor.localServices.conjunction(edge, staticInitial,
-                t.f.fact(STATIC, t.from, Tail.EXACT, MarkSlot.Concrete(t.input), layer = Layer.DEMAND), t.f.inst(1), emit)
-            assertTrue(emitted.isEmpty(), "One arm cannot complete the conjunction")
-            assertTrue(t.actor.staticBatch.isEmpty)
-            t.actor.localServices.conjunction(edge, localInitial,
-                t.f.fact(localPattern.fact.base, mark = localPattern.fact.mark, layer = Layer.DEMAND), t.f.inst(1), emit)
-            assertEquals(setOf<PremiseKey>(staticInitial, localInitial), emitted)
-            assertTrue(t.actor.staticBatch.supplies.any { it.groups == MarkSet.of(t.output) })
-            assertTrue(t.actor.summaries.all().none(), "The summary waits for NormalExit")
-            t.f.drain(t.actor)
-            assertEquals(setOf(localInitial), t.actor.summaries.all().map { it.first }.toSet())
-            assertEquals(setOf(localInitial), t.actor.summaries.demandEdges(t.actor.mode.direction).map { it.first }.toSet())
-            assertTrue(t.actor.summaries.all().none { it.first.isZero || it.first is PremiseSet })
-            assertTrue(t.actor.staticGuidanceSeeds.frozenRows().any())
-            assertEquals(setOf(localInitial), t.f.publications.flatten().map { it.premise }.toSet())
-        }
-    }
-
     @Test fun `later full analysis retains and persists a real static summary`() {
         MethodAnalysisFixtures().use { f ->
             val cls = f.manager.accessors.index(ClassStaticAccessor("C"))
@@ -237,8 +193,8 @@ class Run1StaticSummaryErasureTest {
                 staticOperation(StaticOperation.Read(operation(reader, 0), load))
             }.buildStage())
             val sink = SinkRule(f.rule("dead local static value"), 0,
-                listOf(p.pattern(local, mark = MarkSlot.Concrete(mark))), emptyList())
-            p.exit(reader, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+                listOf(p.pattern(local, mark = MarkSlot.Concrete(mark))))
+            p.exit(reader, 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))
             val roots = listOf(reader, writer, source)
             val result = f.run(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, roots,

@@ -14,7 +14,7 @@ internal fun finishMethodData(ops: ApOps, mode: ApMode, original: PremiseKey,
         for (sink in exit.rules.sinks) {
             ops.manager.cancellation.checkpoint()
             fun select(pattern: Pattern) {
-                val checked = ops.checkMark(value, pattern, mode, null)
+                val checked = ops.checkMark(value, pattern, mode)
                 if (checked is MarkCheck.Holds) selected += checked.facts
             }
             val predicate = sink.predicate

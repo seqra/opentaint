@@ -30,17 +30,16 @@ class Run1LoopTerminationInvestigationTest {
         MethodAnalysisFixtures(listOf(listOf(1), listOf(2), listOf(2, 3), emptyList()), normalExit = 3).use { f ->
             val owner = FormOwner()
             val entry = listOf(ZERO_KEEP, PathEdge(ZERO_FACT, f.pattern(x).fact, ExclusionSet.Empty))
-            f.entryRules(RuleStatement(StatementSummary(setOf(AccessPathBase.Zero), entry.map { MicroEdge.of(it) },
-                emptyList(), emptyMap()), StatementSummary.EMPTY, emptyList()))
+            f.entryRules(RuleStatement(StatementSummary(setOf(AccessPathBase.Zero), entry.map { MicroEdge.of(it) }, emptyMap()), emptyList()))
             if (plainCopy) {
                 f.statement(1, StatementSummary(setOf(x), listOf(MicroEdge.of(
-                    PathEdge(f.pattern(x).fact, f.pattern(y).fact, ExclusionSet.Empty))), emptyList(), emptyMap()))
+                    PathEdge(f.pattern(x).fact, f.pattern(y).fact, ExclusionSet.Empty))), emptyMap()))
                 if (loopSource) f.statement(2, StatementSummary(setOf(y), listOf(MicroEdge.of(
-                    PathEdge(f.pattern(y).fact, f.pattern(y).fact, ExclusionSet.Empty))), emptyList(), emptyMap()))
+                    PathEdge(f.pattern(y).fact, f.pattern(y).fact, ExclusionSet.Empty))), emptyMap()))
             } else {
-                f.statement(1, StatementSummary(emptySet(), emptyList(), emptyList(), emptyMap(),
+                f.statement(1, StatementSummary(emptySet(), emptyList(), emptyMap(),
                     sources = listOf(source(f, owner, 1, x, y))))
-                if (loopSource) f.statement(2, StatementSummary(setOf(y), emptyList(), emptyList(), emptyMap(),
+                if (loopSource) f.statement(2, StatementSummary(setOf(y), emptyList(), emptyMap(),
                     sources = listOf(source(f, owner, 2, y, y))))
             }
             val initial = f.manager.initial(f.run1Pattern(x))

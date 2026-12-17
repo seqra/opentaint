@@ -100,7 +100,7 @@ class WordChunkGapSearchTest {
                     is Op.Call -> p.call(key, at, call(op.from, op.to, callee))
                     is Op.Move -> p.statement(key, at, StatementSummary(setOf(AccessPathBase.Zero, op.from, op.to),
                         listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(op.from)),
-                            MicroEdge.of(starEdge(op.from, op.read, op.to, op.write))), emptyList(), emptyMap()))
+                            MicroEdge.of(starEdge(op.from, op.read, op.to, op.write))), emptyMap()))
                 } }
             }
             val writer = build("word writer", true, wb); val reader = build("word reader", false, rb)
@@ -109,10 +109,10 @@ class WordChunkGapSearchTest {
             writer.install(writer2?.key ?: writer.key); writer2?.install?.invoke(writer.key)
             reader.install(reader2?.key ?: reader.key); reader2?.install?.invoke(reader.key)
             val mark = MarkSlot.Concrete(p.mark("T"))
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)), StatementSummary.EMPTY, emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)), emptyList()))
             p.call(main, 1, call(x, y, writer.key)); p.call(main, 2, call(y, z, reader.key))
-            p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(
-                SinkRule(f.rule("word observer"), 0, listOf(p.pattern(z, tail = Tail.EXACT, mark = mark)), emptyList()))), false, emptySet()))
+            p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(
+                SinkRule(f.rule("word observer"), 0, listOf(p.pattern(z, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
             val driver = f.driver(TerminationBaselinePolicy, wallSeconds.seconds, run1MarkMode = MarkMode.FULL)
             val report = driver.analyze(listOf(main))
             val confirmed = report.entries.count { !it.provisional }

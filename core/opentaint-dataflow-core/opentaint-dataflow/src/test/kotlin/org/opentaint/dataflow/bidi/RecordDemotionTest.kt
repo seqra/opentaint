@@ -17,7 +17,7 @@ class RecordDemotionTest {
     private val x = AccessPathBase.Argument(0)
     private val returned = AccessPathBase.Return
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
     private fun plan(f: MethodAnalysisFixtures, actions: List<CleanStep> = emptyList(),
                      bindBack: StatementSummary = summary(starEdge(returned, emptyList(), x, emptyList())),
                      aliases: StatementSummary? = null): CallPlan {
@@ -294,8 +294,8 @@ class RecordDemotionTest {
                 override fun check(accessor: Accessor) = FactTypeChecker.FilterResult.Reject
             })
             val bind = starEdge(returned, emptyList(), x, emptyList())
-            val actions = if (filter) emptyList() else listOf(CleanStep.Kill(StatementSummary(setOf(returned), emptyList(), emptyList(), emptyMap())))
-            val mapping = if (filter) StatementSummary(setOf(returned), listOf(MicroEdge.of(bind)), emptyList(), mapOf(returned to reject)) else summary(bind)
+            val actions = if (filter) emptyList() else listOf(CleanStep.Kill(StatementSummary(setOf(returned), emptyList(), emptyMap())))
+            val mapping = if (filter) StatementSummary(setOf(returned), listOf(MicroEdge.of(bind)), mapOf(returned to reject)) else summary(bind)
             val callPlan = plan(f, actions, mapping)
             f.call(1, callPlan)
             val actor = core(f)

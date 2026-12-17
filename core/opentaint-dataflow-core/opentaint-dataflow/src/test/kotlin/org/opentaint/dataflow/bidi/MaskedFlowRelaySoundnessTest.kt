@@ -27,8 +27,7 @@ class MaskedFlowRelaySoundnessTest {
             val tmp=AccessPathBase.LocalVar(2);val arg=AccessPathBase.Argument(0);val ret=AccessPathBase.Return
             val ff=p.field("f");val t=p.mark("T");val u=MarkSlot.Concrete(if(selectedMark) t else p.mark("U"))
             p.entry(main,RuleStatement(f.summary(ZERO_KEEP,
-                PathEdge(ZERO_FACT,PathFact(a,listOf(ff),if(uniform) Tail.ANY_TAINT else Tail.EXACT,u),ExclusionSet.Empty)),
-                StatementSummary.EMPTY,emptyList()))
+                PathEdge(ZERO_FACT,PathFact(a,listOf(ff),if(uniform) Tail.ANY_TAINT else Tail.EXACT,u),ExclusionSet.Empty)),emptyList()))
             p.statement(helper,1,MicroEdgeBuilder().apply { read(ret,arg,listOf(ff)) }.build())
             val keep=f.summary(ZERO_KEEP,keepEdge(ret),keepEdge(arg))
             // Synthetic rule action, no unresolved library transfer: the
@@ -55,9 +54,9 @@ class MaskedFlowRelaySoundnessTest {
                 p.statement(wrapper,2,MicroEdgeBuilder().apply { move(ret,tmp) }.build())
             }
             p.call(main,1,call(wrappers.firstOrNull() ?: helper,a,r))
-            p.exit(main,2,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,
+            p.exit(main,2,ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(SinkRule(f.rule("masked FLOW observation"),0,
-                    listOf(p.pattern(r,tail=Tail.EXACT,mark=u)),emptyList()))),false,emptySet()))
+                    listOf(p.pattern(r,tail=Tail.EXACT,mark=u))))),false,emptySet()))
             val report=f.driver(FixedLimits(List(15) { maxOf(1,it) }),20.seconds,
                 invokeRun={ config,owner,timeout ->
                     if(config.index==2 && clean) {

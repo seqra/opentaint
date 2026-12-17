@@ -107,14 +107,6 @@ internal fun rawSinksAt(program: FiniteProgramFixtures, method: MethodKey, node:
     else forms.exitRules(Direction.FORWARD, node).rules.sinks
 }
 
-/**
- * Spec backward-condition-progress §II.2 (R1): the unary flag of a sink literal. A predicate literal reads the DNF
- * flag; a legacy literal is unary when an alternative of the same rule at the site has the literal alone.
- */
-internal fun rawLiteralUnary(sinks: List<SinkRule>, sink: SinkRule, literal: Pattern): Boolean =
-    sink.predicate?.let { p -> p.leaves.indexOf(literal).let { it >= 0 && p.isUnary(it) } }
-        ?: sinks.any { it.predicate == null && it.rule == sink.rule && it.patterns.all { p -> p == literal } }
-
 /** The decoded sink seed literals with their unary flag (R1). */
 internal fun rawSinkSeedLiterals(program: FiniteProgramFixtures, inputs: ProgramRunInputs,
                                  method: MethodKey, node: CommonInst): List<Pair<Pattern, Boolean>> = buildList {

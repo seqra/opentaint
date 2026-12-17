@@ -76,7 +76,7 @@ class HistoricalMustProgramTest {
             val callee = p.method("historical ${if (sinkInCallee) "C" else "G"} callee", listOf(listOf(1), listOf(2), emptyList()), 2).key()
             val field = p.field("f"); val t = MarkSlot.Concrete(p.mark("T"))
             val source = PathEdge(ZERO_FACT, PathFact(local, emptyList(), Tail.ANY_TAINT, t), ExclusionSet.Empty)
-            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.call(root, 1, CallPlan(setOf(local, ret), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, starEdge(local, emptyList(), arg, emptyList()))),
                 CallStage.Actions(BOUND, ADDED, emptyList()), CallStage.Callees(ADDED, RETURNED, listOf(callee)),
@@ -87,8 +87,8 @@ class HistoricalMustProgramTest {
             val rule = f.rule("historical ${if (sinkInCallee) "C" else "G"} sinkAny")
             val sinkKey = if (sinkInCallee) callee else root
             val literal = if (sinkInCallee) p.pattern(arg, listOf(field), Tail.ANY, t) else p.pattern(ret, tail = Tail.ANY, mark = t)
-            p.exit(sinkKey, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-                listOf(SinkRule(rule, 0, listOf(literal), emptyList()))), false, emptySet()))
+            p.exit(sinkKey, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
+                listOf(SinkRule(rule, 0, listOf(literal)))), false, emptySet()))
             val old = HistoricalConcreteIteration(p, listOf(root), listOf(1, 1, 2), allowMustSources = true).run()
             val reference = if (sinkInCallee) "AnyTaintExCases2.C.run3_confirmed_handoff:1729" else
                 "AnyTaintExCases2.G.run3_confirmed_handoff:1618"

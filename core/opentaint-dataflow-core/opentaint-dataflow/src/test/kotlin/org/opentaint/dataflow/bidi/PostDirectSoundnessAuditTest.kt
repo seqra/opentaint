@@ -30,14 +30,13 @@ class PostDirectSoundnessAuditTest {
             val t = MarkSlot.Concrete(p.mark("T"))
             val u = if (sameMark) t else MarkSlot.Concrete(p.mark("U"))
             p.entry(main, RuleStatement(f.summary(ZERO_KEEP,
-                PathEdge(ZERO_FACT, PathFact(x, path, if (uniform) Tail.ANY_TAINT else Tail.EXACT, t), ExclusionSet.Empty)),
-                StatementSummary.EMPTY, emptyList()))
+                PathEdge(ZERO_FACT, PathFact(x, path, if (uniform) Tail.ANY_TAINT else Tail.EXACT, t), ExclusionSet.Empty)), emptyList()))
             val builder = RulePredicate.Builder(f.cancellation)
             val predicate = builder.build(builder.leaf(p.pattern(arg, tail = Tail.ANY, mark = t)))
             val id = RuleOccurrenceId(FormKey(FormOwner(), make.method, make, p.inst(make, 1)), RuleKind.CALL_SOURCE, 0)
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), p.pattern(temporary, mark = u).fact)
             // Rule: CM(arg.MAY,T) assigns U at temporary.$.
-            p.statement(make, 1, StatementSummary(setOf(arg, temporary), emptyList(), emptyList(), emptyMap(),
+            p.statement(make, 1, StatementSummary(setOf(arg, temporary), emptyList(), emptyMap(),
                 sources = listOf(SourceRuleOccurrence(id, predicate, listOf(action)))))
             p.statement(make, 2, f.summary(ZERO_KEEP, starEdge(temporary, emptyList(), ret, emptyList())))
             p.call(main, 1, CallPlan(setOf(x,y), listOf(
@@ -48,8 +47,8 @@ class PostDirectSoundnessAuditTest {
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(ZERO_KEEP,
                     starEdge(ret, emptyList(), y, emptyList()), starEdge(arg, emptyList(), x, emptyList())))
             ), emptyList(), BEFORE, AFTER))
-            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-                listOf(SinkRule(f.rule("observe assigned point"), 0, listOf(p.pattern(y, mark = u)), emptyList()))),
+            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
+                listOf(SinkRule(f.rule("observe assigned point"), 0, listOf(p.pattern(y, mark = u))))),
                 false, emptySet()))
             val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
@@ -67,7 +66,7 @@ class PostDirectSoundnessAuditTest {
             val arg = AccessPathBase.Argument(0); val ret = AccessPathBase.Return
             val field = p.field("f"); val t = MarkSlot.Concrete(p.mark("T"))
             p.entry(main, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT,
-                PathFact(x, listOf(field), Tail.EXACT, t), ExclusionSet.Empty)), StatementSummary.EMPTY, emptyList()))
+                PathFact(x, listOf(field), Tail.EXACT, t), ExclusionSet.Empty)), emptyList()))
             // Node pack(Node arg) { Node ret=new Node(); ret.f=arg; return ret; }
             p.statement(pack, 1, MicroEdgeBuilder().apply { move(ret, arg, listOf(field)) }.build())
             p.call(main, 1, CallPlan(setOf(x,y), listOf(
@@ -78,8 +77,8 @@ class PostDirectSoundnessAuditTest {
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(ZERO_KEEP,
                     starEdge(ret, emptyList(), y, emptyList()), starEdge(arg, emptyList(), x, emptyList())))
             ), emptyList(), BEFORE, AFTER))
-            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-                listOf(SinkRule(f.rule("observe packed point"), 0, listOf(p.pattern(y, tail = Tail.ANY, mark = t)), emptyList()))),
+            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
+                listOf(SinkRule(f.rule("observe packed point"), 0, listOf(p.pattern(y, tail = Tail.ANY, mark = t))))),
                 false, emptySet()))
             val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(main))
             val first = f.results.first().analyzers.single { it.key == pack }

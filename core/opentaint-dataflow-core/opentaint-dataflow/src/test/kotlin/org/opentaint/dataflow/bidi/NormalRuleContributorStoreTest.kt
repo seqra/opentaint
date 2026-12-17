@@ -201,21 +201,11 @@ class NormalRuleContributorStoreTest {
             NormalRuleContributors.stableSite(source, ResumeSite.StatementInput(operation.copy(action = action))))
     }
 
-    @Test fun `legacy value descriptors own their field shapes and distinguish sink alternatives`() {
+    @Test fun `legacy sink descriptors distinguish sink alternatives`() {
         val field = f.field("f")
         val path = mutableListOf(field)
         val literal = f.pattern(path = path)
         val other = f.pattern(AccessPathBase.Argument(1))
-        val target = f.pattern(AccessPathBase.Return, path = path).fact
-        val edge = ConjunctiveEdge(listOf(literal, other), target)
-        val key = NormalRuleDescriptor.legacyConjunction(edge)
-        val equal = NormalRuleDescriptor.legacyConjunction(ConjunctiveEdge(
-            listOf(f.pattern(path = listOf(field)), other), target.copy(path = listOf(field))))
-        assertEquals(equal, key)
-        val hash = key.hashCode()
-        path += f.field("g")
-        assertEquals(hash, key.hashCode())
-        assertEquals(equal, key)
         val sink = localSink(listOf(literal, other))
         assertNotEquals(NormalRuleDescriptor.legacySink(sink),
             NormalRuleDescriptor.legacySink(localSink(sink.patterns, alternative = 1, rule = sink.rule)))

@@ -1,7 +1,6 @@
 package org.opentaint.dataflow.bidi.interp
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
-import org.opentaint.dataflow.bidi.ap.ConjunctiveEdge
 import org.opentaint.dataflow.bidi.ap.TypeFilter
 import org.opentaint.dataflow.bidi.ap.Layer
 import org.opentaint.ir.api.common.cfg.CommonInst
@@ -11,8 +10,7 @@ data class Place(val node: CommonInst, val statementEdge: Boolean, val sources: 
                  val site: ResumeSite? = null, val staticOperations: List<StaticOperation> = emptyList(),
                  val callerLayer: Layer? = null, val identityCandidate: Boolean? = null,
                  val pendingDemotion: Boolean = false,
-                 val completedAction: ActionId? = null,
-                 val completedConjunction: ConjunctiveEdge? = null)
+                 val completedAction: ActionId? = null)
 
 /** Accepted raw source application, before downstream result filtering. */
 data class AcceptedSource<P,F>(val at: Place, val edge: MicroEdge,
@@ -29,9 +27,6 @@ interface FactAlgebra<P, F> {
     fun reached(s: StatementSummary, premise: P, c: F, at: Place) = Unit
     fun applyEdgeAt(me: MicroEdge, c: F, premise: P, at: Place, out: (P, F) -> Unit) =
         applyEdge(me, c, premise, at.statementEdge, out)
-    fun conjunction(cj: ConjunctiveEdge, premise: P, c: F, node: CommonInst, out: (P, F) -> Unit)
-    fun conjunctionAt(cj: ConjunctiveEdge, premise: P, c: F, at: Place, out: (P, F) -> Unit) =
-        conjunction(cj, premise, c, at.node, out)
     fun sourcePredicate(source: SourceRuleOccurrence, premise: P, c: F, node: CommonInst,
                         statementEdge: Boolean, out: (P, F) -> Unit) {
         error("This fact algebra does not implement rule predicates")
@@ -48,12 +43,11 @@ interface FactAlgebra<P, F> {
 }
 
 class FormApplier<P, F>(private val alg: FactAlgebra<P, F>) {
-    /** An untouched input passes unchanged; conjunction literals can still read it. */
+    /** An untouched input passes unchanged; source predicate literals can still read it. */
     fun statement(s: StatementSummary, premise: P, c: F, at: Place, sink: (P, F) -> Unit,
                   untouched: (P, F) -> Unit = sink) {
         alg.reached(s, premise, c, at.copy(staticOperations = s.staticOperations))
         if (alg.base(c) !in s.touched) {
-            for (cj in s.conjunctions) conjunction(s, cj, premise, c, at, sink)
             for (source in s.sources) source(s, source, premise, c, at, sink)
             untouched(premise, c)
             return
@@ -73,7 +67,6 @@ class FormApplier<P, F>(private val alg: FactAlgebra<P, F>) {
                 }
             }
         }
-        for (cj in s.conjunctions) conjunction(s, cj, premise, input, place) { pr, result -> emit(pr, result, null) }
         for (source in s.sources) source(s, source, premise, input, place) { pr, result -> emit(pr, result, null) }
     }
 
@@ -81,16 +74,6 @@ class FormApplier<P, F>(private val alg: FactAlgebra<P, F>) {
     fun gen(edges: List<MicroEdge>, premise: P, c: F, sink: (P, F) -> Unit) {
         for (me in edges) if (me.edge.from.base == alg.base(c))
             alg.applyEdge(me, c, premise, statementEdge = false, sink)
-    }
-
-    private fun conjunction(s: StatementSummary, cj: ConjunctiveEdge, premise: P, c: F,
-                            at: Place, sink: (P, F) -> Unit) {
-        alg.conjunctionAt(cj, premise, c, at.copy(staticOperations = s.staticOperations)) { pr, result ->
-            filterBy(s.resultFilters, pr, result)?.let { filtered ->
-                alg.operationResult(null, pr, c, filtered,
-                    at.copy(staticOperations = s.staticOperations, completedConjunction = cj), sink)
-            }
-        }
     }
 
     private fun source(s: StatementSummary, source: SourceRuleOccurrence, premise: P, c: F,

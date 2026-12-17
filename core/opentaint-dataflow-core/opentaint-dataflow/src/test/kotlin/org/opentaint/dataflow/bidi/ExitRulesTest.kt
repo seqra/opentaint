@@ -20,14 +20,11 @@ class ExitRulesTest {
         val f = MethodAnalysisFixtures()
         val t = groupMark(f, "input")
         val u = groupMark(f, "exit-source")
-        val v = groupMark(f, "end-fact")
         val j = initial(f, argument, emptyList(), Tail.EXACT, t)
         f.statements[2] = summary(PathEdge(PathFact(argument, emptyList(), Tail.EXACT, t),
             PathFact(result, emptyList(), Tail.EXACT, t), ExclusionSet.Empty))
         val generated = PathFact(AccessPathBase.Argument(1), emptyList(), Tail.EXACT, u)
-        val endTarget = PathFact(AccessPathBase.This, emptyList(), Tail.EXACT, v)
-        val exitSink = sink(listOf(Pattern(generated, ExclusionSet.Empty)),
-            listOf(MicroEdge.of(PathEdge(ZERO_FACT, endTarget, ExclusionSet.Empty))))
+        val exitSink = sink(listOf(Pattern(generated, ExclusionSet.Empty)))
         f.exitRules[2] = ExitRules(rule(summary(
             keepEdge(result),
             PathEdge(PathFact(result, emptyList(), Tail.EXACT, t), generated, ExclusionSet.Empty)),
@@ -38,7 +35,6 @@ class ExitRulesTest {
         assertEquals(setOf(
             j to Conclusion(PathFact(result, emptyList(), Tail.EXACT, t), ExclusionSet.Empty, demand = true),
             j to Conclusion(generated, ExclusionSet.Empty, demand = true)), raw(core))
-        assertTrue(raw(core).none { it.second.fact == endTarget }, "Sink end actions are ignored")
         assertEquals(1, f.sinkEvaluations.count { it.first === exitSink })
     }
 
@@ -357,17 +353,17 @@ class ExitRulesTest {
                         exclusion: ExclusionSet = ExclusionSet.Empty): InitialAp =
         f.manager.initial(base, f.manager.path(path), tail, exclusion, mark)
     private fun summary(vararg edges: PathEdge): StatementSummary = StatementSummary(
-        edges.mapTo(LinkedHashSet()) { it.from.base }, edges.map(MicroEdge::of), emptyList(), emptyMap())
+        edges.mapTo(LinkedHashSet()) { it.from.base }, edges.map(MicroEdge::of), emptyMap())
     private fun rule(summary: StatementSummary = StatementSummary.EMPTY, sinks: List<SinkRule> = emptyList()): RuleStatement =
-        RuleStatement(summary, StatementSummary(emptySet(), sinks.flatMap { it.endFacts }, emptyList(), emptyMap()), sinks)
-    private fun sink(patterns: List<Pattern>, endFacts: List<MicroEdge> = emptyList(), id: String = "boundary"): SinkRule =
+        RuleStatement(summary, sinks)
+    private fun sink(patterns: List<Pattern>, id: String = "boundary"): SinkRule =
         SinkRule(object : CommonTaintConfigurationSink {
             override val id = id
             override val meta = object : CommonTaintConfigurationSinkMeta {
                 override val message = "boundary test"
                 override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
             }
-        }, 0, patterns, endFacts)
+        }, 0, patterns)
 
     private class Prefix {
         val exact = sortedSetOf<Int>()

@@ -21,7 +21,7 @@ class OneRunAcceptanceTest {
     private val zero = setOf(ZERO_PATTERN)
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun sink(id: String, literal: Pattern): SinkRule {
         val rule = object : CommonTaintConfigurationSink {
@@ -31,15 +31,15 @@ class OneRunAcceptanceTest {
                 override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
             }
         }
-        return SinkRule(rule, 0, listOf(literal), emptyList())
+        return SinkRule(rule, 0, listOf(literal))
     }
 
     private fun exit(vararg sinks: SinkRule): ExitRules =
-        ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, sinks.toList()), false, emptySet())
+        ExitRules(RuleStatement(StatementSummary.EMPTY, sinks.toList()), false, emptySet())
 
     private fun source(f: FiniteProgramFixtures, key: MethodKey, target: PathFact): Seed.Source {
         val edge = PathEdge(ZERO_FACT, target, ExclusionSet.Empty)
-        f.entry(key, RuleStatement(summary(ZERO_KEEP, edge), StatementSummary.EMPTY, emptyList()))
+        f.entry(key, RuleStatement(summary(ZERO_KEEP, edge), emptyList()))
         return Seed.Source(key, key.statement, edge)
     }
 
@@ -77,7 +77,7 @@ class OneRunAcceptanceTest {
             val t = MarkSlot.Concrete(f.mark("T"))
             val target = PathFact(dead, emptyList(), Tail.EXACT, t)
             val seed = source(f, key, target)
-            f.statement(key, 1, StatementSummary(setOf(other), emptyList(), emptyList(), emptyMap()))
+            f.statement(key, 1, StatementSummary(setOf(other), emptyList(), emptyMap()))
             val reached = sink("dead local reached", f.pattern(dead, mark = t))
             f.exit(key, 2, exit(reached))
             val actual = run(f, f.config(index = index, L = maxOf(1, index - 1), roots = listOf(key),
@@ -156,7 +156,7 @@ class OneRunAcceptanceTest {
                 MicroEdge.of(keepEdge(x)),
                 MicroEdge.of(starEdge(x, listOf(name), y, emptyList())),
                 MicroEdge.of(starEdge(x, listOf(email), z, emptyList())),
-            ), emptyList(), emptyMap()))
+            ), emptyMap()))
             val excluded = sink("name read excluded", f.pattern(y, tail = Tail.ANY, mark = t))
             val admitted = sink("email read retained", f.pattern(z, tail = Tail.ANY, mark = t))
             f.exit(key, 3, exit(excluded, admitted))

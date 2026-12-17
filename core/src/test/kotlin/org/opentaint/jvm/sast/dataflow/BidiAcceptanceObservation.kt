@@ -43,7 +43,6 @@ data class JvmObservedMethodCounters(
     val nonZeroInitial: Boolean,
     val demandLayerEdges: Long,
     val recordCrossings: Long,
-    val triggerSeeds: Long,
 )
 
 /** Owned snapshots only. Report entries retain physical sink identities. */
@@ -69,7 +68,6 @@ data class CompleteJvmRun(
     val edgeDeltas: Long,
     val demandLayerEdges: Long,
     val recordCrossings: Long,
-    val triggerSeeds: Long,
     val nonZeroInitials: Set<MethodKey>,
     /** Frozen test declaration snapshot: full name to encoded owning group. */
     val markGroups: Map<String, String> = emptyMap(),

@@ -23,9 +23,9 @@ class StaticProducerGrammarTest {
             RuleKind.ENTRY_SOURCE, 0)
         val target = f.pattern(AccessPathBase.Argument(0), mark = MarkSlot.Concrete(f.mark("U")))
         val action = SourceAction(ActionId(occurrence, ActionRole.SOURCE, 0), target.fact)
-        val summary = StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap(),
+        val summary = StatementSummary(setOf(STATIC), emptyList(), emptyMap(),
             sources = listOf(SourceRuleOccurrence(occurrence, predicate, listOf(action))))
-        f.entryRules(RuleStatement(summary, StatementSummary.EMPTY, emptyList()))
+        f.entryRules(RuleStatement(summary, emptyList()))
         return f.core(f.config(index = 2, demand = demand(f)),
             localFactory = MethodLocalServicesFactory(::RunMethodLocalServices)).also {
             it.addInitial(f.manager.initial(target))

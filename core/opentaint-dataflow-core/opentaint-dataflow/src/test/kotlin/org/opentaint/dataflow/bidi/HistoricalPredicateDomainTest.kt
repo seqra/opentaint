@@ -24,22 +24,21 @@ class HistoricalPredicateDomainTest {
                 val source = SourceRuleOccurrence(sourceId, predicate, listOf(SourceAction(
                     ActionId(sourceId, ActionRole.SOURCE, 0), p.pattern(AccessPathBase.Return, tail = Tail.ANY_TAINT).fact)))
                 val sinkId = RuleOccurrenceId(form, RuleKind.EXIT_SINK, 0)
-                val sink = SinkRule(f.rule("new representation"), 0, predicate.leaves, emptyList(), sinkId, predicate)
-                val sourceSummary = StatementSummary(emptySet(), emptyList(), emptyList(), emptyMap(), sources = listOf(source))
+                val sink = SinkRule(f.rule("new representation"), 0, predicate.leaves, sinkId, predicate)
+                val sourceSummary = StatementSummary(emptySet(), emptyList(), emptyMap(), sources = listOf(source))
                 when (placement) {
                     "statement source" -> p.statement(root, 1, sourceSummary)
-                    "entry source" -> p.entry(root, RuleStatement(sourceSummary, StatementSummary.EMPTY, emptyList()))
-                    "exit source" -> p.exit(root, 1, ExitRules(RuleStatement(sourceSummary, StatementSummary.EMPTY,
+                    "entry source" -> p.entry(root, RuleStatement(sourceSummary, emptyList()))
+                    "exit source" -> p.exit(root, 1, ExitRules(RuleStatement(sourceSummary,
                         emptyList()), false, emptySet()))
-                    "exit sink" -> p.exit(root, 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                        StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                    "exit sink" -> p.exit(root, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
                     "call sink" -> p.call(root, 1, CallPlan(emptySet(), emptyList(), listOf(sink),
                         CallPoint.BEFORE, CallPoint.AFTER))
                 }
                 val config = p.config(index = 2, roots = listOf(root),
                     seeds = if (placement == "seed") listOf(Seed.PredicateSink(sinkId, root, p.inst(root, 1))) else emptyList())
                 val failure = assertFailsWith<IllegalStateException> {
-                    HistoricalF71.validate(p, p.inputs(config), allowEndFacts = true, allowMustSources = true)
+                    HistoricalF71.validate(p, p.inputs(config), allowMustSources = true)
                 }
                 assertTrue(failure.message.orEmpty().contains("F71"), placement)
                 assertTrue(failure.message.orEmpty().contains("compiled"), placement)

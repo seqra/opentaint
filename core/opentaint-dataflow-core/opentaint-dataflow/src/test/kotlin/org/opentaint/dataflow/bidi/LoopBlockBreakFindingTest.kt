@@ -28,9 +28,9 @@ class LoopBlockBreakFindingTest {
             val param = AccessPathBase.LocalVar(1)
             val mark = MarkSlot.Concrete(p.mark("T"))
             val source = PathEdge(ZERO_FACT, PathFact(x, emptyList(), sourceTail, mark), ExclusionSet.Empty)
-            p.entry(method, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(method, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.statement(method, 2, MicroEdgeBuilder().apply { move(param, x) }.build())
-            val sink = SinkRule(f.rule("break sink $sourceTail"), 0, listOf(p.pattern(param, mark = mark)), emptyList())
+            val sink = SinkRule(f.rule("break sink $sourceTail"), 0, listOf(p.pattern(param, mark = mark)))
             val keep = f.summary(ZERO_KEEP, keepEdge(param))
             p.call(method, 4, CallPlan(setOf(param), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),
@@ -81,7 +81,7 @@ class LoopBlockBreakFindingTest {
             val valueField = p.field("value")
             val mark = MarkSlot.Concrete(p.mark("T"))
             val source = PathEdge(ZERO_FACT, PathFact(request, if (deepSource) listOf(element, valueField) else emptyList(), Tail.ANY_TAINT, mark), ExclusionSet.Empty)
-            p.entry(method, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(method, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             fun pass(at: Int, from: AccessPathBase, to: AccessPathBase) {
                 val keep = f.summary(ZERO_KEEP, keepEdge(from), keepEdge(to))
                 p.call(method, at, CallPlan(setOf(from, to), listOf(
@@ -98,7 +98,7 @@ class LoopBlockBreakFindingTest {
             if (readValueField) p.statement(method, 4, MicroEdgeBuilder().apply { read(value, cookie, listOf(valueField)) }.build())
             else pass(4, cookie, value)
             pass(5, value, param)
-            val sink = SinkRule(f.rule("cookie break sink $readValueField"), 0, listOf(p.pattern(param, mark = mark)), emptyList())
+            val sink = SinkRule(f.rule("cookie break sink $readValueField"), 0, listOf(p.pattern(param, mark = mark)))
             val keep = f.summary(ZERO_KEEP, keepEdge(param))
             p.call(method, 7, CallPlan(setOf(param), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),

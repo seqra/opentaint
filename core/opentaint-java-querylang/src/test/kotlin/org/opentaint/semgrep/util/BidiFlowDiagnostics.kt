@@ -108,7 +108,6 @@ class BidiFlowDiagnostics {
 
     private fun summary(ap: ApManager, s: StatementSummary): String =
         "touched=${s.touched} edges=${s.edges.map { edge(ap, it.edge) }} " +
-            "conjunctions=${s.conjunctions.map { c -> c.literals.map { path(ap, it) } to path(ap, c.target) }} " +
             "operandFilters=${s.typeFilters.keys} resultFilters=${s.resultFilters.keys}"
 
     private fun action(ap: ApManager, step: CleanStep): String = when (step) {

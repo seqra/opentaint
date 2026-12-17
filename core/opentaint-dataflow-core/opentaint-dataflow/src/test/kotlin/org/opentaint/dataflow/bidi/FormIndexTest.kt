@@ -21,7 +21,7 @@ class FormIndexTest {
         val c = identityEdge(x)
         val d = identityEdge(z)
         val input = arrayListOf(a, b, c, d, a)
-        val summary = StatementSummary(setOf(x, y), input, emptyList(), emptyMap())
+        val summary = StatementSummary(setOf(x, y), input, emptyMap())
         input.clear()
         assertEquals(listOf(a, b, c, d, a), summary.edges)
         assertEquals(listOf(a, c, a), summary.edgesOf(x))
@@ -42,7 +42,7 @@ class FormIndexTest {
         for (size in listOf(0, 1, 2, 8, 9, 16, 64)) {
             val bases = List(size) { AccessPathBase.Argument(size - it - 1) }
             val edges = bases.map(::identityEdge) + bases.asReversed().map(::identityEdge)
-            val summary = StatementSummary(bases.toSet(), edges, emptyList(), emptyMap())
+            val summary = StatementSummary(bases.toSet(), edges, emptyMap())
             for (base in bases) {
                 assertEquals(edges.filter { it.edge.from.base == base }, summary.edgesOf(base))
                 assertSame(summary.edgesOf(base), summary.edgesOf(base))
@@ -56,12 +56,12 @@ class FormIndexTest {
         assertTrue(StatementSummary.EMPTY.edgesOf(x).isEmpty())
         for (size in listOf(1, 2, 16)) {
             val edge = identityEdge(x)
-            val summary = StatementSummary(setOf(x), List(size) { edge }, emptyList(), emptyMap())
+            val summary = StatementSummary(setOf(x), List(size) { edge }, emptyMap())
             assertEquals(List(size) { edge }, summary.edgesOf(x))
             assertSame(summary.edges, summary.edgesOf(x))
             assertTrue(summary.edgesOf(y).isEmpty())
         }
-        val kill = StatementSummary(setOf(x), emptyList(), emptyList(), emptyMap())
+        val kill = StatementSummary(setOf(x), emptyList(), emptyMap())
         assertEquals(setOf(x), kill.touched)
         assertTrue(kill.edges.isEmpty())
         assertSame(kill, kill.withIdentities(emptyList()))

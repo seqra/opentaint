@@ -17,7 +17,7 @@ internal fun localCore(f: MethodAnalysisFixtures, index: Int = 1, limit: Int = m
                        key: MethodKey = f.key): RunMethodAnalyzer =
     f.core(index = index, L = limit, key = key, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
 
-internal fun localSink(patterns: List<Pattern>, endFacts: List<MicroEdge> = emptyList(),
+internal fun localSink(patterns: List<Pattern>,
                        id: String = "local-sink", alternative: Int = 0,
                        rule: CommonTaintConfigurationSink? = null): SinkRule =
     SinkRule(rule ?: object : CommonTaintConfigurationSink {
@@ -26,10 +26,10 @@ internal fun localSink(patterns: List<Pattern>, endFacts: List<MicroEdge> = empt
             override val message = "local sink"
             override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
         }
-    }, alternative, patterns, emptyList()) // The selected core ignores all sink end actions.
+    }, alternative, patterns)
 
 internal fun localRules(sinks: List<SinkRule>, summary: StatementSummary = StatementSummary.EMPTY): RuleStatement =
-    RuleStatement(summary, StatementSummary.EMPTY, sinks)
+    RuleStatement(summary, sinks)
 
 /** Sink matching and witness laws use FULL run-3. The final control uses GROUP run-1 P/R.
  * End actions are empty in both directions; OwnedRulesProviderTest covers compiler role policy. */
@@ -40,11 +40,8 @@ class SinkEndFactTest {
     @Test fun `a concrete sink preserves its complete premise without end actions`(): Unit {
         MethodAnalysisFixtures().use { f ->
             val t = MarkSlot.Concrete(f.mark("T"))
-            val u = MarkSlot.Concrete(f.mark("U"))
             val initial = f.manager.initial(f.pattern(argument, mark = t))
-            val target = PathFact(result, listOf(f.field("end")), Tail.EXACT, u)
-            val end = MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))
-            val sink = localSink(listOf(f.pattern(argument, mark = t)), listOf(end))
+            val sink = localSink(listOf(f.pattern(argument, mark = t)))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val core = localCore(f, index = 3)
             val input = f.fact(argument, mark = t)
@@ -59,7 +56,6 @@ class SinkEndFactTest {
             assertTrue(core.sinkSeeds.isEmpty())
             assertEquals(setOf(initial to Conclusion(PathFact(argument, emptyList(), Tail.EXACT, t), ExclusionSet.Empty, false)), methodEntries(f.ops, f.completedBoundary(core)))
             assertTrue(f.events.isEmpty())
-            assertEquals(0L, core.triggerSeeds)
         }
     }
 
@@ -98,11 +94,8 @@ class SinkEndFactTest {
     @Test fun `sink admission keeps its layer and never generates the configured must end target`(): Unit {
         for (layer in Layer.entries) MethodAnalysisFixtures().use { f ->
             val t = MarkSlot.Concrete(f.mark("T"))
-            val u = MarkSlot.Concrete(f.mark("end"))
             val initial = f.manager.initial(f.pattern(argument, mark = t))
-            val target = PathFact(result, emptyList(), Tail.ANY_TAINT, u)
-            val end = MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))
-            val sink = localSink(listOf(initial.toPattern()), listOf(end))
+            val sink = localSink(listOf(initial.toPattern()))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val core = localCore(f, index = 3)
             core.emitAfter(initial, f.inst(2), f.fact(argument, mark = t, layer = layer))
@@ -114,7 +107,6 @@ class SinkEndFactTest {
             assertSame(initial, terminal.premise)
             if (layer == Layer.NORMAL) assertIs<Target.NormalTarget>(terminal.target)
             else assertEquals(Target.DemandTarget, terminal.target)
-            assertEquals(0L, core.triggerSeeds)
         }
     }
 
@@ -123,12 +115,9 @@ class SinkEndFactTest {
             val second = AccessPathBase.Argument(1)
             val t = MarkSlot.Concrete(f.mark("T"))
             val u = MarkSlot.Concrete(f.mark("U"))
-            val v = MarkSlot.Concrete(f.mark("end"))
             val j1 = f.manager.initial(f.pattern(argument, mark = t))
             val j2 = f.manager.initial(f.pattern(second, mark = u))
-            val target = PathFact(result, emptyList(), Tail.ANY_TAINT, v)
-            val sink = localSink(listOf(j1.toPattern(), j2.toPattern()),
-                listOf(MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))))
+            val sink = localSink(listOf(j1.toPattern(), j2.toPattern()))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val core = localCore(f, index = 3)
             val contributions = listOf(j1 to f.fact(argument, mark = t), j2 to f.fact(second, mark = u, layer = Layer.DEMAND))
@@ -157,7 +146,6 @@ class SinkEndFactTest {
             val t = MarkSlot.Concrete(f.mark("evaluated"))
             val u = MarkSlot.Concrete(f.mark("retained"))
             val v = MarkSlot.Concrete(f.mark("second"))
-            val w = MarkSlot.Concrete(f.mark("end"))
             val consumed = PathFact(static, listOf(cls, a), Tail.EXACT, t)
             val retained = PathFact(static, listOf(cls, b), Tail.ANY_TAINT, u)
             val exactNode = f.manager.taintAlg.leafNode(f.manager.taintLeaves(MarkSet(intArrayOf(t.mark.id)), MarkSet.EMPTY))
@@ -168,9 +156,7 @@ class SinkEndFactTest {
             val callerInitial = f.manager.initial(Pattern(consumed, ExclusionSet.Empty))
             val premise = if (zeroPremise) f.manager.zero else callerInitial
             val second = f.manager.initial(f.pattern(argument, mark = v))
-            val endTarget = PathFact(result, emptyList(), Tail.EXACT, w)
-            val sink = localSink(listOf(Pattern(consumed, ExclusionSet.Empty), second.toPattern()),
-                listOf(MicroEdge.of(PathEdge(ZERO_FACT, endTarget, ExclusionSet.Empty))))
+            val sink = localSink(listOf(Pattern(consumed, ExclusionSet.Empty), second.toPattern()))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), true, emptySet()))
             val core = localCore(f, index = 3)
             core.emitAfter(premise, f.inst(2), input)
@@ -223,11 +209,8 @@ class SinkEndFactTest {
     @Test fun `a deep configured end action adds no exit cut or generated demand`() {
         MethodAnalysisFixtures().use { f ->
             val t = MarkSlot.Concrete(f.mark("T"))
-            val u = MarkSlot.Concrete(f.mark("ignored end"))
             val initial = f.manager.initial(f.pattern(argument, mark = t))
-            val path = listOf(f.field("f"), f.field("g"), f.field("h"))
-            val target = PathFact(result, path, Tail.ANY_TAINT, u)
-            val sink = localSink(listOf(initial.toPattern()), listOf(MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))))
+            val sink = localSink(listOf(initial.toPattern()))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val core = localCore(f, index = 3)
             core.emitAfter(initial, f.inst(2), f.fact(argument, mark = t))
@@ -266,11 +249,9 @@ class SinkEndFactTest {
     @Test fun `a real FLOW sink request joins its concrete link and only its answer fires the sink`(): Unit {
         for (index in listOf(1, 3)) MethodAnalysisFixtures().use { f ->
             val t = if (index == 1) f.groupMark(f.mark("T")) else MarkSlot.Concrete(f.mark("T"))
-            val u = MarkSlot.Concrete(f.mark("end"))
             val policy = f.manager.initial(f.pattern(argument, tail = Tail.STAR, mark = MarkSlot.STAR))
             val answer = f.manager.initial(f.pattern(argument, mark = t))
-            val target = PathFact(result, emptyList(), Tail.ANY_TAINT, u)
-            val sink = localSink(listOf(answer.toPattern()), listOf(MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))))
+            val sink = localSink(listOf(answer.toPattern()))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val demand = if (index == 1) null else DemandStore.Builder(f.manager).apply {
                 add(f.key, DemandPattern(f.pattern(argument, tail = Tail.ANY, mark = t),

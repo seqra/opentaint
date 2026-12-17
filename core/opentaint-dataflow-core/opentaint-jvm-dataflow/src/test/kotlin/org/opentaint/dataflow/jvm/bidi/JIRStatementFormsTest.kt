@@ -34,7 +34,6 @@ class JIRStatementFormsTest : BasicTestUtils() {
     private fun check(s: StatementSummary, touched: Set<AccessPathBase>, edges: List<PathEdge>) {
         assertEquals(touched, s.touched)
         assertEquals(edges, s.edges.map { it.edge })
-        assertTrue(s.conjunctions.isEmpty())
         for (me in s.edges) {
             assertSame(me.edge, me.forward)
             assertFalse(me.conjunctive)

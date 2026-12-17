@@ -20,7 +20,7 @@ class GeneratedCurrentProgramTest {
     private val y = AccessPathBase.Argument(1)
     private val ret = AccessPathBase.Return
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun call(callee: MethodKey, bases: Set<AccessPathBase> = setOf(x),
                      actions: List<CleanStep> = emptyList()): CallPlan = CallPlan(bases + ret, listOf(
@@ -107,7 +107,7 @@ class GeneratedCurrentProgramTest {
             val caller = root.key("caller-$seed")
             val callee = reader.key("reader-$seed")
             val source = PathEdge(ZERO_FACT, PathFact(x, path, Tail.EXACT, t), ExclusionSet.Empty)
-            f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), emptyList()))
             val cleaner = Cleaner(if (seed % 5 == 0L) y else ret, f.ap.path(cleanerPath),
                 CleanReach.values()[(seed % 3).toInt()], if (seed % 2 == 0L) t.mark else u)
             f.call(caller, 1, call(callee, actions = listOf(CleanStep.Clean(cleaner))))
@@ -117,9 +117,8 @@ class GeneratedCurrentProgramTest {
                 tail = Tail.ANY, mark = if (abstract) MarkSlot.STAR else t)
             val exit = f.pattern(if (index == 2) x else ret, tail = Tail.ANY,
                 mark = if (abstract) MarkSlot.STAR else t)
-            val sink = SinkRule(rule("read-$seed"), 0, listOf(f.pattern(ret, suffix, mark = t)), emptyList())
-            f.exit(caller, 2, ExitRules(RuleStatement(summary(keepEdge(ret), ZERO_KEEP),
-                StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            val sink = SinkRule(rule("read-$seed"), 0, listOf(f.pattern(ret, suffix, mark = t)))
+            f.exit(caller, 2, ExitRules(RuleStatement(summary(keepEdge(ret), ZERO_KEEP), listOf(sink)), false, emptySet()))
             val demand = listOf(callee to DemandPattern(entry, exit),
                 caller to DemandPattern(ZERO_PATTERN, f.pattern(ret, tail = Tail.ANY, mark = t)))
             val seeds = if (index == 2) listOf<Seed>(Seed.Sink(sink.rule, caller, root.inst(2), sink.patterns.single()))
@@ -167,7 +166,7 @@ class GeneratedCurrentProgramTest {
             val caller = root.key()
             val callee = reader.key("static context")
             val source = PathEdge(ZERO_FACT, PathFact(AccessPathBase.ClassStatic, path, Tail.EXACT, t), ExclusionSet.Empty)
-            f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), StatementSummary.EMPTY, emptyList()))
+            f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), emptyList()))
             f.call(caller, 0, call(callee, setOf(AccessPathBase.ClassStatic)))
             val read = PathEdge(PathFact(STATIC, path, Tail.EXACT, t), PathFact(ret, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)
             f.statement(callee, 0, directStaticRead(f, callee, 0, read, summary(read)))
@@ -196,54 +195,6 @@ class GeneratedCurrentProgramTest {
                 assertTrue(actual.rawSummaries.none { it.conclusion.fact.mark == u },
                     "An abstract demand starts FLOW, which cannot satisfy the concrete T-to-U transfer")
             }
-        }
-    }
-
-    @Test
-    fun `generated literal paths keep fixed targets with singleton run1 and exact later premises`(): Unit {
-        for (seed in 0L until 12L) for (index in listOf(1, 3)) FiniteProgramFixtures().use { f ->
-            val random = Random(seed + 200)
-            val fields = (0..2).map { f.field("joint$it") }
-            val px = List(random.nextInt(3)) { fields[random.nextInt(3)] }
-            val py = List(random.nextInt(3)) { fields[random.nextInt(3)] }
-            val out = List(random.nextInt(3)) { fields[random.nextInt(3)] }
-            val t = MarkSlot.Concrete(f.mark("T"))
-            val u = MarkSlot.Concrete(f.mark("U"))
-            val root = f.method("jointRoot$seed", listOf(listOf(1), emptyList()), 1)
-            val join = f.method("joint$seed", listOf(listOf(1), emptyList()), 1)
-            val caller = root.key()
-            val callee = join.key("joint context")
-            val sx = PathEdge(ZERO_FACT, PathFact(x, px, Tail.EXACT, t), ExclusionSet.Empty)
-            val sy = PathEdge(ZERO_FACT, PathFact(y, py, Tail.EXACT, u), ExclusionSet.Empty)
-            f.entry(caller, RuleStatement(summary(ZERO_KEEP, sx, sy), StatementSummary.EMPTY, emptyList()))
-            f.call(caller, 0, call(callee, setOf(x, y)))
-            val literals = listOf(f.pattern(x, px, mark = t), f.pattern(y, py, mark = u))
-            val target = PathFact(ret, out, if (seed % 2 == 0L) Tail.EXACT else Tail.ANY_TAINT, t)
-            f.statement(callee, 0, StatementSummary(setOf(x, y), emptyList(),
-                listOf(ConjunctiveEdge(literals, target)), emptyMap()))
-            val config = f.config(index, L = maxOf(1, index - 1), roots = listOf(caller),
-                demand = if (index == 1) emptyList() else listOf(
-                    callee to DemandPattern(literals[0], f.pattern(ret, out, Tail.ANY, t)),
-                    callee to DemandPattern(literals[1], f.pattern(ret, out, Tail.ANY, t)),
-                    caller to DemandPattern(ZERO_PATTERN, f.pattern(ret, out, Tail.ANY, t))),
-                seeds = listOf(Seed.Source(caller, root.inst(0), sx), Seed.Source(caller, root.inst(0), sy)))
-            val actual = compare(f, config, seed + 200L, fields, listOf(t.mark, u.mark))
-            if (index == 1) {
-                assertTrue(actual.selectedDemand.any { it.method == callee && it.conclusion.fact.base == ret &&
-                    it.premise.size == 1 && it.premise.single().fact.base == x })
-                assertTrue(actual.rawSummaries.all { it.premise.size == 1 }, "Run 1 has only atomic executable origins")
-            } else assertTrue(actual.selectedDemand.any { it.method == callee && it.premise.size == 2 })
-            // At run1's nonstatic root policy, a below-root mark answer has a STAR initial and an ANY starting fact in DEMAND
-            // layer. A root exact answer is NORMAL. Restricted exact demand entries copy exact facts.
-            val targetDemand = index == 1
-            val expectedTail = target.tail
-            val uncut = Conclusion(target.copy(tail = expectedTail), ExclusionSet.Empty, targetDemand)
-            val expectedResult = limit(if (index == 1) GroupedScalarMarks(f.ap.marks).conclusion(uncut) else uncut, config.fieldLimit)
-            assertContains(actual.rawSummaries, ObservedEdge(caller, setOf(ZERO_PATTERN), expectedResult),
-                "seed=$seed index=$index px=$px py=$py out=$out target=$target expectedDemand=$targetDemand")
-            if (index != 1) assertFalse(actual.rawSummaries.any {
-                it.method == callee && it.premise.size == 1 && it.conclusion.fact.base == ret
-            })
         }
     }
 }

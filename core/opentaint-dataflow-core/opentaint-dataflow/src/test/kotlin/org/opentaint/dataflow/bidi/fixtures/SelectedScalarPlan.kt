@@ -109,17 +109,12 @@ internal class SelectedScalarPlan(private val program: FiniteProgramFixtures) {
             source.predicate.leaves.forEach { literal(n, it) }
             for (action in source.actions) { coordinate(n, action.target); if (action.target.base == STATIC) n.writes = true }
         }
-        for (cj in s.conjunctions) {
-            cj.literals.forEach { literal(n, it) }; coordinate(n, cj.target)
-            if (cj.target.base == STATIC) n.writes = true
-        }
     }
     private fun sink(n: Needs, s: SinkRule) {
         (s.predicate?.leaves ?: s.patterns).forEach { literal(n, it) }
-        s.endFacts.forEach { summary(n, StatementSummary(setOf(it.edge.from.base), listOf(it), emptyList(), emptyMap())) }
     }
     private fun rules(n: Needs, r: RuleStatement) {
-        summary(n, r.summary); summary(n, r.endFacts); r.sinks.forEach { sink(n, it) }
+        summary(n, r.summary); r.sinks.forEach { sink(n, it) }
     }
     private fun cleaner(n: Needs, c: Cleaner) {
         if (c.base != STATIC) return

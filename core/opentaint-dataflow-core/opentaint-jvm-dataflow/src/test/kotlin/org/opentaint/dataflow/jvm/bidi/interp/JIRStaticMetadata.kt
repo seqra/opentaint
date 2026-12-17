@@ -168,20 +168,9 @@ internal class JIRStaticMetadataCollector(
                     for (leaf in source.predicate.leaves) excludedTarget(leaf.fact, action.target)
                 }
             }
-            for (conjunction in s.conjunctions) {
-                for (leaf in conjunction.literals) literal(leaf, StaticMarkRole.SOURCE)
-                position(conjunction.target, empty = true)
-                if (conjunction.target.base == AccessPathBase.ClassStatic) staticMayWrite = true
-                for (leaf in conjunction.literals) excludedTarget(leaf.fact, conjunction.target)
-            }
         }
         fun sink(s: SinkRule) {
             for (leaf in s.predicate?.leaves ?: s.patterns) literal(leaf, StaticMarkRole.SINK)
-            for (edge in s.endFacts) {
-                position(edge.edge.to, empty = true)
-                if (edge.edge.to.base == AccessPathBase.ClassStatic) staticMayWrite = true
-                excludedTarget(edge.edge.from, edge.edge.to)
-            }
         }
         fun clean(step: CleanStep) {
             ap.cancellation.checkpoint()
@@ -230,7 +219,7 @@ internal class JIRStaticMetadataCollector(
                 }
             }
         }
-        fun rules(r: RuleStatement) { summary(r.summary); summary(r.endFacts); r.sinks.forEach(::sink) }
+        fun rules(r: RuleStatement) { summary(r.summary); r.sinks.forEach(::sink) }
         val method = key.method as JIRMethod
         if (method.instList.size == 0) return JIRStaticMetadata.EMPTY
         val entry = interp.entries[key]

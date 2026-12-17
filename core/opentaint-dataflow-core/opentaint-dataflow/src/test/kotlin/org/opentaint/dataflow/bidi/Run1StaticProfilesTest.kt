@@ -255,8 +255,7 @@ class Run1StaticProfilesTest {
             val edge = starEdge(STATIC, source, org.opentaint.dataflow.ap.ifds.AccessPathBase.Return, emptyList())
             val excluded = edge.copy(to = edge.to.copy(mark = MarkSlot.Star(MarkSet(intArrayOf(t.id)))))
             val write = starEdge(org.opentaint.dataflow.ap.ifds.AccessPathBase.Argument(0), emptyList(), STATIC, target)
-            val aliases = StatementSummary(setOf(STATIC, write.from.base), listOf(excluded, write).map(MicroEdge::of),
-                emptyList(), emptyMap())
+            val aliases = StatementSummary(setOf(STATIC, write.from.base), listOf(excluded, write).map(MicroEdge::of), emptyMap())
             f.call(owner, 0, CallPlan(aliases.touched, listOf(CallStage.Edges(CallPoint.BEFORE,
                 CallPoint.AFTER, StageKind.ALIASES, aliases)), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
             val actual = f.staticProfiles()[owner.method]

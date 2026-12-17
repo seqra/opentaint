@@ -21,8 +21,7 @@ class FormStorageStatisticsTest {
 
     private fun summary(bases: Int, copies: Int = 1): StatementSummary {
         val touched = List(bases) { AccessPathBase.Argument(it) }.toSet()
-        return StatementSummary(touched, touched.flatMap { base -> List(copies) { identityEdge(base) } },
-            emptyList(), emptyMap())
+        return StatementSummary(touched, touched.flatMap { base -> List(copies) { identityEdge(base) } }, emptyMap())
     }
 
     private fun measured(form: StatementSummary): FormCacheStatistics.Snapshot {
@@ -83,7 +82,7 @@ class FormStorageStatisticsTest {
     }
 
     @Test fun `rule and exit roots count shared nested summaries only once per sample`(): Unit {
-        val rules = RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, emptyList())
+        val rules = RuleStatement(StatementSummary.EMPTY, emptyList())
         val exit = ExitRules(rules, false, setOf(fixture.mark("T"), fixture.mark("U")))
         val statistics = FormCacheStatistics()
         FormsCache<ExitRules>(1, statistics = statistics) { it }
@@ -132,7 +131,7 @@ class FormStorageStatisticsTest {
         }
         val side = PathFact(x, opaquePath, Tail.STAR, MarkSlot.STAR)
         val edge = MicroEdge.of(PathEdge(side, side, ExclusionSet.Empty))
-        val opaque = StatementSummary(setOf(x), listOf(edge), emptyList(), emptyMap())
+        val opaque = StatementSummary(setOf(x), listOf(edge), emptyMap())
         assertEquals(5L, measured(opaque).ownedContainerEntries)
 
         val indexed = summary(9, copies = 2)

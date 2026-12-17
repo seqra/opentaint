@@ -40,7 +40,6 @@ class RequestJoinTest {
     }
     private fun barrier(f: MethodAnalysisFixtures, actor: RunMethodAnalyzer) {
         f.flushRequests(actor)
-        assertFalse(actor.localServices.hasPendingRequests)
     }
     private fun request(actor: RunMethodAnalyzer, initial: InitialAp, kind: RequestKind) {
         when (kind) {
@@ -345,7 +344,6 @@ class RequestJoinTest {
             }
             assertContains(error.message.orEmpty(), "global class marker is exact")
             assertTrue(actor.initials.all().isEmpty())
-            assertFalse(actor.localServices.hasPendingRequests)
             assertTrue(climbs(f).isEmpty())
             assertNull(Run1Slot.fromInitial(policy(f, static, listOf(cls, a))))
         }

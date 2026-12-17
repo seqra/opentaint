@@ -31,8 +31,7 @@ class FlowBackedEngineTest {
         return SourceRuleOccurrence(id, predicate, listOf(SourceAction(ActionId(id, ActionRole.SOURCE, 0), to)))
     }
     private fun read(f: MethodAnalysisFixtures, sources: List<SourceRuleOccurrence> = emptyList()) =
-        StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, listOf(f.field("field")), ret, emptyList()))),
-            emptyList(), emptyMap(), sources = sources)
+        StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, listOf(f.field("field")), ret, emptyList()))), emptyMap(), sources = sources)
     private fun markedSummary(actor: RunMethodAnalyzer, premise: InitialAp): List<TaintTree> = actor.summaries.all()
         .filter { it.first == premise && it.second.base == ret }.map { it.second }.filterIsInstance<TaintTree>().toList()
 
@@ -92,7 +91,7 @@ class FlowBackedEngineTest {
             val right = p.field("right")
             val t = MarkSlot.Concrete(p.mark("T"))
             val producer = PathEdge(ZERO_FACT, PathFact(value, listOf(left), Tail.EXACT, t), ExclusionSet.Empty)
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, producer), StatementSummary.EMPTY, emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, producer), emptyList()))
             val builder = RulePredicate.Builder(f.cancellation)
             val check = p.pattern(x, listOf(left), mark = t)
             val predicate = builder.build(builder.leaf(check))
@@ -100,8 +99,7 @@ class FlowBackedEngineTest {
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), p.pattern(ret, tail = Tail.ANY, mark = t).fact)
             val source = SourceRuleOccurrence(id, predicate, listOf(action))
             p.statement(callee, 0, StatementSummary(setOf(x),
-                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(starEdge(x, listOf(right), ret, emptyList()))),
-                emptyList(), emptyMap(), sources = listOf(source)))
+                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(starEdge(x, listOf(right), ret, emptyList()))), emptyMap(), sources = listOf(source)))
             p.call(main, 1, CallPlan(setOf(value, result), listOf(
                 CallStage.Edges(CallPoint.BEFORE, CallPoint.BOUND, StageKind.BIND_IN,
                     f.summary(ZERO_KEEP, starEdge(value, emptyList(), x, emptyList()))),
@@ -111,7 +109,7 @@ class FlowBackedEngineTest {
                 CallStage.Edges(CallPoint.REWRITTEN, CallPoint.AFTER, StageKind.BIND_BACK,
                     f.summary(ZERO_KEEP, starEdge(ret, emptyList(), result, emptyList())))
             ), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
-            val sink = SinkRule(f.rule("protected same T sink"), 0, listOf(p.pattern(result, mark = t)), emptyList())
+            val sink = SinkRule(f.rule("protected same T sink"), 0, listOf(p.pattern(result, mark = t)))
             p.exit(main, 2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
@@ -166,7 +164,7 @@ class FlowBackedEngineTest {
             val first = source(f, 1, 0, f.pattern(x, mark = t), f.pattern(z, tail = Tail.ANY, mark = u).fact)
             val second = source(f, 2, 1, f.pattern(z, mark = u), f.pattern(ret, tail = Tail.ANY, mark = t).fact)
             f.statement(1, read(f, listOf(first)))
-            f.statement(2, StatementSummary(setOf(z), emptyList(), emptyList(), emptyMap(), sources = listOf(second)))
+            f.statement(2, StatementSummary(setOf(z), emptyList(), emptyMap(), sources = listOf(second)))
             val actor = fullCore(f)
             val marked = initial(f, t)
             actor.addInitial(initial(f, MarkSlot.STAR))
@@ -187,7 +185,7 @@ class FlowBackedEngineTest {
             val t = MarkSlot.Concrete(f.mark("T"))
             val u = MarkSlot.Concrete(f.mark("U"))
             val rule = source(f, 1, 0, f.pattern(x, mark = t), f.pattern(ret, tail = Tail.ANY, mark = u).fact)
-            f.statement(1, StatementSummary(setOf(x), emptyList(), emptyList(), emptyMap(), sources = listOf(rule)))
+            f.statement(1, StatementSummary(setOf(x), emptyList(), emptyMap(), sources = listOf(rule)))
             f.exitRules(2, ExitRules(localRules(listOf(localSink(listOf(f.pattern(ret, mark = u))))), false, emptySet()))
             val actor = fullCore(f)
             val marked = initial(f, t)
@@ -235,7 +233,7 @@ class FlowBackedEngineTest {
             val id = RuleOccurrenceId(FormKey(FormOwner(), f.key.method, f.key, f.inst(1)), RuleKind.CALL_SOURCE, 0)
             val source = SourceRuleOccurrence(id, predicate, listOf(SourceAction(ActionId(id, ActionRole.SOURCE, 0),
                 f.pattern(ret, tail = Tail.ANY, mark = v).fact)))
-            f.statement(1, StatementSummary(setOf(x, z), emptyList(), emptyList(), emptyMap(), sources = listOf(source)))
+            f.statement(1, StatementSummary(setOf(x, z), emptyList(), emptyMap(), sources = listOf(source)))
             val actor = fullCore(f)
             val first = initial(f, t)
             val second = f.manager.initial(f.pattern(z, tail = Tail.STAR, mark = u))
@@ -266,8 +264,7 @@ class FlowBackedEngineTest {
                 CallStage.Edges(CallPoint.REWRITTEN, CallPoint.AFTER, StageKind.BIND_BACK, StatementSummary.identities(listOf(x)))
             ), emptyList(), CallPoint.RETURNED, CallPoint.AFTER)
             f.call(1, plan)
-            f.statement(2, StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, emptyList(), ret, emptyList()))),
-                emptyList(), emptyMap()))
+            f.statement(2, StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, emptyList(), ret, emptyList()))), emptyMap()))
             val actor = fullCore(f, calls = true)
             val marked = initial(f, MarkSlot.Concrete(t))
             val exact = f.fact(x, mark = MarkSlot.Concrete(t), layer = Layer.DEMAND)
@@ -290,7 +287,7 @@ class FlowBackedEngineTest {
             val first = f.field("first")
             val second = f.field("second")
             fun summary(vararg edges: PathEdge) = StatementSummary(edges.map { it.from.base }.toSet(),
-                edges.map(MicroEdge::of), emptyList(), emptyMap())
+                edges.map(MicroEdge::of), emptyMap())
             val reads = listOf(starEdge(z, listOf(plainField), temporary, emptyList()),
                 starEdge(z, listOf(protectedField), temporary, emptyList()))
             val read = summary(*(if (plainFirst) reads else reads.reversed()).toTypedArray())

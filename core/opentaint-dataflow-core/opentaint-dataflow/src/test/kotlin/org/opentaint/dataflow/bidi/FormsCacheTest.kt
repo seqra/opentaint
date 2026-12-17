@@ -410,8 +410,7 @@ class FormsCacheTest {
         override val typeName = "void"
         override val args: List<CommonValue> = emptyList()
     }
-    private val rules = RuleStatement(StatementSummary.identities(listOf(AccessPathBase.Argument(0))),
-        StatementSummary.EMPTY, emptyList())
+    private val rules = RuleStatement(StatementSummary.identities(listOf(AccessPathBase.Argument(0))), emptyList())
     private val exits = ExitRules(rules, true, setOf(fixture.mark("entry")))
     private val plan = CallPlan(emptySet(), emptyList(), emptyList(), CallPoint.BEFORE, CallPoint.AFTER)
     private val interp = object : Interpreter {

@@ -64,7 +64,7 @@ class SappY1rMustRecordTest {
         // m(x): ret = x;
         val m = p.method("r10 m", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         p.statement(m, 1, StatementSummary(setOf(AccessPathBase.Zero, x, ret), listOf(MicroEdge.of(ZERO_KEEP),
-            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, emptyList(), ret, emptyList()))), emptyList(), emptyMap()))
+            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, emptyList(), ret, emptyList()))), emptyMap()))
         // k(p): r1 = m(p);
         val k = p.method("r10 k", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         call(f, k, 1, m, x, r1)

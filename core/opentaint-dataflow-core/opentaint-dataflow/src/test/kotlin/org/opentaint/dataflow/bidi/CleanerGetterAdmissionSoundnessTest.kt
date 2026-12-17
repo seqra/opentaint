@@ -27,8 +27,7 @@ class CleanerGetterAdmissionSoundnessTest {
             val g = p.field("g"); val h = p.field("h")
             val t = MarkSlot.Concrete(p.mark("T"))
             p.entry(main, RuleStatement(f.summary(ZERO_KEEP,
-                PathEdge(ZERO_FACT, PathFact(a, if (deep) listOf(g, h) else listOf(g), Tail.ANY_TAINT, t), ExclusionSet.Empty)),
-                StatementSummary.EMPTY, emptyList()))
+                PathEdge(ZERO_FACT, PathFact(a, if (deep) listOf(g, h) else listOf(g), Tail.ANY_TAINT, t), ExclusionSet.Empty)), emptyList()))
             val identity = f.summary(ZERO_KEEP, keepEdge(arg))
             p.call(helper, 1, CallPlan(setOf(arg), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, identity),
@@ -49,8 +48,8 @@ class CleanerGetterAdmissionSoundnessTest {
                     starEdge(ret, emptyList(), r, emptyList()), starEdge(arg, emptyList(), a, emptyList()))),
             ), emptyList(), BEFORE, AFTER))
             val observation = SinkRule(f.rule("getter observation"), 0,
-                listOf(p.pattern(r, tail = Tail.ANY, mark = t)), emptyList())
-            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+                listOf(p.pattern(r, tail = Tail.ANY, mark = t)))
+            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(observation)), false, emptySet()))
             val report = f.driver(FixedLimits(List(15) { maxOf(1, it) }), 20.seconds,
                 run1MarkMode = MarkMode.FULL).analyze(listOf(main))

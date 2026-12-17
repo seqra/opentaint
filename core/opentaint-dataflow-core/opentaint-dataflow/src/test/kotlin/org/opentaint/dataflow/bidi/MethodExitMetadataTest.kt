@@ -30,10 +30,9 @@ class MethodExitMetadataTest {
                 root = f.manager.taintAlg.prepend(f.manager, f.manager.path(intArrayOf(cls, field)), both),
                 exclusion = ExclusionSet.Empty, anyTail = Tail.ANY)
             fun check(path: List<Int>) = SinkRule(rule("drop $path"), 0,
-                listOf(f.pattern(STATIC, path, Tail.EXACT, mark)), emptyList())
+                listOf(f.pattern(STATIC, path, Tail.EXACT, mark)))
             val checks = listOf(check(listOf(cls, field, child)), check(listOf(cls, field)))
-            fun exit(sinks: List<SinkRule>) = ExitRules(RuleStatement(StatementSummary.EMPTY,
-                StatementSummary.EMPTY, sinks), true, emptySet())
+            fun exit(sinks: List<SinkRule>) = ExitRules(RuleStatement(StatementSummary.EMPTY, sinks), true, emptySet())
             val mode = ApMode(false, Direction.FORWARD, 2, MarkMode.FULL)
             val kept = assertNotNull(finishMethodData(f.ops, mode, f.manager.zero, input, exit(checks)))
             assertEquals(listOf(PathFact(STATIC, listOf(cls, field), Tail.EXACT, mark)),
@@ -67,8 +66,8 @@ class MethodExitMetadataTest {
             val mark = MarkSlot.Concrete(f.mark("T"))
             val input = f.fact(STATIC, listOf(cls, field), Tail.EXACT, mark)
             val sink = SinkRule(rule("static CM"), 0,
-                listOf(f.pattern(STATIC, listOf(cls, field), Tail.EXACT, mark)), emptyList())
-            val exit = ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)),
+                listOf(f.pattern(STATIC, listOf(cls, field), Tail.EXACT, mark)))
+            val exit = ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)),
                 true, emptySet())
             assertEquals(input, finishMethodData(f.ops, ApMode(false, Direction.BACKWARD, 2, MarkMode.FULL),
                 f.manager.zero, input, exit))

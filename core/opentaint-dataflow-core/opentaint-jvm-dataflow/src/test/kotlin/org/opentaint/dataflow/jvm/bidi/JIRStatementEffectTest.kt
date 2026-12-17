@@ -443,8 +443,6 @@ class JIRStatementEffectTest : BasicTestUtils() {
                         override fun markRequest(mark: TaintMark) { treeRequests += RequestKind.Mark(mark) }
                     }, me.may)
             }
-            override fun conjunction(cj: ConjunctiveEdge, premise: Set<Pattern>, c: Facts, node: CommonInst,
-                                     out: (Set<Pattern>, Facts) -> Unit) = error("No conjunction in these vectors")
             override fun allowsSource(node: CommonInst, me: MicroEdge) = true
             override fun acceptedSource(application: AcceptedSource<Set<Pattern>, Facts>) = Unit
         })

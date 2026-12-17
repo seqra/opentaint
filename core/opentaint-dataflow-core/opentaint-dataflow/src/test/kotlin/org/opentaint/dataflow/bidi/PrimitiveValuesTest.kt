@@ -37,20 +37,6 @@ class PrimitiveValuesTest {
     }
 
     @Test
-    fun `joint rules require concrete nonstar literals and exact or must targets`() {
-        val a = literal(AccessPathBase.Argument(0))
-        val b = literal(AccessPathBase.Argument(1), Tail.ANY)
-        val target = PathFact(AccessPathBase.Return, emptyList(), Tail.ANY_TAINT, MarkSlot.Concrete(t))
-        assertEquals(listOf(a, b), ConjunctiveEdge(listOf(a, b), target).literals)
-        assertFails { ConjunctiveEdge(listOf(a), target) }
-        assertFails { ConjunctiveEdge(listOf(a, b.copy(fact = b.fact.copy(mark = MarkSlot.STAR))), target) }
-        assertFails { ConjunctiveEdge(listOf(a, b.copy(fact = b.fact.copy(tail = Tail.STAR))), target) }
-        assertFails { ConjunctiveEdge(listOf(a, b), target.copy(tail = Tail.ANY)) }
-        assertFails { ConjunctiveEdge(listOf(a, b), target.copy(mark = MarkSlot.STAR)) }
-        assertFails { ConjunctiveEdge(listOf(a, b), target.copy(base = AccessPathBase.Zero)) }
-    }
-
-    @Test
     fun `path filter conjunction retains both successor constraints`() {
         val rejectElements = object : FactTypeChecker.FactApFilter {
             override fun check(accessor: org.opentaint.dataflow.ap.ifds.Accessor): FactTypeChecker.FilterResult =

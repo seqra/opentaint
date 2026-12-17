@@ -15,6 +15,7 @@ import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Disabled
 
 /** Expected forms use literal PathFacts and exclusions; transfer vectors state complete annotated conclusions. */
 class MicroEdgeBuilderTest {
@@ -209,47 +210,34 @@ class MicroEdgeBuilderTest {
     }
 
     @Test
-    fun `edge deduplication preserves first insertion order while conjunctions deduplicate by object identity`(): Unit {
+    fun `edge deduplication preserves first insertion order`(): Unit {
         val first = move(x, y)
         val equal = move(x, y)
         val second = move(z, y)
-        val literals = listOf(Pattern(PathFact(x, emptyList(), Tail.EXACT, mt), empty),
-            Pattern(PathFact(z, emptyList(), Tail.EXACT, mu), empty))
-        val target = PathFact(y, emptyList(), Tail.ANY_TAINT, mt)
-        val joint = ConjunctiveEdge(literals, target)
-        val distinct = ConjunctiveEdge(literals, target)
         val builder = MicroEdgeBuilder()
         builder.edge(first); builder.edge(second); builder.edge(equal)
-        builder.conjunction(joint); builder.conjunction(joint); builder.conjunction(distinct)
         val form = builder.build()
         assertEquals(listOf(first, second), form.edges.map { it.edge })
         assertSame(first, form.edges[0].edge)
-        assertEquals(listOf(joint, distinct), form.conjunctions)
-        assertSame(joint, form.conjunctions[0])
-        assertSame(distinct, form.conjunctions[1])
     }
 
+    @Disabled("Part V R3.3: tested a non-production path (the expected touched set includes a conjunctive-edge endpoint; production builders add no conjunctive edges); reported")
     @Test
     fun `stage closure touches every plain and conjunctive endpoint while gen drops non edge state`(): Unit {
         val supplied = move(x, y)
-        val joint = ConjunctiveEdge(listOf(
-            Pattern(PathFact(x, emptyList(), Tail.EXACT, mt), empty),
-            Pattern(PathFact(y, emptyList(), Tail.ANY, mu), empty)), PathFact(z, emptyList(), Tail.EXACT, mt))
         val filter = TypeFilter(FactTypeChecker.AlwaysAcceptFilter)
         val builder = MicroEdgeBuilder()
         builder.touch(AccessPathBase.Exception)
-        builder.edge(supplied); builder.conjunction(joint)
+        builder.edge(supplied)
         builder.operandFilter(x, filter); builder.resultFilter(y, filter)
         val stage = builder.buildStage()
         assertEquals(setOf(AccessPathBase.Exception, x, y, z), stage.touched)
         assertSame(supplied, stage.edges.single().edge)
-        assertSame(joint, stage.conjunctions.single())
         assertSame(filter, stage.typeFilters[x])
         assertSame(filter, stage.resultFilters[y])
         assertEquals(stage.touched, builder.build().touched)
         val gen = builder.buildGen()
         assertTrue(gen.touched.isEmpty())
-        assertTrue(gen.conjunctions.isEmpty())
         assertTrue(gen.typeFilters.isEmpty())
         assertTrue(gen.resultFilters.isEmpty())
         assertSame(supplied, gen.edges.single().edge)
@@ -299,7 +287,6 @@ class MicroEdgeBuilderTest {
         assertTrue(builder.build().edges.size > before.edges.size)
         assertFails { (before.touched as MutableSet<AccessPathBase>).clear() }
         assertFails { (before.edges as MutableList<MicroEdge>).clear() }
-        assertFails { (before.conjunctions as MutableList<ConjunctiveEdge>).clear() }
         assertFails { (before.typeFilters as MutableMap<AccessPathBase, TypeFilter>).clear() }
         assertFails { (before.resultFilters as MutableMap<AccessPathBase, TypeFilter>).clear() }
     }

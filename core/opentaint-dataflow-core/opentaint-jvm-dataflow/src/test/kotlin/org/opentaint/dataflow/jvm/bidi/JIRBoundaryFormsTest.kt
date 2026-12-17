@@ -137,7 +137,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
             assertEquals(row.filters.keys, s.typeFilters.keys)
             row.filters.forEach { (base, cls) -> assertSame(interp.typeFilters.of(cls.toType()), s.typeFilters[base]) }
             assertTrue(s.resultFilters.isEmpty())
-            assertTrue(s.conjunctions.isEmpty())
             assertTrue(AccessPathBase.Zero !in s.typeFilters)
         }
     }
@@ -175,7 +174,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
         assertEquals(setOf(t, u), JIRBoundaryForms.entryMarks(s))
         assertEquals(2, s.summary.edges.count { it.isSource })
         assertTrue(s.summary.edges.filter { it.isSource }.all { !it.may && it.forward === it.edge })
-        assertTrue(s.endFacts.edges.isEmpty())
         assertTrue(s.sinks.isEmpty())
     }
 
@@ -193,17 +191,7 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
         assertTrue(sink.unconditional)
         assertEquals(listOf(ZERO_PATTERN), sink.patterns)
         assertTrue(sink.seedPatterns().isEmpty())
-        assertTrue(s.endFacts.edges.isEmpty())
-        assertTrue(sink.endFacts.isEmpty())
-        assertTrue(s.endFacts.touched.isEmpty())
-        assertTrue(s.endFacts.typeFilters.isEmpty())
         assertEquals(setOf(t), JIRBoundaryForms.entryMarks(s))
-        for (layer in Layer.entries) {
-            val zero = conclusion(ZERO_FACT, demand = layer == Layer.DEMAND)
-            assertEquals(emptyList(),
-                FormsReference(ops).apply(FormsReference.Mode.GEN, s.endFacts, setOf(ZERO_PATTERN), zero,
-                    Place(key(m).statement, false, false)))
-        }
     }
 
     @Test
@@ -240,7 +228,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
             assertEquals(setOf(AccessPathBase.Zero, arg0, arg1, self, resultBase), s.touched)
             assertEquals(setOf(ZERO_KEEP, keepEdge(arg0), keepEdge(arg1), keepEdge(self), keepEdge(resultBase)),
                 s.edges.map { it.edge }.toSet())
-            assertTrue(s.conjunctions.isEmpty())
             val source = s.sources.single()
             assertEquals(target, source.actions.single().target)
             assertEquals(setOf(Pattern(fact(arg0), empty), Pattern(fact(arg1, tail = Tail.ANY, mark = u), empty),
@@ -303,8 +290,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
                         }
                     }, me.may)
                 }
-                override fun conjunction(cj: ConjunctiveEdge, premise: PremiseKey, c: Facts, node: CommonInst,
-                                         out: (PremiseKey, Facts) -> Unit) = error("This exit source has one literal")
                 override fun sourcePredicate(source: SourceRuleOccurrence, premise: PremiseKey, c: Facts, node: CommonInst,
                                              statementEdge: Boolean, out: (PremiseKey, Facts) -> Unit) {
                     check(source.backward == (mode.direction == Direction.BACKWARD))
@@ -344,7 +329,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
             assertEquals(Pattern(from, empty), source.predicate.leaves.single())
             assertEquals(target, source.actions.single().target)
             assertEquals(edge(from, target), source.transfer(source.predicate.leaves.single(), source.actions.single()).edge)
-            assertTrue(forward.conjunctions.isEmpty())
             val reversed = forward.reversed()
             val selected = Pattern(PathFact(STATIC, listOf(cls, staticField), Tail.STAR, MarkSlot.STAR), empty)
             val selectedInput = conclusion(selected.fact)
@@ -385,14 +369,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
             assertSame(sink, rules.sinks.single().rule)
             assertEquals(listOf(ZERO_PATTERN), rules.sinks.single().patterns)
             assertTrue(rules.sinks.single().seedPatterns().isEmpty())
-            assertTrue(rules.endFacts.edges.isEmpty())
-            assertTrue(rules.endFacts.touched.isEmpty())
-            for (demand in listOf(false, true)) {
-                val zero = conclusion(ZERO_FACT, demand)
-                val target = fact(resultBase, listOf(f), Tail.ANY_TAINT, u)
-                assertEquals(emptyList(), FormsReference(ops).apply(FormsReference.Mode.GEN,
-                    rules.endFacts, setOf(ZERO_PATTERN), zero, Place(node, false, false)))
-            }
         }
     }
 
@@ -443,7 +419,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
                 "A false rule must not retain its static read footprint")
             assertTrue(rules.rules.summary.sources.isEmpty())
             assertTrue(rules.rules.sinks.isEmpty())
-            assertTrue(rules.rules.endFacts.edges.isEmpty())
             assertFalse(rules.globalStateDrop)
             val observed = executeBoundary(i, m, node, input, normal)
             assertEquals(input.map { it.second }.toSet(), observed.beforeDrop)
@@ -677,7 +652,6 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
             assertSame(forward.sinks.single(), reversed.sinks.single())
             assertTrue(reversed.summary.edges.any { it.edge == ZERO_KEEP })
             assertTrue(reversed.summary.typeFilters.isEmpty() && reversed.summary.resultFilters.isEmpty())
-            assertTrue(reversed.summary.conjunctions.isEmpty())
             val source = reversed.summary.sources.single()
             assertTrue(source.backward)
             assertEquals(forward.summary.sources.single().id, source.id)
@@ -686,15 +660,12 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
             assertTrue(branches.all { it.may && it.forward.to.tail == Tail.ANY_TAINT && it.edge.from.tail == Tail.ANY })
             assertEquals(setOf(arg0, arg1), branches.map { it.edge.to.base }.toSet())
             assertTrue(reversed.summary.edges.all { it.edge.from.tail != Tail.ANY_TAINT && it.edge.to.tail != Tail.ANY_TAINT })
-            assertTrue(reversed.endFacts.touched.isEmpty())
-            assertEquals(forward.endFacts.edges.map { it.edge.to }, reversed.endFacts.edges.map { it.edge.from })
-            assertTrue(reversed.endFacts.edges.all { it.edge.to == ZERO_FACT })
             val seed = reversed.sinks.single().seedPatterns().single()
             assertEquals(Pattern(fact(arg0, tail = Tail.ANY), empty), seed)
             for (branch in branches) {
                 val input = conclusion(fact(branch.edge.from.base, mark = outMark))
                 val results = FormsReference(ops, ReferenceAlgebra(ApMode(false, Direction.BACKWARD, 8), manager = manager))
-                    .apply(FormsReference.Mode.GEN, StatementSummary(emptySet(), listOf(branch), emptyList(), emptyMap()),
+                    .apply(FormsReference.Mode.GEN, StatementSummary(emptySet(), listOf(branch), emptyMap()),
                         setOf(seed), input, Place(node, false, false))
                 assertEquals(listOf(conclusion(branch.edge.to, demand = true)), results)
             }
@@ -714,12 +685,10 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
         val i = interp(p)
         val entry = start(i, m)
         assertEquals(1, entry.sinks.size, "Ignored invalid end actions cannot reject a valid sink")
-        assertTrue(entry.endFacts.edges.isEmpty())
         assertEquals(setOf(ZERO_KEEP, keepEdge(self)), entry.summary.edges.map { it.edge }.toSet())
         for (node in listOf(normalExit(m), exceptionalExit(m))) {
             val x = end(i, m, node, entry)
             assertEquals(listOf(ZERO_KEEP), x.rules.summary.edges.map { it.edge })
-            assertTrue(x.rules.summary.conjunctions.isEmpty() && x.rules.endFacts.edges.isEmpty())
             assertEquals(1, x.rules.sinks.size)
             assertEquals(node === normalExit(m), x.globalStateDrop)
         }

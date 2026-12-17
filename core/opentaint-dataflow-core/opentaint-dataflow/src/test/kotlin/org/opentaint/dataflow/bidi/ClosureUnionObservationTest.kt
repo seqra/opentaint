@@ -19,7 +19,7 @@ class ClosureUnionObservationTest {
     private val zero = setOf(ZERO_PATTERN)
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun sinkRule(): CommonTaintConfigurationSink = object : CommonTaintConfigurationSink {
         override val id = "root literal after T2"
@@ -67,9 +67,8 @@ class ClosureUnionObservationTest {
             ), emptyList(), BEFORE, AFTER))
             f.statement(callee, 0, summary(starEdge(x, emptyList(), returned, emptyList())))
             val rule = sinkRule()
-            if (withSink) f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                StatementSummary.EMPTY, listOf(SinkRule(rule, 3,
-                    listOf(f.pattern(y, tail = Tail.EXACT, mark = mark)), emptyList()))), false, emptySet()))
+            if (withSink) f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(SinkRule(rule, 3,
+                    listOf(f.pattern(y, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
             val config = f.config(roots = listOf(caller))
             val expected = NaiveClosure(f, config, semantics = NaiveClosure.Semantics.SELECTED).run()
             val schedule = ProductionSchedule(f, config, sameUnit = sameUnit, policy = policy, quantum = 1)

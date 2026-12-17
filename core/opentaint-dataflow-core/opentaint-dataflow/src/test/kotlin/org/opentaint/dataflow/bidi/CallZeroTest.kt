@@ -24,7 +24,7 @@ class CallZeroTest {
             CallStage.Actions(CallPoint.BOUND, CallPoint.ADDED, emptyList()),
             CallStage.Callees(CallPoint.ADDED, CallPoint.RETURNED, callees),
             CallStage.Edges(CallPoint.BOUND, CallPoint.RETURNED, StageKind.SOURCES,
-                StatementSummary(setOf(AccessPathBase.Zero), sources, emptyList(), emptyMap())),
+                StatementSummary(setOf(AccessPathBase.Zero), sources, emptyMap())),
             CallStage.Edges(CallPoint.RETURNED, CallPoint.AFTER, StageKind.BIND_BACK,
                 StatementSummary.identities(setOf(AccessPathBase.Zero, result))),
         ), emptyList(), CallPoint.BEFORE, CallPoint.AFTER)

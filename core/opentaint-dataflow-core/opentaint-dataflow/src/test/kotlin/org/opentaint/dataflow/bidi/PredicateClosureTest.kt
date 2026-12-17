@@ -43,7 +43,7 @@ class PredicateClosureTest {
         val xSources = xMarks.map { PathEdge(ZERO_FACT, p.pattern(x, mark = MarkSlot.Concrete(it)).fact, ExclusionSet.Empty) }
         val sourceY = PathEdge(ZERO_FACT, p.pattern(y, fields, mark = u).fact, ExclusionSet.Empty)
         val sourceZ = PathEdge(ZERO_FACT, p.pattern(z, mark = v).fact, ExclusionSet.Empty)
-        p.entry(root, RuleStatement(f.summary(*(listOf(ZERO_KEEP) + xSources).toTypedArray()), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(*(listOf(ZERO_KEEP) + xSources).toTypedArray()), emptyList()))
         p.statement(root, 1, f.summary(ZERO_KEEP, sourceZ))
         p.statement(root, 4, f.summary(ZERO_KEEP, sourceY))
         val call = CallPlan(setOf(x, y, z, resultBase, finalEnd), listOf(
@@ -58,8 +58,7 @@ class PredicateClosureTest {
                     starEdge(endBase, emptyList(), finalEnd, emptyList()))),
         ), emptyList(), CallPoint.BEFORE, CallPoint.AFTER)
         p.call(root, 3, call)
-        p.entry(callee, RuleStatement(f.summary(ZERO_KEEP, keepEdge(x), keepEdge(y), keepEdge(z)),
-            StatementSummary.EMPTY, emptyList()))
+        p.entry(callee, RuleStatement(f.summary(ZERO_KEEP, keepEdge(x), keepEdge(y), keepEdge(z)), emptyList()))
         val form = FormKey(FormOwner(), callee.method, callee, calleeMethod.inst(1))
         val sourceId = RuleOccurrenceId(form, RuleKind.EXIT_SOURCE, 0)
         val builder = RulePredicate.Builder(p.cancellation)
@@ -76,14 +75,11 @@ class PredicateClosureTest {
         val b = sinkBuilder.leaf(p.pattern(z, mark = v))
         val predicate = sinkBuilder.build(sinkBuilder.or(listOf(a, sinkBuilder.and(listOf(a, b)))))
         val endFact = p.pattern(endBase, mark = end).fact
-        val endEdge = MicroEdge.of(PathEdge(ZERO_FACT, endFact, ExclusionSet.Empty))
-        val sink = SinkRule(f.rule("predicate sink"), 0, predicate.leaves, listOf(endEdge),
+        val sink = SinkRule(f.rule("predicate sink"), 0, predicate.leaves,
             RuleOccurrenceId(form, RuleKind.EXIT_SINK, 0), predicate)
         val summary = StatementSummary(setOf(AccessPathBase.Zero, x, y, z),
-            listOf(ZERO_KEEP, keepEdge(x), keepEdge(y), keepEdge(z)).map(MicroEdge::of),
-            emptyList(), emptyMap(), sources = listOf(descriptor))
-        p.exit(callee, 1, ExitRules(RuleStatement(summary,
-            StatementSummary(emptySet(), listOf(endEdge), emptyList(), emptyMap()), listOf(sink)), true, emptySet()))
+            listOf(ZERO_KEEP, keepEdge(x), keepEdge(y), keepEdge(z)).map(MicroEdge::of), emptyMap(), sources = listOf(descriptor))
+        p.exit(callee, 1, ExitRules(RuleStatement(summary, listOf(sink)), true, emptySet()))
         return Program(root, callee, sink, listOf(rootMethod.inst(0) to sourceX,
             rootMethod.inst(4) to sourceY, rootMethod.inst(1) to sourceZ), fields,
             xMarks + listOf(u.mark, v.mark, out.mark, end.mark), output, endFact)
@@ -195,8 +191,6 @@ class PredicateClosureTest {
             val demand = true
             assertContains(expected.rawSummaries, ObservedEdge(p.root, zero,
                 GroupedScalarMarks(f.manager.marks).conclusion(Conclusion(p.output.copy(base = resultBase), ExclusionSet.Empty, demand))))
-            assertTrue(expected.rawSummaries.none { it.conclusion.fact.base == finalEnd },
-                "Ignored sink END actions never produce a result or a backward trigger")
             // AP 4.4 cuts only after more than L counted fields: length two fits L=2/3.
             val ySource = PathFact(y, if (limit == 1) p.fields.take(1) else p.fields,
                 if (limit == 1) Tail.ANY else Tail.EXACT, MarkSlot.Concrete(p.marks[1]))
@@ -392,14 +386,14 @@ class PredicateClosureTest {
             val field = p.field("f")
             val mark = MarkSlot.Concrete(p.mark("T"))
             val source = PathEdge(ZERO_FACT, p.pattern(x, tail = Tail.ANY_TAINT, mark = mark).fact, ExclusionSet.Empty)
-            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             val builder = RulePredicate.Builder(p.cancellation)
             val rootRead = builder.leaf(p.pattern(x, mark = mark))
             val childRead = builder.leaf(p.pattern(x, listOf(field), mark = mark))
             val predicate = builder.build(builder.or(listOf(rootRead, childRead)))
             val id = RuleOccurrenceId(FormKey(FormOwner(), root.method, root, p.inst(root, 1)), RuleKind.EXIT_SINK, 0)
-            val sink = SinkRule(f.rule("equal-looking proof sink"), 0, predicate.leaves, emptyList(), id, predicate)
-            p.exit(root, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            val sink = SinkRule(f.rule("equal-looking proof sink"), 0, predicate.leaves, id, predicate)
+            p.exit(root, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val config = p.config(roots = listOf(root))
             val expected = NaiveClosure(p, config, semantics = NaiveClosure.Semantics.SELECTED).run()
             val actual = ProductionSchedule(p, config, quantum = 1).run()

@@ -31,7 +31,7 @@ class UniformRootCleanerTerminationTest {
         val source = PathEdge(ZERO_FACT, PathFact(x,
             if (preciseChildSource) listOf(p.field("f")) else emptyList(),
             if (preciseChildSource) Tail.EXACT else Tail.ANY_TAINT, mark), ExclusionSet.Empty)
-        p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+        p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
         val identity = f.summary(ZERO_KEEP, keepEdge(x))
         p.call(main, 1, CallPlan(setOf(x), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, identity),
@@ -43,8 +43,8 @@ class UniformRootCleanerTerminationTest {
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, identity),
         ), emptyList(), BEFORE, AFTER))
         val sink = SinkRule(f.rule("root-cleaner tree sink"), 0,
-            listOf(p.pattern(x, tail = sinkTail, mark = mark)), emptyList())
-        p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)),
+            listOf(p.pattern(x, tail = sinkTail, mark = mark)))
+        p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)),
             false, emptySet()))
         return main
     }

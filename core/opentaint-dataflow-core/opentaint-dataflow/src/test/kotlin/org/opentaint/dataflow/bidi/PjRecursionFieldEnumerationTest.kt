@@ -115,7 +115,7 @@ class PjRecursionFieldEnumerationTest {
                 is Op.Call -> p.call(key, node, call(op.from, op.to, key))
                 is Op.Move -> p.statement(key, node, StatementSummary(setOf(AccessPathBase.Zero, op.from, op.to),
                     listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(op.from)),
-                        MicroEdge.of(starEdge(op.from, op.read, op.to, op.write))), emptyList(), emptyMap()))
+                        MicroEdge.of(starEdge(op.from, op.read, op.to, op.write))), emptyMap()))
             }
             return key
         }
@@ -124,10 +124,10 @@ class PjRecursionFieldEnumerationTest {
         val reader = method("r1 reader", writer = false, base = readerBase)
         val mark = MarkSlot.Concrete(p.mark("T"))
         p.entry(main, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.EXACT, mark),
-            ExclusionSet.Empty)), StatementSummary.EMPTY, emptyList()))
+            ExclusionSet.Empty)), emptyList()))
         p.call(main, 1, call(x, y, writer)); p.call(main, 2, call(y, z, reader))
-        p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(
-            SinkRule(f.rule("r1 sink"), 0, listOf(p.pattern(z, tail = Tail.EXACT, mark = mark)), emptyList()))), false, emptySet()))
+        p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(
+            SinkRule(f.rule("r1 sink"), 0, listOf(p.pattern(z, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
 
         // The probe: the demand pairs of the three methods in the config of each run, and the wall time of each run.
         val pairs = LinkedHashMap<Int, Int>()

@@ -80,7 +80,7 @@ class LoopBlocksIntegrationTest {
             p.staticRead(getter, 1, read, f.summary(ZERO_KEEP, read))
             p.call(root, 5, getterCall(f, getter))
             val sink = SinkRule(f.rule("two loop static sink"), 0,
-                listOf(p.pattern(b, listOf(g), mark = mark)), emptyList())
+                listOf(p.pattern(b, listOf(g), mark = mark)))
             p.call(root, 6, observedCall(f, setOf(b), f.summary(ZERO_KEEP, keepEdge(b)), listOf(sink)))
 
             val layout = f.shared.contexts.blockLayout(root)
@@ -179,15 +179,15 @@ class LoopBlocksIntegrationTest {
             ), normalExit = 5, exceptionalExit = 6, backwardExitDiscovery = true).key()
             val mark = MarkSlot.Concrete(p.mark("T"))
             val source = PathEdge(ZERO_FACT, PathFact(a, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)
-            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             val clean = CleanStep.Clean(Cleaner(a, null, CleanReach.AT_AND_BELOW, null))
             val identity = f.summary(ZERO_KEEP, keepEdge(a))
             p.call(root, 2, observedCall(f, setOf(a), identity, actions = listOf(clean)))
-            val normalSink = SinkRule(f.rule("clean break sink"), 0, listOf(p.pattern(a, mark = mark)), emptyList())
+            val normalSink = SinkRule(f.rule("clean break sink"), 0, listOf(p.pattern(a, mark = mark)))
             p.call(root, 3, observedCall(f, setOf(a), identity, listOf(normalSink)))
             p.statement(root, 4, f.summary(ZERO_KEEP, starEdge(a, emptyList(), returned, emptyList())))
-            val thrownSink = SinkRule(f.rule("throw exit sink"), 0, listOf(p.pattern(a, mark = mark)), emptyList())
-            p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+            val thrownSink = SinkRule(f.rule("throw exit sink"), 0, listOf(p.pattern(a, mark = mark)))
+            p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(thrownSink)), false, emptySet()))
             val layout = f.shared.contexts.blockLayout(root)
             val top = layout[layout.root]

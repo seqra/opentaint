@@ -115,13 +115,12 @@ class DtestEss5Test {
                      from: AccessPathBase, to: AccessPathBase, back: AccessPathBase) =
         f.program.call(method, index, CallPlan(setOf(from, back), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, StatementSummary(setOf(from, to, AccessPathBase.Zero),
-                listOf(MicroEdge.of(starEdge(from, emptyList(), to, emptyList())), MicroEdge.of(ZERO_KEEP)), emptyList(), emptyMap())),
+                listOf(MicroEdge.of(starEdge(from, emptyList(), to, emptyList())), MicroEdge.of(ZERO_KEEP)), emptyMap())),
             CallStage.Actions(BOUND, ADDED, emptyList()),
             CallStage.Callees(ADDED, RETURNED, listOf(callee)),
             CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, StatementSummary(setOf(AccessPathBase.Return, back, AccessPathBase.Zero),
-                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(starEdge(AccessPathBase.Return, emptyList(), back, emptyList()))),
-                emptyList(), emptyMap())),
+                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(starEdge(AccessPathBase.Return, emptyList(), back, emptyList()))), emptyMap())),
         ), emptyList(), BEFORE, AFTER))
 
     private fun build(f: DriverFixtures, prog: Prog): Built {
@@ -158,13 +157,13 @@ class DtestEss5Test {
             if (mySources.isNotEmpty()) {
                 val sources = mySources.map { s -> PathEdge(ZERO_FACT, PathFact(v(s.v), path(s.path), when (s.tail) {
                     SrcTail.MUST -> Tail.ANY_TAINT; SrcTail.EXACT -> Tail.EXACT; SrcTail.STAR -> Tail.STAR }, t), none) }
-                p.entry(key, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
+                p.entry(key, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), emptyList()))
             }
             val mySinks = prog.sinks.filter { it.m == name }
             if (mySinks.isNotEmpty()) {
                 val sinks = mySinks.map { s -> SinkRule(f.rule("sink ${s.name}"), 0,
-                    listOf(p.pattern(v(s.v), path(s.path), Tail.ANY, t)), emptyList()) }
-                p.exit(key, c.first.lastIndex, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, sinks),
+                    listOf(p.pattern(v(s.v), path(s.path), Tail.ANY, t))) }
+                p.exit(key, c.first.lastIndex, ExitRules(RuleStatement(StatementSummary.EMPTY, sinks),
                     false, emptySet()))
             }
             vars[name] = local

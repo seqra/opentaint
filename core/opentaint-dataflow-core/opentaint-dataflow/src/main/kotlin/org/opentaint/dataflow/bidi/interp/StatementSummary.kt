@@ -1,8 +1,6 @@
 package org.opentaint.dataflow.bidi.interp
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
-import org.opentaint.dataflow.bidi.ap.ConjunctiveEdge
-import org.opentaint.dataflow.bidi.ap.ExclusionSet
 import org.opentaint.dataflow.bidi.ap.PathEdge
 import org.opentaint.dataflow.bidi.ap.TypeFilter
 import org.opentaint.dataflow.bidi.ap.revEdge
@@ -11,7 +9,6 @@ import org.opentaint.dataflow.bidi.ap.revEdge
 class StatementSummary(
     touched: Set<AccessPathBase>,
     edges: List<MicroEdge>,
-    conjunctions: List<ConjunctiveEdge>,
     typeFilters: Map<AccessPathBase, TypeFilter>,
     resultFilters: Map<AccessPathBase, TypeFilter> = emptyMap(),
     sources: List<SourceRuleOccurrence> = emptyList(),
@@ -19,14 +16,13 @@ class StatementSummary(
 ) {
     val touched: Set<AccessPathBase> = ownedSet(touched)
     val edges: List<MicroEdge> = ownedList(edges)
-    val conjunctions: List<ConjunctiveEdge> = ownedList(conjunctions)
     val typeFilters: Map<AccessPathBase, TypeFilter> = ownedMap(typeFilters)
     val resultFilters: Map<AccessPathBase, TypeFilter> = ownedMap(resultFilters)
     val sources: List<SourceRuleOccurrence> = ownedList(sources)
     val staticOperations: List<StaticOperation> = ownedList(staticOperations)
 
     fun withStaticOperations(operations: List<StaticOperation>): StatementSummary =
-        StatementSummary(touched, edges, conjunctions, typeFilters, resultFilters, sources, operations)
+        StatementSummary(touched, edges, typeFilters, resultFilters, sources, operations)
 
     private val byBase: Map<AccessPathBase, List<MicroEdge>> = ownedOrdinalGroups(this.edges) { it.edge.from.base }
 
@@ -36,7 +32,6 @@ class StatementSummary(
         counts.statementSummaries++
         counts.include(touched)
         counts.include(edges)
-        counts.include(conjunctions)
         counts.include(typeFilters)
         counts.include(resultFilters)
         counts.include(sources)
@@ -49,10 +44,9 @@ class StatementSummary(
 
     val targets: Set<AccessPathBase> = run {
         val sourceTargets = this.sources.flatMap { source -> source.actions.map { it.target.base } }
-        ownedSet(ownedList(this.edges.size + this.conjunctions.size + sourceTargets.size) { index ->
+        ownedSet(ownedList(this.edges.size + sourceTargets.size) { index ->
             if (index < this.edges.size) this.edges[index].edge.to.base
-            else if (index < this.edges.size + this.conjunctions.size) this.conjunctions[index - this.edges.size].target.base
-            else sourceTargets[index - this.edges.size - this.conjunctions.size]
+            else sourceTargets[index - this.edges.size]
         })
     }
 
@@ -60,11 +54,7 @@ class StatementSummary(
     fun reversed(): StatementSummary {
         val rev = ArrayList<MicroEdge>()
         for (e in edges) rev += MicroEdge(revOrFail(e.edge), e.forward, e.conjunctive, e.actionId)
-        for (c in conjunctions) for (lit in c.literals) {
-            val forward = PathEdge(lit.fact, c.target, ExclusionSet.Empty)
-            rev += MicroEdge(revOrFail(forward), forward, conjunctive = true)
-        }
-        val back = StatementSummary(touched + targets, rev, emptyList(), emptyMap(), sources = sources.map { it.reversed() })
+        val back = StatementSummary(touched + targets, rev, emptyMap(), sources = sources.map { it.reversed() })
         return back.withIdentities(passOverBases(targets, touched))
     }
 
@@ -74,11 +64,11 @@ class StatementSummary(
         val combined = ownedList(edges.size + added.size) { index ->
             if (index < edges.size) edges[index] else identityEdge(added[index - edges.size])
         }
-        return StatementSummary(touched + added, combined, conjunctions, typeFilters, resultFilters, sources, staticOperations)
+        return StatementSummary(touched + added, combined, typeFilters, resultFilters, sources, staticOperations)
     }
 
     companion object {
-        val EMPTY = StatementSummary(emptySet(), emptyList(), emptyList(), emptyMap())
+        val EMPTY = StatementSummary(emptySet(), emptyList(), emptyMap())
         fun identities(bases: Collection<AccessPathBase>): StatementSummary = EMPTY.withIdentities(bases)
     }
 }

@@ -31,23 +31,23 @@ class CallerStateAcceptanceTest {
             val mark = MarkSlot.Concrete(f.program.mark("STATE"))
             val state = f.program.pattern(static, listOf(cls), Tail.EXACT, mark)
             val source = PathEdge(ZERO_FACT, state.fact, ExclusionSet.Empty)
-            f.program.entry(acquire, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            f.program.entry(acquire, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             val taint = MarkSlot.Concrete(f.program.mark("T"))
             val returned = f.program.pattern(AccessPathBase.Return, mark = taint)
             val releaseResult = PathEdge(ZERO_FACT, returned.fact, ExclusionSet.Empty)
             val afterResult = PathEdge(ZERO_FACT, returned.fact, ExclusionSet.Empty)
-            f.program.entry(release, RuleStatement(f.summary(ZERO_KEEP, releaseResult), StatementSummary.EMPTY, emptyList()))
-            f.program.entry(after, RuleStatement(f.summary(ZERO_KEEP, afterResult), StatementSummary.EMPTY, emptyList()))
-            val releaseSink = SinkRule(f.rule("release state sink"), 0, listOf(state, returned), emptyList())
-            val afterSink = SinkRule(f.rule("after state sink"), 0, listOf(state, returned), emptyList())
+            f.program.entry(release, RuleStatement(f.summary(ZERO_KEEP, releaseResult), emptyList()))
+            f.program.entry(after, RuleStatement(f.summary(ZERO_KEEP, afterResult), emptyList()))
+            val releaseSink = SinkRule(f.rule("release state sink"), 0, listOf(state, returned))
+            val afterSink = SinkRule(f.rule("after state sink"), 0, listOf(state, returned))
             fun exit(sink: SinkRule): ExitRules = ExitRules(
-                RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), true, emptySet())
+                RuleStatement(StatementSummary.EMPTY, listOf(sink)), true, emptySet())
             f.program.exit(release, 1, exit(releaseSink))
             f.program.exit(after, 1, exit(afterSink))
             fun call(callee: MethodKey): CallPlan {
                 // Consume the caller's Result at each binding. Each callee generates its own tainted Result.
                 val identity = StatementSummary(setOf(static, AccessPathBase.Zero, AccessPathBase.Return),
-                    listOf(MicroEdge.of(keepEdge(static)), MicroEdge.of(ZERO_KEEP)), emptyList(), emptyMap())
+                    listOf(MicroEdge.of(keepEdge(static)), MicroEdge.of(ZERO_KEEP)), emptyMap())
                 return CallPlan(setOf(static, AccessPathBase.Zero, AccessPathBase.Return), listOf(
                     CallStage.Edges(BEFORE, BOUND, BIND_IN, identity),
                     CallStage.Actions(BOUND, ADDED, emptyList()),

@@ -36,7 +36,6 @@ internal class FormStorageCounts {
                 is RuleStatement -> {
                     ruleStatements++
                     include(value.summary)
-                    include(value.endFacts)
                     include(value.sinks)
                     for (sink in value.sinks) include(sink)
                 }
@@ -45,10 +44,7 @@ internal class FormStorageCounts {
                     include(value.rules)
                     include(value.entryMarks)
                 }
-                is SinkRule -> {
-                    include(value.patterns)
-                    include(value.endFacts)
-                }
+                is SinkRule -> include(value.patterns)
             }
         }
     }

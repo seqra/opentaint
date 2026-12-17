@@ -253,7 +253,6 @@ class MethodAnalysisFixtures(
     var onProcess: ((MethodKey, EdgeDelta) -> Unit)? = null
     var onCut: ((Cut, Facts) -> Unit)? = null
     var sinkCheck: ((PremiseKey, CommonInst, Facts, List<SinkRule>) -> Triggers)? = null
-    val triggerSeedCalls = ArrayList<Pair<CommonInst, SinkRule>>()
     val sinkSeedCalls = ArrayList<CommonInst>()
     val sinkEvaluations = ArrayList<Pair<SinkRule, Layer>>()
 
@@ -373,11 +372,7 @@ class MethodAnalysisFixtures(
         private val key get() = core.key
         override val conjunctions: ConjunctionStore? get() =
             error("Standing conjunction storage requires an explicit test service")
-        private val triggered = HashSet<Pair<CommonInst, SinkRule>>()
         override fun addMarkRequest(premise: InitialAp, mark: TaintMark) { requests += premise to RequestKind.Mark(mark) }
-        override fun conjunction(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,
-                                 sink: (PremiseKey, Facts) -> Unit): Unit =
-            error("Standing conjunctions require an explicit test service")
         override fun checkSinks(premise: PremiseKey, node: CommonInst, facts: Facts, sinks: List<SinkRule>): Triggers {
             sinkCheck?.let { check ->
                 return check(premise, node, facts, sinks).also { sinkEvaluations += it.fired }
@@ -398,8 +393,7 @@ class MethodAnalysisFixtures(
                             fired += sink to result.facts.layer
                             vulnerabilities.add(VulnerabilityKey(sink.rule, key.method, node),
                                 SinkWitness(sink.alternative, key,
-                                    listOf(SinkEdge(premise, result.facts.layer, result.facts)), config.index,
-                                    sink.endFacts.map { it.edge.to }))
+                                    listOf(SinkEdge(premise, result.facts.layer, result.facts)), config.index))
                         }
                     }
                 }
@@ -414,17 +408,9 @@ class MethodAnalysisFixtures(
                 if (seed is Seed.Sink) seedFact(seed.requirement, emit)
             }
         }
-        override fun fireTriggerSeeds(node: CommonInst, sink: SinkRule, emit: (Facts) -> Unit) {
-            if (!triggered.add(node to sink)) return
-            triggerSeedCalls += node to sink
-            for (literal in sink.seedPatterns()) {
-                cancellation.checkpoint()
-                seedFact(literal, emit)
-            }
-        }
         private fun seedFact(pattern: Pattern, emit: (Facts) -> Unit) =
             core.cut(Cut.SEED, manager.zero, ops.targetTree(pattern.fact, Layer.NORMAL)) { _, facts -> emit(facts) }
-        override fun freeze() { triggered.clear() }
+        override fun freeze() = Unit
     }
 
     private object NoCalls : MethodCallServices {
@@ -447,7 +433,7 @@ class MethodAnalysisFixtures(
             val complete = core.work(quantum)
             val delivered = pumpQuestions()
             // An answer delivered after work() returned can schedule a new initial/fact delta.
-            if (complete && !delivered && !core.localServices.hasPendingRequests && questionQueue.isEmpty()) return attempts
+            if (complete && !delivered && questionQueue.isEmpty()) return attempts
         }
     }
     fun field(name: String): Int = store.field(name)

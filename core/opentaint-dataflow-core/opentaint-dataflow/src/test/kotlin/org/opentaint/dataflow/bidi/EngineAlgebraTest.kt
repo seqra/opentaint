@@ -23,7 +23,7 @@ class EngineAlgebraTest {
             val mt = f.groupMark(f.mark("T"))
             val me = MicroEdge.of(PathEdge(PathFact(x, emptyList(), Tail.STAR, MarkSlot.STAR),
                 PathFact(y, emptyList(), Tail.STAR, MarkSlot.STAR), ExclusionSet.Empty))
-            val summary = StatementSummary(setOf(x), listOf(me), emptyList(), emptyMap())
+            val summary = StatementSummary(setOf(x), listOf(me), emptyMap())
             val input = f.fact(x, listOf(field), mark = mt, layer = Layer.DEMAND)
             val premise = f.manager.initial(f.pattern(x, tail = Tail.STAR, mark = mt))
             val expected = Conclusion(PathFact(y, listOf(field), Tail.EXACT, mt), ExclusionSet.Empty, true)
@@ -41,7 +41,7 @@ class EngineAlgebraTest {
                     assertSame(otherPremise, output.single().first)
                 } else assertTrue(output.isEmpty())
             }
-            val killed = StatementSummary(setOf(x), emptyList(), emptyList(), emptyMap())
+            val killed = StatementSummary(setOf(x), emptyList(), emptyMap())
             assertTrue(applyMethodForm(core, MethodFormMode.STATEMENT, killed, premise, input,
                 Place(f.inst(1), true, true)).isEmpty())
             assertTrue(f.requests.isEmpty())
@@ -58,7 +58,7 @@ class EngineAlgebraTest {
             val u = f.mark("U")
             val me = MicroEdge.of(PathEdge(PathFact(x, emptyList(), Tail.STAR, MarkSlot.STAR),
                 PathFact(y, emptyList(), Tail.STAR, MarkSlot.STAR), ExclusionSet.of(intArrayOf(h))))
-            val summary = StatementSummary(setOf(x), listOf(me), emptyList(), emptyMap())
+            val summary = StatementSummary(setOf(x), listOf(me), emptyMap())
             val mx = MarkSlot.Star(MarkSet(intArrayOf(u.id)))
             val inputs = listOf(
                 f.fact(x, tail = Tail.STAR, mark = mx, exclusion = ExclusionSet.of(intArrayOf(g))) to
@@ -87,7 +87,7 @@ class EngineAlgebraTest {
                 PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty)
             val me = MicroEdge(checkNotNull(revEdge(forward)), forward)
             assertTrue(me.may)
-            val summary = StatementSummary(setOf(y), listOf(me), emptyList(), emptyMap())
+            val summary = StatementSummary(setOf(y), listOf(me), emptyMap())
             val input = f.fact(y, mark = mt)
             val premise = f.manager.initial(f.pattern(y, mark = mt))
             for (mode in MethodFormMode.entries) {
@@ -110,7 +110,7 @@ class EngineAlgebraTest {
             val input = f.fact(AccessPathBase.ClassStatic, tail = Tail.STAR, mark = MarkSlot.STAR)
             val edge = MicroEdge.of(PathEdge(PathFact(AccessPathBase.ClassStatic, path, Tail.STAR, MarkSlot.STAR),
                 PathFact(y, emptyList(), Tail.STAR, MarkSlot.STAR), ExclusionSet.Empty))
-            val summary = StatementSummary(setOf(AccessPathBase.ClassStatic), listOf(edge), emptyList(), emptyMap())
+            val summary = StatementSummary(setOf(AccessPathBase.ClassStatic), listOf(edge), emptyMap())
             assertTrue(applyMethodForm(core, MethodFormMode.STATEMENT, summary, premise, input,
                 Place(f.inst(1), true, true)).isEmpty())
             assertTrue(f.requests.isEmpty(), "Catalog refinement has no runtime position request")
@@ -133,7 +133,7 @@ class EngineAlgebraTest {
                 val source = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(y, emptyList(), Tail.EXACT, mt), ExclusionSet.Empty))
                 val seeds = if (seeded) SeedIndex.of(listOf(Seed.Source(f.key, f.inst(1), source.forward))) else SeedIndex.EMPTY
                 val core = f.core(index = 3, seeds = seeds)
-                val summary = StatementSummary(setOf(AccessPathBase.Zero), listOf(source), emptyList(), emptyMap())
+                val summary = StatementSummary(setOf(AccessPathBase.Zero), listOf(source), emptyMap())
                 val expected = setOf(Conclusion(PathFact(y, emptyList(), Tail.EXACT, mt), ExclusionSet.Empty, false))
                 for (mode in listOf(MethodFormMode.STATEMENT, MethodFormMode.STAGE)) {
                     val output = applyMethodForm(core, mode, summary, f.manager.zero, Reach.NORMAL, Place(f.inst(1), true, true))
@@ -155,7 +155,7 @@ class EngineAlgebraTest {
             val mt = MarkSlot.Concrete(f.mark("T"))
             val forward = PathEdge(ZERO_FACT, PathFact(y, emptyList(), Tail.ANY_TAINT, mt), ExclusionSet.Empty)
             val reversed = MicroEdge(checkNotNull(revEdge(forward)), forward)
-            val summary = StatementSummary(setOf(y), listOf(reversed), emptyList(), emptyMap())
+            val summary = StatementSummary(setOf(y), listOf(reversed), emptyMap())
             val premise = f.manager.initial(f.pattern(y, mark = mt))
             repeat(2) {
                 val result = applyMethodForm(core, MethodFormMode.STATEMENT, summary, premise, f.fact(y, mark = mt),

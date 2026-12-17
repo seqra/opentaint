@@ -37,7 +37,7 @@ class LoopBlockStaticExitRulesOnceTest {
                 staticOperation(StaticOperation.MarkInput(OperationId(form,
                     action = ActionId(occurrence, ActionRole.MARK_INPUT, 0)), condition))
             }.build()
-            f.exitRules(4, ExitRules(RuleStatement(statement, StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            f.exitRules(4, ExitRules(RuleStatement(statement, emptyList()), false, emptySet()))
             var exitAssignments = 0
             f.onCut = { cut, facts ->
                 if (cut == Cut.EXIT_RULES && f.ops.leaves(facts).any {

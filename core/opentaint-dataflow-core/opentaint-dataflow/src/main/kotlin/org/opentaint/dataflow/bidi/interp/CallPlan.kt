@@ -16,23 +16,21 @@ enum class CallPoint { BEFORE, BOUND, ADDED, RETURNED, REWRITTEN, AFTER }
 
 /** Stage kind selects source places, statement edges and identity-candidate updates. */
 enum class StageKind {
-    BIND_IN, END_FACTS, SOURCES, UNRESOLVED, CONSTRUCTOR, BIND_BACK, ALIASES, PASS_OVER;
+    BIND_IN, SOURCES, UNRESOLVED, CONSTRUCTOR, BIND_BACK, ALIASES, PASS_OVER;
 
     val statementEdges: Boolean get() = this == SOURCES || this == UNRESOLVED
 }
 
 /** Null means no producing stage has classified this result. Other stages preserve that state. */
 fun StageKind.identityCandidateOf(me: MicroEdge?, prev: Boolean?): Boolean? = when (this) {
-    StageKind.SOURCES, StageKind.END_FACTS -> false
+    StageKind.SOURCES -> false
     StageKind.UNRESOLVED -> me?.isIdentity == true
     StageKind.CONSTRUCTOR -> true
     else -> prev
 }
 
-/** Forward stage selection. Reversed end facts retain the sink as a trigger, without selecting inputs. */
+/** Forward stage selection. */
 sealed interface Guard {
-    class SinkTriggered(val sink: SinkRule) : Guard
-
     data object MemoryEffect : Guard {
         fun admits(identityCandidate: Boolean, layer: Layer): Boolean = layer == Layer.DEMAND || !identityCandidate
 
@@ -157,23 +155,15 @@ sealed interface CallStage {
     val to: CallPoint
     fun reversed(): CallStage
 
-    /** A summary is applied in STAGE mode. A backward trigger fires after an end-fact edge gives a result. */
+    /** A summary is applied in STAGE mode. */
     data class Edges(
         override val from: CallPoint,
         override val to: CallPoint,
         val kind: StageKind,
         val summary: StatementSummary,
         val guard: Guard? = null,
-        val trigger: SinkRule? = null,
     ) : CallStage {
-        init {
-            check(trigger == null || (kind == StageKind.END_FACTS && guard == null)) {
-                "A backward sink trigger belongs to an unguarded END_FACTS stage"
-            }
-        }
-
-        override fun reversed(): Edges = Edges(to, from, kind, summary.reversed(), guard = null,
-            trigger = (guard as? Guard.SinkTriggered)?.sink)
+        override fun reversed(): Edges = Edges(to, from, kind, summary.reversed(), guard = null)
     }
 
     /** Cleaners and the rewriter keep one ordered, immutable action chain. */
@@ -265,11 +255,7 @@ class CallPlan(
         if (stagesFrom is CallPointDirectory) stagesFrom.storage(counts)
         else ownedDirectoryStorage(stagesFrom, counts)
         for (stage in stages) when (stage) {
-            is CallStage.Edges -> {
-                counts.include(stage.summary)
-                (stage.guard as? Guard.SinkTriggered)?.let { counts.include(it.sink) }
-                stage.trigger?.let(counts::include)
-            }
+            is CallStage.Edges -> counts.include(stage.summary)
             is CallStage.Actions -> {
                 counts.include(stage.steps)
                 stage.returnGroupSchedule?.storage(counts)

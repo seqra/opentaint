@@ -70,11 +70,11 @@ class AnyKindStartAuditTest {
         val r = AccessPathBase.LocalVar(0)
         val m = p.method("t-start m", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         p.statement(m, 1, StatementSummary(setOf(AccessPathBase.Zero, x, ret), listOf(MicroEdge.of(ZERO_KEEP),
-            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, listOf(g), ret, emptyList()))), emptyList(), emptyMap()))
+            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, listOf(g), ret, emptyList()))), emptyMap()))
         val w = p.method("t-start w", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         call(f, w, 1, m, x, x, r)
-        val sink = SinkRule(f.rule("t-start sink"), 0, listOf(p.pattern(r, tail = Tail.ANY, mark = t)), emptyList())
-        p.exit(w, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+        val sink = SinkRule(f.rule("t-start sink"), 0, listOf(p.pattern(r, tail = Tail.ANY, mark = t)))
+        p.exit(w, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         val v = AccessPathBase.LocalVar(0); val c = AccessPathBase.LocalVar(1); val u = AccessPathBase.LocalVar(2)
         val root = p.method("t-start root", listOf(listOf(1), listOf(2), listOf(3), listOf(4), listOf(5), emptyList()), 5).key()
         p.statement(root, 1, f.summary(ZERO_KEEP, PathEdge(ZERO_FACT, PathFact(v, emptyList(), Tail.ANY_TAINT, t), none),

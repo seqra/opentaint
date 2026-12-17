@@ -80,12 +80,11 @@ class AcyclicTerminationBaselineTest {
 
         val callee = if (case.wrapper) straight("wrapper", 2).also { call(it, 1, x, result, choose) } else choose
         p.entry(root, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT,
-            PathFact(locals.first(), path(case.producer), Tail.ANY_TAINT, mark), ExclusionSet.Empty)),
-            StatementSummary.EMPTY, emptyList()))
+            PathFact(locals.first(), path(case.producer), Tail.ANY_TAINT, mark), ExclusionSet.Empty)), emptyList()))
         repeat(case.calls) { call(root, it + 1, locals[it], locals[it + 1], callee) }
         val observer = SinkRule(f.rule("observe"), 0,
-            listOf(p.pattern(locals.last(), tail = Tail.ANY, mark = mark)), emptyList())
-        p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+            listOf(p.pattern(locals.last(), tail = Tail.ANY, mark = mark)))
+        p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observer)), false, emptySet()))
         val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)
         val report = driver.analyze(listOf(root))

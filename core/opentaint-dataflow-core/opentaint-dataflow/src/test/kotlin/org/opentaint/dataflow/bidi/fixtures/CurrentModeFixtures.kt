@@ -110,13 +110,13 @@ class CurrentModeFixtures : AutoCloseable {
         Pattern(PathFact(base, path, tail, mark), exclusion)
     private fun summary(vararg edges: PathEdge): StatementSummary = actual.summary(*edges)
     private fun source(vararg edges: PathEdge): RuleStatement =
-        RuleStatement(summary(ZERO_KEEP, *edges), StatementSummary.EMPTY, emptyList())
+        RuleStatement(summary(ZERO_KEEP, *edges), emptyList())
     private fun gen(base: AccessPathBase, mark: TaintMark, tail: Tail = Tail.EXACT): PathEdge =
         PathEdge(ZERO_FACT, PathFact(base, emptyList(), tail, MarkSlot.Concrete(mark)), ExclusionSet.Empty)
     private fun sink(rule: RuleId, base: AccessPathBase, mark: TaintMark, path: List<Int> = emptyList()): SinkRule =
-        SinkRule(rule, 0, listOf(p(base, path, mark = MarkSlot.Concrete(mark))), emptyList())
+        SinkRule(rule, 0, listOf(p(base, path, mark = MarkSlot.Concrete(mark))))
     private fun sinks(key: MethodKey, index: Int, vararg sinks: SinkRule) {
-        program.exit(key, index, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+        program.exit(key, index, ExitRules(RuleStatement(StatementSummary.EMPTY,
             sinks.toList()), false, emptySet()))
     }
     private fun resolved(callee: MethodKey, input: AccessPathBase, output: AccessPathBase): CallPlan =

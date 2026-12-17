@@ -17,9 +17,9 @@ class NeutralBatchEngineTest {
     private fun actor(f: MethodAnalysisFixtures, observe: Boolean): RunMethodAnalyzer {
         val field = f.field("field")
         f.statement(0, StatementSummary(setOf(argument),
-            listOf(MicroEdge.of(starEdge(argument, listOf(field), local, emptyList()))), emptyList(), emptyMap()))
+            listOf(MicroEdge.of(starEdge(argument, listOf(field), local, emptyList()))), emptyMap()))
         f.statement(1, StatementSummary(setOf(local),
-            listOf(MicroEdge.of(starEdge(local, emptyList(), returned, emptyList()))), emptyList(), emptyMap()))
+            listOf(MicroEdge.of(starEdge(local, emptyList(), returned, emptyList()))), emptyMap()))
         val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
         return f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices), observe = observe)
     }
@@ -86,7 +86,7 @@ class NeutralBatchEngineTest {
             val id = RuleOccurrenceId(FormKey(FormOwner(), f.key.method, f.key, f.inst(1)), RuleKind.CALL_SOURCE, 0)
             val source = SourceRuleOccurrence(id, condition, listOf(SourceAction(ActionId(id, ActionRole.SOURCE, 0),
                 PathFact(returned, emptyList(), Tail.EXACT, t))))
-            f.statement(1, StatementSummary(setOf(local), emptyList(), emptyList(), emptyMap(), sources = listOf(source)))
+            f.statement(1, StatementSummary(setOf(local), emptyList(), emptyMap(), sources = listOf(source)))
             initials(f).forEach(actor::addInitial)
             f.drain(actor, quantum = 2)
             assertTrue(actor.neutralBatchApplications > 0)

@@ -140,7 +140,7 @@ class CumulativeSubscriptionEquivalenceTest {
             val cleaner = Cleaner(returned, f.manager.path(listOf(a, b)), CleanReach.EXACT, t)
             val remap = StatementSummary(setOf(returned), listOf(
                 MicroEdge.of(starEdge(returned, emptyList(), alias, listOf(a, b))),
-                MicroEdge.of(keepEdge(returned))), emptyList(), emptyMap())
+                MicroEdge.of(keepEdge(returned))), emptyMap())
             val plan = CallPlan(setOf(x, returned, alias), listOf(
                 CallStage.Callees(CallPoint.ADDED, CallPoint.RETURNED, listOf(callee)),
                 CallStage.Actions(CallPoint.RETURNED, CallPoint.REWRITTEN, listOf(CleanStep.Clean(cleaner))),
@@ -199,7 +199,7 @@ class CumulativeSubscriptionEquivalenceTest {
             if (actor.mode.run1) expectedRequests += header to RequestKind.Mark(checkNotNull(groups).atom(u))
             val reference = SelectedFormsReference(f.ops, SelectedReferenceAlgebra(actor.mode,
                 request = { pr, kind -> expectedRequests += pr to kind }, allows = { _, _ -> true },
-                hit = { _, _ -> }, manager = f.manager, join = { _, _, _, _, _ -> error("No ND in this control") }),
+                hit = { _, _ -> }, manager = f.manager),
                 run1AliasAdmission = actor.mode.run1)
             val expected = ArrayList<Conclusion>()
             for (leaf in accepted.filter { oracle.selects(j.toPattern(), it, actor.mode.restricted) }) {

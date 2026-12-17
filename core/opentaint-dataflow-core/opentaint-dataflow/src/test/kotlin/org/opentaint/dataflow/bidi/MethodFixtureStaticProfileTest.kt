@@ -47,7 +47,7 @@ class MethodFixtureStaticProfileTest {
             val edge = PathEdge(PathFact(STATIC, from.pathData.toList(), Tail.STAR, MarkSlot.STAR),
                 PathFact(STATIC, to.pathData.toList(), Tail.STAR, MarkSlot.Star(f.manager.markSetOf(t))),
                 ExclusionSet.Empty)
-            f.statement(0, StatementSummary(setOf(STATIC), listOf(MicroEdge.of(edge)), emptyList(), emptyMap()))
+            f.statement(0, StatementSummary(setOf(STATIC), listOf(MicroEdge.of(edge)), emptyMap()))
             f.core()
             val profile = f.historicalStaticProfiles()[f.key.method]
             assertTrue(profile.footprint.owns(from.cls, from.field))

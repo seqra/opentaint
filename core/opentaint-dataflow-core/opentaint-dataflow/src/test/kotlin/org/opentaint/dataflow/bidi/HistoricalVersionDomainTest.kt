@@ -34,7 +34,7 @@ class HistoricalVersionDomainTest {
     private fun forbiddenStage(kind: StageKind, guard: Guard? = null): Unit = FiniteProgramFixtures().use { f ->
         val key = f.method("forbidden $kind", listOf(emptyList()), 0).key()
         f.call(key, 0, CallPlan(setOf(x), listOf(CallStage.Edges(CallPoint.BEFORE, CallPoint.AFTER,
-            kind, StatementSummary(setOf(x), listOf(MicroEdge.of(keepEdge(x))), emptyList(), emptyMap()), guard)),
+            kind, StatementSummary(setOf(x), listOf(MicroEdge.of(keepEdge(x))), emptyMap()), guard)),
             emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
         assertFailsWith<IllegalStateException> { HistoricalF71.validate(f, ProgramRunInputs(listOf(key), emptyList(), emptyList(), emptyList())) }
     }
@@ -43,20 +43,5 @@ class HistoricalVersionDomainTest {
     fun `historical declared domain rejects alias stages`(): Unit = forbiddenStage(StageKind.ALIASES)
 
     @Test
-    fun `historical declared domain rejects end fact stages`(): Unit = forbiddenStage(StageKind.END_FACTS)
-
-    @Test
     fun `historical declared domain rejects guarded stages`(): Unit = forbiddenStage(StageKind.UNRESOLVED, Guard.MemoryEffect)
-
-    @Test
-    fun `historical declared domain rejects exit GEN conjunctions`(): Unit = FiniteProgramFixtures().use { f ->
-        val key = f.method("forbidden exit conjunction", listOf(emptyList()), 0).key()
-        val t = MarkSlot.Concrete(f.mark("T"))
-        val u = MarkSlot.Concrete(f.mark("U"))
-        val edge = ConjunctiveEdge(listOf(f.pattern(x, mark = t), f.pattern(AccessPathBase.Argument(1), mark = u)),
-            PathFact(ret, emptyList(), Tail.EXACT, t))
-        val end = StatementSummary(emptySet(), emptyList(), listOf(edge), emptyMap())
-        f.exit(key, 0, ExitRules(RuleStatement(StatementSummary.EMPTY, end, emptyList()), false, emptySet()))
-        assertFailsWith<IllegalStateException> { HistoricalF71.validate(f, ProgramRunInputs(listOf(key), emptyList(), emptyList(), emptyList())) }
-    }
 }

@@ -33,15 +33,15 @@ class UniformCoverageOriginAuditTest {
             fun transfer(from: AccessPathBase, to: AccessPathBase, path: List<Int>) = StatementSummary(
                 setOf(AccessPathBase.Zero, from, to),
                 listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(from)),
-                    MicroEdge.of(starEdge(from, path, to, emptyList()))), emptyList(), emptyMap())
+                    MicroEdge.of(starEdge(from, path, to, emptyList()))), emptyMap())
             p.statement(root, 3, transfer(x, a, listOf(field)))
             p.statement(root, 4, transfer(a, b, listOf(field)))
             p.statement(root, 5, transfer(b, merged, listOf(field)))
             p.statement(root, 6, transfer(merged, r, emptyList()))
             val observer = SinkRule(f.rule("shared observer"), 0,
-                listOf(p.pattern(r, tail = Tail.ANY, mark = mark)), emptyList())
+                listOf(p.pattern(r, tail = Tail.ANY, mark = mark)))
             val end = p.inst(root, 7)
-            p.exit(root, 7, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+            p.exit(root, 7, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(observer)), false, emptySet()))
             val exactTrack = p.pattern(r, listOf(field), Tail.EXACT, mark)
             val normalRuns = linkedSetOf<Int>()

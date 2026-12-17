@@ -32,7 +32,7 @@ class LoopBlockNoLeaveTest {
     CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,f.summary(keepEdge(x),ZERO_KEEP))
    ),emptyList(),BEFORE,AFTER))
    p.statement(b,4,MicroEdgeBuilder().apply { read(x,x,listOf(fld)) }.build())
-   val sink=SinkRule(f.rule("loop-root-sink"),0,listOf(p.pattern(x,mark=t)),emptyList())
+   val sink=SinkRule(f.rule("loop-root-sink"),0,listOf(p.pattern(x,mark=t)))
    p.call(b,5,CallPlan(setOf(x),listOf(
     CallStage.Edges(BEFORE,BOUND,BIND_IN,f.summary(keepEdge(x),ZERO_KEEP)),
     CallStage.Actions(BOUND,ADDED,emptyList()),

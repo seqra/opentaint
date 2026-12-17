@@ -118,10 +118,6 @@ internal class JIRCallPlanBuilder(
         val back = bindBack()
         val stages = buildList {
             add(Edges(BEFORE, BOUND, BIND_IN, bindIn()))
-            for (sink in sinks) if (sink.endFacts.isNotEmpty())
-                add(Edges(BOUND, REWRITTEN, END_FACTS, MicroEdgeBuilder().apply {
-                    sink.endFacts.forEach { edge(it.edge) }
-                }.buildStage(), Guard.SinkTriggered(sink)))
             add(Edges(BOUND, REWRITTEN, SOURCES, sources(sinks, zeroCanReturn)))
             add(Actions(BOUND, ADDED, cleanSteps()))
             if (callees.isNotEmpty()) add(Callees(ADDED, RETURNED, callees))

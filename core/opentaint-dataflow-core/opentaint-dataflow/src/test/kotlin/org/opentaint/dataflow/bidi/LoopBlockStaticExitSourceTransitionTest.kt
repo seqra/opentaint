@@ -44,7 +44,7 @@ class LoopBlockStaticExitSourceTransitionTest {
             val tm = MarkSlot.Concrete(t)
             val um = MarkSlot.Concrete(u)
             val sourceT = PathEdge(ZERO_FACT, PathFact(returned, emptyList(), Tail.EXACT, tm), ExclusionSet.Empty)
-            p.entry(producer, RuleStatement(f.summary(ZERO_KEEP, sourceT), StatementSummary.EMPTY, emptyList()))
+            p.entry(producer, RuleStatement(f.summary(ZERO_KEEP, sourceT), emptyList()))
 
             fun call(callee: MethodKey, output: AccessPathBase): CallPlan = CallPlan(setOf(STATIC, output), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, keepEdge(STATIC))),
@@ -92,11 +92,11 @@ class LoopBlockStaticExitSourceTransitionTest {
                 staticOperation(StaticOperation.MarkInput(OperationId(form,
                     action = ActionId(occurrence, ActionRole.MARK_INPUT, 0)), condition))
             }.build()
-            p.exit(copy, 7, ExitRules(RuleStatement(exitSourceSummary, StatementSummary.EMPTY, emptyList()),
+            p.exit(copy, 7, ExitRules(RuleStatement(exitSourceSummary, emptyList()),
                 false, emptySet()))
 
             val sink = SinkRule(f.rule("static exit source caller sink U"), 0,
-                listOf(p.pattern(b, mark = um)), emptyList())
+                listOf(p.pattern(b, mark = um)))
             val identity = f.summary(ZERO_KEEP, keepEdge(b))
             p.call(root, 4, CallPlan(setOf(b), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, identity),

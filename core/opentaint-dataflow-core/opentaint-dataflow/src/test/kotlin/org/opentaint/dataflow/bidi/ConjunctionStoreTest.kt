@@ -66,8 +66,7 @@ class ConjunctionStoreTest {
 
     @Test
     fun `repeated literal positions retain separate slots and one accepted input may satisfy both`(): Unit = with(v) {
-        val literal = fixture.pattern(path = p(f))
-        val rule = ConjunctiveEdge(listOf(literal, literal, literal), fixture.pattern(path = p(g)).fact)
+        val rule = Any()
         val input = ConjunctionStore.Input(premise(), Layer.NORMAL, pack(leaf(p(f))))
         for (order in orders(listOf(0, 1, 2))) {
             val store = ConjunctionStore(m)
@@ -126,9 +125,7 @@ class ConjunctionStoreTest {
 
     @Test
     fun `alternatives rule objects statements and method-owned contexts never supply each other's slots`(): Unit = with(v) {
-        val literal = fixture.pattern(path = p(f))
-        fun rule() = ConjunctiveEdge(listOf(literal, literal), fixture.pattern(path = p(g)).fact)
-        val rules = listOf(rule(), rule(), Any(), Any())
+        val rules = listOf(Any(), Any(), Any(), Any())
         val statements = listOf(fixture.inst(1), fixture.inst(2))
         val contexts = listOf(fixture.key("first"), fixture.key("second"))
         val stores = contexts.associateWith { ConjunctionStore(m) }

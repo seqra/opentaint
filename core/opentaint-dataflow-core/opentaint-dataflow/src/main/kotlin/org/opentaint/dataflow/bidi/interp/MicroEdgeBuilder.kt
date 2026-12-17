@@ -5,17 +5,15 @@ import org.opentaint.dataflow.ap.ifds.access.util.AccessorIdx
 import org.opentaint.dataflow.ap.ifds.access.util.AccessorInterner.Companion.isFieldAccessor
 import org.opentaint.dataflow.bidi.ap.CleanReach
 import org.opentaint.dataflow.bidi.ap.Cleaner
-import org.opentaint.dataflow.bidi.ap.ConjunctiveEdge
 import org.opentaint.dataflow.bidi.ap.PathEdge
 import org.opentaint.dataflow.bidi.ap.TaintMark
 import org.opentaint.dataflow.bidi.ap.TypeFilter
 
-/** Build forward forms in insertion order. Supplied edges and conjunctions retain their identities. */
+/** Build forward forms in insertion order. Supplied edges retain their identities. */
 class MicroEdgeBuilder {
     private val touched = LinkedHashSet<AccessPathBase>()
     private val edges = LinkedHashSet<PathEdge>()
     private val sourceEdges = ArrayList<MicroEdge>()
-    private val conjunctions = LinkedHashSet<ConjunctiveEdge>()
     private val sources = ArrayList<SourceRuleOccurrence>()
     private val staticOperations = ArrayList<StaticOperation>()
     private val operand = LinkedHashMap<AccessPathBase, TypeFilter>()
@@ -25,7 +23,6 @@ class MicroEdgeBuilder {
     fun edge(e: PathEdge) { edges += e }
     /** Source occurrences remain separate even when their transfer tuples are equal. */
     fun sourceEdge(e: PathEdge, id: ActionId) { sourceEdges += MicroEdge(e, e, actionId = id) }
-    fun conjunction(c: ConjunctiveEdge) { conjunctions += c }
     fun source(source: SourceRuleOccurrence) { sources += source }
     fun staticOperation(operation: StaticOperation) { staticOperations += operation }
 
@@ -83,18 +80,14 @@ class MicroEdgeBuilder {
         }
     }
 
-    /** Statement forms retain touched bases, conjunctions, and both filter maps. */
+    /** Statement forms retain touched bases and both filter maps. */
     fun build(): StatementSummary = StatementSummary(touched, edges.map(MicroEdge::of) + sourceEdges,
-        conjunctions.toList(), operand, result, sources, staticOperations)
+        operand, result, sources, staticOperations)
 
     /** Every plain or conjunctive endpoint belongs to the stage's touched set. */
     fun buildStage(): StatementSummary {
         edges.forEach { touch(it.from.base); touch(it.to.base) }
         sourceEdges.forEach { touch(it.edge.from.base); touch(it.edge.to.base) }
-        conjunctions.forEach { c ->
-            c.literals.forEach { touch(it.fact.base) }
-            touch(c.target.base)
-        }
         sources.forEach { source ->
             source.predicate.leaves.forEach { touch(it.fact.base) }
             source.actions.forEach { touch(it.target.base) }
@@ -103,7 +96,7 @@ class MicroEdgeBuilder {
     }
 
     /** GEN uses plain edges only; its caller retains the input. */
-    fun buildGen(): StatementSummary = StatementSummary(emptySet(), edges.map(MicroEdge::of) + sourceEdges, emptyList(), emptyMap(), staticOperations = staticOperations)
+    fun buildGen(): StatementSummary = StatementSummary(emptySet(), edges.map(MicroEdge::of) + sourceEdges, emptyMap(), staticOperations = staticOperations)
 }
 
 /** A named field cleaner is an ordinary read, one temporary cleaner, and an ordinary strong write. */

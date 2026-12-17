@@ -16,7 +16,6 @@ import org.opentaint.dataflow.util.Cancellation
 import kotlin.test.*
 
 class MethodLocalServicesTest {
-    private val argument = AccessPathBase.Argument(0)
     private val result = AccessPathBase.Return
 
     private fun core(f: MethodAnalysisFixtures, index: Int = 1,
@@ -58,16 +57,12 @@ class MethodLocalServicesTest {
             assertTrue(answer.parts.isEmpty())
             assertTrue(answer.fired.isEmpty())
             assertTrue(actor.targets.isEmpty())
-            val edge = ConjunctiveEdge(listOf(f.pattern(), f.pattern()), f.pattern(result).fact)
-            assertFails { service.conjunction(edge, premise, input, f.inst(1)) { _, _ ->
-                fail("A backward form has independent branches rather than a conjunction")
-            } }
             assertNull(service.conjunctions)
             assertTrue(actor.summaries.all().none())
         }
     }
 
-    @Test fun `cancellation precedes abstraction interest link literal and sink mutations and does not poison late answers`(): Unit {
+    @Test fun `cancellation precedes abstraction interest link and sink mutations and does not poison late answers`(): Unit {
         MethodAnalysisFixtures().use { f ->
             val (actor, service) = core(f)
             val policy = f.manager.initial(f.pattern(tail = Tail.STAR, mark = MarkSlot.STAR))
@@ -76,27 +71,15 @@ class MethodLocalServicesTest {
             val input = f.run1Fact()
             val ref = CallerRef(f.store.key("caller"), f.manager.zero, Layer.NORMAL, f.inst(1))
             val sink = sink(listOf(f.pattern()))
-            val conjunction = ConjunctiveEdge(listOf(f.pattern(argument), f.pattern(result)),
-                f.pattern(AccessPathBase.This).fact)
             f.cancellation.cancel()
             assertFailsWith<Cancellation.Cancelled> { service.addMarkRequest(policy, request) }
             assertFailsWith<Cancellation.Cancelled> { actor.addLink(ref, Layer.NORMAL, input) }
-            assertFailsWith<Cancellation.Cancelled> {
-                service.conjunction(conjunction, premise, input, f.inst(1)) { _, _ -> fail("Cancelled join") }
-            }
             assertFailsWith<Cancellation.Cancelled> { service.checkSinks(premise, f.inst(1), input, listOf(sink)) }
             f.cancellation.activate()
             val abstraction = assertNotNull(actor.abstraction)
-            assertFalse(abstraction.hasPending)
             assertTrue(mapFields(abstraction).all { it.isEmpty() }, "A cancelled demand did not install interest")
             assertTrue(actor.initials.all().none())
             assertTrue(actor.targets.isEmpty())
-            val other = f.run1Fact(result)
-            val otherPremise = f.manager.initial(f.run1Pattern(result))
-            service.conjunction(conjunction, otherPremise, other, f.inst(1)) { _, _ ->
-                fail("The cancelled first literal cannot remain in the store")
-            }
-
             f.admit(actor, ref, Layer.DEMAND, input)
             f.drain(actor, quantum = 1)
             assertEquals(setOf(policy), actor.initials.all().toSet(),
@@ -105,14 +88,6 @@ class MethodLocalServicesTest {
             f.drain(actor, quantum = 1)
             assertEquals(setOf(policy, premise), actor.initials.all().toSet(),
                 "A later real interest must still replay the already admitted supplier")
-            val joins = ArrayList<PremiseKey>()
-            service.conjunction(conjunction, premise, input, f.inst(1)) { joined, facts ->
-                joins += joined
-                assertEquals(Layer.DEMAND, facts.layer)
-            }
-            assertEquals(setOf(premise, otherPremise), joins.toSet(),
-                "The cancelled input must not block either origin of the later complete literal join")
-            assertEquals(2, joins.size)
             assertEquals(listOf(sink to Layer.DEMAND), service.checkSinks(premise, f.inst(1), input, listOf(sink)).fired)
             assertEquals(setOf(TargetSummary(premise, Target.DemandTarget)), actor.targets,
                 "A cancelled sink check must not poison the later complete Target")
@@ -124,9 +99,8 @@ class MethodLocalServicesTest {
         for (projected in listOf(false, true)) MethodAnalysisFixtures().use { f ->
             val full = sink(listOf(f.pattern()))
             val grouped = full.patterns.map { pattern -> pattern.copy(fact = pattern.fact.copy(mark = f.groupMark())) }
-            val selected = if (projected) SinkRule(full.rule, full.alternative, grouped, emptyList()) else full
-            if (projected) f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                StatementSummary.EMPTY, listOf(full)), false, emptySet()))
+            val selected = if (projected) SinkRule(full.rule, full.alternative, grouped) else full
+            if (projected) f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(full)), false, emptySet()))
             val (actor, service) = core(f)
             val premise = f.manager.initial(f.run1Pattern())
             service.checkSinks(premise, f.inst(2), f.run1Fact(), listOf(selected))
@@ -143,38 +117,29 @@ class MethodLocalServicesTest {
             val sink = sink(listOf(requirement))
             val seeds = SeedIndex.of(listOf(Seed.Sink(sink.rule, f.key, f.inst(1), requirement)))
             // R1 reads the unary flag of a legacy seed from the sink alternatives at the site (K1).
-            f.exitRules(1, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            f.exitRules(1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val (actor, service) = core(f, 2, seeds)
             val emitted = ArrayList<Facts>()
             f.cancellation.cancel()
             assertFailsWith<Cancellation.Cancelled> { service.fireSinkSeeds(f.inst(1), emitted::add) }
-            assertFailsWith<Cancellation.Cancelled> { service.fireTriggerSeeds(f.inst(1), sink, emitted::add) }
             f.cancellation.activate()
             assertTrue(emitted.isEmpty())
             assertTrue(f.cuts.isEmpty())
-            assertEquals(0L, actor.triggerSeeds)
             service.fireSinkSeeds(f.inst(1), emitted::add)
-            service.fireTriggerSeeds(f.inst(1), sink, emitted::add)
-            service.fireTriggerSeeds(f.inst(1), sink, emitted::add)
-            assertEquals(2, emitted.size)
-            assertEquals(listOf(Cut.SEED, Cut.SEED), f.cuts.map { it.first })
-            assertEquals(1L, actor.triggerSeeds)
             assertEquals(setOf(Conclusion(requirement.fact, ExclusionSet.Empty, false)), methodLeaves(f.ops, emitted))
         }
     }
 
-    @Test fun `local freeze releases predicate literal and trigger state while actor still owns temporary requests`(): Unit {
+    @Test fun `local freeze releases predicate state while actor still owns temporary requests`(): Unit {
         MethodAnalysisFixtures().use { f ->
             val (actor, service) = core(f)
             populateState(f, actor, service)
             val abstraction = assertNotNull(actor.abstraction)
             val pending = assertIs<RequestStorage>(fieldNamed(actor, "temporary"))
             assertEquals(1L, pending.dynamicMembers)
-            assertFalse(abstraction.hasPending)
             assertTrue(mapFields(abstraction).isEmpty(), "The emitter owns no cumulative request mirror")
             assertNotNull(service.conjunctions)
             assertNotNull(fieldNamed(service, "predicateStore"))
-            assertTrue(collectionFields(service).any { it.isNotEmpty() })
             service.freeze()
             assertLocalReleased(service)
             assertSame(abstraction, actor.abstraction, "Local freeze cannot release the core-owned interest policy")
@@ -191,7 +156,6 @@ class MethodLocalServicesTest {
             assertNull(actor.abstraction)
             assertAbstractionReleased(abstraction)
             actor.freeze()
-            assertEquals(1L, actor.triggerSeeds)
         }
     }
 
@@ -220,7 +184,6 @@ class MethodLocalServicesTest {
             assertNull(actor.abstraction)
             assertAbstractionReleased(abstraction)
             assertLocalReleased(service)
-            assertEquals(1L, actor.triggerSeeds)
         }
     }
 
@@ -229,8 +192,7 @@ class MethodLocalServicesTest {
             val forward = PathEdge(ZERO_FACT, f.pattern(result, tail = Tail.ANY_TAINT).fact, ExclusionSet.Empty)
             val source = MicroEdge.of(forward)
             f.exitRules[2] = ExitRules(RuleStatement(
-                StatementSummary(setOf(AccessPathBase.Zero), listOf(MicroEdge.of(ZERO_KEEP), source), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()), false, emptySet())
+                StatementSummary(setOf(AccessPathBase.Zero), listOf(MicroEdge.of(ZERO_KEEP), source), emptyMap()), emptyList()), false, emptySet())
             val (actor, _) = core(f, 2)
             var observed = false
             f.onCut = { point, facts ->
@@ -256,7 +218,7 @@ class MethodLocalServicesTest {
             MethodAnalysisFixtures().use { f ->
                 val source = MicroEdge.of(PathEdge(ZERO_FACT, f.pattern(result).fact, ExclusionSet.Empty))
                 val rules = RuleStatement(StatementSummary(setOf(AccessPathBase.Zero),
-                    listOf(MicroEdge.of(ZERO_KEEP), source), emptyList(), emptyMap()), StatementSummary.EMPTY, emptyList())
+                    listOf(MicroEdge.of(ZERO_KEEP), source), emptyMap()), emptyList())
                 if (boundary == 0) f.entryRules = rules else f.exitRules[2] = ExitRules(rules, false, emptySet())
                 val seed = when (seedKind) {
                     "none" -> emptyList()
@@ -283,13 +245,6 @@ class MethodLocalServicesTest {
     private fun populateState(f: MethodAnalysisFixtures, actor: RunMethodAnalyzer, service: RunMethodLocalServices) {
         val policy = f.manager.initial(f.pattern(tail = Tail.STAR, mark = MarkSlot.STAR))
         service.addMarkRequest(policy, f.groupMark(f.mark("T")).mark)
-        val premise = f.manager.initial(f.run1Pattern())
-        val conjunction = ConjunctiveEdge(listOf(f.pattern(argument), f.pattern(result)), f.pattern(AccessPathBase.This).fact)
-        service.conjunction(conjunction, premise, f.run1Fact(), f.inst(1)) { _, _ -> fail("Only one literal is present") }
-        service.fireTriggerSeeds(f.inst(1), sink(listOf(f.pattern()))) { facts ->
-            assertEquals(setOf(Conclusion(f.run1Pattern().fact, ExclusionSet.Empty, true)), methodLeaves(f.ops, listOf(facts)))
-        }
-        assertEquals(1L, actor.triggerSeeds)
     }
 
     private fun assertNoIndexedRequestOwner(owner: Any) {
@@ -300,14 +255,13 @@ class MethodLocalServicesTest {
 
     private fun assertLocalReleased(service: RunMethodLocalServices) {
         assertNoIndexedRequestOwner(service)
-        for (name in listOf("owner", "conjunctionStore", "predicateStore", "triggered"))
+        for (name in listOf("owner", "conjunctionStore", "predicateStore"))
             assertNull(fieldNamed(service, name), "Released local field $name")
         assertNull(service.conjunctions)
         assertTrue(collectionFields(service).all { it.isEmpty() })
     }
 
     private fun assertAbstractionReleased(abstraction: Run1Abstraction) {
-        assertFalse(abstraction.hasPending)
         assertEquals(true, fieldNamed(abstraction, "released"))
         assertTrue(abstraction.javaClass.declaredFields.none {
             Facts::class.java.isAssignableFrom(it.type) || it.type == CallerRef::class.java ||
@@ -348,5 +302,5 @@ class MethodLocalServicesTest {
             override val message = "local service test"
             override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
         }
-    }, 0, patterns, emptyList())
+    }, 0, patterns)
 }

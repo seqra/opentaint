@@ -35,11 +35,6 @@ interface MethodLocalServices {
     fun addMarkRequests(premise: InitialAp, marks: RequestMarkSet) {
         marks.forEachMark { addMarkRequest(premise, it) }
     }
-    val hasPendingRequests: Boolean get() = false
-    fun conjunction(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,
-                    sink: (PremiseKey, Facts) -> Unit)
-    fun conjunctionAt(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,
-                      at: OperationInput, sink: (PremiseKey, Facts) -> Unit) = conjunction(edge, premise, facts, node, sink)
     fun sourcePredicate(source: SourceRuleOccurrence, premise: PremiseKey, facts: Facts, node: CommonInst,
                         statementEdge: Boolean, sink: (PremiseKey, Facts) -> Unit) {
         error("These local services do not implement rule predicates")
@@ -55,7 +50,6 @@ interface MethodLocalServices {
     fun checkSinksAt(premise: PremiseKey, node: CommonInst, facts: Facts, sinks: List<SinkRule>, at: OperationInput): Triggers =
         checkSinks(premise, node, facts, sinks)
     fun fireSinkSeeds(node: CommonInst, emit: (Facts) -> Unit)
-    fun fireTriggerSeeds(node: CommonInst, sink: SinkRule, emit: (Facts) -> Unit)
     fun freeze()
 }
 

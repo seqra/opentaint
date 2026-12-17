@@ -70,7 +70,6 @@ class NaiveClosure(
     private val joined = HashSet<Joined>()
     private val literalInputs = HashMap<LiteralKey, MutableList<LinkedHashSet<LiteralInput>>>()
     private val literalCombinations = HashSet<LiteralCombination>()
-    private val triggered = HashSet<Triple<MethodKey, CommonInst, Any>>()
     private val predicateSupports = RawPredicateSupports(program.cancellation)
     private val algebras = HashMap<MethodKey, ReferenceAlgebra>()
     private val references = HashMap<MethodKey, FormsReference>()
@@ -153,22 +152,7 @@ class NaiveClosure(
             } },
             sourceHit = { node, edge -> if (!forward) sourceHits += ObservedSourceHit(method, node, edge.forward) },
             manager = program.manager,
-            historicalRun1 = true,
-            conjunction = { edge, premise, conclusion, node, sink ->
-                check(forward) { "Backward forms have independent conjunction branches" }
-                for ((index, literal) in edge.literals.withIndex()) {
-                    program.manager.cancellation.checkpoint()
-                    when (val checked = checkLiteral(method, premise, conclusion, literal)) {
-                        null -> Unit
-                        else -> for (combination in literal(method, node, edge, edge.literals.size, index,
-                            LiteralInput(premise, checked))) {
-                            val demand = combination.any { it.conclusion.demand }
-                            val result = normalize(edge.target, ExclusionSet.Empty, demand)
-                            for (pr in resultPremises(combination.map { it.premise })) sink(pr, result)
-                        }
-                    }
-                }
-            })
+            historicalRun1 = true)
     }
 
     private fun reference(method: MethodKey): FormsReference = references.getOrPut(method) {
@@ -317,14 +301,6 @@ class NaiveClosure(
             program.manager.cancellation.checkpoint()
             val (pr, value) = items[index++]
             val checks = sinks(method, node, pr, value, rules.sinks)
-            for ((sink, layer) in if (selected) emptyList() else checks.fired)
-                applier.gen(sink.endFacts, zero, Conclusion(ZERO_FACT, ExclusionSet.Empty, layer == Layer.DEMAND), add)
-            if (!selected && !forward) for (sink in rules.sinks) {
-                val ends = rules.endFacts.edges.filter { edge -> sink.endFacts.any { it.forward == edge.forward } }
-                var applied = false
-                applier.gen(ends, pr, value) { p, result -> applied = true; add(p, result) }
-                if (applied) for ((seedPr, seed) in triggerSeeds(method, node, sink)) applyInput(seedPr, seed)
-            }
             after(pr, value, checks)
         }
         return items
@@ -424,8 +400,7 @@ class NaiveClosure(
                 result.facts.map { item.copy(c = it) }
             },
             statementCut = { item -> item.copy(c = cover(limit(item.c, config.fieldLimit), item.premise)) },
-            exit = { item -> item.copy(c = cover(limit(item.c, config.fieldLimit), item.premise)) },
-            trigger = { sink -> triggerSeeds(method, node, sink).map { PlanItem(it.first, it.second, null) } })
+            exit = { item -> item.copy(c = cover(limit(item.c, config.fieldLimit), item.premise)) })
         for ((point, item) in runForms(method, plan, items, Place(node, config.run1, sources = false), hooks, from, pendingDemotion)) if (point == plan.exit)
             emitAfter(method, node, item.premise, item.c)
     }
@@ -580,7 +555,7 @@ class NaiveClosure(
                         predicate, index, premise, checked)) {
                         witnesses += ObservedWitness(sink.rule, method, node, sink.alternative, config.index,
                             combination.inputs.map { ObservedSinkEdge(it.premise, it.layer, it.facts, it.group) },
-                            if (selected) emptySet() else sink.endFacts.mapTo(LinkedHashSet()) { it.edge.to }, proof = combination.proof)
+                            emptySet(), proof = combination.proof)
                         fired += sink to combination.layer
                     }
                 }
@@ -596,7 +571,7 @@ class NaiveClosure(
                     val effectiveLayer = if (combination.any { it.conclusion.demand }) Layer.DEMAND else Layer.NORMAL
                     witnesses += ObservedWitness(sink.rule, method, node, sink.alternative, config.index,
                         combination.map { ObservedSinkEdge(it.premise, layer(it.conclusion), setOf(it.conclusion)) },
-                        if (selected) emptySet() else sink.endFacts.mapTo(LinkedHashSet()) { it.edge.to },
+                        emptySet(),
                         proof = sink.occurrenceId?.let { ProofKey(it, emptyList()) })
                     fired += sink to effectiveLayer
                 }
@@ -662,18 +637,7 @@ class NaiveClosure(
                 seed is Seed.Source && seed.method == method && seed.statement == node && seed.edge == edge.forward
             } },
             hit = { node, edge -> if (!forward) sourceHits += ObservedSourceHit(method, node, edge.forward) },
-            manager = program.manager,
-            join = { edge, premise, conclusion, node, sink ->
-                check(forward)
-                for ((index, literal) in edge.literals.withIndex()) {
-                    val checked = checkLiteral(method, premise, conclusion, literal) ?: continue
-                    for (combination in literal(method, node, edge, edge.literals.size, index, LiteralInput(premise, checked))) {
-                        val result = normalize(edge.target, ExclusionSet.Empty,
-                            combination.any { it.conclusion.demand })
-                        for (pr in resultPremises(combination.map { it.premise })) sink(pr, result)
-                    }
-                }
-            })
+            manager = program.manager)
         SelectedFormsReference(program.ops, algebra, run1AliasAdmission = config.run1)
     }
     private fun applier(method: MethodKey): FormApplier<Set<Pattern>, Conclusion> =
@@ -783,12 +747,6 @@ class NaiveClosure(
     private fun seedFacts(method: MethodKey, node: CommonInst): List<Pair<Set<Pattern>, Conclusion>> =
         rawSinkSeedLiterals(program, inputs, method, node).map { (literal, unary) ->
             zero to limit(normalize(literal.fact, ExclusionSet.Empty, !unary), config.fieldLimit)
-        }
-
-    private fun triggerSeeds(method: MethodKey, node: CommonInst, sink: SinkRule): List<Pair<Set<Pattern>, Conclusion>> =
-        if (!triggered.add(Triple(method, node, sink.joinKey))) emptyList() else sink.seedPatterns().map {
-            val unary = rawLiteralUnary(rawSinksAt(program, method, node), sink, it)
-            zero to limit(normalize(it.fact, ExclusionSet.Empty, !unary), config.fieldLimit)
         }
 
     private fun resultPremises(premises: List<Set<Pattern>>): List<Set<Pattern>> {

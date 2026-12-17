@@ -22,11 +22,11 @@ class LoopWriteReadTerminationTest {
             val x = AccessPathBase.LocalVar(0); val y = AccessPathBase.LocalVar(1)
             val z = AccessPathBase.LocalVar(2); val tmp = AccessPathBase.LocalVar(3)
             val fieldF = p.field("f"); val g = p.field("g"); val h = p.field("h"); val mark = MarkSlot.Concrete(p.mark("T"))
-            p.entry(main,RuleStatement(f.summary(ZERO_KEEP,PathEdge(ZERO_FACT,PathFact(x,emptyList(),Tail.EXACT,mark),ExclusionSet.Empty)),StatementSummary.EMPTY,emptyList()))
+            p.entry(main,RuleStatement(f.summary(ZERO_KEEP,PathEdge(ZERO_FACT,PathFact(x,emptyList(),Tail.EXACT,mark),ExclusionSet.Empty)),emptyList()))
             fun assign(from: AccessPathBase, read: List<Int>, to: AccessPathBase, write: List<Int>, keep: Boolean) =
                 StatementSummary(setOf(AccessPathBase.Zero,from,to),listOf(MicroEdge.of(ZERO_KEEP)) +
                     (if (keep && from != to) listOf(MicroEdge.of(keepEdge(from))) else emptyList()) +
-                    listOf(MicroEdge.of(starEdge(from,read,to,write))),emptyList(),emptyMap())
+                    listOf(MicroEdge.of(starEdge(from,read,to,write))),emptyMap())
             p.statement(main,1,assign(x,emptyList(),y,listOf(fieldF),true))
             p.statement(main,3,assign(y,emptyList(),tmp,listOf(g),true))
             p.statement(main,4,assign(tmp,emptyList(),y,emptyList(),true))
@@ -35,8 +35,8 @@ class LoopWriteReadTerminationTest {
             p.statement(main,8,assign(y,listOf(g),y,emptyList(),false))
             p.statement(main,9,assign(y,listOf(h),y,emptyList(),false))
             p.statement(main,10,assign(y,listOf(if (positive) fieldF else g),z,emptyList(),true))
-            p.exit(main,11,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,listOf(
-                SinkRule(f.rule("exact loop observer"),0,listOf(p.pattern(z,tail=Tail.EXACT,mark=mark)),emptyList()))),false,emptySet()))
+            p.exit(main,11,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(
+                SinkRule(f.rule("exact loop observer"),0,listOf(p.pattern(z,tail=Tail.EXACT,mark=mark))))),false,emptySet()))
             val w = RegularFieldPathQuery.grammar(listOf(fieldF),listOf(listOf(g),listOf(h)))
             val r = RegularFieldPathQuery.grammar(listOf(if (positive) fieldF else g),listOf(listOf(g),listOf(h)))
             val noRoute = RegularFieldPathQuery.disjoint(w,r) == true

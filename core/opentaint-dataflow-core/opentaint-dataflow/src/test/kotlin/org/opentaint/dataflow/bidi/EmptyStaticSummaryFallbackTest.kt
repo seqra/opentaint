@@ -18,7 +18,7 @@ class EmptyStaticSummaryFallbackTest {
                         inputs: Map<AccessPathBase, TypeFilter> = emptyMap(),
                         outputs: Map<AccessPathBase, TypeFilter> = emptyMap(),
                         operations: List<StaticOperation> = emptyList()) = StatementSummary(
-        edges.mapTo(LinkedHashSet()) { it.from.base }, edges.map(MicroEdge::of), emptyList(),
+        edges.mapTo(LinkedHashSet()) { it.from.base }, edges.map(MicroEdge::of),
         inputs, outputs, staticOperations = operations)
 
     private fun filter(label: String, trace: MutableList<String>) = TypeFilter(

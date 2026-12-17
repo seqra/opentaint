@@ -25,7 +25,7 @@ class FrontierPropertyTest {
         HandOff(DemandStore.Builder(f.manager).build(), SeedIndex.EMPTY, emptyMap())
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun rule(id: String): CommonTaintConfigurationSink = object : CommonTaintConfigurationSink {
         override val id = id

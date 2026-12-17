@@ -12,15 +12,6 @@ import java.util.Collections
 sealed interface NormalRuleDescriptor {
     data class Predicate(val occurrence: RuleOccurrenceId) : NormalRuleDescriptor
 
-    class LegacyConjunction internal constructor(literals: List<Pattern>, target: PathFact) : NormalRuleDescriptor {
-        private val literals = snapshotPatterns(literals)
-        private val target = snapshotFact(target)
-        private val hash = 31 * this.literals.hashCode() + this.target.hashCode()
-        override fun hashCode(): Int = hash
-        override fun equals(other: Any?): Boolean = this === other || other is LegacyConjunction &&
-            literals == other.literals && target == other.target
-    }
-
     class LegacySink internal constructor(private val configuration: CommonTaintConfigurationSink,
                                          private val alternative: Int, patterns: List<Pattern>) : NormalRuleDescriptor {
         private val patterns = snapshotPatterns(patterns)
@@ -32,7 +23,6 @@ sealed interface NormalRuleDescriptor {
 
     companion object {
         fun predicate(occurrence: RuleOccurrenceId): NormalRuleDescriptor = Predicate(occurrence)
-        fun legacyConjunction(edge: ConjunctiveEdge): NormalRuleDescriptor = LegacyConjunction(edge.literals, edge.target)
         fun legacySink(sink: SinkRule): NormalRuleDescriptor = LegacySink(sink.rule, sink.alternative, sink.patterns)
     }
 }

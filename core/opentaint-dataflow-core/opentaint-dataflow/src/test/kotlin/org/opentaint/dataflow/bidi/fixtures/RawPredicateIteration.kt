@@ -30,7 +30,7 @@ class RawPredicateIteration(private val program: FiniteProgramFixtures, private 
                 check(stage.steps.isEmpty()) { "The NNF iteration oracle excludes ordered field/alias actions" }
             is org.opentaint.dataflow.bidi.interp.CallStage.Edges -> {
                 check(stage.kind != org.opentaint.dataflow.bidi.interp.StageKind.ALIASES)
-                check(stage.guard == null && stage.trigger == null)
+                check(stage.guard == null)
             }
             is org.opentaint.dataflow.bidi.interp.CallStage.Predefined -> error("Predefined models are outside this oracle")
             is org.opentaint.dataflow.bidi.interp.CallStage.Callees -> Unit

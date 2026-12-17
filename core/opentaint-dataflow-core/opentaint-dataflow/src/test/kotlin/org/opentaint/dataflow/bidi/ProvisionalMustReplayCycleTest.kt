@@ -82,13 +82,12 @@ class ProvisionalMustReplayCycleTest {
             val ff=p.field("f");val t=MarkSlot.Concrete(p.mark("T"));val u=MarkSlot.Concrete(p.mark("U"))
             p.entry(main,RuleStatement(f.summary(ZERO_KEEP,
                 PathEdge(ZERO_FACT,PathFact(a,listOf(ff),Tail.ANY_TAINT,t),ExclusionSet.Empty),
-                PathEdge(ZERO_FACT,PathFact(b,emptyList(),Tail.ANY_TAINT,t),ExclusionSet.Empty)),
-                StatementSummary.EMPTY,emptyList()))
+                PathEdge(ZERO_FACT,PathFact(b,emptyList(),Tail.ANY_TAINT,t),ExclusionSet.Empty)),emptyList()))
             val builder=RulePredicate.Builder(f.cancellation)
             val predicate=builder.build(builder.leaf(p.pattern(arg,tail=Tail.ANY,mark=t)))
             val id=RuleOccurrenceId(FormKey(FormOwner(),make.method,make,p.inst(make,2)),RuleKind.CALL_SOURCE,0)
             p.statement(make,1,MicroEdgeBuilder().apply { move(r,null) }.build())
-            p.statement(make,2,StatementSummary(emptySet(),emptyList(),emptyList(),emptyMap(),sources=listOf(
+            p.statement(make,2,StatementSummary(emptySet(),emptyList(),emptyMap(),sources=listOf(
                 SourceRuleOccurrence(id,predicate,listOf(SourceAction(ActionId(id,ActionRole.SOURCE,0),
                     p.pattern(r,mark=u).fact))))))
             p.statement(make,3,MicroEdgeBuilder().apply { move(ret,r) }.build())
@@ -102,8 +101,8 @@ class ProvisionalMustReplayCycleTest {
             ),emptyList(),BEFORE,AFTER)
             p.call(main,1,call(b,x));p.call(main,2,call(a,y))
             val observations=listOf(x,y).mapIndexed { i,base -> SinkRule(f.rule("uniform observation $i"),0,
-                listOf(p.pattern(base,mark=u)),emptyList()) }
-            p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,observations),false,emptySet()))
+                listOf(p.pattern(base,mark=u))) }
+            p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
             val report=f.driver(TerminationBaselinePolicy,30.seconds,
                 run1MarkMode=MarkMode.FULL).analyze(listOf(main))
             println("TWO_UNIFORM latest=${report.end.run} reason=${report.end.reason}")

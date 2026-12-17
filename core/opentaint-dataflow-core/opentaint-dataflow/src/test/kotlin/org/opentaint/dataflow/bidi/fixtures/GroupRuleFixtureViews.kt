@@ -58,17 +58,15 @@ internal class GroupRuleFixtureViews(private val marks: MarkTable, private val c
     private fun sink(full: SinkRule): SinkRule = sinks.getOrPut(full) {
         val selected = full.predicate?.let(::predicate)
         SinkRule(full.rule, full.alternative, selected?.leaves ?: full.patterns.map(::pattern),
-            full.endFacts, full.occurrenceId, selected)
+            full.occurrenceId, selected)
     }
 
     private fun summary(full: StatementSummary): StatementSummary = summaries.getOrPut(full) {
-        StatementSummary(full.touched, full.edges, full.conjunctions.map {
-            ConjunctiveEdge(it.literals.map(::pattern), pattern(Pattern(it.target, ExclusionSet.Empty)).fact)
-        }, full.typeFilters, full.resultFilters, full.sources.map(::source), full.staticOperations)
+        StatementSummary(full.touched, full.edges, full.typeFilters, full.resultFilters, full.sources.map(::source), full.staticOperations)
     }
 
     private fun rules(full: RuleStatement): RuleStatement = rules.getOrPut(full) {
-        RuleStatement(summary(full.summary), summary(full.endFacts), full.sinks.map(::sink))
+        RuleStatement(summary(full.summary), full.sinks.map(::sink))
     }
 
     private fun exit(full: ExitRules): ExitRules = exits.getOrPut(full) {
@@ -78,9 +76,7 @@ internal class GroupRuleFixtureViews(private val marks: MarkTable, private val c
 
     private fun call(full: CallPlan): CallPlan = calls.getOrPut(full) {
         CallPlan(full.touched, full.stages.map { stage -> when (stage) {
-            is CallStage.Edges -> stage.copy(summary = summary(stage.summary),
-                guard = (stage.guard as? Guard.SinkTriggered)?.let { Guard.SinkTriggered(sink(it.sink)) } ?: stage.guard,
-                trigger = stage.trigger?.let(::sink))
+            is CallStage.Edges -> stage.copy(summary = summary(stage.summary))
             is CallStage.Predefined -> stage
             is CallStage.Actions -> stage
             is CallStage.Callees -> stage

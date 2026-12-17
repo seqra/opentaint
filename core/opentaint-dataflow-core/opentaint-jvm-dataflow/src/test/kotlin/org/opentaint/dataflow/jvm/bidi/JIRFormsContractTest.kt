@@ -61,16 +61,13 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
         assertTrue(s.resultFilters.keys.all { it in s.touched })
         if (role == Role.GEN) {
             assertTrue(s.typeFilters.isEmpty() && s.resultFilters.isEmpty())
-            assertTrue(s.conjunctions.isEmpty())
         }
-        if (role == Role.BINDING) assertTrue(s.conjunctions.isEmpty())
         if (!backward && zero in s.touched &&
             (role == Role.STATEMENT || (role == Role.STAGE && sourceTargets))) {
             assertTrue(s.edges.any { it.edge == ZERO_KEEP })
         }
         if (backward) {
             assertTrue(s.typeFilters.isEmpty() && s.resultFilters.isEmpty())
-            assertTrue(s.conjunctions.isEmpty())
         }
         for (me in s.edges) {
             val e = me.edge
@@ -120,21 +117,6 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
             }
             if (me.conjunctive) assertTrue(backward && me.may)
         }
-        for (c in s.conjunctions) {
-            assertFalse(backward)
-            path(c.target)
-            assertIs<MarkSlot.Concrete>(c.target.mark)
-            assertTrue(c.target.base != zero)
-            assertTrue(c.target.tail == Tail.EXACT || c.target.tail == Tail.ANY_TAINT)
-            if (c.target.tail == Tail.ANY_TAINT) assertTrue(sourceTargets)
-            c.literals.forEach {
-                path(it.fact); exclusion(it.exclusion)
-                if (readsTouched) assertTrue(it.fact.base in s.touched)
-                assertIs<MarkSlot.Concrete>(it.fact.mark)
-                assertTrue(it.fact.tail == Tail.EXACT || it.fact.tail == Tail.ANY)
-                assertEquals(ExclusionSet.Empty, it.exclusion)
-            }
-        }
         for (source in s.sources) {
             assertEquals(backward, source.backward)
             assertFalse(source.predicate.isFalse || source.predicate.isTrue)
@@ -160,10 +142,6 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
                                 sourceTargets: Boolean = false) {
         summary(f, false, role, sourceTargets); summary(b, true, role, sourceTargets)
         for (me in f.edges) assertTrue(b.edges.any { it.forward === me.forward && it.edge == revEdge(me.edge) })
-        for (c in f.conjunctions) for (lit in c.literals) {
-            val edge = PathEdge(lit.fact, c.target, ExclusionSet.Empty)
-            assertTrue(b.edges.any { it.conjunctive && it.may && it.forward == edge && it.edge == revEdge(edge) })
-        }
         for (source in f.sources) {
             val reversed = b.sources.single { it.id == source.id }
             assertSame(source.predicate, reversed.predicate)
@@ -193,28 +171,11 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
             assertIs<MarkSlot.Concrete>(p.fact.mark)
             assertTrue(p.fact.tail == Tail.EXACT || p.fact.tail == Tail.ANY)
         }
-        for (e in s.endFacts) {
-            summary(StatementSummary(emptySet(), listOf(e), emptyList(), emptyMap()), false, Role.GEN)
-            assertEquals(ZERO_FACT, e.edge.from)
-            assertEquals(ExclusionSet.Empty, e.edge.exclusion)
-            assertEquals(ExclusionSet.Empty, e.edge.toExclusion)
-            assertIs<MarkSlot.Concrete>(e.edge.to.mark)
-            assertTrue(e.edge.to.tail == Tail.EXACT || e.edge.to.tail == Tail.ANY_TAINT)
-        }
     }
     private fun rule(f: RuleStatement, b: RuleStatement) {
         reversedSummary(f.summary, b.summary, sourceTargets = true)
-        summary(f.endFacts, false, Role.GEN); summary(b.endFacts, true, Role.GEN)
-        for (e in f.endFacts.edges) {
-            assertEquals(ZERO_FACT, e.edge.from)
-            assertIs<MarkSlot.Concrete>(e.edge.to.mark)
-            assertEquals(ExclusionSet.Empty, e.edge.exclusion)
-            assertEquals(ExclusionSet.Empty, e.edge.toExclusion)
-            assertTrue(b.endFacts.edges.any { it.forward === e.forward && it.edge == revEdge(e.edge) })
-        }
         assertEquals(f.sinks.size, b.sinks.size)
         f.sinks.forEachIndexed { i, s -> sink(s); assertSame(s, b.sinks[i]) }
-        for (base in f.endFacts.targets - b.summary.touched) assertTrue(b.summary.edges.any { it.edge == keepEdge(base) })
     }
     private fun action(f: CleanStep, b: CleanStep, i: JIRInterpreter) {
         when (f) {
@@ -264,16 +225,9 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
                     assertNull(r.guard)
                     val role = when (stage.kind) {
                         StageKind.BIND_IN, StageKind.BIND_BACK -> Role.BINDING
-                        StageKind.END_FACTS -> Role.GEN
                         else -> Role.STAGE
                     }
                     reversedSummary(stage.summary, r.summary, role, sourceTargets = stage.kind == StageKind.SOURCES)
-                    if (stage.kind == StageKind.END_FACTS) {
-                        val owning = assertIs<Guard.SinkTriggered>(stage.guard).sink
-                        assertTrue(f.sinks.any { it === owning })
-                        assertSame(owning, r.trigger)
-                        assertEquals(owning.endFacts.map { it.edge }, stage.summary.edges.map { it.edge })
-                    } else assertNull(r.trigger)
                     if (stage.kind == StageKind.BIND_IN || stage.kind == StageKind.BIND_BACK)
                         assertTrue(stage.summary.edges.any { it.edge == keepEdge(stat) })
                     if (stage.kind == StageKind.BIND_BACK)
@@ -302,7 +256,6 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
             assertEquals(CallPoint.AFTER, stage.from)
             assertEquals(CallPoint.BEFORE, stage.to)
             assertNull(stage.guard)
-            assertNull(stage.trigger)
             summary(stage.summary, true, Role.STAGE)
             assertTrue(stage.summary.edges.all { it.isIdentity })
         }
@@ -370,7 +323,7 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
         assertTrue(source.sources.isNotEmpty())
         assertTrue(source.edges.any { it.isSource && it.edge.to.tail == Tail.EXACT })
         assertTrue(source.sources.any { it.actions.any { action -> action.target.tail == Tail.ANY_TAINT } })
-        assertTrue(f.sinks.any { it.predicate!!.leaves.indices.any(it.predicate!!::isMulti) && it.endFacts.isEmpty() })
+        assertTrue(f.sinks.any { it.predicate!!.leaves.indices.any(it.predicate!!::isMulti) })
         val fields = f.stages.filterIsInstance<CallStage.Actions>().flatMap { it.steps }.filterIsInstance<CleanStep.Field>()
         assertTrue(fields.size >= 3)
         val identities = Collections.newSetFromMap(IdentityHashMap<AccessPathBase, Boolean>())

@@ -208,7 +208,6 @@ class JIRStaticMetadataFallbackTest : BidiJIRTestUtils() {
             val actual = JIRBoundaryForms.entryRules(runtime, runtime.entries[key], key)
             assertTrue(actual.summary.edges.none { it.isSource })
             assertTrue(actual.sinks.isEmpty())
-            assertTrue(actual.endFacts.edges.none { it.isSource })
             assertFalse(assertNotNull(runtime.entries[key].aliasAnalysis).hasComputedAliasInfo(),
                 "Callee argument is a JIRArgument, not an alias-sensitive local")
         }

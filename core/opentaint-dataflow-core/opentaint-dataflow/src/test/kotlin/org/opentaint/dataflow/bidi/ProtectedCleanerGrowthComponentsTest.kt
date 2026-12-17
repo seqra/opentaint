@@ -44,7 +44,7 @@ class ProtectedCleanerGrowthComponentsTest {
             val field = f.field("f")
             val t = f.mark("T")
             val mark = MarkSlot.Concrete(t)
-            val keep = StatementSummary(setOf(p), listOf(MicroEdge.of(keepEdge(p))), emptyList(), emptyMap())
+            val keep = StatementSummary(setOf(p), listOf(MicroEdge.of(keepEdge(p))), emptyMap())
             f.call(0, CallPlan(setOf(p), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),
                 CallStage.Actions(BOUND, ADDED, listOf(CleanStep.Clean(Cleaner(p, null, CleanReach.EXACT, t)))),

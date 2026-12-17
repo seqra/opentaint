@@ -109,8 +109,6 @@ open class BlockRunState internal constructor(
         }
         temporarySinceNanos = 0L
     }
-    internal fun unchangedStaticInitial(premise: PremiseKey): InitialAp? =
-        null // The selected design has no inherited static request suppression.
 
     private var publicationSink: PublicationSink? = publisher
     private var local: MethodLocalServices? = localFactory.create(this)
@@ -159,8 +157,6 @@ open class BlockRunState internal constructor(
     var nonZeroInitial: Boolean = false; private set
     private var localRecordCrossings: Long = 0
     open val recordCrossings: Long get() = localRecordCrossings
-    private var localTriggerSeeds: Long = 0
-    open val triggerSeeds: Long get() = localTriggerSeeds
     private var localNeutralBatchApplications: Long = 0
     open val neutralBatchApplications: Long get() = localNeutralBatchApplications
     private var localNeutralBatchMemberships: Long = 0
@@ -179,15 +175,6 @@ open class BlockRunState internal constructor(
     /** Scalar gauges copied before release. No premise, fact or actor is retained. */
     var scalarIdentityStatistics: ScalarIdentityStatistics? = null; private set
 
-    private var initialized = false
-
-    /** Called only by the registered actor's owner; use the ordinary publication path. */
-    private fun initialize() {
-        if (initialized) return
-        initialized = true
-        // Static reads and effects start only at their reached operation.
-    }
-
     fun addRootZero() {
         if (config.run1) addInitial(ap.zero)
         else for (initial in emitRestrictedInitials(config, ops, key, Reach.NORMAL)) addInitial(initial)
@@ -198,7 +185,6 @@ open class BlockRunState internal constructor(
         check(config.run1) { "Raw call inputs are for run-1 only" }
         checkPremise(ref.premise)
         ap.cancellation.checkpoint()
-        initialize()
         check(added.base !is AccessPathBase.CleanerTemporary) { "A field-action temporary cannot enter an added link" }
         check(linkLayer == added.layer) { "The link layer must be the added fact's layer" }
         context.shared.abstractionStatistics?.arrival()
@@ -225,7 +211,6 @@ open class BlockRunState internal constructor(
     }
 
     internal fun collectRequests(slot: Run1Slot, offered: RequestMarkSelection) {
-        initialize()
         check(config.run1) { "Requests exist only in run 1" }
         val statistics = context.shared.abstractionStatistics
         val counts = statistics?.let { RequestAdmissionCounts() }
@@ -254,7 +239,6 @@ open class BlockRunState internal constructor(
         check(initial.tail != Tail.ANY) { "An owned initial cannot have an ANY tail" }
         if (!RuntimeDataDomain.initial(initial)) return
         ap.cancellation.checkpoint()
-        initialize()
         if (config.run1) {
             validateRun1Initial(initial, limit)
             check(initial.base != STATIC) { "Run-1 static descriptors resume at an operation, not method entry" }
@@ -1025,7 +1009,6 @@ open class BlockRunState internal constructor(
     override open fun applyRecordView(part: Subscription, view: RecordLeafView, nonSubsumable: Boolean): Unit =
         callServices.applyRecordView(part, view, nonSubsumable)
     internal fun countRecordCrossing() { localRecordCrossings++ }
-    internal fun countTriggerSeed() { localTriggerSeeds++ }
 
     /** Copy closed local-store gauges only. No child state remains in the method result. */
     internal fun includeClosedBlockMeasurements(

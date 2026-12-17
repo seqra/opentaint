@@ -25,10 +25,9 @@ class Run1StaticExitRoutingTest {
             val static = f.fact(STATIC, path, Tail.EXACT, t, layer = Layer.DEMAND)
             val ret = f.pattern(AccessPathBase.Return, mark = t)
             val transfer = PathEdge(f.pattern(STATIC, path, Tail.EXACT, t).fact, ret.fact, ExclusionSet.Empty)
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), listOf(MicroEdge.of(transfer)),
-                emptyList(), emptyMap()), StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), listOf(MicroEdge.of(transfer)), emptyMap()), emptyList()), false, emptySet()))
             // A return transfer must never run on the shortcut.
-            f.statement(1, StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()))
+            f.statement(1, StatementSummary(setOf(STATIC), emptyList(), emptyMap()))
             val actor = f.core()
             actor.routeStaticResultToExit(f.inst(1), original, static)
             assertTrue(actor.summaries.all().none(), "Producer cannot insert a summary before exit rules")
@@ -46,8 +45,7 @@ class Run1StaticExitRoutingTest {
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
             val t = f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP)
             val value = f.fact(STATIC, path, Tail.EXACT, MarkSlot.Concrete(t), layer = Layer.DEMAND)
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
             val actor = f.core()
             val operation = OperationId(FormKey(FormOwner(), f.key.method, f.key, f.inst(0)))
             actor.emitOperationResult(OperationInput(ResumeSite.StatementInput(operation), f.manager.zero, Reach.NORMAL),
@@ -74,9 +72,9 @@ class Run1StaticExitRoutingTest {
             val value = f.fact(STATIC, from, Tail.STAR, MarkSlot.STAR, layer = Layer.DEMAND)
             val transfer = starEdge(STATIC, from, STATIC, to)
             val operation = OperationId(FormKey(FormOwner(), f.key.method, f.key, f.inst(2)))
-            val rules = StatementSummary(setOf(STATIC), listOf(MicroEdge.of(transfer)), emptyList(), emptyMap(),
+            val rules = StatementSummary(setOf(STATIC), listOf(MicroEdge.of(transfer)), emptyMap(),
                 staticOperations = listOf(StaticOperation.Write(operation, Pattern(transfer.to, ExclusionSet.Empty), transfer)))
-            f.exitRules(2, ExitRules(RuleStatement(rules, StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(rules, emptyList()), false, emptySet()))
             val actor = f.core()
             repeat(3) { actor.routeStaticResultToExit(f.inst(1), initial, value) }
             f.drain(actor)
@@ -100,8 +98,8 @@ class Run1StaticExitRoutingTest {
                     override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
                 }
             }
-            val sink = SinkRule(rule, 0, listOf(f.pattern(STATIC, target, Tail.EXACT, MarkSlot.Concrete(atom))), emptyList())
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            val sink = SinkRule(rule, 0, listOf(f.pattern(STATIC, target, Tail.EXACT, MarkSlot.Concrete(atom))))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val initial = f.manager.initial(f.pattern(STATIC, from, Tail.STAR, MarkSlot.STAR))
             actor.routeStaticResultToExit(f.inst(1), initial, f.fact(STATIC, target, Tail.STAR, MarkSlot.STAR, layer = Layer.DEMAND))
@@ -135,7 +133,7 @@ class Run1StaticExitRoutingTest {
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), p.field("f"))
             val mark = p.mark("T")
             val source = PathEdge(ZERO_FACT, p.pattern(input, mark = MarkSlot.Concrete(mark)).fact, ExclusionSet.Empty)
-            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.call(root, 1, CallPlan(setOf(input, arg, STATIC), listOf(
                 CallStage.Edges(CallPoint.BEFORE, CallPoint.BOUND, StageKind.BIND_IN,
                     f.summary(ZERO_KEEP, starEdge(input, emptyList(), arg, emptyList()))),
@@ -158,9 +156,8 @@ class Run1StaticExitRoutingTest {
             p.statement(writer, 1, f.summary(ZERO_KEEP, load).withStaticOperations(listOf(
                 StaticOperation.Read(operation(1), load))))
             val sink = SinkRule(f.rule("pre-exit write must be visible"), 0,
-                listOf(p.pattern(read, mark = MarkSlot.Concrete(mark))), emptyList())
-            p.exit(writer, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                listOf(p.pattern(read, mark = MarkSlot.Concrete(mark))))
+            p.exit(writer, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), listOf(sink)), false, emptySet()))
             val result = f.run(p.config(roots = listOf(root)))
             assertEquals(RunStatus.COMPLETE, result.status)
             assertTrue(result.observedSink(sink.rule, f.shared.reportCatalog),
@@ -197,7 +194,7 @@ class Run1StaticExitRoutingTest {
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), p.field("f"))
             val mark = p.mark("T")
             val source = PathEdge(ZERO_FACT, p.pattern(input, mark = MarkSlot.Concrete(mark)).fact, ExclusionSet.Empty)
-            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.call(root, 1, CallPlan(setOf(input, result, arg, ret, STATIC), listOf(
                 CallStage.Edges(CallPoint.BEFORE, CallPoint.BOUND, StageKind.BIND_IN,
                     f.summary(ZERO_KEEP, starEdge(input, emptyList(), arg, emptyList()))),
@@ -220,11 +217,10 @@ class Run1StaticExitRoutingTest {
                 StaticOperation.Write(operation(0), Pattern(store.to, ExclusionSet.Empty), store))))
             val load = starEdge(STATIC, path, ret, emptyList())
             p.statement(getter, 1, f.summary(ZERO_KEEP, load).withStaticOperations(listOf(StaticOperation.Read(operation(1), load))))
-            if (kill) p.exit(getter, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            if (kill) p.exit(getter, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
             val sink = SinkRule(f.rule("returned pre-exit static value"), 0,
-                listOf(p.pattern(result, mark = MarkSlot.Concrete(mark))), emptyList())
-            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                listOf(p.pattern(result, mark = MarkSlot.Concrete(mark))))
+            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val report = withRun1MarkMode(markMode) { f.driver(FixedLimits(listOf(1, 1, 2))) }.analyze(listOf(root))
             assertTrue(f.results.first().observedSink(sink.rule, f.shared.reportCatalog), "Run-1 must discover this candidate")
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
@@ -257,8 +253,7 @@ class Run1StaticExitRoutingTest {
             fun operation(owner: MethodKey, index: Int) = OperationId(FormKey(FormOwner(), owner.method, owner, p.inst(owner, index)))
             val source = PathEdge(ZERO_FACT, p.pattern(STATIC, from, mark = MarkSlot.Concrete(mark)).fact, ExclusionSet.Empty)
             p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source).withStaticOperations(listOf(
-                StaticOperation.Write(operation(root, 0), Pattern(source.to, ExclusionSet.Empty), source))),
-                StatementSummary.EMPTY, emptyList()))
+                StaticOperation.Write(operation(root, 0), Pattern(source.to, ExclusionSet.Empty), source))), emptyList()))
             p.call(root, 1, CallPlan(setOf(STATIC, ret, result), listOf(
                 CallStage.Edges(CallPoint.BEFORE, CallPoint.BOUND, StageKind.BIND_IN,
                     f.summary(ZERO_KEEP, keepEdge(STATIC))),
@@ -272,11 +267,10 @@ class Run1StaticExitRoutingTest {
                 StaticOperation.Write(operation(getter, 0), Pattern(copy.to, ExclusionSet.Empty), copy))))
             val load = starEdge(STATIC, target, ret, emptyList())
             p.statement(getter, 1, f.summary(ZERO_KEEP, load).withStaticOperations(listOf(StaticOperation.Read(operation(getter, 1), load))))
-            p.exit(getter, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            p.exit(getter, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
             val sink = SinkRule(f.rule("returned pre-exit static copy"), 0,
-                listOf(p.pattern(result, mark = MarkSlot.Concrete(mark))), emptyList())
-            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                listOf(p.pattern(result, mark = MarkSlot.Concrete(mark))))
+            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val report = withRun1MarkMode(MarkMode.GROUP) { f.driver(FixedLimits(listOf(1, 1, 2))) }.analyze(listOf(root))
             assertTrue(f.results.first().observedSink(sink.rule, f.shared.reportCatalog))
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
@@ -326,11 +320,10 @@ class Run1StaticExitRoutingTest {
             p.statement(writer, 1, f.summary(ZERO_KEEP, read).withStaticOperations(listOf(
                 StaticOperation.Read(operation(1), read))))
             p.exit(writer, 2, ExitRules(RuleStatement(
-                StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()), false, emptySet()))
+                StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
             val sink = SinkRule(f.rule("returned zero static source"), 0,
-                listOf(p.pattern(local, mark = MarkSlot.Concrete(mark))), emptyList())
-            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+                listOf(p.pattern(local, mark = MarkSlot.Concrete(mark))))
+            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))
             val report = withRun1MarkMode(mode) { f.driver(FixedLimits(listOf(1, 1, 2))) }.analyze(listOf(root))
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE }, "mode=$mode wrappers=$wrappers")

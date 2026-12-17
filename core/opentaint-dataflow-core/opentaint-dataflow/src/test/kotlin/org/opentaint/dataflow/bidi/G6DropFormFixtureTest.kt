@@ -124,10 +124,10 @@ class G6DropFormFixtureTest {
         val path = List(levels) { ELEMENT_ACCESSOR_IDX } + p.field("value")
         p.entry(root, RuleStatement(f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(x, path, Tail.EXACT, mark), ExclusionSet.Empty),
-            PathEdge(ZERO_FACT, PathFact(s, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)), StatementSummary.EMPTY, emptyList()))
+            PathEdge(ZERO_FACT, PathFact(s, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)), emptyList()))
         // 1: sink A(x has T anywhere | s has T): confirmed through s, DEMAND-reached through x.
-        val sinkA = listOf(SinkRule(f.rule("A"), 0, listOf(p.pattern(a0, tail = Tail.ANY, mark = mark)), emptyList()),
-            SinkRule(f.rule("A"), 1, listOf(p.pattern(a1, mark = mark)), emptyList()))
+        val sinkA = listOf(SinkRule(f.rule("A"), 0, listOf(p.pattern(a0, tail = Tail.ANY, mark = mark))),
+            SinkRule(f.rule("A"), 1, listOf(p.pattern(a1, mark = mark))))
         p.call(root, 1, CallPlan(setOf(x, s), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, starEdge(x, emptyList(), a0, emptyList()), starEdge(s, emptyList(), a1, emptyList()))),
             CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -139,8 +139,8 @@ class G6DropFormFixtureTest {
         p.statement(root, 2, MicroEdgeBuilder().apply { keep(x); if (policy) operandFilter(x, boxedFilter(levels)) }.build())
         // 3: y = x[e]^levels.value; 4: exit sink B(y has T)
         p.statement(root, 3, MicroEdgeBuilder().apply { read(y, x, path) }.build())
-        p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-            listOf(SinkRule(f.rule("B"), 0, listOf(p.pattern(y, mark = mark)), emptyList()))), false, emptySet()))
+        p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY,
+            listOf(SinkRule(f.rule("B"), 0, listOf(p.pattern(y, mark = mark))))), false, emptySet()))
         val o = analyze(f, listOf(root), cutoff = 21)
         println("G6_FIXTURE M4 levels=$levels policy=$policy\n${o.render()}")
         val where = "M4 levels=$levels policy=$policy\n${o.render()}"
@@ -206,10 +206,10 @@ class G6DropFormFixtureTest {
         val x = AccessPathBase.LocalVar(0); val y = AccessPathBase.LocalVar(1); val s = AccessPathBase.LocalVar(2); val z = AccessPathBase.LocalVar(3)
         val pre = (1..prefix).map { p.field("f$it") }
         val tail = List(levels) { ELEMENT_ACCESSOR_IDX } + p.field("value")
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source(x, pre + tail), source(s)), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source(x, pre + tail), source(s)), emptyList()))
         // 1: carrier A(x has T anywhere | s has T).
-        val sinkA = listOf(SinkRule(f.rule("A"), 0, listOf(p.pattern(a0, tail = Tail.ANY, mark = mark)), emptyList()),
-            SinkRule(f.rule("A"), 1, listOf(p.pattern(a1, mark = mark)), emptyList()))
+        val sinkA = listOf(SinkRule(f.rule("A"), 0, listOf(p.pattern(a0, tail = Tail.ANY, mark = mark))),
+            SinkRule(f.rule("A"), 1, listOf(p.pattern(a1, mark = mark))))
         p.call(root, 1, CallPlan(setOf(x, s), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, starEdge(x, emptyList(), a0, emptyList()), starEdge(s, emptyList(), a1, emptyList()))),
             CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -221,8 +221,8 @@ class G6DropFormFixtureTest {
         p.statement(root, 2, MicroEdgeBuilder().apply { if (prefix > 0) read(y, x, pre) else move(y, x) }.build())
         p.statement(root, 3, MicroEdgeBuilder().apply { keep(y); if (policy) operandFilter(y, boxedFilter(levels)) }.build())
         p.statement(root, 4, MicroEdgeBuilder().apply { read(z, y, tail) }.build())
-        p.exit(root, 5, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-            listOf(SinkRule(f.rule("B"), 0, listOf(p.pattern(z, emptyList(), Tail.EXACT, mark)), emptyList()))), false, emptySet()))
+        p.exit(root, 5, ExitRules(RuleStatement(StatementSummary.EMPTY,
+            listOf(SinkRule(f.rule("B"), 0, listOf(p.pattern(z, emptyList(), Tail.EXACT, mark))))), false, emptySet()))
         return listOf(root)
     }
 
@@ -344,11 +344,10 @@ class G6DropFormFixtureTest {
         val x = AccessPathBase.LocalVar(0); val s = AccessPathBase.LocalVar(1); val y = AccessPathBase.LocalVar(2)
         val pre = (1..v.prefix).map { p.field("f$it") }
         fun source(b: AccessPathBase, path: List<Int>) = PathEdge(ZERO_FACT, PathFact(b, path, Tail.EXACT, mark), ExclusionSet.Empty)
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source(x, pre + idx(v.holderPath)), source(s, emptyList())),
-            StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source(x, pre + idx(v.holderPath)), source(s, emptyList())), emptyList()))
         // 1: carrier A(x has T anywhere | s has T): confirmed at run 1 through s, DEMAND-reached through x.
-        val sinkA = listOf(SinkRule(f.rule("A"), 0, listOf(p.pattern(a0, tail = Tail.ANY, mark = mark)), emptyList()),
-            SinkRule(f.rule("A"), 1, listOf(p.pattern(a1, mark = mark)), emptyList()))
+        val sinkA = listOf(SinkRule(f.rule("A"), 0, listOf(p.pattern(a0, tail = Tail.ANY, mark = mark))),
+            SinkRule(f.rule("A"), 1, listOf(p.pattern(a1, mark = mark))))
         p.call(root, 1, CallPlan(setOf(x, s), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, starEdge(x, emptyList(), a0, emptyList()), starEdge(s, emptyList(), a1, emptyList()))),
             CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -399,9 +398,8 @@ class G6DropFormFixtureTest {
             }
             cur = next
         }
-        p.exit(root, n, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-            listOf(SinkRule(f.rule("B"), 0, listOf(p.pattern(cur, idx(v.sinkPath), if (v.sinkAny) Tail.ANY else Tail.EXACT, mark)),
-                emptyList()))), false, emptySet()))
+        p.exit(root, n, ExitRules(RuleStatement(StatementSummary.EMPTY,
+            listOf(SinkRule(f.rule("B"), 0, listOf(p.pattern(cur, idx(v.sinkPath), if (v.sinkAny) Tail.ANY else Tail.EXACT, mark))))), false, emptySet()))
         return listOf(root)
     }
 

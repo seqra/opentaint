@@ -45,8 +45,7 @@ class LoopBlockNearestStaticTest {
             val predicate = builder.build(builder.leaf(condition))
             val target = f.pattern(AccessPathBase.Return, mark = MarkSlot.Concrete(u))
             val source = SourceRuleOccurrence(occurrence, predicate, listOf(SourceAction(action, target.fact)))
-            f.exitRules(7, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(),
-                emptyList(), emptyMap(), sources = listOf(source)), StatementSummary.EMPTY, emptyList()),
+            f.exitRules(7, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap(), sources = listOf(source)), emptyList()),
                 false, emptySet()))
 
             val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),

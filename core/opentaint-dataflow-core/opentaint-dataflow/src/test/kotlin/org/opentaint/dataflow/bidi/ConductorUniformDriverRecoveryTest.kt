@@ -33,7 +33,7 @@ class ConductorUniformDriverRecoveryTest {
         val t=MarkSlot.Concrete(program.mark("T"))
         // root: sourceUniformT(x.f); mapped=mapper(x); sinkExactT(mapped.e.h).
         val source=PathEdge(ZERO_FACT,PathFact(x,listOf(f),Tail.ANY_TAINT,t),ExclusionSet.Empty)
-        program.entry(root,RuleStatement(fixture.summary(ZERO_KEEP,source),StatementSummary.EMPTY,emptyList()))
+        program.entry(root,RuleStatement(fixture.summary(ZERO_KEEP,source),emptyList()))
         program.call(root,1,CallPlan(setOf(x,mapped),listOf(
             CallStage.Edges(BEFORE,BOUND,BIND_IN,fixture.summary(
                 starEdge(x,emptyList(),p,emptyList()),ZERO_KEEP)),
@@ -44,8 +44,8 @@ class ConductorUniformDriverRecoveryTest {
                 starEdge(ret,emptyList(),mapped,emptyList()),ZERO_KEEP)),
         ),emptyList(),BEFORE,AFTER))
         val sink=SinkRule(fixture.rule("E29 exact mapper sink"),0,
-            listOf(program.pattern(mapped,listOf(e,h),Tail.EXACT,t)),emptyList())
-        program.exit(root,2,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,listOf(sink)),false,emptySet()))
+            listOf(program.pattern(mapped,listOf(e,h),Tail.EXACT,t)))
+        program.exit(root,2,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(sink)),false,emptySet()))
         // mapper: if(flag) out.e.h.extra=p; else out.e.h=p.f.g; return out.
         program.statement(mapper,2,MicroEdgeBuilder().apply {
             write(out,listOf(e,h,extra),false,listOf(p),emptyList())

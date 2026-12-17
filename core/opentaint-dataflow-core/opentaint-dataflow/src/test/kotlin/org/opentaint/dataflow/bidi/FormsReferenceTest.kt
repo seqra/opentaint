@@ -28,7 +28,7 @@ class FormsReferenceTest {
     private fun exact(base: AccessPathBase, path: List<Int> = emptyList(), mark: MarkSlot = mt) =
         PathFact(base, path, Tail.EXACT, mark)
     private fun summary(vararg edges: PathEdge, touched: Set<AccessPathBase> = setOf(x)) =
-        StatementSummary(touched, edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(touched, edges.map(MicroEdge::of), emptyMap())
     private fun item(c: Conclusion, candidate: Boolean? = true) = PlanItem(premise, c, candidate)
     private fun ref(mode: ApMode = ApMode(false, Direction.FORWARD, 1)) =
         FormsReference(fixture.ops, ReferenceAlgebra(mode, manager = m))
@@ -67,8 +67,6 @@ class FormsReferenceTest {
                             override fun markRequest(mark: TaintMark) { coreRequests += RequestKind.Mark(mark) }
                         }, me.may)
                 }
-                override fun conjunction(cj: ConjunctiveEdge, premise: Set<Pattern>, c: Facts, node: CommonInst,
-                                         out: (Set<Pattern>, Facts) -> Unit) = error("No conjunction in this vector")
                 override fun allowsSource(node: CommonInst, me: MicroEdge) = true
                 override fun acceptedSource(application: AcceptedSource<Set<Pattern>, Facts>) = Unit
             })

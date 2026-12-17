@@ -69,7 +69,6 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
     private class Frame(val point: CallPoint, val facts: List<PlanFact>, val pendingDemotion: Boolean) {
         var entered = false
         var next = 0
-        var triggers = Triggers.NONE
     }
     private val CallPlan.callees: CallStage.Callees?
         get() = stages.firstNotNullOfOrNull { it as? CallStage.Callees }
@@ -114,7 +113,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                     for (fact in frame.facts) {
                         core.ap.cancellation.checkpoint()
                         val ordinal = ctx.plan.stages.indexOfFirst { it.from == frame.point }.coerceAtLeast(0)
-                        frame.triggers += core.localServices.checkSinksAt(fact.premise, ctx.node, fact.facts, ctx.plan.sinks,
+                        core.localServices.checkSinksAt(fact.premise, ctx.node, fact.facts, ctx.plan.sinks,
                             OperationInput(ResumeSite.CallStageInput(core.operation(ctx.node, ordinal)), fact.premise, fact.facts,
                                 CallResumeState(ctx.callerLayer, fact.identityCandidate, frame.pendingDemotion)))
                     }
@@ -124,50 +123,31 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             val stages = ctx.plan.stagesAt(frame.point)
             if (frame.next >= stages.size) { stack.removeLast(); continue }
             val stage = stages[frame.next++]
-            val out = applyStage(ctx, stage, frame.facts, frame.triggers, frame.pendingDemotion)
+            val out = applyStage(ctx, stage, frame.facts, frame.pendingDemotion)
             if (out.isNotEmpty()) stack.addLast(Frame(stage.to, out, frame.pendingDemotion))
         }
     }
 
-    private fun applyStage(ctx: CallContext, stage: CallStage, facts: List<PlanFact>, triggers: Triggers,
+    private fun applyStage(ctx: CallContext, stage: CallStage, facts: List<PlanFact>,
                            pendingDemotion: Boolean = false): List<PlanFact> {
         val core = active()
         val out = ArrayList<PlanFact>()
         val ordinal = ctx.plan.stages.indexOf(stage)
         when (stage) {
             is CallStage.Edges -> {
-                if (stage.kind == StageKind.END_FACTS) return emptyList() // ignored in every run
                 val guard = if (core.forward) stage.guard else null
-                if (guard is Guard.SinkTriggered) {
-                    for ((sink, layer) in triggers.fired) {
+                for (fact in facts) {
+                    core.ap.cancellation.checkpoint()
+                    if (guard == Guard.MemoryEffect && !Guard.MemoryEffect.admits(
+                            core.config.run1, fact.identityCandidate, fact.facts.layer)) continue
+                    val input = fact.facts
+                    val place = Place(ctx.node, core.config.run1 && stage.kind.statementEdges,
+                        sources = stage.kind == StageKind.SOURCES,
+                        site = ResumeSite.CallStageInput(core.operation(ctx.node, ordinal)),
+                        callerLayer = ctx.callerLayer, identityCandidate = fact.identityCandidate, pendingDemotion = pendingDemotion)
+                    core.applier.stage(stage.summary, fact.premise, input, place) { premise, result, edge ->
                         core.ap.cancellation.checkpoint()
-                        if (sink.joinKey != guard.sink.joinKey) continue
-                        core.applier.stage(stage.summary, core.ap.zero, Reach.of(layer),
-                            Place(ctx.node, statementEdge = false, sources = false)) { premise, result, edge ->
-                            core.ap.cancellation.checkpoint()
-                            out += planFact(premise, result, stage.kind.identityCandidateOf(edge, null))
-                        }
-                    }
-                } else {
-                    for (fact in facts) {
-                        core.ap.cancellation.checkpoint()
-                        if (guard == Guard.MemoryEffect && !Guard.MemoryEffect.admits(
-                                core.config.run1, fact.identityCandidate, fact.facts.layer)) continue
-                        val input = fact.facts
-                        val place = Place(ctx.node, core.config.run1 && stage.kind.statementEdges,
-                            sources = stage.kind == StageKind.SOURCES,
-                            site = ResumeSite.CallStageInput(core.operation(ctx.node, ordinal)),
-                            callerLayer = ctx.callerLayer, identityCandidate = fact.identityCandidate, pendingDemotion = pendingDemotion)
-                        core.applier.stage(stage.summary, fact.premise, input, place) { premise, result, edge ->
-                            core.ap.cancellation.checkpoint()
-                            out += planFact(premise, result, stage.kind.identityCandidateOf(edge, fact.identityCandidate))
-                        }
-                    }
-                }
-                if (stage.trigger != null && out.isNotEmpty()) {
-                    core.localServices.fireTriggerSeeds(ctx.node, stage.trigger) { result ->
-                        core.ap.cancellation.checkpoint()
-                        out += planFact(core.ap.zero, result, null)
+                        out += planFact(premise, result, stage.kind.identityCandidateOf(edge, fact.identityCandidate))
                     }
                 }
             }
@@ -408,7 +388,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             core.runnerPort.startInitials(callee, initials)
         }
         for (stage in ctx.plan.stages.filterIsInstance<CallStage.Predefined>()) {
-            val results = applyStage(ctx, stage, listOf(planFact(item.premise, item.facts, null)), Triggers.NONE)
+            val results = applyStage(ctx, stage, listOf(planFact(item.premise, item.facts, null)))
             if (results.isNotEmpty()) flow(ctx, stage.to, results)
         }
     }
@@ -618,10 +598,10 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             val input = planFact(premise, facts, state?.identityCandidate)
             when (site) {
                 is ResumeSite.CallStageInput -> {
-                    val triggers = if (core.forward && stage.from == CallPoint.BOUND)
+                    if (core.forward && stage.from == CallPoint.BOUND)
                         core.localServices.checkSinksAt(premise, node, facts, plan.sinks,
-                            OperationInput(site, premise, facts, state)) else Triggers.NONE
-                    val out = applyStage(ctx, stage, listOf(input), triggers, state?.pendingDemotion ?: false)
+                            OperationInput(site, premise, facts, state))
+                    val out = applyStage(ctx, stage, listOf(input), state?.pendingDemotion ?: false)
                     if (out.isNotEmpty()) flow(ctx, stage.to, out, state?.pendingDemotion ?: false)
                 }
                 is ResumeSite.CleanerInput -> {

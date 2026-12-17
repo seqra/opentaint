@@ -3,7 +3,6 @@ package org.opentaint.dataflow.bidi
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
-import org.opentaint.dataflow.bidi.fixtures.MethodAnalysisFixtures
 import org.opentaint.dataflow.bidi.fixtures.PipelineFixtures
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
 import org.opentaint.dataflow.bidi.interp.*
@@ -137,39 +136,5 @@ class CorrelatedConcreteEngineTest {
         assertEquals(2, join.memberCount)
         assertEquals(1, join.combinationCount)
         assertTrue(add().isEmpty())
-    }
-
-    @Test fun `later ND rule keeps the exact premise and propagates a late contributor flag`() {
-        MethodAnalysisFixtures().use { f ->
-            lateinit var service: RunMethodLocalServices
-            f.core(index = 3, localFactory = MethodLocalServicesFactory { core ->
-                RunMethodLocalServices(core).also { service = it }
-            })
-            val a = AccessPathBase.Argument(0)
-            val b = AccessPathBase.Argument(1)
-            val c = AccessPathBase.Return
-            val t = MarkSlot.Concrete(f.store.mark("T"))
-            val u = MarkSlot.Concrete(f.store.mark("U"))
-            val target = MarkSlot.Concrete(f.store.mark("Fresh"))
-            val pa = f.store.pattern(base = a, mark = t)
-            val pb = f.store.pattern(base = b, mark = u)
-            val edge = ConjunctiveEdge(listOf(pa, pb), f.store.pattern(base = c, mark = target).fact)
-            val ia = f.manager.initial(pa)
-            val ib = f.manager.initial(pb)
-            val af = f.store.fact(base = a, mark = t) as TaintTree
-            val bf = f.store.fact(base = b, mark = u)
-            val results = ArrayList<Pair<PremiseKey, Facts>>()
-            service.conjunction(edge, ia, af, f.inst(1)) { i, fact -> results += i to fact }
-            service.conjunction(edge, ib, bf, f.inst(1)) { i, fact -> results += i to fact }
-            assertEquals(setOf(ia, ib), results.single().first.members.toSet())
-            assertNull((results.single().second as TaintTree).nonSubsumable)
-            results.clear()
-            service.conjunction(edge, ia, af.withProtection(af.root), f.inst(1)) { i, fact -> results += i to fact }
-            assertEquals(setOf(ia, ib), results.single().first.members.toSet())
-            assertNotNull((results.single().second as TaintTree).nonSubsumable)
-            results.clear()
-            service.conjunction(edge, ia, af.withProtection(af.root), f.inst(1)) { i, fact -> results += i to fact }
-            assertTrue(results.isEmpty())
-        }
     }
 }

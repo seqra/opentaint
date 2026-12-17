@@ -15,8 +15,7 @@ class KilledStaticExitCaptureTest {
             val mark = MarkSlot.Concrete(f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP))
             val original = f.manager.initial(f.pattern(AccessPathBase.Argument(0), tail = Tail.STAR, mark = mark))
             val value = f.fact(STATIC, path, Tail.EXACT, mark, layer = Layer.DEMAND)
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
             val actor = f.core()
             actor.routeStaticResultToExit(f.inst(1), original, value)
             f.drain(actor)
@@ -59,8 +58,7 @@ class KilledStaticExitCaptureTest {
             val value = f.fact(STATIC, from, Tail.STAR, mark, layer = Layer.DEMAND)
             val transfer = starEdge(STATIC, from, STATIC, to)
             // No local write descriptor: this exercises the final pre-filter observer.
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), listOf(MicroEdge.of(transfer)),
-                emptyList(), emptyMap()), StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), listOf(MicroEdge.of(transfer)), emptyMap()), emptyList()), false, emptySet()))
             val actor = f.core()
             actor.routeStaticResultToExit(f.inst(1), original, value)
             f.drain(actor)
@@ -89,8 +87,7 @@ class KilledStaticExitCaptureTest {
             val mark = MarkSlot.Concrete(f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP))
             val initial = f.manager.initial(f.pattern(STATIC, path, Tail.STAR, mark))
             val value = f.fact(STATIC, path, Tail.STAR, mark, layer = Layer.DEMAND)
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
             val operation = OperationId(FormKey(FormOwner(), f.key.method, f.key, f.inst(2)))
             val actor = f.core()
             actor.installPoint(initial, value, ResumeSite.BoundaryInput(operation, false))

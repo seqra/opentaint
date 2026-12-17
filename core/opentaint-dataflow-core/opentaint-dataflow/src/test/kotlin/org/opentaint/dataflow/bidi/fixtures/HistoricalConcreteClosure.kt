@@ -20,7 +20,6 @@ import java.util.ArrayDeque
  */
 class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, private val config: RunConfig,
                                 private val inputs: ProgramRunInputs,
-                                private val allowEndFacts: Boolean = false,
                                 private val allowMustSources: Boolean = false) {
     private val forward = config.direction == Direction.FORWARD
     private val zero = setOf(ZERO_PATTERN)
@@ -38,7 +37,6 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
     private val joined = HashSet<Joined>()
     private val literalInputs = HashMap<LiteralKey, MutableList<LinkedHashSet<LiteralInput>>>()
     private val literalCombinations = HashSet<LiteralCombination>()
-    private val triggered = HashSet<Triple<MethodKey, CommonInst, SinkRule>>()
     private val algebras = HashMap<MethodKey, ReferenceAlgebra>()
     private val references = HashMap<MethodKey, FormsReference>()
     private var invoked = false
@@ -61,7 +59,7 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
     fun run(): RunObservation {
         check(!invoked) { "An oracle instance has one closure" }
         invoked = true
-        HistoricalF71.validate(program, inputs, allowEndFacts, allowMustSources)
+        HistoricalF71.validate(program, inputs, allowMustSources)
         for (root in inputs.roots) if (program.isKnown(root)) addInitial(root, ZERO_PATTERN)
         while (work.isNotEmpty()) {
             program.manager.cancellation.checkpoint()
@@ -82,22 +80,7 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
             sourceHit = { node, edge -> if (!forward) sourceHits += ObservedSourceHit(method, node, edge.forward) },
             manager = program.manager,
             // Keep the pre-selective-preservation F1 transfer, including its native E.
-            historicalRun1 = true,
-            conjunction = { edge, premise, conclusion, node, sink ->
-                check(forward) { "Backward forms have independent conjunction branches" }
-                for ((index, literal) in edge.literals.withIndex()) {
-                    program.manager.cancellation.checkpoint()
-                    when (val checked = checkLiteral(method, premise, conclusion, literal)) {
-                        null -> Unit
-                        else -> for (combination in literal(method, node, edge, edge.literals.size, index,
-                            LiteralInput(premise, checked))) {
-                            val pr = union(combination.map { it.premise })
-                            val demand = combination.any { it.conclusion.demand }
-                            sink(pr, HistoricalF71.normalize(edge.target, ExclusionSet.Empty, demand))
-                        }
-                    }
-                }
-            })
+            historicalRun1 = true)
     }
 
     private fun reference(method: MethodKey): FormsReference = references.getOrPut(method) {
@@ -209,14 +192,6 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
             program.manager.cancellation.checkpoint()
             val (pr, value) = items[index++]
             val checks = sinks(method, node, pr, value, rules.sinks)
-            for ((sink, layer) in checks.fired)
-                applier.gen(sink.endFacts, zero, Conclusion(ZERO_FACT, ExclusionSet.Empty, layer == Layer.DEMAND), add)
-            if (!forward) for (sink in rules.sinks) {
-                val ends = rules.endFacts.edges.filter { edge -> sink.endFacts.any { it.forward == edge.forward } }
-                var applied = false
-                applier.gen(ends, pr, value) { p, result -> applied = true; add(p, result) }
-                if (applied) for ((seedPr, seed) in triggerSeeds(method, node, sink)) applyInput(seedPr, seed)
-            }
             after(pr, value, checks)
         }
         return items
@@ -259,8 +234,7 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
                 result.facts.map { item.copy(c = it) }
             },
             statementCut = { item -> item.copy(c = limit(item.c, config.fieldLimit)) },
-            exit = { item -> item.copy(c = limit(item.c, config.fieldLimit)) },
-            trigger = { sink -> triggerSeeds(method, node, sink).map { PlanItem(it.first, it.second, null) } })
+            exit = { item -> item.copy(c = limit(item.c, config.fieldLimit)) })
         for ((point, item) in reference(method).run(plan, items, Place(node, config.run1, sources = false),
             hooks, from, pendingDemotion)) if (point == plan.exit)
             emitAfter(method, node, item.premise, item.c)
@@ -381,7 +355,7 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
                 val effectiveLayer = if (combination.any { it.conclusion.demand }) Layer.DEMAND else Layer.NORMAL
                 witnesses += ObservedWitness(sink.rule, method, node, sink.alternative, config.index,
                     combination.map { ObservedSinkEdge(it.premise, layer(it.conclusion), setOf(it.conclusion)) },
-                    sink.endFacts.mapTo(LinkedHashSet()) { it.edge.to })
+                    emptySet())
                 fired += sink to effectiveLayer
             }
         }
@@ -430,11 +404,6 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
     private fun seedFacts(method: MethodKey, node: CommonInst): List<Pair<Set<Pattern>, Conclusion>> =
         inputs.seeds.filterIsInstance<Seed.Sink>().filter { it.method == method && it.statement == node }
             .map { zero to limit(HistoricalF71.normalize(it.requirement.fact, ExclusionSet.Empty, false), config.fieldLimit) }
-
-    private fun triggerSeeds(method: MethodKey, node: CommonInst, sink: SinkRule): List<Pair<Set<Pattern>, Conclusion>> =
-        if (!triggered.add(Triple(method, node, sink))) emptyList() else sink.seedPatterns().map {
-            zero to limit(HistoricalF71.normalize(it.fact, ExclusionSet.Empty, false), config.fieldLimit)
-        }
 
     private fun union(premises: List<Set<Pattern>>): Set<Pattern> {
         val values = premises.flatten().filterTo(LinkedHashSet()) { it.fact.base != AccessPathBase.Zero }

@@ -21,7 +21,7 @@ class ScheduleFuzzerTest {
     private val returned = AccessPathBase.Return
     private val zero = setOf(ZERO_PATTERN)
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun call(callee: MethodKey, bindBack: StatementSummary = summary(keepEdge(returned), ZERO_KEEP),
                      actions: List<CleanStep> = emptyList()): CallPlan = CallPlan(setOf(x, y, returned), listOf(
@@ -107,8 +107,7 @@ class ScheduleFuzzerTest {
                 val callee = getter.key()
                 val t = MarkSlot.Concrete(f.mark("T"))
                 f.entry(caller, RuleStatement(summary(ZERO_KEEP,
-                    PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.EXACT, t), ExclusionSet.Empty)),
-                    StatementSummary.EMPTY, emptyList()))
+                    PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.EXACT, t), ExclusionSet.Empty)), emptyList()))
                 f.call(caller, 1, CallPlan(setOf(x, returned), listOf(
                     CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(x), ZERO_KEEP)),
                     CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -151,7 +150,7 @@ class ScheduleFuzzerTest {
             val t = MarkSlot.Concrete(f.mark("T"))
             val source = PathEdge(ZERO_FACT, PathFact(x, listOf(a), Tail.EXACT, t), ExclusionSet.Empty)
             assertTrue(MicroEdge.of(source).isSource)
-            f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), emptyList()))
             f.call(caller, 1, call(callee))
             f.statement(callee, 0, summary(starEdge(x, emptyList(), returned, emptyList())))
             val index = if (seed % 2 == 0L) 1 else 3
@@ -191,7 +190,7 @@ class ScheduleFuzzerTest {
             val static = AccessPathBase.ClassStatic
             val source = PathEdge(ZERO_FACT, PathFact(static, path, Tail.EXACT, t), ExclusionSet.Empty)
             assertTrue(MicroEdge.of(source).isSource)
-            f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), StatementSummary.EMPTY, emptyList()))
+            f.entry(caller, RuleStatement(directStaticWrite(f, caller, 0, source, summary(ZERO_KEEP, source)), emptyList()))
             fun staticCall(target: MethodKey, result: AccessPathBase) = CallPlan(setOf(static, returned, result), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(static), ZERO_KEEP)),
                 CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -238,7 +237,7 @@ class ScheduleFuzzerTest {
             val u = MarkSlot.Concrete(f.mark("U"))
             val must = PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.ANY_TAINT, t), ExclusionSet.Empty)
             val deep = PathEdge(ZERO_FACT, PathFact(x, listOf(a, b, b), Tail.EXACT, u), ExclusionSet.Empty)
-            f.entry(key, RuleStatement(summary(ZERO_KEEP, must, deep), StatementSummary.EMPTY, emptyList()))
+            f.entry(key, RuleStatement(summary(ZERO_KEEP, must, deep), emptyList()))
             f.call(key, 1, CallPlan(setOf(x), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(x), ZERO_KEEP)),
                 CallStage.Actions(BOUND, ADDED, listOf(CleanStep.Clean(Cleaner(x, f.ap.path(listOf(a)), CleanReach.AT_AND_BELOW, t.mark)))),
@@ -269,90 +268,6 @@ class ScheduleFuzzerTest {
     }
 
     @Test
-    fun `seeded ND schedules join complete members across delivery replay and mixed layers`(): Unit {
-        for (seed in 0L until 32L) FiniteProgramFixtures().use { f ->
-            val mixed = seed % 2 != 0L
-            val producerMethod = f.method("seededSplitProducer", listOf(listOf(1), listOf(2), emptyList()), 2)
-            val sourceNode = 18
-            // This E6 scheduler model has a hand-seeded run-3 method demand only.
-            // Use an acyclic delayed path, not an incidental CFG loop that needs
-            // a prior scoped handoff. Dedicated loop controls test that contract.
-            // The short A path and the late B path meet at one physical call.
-            val consumerMethod = f.method("seededSplitConsumer", (0..(sourceNode + 1)).map { index ->
-                when (index) {
-                    0 -> listOf(1, 2)
-                    1 -> listOf(sourceNode + 1)
-                    sourceNode -> listOf(1)
-                    sourceNode + 1 -> emptyList()
-                    else -> listOf(index + 1)
-                }
-            }, sourceNode + 1)
-            val joinMethod = f.method("seededSplitJoinedExit", listOf(listOf(1), emptyList()), 1)
-            val producer = producerMethod.key("producer context")
-            val consumer = consumerMethod.key("consumer context")
-            val callee = joinMethod.key("callee context")
-            val signal = AccessPathBase.Argument(8)
-            val a = f.field("a")
-            val b = f.field("cut suffix")
-            val t = MarkSlot.Concrete(f.mark("A"))
-            val u = MarkSlot.Concrete(f.mark("B"))
-            val v = MarkSlot.Concrete(f.mark("C"))
-            val d = MarkSlot.Concrete(f.mark("delay signal"))
-            val sourceA = PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.EXACT, t), ExclusionSet.Empty)
-            val sourceB = PathEdge(ZERO_FACT, PathFact(y, if (mixed) listOf(a, b, b) else listOf(a), Tail.EXACT, u), ExclusionSet.Empty)
-            val sourceSignal = PathEdge(ZERO_FACT, PathFact(signal, emptyList(), Tail.EXACT, d), ExclusionSet.Empty)
-            val delayedB = PathEdge(sourceSignal.to, sourceB.to, ExclusionSet.Empty)
-            assertTrue(MicroEdge.of(sourceA).isSource && MicroEdge.of(sourceB).isSource && MicroEdge.of(sourceSignal).isSource)
-            assertFalse(MicroEdge.of(delayedB).isSource)
-            f.entry(producer, RuleStatement(summary(ZERO_KEEP, sourceA, sourceB), StatementSummary.EMPTY, emptyList()))
-            f.entry(consumer, RuleStatement(summary(ZERO_KEEP, sourceSignal, sourceA), StatementSummary.EMPTY, emptyList()))
-            // The long branch carries the delay signal, not a second A offer.
-            // The former first-call prefix consumed A before reaching this path.
-            f.statement(consumer, 2, StatementSummary(setOf(AccessPathBase.Zero, x), emptyList(), emptyList(), emptyMap()))
-            f.statement(consumer, sourceNode, summary(delayedB))
-            val callPlan = CallPlan(setOf(x, y, returned), listOf(
-                CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(x), keepEdge(y), ZERO_KEEP)),
-                CallStage.Actions(BOUND, ADDED, emptyList()),
-                CallStage.Callees(ADDED, RETURNED, listOf(callee)),
-                CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
-                CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, summary(keepEdge(returned), ZERO_KEEP)),
-            ), emptyList(), BEFORE, AFTER)
-            f.call(producer, 1, callPlan)
-            f.call(consumer, 1, callPlan)
-            val literals = listOf(f.pattern(x, mark = t), f.pattern(y, listOf(a), Tail.ANY, u))
-            val target = PathFact(returned, emptyList(), Tail.EXACT, v)
-            f.exit(callee, 1, ExitRules(RuleStatement(StatementSummary(emptySet(), emptyList(),
-                listOf(ConjunctiveEdge(literals, target)), emptyMap()), StatementSummary.EMPTY, emptyList()), false, emptySet()))
-            val demand = literals.map { callee to DemandPattern(it, f.pattern(returned, tail = Tail.ANY, mark = v)) } +
-                listOf(producer, consumer).map { it to DemandPattern(ZERO_PATTERN, f.pattern(returned, tail = Tail.ANY, mark = v)) }
-            val seeds = listOf(Seed.Source(producer, producerMethod.inst(0), sourceA),
-                Seed.Source(producer, producerMethod.inst(0), sourceB), Seed.Source(consumer, consumerMethod.inst(0), sourceA),
-                Seed.Source(consumer, consumerMethod.inst(0), sourceSignal))
-            val config = f.config(index = 3, roots = listOf(producer, consumer), demand = demand, seeds = seeds)
-            compareSeed(f, config, listOf(a, b), listOf(t.mark, u.mark, v.mark, d.mark), seed) { actual ->
-                // First-field refinement changes the query member, not the submitted link below.
-                val members = setOf(literals[0], f.pattern(y, if (mixed) listOf(a, b) else listOf(a), if (mixed) Tail.STAR else Tail.EXACT, u))
-                val joined = ObservedEdge(callee, members, Conclusion(target, ExclusionSet.Empty, mixed))
-                assertContains(actual.rawSummaries, joined)
-                assertContains(actual.publications, joined)
-                assertContains(actual.selectedDemand, joined)
-                for (caller in listOf(producer, consumer)) {
-                    val output = ObservedEdge(caller, zero, Conclusion(target, ExclusionSet.Empty, mixed))
-                    assertContains(actual.rawSummaries, output)
-                    if (mixed) assertContains(actual.selectedDemand, output)
-                    else assertTrue(actual.selectedDemand.none { it.method == caller && it.conclusion.fact.mark == v })
-                }
-                assertContains(actual.links, ObservedLink(callee, consumer, zero, Layer.NORMAL, consumerMethod.inst(1),
-                    Layer.NORMAL, literals[0]))
-                assertContains(actual.links, ObservedLink(callee, consumer, zero, if (mixed) Layer.DEMAND else Layer.NORMAL,
-                    consumerMethod.inst(1), if (mixed) Layer.DEMAND else Layer.NORMAL,
-                    f.pattern(y, if (mixed) listOf(a, b) else listOf(a), if (mixed) Tail.ANY else Tail.EXACT, u)))
-                assertTrue(actual.requests.isEmpty() && actual.sourceHits.isEmpty())
-            }
-        }
-    }
-
-    @Test
     fun `seeded native exact and pending record schedules preserve identity flags and late demotion`(): Unit {
         for (seed in 0L until 32L) FiniteProgramFixtures().use { f ->
             val main = f.method("seededRecordCaller", listOf(listOf(1), listOf(2), emptyList()), 2)
@@ -370,7 +285,7 @@ class ScheduleFuzzerTest {
             val identity = shape == 2
             val source = PathEdge(ZERO_FACT, PathFact(x, listOf(a), if (pending) Tail.ANY_TAINT else Tail.EXACT, t), ExclusionSet.Empty)
             assertTrue(MicroEdge.of(source).isSource)
-            f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), emptyList()))
             val output = when {
                 pending -> PathFact(returned, emptyList(), Tail.ANY_TAINT, u)
                 identity -> source.to
@@ -436,8 +351,8 @@ class ScheduleFuzzerTest {
                     exclusion = if (outputTail == Tail.ANY_TAINT) ExclusionSet.of(b) else ExclusionSet.Empty))
             val sinkRule = rule("view seed")
             // R1 reads the unary flag of a legacy seed from the sink alternatives at the site (K1).
-            f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-                listOf(SinkRule(sinkRule, 0, listOf(f.pattern(y, mark = u)), emptyList()))), false, emptySet()))
+            f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
+                listOf(SinkRule(sinkRule, 0, listOf(f.pattern(y, mark = u))))), false, emptySet()))
             val config = f.config(index = 2, roots = listOf(caller), records = listOf(callee to record),
                 demand = listOf(caller to DemandPattern(ZERO_PATTERN, f.pattern(x, listOf(a), Tail.ANY, t)),
                     caller to DemandPattern(ZERO_PATTERN, ZERO_PATTERN),

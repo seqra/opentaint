@@ -26,13 +26,13 @@ class OrdinaryStaticWriterTest {
                 ExclusionSet.Empty)
             val sourceId = operation(f, 0)
             f.statement(0, StatementSummary(setOf(AccessPathBase.Zero),
-                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(source)), emptyList(), emptyMap(),
+                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(source)), emptyMap(),
                 staticOperations = listOf(StaticOperation.Write(sourceId, Pattern(source.to, ExclusionSet.Empty), source))))
             val wanted = f.pattern(STATIC, target, mark = MarkSlot.Concrete(full))
             val sink = localSink(listOf(wanted))
             val checks = StatementSummary.EMPTY.withStaticOperations(listOf(
                 StaticOperation.MarkInput(operation(f, 2), wanted)))
-            f.exitRules(2, ExitRules(RuleStatement(checks, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(checks, listOf(sink)), false, emptySet()))
             // GROUP checks deliberately ignore mx and can add a DEMAND
             // candidate at the newly selected exit handler. Test the full
             // concrete exclusion contract in FULL mode.
@@ -72,7 +72,7 @@ class OrdinaryStaticWriterTest {
             val wanted = f.pattern(STATIC, path, mark = MarkSlot.Concrete(full))
             val checks = StatementSummary.EMPTY.withStaticOperations(listOf(
                 StaticOperation.MarkInput(operation(f, 2), wanted)))
-            f.exitRules(2, ExitRules(RuleStatement(checks, StatementSummary.EMPTY, listOf(localSink(listOf(wanted)))),
+            f.exitRules(2, ExitRules(RuleStatement(checks, listOf(localSink(listOf(wanted)))),
                 false, emptySet()))
             val base = AccessPathBase.Argument(0)
             val initial = f.manager.initial(base, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)

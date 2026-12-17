@@ -239,7 +239,7 @@ class JIRRuleFormsTest : BasicTestUtils() {
         assertEquals(2, source.actions.size)
         assertEquals(listOf(fact(AccessPathBase.Return), fact(AccessPathBase.Return, tail = Tail.ANY_TAINT, mark = u)),
             source.actions.map { it.target })
-        assertTrue(summary.edges.isEmpty()); assertTrue(summary.conjunctions.isEmpty())
+        assertTrue(summary.edges.isEmpty())
         assertTrue(source.predicate.leaves.indices.all { source.predicate.isMulti(it) && !source.predicate.isUnary(it) })
         rejectListMutation(source.predicate.leaves)
         source.predicate.leaves.forEach { rejectListMutation(it.fact.path) }
@@ -270,7 +270,6 @@ class JIRRuleFormsTest : BasicTestUtils() {
         assertEquals(listOf(Pattern(fact(arg0), empty)), predicate.leaves)
         assertTrue(summary.edges.isEmpty())
         assertTrue(summary.sources.isEmpty())
-        assertTrue(summary.conjunctions.isEmpty())
         assertTrue(summary.touched.isEmpty())
     }
 
@@ -310,7 +309,7 @@ class JIRRuleFormsTest : BasicTestUtils() {
             FieldAccessor(owner, "f", "java.lang.Object")), TaintMarkAccessor("T"), false)
         val expression = TaintMarkAwareConditionExpr.And(arrayOf(literal(arg0), fieldLiteral))
         val summary = MicroEdgeBuilder().also { forms.source(it, rule, occurrence(rule), condition(expression)) }.build()
-        assertTrue(summary.edges.isEmpty()); assertTrue(summary.conjunctions.isEmpty())
+        assertTrue(summary.edges.isEmpty())
         val source = summary.sources.single()
         assertEquals(setOf(Pattern(fact(arg0), empty), Pattern(fact(arg1, listOf(f), Tail.ANY), empty)),
             source.predicate.leaves.toSet())
@@ -348,7 +347,6 @@ class JIRRuleFormsTest : BasicTestUtils() {
             val expected = PathEdge(fact(arg0, listOf(f)), fact(AccessPathBase.Return, tail = if (any) Tail.ANY else Tail.EXACT), empty)
             assertEquals(listOf(PathEdge(star(arg0), star(arg0), empty), expected), edges(b))
             assertEquals(any, b.build().edges.last().may)
-            assertTrue(b.build().conjunctions.isEmpty())
             assertEquals(EdgeOutcome.Fact(Conclusion(expected.to, empty, any)),
                 concat(Conclusion(expected.from, empty, false), expected, edgeDemand = any))
         }
@@ -362,8 +360,6 @@ class JIRRuleFormsTest : BasicTestUtils() {
         val invalid = PositionWithAccess(ClassStatic("sample.bidi.BidiRuleSample"), PositionAccessor.ElementAccessor)
         val rule = v.sink(listOf(AssignMark(RuleMark("T"), ActionPosition.Exact(invalid))))
         assertTrue(forms.valid(rule))
-        assertTrue(forms.endFacts(rule).isEmpty())
-        assertTrue(sinks(rule, RuleConditionRewriter.trueExpr).single().endFacts.isEmpty())
         assertTrue(rule.trackFactsReachAnalysisEnd.isNotEmpty(), "The shared full rule is unchanged")
     }
 
@@ -391,7 +387,6 @@ class JIRRuleFormsTest : BasicTestUtils() {
         assertEquals(listOf(ZERO_PATTERN), sink.patterns)
         assertTrue(sink.unconditional)
         assertTrue(sink.seedPatterns().isEmpty())
-        assertTrue(sink.endFacts.isEmpty())
         assertTrue(sinks(rule, RuleConditionRewriter.falseExpr).isEmpty())
         assertEquals(listOf(ZERO_PATTERN), sinks(rule, condition(literal(arg0, negated = true))).single().patterns)
     }

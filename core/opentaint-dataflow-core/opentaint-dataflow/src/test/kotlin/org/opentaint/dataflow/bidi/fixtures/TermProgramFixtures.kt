@@ -76,12 +76,11 @@ internal object TermProgramFixtures {
             if (!case.deepWrapper) inner else straight("outer", 2).also { call(it, 1, x, result, inner) }
         }
         p.entry(root, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT,
-            PathFact(locals.first(), path(case.producer), case.producerTail, mark), ExclusionSet.Empty)),
-            StatementSummary.EMPTY, emptyList()))
+            PathFact(locals.first(), path(case.producer), case.producerTail, mark), ExclusionSet.Empty)), emptyList()))
         repeat(case.calls) { call(root, it + 1, locals[it], locals[it + 1], callee) }
         val observer = SinkRule(f.rule("observe"), 0,
-            listOf(p.pattern(locals.last(), path(case.sinkPath), tail = case.sinkTail, mark = mark)), emptyList())
-        p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+            listOf(p.pattern(locals.last(), path(case.sinkPath), tail = case.sinkTail, mark = mark)))
+        p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observer)), false, emptySet()))
         val driver = f.driver(HardRunLimitPolicy(IncreasingLimits, case.lastRun), 60.seconds, run1MarkMode = MarkMode.FULL)
         val report = driver.analyze(listOf(root))
@@ -121,7 +120,7 @@ internal object TermProgramFixtures {
                 listOf("h", "k").associateWith { p.field(it) }
             fun names(path: List<String>) = path.map { byName.getValue(it) }
             val sourceU = gen(before,depth + names(uSource),Tail.EXACT,u)
-            p.entry(main,RuleStatement(summary(ZERO_KEEP,sourceU),StatementSummary.EMPTY,emptyList()))
+            p.entry(main,RuleStatement(summary(ZERO_KEEP,sourceU),emptyList()))
             p.statement(main,1,summary(starEdge(before,depth,localP,emptyList())))
             val sourceT = gen(localP,emptyList(),Tail.ANY_TAINT,t)
             p.call(main,2,CallPlan(setOf(localP),listOf(
@@ -136,7 +135,7 @@ internal object TermProgramFixtures {
                 CallStage.Actions(RETURNED,REWRITTEN,emptyList()),
                 CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,summary(starEdge(ret,emptyList(),localRet,emptyList()),ZERO_KEEP))
             ),emptyList(),BEFORE,AFTER))
-            val sinkT=SinkRule(f.rule("common T sink"),0,listOf(p.pattern(localRet,mark=t)),emptyList())
+            val sinkT=SinkRule(f.rule("common T sink"),0,listOf(p.pattern(localRet,mark=t)))
             p.call(main,4,CallPlan(setOf(localRet),listOf(
                 CallStage.Edges(BEFORE,BOUND,BIND_IN,summary(keepEdge(localRet),ZERO_KEEP)),
                 CallStage.Actions(BOUND,ADDED,emptyList()),
@@ -145,8 +144,8 @@ internal object TermProgramFixtures {
                 CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,summary(keepEdge(localRet),ZERO_KEEP))
             ),listOf(sinkT),BEFORE,AFTER))
             p.statement(main,5,summary(keepEdge(localRet),starEdge(localRet,emptyList(),after,depth)))
-            val sinkU=SinkRule(f.rule("delayed U sink"),0,listOf(p.pattern(after,depth + names(uSink),mark=u)),emptyList())
-            p.exit(main,6,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,listOf(sinkU)),false,emptySet()))
+            val sinkU=SinkRule(f.rule("delayed U sink"),0,listOf(p.pattern(after,depth + names(uSink),mark=u)))
+            p.exit(main,6,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(sinkU)),false,emptySet()))
             val sharedEdges=listOf(
                 starEdge(arg,emptyList(),ret,emptyList()),
                 starEdge(arg,listOf(bytes),ret,emptyList()),

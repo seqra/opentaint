@@ -74,13 +74,12 @@ class DtestK1FixedTest {
         ), emptyList(), BEFORE, AFTER))
         else f.program.call(method, index, CallPlan(setOf(from, back), listOf(          // the fixed helper (DtestEss5Test)
             CallStage.Edges(BEFORE, BOUND, BIND_IN, StatementSummary(setOf(from, to, AccessPathBase.Zero),
-                listOf(MicroEdge.of(starEdge(from, emptyList(), to, emptyList())), MicroEdge.of(ZERO_KEEP)), emptyList(), emptyMap())),
+                listOf(MicroEdge.of(starEdge(from, emptyList(), to, emptyList())), MicroEdge.of(ZERO_KEEP)), emptyMap())),
             CallStage.Actions(BOUND, ADDED, emptyList()),
             CallStage.Callees(ADDED, RETURNED, listOf(callee)),
             CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, StatementSummary(setOf(ret, back, AccessPathBase.Zero),
-                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(starEdge(ret, emptyList(), back, emptyList()))),
-                emptyList(), emptyMap())),
+                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(starEdge(ret, emptyList(), back, emptyList()))), emptyMap())),
         ), emptyList(), BEFORE, AFTER))
 
     /** The diagnostic lines of one run: starts, links, rows (premise → leaf) of the methods; leaves at `r` in `w`. */
@@ -172,14 +171,14 @@ class DtestK1FixedTest {
         val sources = case.mustPaths.map { PathEdge(ZERO_FACT, PathFact(v, path(it), Tail.ANY_TAINT, t), none) } +
             case.exactPaths.map { PathEdge(ZERO_FACT, PathFact(v, path(it), Tail.EXACT, t), none) } +
             (if (case.may) listOf(PathEdge(ZERO_FACT, PathFact(u, emptyList(), Tail.EXACT, t), none)) else emptyList())
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), emptyList()))
         p.statement(root, 1, f.summary(ZERO_KEEP, keepEdge(v),
             PathEdge(PathFact(u, emptyList(), Tail.EXACT, t), PathFact(c, emptyList(), Tail.ANY, t), none)))
         call(f, root, 2, k, v, x, x1)
         call(f, root, 3, k, c, x, x2)
-        val sinkV = SinkRule(f.rule("sink v"), 0, listOf(p.pattern(x1, tail = Tail.ANY, mark = t)), emptyList())
-        val sinkC = SinkRule(f.rule("sink c"), 0, listOf(p.pattern(x2, tail = Tail.ANY, mark = t)), emptyList())
-        p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sinkV, sinkC)),
+        val sinkV = SinkRule(f.rule("sink v"), 0, listOf(p.pattern(x1, tail = Tail.ANY, mark = t)))
+        val sinkC = SinkRule(f.rule("sink c"), 0, listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
+        p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkV, sinkC)),
             false, emptySet()))
         val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)
         val report = driver.analyze(listOf(root))
@@ -255,14 +254,14 @@ class DtestK1FixedTest {
         val root = p.method("h root", listOf(listOf(1), listOf(2), listOf(3), listOf(4), emptyList()), 4).key()
         val sources = case.mustPaths.map { PathEdge(ZERO_FACT, PathFact(v, path(it), Tail.ANY_TAINT, t), none) } +
             (if (case.may) listOf(PathEdge(ZERO_FACT, PathFact(u, emptyList(), Tail.EXACT, t), none)) else emptyList())
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), emptyList()))
         p.statement(root, 1, f.summary(ZERO_KEEP, keepEdge(v),
             PathEdge(PathFact(u, emptyList(), Tail.EXACT, t), PathFact(c, emptyList(), Tail.ANY, t), none)))
         call(f, root, 2, k, v, x, x1)
         call(f, root, 3, k, c, x, x2)
-        val sinkV = SinkRule(f.rule("sink v"), 0, listOf(p.pattern(x1, tail = Tail.ANY, mark = t)), emptyList())
-        val sinkC = SinkRule(f.rule("sink c"), 0, listOf(p.pattern(x2, tail = Tail.ANY, mark = t)), emptyList())
-        p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sinkV, sinkC)),
+        val sinkV = SinkRule(f.rule("sink v"), 0, listOf(p.pattern(x1, tail = Tail.ANY, mark = t)))
+        val sinkC = SinkRule(f.rule("sink c"), 0, listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
+        p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkV, sinkC)),
             false, emptySet()))
         val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)
         val report = driver.analyze(listOf(root))

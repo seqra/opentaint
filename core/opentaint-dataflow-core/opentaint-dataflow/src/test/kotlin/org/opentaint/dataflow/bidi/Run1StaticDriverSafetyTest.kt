@@ -121,19 +121,18 @@ class Run1StaticDriverSafetyTest {
         val writes = edges.mapIndexed { ordinal, edge -> StaticOperation.Write(
             OperationId(FormKey(FormOwner(), root.method, root, f.program.inst(root, 0)), ordinal),
             Pattern(edge.to, ExclusionSet.Empty), edge) }
-        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, *edges.toTypedArray()).withStaticOperations(writes),
-            StatementSummary.EMPTY, emptyList()))
+        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, *edges.toTypedArray()).withStaticOperations(writes), emptyList()))
     }
 
     private fun sink(f: DriverFixtures, id: String, path: List<Int>, mark: TaintMark, tail: Tail = Tail.EXACT): SinkRule =
-        SinkRule(f.rule(id),0,listOf(f.program.pattern(STATIC,path,tail,MarkSlot.Concrete(mark))),emptyList())
+        SinkRule(f.rule(id),0,listOf(f.program.pattern(STATIC,path,tail,MarkSlot.Concrete(mark))))
 
     private fun staticExit(f: DriverFixtures, owner: MethodKey, index: Int, vararg sinks: SinkRule): ExitRules {
         val checks = sinks.flatMap { it.patterns }.mapIndexed { ordinal, pattern ->
             StaticOperation.MarkInput(OperationId(FormKey(FormOwner(), owner.method, owner,
                 f.program.inst(owner, index)), ordinal), pattern)
         }
-        return ExitRules(RuleStatement(StatementSummary.EMPTY.withStaticOperations(checks), StatementSummary.EMPTY,
+        return ExitRules(RuleStatement(StatementSummary.EMPTY.withStaticOperations(checks),
             sinks.toList()), false, emptySet())
     }
 
@@ -377,7 +376,7 @@ class Run1StaticDriverSafetyTest {
             val x = AccessPathBase.LocalVar(0); val y = AccessPathBase.LocalVar(1)
             val arg = AccessPathBase.Argument(0); val ret = AccessPathBase.Return
             val gen = PathEdge(ZERO_FACT, p.pattern(STATIC, fp, mark = mark).fact, ExclusionSet.Empty)
-            p.entry(root, RuleStatement(directStaticWrite(p, root, 0, gen, f.summary(ZERO_KEEP, gen)), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(directStaticWrite(p, root, 0, gen, f.summary(ZERO_KEEP, gen)), emptyList()))
             val read = starEdge(STATIC, fp, x, emptyList())
             p.statement(root, 1, directStaticRead(p, root, 1, read, MicroEdgeBuilder().apply { read(x, STATIC, fp) }.build()))
 

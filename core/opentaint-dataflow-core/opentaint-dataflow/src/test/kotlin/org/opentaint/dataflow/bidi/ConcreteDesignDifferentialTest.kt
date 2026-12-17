@@ -109,57 +109,16 @@ class ConcreteDesignDifferentialTest {
         val a = p.field("a"); val b = p.field("b"); val c = p.field("c"); val field = p.field("f")
         val t = MarkSlot.Concrete(p.mark("WRAP T"))
         val source = PathEdge(ZERO_FACT, PathFact(input, listOf(a, b, c), Tail.EXACT, t), ExclusionSet.Empty)
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
         p.statement(wrap, 1, MicroEdgeBuilder().apply { write(z, listOf(field), false, listOf(x), emptyList()) }.build())
         p.statement(wrap, 2, MicroEdgeBuilder().apply { move(ret, z) }.build())
         p.call(root, 1, resolvedMany(f, wrap, listOf(input to x), output))
-        val sink = SinkRule(f.rule("F71 WRAP sink"), 0, listOf(p.pattern(output, listOf(field, a, b, c), mark = t)), emptyList())
-        p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+        val sink = SinkRule(f.rule("F71 WRAP sink"), 0, listOf(p.pattern(output, listOf(field, a, b, c), mark = t)))
+        p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, wrap), listOf(AccessPathBase.Zero, x, ret, input, output, z),
             listOf(a, b, c, field), listOf(t.mark), listOf(1, 1, 2, 3, 4))
         assertEquals(mapOf(HistoricalFinding(sink.rule, p.inst(root, 2)) to HistoricalState.CONFIRMED), old.findings)
         assertEquals(listOf(1, 2, 3, 4, 5), old.runs.map { it.index })
-    }
-
-    @Test
-    fun `exact source CONJ counterpart confirms only the call supplying both independent marks`(): Unit = DriverFixtures().use { f ->
-        val p = f.program
-        val root = p.method("F71 CONJ root", straight(7), 6).key()
-        val callee = p.method("F71 CONJ callee", straight(2), 1).key()
-        val a = AccessPathBase.LocalVar(0); val b = AccessPathBase.LocalVar(1); val output = AccessPathBase.LocalVar(2)
-        val clean = AccessPathBase.LocalVar(3); val z = AccessPathBase.LocalVar(4); val y = AccessPathBase.LocalVar(5)
-        val bad = AccessPathBase.LocalVar(6); val arg1 = AccessPathBase.Argument(1)
-        val t1 = MarkSlot.Concrete(p.mark("CONJ T1")); val t2 = MarkSlot.Concrete(p.mark("CONJ T2"))
-        val t = MarkSlot.Concrete(p.mark("CONJ T")); val field = p.field("f"); val g = p.field("g")
-        val sources = listOf(a to t1, b to t2).map { (base, mark) ->
-            PathEdge(ZERO_FACT, PathFact(base, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)
-        }
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
-        val joint = ConjunctiveEdge(listOf(p.pattern(x, mark = t1), p.pattern(arg1, mark = t2)),
-            PathFact(ret, emptyList(), Tail.EXACT, t))
-        p.call(callee, 0, CallPlan(setOf(x, arg1, ret), listOf(
-            CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(keepEdge(x), keepEdge(arg1), ZERO_KEEP)),
-            CallStage.Actions(BOUND, ADDED, emptyList()),
-            CallStage.Edges(ADDED, RETURNED, UNRESOLVED,
-                StatementSummary(setOf(x, arg1, ret), listOf(MicroEdge.of(ZERO_KEEP)), listOf(joint), emptyMap())),
-            CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
-            CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(keepEdge(ret), ZERO_KEEP)),
-        ), emptyList(), BEFORE, AFTER))
-        p.call(root, 1, resolvedMany(f, callee, listOf(a to x, b to arg1), output))
-        p.statement(root, 2, MicroEdgeBuilder().apply { write(z, listOf(g), false, listOf(output), emptyList()) }.build())
-        p.statement(root, 3, MicroEdgeBuilder().apply { write(y, listOf(field), false, listOf(z), emptyList()) }.build())
-        p.call(root, 5, resolvedMany(f, callee, listOf(a to x, clean to arg1), bad))
-        val goodSink = SinkRule(f.rule("F71 CONJ supplied both"), 0, listOf(p.pattern(y, listOf(field, g), mark = t)), emptyList())
-        val badSink = SinkRule(f.rule("F71 CONJ missing mark"), 0, listOf(p.pattern(bad, mark = t)), emptyList())
-        p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(goodSink, badSink)), false, emptySet()))
-        val old = compareVersions(f, root, listOf(root, callee), listOf(AccessPathBase.Zero, x, arg1, ret, a, b, output, clean, z, y, bad),
-            listOf(field, g), listOf(t1.mark, t2.mark, t.mark))
-        assertEquals(mapOf(HistoricalFinding(goodSink.rule, p.inst(root, 6)) to HistoricalState.CONFIRMED), old.findings)
-        assertFalse(HistoricalFinding(badSink.rule, p.inst(root, 6)) in old.findings)
-        assertEquals(listOf(1, 2, 3), old.runs.map { it.index })
-        assertTrue(old.runs[1].observation.rawSummaries.filter { it.method == callee && it.premise.any { member ->
-            member.fact.base == ret && member.fact.mark == t } }.all { it.conclusion.demand },
-            "Reversed conjunction branches remain DEMAND; they cannot create independent normal records")
     }
 
     @Test
@@ -173,7 +132,7 @@ class ConcreteDesignDifferentialTest {
         val sources = listOf(a to t, b to u).map { (base, mark) ->
             PathEdge(ZERO_FACT, PathFact(base, listOf(field), Tail.EXACT, mark), ExclusionSet.Empty)
         }
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), emptyList()))
         p.statement(callee, 1, f.summary(keepEdge(x), starEdge(x, listOf(field), y, emptyList())))
         p.call(callee, 2, CallPlan(setOf(y, ret), listOf(
             CallStage.Edges(BEFORE, BOUND, UNRESOLVED, f.summary(keepEdge(y), ZERO_KEEP)),
@@ -182,9 +141,9 @@ class ConcreteDesignDifferentialTest {
         ), emptyList(), BEFORE, AFTER))
         p.call(root, 1, resolvedMany(f, callee, listOf(a to x), r))
         p.call(root, 2, resolvedMany(f, callee, listOf(b to x), s))
-        val sinkT = SinkRule(f.rule("F71 normalized clean T"), 0, listOf(p.pattern(r, mark = t)), emptyList())
-        val sinkU = SinkRule(f.rule("F71 normalized keep U"), 0, listOf(p.pattern(s, mark = u)), emptyList())
-        p.exit(root, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sinkT, sinkU)), false, emptySet()))
+        val sinkT = SinkRule(f.rule("F71 normalized clean T"), 0, listOf(p.pattern(r, mark = t)))
+        val sinkU = SinkRule(f.rule("F71 normalized keep U"), 0, listOf(p.pattern(s, mark = u)))
+        p.exit(root, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkT, sinkU)), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, callee), listOf(AccessPathBase.Zero, x, ret, a, b, y, r, s),
             listOf(field), listOf(t.mark, u.mark))
         assertEquals(mapOf(HistoricalFinding(sinkU.rule, p.inst(root, 3)) to HistoricalState.CONFIRMED), old.findings)
@@ -202,13 +161,13 @@ class ConcreteDesignDifferentialTest {
         val sources = listOf(a to t, b to u).map { (base, mark) ->
             PathEdge(ZERO_FACT, PathFact(base, listOf(field, suffix), Tail.EXACT, mark), ExclusionSet.Empty)
         }
-        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
+        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), emptyList()))
         f.program.call(root, 1, resolved(f, callee, a, outT)); f.program.call(root, 2, resolved(f, callee, b, outU))
         f.program.statement(callee, 1, f.summary(keepEdge(x), starEdge(x, listOf(field), ret, emptyList())))
         val sinks = listOf(outT to t, outU to u).map { (base, mark) ->
-            SinkRule(f.rule("exact-source getter ${mark.mark}"), 0, listOf(f.program.pattern(base, listOf(suffix), mark = mark)), emptyList())
+            SinkRule(f.rule("exact-source getter ${mark.mark}"), 0, listOf(f.program.pattern(base, listOf(suffix), mark = mark)))
         }
-        f.program.exit(root, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, sinks), false, emptySet()))
+        f.program.exit(root, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, sinks), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, callee), listOf(AccessPathBase.Zero, x, ret, a, b, outT, outU),
             listOf(field, suffix), listOf(t.mark, u.mark))
         assertEquals(sinks.map { HistoricalFinding(it.rule, f.program.inst(root, 3)) }.toSet(), old.findings.keys)
@@ -234,7 +193,7 @@ class ConcreteDesignDifferentialTest {
         val t = MarkSlot.Concrete(f.program.mark("partial T")); val u = MarkSlot.Concrete(f.program.mark("partial U"))
         val sourceShapes = listOf(listOf(h, cleaned) to t, listOf(h, kept) to t, listOf(h, other) to u)
         val sources = sourceShapes.map { (path, mark) -> PathEdge(ZERO_FACT, PathFact(input, path, Tail.EXACT, mark), ExclusionSet.Empty) }
-        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
+        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), emptyList()))
         f.program.call(root, 1, resolved(f, callee, input, output))
         f.program.statement(callee, 1, f.summary(keepEdge(x), starEdge(x, listOf(h), local, emptyList())))
         f.program.call(callee, 2, CallPlan(setOf(local, ret), listOf(
@@ -244,9 +203,9 @@ class ConcreteDesignDifferentialTest {
             CallStage.Edges(RETURNED, AFTER, BIND_BACK, f.summary(starEdge(local, emptyList(), ret, emptyList()), ZERO_KEEP)),
         ), emptyList(), BEFORE, AFTER))
         val sinks = listOf(cleaned to t, kept to t, other to u).map { (field, mark) ->
-            SinkRule(f.rule("primitive partial $field"), 0, listOf(f.program.pattern(output, listOf(field), mark = mark)), emptyList())
+            SinkRule(f.rule("primitive partial $field"), 0, listOf(f.program.pattern(output, listOf(field), mark = mark)))
         }
-        f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, sinks), false, emptySet()))
+        f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, sinks), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, callee), listOf(AccessPathBase.Zero, x, ret, input, output, local),
             listOf(h, cleaned, kept, other), listOf(t.mark, u.mark))
         assertFalse(HistoricalFinding(sinks[0].rule, f.program.inst(root, 2)) in old.findings)
@@ -320,7 +279,7 @@ class ConcreteDesignDifferentialTest {
         val root = f.program.method("excluded-mark root", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         val callee = f.program.method("excluded-mark callee", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         val source = PathEdge(ZERO_FACT, PathFact(x, listOf(a), Tail.EXACT, u), ExclusionSet.Empty)
-        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+        f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
         f.program.call(root, 1, CallPlan(setOf(x), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(keepEdge(x), ZERO_KEEP)),
             CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -334,8 +293,8 @@ class ConcreteDesignDifferentialTest {
                 CleanStep.Clean(Cleaner(x, null, CleanReach.AT_AND_BELOW, t)),
                 CleanStep.Clean(Cleaner(x, f.manager.path(listOf(b)), CleanReach.AT_AND_BELOW, null)))),
         ), emptyList(), BEFORE, AFTER))
-        val sink = SinkRule(f.rule("excluded-mark sink"), 0, listOf(f.program.pattern(x, listOf(a), mark = u)), emptyList())
-        f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+        val sink = SinkRule(f.rule("excluded-mark sink"), 0, listOf(f.program.pattern(x, listOf(a), mark = u)))
+        f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         val old = HistoricalConcreteIteration(f.program, listOf(root), listOf(1, 1, 2)).run()
         val current = DirectCurrentIteration(f.program, listOf(root), listOf(1, 1, 2)).run()
         val excluded = MarkSlot.Star(MarkSet.EMPTY + t)
@@ -373,7 +332,7 @@ class ConcreteDesignDifferentialTest {
             val root = f.program.method("concrete root $seed", listOf(listOf(1), listOf(2), emptyList()), 2).key("root-$seed")
             val callee = f.program.method("concrete callee $seed", listOf(listOf(1), emptyList()), 1).key("callee-$seed")
             val source = PathEdge(ZERO_FACT, PathFact(x, path, Tail.EXACT, t), ExclusionSet.Empty)
-            f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             val changing = seed % 3 == 0L
             val edge = if (changing) PathEdge(PathFact(x, read, Tail.ANY, t),
                 PathFact(ret, suffix, Tail.ANY, u), ExclusionSet.Empty)
@@ -390,8 +349,8 @@ class ConcreteDesignDifferentialTest {
             ), emptyList(), BEFORE, AFTER))
             val sinkMark = if (changing) u else t
             val sink = SinkRule(f.rule("generated sink $seed"), 0,
-                listOf(f.program.pattern(ret, suffix, mark = sinkMark)), emptyList())
-            f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                listOf(f.program.pattern(ret, suffix, mark = sinkMark)))
+            f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val limits = listOf(1, 1, 2)
             val old = HistoricalConcreteIteration(f.program, listOf(root), limits).run()
             val reference = DirectCurrentIteration(f.program, listOf(root), limits).run()

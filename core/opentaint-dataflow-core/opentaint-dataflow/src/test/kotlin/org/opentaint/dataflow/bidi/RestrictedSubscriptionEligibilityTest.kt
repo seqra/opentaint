@@ -21,7 +21,7 @@ class RestrictedSubscriptionEligibilityTest {
             val field = f.field("f")
             val identity = PathFact(p, emptyList(), Tail.STAR, MarkSlot.STAR)
             val write = StatementSummary(setOf(p), listOf(MicroEdge.of(
-                PathEdge(identity, identity, ExclusionSet.of(field)))), emptyList(), emptyMap())
+                PathEdge(identity, identity, ExclusionSet.of(field)))), emptyMap())
             f.statement(1, write)
             f.statement(2, write)
             val callee = f.store.key("callee")

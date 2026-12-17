@@ -24,14 +24,12 @@ class EndFactTriggerTest {
             val u = MarkSlot.Concrete(f.mark("end"))
             val requirement = f.pattern(argument, listOf(f.field("sink")), Tail.EXACT, t)
             val target = PathFact(result, emptyList(), Tail.EXACT, u)
-            val end = MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))
-            val sink = localSink(listOf(requirement), listOf(end))
+            val sink = localSink(listOf(requirement))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val core = localCore(f, index = 2)
             val initial = f.manager.initial(f.pattern(result, mark = u))
             core.addInitial(initial)
             f.drain(core, quantum = 1)
-            assertEquals(0L, core.triggerSeeds)
             assertNull((core.localServices as RunMethodLocalServices).conjunctions)
             assertEquals(setOf(initial to Conclusion(target, ExclusionSet.Empty, false)),
                 methodEntries(f.ops, f.completedBoundary(core)))
@@ -49,9 +47,8 @@ class EndFactTriggerTest {
             val first = f.pattern(argument, listOf(f.field("f")), Tail.EXACT, t)
             val second = f.pattern(AccessPathBase.Argument(1), tail = Tail.ANY, mark = u)
             val target = PathFact(result, emptyList(), Tail.EXACT, v)
-            val end = MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))
-            val a = localSink(listOf(first, second), listOf(end), alternative = 0)
-            val b = localSink(listOf(first, second), listOf(end), alternative = 1, rule = a.rule)
+            val a = localSink(listOf(first, second), alternative = 0)
+            val b = localSink(listOf(first, second), alternative = 1, rule = a.rule)
             f.exitRules(2, ExitRules(localRules(listOf(a, b)), false, emptySet()))
             val core = localCore(f, index = 2)
             val exact = f.manager.initial(f.pattern(result, mark = v))
@@ -60,7 +57,6 @@ class EndFactTriggerTest {
             f.drain(core)
             core.addInitial(star)
             f.drain(core, quantum = 1)
-            assertEquals(0L, core.triggerSeeds, "End actions do not create alternative triggers")
             assertEquals(setOf(exact to Conclusion(target, ExclusionSet.Empty, false),
                 star to Conclusion(target.copy(tail = Tail.STAR), ExclusionSet.Empty, true)),
                 methodEntries(f.ops, f.completedBoundary(core)))
@@ -76,7 +72,7 @@ class EndFactTriggerTest {
             val u = MarkSlot.Concrete(f.mark("end"))
             val requirement = f.pattern(argument, mark = t)
             val target = PathFact(result, emptyList(), Tail.EXACT, u)
-            val sink = localSink(listOf(requirement), listOf(MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))))
+            val sink = localSink(listOf(requirement))
             f.entryRules(localRules(listOf(sink)))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val core = localCore(f, index = 2)
@@ -84,11 +80,9 @@ class EndFactTriggerTest {
             val star = f.manager.initial(f.pattern(result, tail = Tail.STAR, mark = u))
             core.addInitial(exact)
             f.drain(core, quantum = 1)
-            assertEquals(0L, core.triggerSeeds)
             assertEquals(0, f.cuts.count { it.first == Cut.SEED })
             core.addInitial(star)
             f.drain(core, quantum = 1)
-            assertEquals(0L, core.triggerSeeds)
             assertEquals(0, f.cuts.count { it.first == Cut.SEED })
             assertEquals(setOf(exact to Conclusion(target, ExclusionSet.Empty, false),
                 star to Conclusion(target.copy(tail = Tail.STAR), ExclusionSet.Empty, true)),
@@ -103,8 +97,7 @@ class EndFactTriggerTest {
             val v = MarkSlot.Concrete(f.mark("other"))
             val field = f.field("f")
             val target = PathFact(result, listOf(field), Tail.EXACT, u)
-            val sink = localSink(listOf(f.pattern(argument, mark = t)),
-                listOf(MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))))
+            val sink = localSink(listOf(f.pattern(argument, mark = t)))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val input = target.copy(path = if (wrongMark) target.path else listOf(f.field("g")),
                 mark = if (wrongMark) v else u)
@@ -112,7 +105,6 @@ class EndFactTriggerTest {
             val core = localCore(f, index = 2)
             core.addInitial(initial)
             f.drain(core)
-            assertEquals(0L, core.triggerSeeds)
             assertTrue(f.cuts.none { it.first == Cut.SEED })
             assertEquals(setOf(initial to Conclusion(input, ExclusionSet.Empty, false)), methodEntries(f.ops, f.completedBoundary(core)))
             assertTrue(core.sourceHits!!.entries().none())
@@ -120,17 +112,16 @@ class EndFactTriggerTest {
         }
     }
 
-    @Test fun `actual cached source forms are hit before duplicate zero storage while an end fact creates no source hit`(): Unit {
+    @Test fun `actual cached source forms are hit before duplicate zero storage`(): Unit {
         MethodAnalysisFixtures().use { f ->
             val t = MarkSlot.Concrete(f.mark("T"))
             val u = MarkSlot.Concrete(f.mark("trigger"))
             val rootSource = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(argument, emptyList(), Tail.EXACT, t), ExclusionSet.Empty))
             val fieldSource = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(argument, listOf(f.field("f")), Tail.EXACT, t), ExclusionSet.Empty))
-            val end = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(argument, listOf(f.field("end")), Tail.EXACT, t), ExclusionSet.Empty))
             val trigger = f.pattern(AccessPathBase.Argument(1), mark = u)
-            val sink = localSink(listOf(trigger), listOf(end))
+            val sink = localSink(listOf(trigger))
             f.entryRules(localRules(listOf(sink), StatementSummary(setOf(AccessPathBase.Zero),
-                listOf(MicroEdge.of(ZERO_KEEP), rootSource, fieldSource), emptyList(), emptyMap())))
+                listOf(MicroEdge.of(ZERO_KEEP), rootSource, fieldSource), emptyMap())))
             val core = localCore(f, index = 2)
             val initial = f.manager.initial(f.pattern(argument, tail = Tail.STAR, mark = t))
             core.addInitial(initial)
@@ -139,8 +130,6 @@ class EndFactTriggerTest {
             assertEquals(setOf(Triple(f.key, f.inst(0), rootSource.forward), Triple(f.key, f.inst(0), fieldSource.forward)), hits.toSet())
             assertTrue(hits.any { it.third === rootSource.forward })
             assertTrue(hits.any { it.third === fieldSource.forward })
-            assertTrue(hits.none { it.third === end.forward })
-            assertEquals(0L, core.triggerSeeds)
             assertEquals(setOf(initial to Conclusion(initial.toPattern().fact, ExclusionSet.Empty, true),
                 initial to Conclusion(ZERO_FACT, ExclusionSet.Empty, true)),
                 methodEntries(f.ops, f.completedBoundary(core)))
@@ -175,7 +164,6 @@ class EndFactTriggerTest {
             f.drain(core, quantum = 1)
             assertEquals(expected, methodLeaves(f.ops, core.edges.edgesAt(f.inst(2), f.manager.zero).map { it.second }.toList()))
             assertEquals(expected.map { f.manager.zero to it }.toSet(), methodEntries(f.ops, f.completedBoundary(core)))
-            assertEquals(0L, core.triggerSeeds)
             assertTrue(core.sourceHits!!.entries().none())
             assertTrue(core.targets.isEmpty())
         }
@@ -185,14 +173,13 @@ class EndFactTriggerTest {
         MethodAnalysisFixtures().use { f ->
             val t = MarkSlot.Concrete(f.mark("end"))
             val target = PathFact(result, emptyList(), Tail.EXACT, t)
-            val sink = localSink(listOf(ZERO_PATTERN), listOf(MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))))
+            val sink = localSink(listOf(ZERO_PATTERN))
             f.exitRules(2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val initial = f.manager.initial(Pattern(target, ExclusionSet.Empty))
             val core = localCore(f, index = 2)
             core.addInitial(initial)
             f.drain(core)
             assertEquals(setOf(initial to Conclusion(target, ExclusionSet.Empty, false)), methodEntries(f.ops, f.completedBoundary(core)))
-            assertEquals(0L, core.triggerSeeds)
             assertTrue(f.cuts.none { it.first == Cut.SEED })
             assertTrue(core.sourceHits!!.entries().none())
             assertTrue(core.targets.isEmpty())

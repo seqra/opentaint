@@ -160,7 +160,7 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
      * not enough to declare a logical store. These helpers retain the full form. */
     fun staticRead(key: MethodKey, index: Int, transfer: PathEdge,
                    summary: StatementSummary = StatementSummary(setOf(transfer.from.base),
-                       listOf(MicroEdge.of(transfer)), emptyList(), emptyMap())) {
+                       listOf(MicroEdge.of(transfer)), emptyMap())) {
         require(transfer.from.base == STATIC)
         val id = OperationId(FormKey(operationOwner, key.method, key, inst(key, index)))
         statement(key, index, summary.withStaticOperations(listOf(StaticOperation.Read(id, transfer))))
@@ -398,13 +398,10 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
         }
         fun edge(e: MicroEdge): String = "edge=${pathEdge(e.edge)} forward=${pathEdge(e.forward)} conjunctive=${e.conjunctive}"
         fun summary(s: StatementSummary): String = "touched=${s.touched} edges=${s.edges.map(::edge)} " +
-            "conjunctions=${s.conjunctions.map { "literals=${it.literals.map(::pattern)} target=${fact(it.target)}" }} " +
             "operandFilters=${s.typeFilters.map { (base, f) -> "$base:${f.may.javaClass.name}/markPolicy=${f.markPolicy != null}" }} " +
             "resultFilters=${s.resultFilters.map { (base, f) -> "$base:${f.may.javaClass.name}/markPolicy=${f.markPolicy != null}" }}"
-        fun sink(s: SinkRule): String = "rule=${s.rule.id} alternative=${s.alternative} patterns=${s.patterns.map(::pattern)} " +
-            "endFacts=${s.endFacts.map(::edge)}"
-        fun rules(r: RuleStatement): String = "summary={${summary(r.summary)}} " +
-            "endFacts={${summary(r.endFacts)}} sinks=${r.sinks.map(::sink)}"
+        fun sink(s: SinkRule): String = "rule=${s.rule.id} alternative=${s.alternative} patterns=${s.patterns.map(::pattern)}"
+        fun rules(r: RuleStatement): String = "summary={${summary(r.summary)}} sinks=${r.sinks.map(::sink)}"
         fun cleaner(c: Cleaner): String {
             val path = c.path?.toIntArray()?.toList()
             accessorIds.addAll(path.orEmpty())
@@ -419,9 +416,7 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
         }
         fun stage(s: CallStage): String = "${s.from}->${s.to} " + when (s) {
             is CallStage.Edges -> "Edges(kind=${s.kind}, summary={${summary(s.summary)}}, guard=" +
-                when (val g = s.guard) { null -> "none"; Guard.MemoryEffect -> "MemoryEffect"
-                    is Guard.SinkTriggered -> "SinkTriggered{${sink(g.sink)}}" } +
-                ", trigger=${s.trigger?.let(::sink)})"
+                when (s.guard) { null -> "none"; Guard.MemoryEffect -> "MemoryEffect" } + ")"
             is CallStage.Actions -> "Actions(ordered=${s.steps.map(::action)})"
             is CallStage.Predefined -> "Predefined(target=${s.target}, summary={${summary(s.summary)}})"
             is CallStage.Callees -> "Callees(keys=${s.callees.map(::key)})"

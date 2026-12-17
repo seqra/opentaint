@@ -29,7 +29,7 @@ class RepresentativeRefinementTest {
             val v = MarkSlot.Concrete(p.mark("V"))
             val first = PathEdge(ZERO_FACT, p.pattern(x, mark = t).fact, ExclusionSet.Empty)
             val second = PathEdge(ZERO_FACT, p.pattern(y, mark = u).fact, ExclusionSet.Empty)
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, first, second), StatementSummary.EMPTY, emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, first, second), emptyList()))
             p.call(main, 1, CallPlan(setOf(x, y, a, b, ret), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP,
                     starEdge(x, emptyList(), a, emptyList()), starEdge(y, emptyList(), b, emptyList()))),
@@ -43,10 +43,9 @@ class RepresentativeRefinementTest {
             val id = RuleOccurrenceId(FormKey(FormOwner(), callee.method, callee, p.inst(callee, 0)), RuleKind.ENTRY_SOURCE, 0)
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), p.pattern(ret, tail = Tail.ANY_TAINT, mark = v).fact)
             val source = SourceRuleOccurrence(id, predicate, listOf(action))
-            p.entry(callee, RuleStatement(StatementSummary(setOf(a, b), listOf(MicroEdge.of(ZERO_KEEP)),
-                emptyList(), emptyMap(), sources = listOf(source)), StatementSummary.EMPTY, emptyList()))
-            val sink = SinkRule(f.rule("representative result"), 0, listOf(p.pattern(ret, mark = v)), emptyList())
-            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            p.entry(callee, RuleStatement(StatementSummary(setOf(a, b), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(), sources = listOf(source)), emptyList()))
+            val sink = SinkRule(f.rule("representative result"), 0, listOf(p.pattern(ret, mark = v)))
+            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
 
             val report = f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds, run1MarkMode = MarkMode.GROUP).analyze(listOf(main))
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })

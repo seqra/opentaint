@@ -26,9 +26,9 @@ class LoopMarkOriginServiceTest {
             p.statement(main, 1, gen(listOf(g)))
             p.statement(main, 2, gen(List(4) { field }))
             p.statement(main, if (nested) 5 else 4, f.summary(ZERO_KEEP, starEdge(r, listOf(field), r, emptyList())))
-            p.exit(main, exit, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+            p.exit(main, exit, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(SinkRule(f.rule("loop observer"), 0,
-                    listOf(p.pattern(r, tail = Tail.ANY, mark = mark)), emptyList()))), false, emptySet()))
+                    listOf(p.pattern(r, tail = Tail.ANY, mark = mark))))), false, emptySet()))
             fun deepBefore(run: Int) = f.processed.any { row ->
                 row.run < run && row.run % 2 == 1 && row.method == main && row.delta.node == p.inst(main, exit) &&
                     row.delta.facts.layer == Layer.NORMAL && f.ops.leaves(row.delta.facts).any {

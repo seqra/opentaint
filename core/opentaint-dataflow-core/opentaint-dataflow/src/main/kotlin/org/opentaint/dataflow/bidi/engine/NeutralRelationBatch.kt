@@ -239,7 +239,7 @@ class NeutralRelationBatch private constructor(
 
         /** Only transport geometry is shared. Mark filters and every source/static hook stay scalar. */
         fun certifies(summary: StatementSummary): Boolean = summary.sources.isEmpty() &&
-            summary.conjunctions.isEmpty() && summary.staticOperations.isEmpty() &&
+            summary.staticOperations.isEmpty() &&
             summary.typeFilters.values.all { it.markPolicy == null } &&
             summary.resultFilters.values.all { it.markPolicy == null } && summary.edges.all { me ->
                 val e = me.edge

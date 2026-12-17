@@ -82,13 +82,3 @@ class TypeFilter(val may: FactTypeChecker.FactApFilter, val markPolicy: MarkPoli
         }
     }
 }
-
-
-class ConjunctiveEdge(val literals: List<Pattern>, val target: PathFact) {
-    init {
-        check(literals.size >= 2)
-        check(literals.all { it.fact.mark is MarkSlot.Concrete && (it.fact.tail == Tail.EXACT || it.fact.tail == Tail.ANY) })
-        check(target.mark is MarkSlot.Concrete && (target.tail == Tail.EXACT || target.tail == Tail.ANY_TAINT))   // W7, I14
-        check(target.base != AccessPathBase.Zero)                       // so targetTree(target, layer) is a TaintTree
-    }
-}

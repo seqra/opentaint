@@ -31,8 +31,7 @@ class AlternatingConditionalCycleTest {
             val arg=AccessPathBase.Argument(0);val ret=AccessPathBase.Return
             val ff=p.field("f");val gg=p.field("g");val t=MarkSlot.Concrete(p.mark("T"));val u=MarkSlot.Concrete(p.mark("U"))
             p.entry(main,RuleStatement(f.summary(ZERO_KEEP,
-                PathEdge(ZERO_FACT,PathFact(a,listOf(ff),Tail.ANY_TAINT,t),ExclusionSet.Empty)),
-                StatementSummary.EMPTY,emptyList()))
+                PathEdge(ZERO_FACT,PathFact(a,listOf(ff),Tail.ANY_TAINT,t),ExclusionSet.Empty)),emptyList()))
             fun sourceRule(ordinal: Int, conditionPath: List<Int>, targetPath: List<Int>, inputMark: MarkSlot.Concrete, outputMark: MarkSlot.Concrete): SourceRuleOccurrence {
                 val builder=RulePredicate.Builder(f.cancellation)
                 val predicate=builder.build(builder.leaf(p.pattern(arg, conditionPath, Tail.ANY, inputMark)))
@@ -41,7 +40,7 @@ class AlternatingConditionalCycleTest {
                     p.pattern(r,targetPath,Tail.ANY_TAINT,outputMark).fact)))
             }
             p.statement(make,1,MicroEdgeBuilder().apply { move(r,null) }.build())
-            p.statement(make,2,StatementSummary(emptySet(),emptyList(),emptyList(),emptyMap(),sources=listOf(
+            p.statement(make,2,StatementSummary(emptySet(),emptyList(),emptyMap(),sources=listOf(
                 sourceRule(0,listOf(ff,gg),emptyList(),t,u),sourceRule(1,emptyList(),listOf(ff),t,u),
                 sourceRule(2,listOf(ff,gg),emptyList(),u,t),sourceRule(3,emptyList(),listOf(ff),u,t))))
             p.statement(make,3,MicroEdgeBuilder().apply { move(ret,r) }.build())
@@ -55,8 +54,8 @@ class AlternatingConditionalCycleTest {
             ),emptyList(),BEFORE,AFTER)
             p.call(main,1,call(a,x));p.call(main,2,call(x,y));p.call(main,3,call(y,z))
             val observations=listOf(SinkRule(f.rule("alternating observation"),0,
-                listOf(p.pattern(z,tail=Tail.ANY,mark=u)),emptyList()))
-            p.exit(main,4,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,observations),false,emptySet()))
+                listOf(p.pattern(z,tail=Tail.ANY,mark=u))))
+            p.exit(main,4,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
             val report=f.driver(TerminationBaselinePolicy,30.seconds,
                 run1MarkMode=MarkMode.FULL).analyze(listOf(main))
             println("ALTERNATING_OUTPUT latest=${report.end.run} reason=${report.end.reason}")

@@ -174,7 +174,7 @@ class RuntimeDataDomainTest {
             val premise = if (index == 2)
                 f.manager.initial(target.base, null, target.tail, ExclusionSet.Empty, target.mark) else f.manager.zero
             val input = if (index == 2) f.fact(literal) else Reach.NORMAL
-            core.applier.statement(StatementSummary(setOf(input.base), listOf(directed), emptyList(), emptyMap()),
+            core.applier.statement(StatementSummary(setOf(input.base), listOf(directed), emptyMap()),
                 premise, input, Place(f.inst(1), statementEdge = false, sources = true), { _, _ ->
                     fail("A constant source cannot produce executable data")
                 })

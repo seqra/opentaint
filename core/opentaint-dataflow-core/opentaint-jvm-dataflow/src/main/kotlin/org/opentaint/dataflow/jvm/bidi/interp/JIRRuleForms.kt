@@ -35,7 +35,6 @@ import org.opentaint.dataflow.bidi.interp.SourceAction
 import org.opentaint.dataflow.bidi.interp.SourceRuleOccurrence
 import org.opentaint.dataflow.bidi.interp.SourceUnaryTransfer
 import org.opentaint.dataflow.bidi.interp.TemporaryKey
-import org.opentaint.dataflow.bidi.interp.MicroEdge
 import org.opentaint.dataflow.bidi.interp.MicroEdgeBuilder
 import org.opentaint.dataflow.bidi.interp.SinkRule
 import org.opentaint.dataflow.bidi.interp.ZERO_FACT
@@ -543,12 +542,8 @@ internal class JIRRuleForms(
         val predicate = predicate(rule, cond)
         if (predicate.isFalse) return emptyList()
         return listOf(SinkRule(rule, 0, if (predicate.isTrue) listOf(ZERO_PATTERN) else predicate.leaves,
-            endFacts(rule), id, predicate))
+            id, predicate))
     }
-
-    fun endFacts(rule: TaintConfigurationSink): List<MicroEdge> = MicroEdgeBuilder().apply {
-        // The new core does not execute end-fact actions in any run.
-    }.buildGen().edges
 
     fun pass(b: MicroEdgeBuilder, rule: TaintConfigurationItem, action: Action,
              operation: OperationId? = null): Pair<AccessPathBase, AccessPathBase>? {

@@ -38,8 +38,7 @@ class ProtectedOriginalCycleTest {
             val u=MarkSlot.Concrete(p.mark("U"))
             val inputTail = if (uniform) Tail.ANY_TAINT else Tail.EXACT
             p.entry(main,RuleStatement(f.summary(ZERO_KEEP,
-                PathEdge(ZERO_FACT,PathFact(a,listOf(ff,gg),inputTail,t),ExclusionSet.Empty)),
-                StatementSummary.EMPTY,emptyList()))
+                PathEdge(ZERO_FACT,PathFact(a,listOf(ff,gg),inputTail,t),ExclusionSet.Empty)),emptyList()))
             fun sourceRule(ordinal: Int, conditionPath: List<Int>, targetPath: List<Int>, inputMark: MarkSlot.Concrete, outputMark: MarkSlot.Concrete): SourceRuleOccurrence {
                 val builder=RulePredicate.Builder(f.cancellation)
                 val predicate=builder.build(builder.leaf(p.pattern(arg, conditionPath, Tail.ANY, inputMark)))
@@ -48,7 +47,7 @@ class ProtectedOriginalCycleTest {
                     p.pattern(r,targetPath,if (ordinal == 1 && !uniform) Tail.EXACT else Tail.ANY_TAINT,outputMark).fact)))
             }
             p.statement(make,1,MicroEdgeBuilder().apply { move(r,null) }.build())
-            p.statement(make,2,StatementSummary(emptySet(),emptyList(),emptyList(),emptyMap(),sources=if (uniform) listOf(
+            p.statement(make,2,StatementSummary(emptySet(),emptyList(),emptyMap(),sources=if (uniform) listOf(
                 sourceRule(0,listOf(ff,hh,gg),listOf(hh),t,u),
                 sourceRule(1,emptyList(),listOf(hh,ff,gg),t,u),
                 sourceRule(2,listOf(ff,hh,gg),listOf(hh),u,t),
@@ -69,8 +68,8 @@ class ProtectedOriginalCycleTest {
             p.call(main,3,call(x,tmp));p.statement(main,4,MicroEdgeBuilder().apply { read(y,tmp,listOf(hh)) }.build())
             p.call(main,5,call(y,tmp));p.statement(main,6,MicroEdgeBuilder().apply { read(z,tmp,listOf(hh)) }.build())
             val observations=listOf(SinkRule(f.rule("alternating observation"),0,
-                listOf(p.pattern(z,tail=Tail.ANY,mark=if (uniform) u else t)),emptyList()))
-            p.exit(main,7,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,observations),false,emptySet()))
+                listOf(p.pattern(z,tail=Tail.ANY,mark=if (uniform) u else t))))
+            p.exit(main,7,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
             val report=f.driver(TerminationBaselinePolicy,30.seconds,
                 run1MarkMode=MarkMode.FULL).analyze(listOf(main))
             println("PROTECTED_ORIGINAL_OUTPUT latest=${report.end.run} reason=${report.end.reason}")

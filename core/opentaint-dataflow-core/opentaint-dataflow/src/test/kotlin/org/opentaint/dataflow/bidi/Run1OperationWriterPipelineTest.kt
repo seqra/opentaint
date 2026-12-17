@@ -23,7 +23,7 @@ class Run1OperationWriterPipelineTest {
     }
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun call(callee: MethodKey, input: AccessPathBase? = null): CallPlan {
         val arg = AccessPathBase.Argument(0)
@@ -48,17 +48,16 @@ class Run1OperationWriterPipelineTest {
                 val from = listOf(cls, f.field("from")); val to = listOf(cls, f.field("to"))
                 val full = f.mark("T")
                 val source = PathEdge(ZERO_FACT, f.pattern(STATIC, from, mark = MarkSlot.Concrete(full)).fact, ExclusionSet.Empty)
-                f.entry(main, RuleStatement(directStaticWrite(f, main, 0, source, summary(ZERO_KEEP, source)),
-                    StatementSummary.EMPTY, emptyList()))
+                f.entry(main, RuleStatement(directStaticWrite(f, main, 0, source, summary(ZERO_KEEP, source)), emptyList()))
                 f.call(main, 1, call(middle))
                 f.call(middle, 0, call(leaf))
                 val copy = starEdge(STATIC, from, STATIC, to)
                 f.statement(leaf, 0, directStaticRead(f, leaf, 0, copy, summary(ZERO_KEEP, copy)))
                 val sink = SinkRule(rule("copy sink"), 0,
-                    listOf(f.pattern(STATIC, to, mark = MarkSlot.Concrete(full))), emptyList())
+                    listOf(f.pattern(STATIC, to, mark = MarkSlot.Concrete(full))))
                 val op = OperationId(FormKey(FormOwner(), main.method, main, f.inst(main, 2)))
                 val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(op, sink.patterns.single())))
-                f.exit(main, 2, ExitRules(RuleStatement(checks, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                f.exit(main, 2, ExitRules(RuleStatement(checks, listOf(sink)), false, emptySet()))
                 val schedule = ProductionSchedule(f, f.config(roots = listOf(main)), policy = policy,
                     quantum = 1, duplicateDeliveries = true)
                 val result = schedule.run()
@@ -96,7 +95,7 @@ class Run1OperationWriterPipelineTest {
                     val first = source(if (lateGroup) other else full)
                     val initial = if (staticInput) directStaticWrite(f, main, 0, first, summary(ZERO_KEEP, first))
                         else summary(ZERO_KEEP, first)
-                    f.entry(main, RuleStatement(initial, StatementSummary.EMPTY, emptyList()))
+                    f.entry(main, RuleStatement(initial, emptyList()))
                     if (staticInput) {
                         val read = starEdge(STATIC, from, x, emptyList())
                         f.statement(main, 1, directStaticRead(f, main, 1, read, summary(ZERO_KEEP, read)))
@@ -106,7 +105,7 @@ class Run1OperationWriterPipelineTest {
                     val write = starEdge(arg, emptyList(), STATIC, to)
                     f.statement(setter, 0, directStaticWrite(f, setter, 0, write, summary(ZERO_KEEP, write)))
                     val required = f.pattern(STATIC, to, mark = MarkSlot.Concrete(full))
-                    val sink = SinkRule(rule("setter sink"), 0, listOf(required), emptyList())
+                    val sink = SinkRule(rule("setter sink"), 0, listOf(required))
                     val checkId = OperationId(FormKey(FormOwner(), main.method, main, f.inst(main, 3)))
                     val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(checkId, required)))
                     f.call(main, 3, CallPlan(setOf(AccessPathBase.Zero, STATIC), listOf(

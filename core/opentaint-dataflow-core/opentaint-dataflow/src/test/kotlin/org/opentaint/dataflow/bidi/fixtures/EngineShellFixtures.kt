@@ -108,11 +108,9 @@ class EngineShellFixtures(val cancellation: Cancellation = Cancellation(),
 
     fun methodForms(key: MethodKey): MethodForms = forms.computeIfAbsent(key) {
         val statement = StatementSummary(setOf(AccessPathBase.Argument(0)),
-            listOf(MicroEdge.of(starEdge(AccessPathBase.Argument(0), emptyList(), AccessPathBase.Return, emptyList()))),
-            emptyList(), emptyMap())
+            listOf(MicroEdge.of(starEdge(AccessPathBase.Argument(0), emptyList(), AccessPathBase.Return, emptyList()))), emptyMap())
         val backwardStatement = statement.reversed()
-        val entry = RuleStatement(StatementSummary.identities(listOf(AccessPathBase.Zero, AccessPathBase.Argument(0))),
-            StatementSummary.EMPTY, emptyList())
+        val entry = RuleStatement(StatementSummary.identities(listOf(AccessPathBase.Zero, AccessPathBase.Argument(0))), emptyList())
         val backwardEntry = entry.reversed()
         val forwardExit = ExitRules(entry, globalStateDrop = true, entryMarks = setOf(manager.marks.mark("entry")))
         val backwardExit = ExitRules(forwardExit.reversed(), false, emptySet())

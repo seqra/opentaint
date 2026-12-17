@@ -17,19 +17,14 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
     private var conjunctionStore: ConjunctionStore? = if (core.forward) ConjunctionStore(core.ap, core.context.shared.n2Statistics) else null
     private var predicateStore: RulePredicateStore? =
         if (core.forward) RulePredicateStore(core.ap, core.context.shared.formStatistics) else null
-    private var originConjunctionStore: Run1OriginConjunctionStore? =
-        if (core.forward && core.config.run1) Run1OriginConjunctionStore(core.ap) else null
     private var originPredicateStore: Run1OriginPredicateStore? =
         if (core.forward && core.config.run1) Run1OriginPredicateStore(core.ap, core.context.shared.formStatistics) else null
     // FULL condition evidence belongs to one semantic operation point. E6
     // call-summary joins keep the separate actor-wide conjunctionStore above.
     private val conditionConjunctions = HashMap<NormalRuleSite, ConjunctionStore>()
     private val conditionPredicates = HashMap<NormalRuleSite, RulePredicateStore>()
-    private val conditionOriginConjunctions = HashMap<NormalRuleSite, Run1OriginConjunctionStore>()
     private val conditionOriginPredicates = HashMap<NormalRuleSite, Run1OriginPredicateStore>()
     override val conjunctions: ConjunctionStore? get() = conjunctionStore
-    private var triggered: HashSet<Pair<CommonInst, Any>>? = HashSet()
-    override val hasPendingRequests: Boolean get() = owner?.abstraction?.hasPending == true
 
     private fun activeCore(): BlockRunState =
         checkNotNull(owner) { "The local services were frozen" }.also { it.ap.cancellation.checkpoint() }
@@ -58,14 +53,6 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         }
     }
 
-    private fun originConjunctionsAt(rule: NormalRuleDescriptor, at: OperationInput): Run1OriginConjunctionStore {
-        val core = activeCore()
-        return if (core.mode.markMode != MarkMode.FULL) checkNotNull(originConjunctionStore)
-        else conditionOriginConjunctions.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
-            Run1OriginConjunctionStore(core.ap)
-        }
-    }
-
     /** Only a current accepted leaf activates earlier NORMAL conditional
      * evidence. Ready cached bindings use this invocation's ordinary callback. */
     private fun <B> acceptedLeaf(rule: NormalRuleDescriptor, at: OperationInput, leaf: Int,
@@ -88,60 +75,12 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         val core = activeCore()
         check(core.config.run1) { "Requests exist only in run 1" }
         checkNotNull(core.abstraction).requireMark(premise, mark)
-        if (hasPendingRequests) core.requestWork()
     }
 
     override fun addMarkRequests(premise: InitialAp, marks: RequestMarkSet) {
         val core = activeCore()
         check(core.config.run1) { "Requests exist only in run 1" }
         checkNotNull(core.abstraction).requireMarks(premise, marks)
-        if (hasPendingRequests) core.requestWork()
-    }
-
-    override fun conjunction(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,
-                             sink: (PremiseKey, Facts) -> Unit) = conjunctionAt(edge, premise, facts, node,
-        OperationInput(ResumeSite.StatementInput(activeCore().operation(node)), premise, facts), sink)
-
-    override fun conjunctionAt(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,
-                               at: OperationInput, sink: (PremiseKey, Facts) -> Unit) {
-        val core = activeCore()
-        if (!RuntimeDataDomain.packet(premise, facts) || !RuntimeDataDomain.base(edge.target.base)) return
-        check(core.forward) { "A backward form has independent conjunction branches" }
-        val rule = NormalRuleDescriptor.legacyConjunction(edge)
-        val store = conjunctionsAt(rule, at)
-        for ((index, literal) in edge.literals.withIndex()) {
-            core.ap.cancellation.checkpoint()
-            if (literal.fact.base != facts.base) continue
-            when (val checked = core.ops.checkMark(facts, literal, core.mode, core.unchangedStaticInitial(premise))) {
-                MarkCheck.None -> Unit
-                is MarkCheck.Request -> core.needGroups(at, checked.mark)
-                is MarkCheck.Holds -> {
-                    val input = ConjunctionStore.Input(premise, checked.facts.layer, checked.facts)
-                    if (core.config.run1) {
-                        core.normalRuleContributors.keep(rule, at.site, index, input)
-                        val targets = HashMap<Layer, Facts>()
-                        val assigned = runtimeAtom(core, (edge.target.mark as? MarkSlot.Concrete)?.mark)
-                        val triggering = runtimeAtom(core, (literal.fact.mark as? MarkSlot.Concrete)?.mark)
-                        originConjunctionsAt(rule, at).addProtectedOrigins(edge, node, edge.literals.size, index, input, assigned, triggering) { initial, layer, nonSubsumable ->
-                            val result = targets.getOrPut(layer) { core.ops.targetTree(edge.target, layer, core.mode) }
-                            sink(initial, core.forceRun1Layer(initial, protectTarget(result, nonSubsumable)))
-                        }
-                        continue
-                    }
-                    acceptedLeaf<ConjunctionStore.Combination>(rule, at, index, input,
-                        add = { leaf, accepted, emit ->
-                            for (combination in store.add(edge, node, edge.literals.size, leaf, accepted)) emit(combination)
-                        }) { combination ->
-                        core.ap.cancellation.checkpoint()
-                        val result = core.ops.targetTree(edge.target, combination.layer, core.mode)
-                        val protected = ruleProtection(core, combination.inputs, combination.premise,
-                            runtimeAtom(core, (edge.target.mark as? MarkSlot.Concrete)?.mark))
-                        sink(combination.premise, core.forceRun1Layer(combination.premise, protectTarget(result, protected)))
-                        core.ap.cancellation.checkpoint()
-                    }
-                }
-            }
-        }
     }
 
     override fun sourcePredicate(source: SourceRuleOccurrence, premise: PremiseKey, facts: Facts, node: CommonInst,
@@ -176,7 +115,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
                         core.sourceHits?.add(core.key, node, edge.forward, action.id)
                         if (!captured) {
                             captured = true
-                            val checked = core.ops.checkMark(facts, pattern, core.mode, core.unchangedStaticInitial(premise))
+                            val checked = core.ops.checkMark(facts, pattern, core.mode)
                             core.captures?.addSource(CaptureKey(core.key, node, source.id, pattern),
                                 (checked as? MarkCheck.Holds)?.facts)                     // no Holds: nothing stored (A7)
                         }
@@ -196,7 +135,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         check(core.forward)
         val rule = NormalRuleDescriptor.predicate(source.id)
         fun multiLeaf(selected: RulePredicate, leaf: Int, pattern: Pattern, allowSingle: Boolean) {
-            when (val checked = core.ops.checkMark(facts, pattern, core.mode, core.unchangedStaticInitial(premise))) {
+            when (val checked = core.ops.checkMark(facts, pattern, core.mode)) {
                 MarkCheck.None -> Unit
                 is MarkCheck.Request -> core.needGroups(at, checked.mark)
                 is MarkCheck.Holds -> if (core.config.run1) {
@@ -308,7 +247,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
                 val rule = NormalRuleDescriptor.predicate(checkNotNull(sink.occurrenceId))
                 matchingLeaves(core, predicate, facts) { index, literal ->
                     core.ap.cancellation.checkpoint()
-                    when (val checked = core.ops.checkMark(facts, literal, core.mode, core.unchangedStaticInitial(premise))) {
+                    when (val checked = core.ops.checkMark(facts, literal, core.mode)) {
                         MarkCheck.None -> Unit
                         is MarkCheck.Request -> core.needGroups(at, checked.mark)
                         is MarkCheck.Holds -> {
@@ -335,7 +274,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
             }
             for ((index, literal) in sink.patterns.withIndex()) {
                 core.ap.cancellation.checkpoint()
-                when (val checked = core.ops.checkMark(facts, literal, core.mode, core.unchangedStaticInitial(premise))) {
+                when (val checked = core.ops.checkMark(facts, literal, core.mode)) {
                     MarkCheck.None -> Unit
                     is MarkCheck.Request -> core.needGroups(at, checked.mark)
                     is MarkCheck.Holds -> {
@@ -448,20 +387,6 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         }
     }
 
-    override fun fireTriggerSeeds(node: CommonInst, sink: SinkRule, emit: (Facts) -> Unit) {
-        val core = activeCore()
-        if (!checkNotNull(triggered).add(node to sink.joinKey)) return
-        for (literal in sink.seedPatterns()) {
-            core.ap.cancellation.checkpoint()
-            core.countTriggerSeed()
-            val predicate = sink.predicate
-            var unary = false
-            if (predicate != null) unary = predicateUnary(predicate, literal)
-            else sinksAt(core, node) { unary = legacyUnary(it, sink.rule, literal) }
-            seedFact(core, literal, unary, tree = null, emit)
-        }
-    }
-
     /** The sink alternatives at a node of the backward run (the frozen forms). */
     private fun sinksAt(core: BlockRunState, node: CommonInst, use: (List<SinkRule>) -> Unit) {
         val call = core.context.callAt(node)
@@ -516,13 +441,10 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
     override fun freeze() {
         conditionConjunctions.clear()
         conditionPredicates.clear()
-        conditionOriginConjunctions.clear()
         conditionOriginPredicates.clear()
         conjunctionStore = null
         predicateStore = null
-        originConjunctionStore = null
         originPredicateStore = null
-        triggered = null
         owner = null
     }
 }

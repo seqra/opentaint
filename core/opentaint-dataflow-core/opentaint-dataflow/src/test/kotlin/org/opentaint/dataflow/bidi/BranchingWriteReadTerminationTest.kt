@@ -27,7 +27,7 @@ class BranchingWriteReadTerminationTest {
             val x = AccessPathBase.LocalVar(0); val y = AccessPathBase.LocalVar(1); val z = AccessPathBase.LocalVar(2)
             val temp = AccessPathBase.LocalVar(3); val arg = AccessPathBase.Argument(0); val ret = AccessPathBase.Return
             val fieldF = p.field("f"); val g = p.field("g"); val h = p.field("h"); val mark = MarkSlot.Concrete(p.mark("T"))
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP,PathEdge(ZERO_FACT,PathFact(x,emptyList(),Tail.EXACT,mark),ExclusionSet.Empty)),StatementSummary.EMPTY,emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP,PathEdge(ZERO_FACT,PathFact(x,emptyList(),Tail.EXACT,mark),ExclusionSet.Empty)),emptyList()))
             fun call(input: AccessPathBase, output: AccessPathBase, callee: MethodKey) = CallPlan(setOf(input),listOf(
                 CallStage.Edges(BEFORE,BOUND,BIND_IN,f.summary(ZERO_KEEP,starEdge(input,emptyList(),arg,emptyList()))),
                 CallStage.Actions(BOUND,ADDED,emptyList()), CallStage.Callees(ADDED,RETURNED,listOf(callee)),
@@ -43,8 +43,8 @@ class BranchingWriteReadTerminationTest {
             p.statement(reader,2,f.summary(ZERO_KEEP,starEdge(arg,listOf(g),temp,emptyList())))
             p.statement(reader,3,f.summary(ZERO_KEEP,starEdge(arg,listOf(h),temp,emptyList())))
             p.call(reader,4,call(temp,ret,reader))
-            p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,listOf(
-                SinkRule(f.rule("exact observer"),0,listOf(p.pattern(z,if (observerChild) listOf(fieldF) else emptyList(),tail=Tail.EXACT,mark=mark)),emptyList()))),false,emptySet()))
+            p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(
+                SinkRule(f.rule("exact observer"),0,listOf(p.pattern(z,if (observerChild) listOf(fieldF) else emptyList(),tail=Tail.EXACT,mark=mark))))),false,emptySet()))
             var rewrites = 0
             val driver = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds,
                 run1MarkMode=MarkMode.FULL, invokeRun = { config, owner, timeout ->

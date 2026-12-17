@@ -198,7 +198,7 @@ class J03ObservedDriverBridge {
         val counters = LinkedHashMap<MethodKey, JvmObservedMethodCounters>()
         for (actor in joined.result.analyzers) {
             counters[actor.key] = JvmObservedMethodCounters(actor.steps, actor.edgeDeltas, actor.nonZeroInitial,
-                actor.demandLayerEdges, actor.recordCrossings, actor.triggerSeeds)
+                actor.demandLayerEdges, actor.recordCrossings)
             for ((premise, facts) in actor.summaries.all()) raw += edges(ops, actor.key, premise, facts)
             for ((premise, facts) in actor.summaries.demandEdges(config.direction)) selected += edges(ops, actor.key, premise, facts)
             actor.sourceHits?.occurrences()?.forEach { (key, statement, forward, action) ->
@@ -213,7 +213,7 @@ class J03ObservedDriverBridge {
             ownSet(live.requests), ownSet(hits), records, outgoing?.let { demandSnapshot(ops.manager, it.demand) },
             seedSnapshot(config.seeds), outgoing?.let { seedSnapshot(it.seeds) }, ownMap(counters),
             counters.values.sumOf { it.steps }, counters.values.sumOf { it.edgeDeltas },
-            joined.result.demandLayerEdges, joined.result.recordCrossings, counters.values.sumOf { it.triggerSeeds },
+            joined.result.demandLayerEdges, joined.result.recordCrossings,
             ownSet(counters.filterValues { it.nonZeroInitial }.keys), ownMap(declaredGroups), outgoing?.demand?.hasSharedStaticCarry,
             ownSet(live.targets))
     }

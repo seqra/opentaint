@@ -18,7 +18,7 @@ import kotlin.test.*
 /** Production controls separate body growth, call-stage repeats, and boundary compression. */
 class DemandRelativeWorkloadControlsTest {
     private fun summary(vararg edges: PathEdge): StatementSummary = StatementSummary(
-        edges.flatMap { listOf(it.from.base,it.to.base) }.toSet(),edges.map(MicroEdge::of),emptyList(),emptyMap())
+        edges.flatMap { listOf(it.from.base,it.to.base) }.toSet(),edges.map(MicroEdge::of),emptyMap())
 
     @Test fun `shallow summary alternatives still join caller suffixes and callers`() {
         MethodAnalysisFixtures().use { f ->

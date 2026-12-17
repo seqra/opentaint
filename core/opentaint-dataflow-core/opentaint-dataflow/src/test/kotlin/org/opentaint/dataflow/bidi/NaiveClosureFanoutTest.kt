@@ -17,7 +17,7 @@ class NaiveClosureFanoutTest {
     private val zero = setOf(ZERO_PATTERN)
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     @Test
     fun `delivery to seventeen excluded must consumers admits the good premise and rejects the bad premise`(): Unit =
@@ -54,7 +54,7 @@ class NaiveClosureFanoutTest {
             for (caller in consumerKeys + producer) {
                 val may = mayConsumers && caller != producer
                 val source = if (may) exactSource else mustSource
-                f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+                f.entry(caller, RuleStatement(summary(ZERO_KEEP, source), emptyList()))
                 seeds += Seed.Source(caller, callerMethod.inst(0), source)
                 val transfer = when {
                     may -> PathEdge(PathFact(x, emptyList(), Tail.EXACT, t),

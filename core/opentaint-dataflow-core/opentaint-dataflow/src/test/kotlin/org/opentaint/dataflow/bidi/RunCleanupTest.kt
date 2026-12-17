@@ -229,10 +229,9 @@ class RunCleanupTest {
             if (index == 2) core.sourceHits!!.add(f.key, f.inst(1), source)
             f.drain(core)
             core.countRecordCrossing()
-            core.countTriggerSeed()
             val raw = core.summaries.all().toList()
             val demand = core.summaries.demandEdges(core.mode.direction).toList()
-            val stats = listOf(core.steps, core.edgeDeltas, core.demandLayerEdges, core.recordCrossings, core.triggerSeeds)
+            val stats = listOf(core.steps, core.edgeDeltas, core.demandLayerEdges, core.recordCrossings)
             assertTrue(raw.isNotEmpty())
             assertTrue(core.nonZeroInitial)
 
@@ -250,7 +249,7 @@ class RunCleanupTest {
             assertFailsWith<IllegalStateException> { core.initials }
             assertEquals(raw, core.summaries.all().toList())
             assertEquals(demand, core.summaries.demandEdges(core.mode.direction).toList())
-            assertEquals(stats, listOf(core.steps, core.edgeDeltas, core.demandLayerEdges, core.recordCrossings, core.triggerSeeds))
+            assertEquals(stats, listOf(core.steps, core.edgeDeltas, core.demandLayerEdges, core.recordCrossings))
             assertTrue(core.nonZeroInitial)
             assertTrue(core.javaClass.declaredFields.none { it.name == "linkStore" },
                 "Method actors never own an incoming supplier store, including before release")

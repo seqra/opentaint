@@ -60,8 +60,8 @@ class LoopBlockCallsAndEntriesTest {
             p.call(root, 1, observed(f, setOf(x), source))
             p.statement(root, 3, f.summary(ZERO_KEEP, keepEdge(x), starEdge(x, emptyList(), y, emptyList())))
             p.statement(root, 5, f.summary(ZERO_KEEP, keepEdge(x), starEdge(x, emptyList(), z, emptyList())))
-            val sinkY = SinkRule(f.rule("multi entry y sink"), 0, listOf(p.pattern(y, mark = mark)), emptyList())
-            val sinkZ = SinkRule(f.rule("multi entry z sink"), 0, listOf(p.pattern(z, mark = mark)), emptyList())
+            val sinkY = SinkRule(f.rule("multi entry y sink"), 0, listOf(p.pattern(y, mark = mark)))
+            val sinkZ = SinkRule(f.rule("multi entry z sink"), 0, listOf(p.pattern(z, mark = mark)))
             p.call(root, 7, observed(f, setOf(y), sinks = listOf(sinkY)))
             p.call(root, 8, observed(f, setOf(z), sinks = listOf(sinkZ)))
 
@@ -132,7 +132,7 @@ class LoopBlockCallsAndEntriesTest {
                 CallStage.Edges(REWRITTEN, AFTER, ALIASES,
                     f.summary(starEdge(returned, emptyList(), r, emptyList())), Guard.MemoryEffect),
             ), emptyList(), BEFORE, AFTER))
-            val sink = SinkRule(f.rule("loop real alias sink"), 0, listOf(p.pattern(r, mark = mark)), emptyList())
+            val sink = SinkRule(f.rule("loop real alias sink"), 0, listOf(p.pattern(r, mark = mark)))
             p.call(root, 4, observed(f, setOf(r), sinks = listOf(sink)))
 
             val layout = f.shared.contexts.blockLayout(root)

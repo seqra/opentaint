@@ -22,7 +22,6 @@ import org.opentaint.ir.api.common.cfg.CommonInst
 // Frozen pre-Targets control routing; this is not the selected Target driver oracle.
 class DirectCurrentIteration(private val program: FiniteProgramFixtures, private val roots: List<MethodKey>,
                                   private val limits: List<Int>,
-                                  private val allowEndFacts: Boolean = false,
                                   private val allowMustSources: Boolean = false) {
     init {
         require(limits.isNotEmpty() && limits.first() == 1 && limits.all { it >= 1 })
@@ -47,7 +46,7 @@ class DirectCurrentIteration(private val program: FiniteProgramFixtures, private
                 hasSharedStaticCarry = index == 2)
             // Keep the frozen historical program domain. Current native FLOW records
             // additionally retain field exclusions and use canonical STAR endpoints.
-            HistoricalF71.validate(program, inputs.copy(records = emptyList()), allowEndFacts, allowMustSources)
+            HistoricalF71.validate(program, inputs.copy(records = emptyList()), allowMustSources)
             for (record in inputs.records) {
                 val p = record.premise
                 val c = record.conclusion

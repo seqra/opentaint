@@ -47,7 +47,7 @@ class OwaspDemandCycleTest {
         val field = p.field("<string-bytes>")
         val mark = MarkSlot.Concrete(p.mark("T"))
         val source = PathEdge(ZERO_FACT, PathFact(input, emptyList(), Tail.ANY_TAINT, mark), ExclusionSet.Empty)
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
         p.call(root, 1, CallPlan(setOf(input, result), listOf(
             CallStage.Edges(BEFORE, AFTER, PASS_OVER, f.summary(keepEdge(input))),
             CallStage.Edges(BEFORE, BOUND, BIND_IN,
@@ -59,8 +59,8 @@ class OwaspDemandCycleTest {
                 f.summary(ZERO_KEEP, starEdge(returned, emptyList(), result, emptyList()))),
         ), emptyList(), BEFORE, AFTER))
         val sink = SinkRule(f.rule("OWASP model sink"), 0,
-            listOf(p.pattern(result, tail = Tail.ANY, mark = mark)), emptyList())
-        p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+            listOf(p.pattern(result, tail = Tail.ANY, mark = mark)))
+        p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(sink)), false, emptySet()))
 
         p.statement(helper, 1, MicroEdgeBuilder().apply {
@@ -155,7 +155,7 @@ class OwaspDemandCycleTest {
             val mark = MarkSlot.Concrete(p.mark("T"))
             val source = PathEdge(ZERO_FACT,
                 PathFact(input, listOf(retained), Tail.EXACT, mark), ExclusionSet.Empty)
-            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.call(root, 1, CallPlan(setOf(input, result), listOf(
                 CallStage.Edges(BEFORE, AFTER, PASS_OVER, f.summary(keepEdge(input))),
                 CallStage.Edges(BEFORE, BOUND, BIND_IN,
@@ -171,8 +171,8 @@ class OwaspDemandCycleTest {
             }.build())
             p.statement(helper, 2, MicroEdgeBuilder().apply { move(returned, argument) }.build())
             val sink = SinkRule(f.rule("sibling overwrite sink"), 0,
-                listOf(p.pattern(result, listOf(retained), mark = mark)), emptyList())
-            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+                listOf(p.pattern(result, listOf(retained), mark = mark)))
+            p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))
 
             val driver = f.driver(IncreasingLimits, budget = 15.seconds, run1MarkMode = MarkMode.FULL)

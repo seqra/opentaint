@@ -52,8 +52,7 @@ private enum class KindAt { ABOVE, AT, BELOW }
 /** The tree form of concat. Field cuts belong to the caller. */
 internal class EdgeApplication(private val m: ApManager, private val ce: CompiledEdge,
                                private val edgeDemand: Boolean, private val mode: ApMode,
-                               private val out: ApOut, private val unchangedStaticInitial: InitialAp? = null,
-                               private val kindRule: KindRule = KindRule.Rule) {
+                               private val out: ApOut, private val kindRule: KindRule = KindRule.Rule) {
     val results = Results(m, ce.toBase)
     private val gate = MarkGate(m, ce.fromMark, ce.toMark, mode)
     private val admitsRest = { a: AccessorIdx ->
@@ -95,13 +94,12 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
             ce.toTail == Tail.STAR && ce.fromPathData.contentEquals(ce.toPath?.toIntArray() ?: EMPTY_PATH) &&
             ce.exclusion != ExclusionSet.Empty
         val layer = c.layer or edgeDemand
-        val unchanged = if (mode.run1 && mode.markMode == MarkMode.FULL) unchangedStaticFlowPath(c, unchangedStaticInitial) else null
         val u = c.root.walk(ce.fromPathData) { d, n ->
             m.cancellation.checkpoint()
             if (n.leaf.isEmpty || (normal && !c.exclusion.admits(ce.fromPathData[d]))) return@walk
             if (normal && d == staticAt) {
                 // Prescan catalog emission replaces the old position request. This parent gives no fact.
-            } else if (!exact || writeKeep) flowHit(mx, c, { !sameFlowLeaf(m, unchanged, ce.fromPathData, d) }) {
+            } else if (!exact || writeKeep) flowHit(mx, c, { true }) {
                 if (must && keyRule(c.tail, c.layer)) {
                     // The key rule (§2.3): the walk admitted the leaf exclusion on the premise path (`instanceCovers`).
                     results.flow(Layer.NORMAL, ExclusionSet.Empty, it, flagAtTarget(), Tail.ANY_TAINT)
@@ -116,15 +114,13 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
         val kids = FlowAlgebra.retainChildren(u, m.cancellation, admitsRest)
         when (ce.toTail) {
             Tail.STAR -> {
-                if (kids != null) flowHit(mx, c, { changedFlowSubtree(m, kids, ce.fromPathData, unchanged) }) {
+                if (kids != null) flowHit(mx, c, { !kids.isEmpty }) {
                     if (layer == Layer.DEMAND && (exact || must))
                         results.flow(Layer.DEMAND, ExclusionSet.Empty, it, FlowAlgebra.prepend(m, ce.toPath, kids), Tail.ANY)
                     else results.flow(layer, c.exclusion, it, FlowAlgebra.prepend(m, ce.toPath, kids), c.tail,
                         kindOf(KindAt.BELOW, c.tail, c.anyKind, c.exclusion, c.layer))
                 }
-                if (!u.leaf.isEmpty) flowHit(mx, c, {
-                    !sameFlowLeaf(m, unchanged, ce.fromPathData, ce.fromPathData.size)
-                }) {
+                if (!u.leaf.isEmpty) flowHit(mx, c, { true }) {
                     if (mode.run1 && ce.exclusion != ExclusionSet.Empty && c.tail != Tail.ANY)
                         results.flow(Layer.DEMAND, ExclusionSet.Empty, it, flagAtTarget(), c.tail)
                     else if (layer == Layer.DEMAND && (exact || must))
@@ -144,8 +140,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                         kindOf(KindAt.BELOW, c.tail, c.anyKind, c.exclusion, c.layer))
                 }
             } else if (kids != null || !u.leaf.isEmpty) flowHit(mx, c, {
-                (!u.leaf.isEmpty && !sameFlowLeaf(m, unchanged, ce.fromPathData, ce.fromPathData.size)) ||
-                    (kids != null && changedFlowSubtree(m, kids, ce.fromPathData, unchanged))
+                !u.leaf.isEmpty || (kids != null && !kids.isEmpty)
             }) {
                 val tail = if (layer == Layer.DEMAND && ce.toTail != Tail.ANY) Tail.ANY else ce.toTail
                 val exclusion = when (tail) {

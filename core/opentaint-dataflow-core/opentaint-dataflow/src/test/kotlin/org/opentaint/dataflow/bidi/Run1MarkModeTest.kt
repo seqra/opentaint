@@ -169,11 +169,11 @@ class Run1MarkModeTest {
             val t = f.mark("T"); val u = f.mark("U")
             fun pattern(base: AccessPathBase, mark: TaintMark) = f.pattern(base, mark = MarkSlot.Concrete(mark))
             fun summary(vararg edges: PathEdge) = StatementSummary(edges.map { it.from.base }.toSet(),
-                edges.map(MicroEdge::of), emptyList(), emptyMap())
+                edges.map(MicroEdge::of), emptyMap())
             val sources = arrayListOf(ZERO_KEEP,
                 PathEdge(ZERO_FACT, pattern(x, t).fact, ExclusionSet.Empty))
             if (secondInput) sources += PathEdge(ZERO_FACT, pattern(y, u).fact, ExclusionSet.Empty)
-            f.entry(main, RuleStatement(summary(*sources.toTypedArray()), StatementSummary.EMPTY, emptyList()))
+            f.entry(main, RuleStatement(summary(*sources.toTypedArray()), emptyList()))
             f.call(main, 1, CallPlan(setOf(x, y, a, b, ret), listOf(
                 CallStage.Edges(CallPoint.BEFORE, CallPoint.BOUND, StageKind.BIND_IN,
                     summary(ZERO_KEEP, starEdge(x, emptyList(), a, emptyList()),
@@ -191,9 +191,7 @@ class Run1MarkModeTest {
                 SourceAction(ActionId(occurrence, ActionRole.SOURCE, index),
                     f.pattern(ret, tail = Tail.ANY_TAINT, mark = MarkSlot.Concrete(mark)).fact)
             }
-            f.entry(callee, RuleStatement(StatementSummary(setOf(a, b), listOf(MicroEdge.of(ZERO_KEEP)),
-                emptyList(), emptyMap(), sources = listOf(SourceRuleOccurrence(occurrence, predicate, actions))),
-                StatementSummary.EMPTY, emptyList()))
+            f.entry(callee, RuleStatement(StatementSummary(setOf(a, b), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(), sources = listOf(SourceRuleOccurrence(occurrence, predicate, actions))), emptyList()))
             val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(main), run1MarkMode = MarkMode.FULL)
             val result = RunManager(config, f.shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(RunMethodHandlers(
                 MethodLocalServicesFactory(::RunMethodLocalServices), MethodCallServicesFactory(::RunMethodCallServices))))

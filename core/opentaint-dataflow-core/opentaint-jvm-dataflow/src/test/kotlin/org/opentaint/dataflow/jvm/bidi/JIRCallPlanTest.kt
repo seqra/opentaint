@@ -277,7 +277,6 @@ class JIRCallPlanTest : BasicTestUtils() {
             val summary = edgeStages(p, StageKind.UNRESOLVED)[1].summary
             assertEquals(listOf(move(arg0, arg0), PathEdge(side(arg0), side(ret).copy(tail = Tail.ANY), empty),
                 PathEdge(fact(arg0), fact(ret, Tail.ANY), empty)), summary.edges.map { it.edge })
-            assertTrue(summary.conjunctions.isEmpty())
             assertTrue(summary.edges.drop(1).all { it.may })
             assertEquals(setOf(arg0), p.passReads)
         }
@@ -424,8 +423,6 @@ class JIRCallPlanTest : BasicTestUtils() {
         }
         val p = v.builder(rules = rules, resolutions = listOf(v.resolved())).build()
         val sk = p.sinks.single()
-        assertTrue(sk.endFacts.isEmpty())
-        assertTrue(p.stages.filterIsInstance<CallStage.Edges>().none { it.kind == StageKind.END_FACTS })
         val sources = stage(p, StageKind.SOURCES)
         assertEquals(CallPoint.REWRITTEN, sources.to)
         assertEquals(listOf(ZERO_KEEP, PathEdge(ZERO_FACT, fact(ret, Tail.ANY_TAINT), empty)), sources.summary.edges.map { it.edge })
@@ -487,7 +484,6 @@ class JIRCallPlanTest : BasicTestUtils() {
         assertEquals(RulePredicate.Kind.LEAF, predicate.kind(predicate.root))
         assertEquals(listOf(Pattern(fact(arg0), empty)), sink.patterns)
         assertTrue(predicate.leaves.indices.all { predicate.isUnary(it) && !predicate.isMulti(it) })
-        assertTrue(edgeStages(p, StageKind.END_FACTS).isEmpty())
     }
 
     @Test fun `cleaner rule actions keep declared list order before returned rewriter actions`(): Unit {
@@ -566,8 +562,6 @@ class JIRCallPlanTest : BasicTestUtils() {
         }
         val p = v.builder(rules = rules).build()
         val reversed = p.reversed()
-        assertTrue(p.sinks.single().endFacts.isEmpty())
-        assertTrue(reversed.stages.filterIsInstance<CallStage.Edges>().none { it.kind == StageKind.END_FACTS })
         assertEquals(listOf(arg1, arg0), actions(reversed, CallPoint.ADDED, CallPoint.BOUND).map { (it as CleanStep.Clean).cleaner.base })
         for (st in reversed.stages.filterIsInstance<CallStage.Edges>()) {
             assertTrue(st.summary.typeFilters.isEmpty())
@@ -591,7 +585,6 @@ class JIRCallPlanTest : BasicTestUtils() {
         val rules = CallRules().apply { sources = listOf(source(listOf(AssignMark(RuleMark("U"), any(Result))), expr)) }
         val summary = stage(v.builder(rules = rules).build(), StageKind.SOURCES).summary
         assertEquals(listOf(ZERO_KEEP), summary.edges.map { it.edge })
-        assertTrue(summary.conjunctions.isEmpty())
         val source = summary.sources.single()
         val predicate = source.predicate
         assertEquals(setOf(Pattern(fact(arg0), empty), Pattern(fact(arg1), empty)), predicate.leaves.toSet())
@@ -698,7 +691,6 @@ class JIRCallPlanTest : BasicTestUtils() {
         val oldField = actions(first, CallPoint.BOUND, CallPoint.ADDED).single() as CleanStep.Field
         val newField = actions(rebuilt, CallPoint.BOUND, CallPoint.ADDED).single() as CleanStep.Field
         assertEquals(oldField.temporary, newField.temporary)
-        assertTrue(rebuilt.stages.filterIsInstance<CallStage.Edges>().none { it.kind == StageKind.END_FACTS })
         assertSame(rebuilt.sinks.single(), newReverse.sinks.single())
         assertEquals(oldReverse.sinks.single().joinKey, newReverse.sinks.single().joinKey)
     }

@@ -68,7 +68,7 @@ class MustCoverApplyTest {
     }
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     /** The call plan of the harness; the ALIASES stage is the one of JIRCallPlanBuilder :139 (Guard.MemoryEffect). */
     private fun plan(c: Ctx, bindBack: StatementSummary = summary(starEdge(ret, emptyList(), r, emptyList())),
@@ -414,8 +414,7 @@ class MustCoverApplyTest {
         val pv = AccessPathBase.Argument(0)
         val ff = c.field("f"); val g = c.field("g")
         f.statement(3, StatementSummary(setOf(xv), listOf(MicroEdge.of(keepEdge(xv)), MicroEdge.of(PathEdge(starSide(xv),
-            PathFact(xv, if (variant == Loop.GATE_ON) listOf(ff) else emptyList(), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))),
-            emptyList(), emptyMap()))
+            PathFact(xv, if (variant == Loop.GATE_ON) listOf(ff) else emptyList(), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))), emptyMap()))
         f.statement(4, MicroEdgeBuilder().apply { move(ret, xv) }.build())
         val layout = f.contexts.blockLayout(f.key)
         val tree = layout[layout.root]

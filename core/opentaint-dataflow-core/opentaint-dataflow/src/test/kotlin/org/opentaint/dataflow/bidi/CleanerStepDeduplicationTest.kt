@@ -13,7 +13,7 @@ import kotlin.test.*
 class CleanerStepDeduplicationTest {
     private val x = AccessPathBase.Argument(0)
     private fun summary(vararg edges: PathEdge) = StatementSummary(
-        edges.mapTo(LinkedHashSet()) { it.from.base }, edges.map(MicroEdge::of), emptyList(), emptyMap())
+        edges.mapTo(LinkedHashSet()) { it.from.base }, edges.map(MicroEdge::of), emptyMap())
 
     @Test fun `finished field results lose multiplicity before the next step but retain scalar observations`() {
         for (index in listOf(1, 3)) MethodAnalysisFixtures().use { f ->

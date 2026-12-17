@@ -12,7 +12,6 @@ internal class SelectedReferenceAlgebra(
     private val allows: (CommonInst, MicroEdge) -> Boolean,
     private val hit: (CommonInst, MicroEdge) -> Unit,
     private val manager: ApManager,
-    private val join: (ConjunctiveEdge, Set<Pattern>, Conclusion, CommonInst, ReferenceSink) -> Unit,
 ) : FactAlgebra<Set<Pattern>, Conclusion> {
     private val sourcePredicates = GroupedSourcePredicates(manager, mode.run1 && mode.markMode == MarkMode.GROUP)
     private val groups = if (mode.run1 && mode.markMode == MarkMode.GROUP) GroupedScalarMarks(manager.marks) else null
@@ -21,8 +20,6 @@ internal class SelectedReferenceAlgebra(
     override fun filter(c: Conclusion, filter: TypeFilter) = c.takeIf { filters.passes(filter, c) }
     override fun allowsSource(node: CommonInst, me: MicroEdge) = allows(node, me)
     override fun acceptedSource(application: AcceptedSource<Set<Pattern>, Conclusion>) = hit(application.at.node, application.edge)
-    override fun conjunction(cj: ConjunctiveEdge, premise: Set<Pattern>, c: Conclusion,
-                             node: CommonInst, out: ReferenceSink) = join(cj, premise, c, node, out)
     override fun sourcePredicate(source: SourceRuleOccurrence, premise: Set<Pattern>, c: Conclusion,
                                  node: CommonInst, statementEdge: Boolean, out: ReferenceSink) =
         sourcePredicates.apply(source, premise, c, node, mode, statementEdge, ::applyEdge, request, out,
@@ -48,7 +45,6 @@ internal class SelectedFormsReference(
     private val run1AliasAdmission: Boolean = true,
 ) {
     val applier = FormApplier(algebra)
-    private val zeroPremise = setOf(ZERO_PATTERN)
 
     fun conclusions(f: Facts): List<Conclusion> {
         val demand = f.layer == Layer.DEMAND
@@ -115,31 +111,18 @@ internal class SelectedFormsReference(
             val (p, batch) = work.removeFirst()
             val items = batch.filter { seen.add(p to it) }
             if (items.isEmpty() || p == plan.exit) continue
-            val fired = if (hooks.guards && p == CallPoint.BOUND) hooks.atBound(items) else emptyList()
+            if (hooks.guards && p == CallPoint.BOUND) hooks.atBound(items)
             for (st in plan.stagesFrom[p].orEmpty()) {
                 val out = ArrayList<PlanItem>()
                 when (st) {
                     is CallStage.Edges -> {
-                        if (st.kind == StageKind.END_FACTS) continue
                         val place = at.copy(statementEdge = st.kind.statementEdges, sources = st.kind == StageKind.SOURCES)
                         val guard = if (hooks.guards) st.guard else null
-                        when {
-                            guard is Guard.SinkTriggered ->
-                                for ((sink, layer) in fired) if (sink.joinKey == guard.sink.joinKey) {
-                                    val zero = Conclusion(ZERO_FACT, ExclusionSet.Empty, demand = layer == Layer.DEMAND)
-                                    applier.stage(st.summary, zeroPremise, zero, place) { pr, x, me ->
-                                        out += PlanItem(pr, x, st.kind.identityCandidateOf(me, null)) }
-                                }
-                            else -> {
-                                for (i in items) {
-                                    if (guard == Guard.MemoryEffect && !Guard.MemoryEffect.admits(run1AliasAdmission, i.identityCandidate,
-                                        if (i.c.demand) Layer.DEMAND else Layer.NORMAL)) continue
-                                    applier.stage(st.summary, i.premise, i.c, place) { pr, x, me ->
-                                        out += PlanItem(pr, x, st.kind.identityCandidateOf(me, i.identityCandidate)) }
-                                }
-                                val sink = st.trigger
-                                if (sink != null && out.isNotEmpty()) out += hooks.trigger(sink)
-                            }
+                        for (i in items) {
+                            if (guard == Guard.MemoryEffect && !Guard.MemoryEffect.admits(run1AliasAdmission, i.identityCandidate,
+                                if (i.c.demand) Layer.DEMAND else Layer.NORMAL)) continue
+                            applier.stage(st.summary, i.premise, i.c, place) { pr, x, me ->
+                                out += PlanItem(pr, x, st.kind.identityCandidateOf(me, i.identityCandidate)) }
                         }
                     }
                     is CallStage.Actions -> out += cleanSteps(st.steps, items)

@@ -7,7 +7,6 @@ import org.opentaint.dataflow.bidi.driver.*
 import org.opentaint.dataflow.bidi.engine.*
 import org.opentaint.dataflow.bidi.fixtures.demandProbe
 import org.opentaint.dataflow.bidi.fixtures.HandOffFixtures
-import org.opentaint.dataflow.bidi.fixtures.MethodAnalysisFixtures
 import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.bidi.store.*
 import org.opentaint.dataflow.configuration.CommonTaintConfigurationSink
@@ -46,10 +45,10 @@ class HandOffTest {
     }
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun rules(sinks: List<SinkRule>, summary: StatementSummary = StatementSummary.EMPTY): RuleStatement =
-        RuleStatement(summary, StatementSummary(emptySet(), sinks.flatMap { it.endFacts }, emptyList(), emptyMap()), sinks)
+        RuleStatement(summary, sinks)
 
     private fun witness(f: HandOffFixtures, key: MethodKey, rule: RuleId, statement: Int,
                         alternative: Int = 0, confirmed: Boolean = false) {
@@ -62,11 +61,6 @@ class HandOffTest {
         for (sink in sinks.filter { it.rule == rule && it.alternative == alternative })
             core.sinkSeeds.addAll(sinkSeedsFor(sink, key, node))
     }
-
-    private fun decoded(ops: ApOps, rows: Sequence<Pair<PremiseKey, Facts>>): Set<Pair<PremiseKey, Conclusion>> =
-        rows.flatMap { (premise, facts) ->
-            ops.leaves(facts).map { premise to Conclusion(it.fact, it.exclusion, facts.layer == Layer.DEMAND) }
-        }.toSet()
 
     @Test
     fun `all run1 atomic local and static origins retain their complete backward pair`(): Unit {
@@ -231,11 +225,11 @@ class HandOffTest {
             val q = f.pattern(y, tail = Tail.ANY, mark = u)
             val excluded = f.pattern(returned, mark = t)
             val alternatives = listOf(
-                SinkRule(demandRule, 0, listOf(p, q, p), emptyList()),
-                SinkRule(demandRule, 1, listOf(p), emptyList()),
-                SinkRule(demandRule, 2, listOf(ZERO_PATTERN), emptyList()),
-                SinkRule(confirmedRule, 0, listOf(excluded), emptyList()),
-                SinkRule(unmatchedRule, 0, listOf(excluded), emptyList()),
+                SinkRule(demandRule, 0, listOf(p, q, p)),
+                SinkRule(demandRule, 1, listOf(p)),
+                SinkRule(demandRule, 2, listOf(ZERO_PATTERN)),
+                SinkRule(confirmedRule, 0, listOf(excluded)),
+                SinkRule(unmatchedRule, 0, listOf(excluded)),
             )
             f.finite.exitRules(2, ExitRules(rules(alternatives), false, emptySet()))
             witness(f, a, demandRule, 2, alternative = 0)
@@ -267,8 +261,8 @@ class HandOffTest {
             val otherRule = rule("other")
             val u = MarkSlot.Concrete(f.mark("U"))
             val q = f.pattern(y, tail = Tail.ANY, mark = u)
-            f.finite.exitRules(2, ExitRules(rules(listOf(SinkRule(demandRule, 0, listOf(q), emptyList()),
-                SinkRule(otherRule, 0, listOf(q), emptyList()))), false, emptySet()))
+            f.finite.exitRules(2, ExitRules(rules(listOf(SinkRule(demandRule, 0, listOf(q)),
+                SinkRule(otherRule, 0, listOf(q)))), false, emptySet()))
             witness(f, a, demandRule, 2)
             val fieldG = f.field("g")
             val fieldH = f.field("h")
@@ -304,7 +298,7 @@ class HandOffTest {
             val builder = RulePredicate.Builder(f.cancellation)
             val predicate = builder.build(builder.or(listOf(builder.leaf(first), builder.leaf(unwitnessed))))
             val id = RuleOccurrenceId(FormKey(FormOwner(), witnessed.method, null, f.inst(2)), RuleKind.EXIT_SINK, 0)
-            val sink = SinkRule(reportRule, 0, predicate.leaves, emptyList(), id, predicate)
+            val sink = SinkRule(reportRule, 0, predicate.leaves, id, predicate)
             f.finite.exitRules(2, ExitRules(rules(listOf(sink)), false, emptySet()))
             f.core(witnessed).sinkSeeds.addAll(sinkSeedsFor(sink, witnessed, f.inst(2)))
             val result = f.result()
@@ -327,8 +321,8 @@ class HandOffTest {
             val rule = rule("same rule at two places")
             val called = f.pattern(x, listOf(f.field("call")))
             val elsewhere = f.pattern(x, listOf(f.field("exit")))
-            val callSink = SinkRule(rule, 0, listOf(called), emptyList())
-            val exitSink = SinkRule(rule, 1, listOf(elsewhere), emptyList())
+            val callSink = SinkRule(rule, 0, listOf(called))
+            val exitSink = SinkRule(rule, 1, listOf(elsewhere))
             f.finite.call(1, CallPlan(emptySet(), listOf(CallStage.Edges(CallPoint.BEFORE, CallPoint.AFTER,
                 StageKind.PASS_OVER, summary(ZERO_KEEP))), listOf(callSink), CallPoint.BEFORE, CallPoint.AFTER))
             f.finite.exitRules(2, ExitRules(rules(listOf(exitSink)), false, emptySet()))
@@ -345,9 +339,9 @@ class HandOffTest {
     fun `unconditional native entry call and exit sink witnesses add no requirement seed`(): Unit {
         HandOffFixtures().use { f ->
             val key = f.key("unconditional context")
-            val entry = SinkRule(rule("entry"), 0, listOf(ZERO_PATTERN), emptyList())
-            val call = SinkRule(rule("call"), 0, listOf(ZERO_PATTERN), emptyList())
-            val exit = SinkRule(rule("exit"), 0, listOf(ZERO_PATTERN), emptyList())
+            val entry = SinkRule(rule("entry"), 0, listOf(ZERO_PATTERN))
+            val call = SinkRule(rule("call"), 0, listOf(ZERO_PATTERN))
+            val exit = SinkRule(rule("exit"), 0, listOf(ZERO_PATTERN))
             f.finite.entryRules(rules(listOf(entry), summary(ZERO_KEEP)))
             f.finite.call(1, CallPlan(emptySet(), listOf(CallStage.Edges(CallPoint.BEFORE, CallPoint.AFTER,
                 StageKind.PASS_OVER, summary(ZERO_KEEP))), listOf(call), CallPoint.BEFORE, CallPoint.AFTER))
@@ -374,75 +368,6 @@ class HandOffTest {
                     HandOff.of(f.config, f.result(status), f.shared)
                 }
             }
-        }
-    }
-
-    @Test
-    fun `exact conjunction handoffs keep backward literal branches demand and exclude them from singleton records`(): Unit {
-        MethodAnalysisFixtures().use { f ->
-            val aMark = MarkSlot.Concrete(f.mark("A"))
-            val bMark = MarkSlot.Concrete(f.mark("B"))
-            val resultMark = MarkSlot.Concrete(f.mark("T"))
-            val a = f.manager.initial(f.pattern(x, mark = aMark))
-            val b = f.manager.initial(f.pattern(y, mark = bMark))
-            val target = PathFact(returned, emptyList(), Tail.EXACT, resultMark)
-            val targetPattern = Pattern(target, ExclusionSet.Empty)
-            val conjunction = ConjunctiveEdge(listOf(a.toPattern(), b.toPattern()), target)
-            f.statement(1, StatementSummary(setOf(x, y), emptyList(), listOf(conjunction), emptyMap()))
-            val local = MethodLocalServicesFactory(::RunMethodLocalServices)
-            val incomingDemand = DemandStore.Builder(f.manager).apply {
-                add(f.key, DemandPattern(a.toPattern(), targetPattern))
-                add(f.key, DemandPattern(b.toPattern(), targetPattern))
-            }.build()
-            val forwardConfig = f.config(index = 3, demand = incomingDemand)
-            val forward = f.core(forwardConfig, localFactory = local)
-            forward.addInitial(a)
-            f.drain(forward, quantum = 1)
-            assertTrue(forward.summaries.all().none { it.second.base == returned }, "One literal alone cannot complete the conjunction")
-            forward.addInitial(b)
-            f.drain(forward, quantum = 1)
-            forward.freeze()
-            val premise = f.manager.premiseOf(listOf(a, b))
-            val normalTarget = Conclusion(target, ExclusionSet.Empty, false)
-            val forwardExpected = setOf<Pair<PremiseKey, Conclusion>>(premise to normalTarget)
-            assertEquals(forwardExpected, decoded(f.ops, forward.summaries.all()))
-            assertEquals(forwardExpected, decoded(f.ops, forward.summaries.demandEdges(forward.mode.direction)))
-            val report = ReportBuilder()
-            val forwardResult = RunResult(RunStatus.COMPLETE, listOf(forward), 3, Direction.FORWARD)
-            val forwardHandOff = HandOff.of(forwardConfig, forwardResult, f.shared)
-            assertEquals(setOf(DemandPattern(targetPattern, a.toPattern()), DemandPattern(targetPattern, b.toPattern())),
-                forwardHandOff.demand.near(f.key, demandProbe(returned)).toSet())
-            assertEquals(mapOf(f.key to 2), forwardHandOff.demandEdges, "One backward guide per conjunction member")
-            // Only eligible singleton NORMAL summaries can enter the record store.
-            f.records.persist(Direction.FORWARD, sequenceOf(f.key to forward.summaries))
-            assertTrue(f.records.byEntry(f.key, a.toPattern()).none())
-            assertTrue(f.records.byEntry(f.key, b.toPattern()).none())
-
-            val backwardConfig = f.config(index = 4, demand = forwardHandOff.demand, seeds = forwardHandOff.seeds)
-            val backward = f.core(backwardConfig, localFactory = local)
-            val requirement = f.manager.initial(targetPattern)
-            backward.addInitial(requirement)
-            f.drain(backward, quantum = 1)
-            backward.freeze()
-            val aRequirement = Conclusion(a.toPattern().fact, ExclusionSet.Empty, true)
-            val bRequirement = Conclusion(b.toPattern().fact, ExclusionSet.Empty, true)
-            val independent = setOf<Pair<PremiseKey, Conclusion>>(requirement to aRequirement, requirement to bRequirement)
-            // The identity candidate has no paired exit permission and must
-            // leave no unrestricted NORMAL summary behind.
-            assertEquals(independent, decoded(f.ops, backward.summaries.all()))
-            assertEquals(independent, decoded(f.ops, backward.summaries.demandEdges(backward.mode.direction)))
-            f.records.persist(Direction.BACKWARD, sequenceOf(f.key to backward.summaries))
-            assertTrue(f.records.byExit(f.key, a.toPattern()).none(), "A reversed literal is not a normal one-literal record")
-            assertTrue(f.records.byExit(f.key, b.toPattern()).none(), "Each literal branch keeps its DEMAND layer")
-            val backwardResult = RunResult(RunStatus.COMPLETE, listOf(backward), 4, Direction.BACKWARD)
-            val backwardHandOff = HandOff.of(backwardConfig, backwardResult, f.shared)
-            assertEquals(setOf(DemandPattern(a.toPattern(), targetPattern)),
-                backwardHandOff.demand.near(f.key, demandProbe(x)).toSet())
-            assertEquals(setOf(DemandPattern(b.toPattern(), targetPattern)),
-                backwardHandOff.demand.near(f.key, demandProbe(y)).toSet())
-            assertEquals(mapOf(f.key to 2), backwardHandOff.demandEdges)
-            assertEquals(0, forwardHandOff.seeds.size)
-            assertEquals(0, backwardHandOff.seeds.size)
         }
     }
 }

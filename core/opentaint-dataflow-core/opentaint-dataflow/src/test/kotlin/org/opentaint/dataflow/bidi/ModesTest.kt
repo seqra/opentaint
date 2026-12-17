@@ -147,7 +147,7 @@ class ModesTest {
                     mark = if (excluded) MarkSlot.Star(MarkSet(intArrayOf(t.id))) else MarkSlot.STAR)
                 val me = MicroEdge.of(PathEdge(PathFact(x, emptyList(), Tail.STAR, mt),
                     PathFact(y, emptyList(), Tail.EXACT, mt), ExclusionSet.Empty))
-                val summary = StatementSummary(setOf(x), listOf(me), emptyList(), emptyMap())
+                val summary = StatementSummary(setOf(x), listOf(me), emptyMap())
                 assertTrue(applyMethodForm(core, MethodFormMode.STATEMENT, summary, premise, input,
                     Place(f.inst(1), true, true)).isEmpty())
                 assertEquals(if (index == 1) listOf(premise to RequestKind.Mark(f.groupMark(t).mark)) else emptyList(), f.requests)

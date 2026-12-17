@@ -52,7 +52,7 @@ class StaticCatalogIterationTest {
             val writes = selected.mapIndexed { ordinal, edge -> StaticOperation.Write(
                 OperationId(FormKey(FormOwner(), root.method, root, p.inst(root, 0)), ordinal),
                 Pattern(edge.to, ExclusionSet.Empty), edge) }
-            p.entry(root, RuleStatement(summary.withStaticOperations(writes), StatementSummary.EMPTY, emptyList()))
+            p.entry(root, RuleStatement(summary.withStaticOperations(writes), emptyList()))
             p.call(root, 1, call)
         }
         val node = p.inst(callee, 1)
@@ -68,16 +68,13 @@ class StaticCatalogIterationTest {
         val value = sinkBuilder.leaf(Pattern(output, ExclusionSet.Empty))
         val state = sinkBuilder.leaf(second)
         val condition = sinkBuilder.build(sinkBuilder.or(listOf(value, sinkBuilder.and(listOf(value, state)))))
-        val endFact = p.pattern(returned, mark = end).fact
-        val endEdge = MicroEdge.of(PathEdge(ZERO_FACT, endFact, ExclusionSet.Empty))
-        val sink = SinkRule(f.rule("catalog NNF sink"), 0, condition.leaves, listOf(endEdge),
+        val sink = SinkRule(f.rule("catalog NNF sink"), 0, condition.leaves,
             RuleOccurrenceId(form, RuleKind.EXIT_SINK, 0), condition)
-        val body = StatementSummary(setOf(returned), listOf(MicroEdge.of(ZERO_KEEP)), emptyList(), emptyMap(),
+        val body = StatementSummary(setOf(returned), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(),
             sources = listOf(source), staticOperations = listOf(
                 StaticOperation.MarkInput(OperationId(form, 0), first),
                 StaticOperation.MarkInput(OperationId(form, 1), second)))
-        p.exit(callee, 1, ExitRules(RuleStatement(body,
-            StatementSummary(emptySet(), listOf(endEdge), emptyList(), emptyMap()), listOf(sink)), true, emptySet()))
+        p.exit(callee, 1, ExitRules(RuleStatement(body, listOf(sink)), true, emptySet()))
         return Program(roots, callee, sink, listOf(cls, sf, sg, a, b), listOf(t.mark, u.mark, v.mark, end.mark),
             output, sources.toSet())
     }
@@ -151,9 +148,6 @@ class StaticCatalogIterationTest {
                 assertDirectStaticProtocol(actual, f.program)
                 assertTrue(actual.targets.any { !it.normal && it.method == p.callee })
                 assertTrue(actual.targets.all { it.premise.size == 1 }, "Run-1 emits each atomic origin")
-                assertTrue(actual.rawSummaries.none { it.conclusion.fact.mark == MarkSlot.Concrete(p.marks.last()) ||
-                    it.conclusion.fact.mark == GroupedScalarMarks(f.manager.marks).slot(MarkSlot.Concrete(p.marks.last())) },
-                    "Ignored END actions never create either Group or Full data")
                 val out = GroupedScalarMarks(f.manager.marks).conclusion(Conclusion(p.output, ExclusionSet.Empty, true))
                 val firstStatic = GroupedScalarMarks(f.manager.marks).pattern(f.program.pattern(STATIC,
                     listOf(p.fields[0], p.fields[1]), Tail.STAR, mark = MarkSlot.Concrete(p.marks[0])))

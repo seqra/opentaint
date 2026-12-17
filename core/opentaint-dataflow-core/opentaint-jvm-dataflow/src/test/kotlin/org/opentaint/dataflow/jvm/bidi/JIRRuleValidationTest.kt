@@ -199,10 +199,8 @@ class JIRRuleValidationTest : BasicTestUtils() {
         val sinks = if (forms.valid(sk)) forms.sinks(sk, RuleConditionRewriter.trueExpr, occurrence.copy(kind = org.opentaint.dataflow.bidi.interp.RuleKind.CALL_SINK)) else emptyList()
         val conditionSinks = if (forms.valid(conditionSink)) forms.sinks(conditionSink, RuleConditionRewriter.trueExpr, occurrence.copy(kind = org.opentaint.dataflow.bidi.interp.RuleKind.CALL_SINK)) else emptyList()
         assertTrue(builder.build().edges.isEmpty())
-        assertTrue(builder.build().conjunctions.isEmpty())
         assertEquals(0, cleanerActions)
         assertEquals(1, sinks.size)
-        assertTrue(sinks.single().endFacts.isEmpty())
         assertTrue(conditionSinks.isEmpty())
         val validSource = source(listOf(AssignMark(t, ActionPosition.Exact(Result))))
         assertTrue(forms.valid(validSource))
@@ -357,7 +355,6 @@ class JIRRuleValidationTest : BasicTestUtils() {
             assertEquals<Pair<AccessPathBase, AccessPathBase>?>(AccessPathBase.Argument(0) to AccessPathBase.Argument(1),
                 forms.pass(builder, rule, action))
             assertEquals(2, builder.build().edges.size)
-            assertTrue(builder.build().conjunctions.isEmpty())
             assertTrue(forms.valid(rule))
         }
         val malformed = pass(listOf(CopyAllMarks(ActionPosition.Exact(arg0), ActionPosition.Exact(arg1))), CommonCondition.Not(contains(invalidStatic())))

@@ -38,59 +38,6 @@ class GroupedDirectStaticsEngineTest {
         ), emptyList(), BEFORE, AFTER)
     }
 
-    private fun nestedGuardedWriter(oneCompatibleCall: Boolean, provideSecondInput: Boolean = true): Boolean {
-        DriverFixtures().use { f ->
-            val p = f.program
-            val main = p.method("guard main", listOf(listOf(1), listOf(2), listOf(3), emptyList()), 3).key()
-            val relay = p.method("guard relay", listOf(listOf(1), listOf(2), emptyList()), 2).key()
-            val writer = p.method("guard writer", listOf(listOf(1), listOf(2), emptyList()), 2).key()
-            val g = p.mark("G"); val h = p.mark("H"); val u = p.mark("U")
-            val x = AccessPathBase.LocalVar(0); val y = AccessPathBase.LocalVar(1)
-            val a = AccessPathBase.Argument(0); val b = AccessPathBase.Argument(1)
-            val field = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), p.field("f"))
-            fun source(base: AccessPathBase, mark: TaintMark) = PathEdge(ZERO_FACT,
-                PathFact(base, emptyList(), Tail.EXACT, MarkSlot.Concrete(mark)), ExclusionSet.Empty)
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source(x, g), source(y, h)), StatementSummary.EMPTY, emptyList()))
-            fun bound(callee: MethodKey, bindings: List<Pair<AccessPathBase, AccessPathBase>>): CallPlan {
-                val bases = bindings.map { it.first }.toSet() + STATIC
-                return CallPlan(bases, listOf(
-                    CallStage.Edges(BEFORE, BOUND, BIND_IN,
-                        f.summary(ZERO_KEEP, keepEdge(STATIC), *bindings.map { starEdge(it.first, emptyList(), it.second, emptyList()) }.toTypedArray())),
-                    CallStage.Edges(BOUND, ADDED, SOURCES, StatementSummary.identities(bindings.map { it.second } + STATIC + AccessPathBase.Zero)),
-                    CallStage.Callees(ADDED, RETURNED, listOf(callee)),
-                    CallStage.Edges(RETURNED, AFTER, BIND_BACK, f.summary(ZERO_KEEP, keepEdge(STATIC))),
-                ), emptyList(), BEFORE, AFTER)
-            }
-            p.call(main, 1, bound(relay, if (oneCompatibleCall) listOf(x to a, y to b) else listOf(x to a)))
-            p.call(main, 2, bound(relay, if (provideSecondInput) listOf(y to b) else emptyList()))
-            p.call(relay, 1, bound(writer, listOf(a to a, b to b)))
-            val target = PathFact(STATIC, field, Tail.EXACT, MarkSlot.Concrete(u))
-            val conjunction = ConjunctiveEdge(listOf(p.pattern(a, mark = MarkSlot.Concrete(g)),
-                p.pattern(b, mark = MarkSlot.Concrete(h))), target)
-            p.statement(writer, 1, StatementSummary(setOf(a, b), listOf(MicroEdge.of(ZERO_KEEP)), listOf(conjunction), emptyMap(),
-                staticOperations = listOf(StaticOperation.Write(id(writer, 1, f), Pattern(target, ExclusionSet.Empty)))))
-            val required = p.pattern(STATIC, field, mark = MarkSlot.Concrete(u))
-            val sink = SinkRule(f.rule("joint static U"), 0, listOf(required), emptyList())
-            val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(id(main, 3, f), required)))
-            p.exit(main, 3, ExitRules(RuleStatement(checks, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
-            val result = f.run(p.config(roots = listOf(main)), timeout = 20.seconds)
-            assertEquals(RunStatus.COMPLETE, result.status)
-            return result.observedSink(sink.rule, f.shared.reportCatalog)
-        }
-    }
-
-    @Test fun `run1 nested forwarding permits a candidate after separate callers complete the local guard`() {
-        assertTrue(nestedGuardedWriter(oneCompatibleCall = false))
-    }
-
-    @Test fun `run1 nested forwarding cannot emit before its local guard is complete`() {
-        assertFalse(nestedGuardedWriter(oneCompatibleCall = false, provideSecondInput = false))
-    }
-
-    @Test fun `nested ordinary forwarding retains a complete same caller guard binding`() {
-        assertTrue(nestedGuardedWriter(oneCompatibleCall = true))
-    }
-
     private data class SpatialResult(val candidate: Boolean, val finalFinding: Boolean, val reachedFull: Boolean)
 
     private fun unarySpatialWriter(actualField: String, recursive: Boolean = false,
@@ -106,7 +53,7 @@ class GroupedDirectStaticsEngineTest {
             val field = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), p.field("result"))
             val source = PathEdge(ZERO_FACT, p.pattern(local, listOf(p.field(actualField)), mark = MarkSlot.Concrete(g)).fact,
                 ExclusionSet.Empty)
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             fun invoke(from: AccessPathBase) = CallPlan(setOf(STATIC, from, arg), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, keepEdge(STATIC), starEdge(from, emptyList(), arg, emptyList()))),
                 CallStage.Edges(BOUND, ADDED, SOURCES, f.summary(ZERO_KEEP, keepEdge(STATIC), keepEdge(arg))),
@@ -126,14 +73,13 @@ class GroupedDirectStaticsEngineTest {
                 mark = MarkSlot.Concrete(p.ap.marks.group(p.ap.marks.groupOf(g))))))
             val occurrence = SourceRuleOccurrence(id, condition, listOf(action), groupTransfers = true,
                 unaryTransfers = listOf(SourceUnaryTransfer(groupedCondition, condition.leaves.single())))
-            p.statement(writer, 1, StatementSummary(setOf(arg), listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(arg))),
-                emptyList(), emptyMap(), sources = listOf(occurrence),
+            p.statement(writer, 1, StatementSummary(setOf(arg), listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(arg))), emptyMap(), sources = listOf(occurrence),
                 staticOperations = listOf(StaticOperation.Write(OperationId(form, action = action.id),
                     Pattern(target, ExclusionSet.Empty), action = action.id))))
             val required = p.pattern(STATIC, field, mark = MarkSlot.Concrete(h))
-            val sink = SinkRule(f.rule("spatial writer result"), 0, listOf(required), emptyList())
+            val sink = SinkRule(f.rule("spatial writer result"), 0, listOf(required))
             val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(this.id(main, 2, f), required)))
-            p.exit(main, 2, ExitRules(RuleStatement(checks, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            p.exit(main, 2, ExitRules(RuleStatement(checks, listOf(sink)), false, emptySet()))
             if (!refine) {
                 val result = f.run(p.config(roots = listOf(main)), timeout = 20.seconds)
                 assertEquals(RunStatus.COMPLETE, result.status)
@@ -186,8 +132,8 @@ class GroupedDirectStaticsEngineTest {
             p.call(main, 1, call(f, setter)); p.call(main, 2, call(f, wrap))
             p.call(wrap, 1, call(f, deep)); p.call(deep, 1, call(f, getter))
             val local = AccessPathBase.LocalVar(0)
-            val sink = SinkRule(f.rule("wrapped getter"), 0, listOf(p.pattern(local, mark = MarkSlot.Concrete(full))), emptyList())
-            p.exit(deep, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            val sink = SinkRule(f.rule("wrapped getter"), 0, listOf(p.pattern(local, mark = MarkSlot.Concrete(full))))
+            p.exit(deep, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val report = withRun1MarkMode(MarkMode.GROUP) {
                 f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds)
             }.analyze(listOf(main))
@@ -217,8 +163,8 @@ class GroupedDirectStaticsEngineTest {
             val source = PathEdge(ZERO_FACT, PathFact(STATIC, path, Tail.EXACT, MarkSlot.Concrete(t)), ExclusionSet.Empty)
             p.statement(m, 0, read(f, m, 0, starEdge(STATIC, path, local, emptyList())))
             p.statement(m, 1, write(f, m, 1, source))
-            val sink = SinkRule(f.rule("late field"), 0, listOf(p.pattern(local, mark = MarkSlot.Concrete(t))), emptyList())
-            p.exit(m, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            val sink = SinkRule(f.rule("late field"), 0, listOf(p.pattern(local, mark = MarkSlot.Concrete(t))))
+            p.exit(m, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val result = f.run(p.config(roots = listOf(m)))
             assertEquals(RunStatus.COMPLETE, result.status)
             assertTrue(result.observedSink(sink.rule, f.shared.reportCatalog))
@@ -259,8 +205,8 @@ class GroupedDirectStaticsEngineTest {
                     StaticOperation.Read(op, edge), StaticOperation.Write(op, Pattern(edge.to, ExclusionSet.Empty), edge)))
             }
             p.statement(m, 0, copy(0, a, b)); p.statement(m, 1, copy(1, b, a))
-            val sink = SinkRule(f.rule("unrooted"), 0, listOf(p.pattern(STATIC, a, mark = MarkSlot.Concrete(t))), emptyList())
-            p.exit(m, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            val sink = SinkRule(f.rule("unrooted"), 0, listOf(p.pattern(STATIC, a, mark = MarkSlot.Concrete(t))))
+            p.exit(m, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val result = f.run(p.config(roots = listOf(m)))
             assertEquals(RunStatus.COMPLETE, result.status)
             assertTrue(!result.observedSink(sink.rule, f.shared.reportCatalog))
@@ -279,7 +225,7 @@ class GroupedDirectStaticsEngineTest {
             val cls = f.manager.accessors.index(ClassStaticAccessor("C"))
             val from = listOf(cls, p.field("from")); val target = listOf(cls, p.field("target"))
             val source = PathEdge(ZERO_FACT, p.pattern(local, mark = MarkSlot.Concrete(full)).fact, ExclusionSet.Empty)
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             val store = starEdge(arg, emptyList(), STATIC, from)
             p.statement(setter, 0, write(f, setter, 0, store))
             val transfer = starEdge(STATIC, from, STATIC, target)
@@ -296,9 +242,9 @@ class GroupedDirectStaticsEngineTest {
             ), emptyList(), BEFORE, AFTER))
             p.call(main, 2, call(f, copy))
             val wanted = p.pattern(STATIC, target, mark = MarkSlot.Concrete(full))
-            val sink = SinkRule(f.rule("flow bootstrap sink"), 0, listOf(wanted), emptyList())
+            val sink = SinkRule(f.rule("flow bootstrap sink"), 0, listOf(wanted))
             p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY.withStaticOperations(listOf(
-                StaticOperation.MarkInput(id(main, 3, f), wanted))), StatementSummary.EMPTY, listOf(sink)),
+                StaticOperation.MarkInput(id(main, 3, f), wanted))), listOf(sink)),
                 false, emptySet()))
             val result = f.run(p.config(roots = listOf(main)), timeout = 20.seconds)
             assertEquals(RunStatus.COMPLETE, result.status)

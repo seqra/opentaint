@@ -15,7 +15,6 @@ import org.opentaint.dataflow.bidi.interp.RuleOccurrenceId
 import org.opentaint.dataflow.bidi.interp.MicroEdgeBuilder
 import org.opentaint.dataflow.bidi.interp.RuleStatement
 import org.opentaint.dataflow.bidi.interp.RuleView
-import org.opentaint.dataflow.bidi.interp.SinkRule
 import org.opentaint.dataflow.jvm.ap.ifds.CalleePositionToJIRValueResolver
 import org.opentaint.dataflow.jvm.ap.ifds.JIRArgumentTypeMethodContext
 import org.opentaint.dataflow.jvm.ap.ifds.JIRInstanceTypeMethodContext
@@ -69,7 +68,7 @@ internal object JIRBoundaryForms {
                     RuleOccurrenceId(form, RuleKind.ENTRY_SINK, rule.ruleOrdinal(ordinal))) else emptyList()
             }
         forms.sinkInputs(sinks).forEach(builder::staticOperation)
-        return RuleStatement(builder.build(), genSummary(sinks), sinks)
+        return RuleStatement(builder.build(), sinks)
     }
 
     /** End-fact marks belong to the sink; only entry-point sources supply entry marks. */
@@ -103,7 +102,7 @@ internal object JIRBoundaryForms {
                     RuleOccurrenceId(form, RuleKind.EXIT_SINK, rule.ruleOrdinal(ordinal)))
             }
         forms.sinkInputs(sinks).forEach(builder::staticOperation)
-        return ExitRules(RuleStatement(builder.build(), genSummary(sinks), sinks),
+        return ExitRules(RuleStatement(builder.build(), sinks),
             globalStateDrop = normal && sinks.isNotEmpty(),
             entryMarks = if (normal) entryMarks(entryRules) else emptySet())
     }
@@ -111,8 +110,4 @@ internal object JIRBoundaryForms {
     private fun calleeRewriter(interp: JIRInterpreter, aliasAnalysis: JIRLocalAliasAnalysis?, method: JIRMethod, node: CommonInst,
                                potentialUnknownAliases: Boolean) =
         JIRMarkAwareConditionRewriter(CalleePositionToJIRValueResolver(method), interp.checker, aliasAnalysis, node, potentialUnknownAliases)
-
-    private fun genSummary(sinks: List<SinkRule>) = MicroEdgeBuilder().apply {
-        sinks.forEach { sink -> sink.endFacts.forEach { edge(it.edge) } }
-    }.buildGen()
 }

@@ -26,9 +26,8 @@ class Run1ExceptionalResumeTest {
                 }
             }
             val sink = SinkRule(rule, 0, listOf(f.pattern(AccessPathBase.Return,
-                mark = MarkSlot.Concrete(atom))), emptyList())
-            f.exitRules(1, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                mark = MarkSlot.Concrete(atom))))
+            f.exitRules(1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val initial = f.manager.initial(f.pattern(STATIC, path, Tail.STAR, MarkSlot.STAR))
             val value = f.fact(AccessPathBase.Return, tail = Tail.STAR,

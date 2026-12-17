@@ -14,7 +14,7 @@ class SelectedFullReferenceTest {
     private val argument = AccessPathBase.Argument(0)
     private val returned = AccessPathBase.Return
     private fun summary(vararg edges: PathEdge) = StatementSummary(
-        edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
     private fun config(f: FiniteProgramFixtures, root: MethodKey, mode: MarkMode = MarkMode.FULL) =
         RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(root), run1MarkMode = mode)
     private fun inputs(root: MethodKey) = ProgramRunInputs(listOf(root), emptyList(), emptyList(), emptyList())
@@ -24,7 +24,7 @@ class SelectedFullReferenceTest {
             val key = f.method("source", listOf(listOf(1), emptyList()), 1).key()
             val t = f.mark("T")
             val source = PathEdge(ZERO_FACT, PathFact(returned, emptyList(), tail, MarkSlot.Concrete(t)), ExclusionSet.Empty)
-            f.entry(key, RuleStatement(summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            f.entry(key, RuleStatement(summary(ZERO_KEEP, source), emptyList()))
             val selectedConfig = config(f, key)
             val selected = NaiveClosure(f, selectedConfig, semantics = NaiveClosure.Semantics.SELECTED, rawInputs = inputs(key)).run()
             val actual = ProductionSchedule(f, selectedConfig).run()
@@ -51,10 +51,10 @@ class SelectedFullReferenceTest {
             val u = MarkSlot.Concrete(f.mark("U"))
             val sourcePath = if (childInput) listOf(f.field("f")) else emptyList()
             val source = PathEdge(ZERO_FACT, PathFact(argument, sourcePath, Tail.EXACT, t), ExclusionSet.Empty)
-            f.entry(root, RuleStatement(summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            f.entry(root, RuleStatement(summary(ZERO_KEEP, source), emptyList()))
             val transfer = PathEdge(PathFact(argument, emptyList(), Tail.EXACT, t),
                 PathFact(returned, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)
-            f.entry(callee, RuleStatement(summary(ZERO_KEEP, transfer), StatementSummary.EMPTY, emptyList()))
+            f.entry(callee, RuleStatement(summary(ZERO_KEEP, transfer), emptyList()))
             f.call(root, 1, CallPlan(setOf(argument, returned), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(argument), ZERO_KEEP)),
                 CallStage.Actions(BOUND, ADDED, emptyList()),

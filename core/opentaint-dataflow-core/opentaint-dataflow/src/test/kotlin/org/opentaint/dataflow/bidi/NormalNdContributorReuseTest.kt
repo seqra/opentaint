@@ -56,7 +56,7 @@ class NormalNdContributorReuseTest {
 
     private fun sink(f: MethodAnalysisFixtures, ordinal: Int = 0): SinkRule {
         val condition = predicate(f)
-        return SinkRule(reportRule, 0, condition.leaves, emptyList(),
+        return SinkRule(reportRule, 0, condition.leaves,
             occurrence(f, RuleKind.CALL_SINK, ordinal), condition)
     }
 
@@ -193,31 +193,6 @@ class NormalNdContributorReuseTest {
             assertTrue(outputs.isEmpty(), "Stage 3 cannot complete the restored stage-2 condition")
             acceptSource(f, current, rule, right, outputs, site = at(f, right, 2))
             assertEquals(1, outputs.size)
-        }
-    }
-
-    @Test fun `a rebuilt legacy conjunction reuses accepted NORMAL support without a compiled edge key`() {
-        MethodAnalysisFixtures().use { f ->
-            fun edge() = ConjunctiveEdge(listOf(pattern(f, left), pattern(f, right)),
-                f.pattern(returned, mark = atom(f, "V")).fact)
-            val oldEdge = edge()
-            val outputs = ArrayList<Output>()
-            val previous = actor(f, 1)
-            previous.services.conjunction(oldEdge, premise(f, left), fact(f, left), f.inst(1)) { p, value ->
-                outputs += Output(p, value)
-            }
-            assertTrue(outputs.isEmpty())
-            publishCompleted(f, previous)
-            val rebuilt = edge()
-            assertNotSame(oldEdge, rebuilt)
-            val current = actor(f, 3)
-            current.services.conjunction(rebuilt, premise(f, right), fact(f, right, Layer.DEMAND), f.inst(1)) { p, value ->
-                outputs += Output(p, value)
-            }
-            val output = outputs.single()
-            assertEquals(setOf(premise(f, left), premise(f, right)), output.premise.members.toSet())
-            assertEquals(Layer.DEMAND, output.facts.layer)
-            assertEquals(returned, output.facts.base)
         }
     }
 

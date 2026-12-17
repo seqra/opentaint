@@ -14,11 +14,6 @@ internal class Run1Abstraction(
 ) {
     private var released = false
 
-    // Pending ownership is exclusively the method actor's temporary RequestStorage.
-    val hasPending: Boolean get() = false
-    internal val pendingAnswerShapeCount: Long get() = 0
-    internal val pendingAnswerMarkCount: Long get() = 0
-
     fun emit(ref: CallerRef, input: Facts) {
         emit(ref.premise, input)
     }

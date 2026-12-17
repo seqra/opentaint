@@ -32,8 +32,7 @@ class MustCoverApplyPairTest {
 
     private fun transfer(f: DriverFixtures, from: AccessPathBase, to: AccessPathBase, path: List<Int>) = StatementSummary(
         setOf(AccessPathBase.Zero, from, to),
-        listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(from)), MicroEdge.of(starEdge(from, path, to, emptyList()))),
-        emptyList(), emptyMap())
+        listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(from)), MicroEdge.of(starEdge(from, path, to, emptyList()))), emptyMap())
 
     private fun call(f: DriverFixtures, method: MethodKey, index: Int, callee: MethodKey,
                      from: AccessPathBase, to: AccessPathBase, back: AccessPathBase,
@@ -53,7 +52,7 @@ class MustCoverApplyPairTest {
                         watched: MethodKey? = null): Outcome {
         val p = f.program
         val end = p.inst(root, exit)
-        p.exit(root, exit, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(observer)),
+        p.exit(root, exit, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(observer)),
             false, emptySet()))
         val routes = sortedMapOf<Int, MutableSet<String>>()
         val owner = sortedMapOf<Int, Owner>()
@@ -123,7 +122,7 @@ class MustCoverApplyPairTest {
         p.statement(root, 2, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, List(4) { field }, Tail.EXACT, mark), ExclusionSet.Empty)))
         call(f, root, 3, pass, m, x, r)
-        val observer = SinkRule(f.rule("sa pair observer"), 0, listOf(p.pattern(r, tail = Tail.ANY, mark = mark)), emptyList())
+        val observer = SinkRule(f.rule("sa pair observer"), 0, listOf(p.pattern(r, tail = Tail.ANY, mark = mark)))
         return observe(f, root, 4, observer, IncreasingLimits)
     }
 
@@ -140,7 +139,7 @@ class MustCoverApplyPairTest {
         val pass = p.method("sa copy pass", listOf(listOf(1, 2), listOf(4), listOf(3), listOf(4), emptyList()), 4).key()
         p.statement(pass, 1, transfer(f, x, AccessPathBase.Return, emptyList()))
         p.statement(pass, 2, StatementSummary(setOf(AccessPathBase.Zero, x, t), listOf(MicroEdge.of(ZERO_KEEP),
-            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, listOf(ff), t, listOf(g, h)))), emptyList(), emptyMap()))
+            MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, listOf(ff), t, listOf(g, h)))), emptyMap()))
         p.statement(pass, 3, transfer(f, t, AccessPathBase.Return, emptyList()))
         val m = AccessPathBase.LocalVar(0); val r = AccessPathBase.LocalVar(1)
         val root = p.method("sa copy root", listOf(listOf(1, 2), listOf(3), listOf(3), listOf(4), emptyList()), 4).key()
@@ -149,7 +148,7 @@ class MustCoverApplyPairTest {
         p.statement(root, 2, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, listOf(ff), Tail.EXACT, mark), ExclusionSet.Empty)))
         call(f, root, 3, pass, m, x, r)
-        val observer = SinkRule(f.rule("sa copy observer"), 0, listOf(p.pattern(r, listOf(g), Tail.ANY, mark)), emptyList())
+        val observer = SinkRule(f.rule("sa copy observer"), 0, listOf(p.pattern(r, listOf(g), Tail.ANY, mark)))
         return observe(f, root, 4, observer, IncreasingLimits)
     }
 
@@ -164,7 +163,7 @@ class MustCoverApplyPairTest {
         p.statement(pass, 1, transfer(f, x, AccessPathBase.Return, emptyList()))
         p.statement(pass, 2, StatementSummary(setOf(AccessPathBase.Zero, x, t), listOf(MicroEdge.of(ZERO_KEEP),
             MicroEdge.of(keepEdge(x)), MicroEdge.of(PathEdge(starSide(x, listOf(ff)),
-                PathFact(t, listOf(g), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))), emptyList(), emptyMap()))
+                PathFact(t, listOf(g), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))), emptyMap()))
         p.statement(pass, 3, transfer(f, t, AccessPathBase.Return, emptyList()))
         val m = AccessPathBase.LocalVar(0); val r = AccessPathBase.LocalVar(1)
         val root = p.method("sa leaf root", listOf(listOf(1, 2), listOf(3), listOf(3), listOf(4), emptyList()), 4).key()
@@ -173,7 +172,7 @@ class MustCoverApplyPairTest {
         p.statement(root, 2, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, listOf(ff), Tail.EXACT, mark), ExclusionSet.Empty)))
         call(f, root, 3, pass, m, x, r)
-        val observer = SinkRule(f.rule("sa leaf observer"), 0, listOf(p.pattern(r, listOf(g), Tail.ANY, mark)), emptyList())
+        val observer = SinkRule(f.rule("sa leaf observer"), 0, listOf(p.pattern(r, listOf(g), Tail.ANY, mark)))
         return observe(f, root, 4, observer, HardRunLimitPolicy(IncreasingLimits, 9), watched = pass)
     }
 
@@ -188,17 +187,15 @@ class MustCoverApplyPairTest {
         val x = AccessPathBase.Argument(0)
         val replace = p.method("sa replace", listOf(listOf(1), listOf(2), listOf(3), emptyList()), 3).key()
         p.statement(replace, 1, StatementSummary(setOf(x), listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(x)),
-            MicroEdge.of(PathEdge(starSide(x), PathFact(x, emptyList(), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))),
-            emptyList(), emptyMap()))
+            MicroEdge.of(PathEdge(starSide(x), PathFact(x, emptyList(), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))), emptyMap()))
         p.statement(replace, 2, StatementSummary(setOf(x), listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(x)),
-            MicroEdge.of(PathEdge(starSide(x), PathFact(x, listOf(h), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))),
-            emptyList(), emptyMap()))
+            MicroEdge.of(PathEdge(starSide(x), PathFact(x, listOf(h), Tail.ANY, MarkSlot.STAR), ExclusionSet.Empty))), emptyMap()))
         val m = AccessPathBase.LocalVar(0)
         val root = p.method("sa replace root", listOf(listOf(1), listOf(2), listOf(3), emptyList()), 3).key()
         p.statement(root, 1, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, emptyList(), Tail.ANY_TAINT, mark), ExclusionSet.Empty)))
         call(f, root, 2, replace, m, x, m, backFrom = x)
-        val observer = SinkRule(f.rule("sa replace observer"), 0, listOf(p.pattern(m, listOf(h), Tail.ANY, mark)), emptyList())
+        val observer = SinkRule(f.rule("sa replace observer"), 0, listOf(p.pattern(m, listOf(h), Tail.ANY, mark)))
         return observe(f, root, 3, observer, HardRunLimitPolicy(IncreasingLimits, 5), watched = replace)
     }
 

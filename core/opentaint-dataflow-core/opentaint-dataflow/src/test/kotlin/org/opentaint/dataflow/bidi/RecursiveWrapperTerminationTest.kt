@@ -33,8 +33,7 @@ class RecursiveWrapperTerminationTest {
                 PathFact(x, listOf(field,leaf), Tail.EXACT, MarkSlot.Concrete(t)), ExclusionSet.Empty)) +
                 if (twoOrigins) listOf(PathEdge(ZERO_FACT,
                     PathFact(x, List(4) { field }, Tail.EXACT, MarkSlot.Concrete(t)), ExclusionSet.Empty)) else emptyList()
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()),
-                StatementSummary.EMPTY, emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, *sources.toTypedArray()), emptyList()))
             fun call(from: AccessPathBase, to: AccessPathBase, callee: MethodKey = wrap) = CallPlan(setOf(from), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, starEdge(from, emptyList(), arg, emptyList()))),
                 CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -55,8 +54,8 @@ class RecursiveWrapperTerminationTest {
             }
             val sink = SinkRule(f.rule("observe recursive return"), 0,
                 listOf(p.pattern(result, if (negative) listOf(leaf) else emptyList(), tail = Tail.ANY,
-                    mark = MarkSlot.Concrete(t))), emptyList())
-            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                    mark = MarkSlot.Concrete(t))))
+            p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             var adaptedTransitions = 0
             val report = f.driver(if (repair || negative) IncreasingLimits else TerminationBaselinePolicy, 30.seconds,
                 run1MarkMode = MarkMode.FULL, invokeRun = { config, owner, timeout ->

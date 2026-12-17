@@ -13,13 +13,8 @@ class ApOps(val manager: ApManager) {
     }
     /** [kindRule]: the kind of the `[any]` results (any-kinds §II.1); a statement edge passes [KindRule.Statement]. */
     fun applyEdge(c: Facts, premise: PremiseKey, e: PathEdge, statementEdge: Boolean,
-                  mode: ApMode, out: ApOut, may: Boolean = false,
-                  unchangedStaticInitial: InitialAp? = null, ruleAssignment: Boolean = false,
+                  mode: ApMode, out: ApOut, may: Boolean = false, ruleAssignment: Boolean = false,
                   kindRule: KindRule = KindRule.Rule) {
-        check(unchangedStaticInitial == null ||
-            (unchangedStaticInitial === premise && unchangedStaticInitial.manager === manager)) {
-            "The ordinary static gate needs this edge's original initial"
-        }
         val ce = compiled(e)
         val from = (e.from.mark as? MarkSlot.Concrete)?.mark?.let { manager.marks.runtimeAtom(it, mode.markMode) }
         val assigned = (e.to.mark as? MarkSlot.Concrete)?.mark?.let { manager.marks.runtimeAtom(it, mode.markMode) }
@@ -32,7 +27,7 @@ class ApOps(val manager: ApManager) {
             override fun markRequest(mark: TaintMark) = out.markRequest(mark)
         }
         applyCompiledEdge(c, ce, may, staticIdentityDepth(c, premise, ce, statementEdge, mode), mode, sink,
-            unchangedStaticInitial, if (may || ruleAssignment) KindRule.Rule else kindRule)
+            if (may || ruleAssignment) KindRule.Rule else kindRule)
     }
 
     internal fun compiled(e: PathEdge): CompiledEdge {
@@ -42,20 +37,18 @@ class ApOps(val manager: ApManager) {
     }
 
     internal fun applyCompiledEdge(c: Facts, ce: CompiledEdge, edgeDemand: Boolean,
-                                   staticAt: Int, mode: ApMode, out: ApOut,
-                                   unchangedStaticInitial: InitialAp? = null, kindRule: KindRule = KindRule.Rule) {
+                                   staticAt: Int, mode: ApMode, out: ApOut, kindRule: KindRule = KindRule.Rule) {
         manager.transportProtection(c, out) { part, sink ->
-            applyCompiledEdgeRaw(part, ce, edgeDemand, staticAt, mode, sink, unchangedStaticInitial, kindRule)
+            applyCompiledEdgeRaw(part, ce, edgeDemand, staticAt, mode, sink, kindRule)
         }
     }
 
     private fun applyCompiledEdgeRaw(c: Facts, ce: CompiledEdge, edgeDemand: Boolean,
-                                    staticAt: Int, mode: ApMode, out: ApOut,
-                                    unchangedStaticInitial: InitialAp?, kindRule: KindRule) {
+                                    staticAt: Int, mode: ApMode, out: ApOut, kindRule: KindRule) {
         manager.cancellation.checkpoint()
         if (c.base != ce.fromBase) return
         val sink = out.run1Policy(manager, mode)
-        val app = EdgeApplication(manager, ce, edgeDemand, mode, sink, unchangedStaticInitial, kindRule)
+        val app = EdgeApplication(manager, ce, edgeDemand, mode, sink, kindRule)
         when (c) {
             is Reach -> app.reach(c)
             is FlowTree -> app.flow(c, staticAt)
@@ -184,10 +177,8 @@ class ApOps(val manager: ApManager) {
         manager.transportProtection(c, out) { part, sink ->
             limitFacts(manager, part, fieldLimit, sink, premise as? InitialAp, run1)
         }
-    /** Pass the original initial only when the run-1 static catalog covers this check. */
-    fun checkMark(c: Facts, p: Pattern, mode: ApMode,
-                  unchangedStaticInitial: InitialAp? = null): MarkCheck =
-        when (val result = markCheckFacts(manager, c, p, mode, unchangedStaticInitial)) {
+    fun checkMark(c: Facts, p: Pattern, mode: ApMode): MarkCheck =
+        when (val result = markCheckFacts(manager, c, p, mode)) {
             is MarkCheck.Holds -> MarkCheck.Holds(retainProtection(c, result.facts, manager.cancellation))
             else -> result
         }

@@ -14,15 +14,12 @@ class SinkRule(
     val rule: CommonTaintConfigurationSink,
     val alternative: Int,
     patterns: List<Pattern>,
-    endFacts: List<MicroEdge>,
     val occurrenceId: RuleOccurrenceId? = null,
     val predicate: RulePredicate? = null,
 ) {
     /** Legacy/manual forms keep their fresh object scope; JVM predicate forms supply a value key. */
     val joinKey: Any get() = occurrenceId ?: this
     val patterns: List<Pattern> = snapshotPatterns(patterns)
-    /** Keep cached micro edges and their original forward identities. Their producers own their paths. */
-    val endFacts: List<MicroEdge> = ownedList(endFacts)
 
     init {
         require(predicate == null || occurrenceId != null) { "A compiled predicate needs a stable rule occurrence" }
@@ -47,19 +44,13 @@ private fun snapshotPatterns(patterns: List<Pattern>): List<Pattern> {
     }
 }
 
-/** Statement-mode rule actions and GEN end facts share stable sink alternatives. */
-class RuleStatement(val summary: StatementSummary, val endFacts: StatementSummary, sinks: List<SinkRule>) {
+/** Statement-mode rule actions share stable sink alternatives. */
+class RuleStatement(val summary: StatementSummary, sinks: List<SinkRule>) {
     val sinks: List<SinkRule> = ownedList(sinks)
 
-    /** Reverse the two action modes separately; untouched forward GEN targets need A5 pass-over identities. */
-    fun reversed(): RuleStatement {
-        val s = summary.reversed()
-        val revEnd = StatementSummary(emptySet(), endFacts.edges.map { MicroEdge(revOrFail(it.edge), it.forward, it.conjunctive, it.actionId) },
-            emptyList(), emptyMap())
-        return RuleStatement(s.withIdentities(passOverBases(endFacts.targets, s.touched)), revEnd, sinks)
-    }
+    fun reversed(): RuleStatement = RuleStatement(summary.reversed(), sinks)
 
-    companion object { val EMPTY = RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, emptyList()) }
+    companion object { val EMPTY = RuleStatement(StatementSummary.EMPTY, emptyList()) }
 }
 
 /** Forward normal-exit removals. Exceptional exits use no drop flag and an empty entry-mark set. */

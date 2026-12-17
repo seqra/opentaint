@@ -111,9 +111,6 @@ class Run1AbstractionTest {
 
     @Test fun `release retains no deferred answers and rejects later work`() {
         val h = Harness()
-        assertFalse(h.emitter.hasPending)
-        assertEquals(0L, h.emitter.pendingAnswerShapeCount)
-        assertEquals(0L, h.emitter.pendingAnswerMarkCount)
         h.emitter.release()
         assertFailsWith<IllegalStateException> { h.emitter.emit(h.ref,
             h.f.fact(h.slot.base, tail = Tail.STAR, mark = MarkSlot.STAR)) }

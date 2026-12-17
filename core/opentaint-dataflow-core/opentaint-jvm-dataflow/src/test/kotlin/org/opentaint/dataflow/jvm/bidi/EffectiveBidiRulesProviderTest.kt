@@ -60,10 +60,8 @@ class EffectiveBidiRulesProviderTest : BasicTestUtils() {
                 assertTrue(forms.valid(rule))
                 val occurrence = RuleOccurrenceId(FormKey(FormOwner(), method, null, node), kind, 0)
                 val sinks = forms.sinks(rule, expr, occurrence)
-                val statement = RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, sinks)
+                val statement = RuleStatement(StatementSummary.EMPTY, sinks)
                 for (direction in listOf(statement, statement.reversed())) {
-                    assertTrue(direction.endFacts.edges.isEmpty())
-                    assertTrue(direction.sinks.single().endFacts.isEmpty())
                     assertEquals(listOf("ACTIVE"), direction.sinks.single().seedPatterns().map {
                         fixture.manager.marks.name((it.fact.mark as MarkSlot.Concrete).mark)
                     })

@@ -54,21 +54,11 @@ internal class EngineAlgebra(private val core: BlockRunState) : FactAlgebra<Prem
                 (it.action != null && it.action == me.actionId)
             else when {
                 at.completedAction != null -> it.action == at.completedAction
-                at.completedConjunction != null -> it.action == null && it.transfer == null &&
-                    it.target.fact == at.completedConjunction.target
                 else -> false
             }
         }
         core.emitOperationResult(operationInput, write, result, out)
     }
-
-    override fun conjunction(cj: ConjunctiveEdge, premise: PremiseKey, c: Facts, node: CommonInst,
-                             out: ResultSink) {
-        core.localServices.conjunction(cj, premise, c, node, out)
-    }
-
-    override fun conjunctionAt(cj: ConjunctiveEdge, premise: PremiseKey, c: Facts, at: Place, out: ResultSink) =
-        core.localServices.conjunctionAt(cj, premise, c, at.node, input(at, premise, c), out)
 
     override fun sourcePredicate(source: SourceRuleOccurrence, premise: PremiseKey, c: Facts, node: CommonInst,
                                  statementEdge: Boolean, out: ResultSink) {

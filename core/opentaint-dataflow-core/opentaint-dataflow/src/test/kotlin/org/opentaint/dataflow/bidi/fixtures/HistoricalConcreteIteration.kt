@@ -23,11 +23,9 @@ data class HistoricalIterationResult(val findings: Map<HistoricalFinding, Histor
  * ReportBuilder, Support, DemandStore lookup, record index or summary selector computes the answer.
  * A RunConfig is only an ApMode carrier; raw excluded-mark demands remain separate from its empty
  * typed store. The differential domain is validated by HistoricalF71, not widened silently.
- * Opt-in END rules are argued interpreter semantics, not a theorem of the historical Lean closure.
  */
 class HistoricalConcreteIteration(private val program: FiniteProgramFixtures, private val roots: List<MethodKey>,
                                   private val limits: List<Int>,
-                                  private val allowEndFacts: Boolean = false,
                                   private val allowMustSources: Boolean = false) {
     init {
         require(limits.isNotEmpty() && limits.all { it >= 1 })
@@ -49,7 +47,7 @@ class HistoricalConcreteIteration(private val program: FiniteProgramFixtures, pr
                 PersistentRecordStore(program.ap), SeedIndex.of(seeds), roots,
                 run1MarkMode = MarkMode.GROUP)
             val inputs = ProgramRunInputs(roots.toList(), demand.toList(), records.toList(), seeds.toList())
-            var observation = HistoricalConcreteClosure(program, config, inputs, allowEndFacts, allowMustSources).run()
+            var observation = HistoricalConcreteClosure(program, config, inputs, allowMustSources).run()
             if (config.direction == Direction.FORWARD) {
                 observation = confirm(observation, roots, config.restricted)
                 currentDemand = LinkedHashMap()

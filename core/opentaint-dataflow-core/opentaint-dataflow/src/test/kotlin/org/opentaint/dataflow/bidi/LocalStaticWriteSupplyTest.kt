@@ -25,17 +25,16 @@ class LocalStaticWriteSupplyTest {
             val target = f.pattern(STATIC, path, Tail.EXACT, MarkSlot.Concrete(output))
             val builder = RulePredicate.Builder(f.cancellation)
             val predicate = builder.build(builder.leaf(f.pattern(arg, mark = MarkSlot.Concrete(input))))
-            f.statement(0, StatementSummary(setOf(arg), listOf(MicroEdge.of(keepEdge(arg))), emptyList(), emptyMap(),
+            f.statement(0, StatementSummary(setOf(arg), listOf(MicroEdge.of(keepEdge(arg))), emptyMap(),
                 sources = listOf(SourceRuleOccurrence(occurrence, predicate, listOf(SourceAction(action, target.fact)))),
                 staticOperations = listOf(StaticOperation.Write(operation, target, action = action))))
         } else {
             val store = starEdge(arg, emptyList(), STATIC, path)
-            f.statement(0, StatementSummary(setOf(arg), listOf(MicroEdge.of(store)), emptyList(), emptyMap(),
+            f.statement(0, StatementSummary(setOf(arg), listOf(MicroEdge.of(store)), emptyMap(),
                 staticOperations = listOf(StaticOperation.Write(operation, Pattern(store.to, ExclusionSet.Empty), store))))
         }
         if (killAtExit) f.exitRules(2, ExitRules(RuleStatement(
-            StatementSummary(setOf(STATIC), emptyList(), emptyList(), emptyMap()),
-            StatementSummary.EMPTY, emptyList()), false, emptySet()))
+            StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
         val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = mode)
         val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
         val flow = f.manager.initial(arg, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)

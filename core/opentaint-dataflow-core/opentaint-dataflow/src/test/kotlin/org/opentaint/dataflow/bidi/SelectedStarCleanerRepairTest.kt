@@ -118,7 +118,7 @@ class SelectedStarCleanerRepairTest {
             val t = p.mark("T")
             val mark = MarkSlot.Concrete(t)
             val source = PathEdge(ZERO_FACT, PathFact(x, listOf(field), Tail.EXACT, mark), ExclusionSet.Empty)
-            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.call(main, 1, CallPlan(setOf(x, r), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP,
                     starEdge(x, emptyList(), arg, emptyList()))),
@@ -139,7 +139,7 @@ class SelectedStarCleanerRepairTest {
             ), emptyList(), BEFORE, AFTER))
             p.statement(method, 2, MicroEdgeBuilder().apply { move(ret, arg) }.build())
             val sink = SinkRule(f.rule("E31 sink all=$removeAll"), 0,
-                listOf(p.pattern(r, listOf(field), mark = mark)), emptyList())
+                listOf(p.pattern(r, listOf(field), mark = mark)))
             val keep = f.summary(ZERO_KEEP, keepEdge(r))
             p.call(main, 2, CallPlan(setOf(r), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),

@@ -40,10 +40,10 @@ class Run1OrdinaryStaticDefaultsTest {
                 write(STATIC, path, weak = false, values = emptyList(), aliasPaths = emptyList())
             }.build())
             val sink = SinkRule(f.rule("after call"), 0,
-                listOf(Pattern(actual, ExclusionSet.Empty)), emptyList())
+                listOf(Pattern(actual, ExclusionSet.Empty)))
             val check = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(
                 OperationId(FormKey(FormOwner(), root.method, root, p.inst(root, 2))), Pattern(actual, ExclusionSet.Empty))))
-            p.exit(root, 2, ExitRules(RuleStatement(check, StatementSummary.EMPTY,
+            p.exit(root, 2, ExitRules(RuleStatement(check,
                 listOf(sink)), false, emptySet()))
             val config = p.config(roots = listOf(root))
             val result = f.run(config)

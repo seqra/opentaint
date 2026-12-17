@@ -31,21 +31,20 @@ class ExactDemandMaySourcePermissionTest {
         val source = if (uncertainCondition) null else
             PathEdge(ZERO_FACT, PathFact(ret, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)
         if (source != null) f.program.entry(factory,
-            RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
         else {
             // Genuine uncertainty is retained: CM(p,T) has only a MAY input.
             // The source action assigns U at an exact result but keeps DEMAND.
             val t = MarkSlot.Concrete(f.program.mark("T"))
             val maySource = PathEdge(ZERO_FACT, PathFact(condition, emptyList(), Tail.ANY, t), ExclusionSet.Empty)
-            f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, maySource), StatementSummary.EMPTY, emptyList()))
+            f.program.entry(root, RuleStatement(f.summary(ZERO_KEEP, maySource), emptyList()))
             val builder = RulePredicate.Builder(f.cancellation)
             val predicate = builder.build(builder.leaf(f.program.pattern(arg, mark = t)))
             val id = RuleOccurrenceId(FormKey(FormOwner(), factory.method, factory,
                 f.program.inst(factory, 0)), RuleKind.CALL_SOURCE, 0)
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0),
                 f.program.pattern(ret, mark = u).fact)
-            f.program.statement(factory, 0, StatementSummary(setOf(arg), listOf(MicroEdge.of(ZERO_KEEP)),
-                emptyList(), emptyMap(), sources = listOf(SourceRuleOccurrence(id, predicate, listOf(action)))))
+            f.program.statement(factory, 0, StatementSummary(setOf(arg), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(), sources = listOf(SourceRuleOccurrence(id, predicate, listOf(action)))))
         }
         val bindIn = if (uncertainCondition) f.summary(ZERO_KEEP,
             starEdge(condition, emptyList(), arg, emptyList())) else f.summary(ZERO_KEEP)
@@ -64,8 +63,8 @@ class ExactDemandMaySourcePermissionTest {
         if (depth == 2) f.program.statement(root, 3, MicroEdgeBuilder().apply {
             write(out, path.take(1), weak = false, values = listOf(temporary), aliasPaths = emptyList())
         }.build())
-        val sink = SinkRule(f.rule("sink U"), 0, listOf(f.program.pattern(out, path, mark = u)), emptyList())
-        f.program.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+        val sink = SinkRule(f.rule("sink U"), 0, listOf(f.program.pattern(out, path, mark = u)))
+        f.program.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(sink)), false, emptySet()))
         return Case(root, factory, rhs, u, source, sink)
     }

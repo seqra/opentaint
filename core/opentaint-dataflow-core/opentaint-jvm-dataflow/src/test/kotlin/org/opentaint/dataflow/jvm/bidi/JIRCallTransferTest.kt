@@ -535,7 +535,6 @@ class JIRCallTransferTest : BasicTestUtils() {
             "An Object argument does not add an implicit element read")
         val input = fact(resultBase(s), mark = mu, demand = true)
         val result = check(backward, s, listOf(item(input)), emptySet(), direction = Direction.BACKWARD)
-        assertTrue(sink.endFacts.isEmpty())
         assertTrue(result.at(BOUND).none { it.fact.base == AccessPathBase.Zero || it.fact.mark == mt })
     }
 
@@ -614,7 +613,6 @@ class JIRCallTransferTest : BasicTestUtils() {
         from: CallPoint = plan.entry, pending: Boolean = false, fieldLimit: Int = Int.MAX_VALUE,
         run1: Boolean = false, direction: Direction = if (plan.entry == AFTER) Direction.BACKWARD else Direction.FORWARD,
         marks: List<TaintMark> = emptyList(), positions: List<PathNode> = emptyList(), sourceHits: Int = 0,
-        triggerSeeds: (SinkRule) -> List<PlanItem> = { emptyList() }, triggers: Set<SinkRule> = emptySet(),
     ): WalkResult {
         val mode = ApMode(run1, direction, fieldLimit, MarkMode.FULL)
         for (input in inputs) {
@@ -627,7 +625,6 @@ class JIRCallTransferTest : BasicTestUtils() {
         val statementCuts = arrayListOf<Conclusion>()
         val exitInputs = arrayListOf<Conclusion>()
         val bound = linkedSetOf<Conclusion>()
-        val firedTriggers = linkedSetOf<SinkRule>()
         val events = arrayListOf<String>()
         var hits = 0
         val reference = FormsReference(ops, ReferenceAlgebra(mode, manager = m,
@@ -648,16 +645,14 @@ class JIRCallTransferTest : BasicTestUtils() {
                 if (run1) cleaned.request?.let { requests += i.premise to RequestKind.Mark(it) }
                 cleaned.facts.map { i.copy(c = it) }
             }, statementCut = { i -> statementCuts += i.c; i.copy(c = limit(i.c, fieldLimit)) },
-            exit = { i -> exitInputs += i.c; i.copy(c = limit(i.c, fieldLimit)) },
-            trigger = { sink -> firedTriggers += sink; triggerSeeds(sink) }), from, pending)
+            exit = { i -> exitInputs += i.c; i.copy(c = limit(i.c, fieldLimit)) }), from, pending)
         val result = WalkResult(inputs, raw, requests, cleanInputs, statementCuts, exitInputs, bound, events, plan.exit)
         assertEquals(expected, result.at(plan.exit), "raw from=$from pending=$pending L=$fieldLimit")
         assertEquals(marks, requests.mapNotNull { (it.second as? RequestKind.Mark)?.mark })
         assertEquals(positions, requests.mapNotNull { (it.second as? RequestKind.Position)?.path })
         assertEquals(sourceHits, hits)
-        assertEquals(triggers, firedTriggers)
         assertTrue(raw.none { (_, i) -> i.c.fact.base is AccessPathBase.CleanerTemporary })
-        compareTree(plan, place, inputs, raw, methodResult, from, pending, mode, marks, sourceHits, triggerSeeds, triggers)
+        compareTree(plan, place, inputs, raw, methodResult, from, pending, mode, marks, sourceHits)
         return result
     }
 
@@ -668,7 +663,6 @@ class JIRCallTransferTest : BasicTestUtils() {
         plan: CallPlan, place: Place, inputs: List<PlanItem>, expectedWalk: List<Pair<CallPoint, PlanItem>>,
         methodResult: (MethodKey, PlanItem) -> List<PlanItem>, from: CallPoint, pending: Boolean,
         mode: ApMode, marks: List<TaintMark>, sourceHits: Int,
-        triggerSeeds: (SinkRule) -> List<PlanItem>, triggers: Set<SinkRule>,
     ) {
         val decoder = FormsReference(ops)
         fun tree(i: PlanItem) = TreeItem(i.premise, m.factsOf(i.c.fact, i.c.exclusion,
@@ -676,7 +670,6 @@ class JIRCallTransferTest : BasicTestUtils() {
         fun raw(i: TreeItem) = decoder.conclusions(i.facts).map { PlanItem(i.premise, it, i.candidate) }
         fun key(pr: Set<Pattern>) = m.premiseOf(pr.map(m::initial))
         val requests = arrayListOf<TaintMark>()
-        val firedTriggers = linkedSetOf<SinkRule>()
         var hits = 0
         fun apOut(sink: (Facts) -> Unit) = object : ApOut {
             override fun result(f: Facts) = sink(f)
@@ -690,8 +683,6 @@ class JIRCallTransferTest : BasicTestUtils() {
                 ops.applyEdge(c, key(premise), me.edge, statementEdge, mode,
                     apOut { out(premise, it) }, me.may)
             }
-            override fun conjunction(cj: ConjunctiveEdge, premise: Set<Pattern>, c: Facts, node: CommonInst,
-                                     out: (Set<Pattern>, Facts) -> Unit) = error("These call vectors have no conjunction")
             override fun sourcePredicate(source: SourceRuleOccurrence, premise: Set<Pattern>, c: Facts, node: CommonInst,
                                          statementEdge: Boolean, out: (Set<Pattern>, Facts) -> Unit) {
                 check(source.backward == (mode.direction == Direction.BACKWARD))
@@ -744,9 +735,6 @@ class JIRCallTransferTest : BasicTestUtils() {
             val (point, batch) = work.removeFirst()
             val items = batch.filter { seen.add(point to it) }
             if (items.isEmpty() || point == plan.exit) continue
-            val sinks = if (point == BOUND) plan.sinks.flatMap { sink -> sinkLayers(sink) { pattern ->
-                items.filter { ops.satisfying(it.facts, pattern, mode) != null }.map { it.facts.layer }.toSet()
-            }.map { sink to it } } else emptyList()
             for (stage in plan.stagesFrom[point].orEmpty()) {
                 val result = arrayListOf<TreeItem>()
                 when (stage) {
@@ -761,19 +749,10 @@ class JIRCallTransferTest : BasicTestUtils() {
                     is CallStage.Edges -> {
                         val at = place.copy(statementEdge = stage.kind.statementEdges, sources = stage.kind == StageKind.SOURCES)
                         val guard = stage.guard
-                        if (guard is Guard.SinkTriggered) {
-                            for ((sink, layer) in sinks) if (sink === guard.sink)
-                                applier.stage(stage.summary, setOf(ZERO_PATTERN), ops.zero(layer), at) { pr, f, me ->
-                                    result += TreeItem(pr, f, stage.kind.identityCandidateOf(me, null)) }
-                        } else {
-                            for (i in items) {
-                                if (guard == Guard.MemoryEffect && !Guard.MemoryEffect.admits(checkNotNull(i.candidate), i.facts.layer)) continue
-                                applier.stage(stage.summary, i.premise, i.facts, at) { pr, f, me ->
-                                    result += TreeItem(pr, f, stage.kind.identityCandidateOf(me, i.candidate)) }
-                            }
-                            stage.trigger?.let { sink -> if (result.isNotEmpty()) {
-                                firedTriggers += sink; result += triggerSeeds(sink).map(::tree)
-                            } }
+                        for (i in items) {
+                            if (guard == Guard.MemoryEffect && !Guard.MemoryEffect.admits(checkNotNull(i.candidate), i.facts.layer)) continue
+                            applier.stage(stage.summary, i.premise, i.facts, at) { pr, f, me ->
+                                result += TreeItem(pr, f, stage.kind.identityCandidateOf(me, i.candidate)) }
                         }
                     }
                 }
@@ -785,7 +764,6 @@ class JIRCallTransferTest : BasicTestUtils() {
         assertEquals(expectedWalk.toSet(), got, "tree/reference complete call graph")
         assertEquals(marks, requests)
         assertEquals(sourceHits, hits)
-        assertEquals(triggers, firedTriggers)
     }
 
     private companion object { const val CLS = JIRCallTestFixtures.SAMPLE_CLASS }

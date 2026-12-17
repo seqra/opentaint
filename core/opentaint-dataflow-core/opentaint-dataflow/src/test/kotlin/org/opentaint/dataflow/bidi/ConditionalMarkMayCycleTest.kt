@@ -33,7 +33,7 @@ class ConditionalMarkMayCycleTest {
         val t = MarkSlot.Concrete(p.mark("T"))
         val u = MarkSlot.Concrete(p.mark("U"))
         val source = PathEdge(ZERO_FACT, PathFact(x, listOf(field), sourceTail, t), ExclusionSet.Empty)
-        p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+        p.entry(main, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
 
         // make(p) { r=new Box(); produceUIfAnyT(p,r); return r; }
         // Ordinary source rule: CM(p.MAY,T) => assign U at r.EXACT.
@@ -42,7 +42,7 @@ class ConditionalMarkMayCycleTest {
         val predicate = builder.build(builder.leaf(condition))
         val id = RuleOccurrenceId(FormKey(FormOwner(), make.method, make, p.inst(make, 1)), RuleKind.CALL_SOURCE, 0)
         val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), p.pattern(r, mark = u).fact)
-        p.statement(make, 1, StatementSummary(emptySet(), emptyList(), emptyList(), emptyMap(),
+        p.statement(make, 1, StatementSummary(emptySet(), emptyList(), emptyMap(),
             sources = listOf(SourceRuleOccurrence(id, predicate, listOf(action)))))
         p.statement(make, 2, f.summary(ZERO_KEEP, starEdge(r, emptyList(), ret, emptyList())))
 
@@ -56,8 +56,8 @@ class ConditionalMarkMayCycleTest {
                 f.summary(ZERO_KEEP, starEdge(ret, emptyList(), y, emptyList()),
                     starEdge(arg, emptyList(), x, emptyList())))
         ), emptyList(), BEFORE, AFTER))
-        val observation = SinkRule(f.rule("observe U"), 0, listOf(p.pattern(y, mark = u)), emptyList())
-        p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+        val observation = SinkRule(f.rule("observe U"), 0, listOf(p.pattern(y, mark = u)))
+        p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observation)), false, emptySet()))
         return Case(main, make, field)
     }

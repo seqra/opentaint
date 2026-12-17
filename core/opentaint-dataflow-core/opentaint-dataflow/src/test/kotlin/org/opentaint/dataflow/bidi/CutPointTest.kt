@@ -26,7 +26,7 @@ class CutPointTest {
             val mt = MarkSlot.Concrete(f.mark("T"))
             val me = MicroEdge.of(PathEdge(PathFact(x, emptyList(), Tail.EXACT, mt),
                 PathFact(y, listOf(field, g, h), Tail.EXACT, mt), ExclusionSet.Empty))
-            f.statement(1, StatementSummary(setOf(x), listOf(me), emptyList(), emptyMap()))
+            f.statement(1, StatementSummary(setOf(x), listOf(me), emptyMap()))
             val core = f.core(index = 3)
             val initial = f.manager.initial(f.pattern(x, mark = mt))
             core.addInitial(initial)
@@ -49,7 +49,7 @@ class CutPointTest {
             val mt = MarkSlot.Concrete(f.mark("T"))
             val edges = listOf(listOf(field), listOf(field, g)).map { path -> MicroEdge.of(PathEdge(
                 PathFact(x, emptyList(), Tail.EXACT, mt), PathFact(y, path, Tail.EXACT, mt), ExclusionSet.Empty)) }
-            f.statement(1, StatementSummary(setOf(x), edges, emptyList(), emptyMap(), mapOf(y to rejecting(f, g))))
+            f.statement(1, StatementSummary(setOf(x), edges, emptyMap(), mapOf(y to rejecting(f, g))))
             val core = f.core(index = 3)
             val premise = f.manager.initial(f.pattern(x, mark = mt))
             core.addInitial(premise)
@@ -67,7 +67,7 @@ class CutPointTest {
         f.shared.use {
             val field = f.field("f")
             val mt = MarkSlot.Concrete(f.mark("T"))
-            f.statement(1, StatementSummary(setOf(y), emptyList(), emptyList(), mapOf(x to rejecting(f, field))))
+            f.statement(1, StatementSummary(setOf(y), emptyList(), mapOf(x to rejecting(f, field))))
             val core = f.core(index = 3)
             val premise = f.manager.initial(f.pattern(x, listOf(field), mark = mt))
             val input = f.fact(x, listOf(field), mark = mt)
@@ -124,8 +124,8 @@ class CutPointTest {
             val short = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(y, listOf(field), Tail.EXACT, mt), ExclusionSet.Empty))
             val deep = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(y, listOf(field, g), Tail.EXACT, mt), ExclusionSet.Empty))
             f.entryRules(RuleStatement(StatementSummary(setOf(AccessPathBase.Zero, x),
-                listOf(MicroEdge.of(ZERO_KEEP), identityEdge(x), short, deep), emptyList(),
-                mapOf(x to rejecting(f, g)), mapOf(y to rejecting(f, g))), StatementSummary.EMPTY, emptyList()))
+                listOf(MicroEdge.of(ZERO_KEEP), identityEdge(x), short, deep),
+                mapOf(x to rejecting(f, g)), mapOf(y to rejecting(f, g))), emptyList()))
             val initialX = f.manager.initial(f.pattern(x, listOf(g), mark = mt))
             // This isolates generic boundary/filter order using a later forward
             // run, whose initial grammar permits the explicit x.g premise.
@@ -210,7 +210,7 @@ class CutPointTest {
             val mt = MarkSlot.Concrete(f.mark("T"))
             val source = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(y, listOf(field, g), Tail.EXACT, mt), ExclusionSet.Empty))
             f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(AccessPathBase.Zero),
-                listOf(MicroEdge.of(ZERO_KEEP), source), emptyList(), emptyMap()), StatementSummary.EMPTY, emptyList()),
+                listOf(MicroEdge.of(ZERO_KEEP), source), emptyMap()), emptyList()),
                 false, emptySet()))
             val core = f.core(L = 1)
             val grouped = f.groupMark((mt as MarkSlot.Concrete).mark)

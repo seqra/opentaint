@@ -95,21 +95,14 @@ internal class FiniteStaticProfileLocal {
                 if (it.target.base == STATIC) staticMayWrite = true
             }
         }
-        for (conjunction in value.conjunctions) {
-            conjunction.literals.forEach { literal(it, StaticMarkRole.SOURCE) }
-            position(conjunction.target, includeRoot = true)
-            if (conjunction.target.base == STATIC) staticMayWrite = true
-        }
     }
 
     private fun sink(value: SinkRule) {
         (value.predicate?.leaves ?: value.patterns).forEach { literal(it, StaticMarkRole.SINK) }
-        value.endFacts.forEach { edge(it) }
     }
 
     fun rules(value: RuleStatement) {
         summary(value.summary)
-        summary(value.endFacts)
         value.sinks.forEach(::sink)
     }
 

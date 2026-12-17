@@ -365,8 +365,6 @@ class JIRLoweredCleanerEffectTest : BasicTestUtils() {
                     override fun markRequest(mark: TaintMark) { treeRequests += mark }
                 }, me.may)
             }
-            override fun conjunction(cj: ConjunctiveEdge, premise: Set<Pattern>, c: Facts, node: CommonInst,
-                                     out: (Set<Pattern>, Facts) -> Unit) = error("A cleaner has no conjunction")
             override fun allowsSource(node: CommonInst, me: MicroEdge) = error("A cleaner is not a source place")
             override fun acceptedSource(application: AcceptedSource<Set<Pattern>, Facts>) = error("A cleaner cannot record a source hit")
         })

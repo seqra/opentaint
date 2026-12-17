@@ -71,7 +71,7 @@ class NeutralRelationBatchTest {
     @Test fun `neutral read matches scalar form semantics with one packed transfer`(): Unit = with(v) {
         val a = batch(mt)
         assertTrue(a.mergeIfSameGeometry(batch(mu)))
-        val summary = StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, p(f), y, p()))), emptyList(), emptyMap())
+        val summary = StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, p(f), y, p()))), emptyMap())
         val expected = scalar(a.decode().toList(), summary)
         val actual = ArrayList<Pair<PremiseKey, Facts>>()
         assertTrue(a.apply(ops, summary, mode, { pr, f -> actual += pr to f }))
@@ -115,12 +115,12 @@ class NeutralRelationBatchTest {
     @Test fun `rules static operations and primitive filters keep scalar fallback`(): Unit = with(v) {
         val a = batch(mt)
         val marked = PathEdge(PathFact(x, p(), Tail.EXACT, mt), PathFact(y, p(), Tail.EXACT, mu), ExclusionSet.Empty)
-        val source = StatementSummary(setOf(x), listOf(MicroEdge.of(marked)), emptyList(), emptyMap())
+        val source = StatementSummary(setOf(x), listOf(MicroEdge.of(marked)), emptyMap())
         assertFalse(a.apply(ops, source, mode, { _, _ -> fail("Unsupported form made an output") }))
-        val primitive = StatementSummary(setOf(x), listOf(identityEdge(x)), emptyList(),
+        val primitive = StatementSummary(setOf(x), listOf(identityEdge(x)),
             mapOf(x to TypeFilter(FactTypeChecker.AlwaysAcceptFilter, MarkPolicy { _, _ -> true })))
         assertFalse(NeutralRelationBatch.certifies(primitive))
-        val staticEdge = StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, p(), STATIC, p(f)))), emptyList(), emptyMap())
+        val staticEdge = StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, p(), STATIC, p(f)))), emptyMap())
         assertFalse(NeutralRelationBatch.certifies(staticEdge))
         assertEquals(1, a.size)
     }
@@ -145,7 +145,7 @@ class NeutralRelationBatchTest {
     @Test fun `packed callback reaches packet admission before any scalar output`(): Unit = with(v) {
         val a = batch(mt)
         assertTrue(a.mergeIfSameGeometry(batch(mu)))
-        val summary = StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, p(f), y, p()))), emptyList(), emptyMap())
+        val summary = StatementSummary(setOf(x), listOf(MicroEdge.of(starEdge(x, p(f), y, p()))), emptyMap())
         val expected = scalar(a.decode().toList(), summary)
         val packets = ArrayList<DiagonalDelta>()
         var callbacks = 0
@@ -211,7 +211,6 @@ class NeutralRelationBatchTest {
                     override fun markRequest(mark: TaintMark) = fail("Neutral control cannot request a mark")
                 }, may = me.may)
             }
-            override fun conjunction(cj: ConjunctiveEdge, premise: PremiseKey, c: Facts, node: CommonInst, out: (PremiseKey, Facts) -> Unit) = fail("No conjunction")
             override fun allowsSource(node: CommonInst, me: MicroEdge) = false
             override fun acceptedSource(application: AcceptedSource<PremiseKey, Facts>) = fail("No source")
         }

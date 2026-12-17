@@ -30,8 +30,8 @@ class RunMethodAnalyzer(
     private var scopedTargets: List<ScopedTargetRows> = emptyList()
     private var scopedOutgoingTargets: List<ScopedTargetRows> = emptyList()
     private var childNormalContributorRows: List<NormalRuleContributorRow> = emptyList()
-    private var frozenChildCounters = LongArray(10)
-    private var capturedChildCounters = LongArray(10)
+    private var frozenChildCounters = LongArray(9)
+    private var capturedChildCounters = LongArray(9)
     private var joinedMethodCaptured = false
     private var frozenBlockDiagnostics: String? = null
     internal fun blockDiagnostics(): String? = blockRuntime?.diagnosticStatistics() ?: frozenBlockDiagnostics
@@ -53,12 +53,11 @@ class RunMethodAnalyzer(
     override val edgeDeltas get() = super.edgeDeltas + childCount(1) { it.edgeDeltas }
     override val demandLayerEdges get() = super.demandLayerEdges + childCount(2) { it.demandLayerEdges }
     override val recordCrossings get() = super.recordCrossings + childCount(3) { it.recordCrossings }
-    override val triggerSeeds get() = super.triggerSeeds + childCount(4) { it.triggerSeeds }
-    override val neutralBatchApplications get() = super.neutralBatchApplications + childCount(5) { it.neutralBatchApplications }
-    override val neutralBatchMemberships get() = super.neutralBatchMemberships + childCount(6) { it.neutralBatchMemberships }
-    override val neutralBulkStorePackets get() = super.neutralBulkStorePackets + childCount(7) { it.neutralBulkStorePackets }
-    override val neutralBulkStoreMemberships get() = super.neutralBulkStoreMemberships + childCount(8) { it.neutralBulkStoreMemberships }
-    override val neutralScalarFallbackMemberships get() = super.neutralScalarFallbackMemberships + childCount(9) { it.neutralScalarFallbackMemberships }
+    override val neutralBatchApplications get() = super.neutralBatchApplications + childCount(4) { it.neutralBatchApplications }
+    override val neutralBatchMemberships get() = super.neutralBatchMemberships + childCount(5) { it.neutralBatchMemberships }
+    override val neutralBulkStorePackets get() = super.neutralBulkStorePackets + childCount(6) { it.neutralBulkStorePackets }
+    override val neutralBulkStoreMemberships get() = super.neutralBulkStoreMemberships + childCount(7) { it.neutralBulkStoreMemberships }
+    override val neutralScalarFallbackMemberships get() = super.neutralScalarFallbackMemberships + childCount(8) { it.neutralScalarFallbackMemberships }
     override val hasZeroWork get() = super.hasZeroWork || children().any { it.localHasZeroWork }
 
     internal fun blockSummaries(): Sequence<ScopedRunSummary> = scopedSummaries.asSequence()
@@ -167,7 +166,7 @@ class RunMethodAnalyzer(
             scopedOutgoingTargets = runtime.scopedOutgoingTargets().toList()
             capturedChildCounters = longArrayOf(closedChildren.sumOf { it.steps }, closedChildren.sumOf { it.edgeDeltas },
                 closedChildren.sumOf { it.demandLayerEdges }, closedChildren.sumOf { it.recordCrossings },
-                closedChildren.sumOf { it.triggerSeeds }, closedChildren.sumOf { it.neutralBatchApplications },
+                closedChildren.sumOf { it.neutralBatchApplications },
                 closedChildren.sumOf { it.neutralBatchMemberships }, closedChildren.sumOf { it.neutralBulkStorePackets },
                 closedChildren.sumOf { it.neutralBulkStoreMemberships }, closedChildren.sumOf { it.neutralScalarFallbackMemberships })
         }

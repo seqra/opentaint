@@ -60,8 +60,8 @@ class FieldLimitScheduleAdmissionTest {
             val demand = DemandStore.Builder(f.manager).build()
             val seed = Seed.Sink(sink, f.key, f.inst(2), requirement)
             // R1 reads the unary flag of a legacy seed from the sink alternatives at the site (K1).
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
-                listOf(SinkRule(sink, 0, listOf(requirement), emptyList()))), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY,
+                listOf(SinkRule(sink, 0, listOf(requirement)))), false, emptySet()))
             val actor = f.core(config(f, schedule, demand, SeedIndex.of(listOf(seed))),
                 localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val emitted = ArrayList<Facts>()

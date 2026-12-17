@@ -14,8 +14,6 @@ import org.opentaint.dataflow.bidi.fixtures.SelectedFormsReference
 import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.bidi.interp.CallPoint.*
 import org.opentaint.dataflow.bidi.interp.StageKind.*
-import org.opentaint.dataflow.configuration.CommonTaintConfigurationSink
-import org.opentaint.dataflow.configuration.CommonTaintConfigurationSinkMeta
 import org.opentaint.dataflow.util.Cancellation
 import kotlin.test.*
 
@@ -25,8 +23,7 @@ class CallPlanTest {
     private val alias = AccessPathBase.Argument(7)
 
     private fun summary(vararg edges: PathEdge): StatementSummary = StatementSummary(
-        edges.flatMap { listOf(it.from.base, it.to.base) }.toSet(), edges.map(MicroEdge::of),
-        emptyList(), emptyMap())
+        edges.flatMap { listOf(it.from.base, it.to.base) }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun straight(pass: StatementSummary = summary(keepEdge(x), ZERO_KEEP),
                          actions: List<CleanStep> = emptyList(),
@@ -70,16 +67,16 @@ class CallPlanTest {
         }.toSet()
 
     private fun expected(f: MethodAnalysisFixtures, plan: CallPlan, premise: InitialAp, input: Conclusion,
-                         index: Int = 1, L: Int = maxOf(1, index - 1), atBound: (List<PlanItem>) -> List<Pair<SinkRule, Layer>> = { emptyList() }):
+                         index: Int = 1, L: Int = maxOf(1, index - 1)):
             Set<Pair<Set<Pattern>, Conclusion>> {
         val directed = if (index % 2 == 1) plan else plan.reversed()
         val mode = ApMode(index == 1, if (index % 2 == 1) Direction.FORWARD else Direction.BACKWARD, L,
             markMode = if (index == 1) MarkMode.GROUP else MarkMode.FULL)
-        val hooks = PlanHooks(guards = index % 2 == 1, atBound = atBound,
+        val hooks = PlanHooks(guards = index % 2 == 1,
             clean = { cl, item -> (if (index == 1) GroupedScalarMarks(f.manager.marks).clean(cl, item.c) else cleanRes(cl, item.c)).facts.map { item.copy(c = it) } },
             statementCut = { it.copy(c = limit(it.c, L)) }, exit = { it.copy(c = limit(it.c, L)) })
         val algebra = SelectedReferenceAlgebra(mode, { _, _ -> }, { _, _ -> true }, { _, _ -> },
-            f.manager) { _, _, _, _, _ -> error("No conjunction in these call plans") }
+            f.manager)
         val value = if (index == 1) GroupedScalarMarks(f.manager.marks).conclusion(input) else input
         return SelectedFormsReference(f.ops, algebra, run1AliasAdmission = mode.run1)
             .run(directed, listOf(PlanItem(setOf(premise.toPattern()), value, null)),
@@ -210,7 +207,7 @@ class CallPlanTest {
                 override fun check(accessor: Accessor) = FactTypeChecker.FilterResult.Reject
             })
             val plain = summary(keepEdge(x))
-            val filtered = StatementSummary(plain.touched, plain.edges, emptyList(),
+            val filtered = StatementSummary(plain.touched, plain.edges,
                 if (resultFilter) emptyMap() else mapOf(x to reject),
                 if (resultFilter) mapOf(x to reject) else emptyMap())
             val plan = straight(pass = filtered)
@@ -286,48 +283,6 @@ class CallPlanTest {
             assertEquals(expected(f, plan, initial, input, index, L), stored(f, core))
             assertTrue(stored(f, core).none { it.second.fact.base == temporary })
             assertEquals(listOf(Cut.STATEMENT, Cut.STATEMENT, Cut.CALL), f.cuts.map { it.first })
-        }
-    }
-
-    private fun sink(f: MethodAnalysisFixtures, end: PathEdge): SinkRule {
-        val rule = object : CommonTaintConfigurationSink {
-            override val id = "call-sink"
-            override val meta = object : CommonTaintConfigurationSinkMeta {
-                override val message = "call sink"
-                override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
-            }
-        }
-        return SinkRule(rule, 0, listOf(f.pattern(x)), listOf(MicroEdge.of(end)))
-    }
-
-    @Test fun `bound sink observation ignores END facts and preserves the ordinary branch`(): Unit {
-        for (layer in Layer.entries) for (matching in listOf(false, true)) MethodAnalysisFixtures().use { f ->
-            val t = MarkSlot.Concrete(f.mark("T"))
-            val mark = if (matching) t else MarkSlot.Concrete(f.mark("other"))
-            val u = MarkSlot.Concrete(f.mark("end"))
-            val end = PathEdge(ZERO_FACT, PathFact(y, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)
-            val sink = sink(f, end)
-            val field = f.field("end-path")
-            val plan = CallPlan(setOf(x), listOf(
-                CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(x))),
-                CallStage.Edges(BOUND, REWRITTEN, END_FACTS, summary(end), Guard.SinkTriggered(sink)),
-                CallStage.Actions(BOUND, ADDED, emptyList()),
-                CallStage.Edges(ADDED, RETURNED, UNRESOLVED, summary(keepEdge(x))),
-                CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
-                CallStage.Edges(REWRITTEN, AFTER, BIND_BACK,
-                    summary(keepEdge(x), starEdge(y, emptyList(), x, listOf(field)))),
-            ), listOf(sink), BEFORE, AFTER)
-            f.call(1, plan)
-            val initial = initial(f,f.pattern(x, mark = mark))
-            val input = Conclusion(PathFact(x, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty, layer == Layer.DEMAND)
-            val (core, calls) = service(f)
-            process(f, calls, EdgeDelta(initial, f.inst(1), f.fact(x, mark = mark, layer = layer)))
-            assertEquals(expected(f, plan, initial, input,
-                atBound = { if (matching) listOf(sink to layer) else emptyList() }), stored(f, core))
-            assertEquals(if (matching) listOf(sink to Layer.DEMAND) else emptyList(), f.sinkEvaluations)
-            val endResults = stored(f, core).filter { it.second.fact.mark == u }
-            assertEquals(0, endResults.size)
-            assertEquals(setOf(x), stored(f, core).map { it.second.fact.base }.toSet())
         }
     }
 

@@ -53,7 +53,7 @@ class HiddenRenameDemandGuideTest {
         fun gen(base: AccessPathBase, path: List<Int>, tail: Tail, mark: MarkSlot) =
             PathEdge(ZERO_FACT, PathFact(base,path,tail,mark),ExclusionSet.Empty)
         val sourceU = gen(before,depth + listOf(bytes,g),Tail.EXACT,u)
-        p.entry(main,RuleStatement(summary(ZERO_KEEP,sourceU),StatementSummary.EMPTY,emptyList()))
+        p.entry(main,RuleStatement(summary(ZERO_KEEP,sourceU),emptyList()))
         p.statement(main,1,summary(starEdge(before,depth,localP,emptyList())))
         val sourceT = gen(localP,emptyList(),Tail.ANY_TAINT,t)
         p.call(main,2,CallPlan(setOf(localP),listOf(
@@ -68,7 +68,7 @@ class HiddenRenameDemandGuideTest {
             CallStage.Actions(RETURNED,REWRITTEN,emptyList()),
             CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,summary(starEdge(ret,emptyList(),localRet,emptyList()),ZERO_KEEP))
         ),emptyList(),BEFORE,AFTER))
-        val sinkT=SinkRule(f.rule("common T sink"),0,listOf(p.pattern(localRet,mark=t)),emptyList())
+        val sinkT=SinkRule(f.rule("common T sink"),0,listOf(p.pattern(localRet,mark=t)))
         p.call(main,4,CallPlan(setOf(localRet),listOf(
             CallStage.Edges(BEFORE,BOUND,BIND_IN,summary(keepEdge(localRet),ZERO_KEEP)),
             CallStage.Actions(BOUND,ADDED,emptyList()),
@@ -77,8 +77,8 @@ class HiddenRenameDemandGuideTest {
             CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,summary(keepEdge(localRet),ZERO_KEEP))
         ),listOf(sinkT),BEFORE,AFTER))
         p.statement(main,5,summary(keepEdge(localRet),starEdge(localRet,emptyList(),after,depth)))
-        val sinkU=SinkRule(f.rule("delayed U sink"),0,listOf(p.pattern(after,depth + outF,mark=u)),emptyList())
-        p.exit(main,6,ExitRules(RuleStatement(StatementSummary.EMPTY,StatementSummary.EMPTY,listOf(sinkU)),false,emptySet()))
+        val sinkU=SinkRule(f.rule("delayed U sink"),0,listOf(p.pattern(after,depth + outF,mark=u)))
+        p.exit(main,6,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(sinkU)),false,emptySet()))
         val sharedEdges=listOf(
             starEdge(arg,emptyList(),ret,emptyList()),
             starEdge(arg,listOf(bytes),ret,emptyList()),

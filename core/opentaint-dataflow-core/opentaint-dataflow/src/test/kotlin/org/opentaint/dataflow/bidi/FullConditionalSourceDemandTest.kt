@@ -26,14 +26,13 @@ class FullConditionalSourceDemandTest {
         val u = MarkSlot.Concrete(p.mark("U")); val field = p.field("f"); val g = p.field("g")
         val sa = PathEdge(ZERO_FACT, p.pattern(a, mark = t1).fact, ExclusionSet.Empty)
         val sb = PathEdge(ZERO_FACT, p.pattern(b, mark = t2).fact, ExclusionSet.Empty)
-        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, sa, sb), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(f.summary(ZERO_KEEP, sa, sb), emptyList()))
         val predicate = RulePredicate.Builder(f.cancellation).run {
             build(and(listOf(leaf(p.pattern(arg0, mark = t1)), leaf(p.pattern(arg1, mark = t2)))))
         }
         val occurrence = RuleOccurrenceId(FormKey(FormOwner(), helper.method, helper, helper.statement), RuleKind.CALL_SOURCE, 0)
         val action = SourceAction(ActionId(occurrence, ActionRole.SOURCE, 0), p.pattern(ret, mark = u).fact)
-        p.statement(helper, 0, StatementSummary(setOf(arg0, arg1), listOf(MicroEdge.of(ZERO_KEEP)),
-            emptyList(), emptyMap(), sources = listOf(SourceRuleOccurrence(occurrence, predicate, listOf(action)))))
+        p.statement(helper, 0, StatementSummary(setOf(arg0, arg1), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(), sources = listOf(SourceRuleOccurrence(occurrence, predicate, listOf(action)))))
         fun call(bindings: List<Pair<AccessPathBase, AccessPathBase>>, target: AccessPathBase) = CallPlan(
             bindings.map { it.first }.toSet() + target, listOf(
                 CallStage.Edges(BEFORE, AFTER, PASS_OVER, f.summary(*bindings.map { keepEdge(it.first) }.toTypedArray())),
@@ -47,9 +46,9 @@ class FullConditionalSourceDemandTest {
         p.statement(root, 2, MicroEdgeBuilder().apply { write(z, listOf(g), false, listOf(r), emptyList()) }.build())
         p.statement(root, 3, MicroEdgeBuilder().apply { write(y, listOf(field), false, listOf(z), emptyList()) }.build())
         p.call(root, 5, call(listOf(a to arg0, clean to arg1), bad))
-        val goodSink = SinkRule(f.rule("both inputs"), 0, listOf(p.pattern(y, listOf(field, g), mark = u)), emptyList())
-        val badSink = SinkRule(f.rule("missing second input"), 0, listOf(p.pattern(bad, mark = u)), emptyList())
-        p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+        val goodSink = SinkRule(f.rule("both inputs"), 0, listOf(p.pattern(y, listOf(field, g), mark = u)))
+        val badSink = SinkRule(f.rule("missing second input"), 0, listOf(p.pattern(bad, mark = u)))
+        p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(goodSink, badSink)), false, emptySet()))
         val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(root))
         assertEquals(RunStatus.COMPLETE, report.end.status)

@@ -33,14 +33,14 @@ class LoopBlockExitBoundaryFindingTest {
             val atom = p.mark("T")
             val mark = MarkSlot.Concrete(atom)
             val source = PathEdge(ZERO_FACT, PathFact(argument, emptyList(), Tail.ANY_TAINT, mark), ExclusionSet.Empty)
-            p.entry(method, RuleStatement(f.summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+            p.entry(method, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.statement(method, 2, MicroEdgeBuilder().apply {
                 write(x, listOf(field), weak = false, values = listOf(argument), aliasPaths = emptyList())
             }.build())
             p.statement(method, 4, MicroEdgeBuilder().apply { read(returned, x, listOf(field)) }.build())
             val sink = SinkRule(f.rule("physical normal exit field sink"), 0,
-                listOf(p.pattern(returned, mark = mark)), emptyList())
-            p.exit(method, 5, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+                listOf(p.pattern(returned, mark = mark)))
+            p.exit(method, 5, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), globalStateDrop = true, entryMarks = setOf(atom)))
 
             var omitted = 0

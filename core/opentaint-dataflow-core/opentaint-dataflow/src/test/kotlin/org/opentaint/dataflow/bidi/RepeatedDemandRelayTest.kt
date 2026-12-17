@@ -35,7 +35,7 @@ class RepeatedDemandRelayTest {
         val mark = MarkSlot.Concrete(p.mark("T"))
         fun summary(vararg edges: PathEdge) = f.summary(*edges)
         val source = PathEdge(ZERO_FACT, PathFact(localP, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)
-        p.entry(root, RuleStatement(summary(ZERO_KEEP, source), StatementSummary.EMPTY, emptyList()))
+        p.entry(root, RuleStatement(summary(ZERO_KEEP, source), emptyList()))
         p.call(root, 1, CallPlan(setOf(localP, localOut), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(starEdge(localP, emptyList(), arg, emptyList()), ZERO_KEEP)),
             CallStage.Actions(BOUND, ADDED, emptyList()),
@@ -43,8 +43,8 @@ class RepeatedDemandRelayTest {
             CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, summary(starEdge(ret, emptyList(), localOut, emptyList()), ZERO_KEEP))
         ), emptyList(), BEFORE, AFTER))
-        val sink = SinkRule(f.rule("deep relay sink"), 0, listOf(p.pattern(localOut, mark = mark)), emptyList())
-        p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+        val sink = SinkRule(f.rule("deep relay sink"), 0, listOf(p.pattern(localOut, mark = mark)))
+        p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         // Explicit normal pass models. No overwrite/kill/alias semantics are added.
         p.statement(relay, 1, summary(keepEdge(arg), starEdge(arg, emptyList(), temp, chain)))
         p.statement(relay, 2, summary(starEdge(temp, chain, ret, emptyList())))

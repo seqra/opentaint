@@ -43,7 +43,7 @@ class SupportIntegrationTest {
     }
 
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
 
     private fun rule(id: String): CommonTaintConfigurationSink = object : CommonTaintConfigurationSink {
         override val id = id
@@ -62,7 +62,7 @@ class SupportIntegrationTest {
     }
 
     private fun rules(vararg sinks: SinkRule): RuleStatement =
-        RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, sinks.toList())
+        RuleStatement(StatementSummary.EMPTY, sinks.toList())
 
     private fun call(callee: MethodKey): CallPlan = CallPlan(setOf(x, y), listOf(
         CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(x), keepEdge(y), ZERO_KEEP)),
@@ -133,8 +133,8 @@ class SupportIntegrationTest {
             val field = f.field("one field")
             val target = PathFact(x, listOf(field), Tail.EXACT, t)
             val forward = source(target)
-            val sink = SinkRule(rule("root-exact"), 0, listOf(Pattern(target, ExclusionSet.Empty)), emptyList())
-            f.entry(key, RuleStatement(summary(ZERO_KEEP, forward), StatementSummary.EMPTY, emptyList()))
+            val sink = SinkRule(rule("root-exact"), 0, listOf(Pattern(target, ExclusionSet.Empty)))
+            f.entry(key, RuleStatement(summary(ZERO_KEEP, forward), emptyList()))
             f.exit(key, 1, ExitRules(rules(sink), false, emptySet()))
             val config = f.config(L = 1, roots = listOf(key))
             val result = joined(f, config)
@@ -158,8 +158,8 @@ class SupportIntegrationTest {
             val key = method.key()
             val t = MarkSlot.Concrete(f.mark("T"))
             val target = PathFact(x, emptyList(), Tail.ANY_TAINT, t)
-            val sink = SinkRule(rule("root-demand"), 0, listOf(f.pattern(x, mark = t)), emptyList())
-            f.entry(key, RuleStatement(summary(ZERO_KEEP, source(target)), StatementSummary.EMPTY, emptyList()))
+            val sink = SinkRule(rule("root-demand"), 0, listOf(f.pattern(x, mark = t)))
+            f.entry(key, RuleStatement(summary(ZERO_KEEP, source(target)), emptyList()))
             f.call(key, 1, unresolved(listOf(CleanStep.Clean(Cleaner(x, null, CleanReach.EXACT, t.mark)))))
             f.exit(key, 2, ExitRules(rules(sink), false, emptySet()))
             val config = f.config(L = 1, roots = listOf(key))
@@ -189,8 +189,8 @@ class SupportIntegrationTest {
             val py = f.pattern(y, mark = u)
             val sourceX = source(px.fact)
             val sourceY = source(py.fact)
-            val sink = SinkRule(rule("joint-positive"), 3, listOf(px, py), emptyList())
-            f.entry(caller, RuleStatement(summary(ZERO_KEEP, sourceX, sourceY), StatementSummary.EMPTY, emptyList()))
+            val sink = SinkRule(rule("joint-positive"), 3, listOf(px, py))
+            f.entry(caller, RuleStatement(summary(ZERO_KEEP, sourceX, sourceY), emptyList()))
             f.call(caller, 1, call(callee))
             f.exit(callee, 1, ExitRules(rules(sink), false, emptySet()))
             val seeds = listOf(Seed.Source(caller, main.inst(0), sourceX), Seed.Source(caller, main.inst(0), sourceY))
@@ -231,7 +231,7 @@ class SupportIntegrationTest {
             val py = f.pattern(y, mark = u)
             val sourceX = source(px.fact)
             val sourceY = source(py.fact)
-            val sink = SinkRule(rule("joint-negative"), 0, listOf(px, py), emptyList())
+            val sink = SinkRule(rule("joint-negative"), 0, listOf(px, py))
             f.exit(callee, 1, ExitRules(rules(sink), false, emptySet()))
             val roots: List<MethodKey>
             val seeds: List<Seed>
@@ -242,8 +242,8 @@ class SupportIntegrationTest {
                 val right = f.method("rightCaller", listOf(listOf(1), listOf(2), emptyList()), 2)
                 val callerX = left.key("left context")
                 val callerY = right.key("right context")
-                f.entry(callerX, RuleStatement(summary(ZERO_KEEP, sourceX), StatementSummary.EMPTY, emptyList()))
-                f.entry(callerY, RuleStatement(summary(ZERO_KEEP, sourceY), StatementSummary.EMPTY, emptyList()))
+                f.entry(callerX, RuleStatement(summary(ZERO_KEEP, sourceX), emptyList()))
+                f.entry(callerY, RuleStatement(summary(ZERO_KEEP, sourceY), emptyList()))
                 f.call(callerX, 1, call(callee))
                 f.call(callerY, 1, call(callee))
                 roots = listOf(callerX, callerY)
@@ -302,11 +302,11 @@ class SupportIntegrationTest {
             val must = exact.fact.copy(tail = Tail.ANY_TAINT)
             val primary = rule("context alternatives")
             val secondary = rule("separate vulnerability")
-            val sinks = listOf(SinkRule(primary, 0, listOf(exact), emptyList()),
-                SinkRule(primary, 1, listOf(exact.copy(fact = exact.fact.copy(tail = Tail.ANY))), emptyList()),
-                SinkRule(secondary, 0, listOf(exact), emptyList()))
-            f.entry(exactContext, RuleStatement(summary(ZERO_KEEP, source(exact.fact)), StatementSummary.EMPTY, emptyList()))
-            f.entry(demandContext, RuleStatement(summary(ZERO_KEEP, source(must)), StatementSummary.EMPTY, emptyList()))
+            val sinks = listOf(SinkRule(primary, 0, listOf(exact)),
+                SinkRule(primary, 1, listOf(exact.copy(fact = exact.fact.copy(tail = Tail.ANY)))),
+                SinkRule(secondary, 0, listOf(exact)))
+            f.entry(exactContext, RuleStatement(summary(ZERO_KEEP, source(exact.fact)), emptyList()))
+            f.entry(demandContext, RuleStatement(summary(ZERO_KEEP, source(must)), emptyList()))
             f.call(exactContext, 1, unresolved())
             f.call(demandContext, 1, unresolved(listOf(CleanStep.Clean(Cleaner(x, null, CleanReach.EXACT, t.mark)))))
             for (key in listOf(exactContext, demandContext)) f.exit(key, 2, ExitRules(rules(*sinks.toTypedArray()), false, emptySet()))
@@ -337,11 +337,11 @@ class SupportIntegrationTest {
             val output = f.pattern(AccessPathBase.Return, mark = v)
             val sx = source(px.fact)
             val sy = source(py.fact)
-            f.entry(left, RuleStatement(summary(ZERO_KEEP, sx), StatementSummary.EMPTY, emptyList()))
-            f.entry(right, RuleStatement(summary(ZERO_KEEP, sy), StatementSummary.EMPTY, emptyList()))
+            f.entry(left, RuleStatement(summary(ZERO_KEEP, sx), emptyList()))
+            f.entry(right, RuleStatement(summary(ZERO_KEEP, sy), emptyList()))
             f.call(left, 1, call(callee))
             f.call(right, 1, call(callee))
-            val pooled = SinkRule(rule("pooled trigger"), 0, listOf(px, py), emptyList())
+            val pooled = SinkRule(rule("pooled trigger"), 0, listOf(px, py))
             val keep = summary(keepEdge(x), keepEdge(y), keepEdge(AccessPathBase.Return), ZERO_KEEP)
             f.call(callee, 1, CallPlan(setOf(x, y, AccessPathBase.Return), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),
@@ -350,7 +350,7 @@ class SupportIntegrationTest {
                 CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, keep),
             ), listOf(pooled), BEFORE, AFTER))
-            val derived = SinkRule(rule("zero GEN candidate"), 0, listOf(output), emptyList())
+            val derived = SinkRule(rule("zero GEN candidate"), 0, listOf(output))
             f.exit(callee, 2, ExitRules(rules(derived), false, emptySet()))
             val config = f.config(index = 3, L = 2, roots = listOf(left, right),
                 demand = listOf(left to DemandPattern(ZERO_PATTERN, ZERO_PATTERN),
@@ -368,7 +368,6 @@ class SupportIntegrationTest {
             val emitted = result.analyzers.single { it.key == callee }.summaries.all().filter { it.first.isZero }
                 .flatMap { (_, facts) -> f.ops.leaves(facts) }.toSet()
             assertFalse(output in emitted, "A sink cannot manufacture an end-action source")
-            assertTrue(pooled.endFacts.isEmpty())
             assertTrue(calleeActor.targets.none { row ->
                 val id = (row.target as? Target.NormalTarget)?.id
                 id != null && f.shared.reportCatalog.descriptor(id).key.ruleId == derived.rule.id

@@ -68,8 +68,7 @@ class ReferenceSourcePredicateTest {
         private val groups = if (core.config.run1) GroupedScalarMarks(f.manager.marks) else null
         val algebra: FactAlgebra<Set<Pattern>, Conclusion> = if (core.config.run1)
             SelectedReferenceAlgebra(core.mode, request = { pr, kind -> rawRequests += pr to kind },
-                allows = { _, _ -> true }, hit = { _, _ -> }, manager = f.manager,
-                join = { _, _, _, _, _ -> error("Source NNF owns its scalar joins") })
+                allows = { _, _ -> true }, hit = { _, _ -> }, manager = f.manager)
         else ReferenceAlgebra(core.mode, request = { pr, kind -> rawRequests += pr to kind }, manager = f.manager)
         fun expected(premise: Set<Pattern>, p: Pattern, demand: Boolean = false): Result =
             Result(premise.mapTo(LinkedHashSet()) { groups?.pattern(it) ?: it },

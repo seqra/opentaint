@@ -20,7 +20,7 @@ class RecordReplayTest {
         localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
         callFactory = MethodCallServicesFactory(::RunMethodCallServices))
     private fun summary(vararg edges: PathEdge): StatementSummary =
-        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyList(), emptyMap())
+        StatementSummary(edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
     private fun plan(f: MethodAnalysisFixtures, returnedActions: List<CleanStep> = emptyList(),
                      bindBack: StatementSummary = summary(starEdge(returned, emptyList(), x, emptyList())),
                      aliases: StatementSummary? = null): CallPlan {
@@ -218,8 +218,8 @@ class RecordReplayTest {
                 override fun check(accessor: Accessor) = FactTypeChecker.FilterResult.Reject
             })
             val mapping = starEdge(returned, emptyList(), x, emptyList())
-            val bind = if (kill) summary(mapping) else StatementSummary(setOf(returned), listOf(MicroEdge.of(mapping)), emptyList(), emptyMap(), mapOf(x to reject))
-            val actions = if (kill) listOf(CleanStep.Kill(StatementSummary(setOf(returned), emptyList(), emptyList(), emptyMap()))) else emptyList()
+            val bind = if (kill) summary(mapping) else StatementSummary(setOf(returned), listOf(MicroEdge.of(mapping)), emptyMap(), mapOf(x to reject))
+            val actions = if (kill) listOf(CleanStep.Kill(StatementSummary(setOf(returned), emptyList(), emptyMap()))) else emptyList()
             val callPlan = plan(f, actions, bind)
             f.call(1, callPlan)
             val j = f.manager.initial(f.pattern())

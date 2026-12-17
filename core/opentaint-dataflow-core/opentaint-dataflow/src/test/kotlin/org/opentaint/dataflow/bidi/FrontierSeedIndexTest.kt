@@ -104,9 +104,9 @@ class FrontierSeedIndexTest {
             val px = f.pattern(x)
             val py = f.pattern(y, mark = MarkSlot.Concrete(f.mark("U")))
             val keys = listOf(f.key("left sink context"), f.key("right sink context"))
-            val sinks = listOf(SinkRule(id, 0, listOf(px, px), emptyList()),
-                SinkRule(id, 1, listOf(px, py), emptyList()), SinkRule(id, 2, listOf(ZERO_PATTERN), emptyList()))
-            f.finite.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, sinks), false, emptySet()))
+            val sinks = listOf(SinkRule(id, 0, listOf(px, px)),
+                SinkRule(id, 1, listOf(px, py)), SinkRule(id, 2, listOf(ZERO_PATTERN)))
+            f.finite.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, sinks), false, emptySet()))
             for (key in keys) for (sink in sinks)
                 f.core(key).sinkSeeds.addAll(sinkSeedsFor(sink, key, f.inst(2)))
             val result = f.result()

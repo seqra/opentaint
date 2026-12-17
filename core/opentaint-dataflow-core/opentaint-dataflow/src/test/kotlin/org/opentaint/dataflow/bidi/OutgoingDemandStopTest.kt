@@ -44,9 +44,8 @@ class OutgoingDemandStopTest {
         val flowResult = f.fact(AccessPathBase.Return, tail = Tail.STAR, mark = MarkSlot.STAR)
 
         init {
-            val sink = SinkRule(rule, 0, listOf(input), emptyList())
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            val sink = SinkRule(rule, 0, listOf(input))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         }
 
         fun driver(

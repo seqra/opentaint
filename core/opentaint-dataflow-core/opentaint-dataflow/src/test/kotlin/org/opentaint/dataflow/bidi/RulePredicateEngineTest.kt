@@ -41,7 +41,7 @@ class RulePredicateEngineTest {
         return SourceRuleOccurrence(id, predicate, listOf(SourceAction(ActionId(id, ActionRole.SOURCE, 0), target)))
     }
     private fun sink(f: MethodAnalysisFixtures, predicate: RulePredicate, ordinal: Int = 0): SinkRule =
-        SinkRule(reportRule, 0, predicate.leaves, emptyList(), id(f, RuleKind.CALL_SINK, ordinal), predicate)
+        SinkRule(reportRule, 0, predicate.leaves, id(f, RuleKind.CALL_SINK, ordinal), predicate)
 
     @Test fun `run1 source conjunction emits each original only after complete admission and keeps fixed target`() {
         for (order in listOf(listOf(0, 1), listOf(1, 0))) MethodAnalysisFixtures().use { f ->
@@ -188,11 +188,11 @@ class RulePredicateEngineTest {
         }
     }
 
-    @Test fun `full predicate sink handles decode all branches and rebuilt end triggers fire once`() {
+    @Test fun `full predicate sink handles decode all branches`() {
         MethodAnalysisFixtures().use { f ->
             val predicate = predicate(f) { b, l -> b.or(listOf(l[0], l[1])) }
             val sink = sink(f, predicate)
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val seeds = SeedIndex.of(listOf(Seed.PredicateSink(checkNotNull(sink.occurrenceId), f.key, f.inst(2))))
             assertEquals(1, seeds.size)
             assertEquals(setOf(f.key), seeds.sinkMethods())
@@ -200,11 +200,6 @@ class RulePredicateEngineTest {
             val decoded = ArrayList<Facts>()
             services.fireSinkSeeds(f.inst(2), decoded::add)
             assertEquals(setOf(AccessPathBase.Argument(0), AccessPathBase.Argument(1)), decoded.map { it.base }.toSet())
-            services.fireTriggerSeeds(f.inst(2), sink, decoded::add)
-            val rebuilt = sink(f, predicate(f) { b, l -> b.or(listOf(l[0], l[1])) })
-            services.fireTriggerSeeds(f.inst(2), rebuilt, decoded::add)
-            assertEquals(4, decoded.size)
-            assertEquals(2, actor.triggerSeeds)
         }
     }
 }

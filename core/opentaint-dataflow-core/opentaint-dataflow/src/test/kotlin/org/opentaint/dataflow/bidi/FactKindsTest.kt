@@ -92,7 +92,7 @@ class FactKindsTest {
             val mt = MarkSlot.Concrete(f.mark("T"))
             val me = MicroEdge.of(PathEdge(PathFact(x, emptyList(), Tail.EXACT, mt),
                 PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty))
-            f.statement(1, StatementSummary(setOf(x), listOf(me), emptyList(), emptyMap()))
+            f.statement(1, StatementSummary(setOf(x), listOf(me), emptyMap()))
             val demand = DemandStore.Builder(f.manager).apply {
                 add(f.key, DemandPattern(f.pattern(x, tail = Tail.ANY, mark = mt), f.pattern(y, tail = Tail.ANY, mark = mt)))
             }.build()
@@ -123,7 +123,7 @@ class FactKindsTest {
     @Test fun `demand link alone is counted when the statement kills every emitted initial result`(): Unit {
         val f = MethodAnalysisFixtures()
         f.shared.use {
-            f.statement(1, StatementSummary(setOf(x), emptyList(), emptyList(), emptyMap()))
+            f.statement(1, StatementSummary(setOf(x), emptyList(), emptyMap()))
             val core = f.core()
             val ref = CallerRef(f.key, f.manager.zero, Layer.NORMAL, f.inst(1))
             val added = f.fact(x, layer = Layer.DEMAND)
@@ -148,8 +148,7 @@ class FactKindsTest {
                 add(f.key, DemandPattern(f.pattern(x, tail = Tail.ANY, mark = mt), f.pattern(y, listOf(field), Tail.EXACT, mt)))
             }.build()
             f.statement(1, StatementSummary(setOf(x), listOf(MicroEdge.of(PathEdge(
-                PathFact(x, emptyList(), Tail.EXACT, mt), PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty))),
-                emptyList(), emptyMap()))
+                PathFact(x, emptyList(), Tail.EXACT, mt), PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty))), emptyMap()))
             val core = f.core(index = 3, demand = demand)
             val initial = f.manager.initial(f.pattern(x, mark = mt))
             core.addInitial(initial)
@@ -176,8 +175,7 @@ class FactKindsTest {
                         if (missingExit) null else f.pattern(y, tail = Tail.ANY, mark = mu)))
                 }.build()
                 f.statement(1, StatementSummary(setOf(x), listOf(MicroEdge.of(PathEdge(
-                    PathFact(x, emptyList(), Tail.EXACT, mt), PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty))),
-                    emptyList(), emptyMap()))
+                    PathFact(x, emptyList(), Tail.EXACT, mt), PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty))), emptyMap()))
                 val core = f.core(index = 3, demand = demand)
                 val initial = f.manager.initial(f.pattern(x, mark = mt))
                 core.addInitial(initial)
@@ -237,8 +235,7 @@ class FactKindsTest {
         MethodAnalysisFixtures().use { f ->
             val mt = MarkSlot.Concrete(f.mark("T"))
             f.statement(1, StatementSummary(setOf(x), listOf(MicroEdge.of(PathEdge(
-                PathFact(x, emptyList(), Tail.EXACT, mt), PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty))),
-                emptyList(), emptyMap()))
+                PathFact(x, emptyList(), Tail.EXACT, mt), PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty))), emptyMap()))
             val demand = DemandStore.Builder(f.manager).apply {
                 add(f.key, DemandPattern(f.pattern(x, tail = Tail.ANY, mark = mt), f.pattern(y, tail = Tail.ANY, mark = mt)))
             }.build()

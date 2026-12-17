@@ -38,7 +38,7 @@ class LoopBlockDeepNoLeaveTest {
             ), sinks, BEFORE, AFTER)
             p.call(b, 3, plan(sourceCall = true))
             p.statement(b, 4, MicroEdgeBuilder().apply { read(x, x, listOf(field)) }.build())
-            val sink = SinkRule(f.rule("deep-loop-root-sink"), 0, listOf(p.pattern(x, mark = t)), emptyList())
+            val sink = SinkRule(f.rule("deep-loop-root-sink"), 0, listOf(p.pattern(x, mark = t)))
             p.call(b, 5, plan(sourceCall = false, sinks = listOf(sink)))
             val result = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4, 5, 6)), 15.seconds,
                 run1MarkMode = MarkMode.FULL).analyze(listOf(b))

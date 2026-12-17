@@ -21,8 +21,7 @@ class LoopBlockCyclicEntryTest {
             val source = PathEdge(ZERO_FACT,
                 f.pattern(x, listOf(field, field)).fact, ExclusionSet.Empty)
             f.entryRules(RuleStatement(StatementSummary(setOf(AccessPathBase.Zero),
-                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(source)), emptyList(), emptyMap()),
-                StatementSummary.EMPTY, emptyList()))
+                listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(source)), emptyMap()), emptyList()))
             f.statement(0, MicroEdgeBuilder().apply { read(x, x, listOf(field)) }.build())
             var entrySourceCuts = 0
             f.onCut = { cut, facts ->

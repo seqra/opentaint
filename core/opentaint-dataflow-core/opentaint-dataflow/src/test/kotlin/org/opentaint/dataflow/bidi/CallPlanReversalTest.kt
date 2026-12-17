@@ -31,7 +31,6 @@ class CallPlanReversalTest {
     private val t = fixture.mark("T")
     private val u = fixture.mark("U")
     private val mt = MarkSlot.Concrete(t)
-    private val mu = MarkSlot.Concrete(u)
     private val forward = ApMode(false, Direction.FORWARD, 8)
     private val backward = ApMode(false, Direction.BACKWARD, 8)
     private val place get() = Place(fixture.inst(10), statementEdge = false, sources = false)
@@ -42,11 +41,11 @@ class CallPlanReversalTest {
         val filter = TypeFilter(object : FactTypeChecker.FactApFilter {
             override fun check(accessor: Accessor): FactTypeChecker.FilterResult = FactTypeChecker.FilterResult.Reject
         })
-        return StatementSummary(touched, edges.map(MicroEdge::of), emptyList(),
+        return StatementSummary(touched, edges.map(MicroEdge::of),
             if (filtered) touched.associateWith { filter } else emptyMap(),
             if (filtered) touched.associateWith { filter } else emptyMap())
     }
-    private fun sink(alternative: Int = 0, end: PathEdge? = null): SinkRule {
+    private fun sink(alternative: Int = 0): SinkRule {
         val rule = object : CommonTaintConfigurationSink {
             override val id = "sink"
             override val meta = object : CommonTaintConfigurationSinkMeta {
@@ -54,8 +53,7 @@ class CallPlanReversalTest {
                 override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
             }
         }
-        return SinkRule(rule, alternative, listOf(Pattern(exact(x), ExclusionSet.Empty)),
-            end?.let { listOf(MicroEdge.of(it)) }.orEmpty())
+        return SinkRule(rule, alternative, listOf(Pattern(exact(x), ExclusionSet.Empty)))
     }
     private fun item(base: AccessPathBase = x, path: List<Int> = p(), demand: Boolean = false,
                      candidate: Boolean? = null, mark: MarkSlot = mt) =
@@ -77,12 +75,10 @@ class CallPlanReversalTest {
 
     @Test
     fun `all forward graph endpoints reverse while stage kinds sinks and callee identities stay stable`(): Unit {
-        val end = PathEdge(ZERO_FACT, exact(y, p(f)), ExclusionSet.Empty)
-        val sink = sink(end = end)
+        val sink = sink()
         val cleaner = CleanStep.Clean(Cleaner(x, null, CleanReach.AT_AND_BELOW, t))
         val stages = listOf<CallStage>(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(starEdge(x, p(), AccessPathBase.This, p()), ZERO_KEEP, filtered = true)),
-            CallStage.Edges(BOUND, REWRITTEN, END_FACTS, summary(end), Guard.SinkTriggered(sink)),
             CallStage.Edges(BOUND, REWRITTEN, SOURCES, summary(PathEdge(ZERO_FACT,
                 PathFact(y, p(g), Tail.ANY_TAINT, mt), ExclusionSet.Empty))),
             CallStage.Actions(BOUND, ADDED, listOf(cleaner)),
@@ -113,15 +109,13 @@ class CallPlanReversalTest {
                     assertEquals(native.kind, edge.kind)
                     assertNull(edge.guard)
                     assertTrue(edge.summary.typeFilters.isEmpty() && edge.summary.resultFilters.isEmpty())
-                    assertTrue(edge.summary.conjunctions.isEmpty())
-                }
+                        }
                 is CallStage.Predefined -> assertIs<CallStage.Predefined>(reversed)
                 is CallStage.Actions -> assertIs<CallStage.Actions>(reversed)
                 is CallStage.Callees -> assertEquals(native.callees, assertIs<CallStage.Callees>(reversed).callees)
             }
         }
         for (point in CallPoint.entries) assertEquals(rev.stages.filter { it.from == point }, rev.stagesFrom[point].orEmpty())
-        assertSame(sink, assertIs<CallStage.Edges>(rev.stages[1]).trigger)
     }
 
     @Test
@@ -148,26 +142,6 @@ class CallPlanReversalTest {
         assertTrue(reversedField.read.typeFilters.isEmpty() && reversedField.write.resultFilters.isEmpty())
         assertSame(first, rev.steps[3])
         assertEquals(listOf(first, field, kill, last), actions.steps)
-    }
-
-    @Test
-    fun `end fact triggers retain the same sink while forward only guards disappear`(): Unit {
-        val sink = sink()
-        val end = summary(PathEdge(ZERO_FACT, exact(y), ExclusionSet.Empty))
-        val stage = CallStage.Edges(BOUND, REWRITTEN, END_FACTS, end, Guard.SinkTriggered(sink))
-        val rev = stage.reversed()
-        assertEquals(REWRITTEN to BOUND, rev.from to rev.to)
-        assertNull(rev.guard)
-        assertSame(sink, rev.trigger)
-        val aliases = CallStage.Edges(REWRITTEN, AFTER, ALIASES,
-            summary(starEdge(x, p(), alias, p())), Guard.MemoryEffect).reversed()
-        assertNull(aliases.guard)
-        assertNull(aliases.trigger)
-        assertFails { CallStage.Edges(REWRITTEN, BOUND, SOURCES, end, trigger = sink) }
-        assertFails { CallStage.Edges(REWRITTEN, BOUND, END_FACTS, end, Guard.MemoryEffect, sink) }
-        assertFails { CallStage.Edges(REWRITTEN, BOUND, END_FACTS, end, Guard.SinkTriggered(sink), sink) }
-        val explicit = CallStage.Edges(REWRITTEN, BOUND, END_FACTS, end.reversed(), trigger = sink)
-        assertSame(sink, explicit.trigger)
     }
 
     @Test
@@ -201,7 +175,7 @@ class CallPlanReversalTest {
             assertEquals(kind == SOURCES || kind == UNRESOLVED, kind.statementEdges)
             for (previous in listOf(null, false, true)) for (edge in listOf(null, identity, effect, excluded)) {
                 val expected = when (kind) {
-                    SOURCES, END_FACTS -> false
+                    SOURCES -> false
                     UNRESOLVED -> edge === identity
                     CONSTRUCTOR -> true
                     else -> previous
@@ -314,34 +288,6 @@ class CallPlanReversalTest {
             assertEquals(setOf(RETURNED to input, REWRITTEN to input, AFTER to input), front.toSet())
             val back = reference(backward).run(plan.reversed(), listOf(input), place, from = ADDED)
             assertEquals(setOf(ADDED to input, BOUND to input, BEFORE to input), back.toSet())
-        }
-    }
-
-    @Test
-    fun `reversed end facts apply to concrete requirements and fire their retained sink seeds at BOUND`(): Unit {
-        val end = PathEdge(ZERO_FACT, PathFact(y, p(f), Tail.ANY_TAINT, mt), ExclusionSet.Empty)
-        val sink = sink(end = end)
-        val plan = CallPlan(setOf(x, alias), listOf(
-            CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(x), ZERO_KEEP)),
-            CallStage.Edges(BOUND, REWRITTEN, END_FACTS, summary(end), Guard.SinkTriggered(sink)),
-            CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, summary(starEdge(y, p(), alias, p()), ZERO_KEEP)),
-        ), listOf(sink), BEFORE, AFTER)
-        val rev = plan.reversed()
-        val seed = item(x, candidate = false).copy(premise = setOf(ZERO_PATTERN))
-        for (demand in listOf(false, true)) for (path in listOf(p(f), p(f, g))) {
-            val fired = ArrayList<SinkRule>()
-            val reached = reference(backward).run(rev, listOf(item(alias, path, demand)), place,
-                PlanHooks(guards = true, trigger = { actual -> fired += actual; listOf(seed) }))
-            assertEquals(listOf(sink), fired)
-            assertSame(sink, fired.single())
-            assertTrue(BOUND to seed in reached)
-            assertTrue(BEFORE to seed in reached)
-            assertTrue(reached.any { it.first == BEFORE && it.second.c == Conclusion(ZERO_FACT, ExclusionSet.Empty, demand) })
-        }
-        for (input in listOf(item(alias, p(), mark = mt), item(alias, p(f), mark = mu), item(alias, p(f), mark = MarkSlot.STAR))) {
-            val fired = ArrayList<SinkRule>()
-            reference(backward).run(rev, listOf(input), place, PlanHooks(guards = true, trigger = { fired += it; listOf(seed) }))
-            assertTrue(fired.isEmpty())
         }
     }
 }

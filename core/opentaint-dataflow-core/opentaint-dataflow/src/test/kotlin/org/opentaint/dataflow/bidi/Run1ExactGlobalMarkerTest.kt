@@ -73,7 +73,7 @@ class Run1ExactGlobalMarkerTest {
                 staticOperation(StaticOperation.Write(operation(1), marker, source))
             }.build())
             val sink = localSink(listOf(f.pattern(local, mark = MarkSlot.Concrete(full))))
-            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+            f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             actor.addRootZero()
             f.drain(actor, quantum = 1)
@@ -103,7 +103,7 @@ class Run1ExactGlobalMarkerTest {
                 }.build())
                 f.statement(queryAt, guardedLocal(f, queryAt, query, local, full))
                 val sink = localSink(listOf(f.pattern(local, mark = MarkSlot.Concrete(full))))
-                f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
+                f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
                 val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
                 actor.addRootZero(); f.drain(actor, quantum = 1)
                 assertTrue(actor.targets.any { it.target == Target.DemandTarget },

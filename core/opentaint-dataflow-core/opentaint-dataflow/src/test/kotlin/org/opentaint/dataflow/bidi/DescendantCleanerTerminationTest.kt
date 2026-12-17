@@ -39,7 +39,7 @@ class DescendantCleanerTerminationTest {
         }
         val seed = PathEdge(ZERO_FACT, PathFact(x, path,
             if (source == Source.UNIFORM) Tail.ANY_TAINT else Tail.EXACT, mark), ExclusionSet.Empty)
-        p.entry(main, RuleStatement(f.summary(ZERO_KEEP, seed), StatementSummary.EMPTY, emptyList()))
+        p.entry(main, RuleStatement(f.summary(ZERO_KEEP, seed), emptyList()))
         p.call(main, 1, CallPlan(setOf(x), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP, starEdge(x, emptyList(), arg, emptyList()))),
             CallStage.Actions(BOUND, ADDED, listOf(CleanStep.Clean(Cleaner(arg, f.manager.path(cleaned), reach, if (allMarks) null else t)))),
@@ -48,8 +48,8 @@ class DescendantCleanerTerminationTest {
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(ZERO_KEEP, starEdge(arg, emptyList(), x, emptyList())))
         ), emptyList(), BEFORE, AFTER))
         val observation = SinkRule(f.rule("observe remaining T"), 0,
-            listOf(p.pattern(x, tail = Tail.ANY, mark = mark)), emptyList())
-        p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY, listOf(observation)),
+            listOf(p.pattern(x, tail = Tail.ANY, mark = mark)))
+        p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(observation)),
             false, emptySet()))
         return Case(main, x, field)
     }

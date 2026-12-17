@@ -13,20 +13,18 @@ class CallSourceHitTest {
     private val argument = AccessPathBase.Argument(0)
     private val result = AccessPathBase.Return
 
-    private fun plan(callee: MethodKey, sources: List<MicroEdge> = emptyList(), sink: SinkRule? = null): CallPlan {
+    private fun plan(callee: MethodKey, sources: List<MicroEdge> = emptyList()): CallPlan {
         val stages = arrayListOf<CallStage>(
             CallStage.Edges(CallPoint.BEFORE, CallPoint.BOUND, StageKind.BIND_IN,
                 StatementSummary.identities(setOf(AccessPathBase.Zero, argument, result))),
             CallStage.Actions(CallPoint.BOUND, CallPoint.ADDED, emptyList()),
             CallStage.Callees(CallPoint.ADDED, CallPoint.RETURNED, listOf(callee)),
             CallStage.Edges(CallPoint.BOUND, CallPoint.RETURNED, StageKind.SOURCES,
-                StatementSummary(setOf(AccessPathBase.Zero), sources, emptyList(), emptyMap())),
+                StatementSummary(setOf(AccessPathBase.Zero), sources, emptyMap())),
             CallStage.Edges(CallPoint.RETURNED, CallPoint.AFTER, StageKind.BIND_BACK,
                 StatementSummary.identities(setOf(AccessPathBase.Zero, result))),
         )
-        if (sink != null) stages += CallStage.Edges(CallPoint.BOUND, CallPoint.RETURNED, StageKind.END_FACTS,
-            StatementSummary(emptySet(), sink.endFacts, emptyList(), emptyMap()), Guard.SinkTriggered(sink))
-        return CallPlan(setOf(AccessPathBase.Zero, argument, result), stages, listOfNotNull(sink), CallPoint.BEFORE, CallPoint.AFTER)
+        return CallPlan(setOf(AccessPathBase.Zero, argument, result), stages, emptyList(), CallPoint.BEFORE, CallPoint.AFTER)
     }
 
     private fun core(f: MethodAnalysisFixtures): RunMethodAnalyzer = f.core(index = 4, L = 3,
@@ -67,7 +65,6 @@ class CallSourceHitTest {
             assertEquals(expectedHits, actor.sourceHits!!.entries().toSet())
             assertEquals(summaries, methodEntries(f.ops, actor.edges.edgesAt(f.inst(0))))
             assertEquals(0L, actor.recordCrossings)
-            assertEquals(0L, actor.triggerSeeds)
             assertTrue(actor.summaries.all().none(), "No current demand admits these post-statement results")
         }
     }
@@ -91,7 +88,6 @@ class CallSourceHitTest {
                 if (matching) add(premise to Conclusion(ZERO_FACT, ExclusionSet.Empty, false))
             }
             assertEquals(expected, methodEntries(f.ops, actor.edges.edgesAt(f.inst(0))))
-            assertEquals(0L, actor.triggerSeeds)
             assertTrue(actor.summaries.all().none(), "No current demand admits these post-statement results")
         }
     }
@@ -138,35 +134,6 @@ class CallSourceHitTest {
             assertEquals(2L, actor.recordCrossings, "Saved replay runs for each offer; outputs still deduplicate")
             assertTrue(actor.sourceHits!!.entries().none())
             manager.freeze()
-        }
-    }
-
-    @Test fun `an ignored call end fact creates neither a trigger nor a source hit`(): Unit {
-        MethodAnalysisFixtures().use { f ->
-            val t = MarkSlot.Concrete(f.mark("end"))
-            val u = MarkSlot.Concrete(f.mark("sink"))
-            val target = PathFact(result, emptyList(), Tail.EXACT, t)
-            val end = MicroEdge.of(PathEdge(ZERO_FACT, target, ExclusionSet.Empty))
-            val requirement = f.pattern(argument, mark = u)
-            val sink = localSink(listOf(requirement), listOf(end))
-            f.call(1, plan(f.store.key(context = "callee"), sink = sink))
-            f.onSubscribe = {}
-            f.onLink = {}
-            val actor = core(f)
-            val exact = f.manager.initial(f.pattern(result, mark = t))
-            actor.addInitial(exact)
-            f.drain(actor)
-            assertEquals(0L, actor.triggerSeeds)
-            assertTrue(actor.sourceHits!!.entries().none())
-            assertTrue(actor.summaries.all().none(), "The callee has supplied no return summary")
-            val star = f.manager.initial(f.pattern(result, tail = Tail.STAR, mark = t))
-            actor.addInitial(star)
-            f.drain(actor, quantum = 1)
-            assertEquals(0L, actor.triggerSeeds)
-            assertEquals(0, f.cuts.count { it.first == Cut.SEED })
-            assertTrue(actor.summaries.all().none(), "Ignored end actions cannot supply a missing call return")
-            assertTrue(actor.sourceHits!!.entries().none())
-            assertTrue(actor.targets.isEmpty())
         }
     }
 }

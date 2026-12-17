@@ -29,8 +29,7 @@ class DistinctMarkOriginServiceTest {
             p.statement(main, 2, marking(x, if (growAfterMarking) emptyList() else List(4) { field }))
             fun move(input: AccessPathBase, read: List<Int>, output: AccessPathBase, write: List<Int>) = StatementSummary(
                 setOf(AccessPathBase.Zero, input, output), listOf(MicroEdge.of(ZERO_KEEP),
-                    MicroEdge.of(keepEdge(input)), MicroEdge.of(starEdge(input, read, output, write))),
-                emptyList(), emptyMap())
+                    MicroEdge.of(keepEdge(input)), MicroEdge.of(starEdge(input, read, output, write))), emptyMap())
             var from: AccessPathBase = x
             if (growAfterMarking) for (i in 0..3) {
                 val next = AccessPathBase.LocalVar(4+i)
@@ -41,8 +40,8 @@ class DistinctMarkOriginServiceTest {
             p.statement(main, exit-2, move(a, listOf(field), b, emptyList()))
             p.statement(main, exit-1, move(b, listOf(field), r, emptyList()))
             val observer = SinkRule(f.rule("one observer"), 0,
-                listOf(p.pattern(r, tail = Tail.ANY, mark = mark)), emptyList())
-            p.exit(main, exit, ExitRules(RuleStatement(StatementSummary.EMPTY, StatementSummary.EMPTY,
+                listOf(p.pattern(r, tail = Tail.ANY, mark = mark)))
+            p.exit(main, exit, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(observer)), false, emptySet()))
             var omitted = false
             val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL,
