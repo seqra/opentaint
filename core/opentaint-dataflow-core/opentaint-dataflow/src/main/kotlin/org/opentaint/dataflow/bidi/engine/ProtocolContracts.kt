@@ -62,6 +62,9 @@ interface SummaryApplier : TargetApplier {
         error("This summary applier does not support static point requests")
     }
     fun applySummary(part: Subscription, pub: Publication, member: Int)
+    /** PR (spec/summary-application.md §3.1 A6): the row [pub] of a PJ start, read on the PJ links of the leaves of
+     * [part] with the MAY form of each leaf (the CURRENT read). No effect where [part] has no PJ link to the premise. */
+    fun applyProjected(part: Subscription, pub: Publication, member: Int) {}
     /** Run-1 control admits a conditional static relation; it does not supply its mark. */
     fun applyStaticSummary(part: Subscription, pub: Publication, member: Int) {
         error("This summary applier does not support run-1 conditional statics")

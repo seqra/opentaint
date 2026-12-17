@@ -109,6 +109,10 @@ class RunMethodAnalyzer(
         if (part.ref.scope == BlockScope.ROOT) super.applySummary(part, pub, member)
         else waiting(part.ref.scope).applySummary(part, pub, member)
     }
+    override fun applyProjected(part: Subscription, pub: Publication, member: Int) {
+        if (part.ref.scope == BlockScope.ROOT) super.applyProjected(part, pub, member)
+        else waiting(part.ref.scope).applyProjected(part, pub, member)
+    }
     override fun applyStaticSummary(part: Subscription, pub: Publication, member: Int) {
         if (part.ref.scope == BlockScope.ROOT) super.applyStaticSummary(part, pub, member)
         else waiting(part.ref.scope).applyStaticSummary(part, pub, member)

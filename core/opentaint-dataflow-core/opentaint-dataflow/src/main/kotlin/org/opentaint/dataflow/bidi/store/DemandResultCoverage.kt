@@ -170,10 +170,17 @@ internal interface LocalAdmissionView {
                               visit: (InitialEmission) -> DemandVisit): DemandScan
 }
 
+/** The starts of one C2 query by added leaf (spec/summary-application.md §3.1, the PJ link): [pj] says that the PJ case
+ * of [RestrictedInitialPolicy.emitAdmissions] made [start] for [leaf]. A function of the leaf and the entries of the run. */
+fun interface InitialLinkSink {
+    fun start(leaf: Pattern, start: Pattern, pj: Boolean)
+}
+
 /** One ordered complete-family emitter serves native materialization and pure probes. */
 internal class InitialEmissionResults(private val policy: RestrictedInitialPolicy,
                                       private val actualLayer: Layer,
-                                      private val statistics: DemandQueryStatistics? = null) {
+                                      private val statistics: DemandQueryStatistics? = null,
+                                      private val links: InitialLinkSink? = null) {
     val keys = LinkedHashSet<InitialEmission>()
     // The payload is a function of the entry within one index; an entry of another source (the static carry, the
     // run-2 static completion) with the same pattern has its own payload, and its starts are offered too.
@@ -183,6 +190,10 @@ internal class InitialEmissionResults(private val policy: RestrictedInitialPolic
         if (!offered.add(Triple(entry, actual, info))) return DemandVisit.CONTINUE
         val emissions = policy.emitAdmissions(entry, actual, actualLayer, info)
         statistics?.admission(entry, actual, emissions.firstOrNull()?.pattern)
+        if (links != null && emissions.isNotEmpty()) {
+            val pj = policy.pjApplies(entry, actual)
+            for (emitted in emissions) links.start(actual, emitted.pattern, pj)
+        }
         for (emitted in emissions) if (keys.add(emitted) && visit(emitted) == DemandVisit.STOP)
             return DemandVisit.STOP
         return DemandVisit.CONTINUE
@@ -192,9 +203,10 @@ internal class InitialEmissionResults(private val policy: RestrictedInitialPolic
 /** Compare structural keys from the scalar emitter. This check never interns hypothetical APs. */
 internal class InitialDemandResults(private val ap: ApManager, private val policy: RestrictedInitialPolicy,
                                     private val actualLayer: Layer,
-                                    statistics: DemandQueryStatistics? = null) {
+                                    statistics: DemandQueryStatistics? = null,
+                                    links: InitialLinkSink? = null) {
     val initials = LinkedHashSet<AdmittedInitial>()
-    private val emissions = InitialEmissionResults(policy, actualLayer, statistics)
+    private val emissions = InitialEmissionResults(policy, actualLayer, statistics, links)
     private val missing = HashSet<InitialEmission>()
     val fullyCovered: Boolean get() = missing.isEmpty()
 

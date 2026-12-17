@@ -7,6 +7,7 @@ import org.opentaint.dataflow.bidi.store.AddedFactAccumulator
 import org.opentaint.dataflow.bidi.store.BlockScope
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.ConjunctionStore
+import org.opentaint.dataflow.bidi.store.InitialLinkSink
 import org.opentaint.dataflow.bidi.store.NdBinding
 import org.opentaint.dataflow.bidi.store.KaryJoin
 import org.opentaint.dataflow.bidi.store.Record
@@ -23,6 +24,13 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
     /** Rule SA3 (spec/must-cover-apply-implementation.md C2): the cover set of one input leaf at one offer, per run.
      * The records do not change in a run, so the value is a function of the key. */
     private val savedCovers = HashMap<Triple<MethodKey, CallerRef, Facts>, List<SavedCover>>()
+
+    /** The PJ links of this run (spec/summary-application.md §3.1): for a callee, a caller reference and a STAR caller
+     * leaf (at the callee base), the keys of the PJ starts that C2 made for the leaf: the start and its NZ1 key. A
+     * cache of a function of the leaf and the entries of the run (frozen in a run), filled before the subscription.
+     * Not a field of a fact. */
+    private data class PjLinkKey(val callee: MethodKey, val ref: CallerRef, val leaf: Pattern)
+    private val pjLinks = HashMap<PjLinkKey, MutableSet<Pattern>>()
 
     /** A cover of one leaf: the planned fact as saved replay resumed it, and its NORMAL view. */
     private class SavedCover(val origin: PlanFact, val facts: TaintTree) {
@@ -361,8 +369,12 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                 if (!row.premise.isZero) applyTarget(part, row, member, saved = true)
             }
             // Demand admission uses the complete original offer, never a live merge delta.
-            val initials = emitRestrictedInitials(core.config, core.ops, callee, part.added, statistics)
+            val c2 = C2Links()
+            val initials = emitRestrictedInitials(core.config, core.ops, callee, part.added, statistics, c2)
             if (initials.isEmpty()) continue
+            // PR (spec/summary-application.md §3.1 A4): the links of the leaves, before a replay of the subscription
+            // can read them.
+            for ((leaf, keys) in c2.pj) pjLinks.getOrPut(PjLinkKey(callee, ref, leaf)) { HashSet() } += keys
 
             // Register before a same-unit callee can publish. Current replay remains fresh-only.
             core.runnerPort.subscribe(part)
@@ -398,6 +410,46 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         for (stage in ctx.plan.stages.filterIsInstance<CallStage.Predefined>()) {
             val results = applyStage(ctx, stage, listOf(planFact(item.premise, item.facts, null)), Triggers.NONE)
             if (results.isNotEmpty()) flow(ctx, stage.to, results)
+        }
+    }
+
+    /** PR (spec/summary-application.md §3.1 A6): a row of a PJ start, on its PJ link, read with the MAY form
+     * `x.q.[ro-any]` D of the caller leaf by the CURRENT read (equal to the read of a saved opposite record: Lean
+     * `pr_eq_may_form`). */
+    override fun applyProjected(part: Subscription, pub: Publication, member: Int) {
+        val core = active()
+        if (pjLinks.isEmpty() || !RuntimeDataDomain.packet(pub.premise, pub.conclusion)) return
+        for (may in projectedParts(part, pub.premise.member(member))) {
+            core.ap.cancellation.checkpoint()
+            val added = matches(may, pub, member, core.ops, core.mode) ?: continue
+            applySummary(may.copy(added = added), pub, member)
+        }
+    }
+
+    /** The MAY inputs of the leaves of [part] that have a PJ link to the premise member [j] (spec/summary-application.md
+     * §3.1 A6): a STAR leaf `x.q.*(mark)/E` strictly above [j] whose PJ starts at this call hold the key [j] gives the
+     * input `x.q.[ro-any](mark)/∅` D ([ApOps.mayInputs]), with the link layer D. */
+    private fun projectedParts(part: Subscription, j: InitialAp): List<Subscription> {
+        val core = active()
+        if (pjLinks.isEmpty() || part.zeroOnly || !core.config.restricted) return emptyList()
+        val premise = j.toPattern()
+        var out: ArrayList<Subscription>? = null
+        for ((leaf, may) in core.ops.mayInputs(part.added, premise)) {
+            val keys = pjLinks[PjLinkKey(part.callee, part.ref, leaf)] ?: continue
+            if (premise !in keys) continue
+            (out ?: ArrayList<Subscription>().also { out = it }) += Subscription(part.callee, part.ref, Layer.DEMAND, may)
+        }
+        return out ?: emptyList()
+    }
+
+    /** The PJ starts of one C2 query by leaf, with their NZ1 keys. */
+    private class C2Links : InitialLinkSink {
+        val pj = HashMap<Pattern, MutableSet<Pattern>>()
+        override fun start(leaf: Pattern, start: Pattern, pj: Boolean) {
+            if (!pj) return
+            val keys = this.pj.getOrPut(leaf) { HashSet() }
+            keys += start
+            keys += nz1Key(start)
         }
     }
 
@@ -505,6 +557,14 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         applyTarget(part, row, member, saved = false)
 
     private fun applyTarget(part: Subscription, row: TargetSummary, member: Int, saved: Boolean) {
+        bindTarget(part, row, member, saved)
+        // PR on a target row (spec/summary-application.md §3.1 A6t): the MAY form of a linked leaf binds by the CURRENT
+        // read, so the binding is D: a DemandTarget binds D, a sink does not bind.
+        if (!saved && RuntimeDataDomain.premise(row.premise))
+            for (may in projectedParts(part, row.premise.member(member))) bindTarget(may, row, member, saved = false)
+    }
+
+    private fun bindTarget(part: Subscription, row: TargetSummary, member: Int, saved: Boolean) {
         val core = active()
         if (!core.forward && row.target is Target.NormalTarget) return
         if (!RuntimeDataDomain.packet(part.ref.premise, part.added) || !RuntimeDataDomain.premise(row.premise)) return
@@ -817,6 +877,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
     override fun freeze() {
         targetJoins.clear()
         savedCovers.clear()
+        pjLinks.clear()
         observed = null
         owner = null
     }
@@ -832,3 +893,9 @@ internal fun fullCleanupCollectorFixed(premise: PremiseKey, facts: Facts): Boole
     if ((facts.base == STATIC || Run1StaticService.hasStaticMember(premise)) && facts.layer != Layer.DEMAND) return false
     return true
 }
+
+/** The storage key of the rows of a start (NZ1, `normalizeFlowSummary`): a FLOW `$` start is stored under its STAR
+ * premise. Lean `SappImpl.nz1Key`. */
+internal fun nz1Key(start: Pattern): Pattern =
+    if (start.fact.mark is MarkSlot.Star && start.fact.tail == Tail.EXACT) start.copy(fact = start.fact.copy(tail = Tail.STAR))
+    else start

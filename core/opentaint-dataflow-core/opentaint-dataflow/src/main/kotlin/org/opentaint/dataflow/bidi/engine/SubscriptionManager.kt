@@ -228,10 +228,17 @@ class SubscriptionManager(port: SubscriptionPort) {
 
     private fun applyMatch(part: Subscription, pub: Publication, member: Int) {
         val port = active()
-        val added = matches(part, pub, member, port.ops, port.config.mode) ?: return
+        val added = matches(part, pub, member, port.ops, port.config.mode)
         port.ops.manager.cancellation.checkpoint()
-        port.applier(part.caller).applySummary(part.copy(added = added), pub, member)
-        port.ops.manager.cancellation.checkpoint()
+        if (added != null) {
+            port.applier(part.caller).applySummary(part.copy(added = added), pub, member)
+            port.ops.manager.cancellation.checkpoint()
+        }
+        // PR (spec/summary-application.md §3.1 A6): on a PJ link the caller leaf also reads the row with its MAY form.
+        if (port.config.restricted && !part.zeroOnly) {
+            port.applier(part.caller).applyProjected(part, pub, member)
+            port.ops.manager.cancellation.checkpoint()
+        }
     }
 
     private fun isStaticControl(part: Subscription): Boolean =

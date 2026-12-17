@@ -130,8 +130,9 @@ class DemandStore private constructor(
         RestrictedInitialPolicy(run, fieldLimit, direction, ap.marks)
 
     fun initials(method: MethodKey, boundedActual: Facts,
-                 policy: RestrictedInitialPolicy = RestrictedInitialPolicy(direction = Direction.FORWARD, catalog = ap.marks)): Set<AdmittedInitial> {
-        return initials(Query(method), boundedActual, policy)
+                 policy: RestrictedInitialPolicy = RestrictedInitialPolicy(direction = Direction.FORWARD, catalog = ap.marks),
+                 links: InitialLinkSink? = null): Set<AdmittedInitial> {
+        return initials(Query(method), boundedActual, policy, links)
     }
 
     private fun supportsLocalScan(actual: Facts, policy: RestrictedInitialPolicy): Boolean =
@@ -155,7 +156,8 @@ class DemandStore private constructor(
         return DemandScan.COMPLETED
     }
 
-    private fun initials(query: Query, boundedActual: Facts, policy: RestrictedInitialPolicy): Set<AdmittedInitial> {
+    private fun initials(query: Query, boundedActual: Facts, policy: RestrictedInitialPolicy,
+                         links: InitialLinkSink? = null): Set<AdmittedInitial> {
         val method = query.method
         ap.cancellation.checkpoint()
         statistics?.add(0)
@@ -170,7 +172,7 @@ class DemandStore private constructor(
         }
         val ops = ApOps(ap)
         val leaves = ops.leaves(boundedActual).toList()
-        val result = InitialDemandResults(ap, policy, boundedActual.layer, statistics)
+        val result = InitialDemandResults(ap, policy, boundedActual.layer, statistics, links)
         val local = local(query)
         for (leaf in leaves) {
             ap.cancellation.checkpoint()

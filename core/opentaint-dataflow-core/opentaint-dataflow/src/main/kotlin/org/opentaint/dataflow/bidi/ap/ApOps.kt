@@ -72,6 +72,25 @@ class ApOps(val manager: ApManager) {
                    role: SummaryReadRole = if (record) SummaryReadRole.SAVED_DIRECT else SummaryReadRole.CURRENT): Facts? =
         satisfyingPart(manager, a, j, mode, record, role)?.let { retainProtection(a, it, manager.cancellation) }
 
+    /** The read from above (spec/summary-application.md §3.1 `above`): for each STAR leaf `x.q.*(T)/E` of [a] at the
+     * base of [j], strictly above [j], whose exclusion E admits the first field below it, the leaf and its MAY form
+     * `x.q.[ro-any](T)/∅` D with the protection of [a]. Lean `PjPrOps.pr_eq_may_form`. */
+    fun mayInputs(a: Facts, j: Pattern): List<Pair<Pattern, Facts>> {
+        if (a is Reach || a.base != j.fact.base) return emptyList()
+        val p = j.fact.path
+        var out: ArrayList<Pair<Pattern, Facts>>? = null
+        for (leaf in leavesNear(a, p.toIntArray())) {
+            manager.cancellation.checkpoint()
+            val q = leaf.fact.path
+            if (leaf.fact.tail != Tail.STAR || q.size >= p.size || !p.startsWith(q) || !leaf.tailAdmits(p.drop(q.size)))
+                continue
+            val may = retainProtection(a, manager.factsOf(PathFact(leaf.fact.base, q, Tail.ANY, leaf.fact.mark),
+                ExclusionSet.Empty, Layer.DEMAND, AnyKind.RO), manager.cancellation)
+            (out ?: ArrayList<Pair<Pattern, Facts>>().also { out = it }) += leaf to may
+        }
+        return out ?: emptyList()
+    }
+
     fun applySummary(a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
                      original: PremiseKey? = null) {
         val masks = (g as? TaintTree)?.protectedPart()?.let { protected ->

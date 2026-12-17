@@ -1010,6 +1010,8 @@ open class BlockRunState internal constructor(
         callServices.applyStaticTarget(part, row, member)
     override open fun applySummary(part: Subscription, pub: Publication, member: Int): Unit =
         callServices.applySummary(part, pub, member)
+    override open fun applyProjected(part: Subscription, pub: Publication, member: Int): Unit =
+        callServices.applyProjected(part, pub, member)
     override open fun applyStaticSummary(part: Subscription, pub: Publication, member: Int): Unit =
         callServices.applyStaticSummary(part, pub, member)
     override open fun requestStaticGroups(part: Subscription, marks: RequestMarkSelection) {
