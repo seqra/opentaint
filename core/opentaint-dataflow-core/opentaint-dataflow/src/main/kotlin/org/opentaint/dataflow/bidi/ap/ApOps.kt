@@ -92,10 +92,10 @@ class ApOps(val manager: ApManager) {
     }
 
     fun applySummary(a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
-                     original: PremiseKey? = null) {
+                     original: PremiseKey? = null, role: SummaryReadRole = SummaryReadRole.CURRENT) {
         val masks = (g as? TaintTree)?.protectedPart()?.let { protected ->
             ProtectionOutputs(manager).also {
-                applySummaryPart(this, a.withoutProtection(), j, protected, mode, it, original as? InitialAp)
+                applySummaryPart(this, a.withoutProtection(), j, protected, mode, it, original as? InitialAp, role)
             }
         }
         val incoming = (j.mark as? MarkSlot.Concrete)?.mark?.let { manager.marks.runtimeAtom(it, mode.markMode) }
@@ -114,7 +114,7 @@ class ApOps(val manager: ApManager) {
             }
             override fun markRequest(mark: TaintMark) = out.markRequest(mark)
         }
-        applySummaryPart(this, a, j, g, mode, sink, original as? InitialAp)
+        applySummaryPart(this, a, j, g, mode, sink, original as? InitialAp, role)
     }
 
     fun applyRecordLeaf(a: Facts, view: RecordLeafView, nonSubsumable: Boolean,

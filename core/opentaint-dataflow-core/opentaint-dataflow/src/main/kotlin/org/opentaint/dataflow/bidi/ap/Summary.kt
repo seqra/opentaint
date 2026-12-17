@@ -141,12 +141,12 @@ private fun <P : TrieLeaf> insidePart(
 
 /** One edge for each tail/mark kind, followed by a graft into every path having that kind. */
 internal fun applySummaryPart(ops: ApOps, a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
-                              start: InitialAp? = null) {
+                              start: InitialAp? = null, role: SummaryReadRole = SummaryReadRole.CURRENT) {
     val m = ops.manager
     m.cancellation.checkpoint()
     check(a !is FlowTree || g is FlowTree) { "a FLOW fact satisfies only a `*` premise, whose summaries are FLOW" }
     // §II.5: one edge serves every leaf of the row tree; the row kind is the tree kind (`callKind_leaf_free`).
-    val rule = KindRule.Row(g.rowKind(), start)
+    val rule = KindRule.Row(g.rowKind(), start, role)
     for (kind in leafKinds(m, g, j)) {
         m.cancellation.checkpoint()
         val one = CollectingOut()

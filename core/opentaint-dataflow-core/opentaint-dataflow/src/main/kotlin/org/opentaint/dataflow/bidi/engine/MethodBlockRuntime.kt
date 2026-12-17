@@ -436,11 +436,12 @@ internal class MethodBlockRuntime(
                 preparedExits.getOrPrepare(child.scope, if (isEmptyBlock(child.scope.block)) child.scope.entry else exit,
                     record.conclusion.base)
                 savedSelectionCounts?.let { it.replayDirectMatches++ }
-                val lanes = application.matchRecord(actual, link.original, record) ?: continue
+                // K8 (spec/summary-application.md §3.1): the loop replay reads in the record role.
+                val lanes = application.matchRecord(actual, link.original, record, SAME_DIRECTION_RECORD_ROLE) ?: continue
                 for (scalar in annotatedLoopScalars(ops, record.conclusion)) {
                     val row = Record(key, record.direction, record.premise, scalar)
                     applySaved(child, link, actual, exit, record.premise, ops.leaves(scalar).single()) {
-                        out -> application.applyMatchedRecord(lanes, link.original, row, out)
+                        out -> application.applyMatchedRecord(lanes, link.original, row, out, SAME_DIRECTION_RECORD_ROLE)
                     }
                 }
             } else {

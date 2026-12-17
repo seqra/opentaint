@@ -58,28 +58,31 @@ internal class LocalRelationApplication(private val ops: ApOps, private val mode
     /** Native MUST records have a definite lane and a provisional lane. With no call suffix,
      * commit the existing pending demotion at this boundary rather than after return actions. */
     fun applyRecord(actual: Facts, original: PremiseKey, record: Record, out: LocalRelationOut): Boolean {
-        val lanes = matchRecord(actual, original, record) ?: return false
-        return applyMatchedRecord(lanes, original, record, out)
+        // K8 (spec/summary-application.md §3.1): the loop observation reads in the record role.
+        val lanes = matchRecord(actual, original, record, SAME_DIRECTION_RECORD_ROLE) ?: return false
+        return applyMatchedRecord(lanes, original, record, out, SAME_DIRECTION_RECORD_ROLE)
     }
 
     /** A saved native premise is matched once, including its distinct MUST lane split.
      * These invocation-local lanes can be reused for every scalar of this same native row. */
-    fun matchRecord(actual: Facts, original: PremiseKey, record: Record): List<NativeRecordLane>? {
+    fun matchRecord(actual: Facts, original: PremiseKey, record: Record,
+                    role: SummaryReadRole = SummaryReadRole.SAVED_DIRECT): List<NativeRecordLane>? {
         val initial = record.premise
         if (!valid(actual, original, initial, record.conclusion)) return null
-        val offered = ops.satisfying(actual, initial, mode, record = true) ?: return null
+        val offered = ops.satisfying(actual, initial, mode, record = true, role = role) ?: return null
         return nativeRecordLanes(ops, mode, offered, initial)
     }
 
+    /** [role]: the read role of the definite lane; the pending-demotion lane reads CURRENT (K8). */
     fun applyMatchedRecord(lanes: List<NativeRecordLane>, original: PremiseKey, record: Record,
-                           out: LocalRelationOut): Boolean {
+                           out: LocalRelationOut, role: SummaryReadRole = SummaryReadRole.CURRENT): Boolean {
         val initial = record.premise
         var applied = false
         for (lane in lanes) {
             if (!valid(lane.actual, original, initial, record.conclusion)) continue
             ops.applySummary(lane.actual, initial, record.conclusion, mode,
                 sink(original, lane.actual, initial.isZero, lane.pendingDemotion, out) { applied = true },
-                original = original)
+                original = original, role = if (lane.pendingDemotion) SummaryReadRole.CURRENT else role)
         }
         return applied
     }
