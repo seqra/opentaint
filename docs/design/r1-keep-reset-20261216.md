@@ -1,6 +1,6 @@
 # R1 KEEP: reset to a trusted base
 
-Status: WAITING FOR THE USER DECISION (§14), 16 Dec 2026. Process: `spec/design-guide.md`. Handoff state: `docs/reports/r1-keep-handoff-20261216.md`
+Status: RUNNING (§15), 17 Dec 2026. Process: `spec/design-guide.md`. Handoff state: `docs/reports/r1-keep-handoff-20261216.md`
 (snapshot `d98a2d7dd`). Data: `/drive-testcomp/opentaint-go-rules/sapp-20261208/r1/reset/`.
 
 ## 1. Why a reset
@@ -260,3 +260,15 @@ Options:
 3. Continue the design: a late rule that serves g4, g10 and family S without a late PJ start. The measurements say
    that family S needs late analysis at the projected entry, so this rule must start something there; the open
    question is how to bound it (the same question as KI1).
+
+## 15. Next round (user, 17 Dec)
+
+User: NPRN is a good result, but (1) we must prove that "PR reads N rows only from run 4" is sound, or find a
+counterexample; (2) a late PJ start is still a hack: without enough information to make progress, it analyzes code
+again only to keep the demand edges for the next runs.
+
+| Step | Question | Method |
+| --- | --- | --- |
+| S1 | Is NPRN sound against OFF? The run index 4 is not a semantic boundary: the needed D-row PR read of runs 2-3 (§12) can occur later | counterexamples first (design guide rule 2): delayed variants of the §12 programs; a twin-key variant (another caller makes the real start); a generator; then a proof only if no counterexample |
+| S2 | Does family S need the late analysis, or only a correctly kept demand edge? | trace family S under KD KEEPREAD from F5; inject the needed pairs by hand (ablation) |
+| S3 | Real volume: how much late work do PJ starts do, and how much of it is progress (a new N row, a pair nothing else keeps)? Which late start leads to the KI1 stall? | census launches of the landing arm with counters (Stirling-PDF, Conductor, OWASP) |
