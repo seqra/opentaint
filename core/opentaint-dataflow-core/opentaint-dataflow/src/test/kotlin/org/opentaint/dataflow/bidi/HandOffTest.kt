@@ -51,14 +51,14 @@ class HandOffTest {
         RuleStatement(summary, sinks)
 
     private fun witness(f: HandOffFixtures, key: MethodKey, rule: RuleId, statement: Int,
-                        alternative: Int = 0, confirmed: Boolean = false) {
+                        confirmed: Boolean = false) {
         val core = f.core(key)
         if (confirmed) return // NORMAL observations create no backward seed.
         val forms = f.shared.contexts.forms(key)
         val node = f.inst(statement)
         val sinks = f.shared.language.getCallExpr(node)?.let { forms.call(Direction.FORWARD, node, it).sinks }
             ?: forms.exitRules(Direction.FORWARD, node).rules.sinks
-        for (sink in sinks.filter { it.rule == rule && it.alternative == alternative })
+        for (sink in sinks.filter { it.rule == rule })
             core.sinkSeeds.addAll(sinkSeedsFor(sink, key, node))
     }
 
@@ -225,16 +225,16 @@ class HandOffTest {
             val q = f.pattern(y, tail = Tail.ANY, mark = u)
             val excluded = f.pattern(returned, mark = t)
             val alternatives = listOf(
-                SinkRule(demandRule, 0, listOf(p, q, p)),
-                SinkRule(demandRule, 1, listOf(p)),
-                SinkRule(demandRule, 2, listOf(ZERO_PATTERN)),
-                SinkRule(confirmedRule, 0, listOf(excluded)),
-                SinkRule(unmatchedRule, 0, listOf(excluded)),
+                SinkRule(demandRule, listOf(p, q, p)),
+                SinkRule(demandRule, listOf(p)),
+                SinkRule(demandRule, listOf(ZERO_PATTERN)),
+                SinkRule(confirmedRule, listOf(excluded)),
+                SinkRule(unmatchedRule, listOf(excluded)),
             )
             f.finite.exitRules(2, ExitRules(rules(alternatives), false, emptySet()))
-            witness(f, a, demandRule, 2, alternative = 0)
-            witness(f, a, demandRule, 2, alternative = 1)
-            witness(f, b, demandRule, 2, alternative = 0)
+            witness(f, a, demandRule, 2)
+            witness(f, a, demandRule, 2)
+            witness(f, b, demandRule, 2)
             witness(f, a, confirmedRule, 2, confirmed = true)
             val result = f.result()
             val handOff = HandOff.of(f.config, result, f.shared)
@@ -261,8 +261,8 @@ class HandOffTest {
             val otherRule = rule("other")
             val u = MarkSlot.Concrete(f.mark("U"))
             val q = f.pattern(y, tail = Tail.ANY, mark = u)
-            f.finite.exitRules(2, ExitRules(rules(listOf(SinkRule(demandRule, 0, listOf(q)),
-                SinkRule(otherRule, 0, listOf(q)))), false, emptySet()))
+            f.finite.exitRules(2, ExitRules(rules(listOf(SinkRule(demandRule, listOf(q)),
+                SinkRule(otherRule, listOf(q)))), false, emptySet()))
             witness(f, a, demandRule, 2)
             val fieldG = f.field("g")
             val fieldH = f.field("h")
@@ -298,7 +298,7 @@ class HandOffTest {
             val builder = RulePredicate.Builder(f.cancellation)
             val predicate = builder.build(builder.or(listOf(builder.leaf(first), builder.leaf(unwitnessed))))
             val id = RuleOccurrenceId(FormKey(FormOwner(), witnessed.method, null, f.inst(2)), RuleKind.EXIT_SINK, 0)
-            val sink = SinkRule(reportRule, 0, predicate.leaves, id, predicate)
+            val sink = SinkRule(reportRule, predicate.leaves, id, predicate)
             f.finite.exitRules(2, ExitRules(rules(listOf(sink)), false, emptySet()))
             f.core(witnessed).sinkSeeds.addAll(sinkSeedsFor(sink, witnessed, f.inst(2)))
             val result = f.result()
@@ -321,8 +321,8 @@ class HandOffTest {
             val rule = rule("same rule at two places")
             val called = f.pattern(x, listOf(f.field("call")))
             val elsewhere = f.pattern(x, listOf(f.field("exit")))
-            val callSink = SinkRule(rule, 0, listOf(called))
-            val exitSink = SinkRule(rule, 1, listOf(elsewhere))
+            val callSink = SinkRule(rule, listOf(called))
+            val exitSink = SinkRule(rule, listOf(elsewhere))
             f.finite.call(1, CallPlan(emptySet(), listOf(CallStage.Edges(CallPoint.BEFORE, CallPoint.AFTER,
                 StageKind.PASS_OVER, summary(ZERO_KEEP))), listOf(callSink), CallPoint.BEFORE, CallPoint.AFTER))
             f.finite.exitRules(2, ExitRules(rules(listOf(exitSink)), false, emptySet()))
@@ -339,9 +339,9 @@ class HandOffTest {
     fun `unconditional native entry call and exit sink witnesses add no requirement seed`(): Unit {
         HandOffFixtures().use { f ->
             val key = f.key("unconditional context")
-            val entry = SinkRule(rule("entry"), 0, listOf(ZERO_PATTERN))
-            val call = SinkRule(rule("call"), 0, listOf(ZERO_PATTERN))
-            val exit = SinkRule(rule("exit"), 0, listOf(ZERO_PATTERN))
+            val entry = SinkRule(rule("entry"), listOf(ZERO_PATTERN))
+            val call = SinkRule(rule("call"), listOf(ZERO_PATTERN))
+            val exit = SinkRule(rule("exit"), listOf(ZERO_PATTERN))
             f.finite.entryRules(rules(listOf(entry), summary(ZERO_KEEP)))
             f.finite.call(1, CallPlan(emptySet(), listOf(CallStage.Edges(CallPoint.BEFORE, CallPoint.AFTER,
                 StageKind.PASS_OVER, summary(ZERO_KEEP))), listOf(call), CallPoint.BEFORE, CallPoint.AFTER))

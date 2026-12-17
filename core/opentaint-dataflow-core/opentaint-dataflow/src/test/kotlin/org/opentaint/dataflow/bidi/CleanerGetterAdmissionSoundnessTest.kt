@@ -47,7 +47,7 @@ class CleanerGetterAdmissionSoundnessTest {
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(ZERO_KEEP,
                     starEdge(ret, emptyList(), r, emptyList()), starEdge(arg, emptyList(), a, emptyList()))),
             ), emptyList(), BEFORE, AFTER))
-            val observation = SinkRule(f.rule("getter observation"), 0,
+            val observation = SinkRule(f.rule("getter observation"),
                 listOf(p.pattern(r, tail = Tail.ANY, mark = t)))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(observation)), false, emptySet()))

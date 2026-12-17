@@ -38,8 +38,8 @@ class CallerStateAcceptanceTest {
             val afterResult = PathEdge(ZERO_FACT, returned.fact, ExclusionSet.Empty)
             f.program.entry(release, RuleStatement(f.summary(ZERO_KEEP, releaseResult), emptyList()))
             f.program.entry(after, RuleStatement(f.summary(ZERO_KEEP, afterResult), emptyList()))
-            val releaseSink = SinkRule(f.rule("release state sink"), 0, listOf(state, returned))
-            val afterSink = SinkRule(f.rule("after state sink"), 0, listOf(state, returned))
+            val releaseSink = SinkRule(f.rule("release state sink"), listOf(state, returned))
+            val afterSink = SinkRule(f.rule("after state sink"), listOf(state, returned))
             fun exit(sink: SinkRule): ExitRules = ExitRules(
                 RuleStatement(StatementSummary.EMPTY, listOf(sink)), true, emptySet())
             f.program.exit(release, 1, exit(releaseSink))

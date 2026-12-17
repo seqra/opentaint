@@ -9,8 +9,6 @@ import org.opentaint.dataflow.bidi.engine.RunResult
 import org.opentaint.dataflow.bidi.engine.RunStatus
 import java.util.Collections
 
-enum class DemandCause { FIELD_LIMIT_CUT, MAY_TARGET, CLEANER_ROW, MUST_RECORD, DEMAND_INPUT }
-
 /** A completed run's owned keys and counts. No edge or run store is retained. */
 class Frontier(
     val run: Int,
@@ -23,14 +21,10 @@ class Frontier(
     val seeds: Int,
     zeroOnly: Set<MethodKey>,
     val zeroOnlyEdges: Long,
-    demandByCause: Map<DemandCause, Long>? = null,
 ) {
     val analysed: Set<MethodKey> = Collections.unmodifiableSet(LinkedHashSet(analysed))
     val demandEdges: Map<MethodKey, Int> = Collections.unmodifiableMap(LinkedHashMap(demandEdges))
     val zeroOnly: Set<MethodKey> = Collections.unmodifiableSet(LinkedHashSet(zeroOnly))
-    val demandByCause: Map<DemandCause, Long>? = demandByCause?.let {
-        Collections.unmodifiableMap(LinkedHashMap(it))
-    }
 }
 
 /** The barrier reads counters only after all method owners have joined and frozen. */
@@ -74,5 +68,4 @@ fun Frontier.log() {
             "$reportedSinks, seeds $seeds, zero only ${zeroOnly.size} ($zeroOnlyEdges edges)"
     }
     frontierLogger.debug { "Run $run frontier: analysed $analysed; demand edges $demandEdges" }
-    demandByCause?.let { frontierLogger.info { "Run $run demand-layer results per cause: $it" } }
 }

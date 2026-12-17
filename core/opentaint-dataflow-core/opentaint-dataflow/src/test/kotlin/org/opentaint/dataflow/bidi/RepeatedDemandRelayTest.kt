@@ -43,7 +43,7 @@ class RepeatedDemandRelayTest {
             CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, summary(starEdge(ret, emptyList(), localOut, emptyList()), ZERO_KEEP))
         ), emptyList(), BEFORE, AFTER))
-        val sink = SinkRule(f.rule("deep relay sink"), 0, listOf(p.pattern(localOut, mark = mark)))
+        val sink = SinkRule(f.rule("deep relay sink"), listOf(p.pattern(localOut, mark = mark)))
         p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         // Explicit normal pass models. No overwrite/kill/alias semantics are added.
         p.statement(relay, 1, summary(keepEdge(arg), starEdge(arg, emptyList(), temp, chain)))

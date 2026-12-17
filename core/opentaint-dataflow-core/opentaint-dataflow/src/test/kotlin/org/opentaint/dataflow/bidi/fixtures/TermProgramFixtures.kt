@@ -78,7 +78,7 @@ internal object TermProgramFixtures {
         p.entry(root, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT,
             PathFact(locals.first(), path(case.producer), case.producerTail, mark), ExclusionSet.Empty)), emptyList()))
         repeat(case.calls) { call(root, it + 1, locals[it], locals[it + 1], callee) }
-        val observer = SinkRule(f.rule("observe"), 0,
+        val observer = SinkRule(f.rule("observe"),
             listOf(p.pattern(locals.last(), path(case.sinkPath), tail = case.sinkTail, mark = mark)))
         p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observer)), false, emptySet()))
@@ -135,7 +135,7 @@ internal object TermProgramFixtures {
                 CallStage.Actions(RETURNED,REWRITTEN,emptyList()),
                 CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,summary(starEdge(ret,emptyList(),localRet,emptyList()),ZERO_KEEP))
             ),emptyList(),BEFORE,AFTER))
-            val sinkT=SinkRule(f.rule("common T sink"),0,listOf(p.pattern(localRet,mark=t)))
+            val sinkT=SinkRule(f.rule("common T sink"),listOf(p.pattern(localRet,mark=t)))
             p.call(main,4,CallPlan(setOf(localRet),listOf(
                 CallStage.Edges(BEFORE,BOUND,BIND_IN,summary(keepEdge(localRet),ZERO_KEEP)),
                 CallStage.Actions(BOUND,ADDED,emptyList()),
@@ -144,7 +144,7 @@ internal object TermProgramFixtures {
                 CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,summary(keepEdge(localRet),ZERO_KEEP))
             ),listOf(sinkT),BEFORE,AFTER))
             p.statement(main,5,summary(keepEdge(localRet),starEdge(localRet,emptyList(),after,depth)))
-            val sinkU=SinkRule(f.rule("delayed U sink"),0,listOf(p.pattern(after,depth + names(uSink),mark=u)))
+            val sinkU=SinkRule(f.rule("delayed U sink"),listOf(p.pattern(after,depth + names(uSink),mark=u)))
             p.exit(main,6,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(sinkU)),false,emptySet()))
             val sharedEdges=listOf(
                 starEdge(arg,emptyList(),ret,emptyList()),

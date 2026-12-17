@@ -383,7 +383,6 @@ class JIRRuleFormsTest : BasicTestUtils() {
         val rule = v.sink(listOf(AssignMark(RuleMark("U"), any(Result))))
         val sink = sinks(rule, RuleConditionRewriter.trueExpr).single()
         assertSame(rule, sink.rule)
-        assertEquals(0, sink.alternative)
         assertEquals(listOf(ZERO_PATTERN), sink.patterns)
         assertTrue(sink.unconditional)
         assertTrue(sink.seedPatterns().isEmpty())

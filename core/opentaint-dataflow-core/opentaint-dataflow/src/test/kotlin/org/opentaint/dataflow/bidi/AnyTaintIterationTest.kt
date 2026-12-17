@@ -218,7 +218,6 @@ class AnyTaintIterationTest {
                     .map { it.method }.toSet(), frontier.analysed)
                 assertEquals(f.results[frontier.run - 1].analyzers.map { it.key }.toSet() - frontier.analysed,
                     frontier.zeroOnly)
-                assertNull(frontier.demandByCause)
             }
             return final to frontiers
         }
@@ -271,7 +270,7 @@ class AnyTaintIterationTest {
             f.program.call(root, 1, call(f, get, value, argument))
             val rule = f.rule("G sinkAny")
             val literal = f.program.pattern(result, tail = Tail.ANY, mark = t)
-            sink(f, root, 2, SinkRule(rule, 0, listOf(literal)))
+            sink(f, root, 2, SinkRule(rule, listOf(literal)))
             val runs = SequenceRun(f, listOf(root, get), listOf(AccessPathBase.Zero, value, argument, result))
             val (report, frontiers) = runs.analyze(root, listOf(1, 1, 2), mapOf("G sinkAny" to HistoricalState.CONFIRMED),
                 "Earlier D6X/DRXs: AnyTaintExCases2.G.run3_confirmed_handoff")
@@ -324,7 +323,7 @@ class AnyTaintIterationTest {
             val src = source(f, root, PathFact(value, emptyList(), Tail.ANY_TAINT, t))
             f.program.call(root, 1, call(f, use, value, argument))
             val rule = f.rule("C sinkAny name")
-            sink(f, use, 1, SinkRule(rule, 0, listOf(f.program.pattern(argument, listOf(name), Tail.ANY, t))))
+            sink(f, use, 1, SinkRule(rule, listOf(f.program.pattern(argument, listOf(name), Tail.ANY, t))))
             val runs = SequenceRun(f, listOf(root, use), listOf(AccessPathBase.Zero, value, argument, result))
             val (report, frontiers) = runs.analyze(root, listOf(1, 1, 2), mapOf("C sinkAny name" to HistoricalState.CONFIRMED),
                 "Earlier D6X/DRXs: AnyTaintExCases2.C.run3_confirmed_handoff")
@@ -362,7 +361,7 @@ class AnyTaintIterationTest {
             f.program.statement(id, 1, MicroEdgeBuilder().apply { move(result, argument) }.build())
             f.program.call(root, 1, call(f, id, value, argument))
             val rule = f.rule("I sinkAny")
-            sink(f, root, 2, SinkRule(rule, 0, listOf(f.program.pattern(result, tail = Tail.ANY, mark = t))))
+            sink(f, root, 2, SinkRule(rule, listOf(f.program.pattern(result, tail = Tail.ANY, mark = t))))
             val runs = SequenceRun(f, listOf(root, id), listOf(AccessPathBase.Zero, value, argument, result))
             val (report, frontiers) = runs.analyze(root, listOf(1, 1, 2), mapOf("I sinkAny" to HistoricalState.CONFIRMED),
                 "Earlier D6X/DRXs: AnyTaintExCases2.I.run1_confirmed")
@@ -410,8 +409,8 @@ class AnyTaintIterationTest {
             f.program.call(root, 1, call(f, wrapper ?: set, value, argument, returnFrom = argument, returnTo = result))
             val overwritten = f.rule("S name")
             val admitted = f.rule("S email")
-            sink(f, root, 2, SinkRule(overwritten, 0, listOf(f.program.pattern(result, listOf(name), Tail.ANY, t))),
-                SinkRule(admitted, 0, listOf(f.program.pattern(result, listOf(email), Tail.ANY, t))))
+            sink(f, root, 2, SinkRule(overwritten, listOf(f.program.pattern(result, listOf(name), Tail.ANY, t))),
+                SinkRule(admitted, listOf(f.program.pattern(result, listOf(email), Tail.ANY, t))))
             val runs = SequenceRun(f, listOfNotNull(root, set, wrapper), listOf(AccessPathBase.Zero, value, argument, result))
             val (report, frontiers) = runs.analyze(root, listOf(1, 1, 2), mapOf("S email" to HistoricalState.CONFIRMED),
                 "Earlier D6X/DRXs: AnyTaintExCases.S.run1_email_confirmed; SD.run1_email_confirmed")
@@ -482,9 +481,9 @@ class AnyTaintIterationTest {
             val admittedU = f.rule("F76 exact k U")
             val excluded = f.rule("F76 excluded name T")
             sink(f, root, 8,
-                SinkRule(admittedT, 0, listOf(f.program.pattern(result, path, mark = t))),
-                SinkRule(admittedU, 0, listOf(f.program.pattern(outU, path, mark = u))),
-                SinkRule(excluded, 0, listOf(f.program.pattern(outBlocked, path, mark = t))))
+                SinkRule(admittedT, listOf(f.program.pattern(result, path, mark = t))),
+                SinkRule(admittedU, listOf(f.program.pattern(outU, path, mark = u))),
+                SinkRule(excluded, listOf(f.program.pattern(outBlocked, path, mark = t))))
             val runs = SequenceRun(f, listOf(root, factory), listOf(AccessPathBase.Zero, value, argument, result,
                 returned, readT, readU, blocked, outU, outBlocked))
             val (report, frontiers) = runs.analyze(root, listOf(1, 1, 2), mapOf(
@@ -556,7 +555,7 @@ class AnyTaintIterationTest {
                 ExclusionSet.Empty)
             f.program.statement(root, 1, f.summary(ruleEdge))
             val rule = f.rule("source versus pass sinkAny")
-            sink(f, root, 2, SinkRule(rule, 0, listOf(f.program.pattern(result, tail = Tail.ANY, mark = t))))
+            sink(f, root, 2, SinkRule(rule, listOf(f.program.pattern(result, tail = Tail.ANY, mark = t))))
             val runs = SequenceRun(f, listOf(root), listOf(AccessPathBase.Zero, value, result))
             val (report, frontiers) = runs.analyze(root, listOf(1, 1, 2))
             val expected = Conclusion(ruleEdge.to, ExclusionSet.Empty, !isSource)
@@ -618,7 +617,7 @@ class AnyTaintIterationTest {
             f.program.call(root, 1, call(f, callee, value, argument))
             val rule = f.rule("AP5 f.n sink")
             val exact = f.program.pattern(result, listOf(outer, n), mark = t)
-            sink(f, root, 2, SinkRule(rule, 0, listOf(exact)))
+            sink(f, root, 2, SinkRule(rule, listOf(exact)))
             val runs = SequenceRun(f, listOf(root, callee), listOf(AccessPathBase.Zero, value, argument, result, p))
             val (report, frontiers) = runs.analyze(root, listOf(1, 1, 2))
             val initialFlow = f.program.pattern(argument, tail = Tail.STAR, mark = MarkSlot.STAR)

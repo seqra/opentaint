@@ -201,14 +201,12 @@ class NormalRuleContributorStoreTest {
             NormalRuleContributors.stableSite(source, ResumeSite.StatementInput(operation.copy(action = action))))
     }
 
-    @Test fun `legacy sink descriptors distinguish sink alternatives`() {
+    @Test fun `legacy sink descriptors keep one stable site for each statement`() {
         val field = f.field("f")
         val path = mutableListOf(field)
         val literal = f.pattern(path = path)
         val other = f.pattern(AccessPathBase.Argument(1))
         val sink = localSink(listOf(literal, other))
-        assertNotEquals(NormalRuleDescriptor.legacySink(sink),
-            NormalRuleDescriptor.legacySink(localSink(sink.patterns, alternative = 1, rule = sink.rule)))
         val legacy = NormalRuleDescriptor.legacySink(sink)
         assertEquals(NormalRuleContributors.stableSite(legacy, site(1)),
             NormalRuleContributors.stableSite(legacy, site(8)))

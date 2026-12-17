@@ -24,7 +24,7 @@ class CurrentSequenceTest {
         f.program.entry(key, RuleStatement(f.summary(ZERO_KEEP, *edges), emptyList()))
     }
     private fun sink(f: DriverFixtures, id: String, p: Pattern): SinkRule =
-        SinkRule(f.rule(id), 0, listOf(p))
+        SinkRule(f.rule(id), listOf(p))
     private fun exit(f: DriverFixtures, key: MethodKey, index: Int, vararg sinks: SinkRule) {
         f.program.exit(key, index, ExitRules(RuleStatement(StatementSummary.EMPTY,
             sinks.toList()), false, emptySet()))
@@ -183,7 +183,7 @@ class CurrentSequenceTest {
         for (status in listOf(RunStatus.TIMEOUT, RunStatus.OOM, RunStatus.FAILED)) DriverFixtures().use { f ->
             val confirmed = f.confirmed()
             val demand = f.persistentDemand()
-            val unconditional = SinkRule(confirmed.rule, 0, listOf(ZERO_PATTERN))
+            val unconditional = SinkRule(confirmed.rule, listOf(ZERO_PATTERN))
             f.program.exit(confirmed.root, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(unconditional)), false, emptySet()))
             val visited = ArrayList<Int>()
             var retainedBeforeFailure: NormalTargetView = NormalTargetView.EMPTY

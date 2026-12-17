@@ -33,15 +33,17 @@ class AddedFactStore(private val m: ApManager) {
     private val index = AddedFactIndex(m.cancellation)
     private val ops = ApOps(m)
     private var activeView: View? = null
+    private val handles = HashMap<Pair<CallerRef, GroupKey>, Int>()
 
     data class Snapshot(val handle: Int, val ref: CallerRef, val group: GroupKey, val facts: Facts)
     data class Update(val handle: Int, val ref: CallerRef, val group: GroupKey, val facts: Facts, val delta: Facts)
 
     fun addUpdate(ref: CallerRef, linkLayer: Layer, added: Facts): Update? {
-        val before = activeView?.let { view -> { handle: Int, old: AddedFactAccumulator.Snapshot ->
-            view.beforeChange(handle, old)
-        } }
-        val update = values.add(ref, linkLayer, added, before) ?: return null
+        val view = activeView
+        val prior = if (view == null) null else handles[ref to added.groupKey]?.let { it to values.snapshot(it) }
+        val update = values.add(ref, linkLayer, added) ?: return null
+        handles.putIfAbsent(ref to update.snapshot.group, update.handle)
+        if (prior != null && !update.newGroup) view?.beforeChange(prior.first, prior.second)
         m.forEachLeafPosition(update.delta) { base, path -> index.add(base, path, update.handle) }
         return Update(update.handle, update.snapshot.ref, update.snapshot.group, update.snapshot.facts, update.delta)
     }

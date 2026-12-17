@@ -400,7 +400,7 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
         fun summary(s: StatementSummary): String = "touched=${s.touched} edges=${s.edges.map(::edge)} " +
             "operandFilters=${s.typeFilters.map { (base, f) -> "$base:${f.may.javaClass.name}/markPolicy=${f.markPolicy != null}" }} " +
             "resultFilters=${s.resultFilters.map { (base, f) -> "$base:${f.may.javaClass.name}/markPolicy=${f.markPolicy != null}" }}"
-        fun sink(s: SinkRule): String = "rule=${s.rule.id} alternative=${s.alternative} patterns=${s.patterns.map(::pattern)}"
+        fun sink(s: SinkRule): String = "rule=${s.rule.id} patterns=${s.patterns.map(::pattern)}"
         fun rules(r: RuleStatement): String = "summary={${summary(r.summary)}} sinks=${r.sinks.map(::sink)}"
         fun cleaner(c: Cleaner): String {
             val path = c.path?.toIntArray()?.toList()

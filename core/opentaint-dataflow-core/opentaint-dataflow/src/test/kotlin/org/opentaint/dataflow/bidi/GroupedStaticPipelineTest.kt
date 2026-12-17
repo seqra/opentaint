@@ -54,7 +54,7 @@ class GroupedStaticPipelineTest {
             p.call(main, 2, call(f, wrapper))
             p.call(wrapper, 1, call(f, deep))
             p.call(deep, 1, call(f, getter, local))
-            val sink = SinkRule(f.rule("sink T"), 0, listOf(p.pattern(argument, mark = mark)))
+            val sink = SinkRule(f.rule("sink T"), listOf(p.pattern(argument, mark = mark)))
             p.call(deep, 2, CallPlan(setOf(AccessPathBase.Zero, local, argument), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN,
                     f.summary(ZERO_KEEP, starEdge(local, emptyList(), argument, emptyList()))),

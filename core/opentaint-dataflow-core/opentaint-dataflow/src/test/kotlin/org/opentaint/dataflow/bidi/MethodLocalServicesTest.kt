@@ -99,7 +99,7 @@ class MethodLocalServicesTest {
         for (projected in listOf(false, true)) MethodAnalysisFixtures().use { f ->
             val full = sink(listOf(f.pattern()))
             val grouped = full.patterns.map { pattern -> pattern.copy(fact = pattern.fact.copy(mark = f.groupMark())) }
-            val selected = if (projected) SinkRule(full.rule, full.alternative, grouped) else full
+            val selected = if (projected) SinkRule(full.rule, grouped) else full
             if (projected) f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(full)), false, emptySet()))
             val (actor, service) = core(f)
             val premise = f.manager.initial(f.run1Pattern())
@@ -302,5 +302,5 @@ class MethodLocalServicesTest {
             override val message = "local service test"
             override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
         }
-    }, 0, patterns)
+    }, patterns)
 }

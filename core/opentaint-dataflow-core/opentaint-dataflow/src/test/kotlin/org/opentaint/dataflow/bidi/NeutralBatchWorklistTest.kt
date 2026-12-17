@@ -113,20 +113,6 @@ class NeutralBatchWorklistTest {
     }
 
     @Test
-    fun `scalar fallback consumes one mark and retains a counted continuation`() {
-        val queue = work()
-        listOf(t, u, v).forEach { queue.add(delta(it)) }
-        val observed = buildSet {
-            repeat(3) { index ->
-                add(mark(queue.removeNext()))
-                assertEquals(index == 2, queue.isEmpty)
-            }
-        }
-        assertEquals(setOf(t, u, v), observed)
-        assertEquals(0, queue.size)
-    }
-
-    @Test
     fun `clear releases the pending cohort index and the queue together`() {
         val queue = work()
         queue.add(delta(t))

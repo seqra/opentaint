@@ -541,7 +541,7 @@ internal class JIRRuleForms(
     fun sinks(rule: TaintConfigurationSink, cond: ExprOrConstant, id: RuleOccurrenceId): List<SinkRule> {
         val predicate = predicate(rule, cond)
         if (predicate.isFalse) return emptyList()
-        return listOf(SinkRule(rule, 0, if (predicate.isTrue) listOf(ZERO_PATTERN) else predicate.leaves,
+        return listOf(SinkRule(rule, if (predicate.isTrue) listOf(ZERO_PATTERN) else predicate.leaves,
             id, predicate))
     }
 

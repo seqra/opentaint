@@ -117,7 +117,7 @@ class DriverFixtures(threads: Int = 1, markDeclarations: MarkDeclarations = COMM
         val mark = MarkSlot.Concrete(program.mark("confirmed T"))
         val base = AccessPathBase.LocalVar(0)
         val source = PathEdge(ZERO_FACT, PathFact(base, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)
-        val sink = SinkRule(rule("confirmed sink"), 0, listOf(program.pattern(base, mark = mark)))
+        val sink = SinkRule(rule("confirmed sink"), listOf(program.pattern(base, mark = mark)))
         program.entry(root, sourceRules(source))
         program.exit(root, 1, exitSink(sink))
         return ProgramCase(root, sink.rule, program.inst(root, 1), source)
@@ -130,7 +130,7 @@ class DriverFixtures(threads: Int = 1, markDeclarations: MarkDeclarations = COMM
         val base = AccessPathBase.LocalVar(0)
         val source = PathEdge(ZERO_FACT, PathFact(base, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)
         val may = PathEdge(source.to, PathFact(AccessPathBase.Return, emptyList(), Tail.ANY, mark), ExclusionSet.Empty)
-        val sink = SinkRule(rule("persistent sink"), 0,
+        val sink = SinkRule(rule("persistent sink"),
             listOf(program.pattern(AccessPathBase.Return, tail = Tail.ANY, mark = mark)))
         program.entry(root, sourceRules(source))
         program.statement(root, 1, summary(may))
@@ -144,7 +144,7 @@ class DriverFixtures(threads: Int = 1, markDeclarations: MarkDeclarations = COMM
         val mark = MarkSlot.Concrete(program.mark("refining T"))
         val path = listOf(program.field("a"), program.field("b"))
         val source = PathEdge(ZERO_FACT, PathFact(AccessPathBase.Return, path, Tail.EXACT, mark), ExclusionSet.Empty)
-        val sink = SinkRule(rule("refining sink"), 0, listOf(Pattern(source.to, ExclusionSet.Empty)))
+        val sink = SinkRule(rule("refining sink"), listOf(Pattern(source.to, ExclusionSet.Empty)))
         program.entry(root, sourceRules(source))
         program.exit(root, 1, exitSink(sink))
         return ProgramCase(root, sink.rule, program.inst(root, 1), source)
@@ -162,7 +162,7 @@ class DriverFixtures(threads: Int = 1, markDeclarations: MarkDeclarations = COMM
         val u = MarkSlot.Concrete(program.mark("joint U"))
         val source = PathEdge(ZERO_FACT, PathFact(first, emptyList(), Tail.EXACT, t), ExclusionSet.Empty)
         val other = PathEdge(ZERO_FACT, PathFact(second, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)
-        val sink = SinkRule(rule("unsupported joint sink"), 0,
+        val sink = SinkRule(rule("unsupported joint sink"),
             listOf(program.pattern(arg0, mark = t), program.pattern(arg1, mark = u)))
         program.entry(root, RuleStatement(summary(ZERO_KEEP, source, other), emptyList()))
         fun call(value: AccessPathBase, argument: AccessPathBase) = CallPlan(setOf(value), listOf(
@@ -219,7 +219,7 @@ class DriverFixtures(threads: Int = 1, markDeclarations: MarkDeclarations = COMM
             listOf(MicroEdge.of(keepEdge(temporary)), MicroEdge.of(starEdge(temporary, listOf(r), value, emptyList()))), emptyMap()))
         program.call(reader, 3, resolved(sinkMethod, summary(starEdge(value, emptyList(), argument, emptyList()), ZERO_KEEP),
             summary(ZERO_KEEP), setOf(value), Cleaner(argument, program.ap.path(listOf(h, g)), CleanReach.AT_AND_BELOW, taint)))
-        val sink = SinkRule(rule("DLINK sink"), 0, listOf(program.pattern(argument, listOf(g, h), mark = mark)))
+        val sink = SinkRule(rule("DLINK sink"), listOf(program.pattern(argument, listOf(g, h), mark = mark)))
         program.call(sinkMethod, 1, CallPlan(setOf(argument), listOf(
             CallStage.Edges(BEFORE, BOUND, BIND_IN, summary(keepEdge(argument), ZERO_KEEP)),
             CallStage.Actions(BOUND, ADDED, emptyList()),

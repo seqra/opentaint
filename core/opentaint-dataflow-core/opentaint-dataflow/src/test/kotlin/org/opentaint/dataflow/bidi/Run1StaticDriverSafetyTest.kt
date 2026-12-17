@@ -125,7 +125,7 @@ class Run1StaticDriverSafetyTest {
     }
 
     private fun sink(f: DriverFixtures, id: String, path: List<Int>, mark: TaintMark, tail: Tail = Tail.EXACT): SinkRule =
-        SinkRule(f.rule(id),0,listOf(f.program.pattern(STATIC,path,tail,MarkSlot.Concrete(mark))))
+        SinkRule(f.rule(id),listOf(f.program.pattern(STATIC,path,tail,MarkSlot.Concrete(mark))))
 
     private fun staticExit(f: DriverFixtures, owner: MethodKey, index: Int, vararg sinks: SinkRule): ExitRules {
         val checks = sinks.flatMap { it.patterns }.mapIndexed { ordinal, pattern ->

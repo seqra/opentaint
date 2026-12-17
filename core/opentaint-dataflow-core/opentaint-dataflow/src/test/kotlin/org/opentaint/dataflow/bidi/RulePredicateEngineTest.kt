@@ -41,7 +41,7 @@ class RulePredicateEngineTest {
         return SourceRuleOccurrence(id, predicate, listOf(SourceAction(ActionId(id, ActionRole.SOURCE, 0), target)))
     }
     private fun sink(f: MethodAnalysisFixtures, predicate: RulePredicate, ordinal: Int = 0): SinkRule =
-        SinkRule(reportRule, 0, predicate.leaves, id(f, RuleKind.CALL_SINK, ordinal), predicate)
+        SinkRule(reportRule, predicate.leaves, id(f, RuleKind.CALL_SINK, ordinal), predicate)
 
     @Test fun `run1 source conjunction emits each original only after complete admission and keeps fixed target`() {
         for (order in listOf(listOf(0, 1), listOf(1, 0))) MethodAnalysisFixtures().use { f ->

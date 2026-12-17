@@ -176,8 +176,8 @@ class DtestK1FixedTest {
             PathEdge(PathFact(u, emptyList(), Tail.EXACT, t), PathFact(c, emptyList(), Tail.ANY, t), none)))
         call(f, root, 2, k, v, x, x1)
         call(f, root, 3, k, c, x, x2)
-        val sinkV = SinkRule(f.rule("sink v"), 0, listOf(p.pattern(x1, tail = Tail.ANY, mark = t)))
-        val sinkC = SinkRule(f.rule("sink c"), 0, listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
+        val sinkV = SinkRule(f.rule("sink v"), listOf(p.pattern(x1, tail = Tail.ANY, mark = t)))
+        val sinkC = SinkRule(f.rule("sink c"), listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
         p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkV, sinkC)),
             false, emptySet()))
         val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)
@@ -259,8 +259,8 @@ class DtestK1FixedTest {
             PathEdge(PathFact(u, emptyList(), Tail.EXACT, t), PathFact(c, emptyList(), Tail.ANY, t), none)))
         call(f, root, 2, k, v, x, x1)
         call(f, root, 3, k, c, x, x2)
-        val sinkV = SinkRule(f.rule("sink v"), 0, listOf(p.pattern(x1, tail = Tail.ANY, mark = t)))
-        val sinkC = SinkRule(f.rule("sink c"), 0, listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
+        val sinkV = SinkRule(f.rule("sink v"), listOf(p.pattern(x1, tail = Tail.ANY, mark = t)))
+        val sinkC = SinkRule(f.rule("sink c"), listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
         p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkV, sinkC)),
             false, emptySet()))
         val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)

@@ -28,7 +28,7 @@ class ReachedSinkObservationTest {
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val pattern = f.pattern(AccessPathBase.Argument(0), tail = Tail.EXACT)
             val initial = f.manager.initial(pattern)
-            val sink = SinkRule(rule(), 0, listOf(pattern))
+            val sink = SinkRule(rule(), listOf(pattern))
             actor.localServices.checkSinks(initial, f.inst(1),
                 f.manager.factsOf(pattern.fact, pattern.exclusion, Layer.DEMAND), listOf(sink))
             val observed = actor.reachedSinkReportIds.single()
@@ -44,7 +44,7 @@ class ReachedSinkObservationTest {
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val pattern = f.pattern(AccessPathBase.Argument(0), tail = Tail.EXACT)
             val initial = f.manager.initial(pattern)
-            val sink = SinkRule(rule(), 0, listOf(pattern))
+            val sink = SinkRule(rule(), listOf(pattern))
             for (at in listOf(1, 2)) actor.localServices.checkSinks(initial, f.inst(at),
                 f.manager.factsOf(pattern.fact, pattern.exclusion, Layer.DEMAND), listOf(sink))
             assertEquals(setOf(TargetSummary(initial, Target.DemandTarget)), actor.targets,
@@ -61,7 +61,7 @@ class ReachedSinkObservationTest {
         MethodAnalysisFixtures(graph, normalExit = 5).use { f ->
             val base = AccessPathBase.Argument(0)
             val pattern = f.pattern(base, tail = Tail.EXACT)
-            val sink = SinkRule(rule(), 0, listOf(pattern))
+            val sink = SinkRule(rule(), listOf(pattern))
             val identity = StatementSummary.identities(listOf(base))
             f.call(3, CallPlan(setOf(base), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, identity),

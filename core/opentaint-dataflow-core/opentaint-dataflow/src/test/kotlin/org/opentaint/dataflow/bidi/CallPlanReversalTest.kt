@@ -45,7 +45,7 @@ class CallPlanReversalTest {
             if (filtered) touched.associateWith { filter } else emptyMap(),
             if (filtered) touched.associateWith { filter } else emptyMap())
     }
-    private fun sink(alternative: Int = 0): SinkRule {
+    private fun sink(): SinkRule {
         val rule = object : CommonTaintConfigurationSink {
             override val id = "sink"
             override val meta = object : CommonTaintConfigurationSinkMeta {
@@ -53,7 +53,7 @@ class CallPlanReversalTest {
                 override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
             }
         }
-        return SinkRule(rule, alternative, listOf(Pattern(exact(x), ExclusionSet.Empty)))
+        return SinkRule(rule, listOf(Pattern(exact(x), ExclusionSet.Empty)))
     }
     private fun item(base: AccessPathBase = x, path: List<Int> = p(), demand: Boolean = false,
                      candidate: Boolean? = null, mark: MarkSlot = mt) =

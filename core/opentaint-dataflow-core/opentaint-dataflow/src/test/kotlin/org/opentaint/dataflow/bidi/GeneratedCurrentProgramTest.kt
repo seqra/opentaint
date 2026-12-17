@@ -117,7 +117,7 @@ class GeneratedCurrentProgramTest {
                 tail = Tail.ANY, mark = if (abstract) MarkSlot.STAR else t)
             val exit = f.pattern(if (index == 2) x else ret, tail = Tail.ANY,
                 mark = if (abstract) MarkSlot.STAR else t)
-            val sink = SinkRule(rule("read-$seed"), 0, listOf(f.pattern(ret, suffix, mark = t)))
+            val sink = SinkRule(rule("read-$seed"), listOf(f.pattern(ret, suffix, mark = t)))
             f.exit(caller, 2, ExitRules(RuleStatement(summary(keepEdge(ret), ZERO_KEEP), listOf(sink)), false, emptySet()))
             val demand = listOf(callee to DemandPattern(entry, exit),
                 caller to DemandPattern(ZERO_PATTERN, f.pattern(ret, tail = Tail.ANY, mark = t)))

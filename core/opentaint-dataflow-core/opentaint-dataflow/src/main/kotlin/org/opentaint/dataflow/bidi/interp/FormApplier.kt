@@ -21,7 +21,6 @@ data class AcceptedSource<P,F>(val at: Place, val edge: MicroEdge,
 interface FactAlgebra<P, F> {
     fun base(c: F): AccessPathBase
     fun filter(c: F, filter: TypeFilter): F?
-    fun filtered(premise: P, before: F, after: F) = Unit
     fun operationResult(me: MicroEdge?, premise: P, input: F, result: F, at: Place, out: (P, F) -> Unit) = out(premise, result)
     fun applyEdge(me: MicroEdge, c: F, premise: P, statementEdge: Boolean, out: (P, F) -> Unit)
     fun reached(s: StatementSummary, premise: P, c: F, at: Place) = Unit
@@ -59,10 +58,10 @@ class FormApplier<P, F>(private val alg: FactAlgebra<P, F>) {
     fun stage(s: StatementSummary, premise: P, c: F, at: Place, emit: (P, F, MicroEdge?) -> Unit) {
         val place = at.copy(staticOperations = s.staticOperations)
         alg.reached(s, premise, c, place)
-        val input = filterBy(s.typeFilters, premise, c) ?: return
+        val input = filterBy(s.typeFilters, c) ?: return
         for (me in s.edgesOf(alg.base(input))) {
             micro(me, input, premise, place) { pr, result ->
-                filterBy(s.resultFilters, pr, result)?.let { filtered ->
+                filterBy(s.resultFilters, result)?.let { filtered ->
                     alg.operationResult(me, pr, input, filtered, place) { outputPremise, output -> emit(outputPremise, output, me) }
                 }
             }
@@ -79,16 +78,16 @@ class FormApplier<P, F>(private val alg: FactAlgebra<P, F>) {
     private fun source(s: StatementSummary, source: SourceRuleOccurrence, premise: P, c: F,
                        at: Place, sink: (P, F) -> Unit) {
         alg.sourcePredicateActionsAt(source, premise, c, at.copy(staticOperations = s.staticOperations)) { pr, result, action ->
-            filterBy(s.resultFilters, pr, result)?.let { filtered ->
+            filterBy(s.resultFilters, result)?.let { filtered ->
                 alg.operationResult(null, pr, c, filtered,
                     at.copy(staticOperations = s.staticOperations, completedAction = action), sink)
             }
         }
     }
 
-    private fun filterBy(filters: Map<AccessPathBase, TypeFilter>, premise: P, c: F): F? {
+    private fun filterBy(filters: Map<AccessPathBase, TypeFilter>, c: F): F? {
         val filter = filters[alg.base(c)] ?: return c
-        return alg.filter(c, filter)?.also { alg.filtered(premise, c, it) }
+        return alg.filter(c, filter)
     }
 
     /** A source hit precedes the first downstream callback, including result filtering. */

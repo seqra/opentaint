@@ -122,7 +122,7 @@ class MustCoverApplyPairTest {
         p.statement(root, 2, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, List(4) { field }, Tail.EXACT, mark), ExclusionSet.Empty)))
         call(f, root, 3, pass, m, x, r)
-        val observer = SinkRule(f.rule("sa pair observer"), 0, listOf(p.pattern(r, tail = Tail.ANY, mark = mark)))
+        val observer = SinkRule(f.rule("sa pair observer"), listOf(p.pattern(r, tail = Tail.ANY, mark = mark)))
         return observe(f, root, 4, observer, IncreasingLimits)
     }
 
@@ -148,7 +148,7 @@ class MustCoverApplyPairTest {
         p.statement(root, 2, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, listOf(ff), Tail.EXACT, mark), ExclusionSet.Empty)))
         call(f, root, 3, pass, m, x, r)
-        val observer = SinkRule(f.rule("sa copy observer"), 0, listOf(p.pattern(r, listOf(g), Tail.ANY, mark)))
+        val observer = SinkRule(f.rule("sa copy observer"), listOf(p.pattern(r, listOf(g), Tail.ANY, mark)))
         return observe(f, root, 4, observer, IncreasingLimits)
     }
 
@@ -172,7 +172,7 @@ class MustCoverApplyPairTest {
         p.statement(root, 2, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, listOf(ff), Tail.EXACT, mark), ExclusionSet.Empty)))
         call(f, root, 3, pass, m, x, r)
-        val observer = SinkRule(f.rule("sa leaf observer"), 0, listOf(p.pattern(r, listOf(g), Tail.ANY, mark)))
+        val observer = SinkRule(f.rule("sa leaf observer"), listOf(p.pattern(r, listOf(g), Tail.ANY, mark)))
         return observe(f, root, 4, observer, HardRunLimitPolicy(IncreasingLimits, 9), watched = pass)
     }
 
@@ -195,7 +195,7 @@ class MustCoverApplyPairTest {
         p.statement(root, 1, f.summary(ZERO_KEEP,
             PathEdge(ZERO_FACT, PathFact(m, emptyList(), Tail.ANY_TAINT, mark), ExclusionSet.Empty)))
         call(f, root, 2, replace, m, x, m, backFrom = x)
-        val observer = SinkRule(f.rule("sa replace observer"), 0, listOf(p.pattern(m, listOf(h), Tail.ANY, mark)))
+        val observer = SinkRule(f.rule("sa replace observer"), listOf(p.pattern(m, listOf(h), Tail.ANY, mark)))
         return observe(f, root, 3, observer, HardRunLimitPolicy(IncreasingLimits, 5), watched = replace)
     }
 

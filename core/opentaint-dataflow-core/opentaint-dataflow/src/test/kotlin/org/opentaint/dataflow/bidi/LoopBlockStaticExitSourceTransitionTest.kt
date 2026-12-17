@@ -95,7 +95,7 @@ class LoopBlockStaticExitSourceTransitionTest {
             p.exit(copy, 7, ExitRules(RuleStatement(exitSourceSummary, emptyList()),
                 false, emptySet()))
 
-            val sink = SinkRule(f.rule("static exit source caller sink U"), 0,
+            val sink = SinkRule(f.rule("static exit source caller sink U"),
                 listOf(p.pattern(b, mark = um)))
             val identity = f.summary(ZERO_KEEP, keepEdge(b))
             p.call(root, 4, CallPlan(setOf(b), listOf(

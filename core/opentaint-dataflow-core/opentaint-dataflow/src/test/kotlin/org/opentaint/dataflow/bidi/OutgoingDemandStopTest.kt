@@ -44,7 +44,7 @@ class OutgoingDemandStopTest {
         val flowResult = f.fact(AccessPathBase.Return, tail = Tail.STAR, mark = MarkSlot.STAR)
 
         init {
-            val sink = SinkRule(rule, 0, listOf(input))
+            val sink = SinkRule(rule, listOf(input))
             f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         }
 

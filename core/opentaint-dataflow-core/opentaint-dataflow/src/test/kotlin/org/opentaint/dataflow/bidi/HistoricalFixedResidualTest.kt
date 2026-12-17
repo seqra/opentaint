@@ -63,9 +63,9 @@ class HistoricalFixedResidualTest {
         p.statement(root, 5, MicroEdgeBuilder().apply { move(outU, readU, path) }.build())
         p.statement(root, 6, MicroEdgeBuilder().apply { read(blocked, returned, listOf(name)) }.build())
         p.statement(root, 7, MicroEdgeBuilder().apply { move(outBlocked, blocked, path) }.build())
-        val admittedT = SinkRule(f.rule("historical factory email T"), 0, listOf(p.pattern(ret, path, mark = t)))
-        val admittedU = SinkRule(f.rule("historical factory exact k U"), 0, listOf(p.pattern(outU, path, mark = u)))
-        val excluded = SinkRule(f.rule("historical factory excluded name"), 0, listOf(p.pattern(outBlocked, path, mark = t)))
+        val admittedT = SinkRule(f.rule("historical factory email T"), listOf(p.pattern(ret, path, mark = t)))
+        val admittedU = SinkRule(f.rule("historical factory exact k U"), listOf(p.pattern(outU, path, mark = u)))
+        val excluded = SinkRule(f.rule("historical factory excluded name"), listOf(p.pattern(outBlocked, path, mark = t)))
         p.exit(root, 8, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(admittedT, admittedU, excluded)), false, emptySet()))
         val limits = listOf(1, 1, 2)

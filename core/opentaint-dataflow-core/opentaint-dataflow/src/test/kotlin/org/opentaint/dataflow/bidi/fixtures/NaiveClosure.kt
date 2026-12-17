@@ -553,7 +553,7 @@ class NaiveClosure(
                     parts += checked
                     for (combination in predicateSupports.add(method, node, checkNotNull(sink.occurrenceId),
                         predicate, index, premise, checked)) {
-                        witnesses += ObservedWitness(sink.rule, method, node, sink.alternative, config.index,
+                        witnesses += ObservedWitness(sink.rule, method, node, 0, config.index,
                             combination.inputs.map { ObservedSinkEdge(it.premise, it.layer, it.facts, it.group) },
                             emptySet(), proof = combination.proof)
                         fired += sink to combination.layer
@@ -569,7 +569,7 @@ class NaiveClosure(
                     literal(method, node, sink, sink.patterns.size, index, input)
                 for (combination in combinations) {
                     val effectiveLayer = if (combination.any { it.conclusion.demand }) Layer.DEMAND else Layer.NORMAL
-                    witnesses += ObservedWitness(sink.rule, method, node, sink.alternative, config.index,
+                    witnesses += ObservedWitness(sink.rule, method, node, 0, config.index,
                         combination.map { ObservedSinkEdge(it.premise, layer(it.conclusion), setOf(it.conclusion)) },
                         emptySet(),
                         proof = sink.occurrenceId?.let { ProofKey(it, emptyList()) })

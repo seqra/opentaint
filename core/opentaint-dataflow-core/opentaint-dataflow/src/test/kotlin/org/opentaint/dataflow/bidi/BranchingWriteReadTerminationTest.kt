@@ -44,7 +44,7 @@ class BranchingWriteReadTerminationTest {
             p.statement(reader,3,f.summary(ZERO_KEEP,starEdge(arg,listOf(h),temp,emptyList())))
             p.call(reader,4,call(temp,ret,reader))
             p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(
-                SinkRule(f.rule("exact observer"),0,listOf(p.pattern(z,if (observerChild) listOf(fieldF) else emptyList(),tail=Tail.EXACT,mark=mark))))),false,emptySet()))
+                SinkRule(f.rule("exact observer"),listOf(p.pattern(z,if (observerChild) listOf(fieldF) else emptyList(),tail=Tail.EXACT,mark=mark))))),false,emptySet()))
             var rewrites = 0
             val driver = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds,
                 run1MarkMode=MarkMode.FULL, invokeRun = { config, owner, timeout ->

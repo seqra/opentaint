@@ -110,7 +110,7 @@ class LoopBlockTrustBoundaryFindingTest {
                 sinkBuilder.leaf(p.pattern(receiver, mark = boundSession)),
                 sinkBuilder.leaf(p.pattern(sinkArg, mark = data)),
             )))
-            val sink = SinkRule(f.rule("trust boundary receiver and value"), 0, predicate.leaves, occurrence(7, RuleKind.CALL_SINK), predicate)
+            val sink = SinkRule(f.rule("trust boundary receiver and value"), predicate.leaves, occurrence(7, RuleKind.CALL_SINK), predicate)
             val bound = f.summary(ZERO_KEEP, keepEdge(receiver), keepEdge(sinkArg))
             p.call(method, 7, CallPlan(setOf(session, param), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, f.summary(ZERO_KEEP,

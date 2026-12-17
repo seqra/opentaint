@@ -31,7 +31,7 @@ class OneRunAcceptanceTest {
                 override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
             }
         }
-        return SinkRule(rule, 0, listOf(literal))
+        return SinkRule(rule, listOf(literal))
     }
 
     private fun exit(vararg sinks: SinkRule): ExitRules =

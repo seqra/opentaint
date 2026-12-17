@@ -89,7 +89,6 @@ internal class JIRCallPlanBuilder(
         aliasAnalysis?.aliasesPersistedThroughCall(base, at).orEmpty()
     },
     private val formOwner: FormOwner = FormOwner(),
-    potentialUnknownAliases: Boolean = false,
     private val requireCatalogTarget: (org.opentaint.ir.api.common.CommonMethod, org.opentaint.ir.api.common.CommonMethod) -> Unit = { _, _ -> },
     private val enumAliasTargets: EnumAliasTargets = EnumAliasTargets(s.location.method.enclosingClass.classpath),
 ) {
@@ -104,7 +103,7 @@ internal class JIRCallPlanBuilder(
     private val o: AccessPathBase? = (call as? JIRInstanceCallExpr)?.instance?.let(::accessPathBase)
     private val args: List<AccessPathBase?> = call.args.map(::accessPathBase)
     private val rewriter = JIRMarkAwareConditionRewriter(CallPositionToJIRValueResolver(call, returnValue),
-        checker, aliasAnalysis, s, potentialUnknownAliases)
+        checker, aliasAnalysis, s)
     private val types = JIRMethodPositionBaseTypeResolver(callee)
     private fun filter(t: JIRType?) = typeFilters.of(t)
     private val passReads = LinkedHashSet<AccessPathBase>()

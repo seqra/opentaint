@@ -69,7 +69,7 @@ class OrdinaryAlignmentSoundnessTest {
                 PathFact(x,input,if(case==165) Tail.ANY_TAINT else Tail.EXACT,t),ExclusionSet.Empty)),emptyList()))
             if(minimal) call(main,1,wrapper,x,c) else { call(main,1,wrapper,x,b);call(main,2,wrapper,b,c) }
             p.exit(main,if(minimal) 2 else 3,ExitRules(RuleStatement(StatementSummary.EMPTY,
-                listOf(SinkRule(f.rule("alignment $case observation"),0,
+                listOf(SinkRule(f.rule("alignment $case observation"),
                     listOf(p.pattern(c,if(exact) observed else emptyList(),if(exact) Tail.EXACT else Tail.ANY,t))))),false,emptySet()))
             val report=f.driver(IncreasingLimits,30.seconds,run1MarkMode=MarkMode.FULL).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE,report.end.status)

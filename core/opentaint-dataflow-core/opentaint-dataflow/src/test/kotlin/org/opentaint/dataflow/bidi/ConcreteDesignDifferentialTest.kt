@@ -113,7 +113,7 @@ class ConcreteDesignDifferentialTest {
         p.statement(wrap, 1, MicroEdgeBuilder().apply { write(z, listOf(field), false, listOf(x), emptyList()) }.build())
         p.statement(wrap, 2, MicroEdgeBuilder().apply { move(ret, z) }.build())
         p.call(root, 1, resolvedMany(f, wrap, listOf(input to x), output))
-        val sink = SinkRule(f.rule("F71 WRAP sink"), 0, listOf(p.pattern(output, listOf(field, a, b, c), mark = t)))
+        val sink = SinkRule(f.rule("F71 WRAP sink"), listOf(p.pattern(output, listOf(field, a, b, c), mark = t)))
         p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, wrap), listOf(AccessPathBase.Zero, x, ret, input, output, z),
             listOf(a, b, c, field), listOf(t.mark), listOf(1, 1, 2, 3, 4))
@@ -141,8 +141,8 @@ class ConcreteDesignDifferentialTest {
         ), emptyList(), BEFORE, AFTER))
         p.call(root, 1, resolvedMany(f, callee, listOf(a to x), r))
         p.call(root, 2, resolvedMany(f, callee, listOf(b to x), s))
-        val sinkT = SinkRule(f.rule("F71 normalized clean T"), 0, listOf(p.pattern(r, mark = t)))
-        val sinkU = SinkRule(f.rule("F71 normalized keep U"), 0, listOf(p.pattern(s, mark = u)))
+        val sinkT = SinkRule(f.rule("F71 normalized clean T"), listOf(p.pattern(r, mark = t)))
+        val sinkU = SinkRule(f.rule("F71 normalized keep U"), listOf(p.pattern(s, mark = u)))
         p.exit(root, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkT, sinkU)), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, callee), listOf(AccessPathBase.Zero, x, ret, a, b, y, r, s),
             listOf(field), listOf(t.mark, u.mark))
@@ -165,7 +165,7 @@ class ConcreteDesignDifferentialTest {
         f.program.call(root, 1, resolved(f, callee, a, outT)); f.program.call(root, 2, resolved(f, callee, b, outU))
         f.program.statement(callee, 1, f.summary(keepEdge(x), starEdge(x, listOf(field), ret, emptyList())))
         val sinks = listOf(outT to t, outU to u).map { (base, mark) ->
-            SinkRule(f.rule("exact-source getter ${mark.mark}"), 0, listOf(f.program.pattern(base, listOf(suffix), mark = mark)))
+            SinkRule(f.rule("exact-source getter ${mark.mark}"), listOf(f.program.pattern(base, listOf(suffix), mark = mark)))
         }
         f.program.exit(root, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, sinks), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, callee), listOf(AccessPathBase.Zero, x, ret, a, b, outT, outU),
@@ -203,7 +203,7 @@ class ConcreteDesignDifferentialTest {
             CallStage.Edges(RETURNED, AFTER, BIND_BACK, f.summary(starEdge(local, emptyList(), ret, emptyList()), ZERO_KEEP)),
         ), emptyList(), BEFORE, AFTER))
         val sinks = listOf(cleaned to t, kept to t, other to u).map { (field, mark) ->
-            SinkRule(f.rule("primitive partial $field"), 0, listOf(f.program.pattern(output, listOf(field), mark = mark)))
+            SinkRule(f.rule("primitive partial $field"), listOf(f.program.pattern(output, listOf(field), mark = mark)))
         }
         f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, sinks), false, emptySet()))
         val old = compareVersions(f, root, listOf(root, callee), listOf(AccessPathBase.Zero, x, ret, input, output, local),
@@ -293,7 +293,7 @@ class ConcreteDesignDifferentialTest {
                 CleanStep.Clean(Cleaner(x, null, CleanReach.AT_AND_BELOW, t)),
                 CleanStep.Clean(Cleaner(x, f.manager.path(listOf(b)), CleanReach.AT_AND_BELOW, null)))),
         ), emptyList(), BEFORE, AFTER))
-        val sink = SinkRule(f.rule("excluded-mark sink"), 0, listOf(f.program.pattern(x, listOf(a), mark = u)))
+        val sink = SinkRule(f.rule("excluded-mark sink"), listOf(f.program.pattern(x, listOf(a), mark = u)))
         f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         val old = HistoricalConcreteIteration(f.program, listOf(root), listOf(1, 1, 2)).run()
         val current = DirectCurrentIteration(f.program, listOf(root), listOf(1, 1, 2)).run()
@@ -348,7 +348,7 @@ class ConcreteDesignDifferentialTest {
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(keepEdge(ret), ZERO_KEEP)),
             ), emptyList(), BEFORE, AFTER))
             val sinkMark = if (changing) u else t
-            val sink = SinkRule(f.rule("generated sink $seed"), 0,
+            val sink = SinkRule(f.rule("generated sink $seed"),
                 listOf(f.program.pattern(ret, suffix, mark = sinkMark)))
             f.program.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val limits = listOf(1, 1, 2)

@@ -24,7 +24,7 @@ class JoinedStatePreparationTest {
             val operation = StaticOperation.Write(OperationId(FormKey(FormOwner(), root.method, root, p.inst(root, 0))), static, write)
             p.entry(root, RuleStatement(f.summary(ZERO_KEEP, write, PathEdge(ZERO_FACT, ret.fact, ExclusionSet.Empty))
                 .withStaticOperations(listOf(operation)), emptyList()))
-            val sink = SinkRule(f.rule("joined target"), 0, listOf(ret))
+            val sink = SinkRule(f.rule("joined target"), listOf(ret))
             p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val actors = CopyOnWriteArrayList<RunMethodAnalyzer>()
             val handlers = RunMethodHandlers(MethodLocalServicesFactory(::RunMethodLocalServices),

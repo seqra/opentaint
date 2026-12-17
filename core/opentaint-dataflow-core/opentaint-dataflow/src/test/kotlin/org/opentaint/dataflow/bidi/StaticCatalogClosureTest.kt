@@ -79,7 +79,7 @@ class StaticCatalogClosureTest {
                 val read = PathEdge(PathFact(STATIC, path, Tail.EXACT, t),
                     PathFact(returned, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)
                 f.statement(getter, 0, directStaticRead(f, getter, 0, read, summary(read)))
-                val sink = SinkRule(rule("$shape static finding"), 0,
+                val sink = SinkRule(rule("$shape static finding"),
                     listOf(f.pattern(returned, mark = u)))
                 f.exit(getter, 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
                     listOf(sink)), false, emptySet()))
@@ -159,7 +159,7 @@ class StaticCatalogClosureTest {
                 val effect = summary(transfer, ZERO_KEEP)
                 f.statement(callee, 0, if (originalBase == STATIC) directStaticRead(f, callee, 0, transfer, effect)
                     else directStaticWrite(f, callee, 0, transfer, effect))
-                val sink = SinkRule(rule("$origin sink"), 0, listOf(f.pattern(targetBase, targetPath, mark = t)))
+                val sink = SinkRule(rule("$origin sink"), listOf(f.pattern(targetBase, targetPath, mark = t)))
                 val checkId = OperationId(FormKey(FormOwner(), callee.method, callee, f.inst(callee, 2)))
                 val check = if (targetBase == STATIC) StatementSummary.EMPTY.withStaticOperations(listOf(
                     StaticOperation.MarkInput(checkId, sink.patterns.single()))) else StatementSummary.EMPTY

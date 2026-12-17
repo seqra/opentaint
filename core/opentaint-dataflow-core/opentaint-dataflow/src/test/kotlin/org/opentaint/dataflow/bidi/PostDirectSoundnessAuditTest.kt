@@ -48,7 +48,7 @@ class PostDirectSoundnessAuditTest {
                     starEdge(ret, emptyList(), y, emptyList()), starEdge(arg, emptyList(), x, emptyList())))
             ), emptyList(), BEFORE, AFTER))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                listOf(SinkRule(f.rule("observe assigned point"), 0, listOf(p.pattern(y, mark = u))))),
+                listOf(SinkRule(f.rule("observe assigned point"), listOf(p.pattern(y, mark = u))))),
                 false, emptySet()))
             val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
@@ -78,7 +78,7 @@ class PostDirectSoundnessAuditTest {
                     starEdge(ret, emptyList(), y, emptyList()), starEdge(arg, emptyList(), x, emptyList())))
             ), emptyList(), BEFORE, AFTER))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                listOf(SinkRule(f.rule("observe packed point"), 0, listOf(p.pattern(y, tail = Tail.ANY, mark = t))))),
+                listOf(SinkRule(f.rule("observe packed point"), listOf(p.pattern(y, tail = Tail.ANY, mark = t))))),
                 false, emptySet()))
             val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(main))
             val first = f.results.first().analyzers.single { it.key == pack }

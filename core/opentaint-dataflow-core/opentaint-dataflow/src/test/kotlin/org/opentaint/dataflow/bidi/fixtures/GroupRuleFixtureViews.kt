@@ -57,7 +57,7 @@ internal class GroupRuleFixtureViews(private val marks: MarkTable, private val c
 
     private fun sink(full: SinkRule): SinkRule = sinks.getOrPut(full) {
         val selected = full.predicate?.let(::predicate)
-        SinkRule(full.rule, full.alternative, selected?.leaves ?: full.patterns.map(::pattern),
+        SinkRule(full.rule, selected?.leaves ?: full.patterns.map(::pattern),
             full.occurrenceId, selected)
     }
 

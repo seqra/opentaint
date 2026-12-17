@@ -68,7 +68,7 @@ class StaticCatalogIterationTest {
         val value = sinkBuilder.leaf(Pattern(output, ExclusionSet.Empty))
         val state = sinkBuilder.leaf(second)
         val condition = sinkBuilder.build(sinkBuilder.or(listOf(value, sinkBuilder.and(listOf(value, state)))))
-        val sink = SinkRule(f.rule("catalog NNF sink"), 0, condition.leaves,
+        val sink = SinkRule(f.rule("catalog NNF sink"), condition.leaves,
             RuleOccurrenceId(form, RuleKind.EXIT_SINK, 0), condition)
         val body = StatementSummary(setOf(returned), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(),
             sources = listOf(source), staticOperations = listOf(

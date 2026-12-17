@@ -24,7 +24,7 @@ class HistoricalPredicateDomainTest {
                 val source = SourceRuleOccurrence(sourceId, predicate, listOf(SourceAction(
                     ActionId(sourceId, ActionRole.SOURCE, 0), p.pattern(AccessPathBase.Return, tail = Tail.ANY_TAINT).fact)))
                 val sinkId = RuleOccurrenceId(form, RuleKind.EXIT_SINK, 0)
-                val sink = SinkRule(f.rule("new representation"), 0, predicate.leaves, sinkId, predicate)
+                val sink = SinkRule(f.rule("new representation"), predicate.leaves, sinkId, predicate)
                 val sourceSummary = StatementSummary(emptySet(), emptyList(), emptyMap(), sources = listOf(source))
                 when (placement) {
                     "statement source" -> p.statement(root, 1, sourceSummary)

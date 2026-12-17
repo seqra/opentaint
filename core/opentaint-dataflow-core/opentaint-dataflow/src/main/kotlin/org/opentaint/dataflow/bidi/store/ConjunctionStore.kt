@@ -13,8 +13,8 @@ internal data class NdBinding(val ref: CallerRef, val linkLayer: Layer, val nonS
 }
 
 /** Standing literal inputs for one method and run. One writer owns this store. */
-class ConjunctionStore(private val m: ApManager, private val statistics: N2Statistics? = null,
-                       private val premises: PremiseCombination = ExactPremises(m)) {
+class ConjunctionStore(private val m: ApManager, private val statistics: N2Statistics? = null) {
+    private val premises: PremiseCombination = ExactPremises(m)
     /** Facts already accepted by the literal; layer is the effective contribution layer. */
     data class Input(val premise: PremiseKey, val layer: Layer, val facts: Facts? = null)
     class Combination(val premise: PremiseKey, val layer: Layer, val inputs: List<Input>)

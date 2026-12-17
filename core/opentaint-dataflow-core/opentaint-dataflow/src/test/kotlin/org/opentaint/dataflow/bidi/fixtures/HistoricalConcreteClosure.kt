@@ -353,7 +353,7 @@ class HistoricalConcreteClosure(private val program: FiniteProgramFixtures, priv
                 literal(method, node, sink, sink.patterns.size, index, input)
             for (combination in combinations) {
                 val effectiveLayer = if (combination.any { it.conclusion.demand }) Layer.DEMAND else Layer.NORMAL
-                witnesses += ObservedWitness(sink.rule, method, node, sink.alternative, config.index,
+                witnesses += ObservedWitness(sink.rule, method, node, 0, config.index,
                     combination.map { ObservedSinkEdge(it.premise, layer(it.conclusion), setOf(it.conclusion)) },
                     emptySet())
                 fired += sink to effectiveLayer

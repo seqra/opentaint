@@ -39,7 +39,7 @@ class BackwardSeedLayerTest {
         val leaves = literals(f).map(builder::leaf)
         val predicate = builder.build(root(builder, leaves))
         val id = RuleOccurrenceId(FormKey(owner, f.key.method, f.key, f.inst(2)), RuleKind.CALL_SINK, 0)
-        return SinkRule(reportRule, 0, predicate.leaves, id, predicate)
+        return SinkRule(reportRule, predicate.leaves, id, predicate)
     }
 
     private fun backward(f: MethodAnalysisFixtures, sinks: List<SinkRule>, seeds: List<Seed>): RunMethodLocalServices {
@@ -96,8 +96,8 @@ class BackwardSeedLayerTest {
         for (unaryAlternative in listOf(true, false)) MethodAnalysisFixtures().use { f ->
             val (la, lb) = literals(f)
             val sinks = buildList {
-                if (unaryAlternative) add(SinkRule(reportRule, 0, listOf(la)))
-                add(SinkRule(reportRule, 1, listOf(la, lb)))
+                if (unaryAlternative) add(SinkRule(reportRule, listOf(la)))
+                add(SinkRule(reportRule, listOf(la, lb)))
             }
             val service = backward(f, sinks, listOf(Seed.Sink(reportRule, f.key, f.inst(2), la),
                 Seed.Sink(reportRule, f.key, f.inst(2), lb)))
@@ -115,7 +115,7 @@ class BackwardSeedLayerTest {
                 override val id = "other sink"
                 override val meta = reportRule.meta
             }
-            val sinks = listOf(SinkRule(other, 0, listOf(la)), SinkRule(reportRule, 0, listOf(la, lb)))
+            val sinks = listOf(SinkRule(other, listOf(la)), SinkRule(reportRule, listOf(la, lb)))
             val service = backward(f, sinks, listOf(Seed.Sink(reportRule, f.key, f.inst(2), la)))
             val emitted = ArrayList<Facts>()
             service.fireSinkSeeds(f.inst(2), emitted::add)

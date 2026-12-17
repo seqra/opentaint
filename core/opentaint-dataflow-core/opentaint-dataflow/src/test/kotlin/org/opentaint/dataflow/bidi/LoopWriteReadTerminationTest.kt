@@ -36,7 +36,7 @@ class LoopWriteReadTerminationTest {
             p.statement(main,9,assign(y,listOf(h),y,emptyList(),false))
             p.statement(main,10,assign(y,listOf(if (positive) fieldF else g),z,emptyList(),true))
             p.exit(main,11,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(
-                SinkRule(f.rule("exact loop observer"),0,listOf(p.pattern(z,tail=Tail.EXACT,mark=mark))))),false,emptySet()))
+                SinkRule(f.rule("exact loop observer"),listOf(p.pattern(z,tail=Tail.EXACT,mark=mark))))),false,emptySet()))
             val w = RegularFieldPathQuery.grammar(listOf(fieldF),listOf(listOf(g),listOf(h)))
             val r = RegularFieldPathQuery.grammar(listOf(if (positive) fieldF else g),listOf(listOf(g),listOf(h)))
             val noRoute = RegularFieldPathQuery.disjoint(w,r) == true

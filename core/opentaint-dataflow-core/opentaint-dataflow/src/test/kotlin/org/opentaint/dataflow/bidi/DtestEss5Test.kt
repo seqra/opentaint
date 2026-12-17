@@ -161,7 +161,7 @@ class DtestEss5Test {
             }
             val mySinks = prog.sinks.filter { it.m == name }
             if (mySinks.isNotEmpty()) {
-                val sinks = mySinks.map { s -> SinkRule(f.rule("sink ${s.name}"), 0,
+                val sinks = mySinks.map { s -> SinkRule(f.rule("sink ${s.name}"),
                     listOf(p.pattern(v(s.v), path(s.path), Tail.ANY, t))) }
                 p.exit(key, c.first.lastIndex, ExitRules(RuleStatement(StatementSummary.EMPTY, sinks),
                     false, emptySet()))

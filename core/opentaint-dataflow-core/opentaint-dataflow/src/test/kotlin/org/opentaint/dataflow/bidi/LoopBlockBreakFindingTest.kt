@@ -30,7 +30,7 @@ class LoopBlockBreakFindingTest {
             val source = PathEdge(ZERO_FACT, PathFact(x, emptyList(), sourceTail, mark), ExclusionSet.Empty)
             p.entry(method, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
             p.statement(method, 2, MicroEdgeBuilder().apply { move(param, x) }.build())
-            val sink = SinkRule(f.rule("break sink $sourceTail"), 0, listOf(p.pattern(param, mark = mark)))
+            val sink = SinkRule(f.rule("break sink $sourceTail"), listOf(p.pattern(param, mark = mark)))
             val keep = f.summary(ZERO_KEEP, keepEdge(param))
             p.call(method, 4, CallPlan(setOf(param), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),
@@ -98,7 +98,7 @@ class LoopBlockBreakFindingTest {
             if (readValueField) p.statement(method, 4, MicroEdgeBuilder().apply { read(value, cookie, listOf(valueField)) }.build())
             else pass(4, cookie, value)
             pass(5, value, param)
-            val sink = SinkRule(f.rule("cookie break sink $readValueField"), 0, listOf(p.pattern(param, mark = mark)))
+            val sink = SinkRule(f.rule("cookie break sink $readValueField"), listOf(p.pattern(param, mark = mark)))
             val keep = f.summary(ZERO_KEEP, keepEdge(param))
             p.call(method, 7, CallPlan(setOf(param), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),

@@ -30,15 +30,12 @@ data class ActionId(
     val role: ActionRole,
     val ordinal: Int,
     val relevantMarkOrdinal: Int = 0,
-    val generatedStep: Int = 0,
 ) {
-    init { require(ordinal >= 0 && relevantMarkOrdinal >= 0 && generatedStep >= 0) }
+    init { require(ordinal >= 0 && relevantMarkOrdinal >= 0) }
 }
 
-/** Field/string-byte substeps are separate even when their concrete tuples are equal. */
-data class TemporaryKey(val action: ActionId, val substep: Int = 0) {
-    init { require(substep >= 0) }
-}
+/** The key of a field-action temporary: one key for each action. */
+data class TemporaryKey(val action: ActionId)
 
 /** A structural support shape, allocated only after facts support a predicate branch. */
 class ProofKey(val rule: RuleOccurrenceId, leaves: List<Int>, choices: List<Int> = emptyList()) {

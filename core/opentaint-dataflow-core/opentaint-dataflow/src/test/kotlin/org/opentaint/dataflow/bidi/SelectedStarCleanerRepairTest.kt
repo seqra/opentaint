@@ -138,7 +138,7 @@ class SelectedStarCleanerRepairTest {
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, identity),
             ), emptyList(), BEFORE, AFTER))
             p.statement(method, 2, MicroEdgeBuilder().apply { move(ret, arg) }.build())
-            val sink = SinkRule(f.rule("E31 sink all=$removeAll"), 0,
+            val sink = SinkRule(f.rule("E31 sink all=$removeAll"),
                 listOf(p.pattern(r, listOf(field), mark = mark)))
             val keep = f.summary(ZERO_KEEP, keepEdge(r))
             p.call(main, 2, CallPlan(setOf(r), listOf(

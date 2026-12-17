@@ -25,7 +25,7 @@ class Run1ExceptionalResumeTest {
                     override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
                 }
             }
-            val sink = SinkRule(rule, 0, listOf(f.pattern(AccessPathBase.Return,
+            val sink = SinkRule(rule, listOf(f.pattern(AccessPathBase.Return,
                 mark = MarkSlot.Concrete(atom))))
             f.exitRules(1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))

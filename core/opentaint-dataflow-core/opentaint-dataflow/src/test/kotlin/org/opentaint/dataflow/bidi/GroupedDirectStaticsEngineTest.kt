@@ -77,7 +77,7 @@ class GroupedDirectStaticsEngineTest {
                 staticOperations = listOf(StaticOperation.Write(OperationId(form, action = action.id),
                     Pattern(target, ExclusionSet.Empty), action = action.id))))
             val required = p.pattern(STATIC, field, mark = MarkSlot.Concrete(h))
-            val sink = SinkRule(f.rule("spatial writer result"), 0, listOf(required))
+            val sink = SinkRule(f.rule("spatial writer result"), listOf(required))
             val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(this.id(main, 2, f), required)))
             p.exit(main, 2, ExitRules(RuleStatement(checks, listOf(sink)), false, emptySet()))
             if (!refine) {
@@ -132,7 +132,7 @@ class GroupedDirectStaticsEngineTest {
             p.call(main, 1, call(f, setter)); p.call(main, 2, call(f, wrap))
             p.call(wrap, 1, call(f, deep)); p.call(deep, 1, call(f, getter))
             val local = AccessPathBase.LocalVar(0)
-            val sink = SinkRule(f.rule("wrapped getter"), 0, listOf(p.pattern(local, mark = MarkSlot.Concrete(full))))
+            val sink = SinkRule(f.rule("wrapped getter"), listOf(p.pattern(local, mark = MarkSlot.Concrete(full))))
             p.exit(deep, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val report = withRun1MarkMode(MarkMode.GROUP) {
                 f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds)
@@ -163,7 +163,7 @@ class GroupedDirectStaticsEngineTest {
             val source = PathEdge(ZERO_FACT, PathFact(STATIC, path, Tail.EXACT, MarkSlot.Concrete(t)), ExclusionSet.Empty)
             p.statement(m, 0, read(f, m, 0, starEdge(STATIC, path, local, emptyList())))
             p.statement(m, 1, write(f, m, 1, source))
-            val sink = SinkRule(f.rule("late field"), 0, listOf(p.pattern(local, mark = MarkSlot.Concrete(t))))
+            val sink = SinkRule(f.rule("late field"), listOf(p.pattern(local, mark = MarkSlot.Concrete(t))))
             p.exit(m, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val result = f.run(p.config(roots = listOf(m)))
             assertEquals(RunStatus.COMPLETE, result.status)
@@ -205,7 +205,7 @@ class GroupedDirectStaticsEngineTest {
                     StaticOperation.Read(op, edge), StaticOperation.Write(op, Pattern(edge.to, ExclusionSet.Empty), edge)))
             }
             p.statement(m, 0, copy(0, a, b)); p.statement(m, 1, copy(1, b, a))
-            val sink = SinkRule(f.rule("unrooted"), 0, listOf(p.pattern(STATIC, a, mark = MarkSlot.Concrete(t))))
+            val sink = SinkRule(f.rule("unrooted"), listOf(p.pattern(STATIC, a, mark = MarkSlot.Concrete(t))))
             p.exit(m, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val result = f.run(p.config(roots = listOf(m)))
             assertEquals(RunStatus.COMPLETE, result.status)
@@ -242,7 +242,7 @@ class GroupedDirectStaticsEngineTest {
             ), emptyList(), BEFORE, AFTER))
             p.call(main, 2, call(f, copy))
             val wanted = p.pattern(STATIC, target, mark = MarkSlot.Concrete(full))
-            val sink = SinkRule(f.rule("flow bootstrap sink"), 0, listOf(wanted))
+            val sink = SinkRule(f.rule("flow bootstrap sink"), listOf(wanted))
             p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY.withStaticOperations(listOf(
                 StaticOperation.MarkInput(id(main, 3, f), wanted))), listOf(sink)),
                 false, emptySet()))

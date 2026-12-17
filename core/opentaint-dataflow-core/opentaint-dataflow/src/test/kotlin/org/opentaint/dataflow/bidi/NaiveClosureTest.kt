@@ -289,7 +289,7 @@ class NaiveClosureTest {
             f.entry(both, RuleStatement(summary(ZERO_KEEP, sourceA, sourceB), emptyList()))
             val literals = listOf(f.pattern(x, mark = a), f.pattern(y, mark = b))
             val id = rule("context-local")
-            val sink = SinkRule(id, 0, literals)
+            val sink = SinkRule(id, literals)
             val exit = ExitRules(RuleStatement(StatementSummary(emptySet(), emptyList(), emptyMap()), listOf(sink)), false, emptySet())
             for (key in listOf(left, right, both)) f.exit(key, 1, exit)
             val config = f.config(roots = if (includeBoth) listOf(left, right, both) else listOf(left, right))
@@ -501,7 +501,7 @@ class NaiveClosureTest {
                 val sinkRule = rule("view input")
                 // R1 reads the unary flag of a legacy seed from the sink alternatives at the site (K1).
                 f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                    listOf(SinkRule(sinkRule, 0, listOf(f.pattern(y, mark = u))))), false, emptySet()))
+                    listOf(SinkRule(sinkRule, listOf(f.pattern(y, mark = u))))), false, emptySet()))
                 val config = f.config(index = 2, roots = listOf(caller), records = listOf(callee to record),
                     demand = listOf(caller to DemandPattern(ZERO_PATTERN, f.pattern(x, listOf(a), Tail.ANY, t)),
                         caller to DemandPattern(ZERO_PATTERN, ZERO_PATTERN),
@@ -537,7 +537,7 @@ class NaiveClosureTest {
             assertTrue(MicroEdge.of(source).isSource)
             f.statement(key, 1, summary(ZERO_KEEP, source))
             val id = rule("end trigger")
-            val sink = SinkRule(id, 0, listOf(f.pattern(x, mark = t)))
+            val sink = SinkRule(id, listOf(f.pattern(x, mark = t)))
             f.exit(key, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val config = f.config(index = 2, roots = listOf(key),
                 demand = listOf(key to DemandPattern(ZERO_PATTERN, ZERO_PATTERN)),

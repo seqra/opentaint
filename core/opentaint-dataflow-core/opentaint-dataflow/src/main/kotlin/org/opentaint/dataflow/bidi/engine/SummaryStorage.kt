@@ -48,10 +48,7 @@ class SummaryStorage(
         steps.notify {
             for (subscriber in recipients) {
                 ap.cancellation.checkpoint()
-                if (!subscriber.notifyRequests(method, fresh)) {
-                    ap.cancellation.checkpoint()
-                    error("An active run rejected a required request delivery")
-                }
+                subscriber.notifyRequests(method, fresh)
             }
         }
     }
@@ -75,9 +72,7 @@ class SummaryStorage(
         steps.notify {
             for (subscriber in recipients) {
                 ap.cancellation.checkpoint()
-                check(subscriber.notifyTargets(method, delta)) {
-                    "An active run rejected a required terminal delivery"
-                }
+                subscriber.notifyTargets(method, delta)
             }
         }
     }

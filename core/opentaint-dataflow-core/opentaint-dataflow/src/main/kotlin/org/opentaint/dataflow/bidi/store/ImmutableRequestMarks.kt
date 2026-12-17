@@ -48,10 +48,7 @@ private class UnionRequestMarks(
 }
 
 /** Cursor work is bounded even when a step only consumes duplicate source IDs. */
-internal fun ImmutableRequestMarks.forEachMark(checkpoint: () -> Unit = {}, visit: (TaintMark) -> Unit) {
+internal fun ImmutableRequestMarks.forEachMark(visit: (TaintMark) -> Unit) {
     val values = cursor()
-    while (!values.isComplete) {
-        checkpoint()
-        values.step(256, visit)
-    }
+    while (!values.isComplete) values.step(256, visit)
 }

@@ -52,7 +52,7 @@ class RecursiveWrapperTerminationTest {
                 p.statement(other, 3, f.summary(ZERO_KEEP, starEdge(temp, emptyList(), box, listOf(field))))
                 p.statement(other, 4, f.summary(ZERO_KEEP, starEdge(box, emptyList(), ret, emptyList())))
             }
-            val sink = SinkRule(f.rule("observe recursive return"), 0,
+            val sink = SinkRule(f.rule("observe recursive return"),
                 listOf(p.pattern(result, if (negative) listOf(leaf) else emptyList(), tail = Tail.ANY,
                     mark = MarkSlot.Concrete(t))))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))

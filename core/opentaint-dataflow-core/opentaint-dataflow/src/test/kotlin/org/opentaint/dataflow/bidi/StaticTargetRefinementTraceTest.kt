@@ -29,7 +29,7 @@ class StaticTargetRefinementTraceTest {
             val writeId = OperationId(FormKey(FormOwner(), setter.method, setter, p.inst(setter, 0)))
             p.statement(setter, 0, f.summary(ZERO_KEEP, source).withStaticOperations(listOf(
                 StaticOperation.Write(writeId, written, source))))
-            val sink = SinkRule(f.rule("static sink"), 0, listOf(written))
+            val sink = SinkRule(f.rule("static sink"), listOf(written))
             val readId = OperationId(FormKey(FormOwner(), consumer.method, consumer, p.inst(consumer, 1)))
             val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(readId, written)))
             p.exit(consumer, 1, ExitRules(RuleStatement(checks, listOf(sink)), false, emptySet()))

@@ -63,7 +63,6 @@ class FrontierPropertyTest {
             assertEquals(0, frontier.seeds)
             assertEquals(0, frontier.targetDemand)
             assertEquals(0, frontier.reportedSinks)
-            assertNull(frontier.demandByCause, "The engine has no optional cause counters")
         }
     }
 
@@ -94,7 +93,6 @@ class FrontierPropertyTest {
             assertTrue(frontier.zeroOnly.isEmpty())
             assertEquals(emptyMap(), frontier.demandEdges)
             assertEquals(0L, frontier.zeroOnlyEdges)
-            assertNull(frontier.demandByCause)
         }
     }
 
@@ -173,7 +171,6 @@ class FrontierPropertyTest {
             assertEquals(counts, frontier.demandEdges)
             assertEquals(keys.toSet(), frontier.analysed)
             assertTrue(frontier.zeroOnly.isEmpty())
-            assertNull(frontier.demandByCause)
             assertEquals((if (mask == 0) 0 else 8) + (if (index == 2) 2 else 0), frontier.demandEdges.values.sum())
         }
     }

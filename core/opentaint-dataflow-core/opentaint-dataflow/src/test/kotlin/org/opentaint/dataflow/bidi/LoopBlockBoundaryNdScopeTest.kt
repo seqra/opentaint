@@ -38,7 +38,7 @@ class LoopBlockBoundaryNdScopeTest {
                 PathEdge(ZERO_FACT, PathFact(left, emptyList(), Tail.EXACT, t), ExclusionSet.Empty)))
             p.statement(method, 4, f.summary(ZERO_KEEP,
                 PathEdge(ZERO_FACT, PathFact(right, emptyList(), Tail.EXACT, u), ExclusionSet.Empty)))
-            val sink = SinkRule(f.rule("shared physical exit ND sink"), 0,
+            val sink = SinkRule(f.rule("shared physical exit ND sink"),
                 listOf(p.pattern(left, mark = t), p.pattern(right, mark = u)))
             p.exit(method, 6, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val driver = f.driver(FixedLimits(listOf(1, 1, 2)), 15.seconds, run1MarkMode = MarkMode.FULL)

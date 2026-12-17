@@ -60,7 +60,7 @@ class FullWorkBatchingHandoffTest {
             p.call(main, 1, call(setter, null))
             p.call(main, 2, call(wrapper, local))
             p.call(wrapper, 1, call(getter, ret, clean = true))
-            val sink = SinkRule(f.rule("full batching child sink"), 0,
+            val sink = SinkRule(f.rule("full batching child sink"),
                 listOf(p.pattern(local, listOf(child), mark = mark)))
             p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))

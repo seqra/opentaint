@@ -63,7 +63,7 @@ class ExactDemandMaySourcePermissionTest {
         if (depth == 2) f.program.statement(root, 3, MicroEdgeBuilder().apply {
             write(out, path.take(1), weak = false, values = listOf(temporary), aliasPaths = emptyList())
         }.build())
-        val sink = SinkRule(f.rule("sink U"), 0, listOf(f.program.pattern(out, path, mark = u)))
+        val sink = SinkRule(f.rule("sink U"), listOf(f.program.pattern(out, path, mark = u)))
         f.program.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(sink)), false, emptySet()))
         return Case(root, factory, rhs, u, source, sink)

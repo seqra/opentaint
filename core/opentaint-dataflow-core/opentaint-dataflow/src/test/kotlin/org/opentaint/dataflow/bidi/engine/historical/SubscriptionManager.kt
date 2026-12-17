@@ -124,7 +124,7 @@ class SubscriptionManager(port: SubscriptionPort) {
                                 if (batch != null) batch.groupGeometrySteps++
                                 if (!slotMatches(row.slot, part.added)) continue
                                 if (original != row.slot || original !is Run1Slot.StaticField) {
-                                    row.marks.precomputed.forEachMark(ap.cancellation::checkpoint) {
+                                    row.marks.precomputed.forEachMark {
                                         ap.cancellation.checkpoint(); offered.add(it)
                                         if (batch != null) batch.memberScans++
                                     }

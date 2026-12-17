@@ -13,17 +13,17 @@ sealed interface NormalRuleDescriptor {
     data class Predicate(val occurrence: RuleOccurrenceId) : NormalRuleDescriptor
 
     class LegacySink internal constructor(private val configuration: CommonTaintConfigurationSink,
-                                         private val alternative: Int, patterns: List<Pattern>) : NormalRuleDescriptor {
+                                         patterns: List<Pattern>) : NormalRuleDescriptor {
         private val patterns = snapshotPatterns(patterns)
-        private val hash = 31 * (31 * configuration.hashCode() + alternative) + this.patterns.hashCode()
+        private val hash = 31 * 31 * configuration.hashCode() + this.patterns.hashCode()
         override fun hashCode(): Int = hash
         override fun equals(other: Any?): Boolean = this === other || other is LegacySink &&
-            configuration == other.configuration && alternative == other.alternative && patterns == other.patterns
+            configuration == other.configuration && patterns == other.patterns
     }
 
     companion object {
         fun predicate(occurrence: RuleOccurrenceId): NormalRuleDescriptor = Predicate(occurrence)
-        fun legacySink(sink: SinkRule): NormalRuleDescriptor = LegacySink(sink.rule, sink.alternative, sink.patterns)
+        fun legacySink(sink: SinkRule): NormalRuleDescriptor = LegacySink(sink.rule, sink.patterns)
     }
 }
 

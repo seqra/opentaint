@@ -79,7 +79,7 @@ class LoopBlocksIntegrationTest {
             val read = starEdge(STATIC, slot, returned, emptyList())
             p.staticRead(getter, 1, read, f.summary(ZERO_KEEP, read))
             p.call(root, 5, getterCall(f, getter))
-            val sink = SinkRule(f.rule("two loop static sink"), 0,
+            val sink = SinkRule(f.rule("two loop static sink"),
                 listOf(p.pattern(b, listOf(g), mark = mark)))
             p.call(root, 6, observedCall(f, setOf(b), f.summary(ZERO_KEEP, keepEdge(b)), listOf(sink)))
 
@@ -183,10 +183,10 @@ class LoopBlocksIntegrationTest {
             val clean = CleanStep.Clean(Cleaner(a, null, CleanReach.AT_AND_BELOW, null))
             val identity = f.summary(ZERO_KEEP, keepEdge(a))
             p.call(root, 2, observedCall(f, setOf(a), identity, actions = listOf(clean)))
-            val normalSink = SinkRule(f.rule("clean break sink"), 0, listOf(p.pattern(a, mark = mark)))
+            val normalSink = SinkRule(f.rule("clean break sink"), listOf(p.pattern(a, mark = mark)))
             p.call(root, 3, observedCall(f, setOf(a), identity, listOf(normalSink)))
             p.statement(root, 4, f.summary(ZERO_KEEP, starEdge(a, emptyList(), returned, emptyList())))
-            val thrownSink = SinkRule(f.rule("throw exit sink"), 0, listOf(p.pattern(a, mark = mark)))
+            val thrownSink = SinkRule(f.rule("throw exit sink"), listOf(p.pattern(a, mark = mark)))
             p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(thrownSink)), false, emptySet()))
             val layout = f.shared.contexts.blockLayout(root)

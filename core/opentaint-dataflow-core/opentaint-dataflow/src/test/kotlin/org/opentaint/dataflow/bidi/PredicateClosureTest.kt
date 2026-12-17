@@ -75,7 +75,7 @@ class PredicateClosureTest {
         val b = sinkBuilder.leaf(p.pattern(z, mark = v))
         val predicate = sinkBuilder.build(sinkBuilder.or(listOf(a, sinkBuilder.and(listOf(a, b)))))
         val endFact = p.pattern(endBase, mark = end).fact
-        val sink = SinkRule(f.rule("predicate sink"), 0, predicate.leaves,
+        val sink = SinkRule(f.rule("predicate sink"), predicate.leaves,
             RuleOccurrenceId(form, RuleKind.EXIT_SINK, 0), predicate)
         val summary = StatementSummary(setOf(AccessPathBase.Zero, x, y, z),
             listOf(ZERO_KEEP, keepEdge(x), keepEdge(y), keepEdge(z)).map(MicroEdge::of), emptyMap(), sources = listOf(descriptor))
@@ -392,7 +392,7 @@ class PredicateClosureTest {
             val childRead = builder.leaf(p.pattern(x, listOf(field), mark = mark))
             val predicate = builder.build(builder.or(listOf(rootRead, childRead)))
             val id = RuleOccurrenceId(FormKey(FormOwner(), root.method, root, p.inst(root, 1)), RuleKind.EXIT_SINK, 0)
-            val sink = SinkRule(f.rule("equal-looking proof sink"), 0, predicate.leaves, id, predicate)
+            val sink = SinkRule(f.rule("equal-looking proof sink"), predicate.leaves, id, predicate)
             p.exit(root, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val config = p.config(roots = listOf(root))
             val expected = NaiveClosure(p, config, semantics = NaiveClosure.Semantics.SELECTED).run()

@@ -88,7 +88,7 @@ class HistoricalMustProgramTest {
             val sinkKey = if (sinkInCallee) callee else root
             val literal = if (sinkInCallee) p.pattern(arg, listOf(field), Tail.ANY, t) else p.pattern(ret, tail = Tail.ANY, mark = t)
             p.exit(sinkKey, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                listOf(SinkRule(rule, 0, listOf(literal)))), false, emptySet()))
+                listOf(SinkRule(rule, listOf(literal)))), false, emptySet()))
             val old = HistoricalConcreteIteration(p, listOf(root), listOf(1, 1, 2), allowMustSources = true).run()
             val reference = if (sinkInCallee) "AnyTaintExCases2.C.run3_confirmed_handoff:1729" else
                 "AnyTaintExCases2.G.run3_confirmed_handoff:1618"

@@ -363,7 +363,7 @@ class ExitRulesTest {
                 override val message = "boundary test"
                 override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
             }
-        }, 0, patterns)
+        }, patterns)
 
     private class Prefix {
         val exact = sortedSetOf<Int>()

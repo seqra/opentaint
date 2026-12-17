@@ -73,7 +73,7 @@ class AnyKindStartAuditTest {
             MicroEdge.of(keepEdge(x)), MicroEdge.of(starEdge(x, listOf(g), ret, emptyList()))), emptyMap()))
         val w = p.method("t-start w", listOf(listOf(1), listOf(2), emptyList()), 2).key()
         call(f, w, 1, m, x, x, r)
-        val sink = SinkRule(f.rule("t-start sink"), 0, listOf(p.pattern(r, tail = Tail.ANY, mark = t)))
+        val sink = SinkRule(f.rule("t-start sink"), listOf(p.pattern(r, tail = Tail.ANY, mark = t)))
         p.exit(w, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         val v = AccessPathBase.LocalVar(0); val c = AccessPathBase.LocalVar(1); val u = AccessPathBase.LocalVar(2)
         val root = p.method("t-start root", listOf(listOf(1), listOf(2), listOf(3), listOf(4), listOf(5), emptyList()), 5).key()

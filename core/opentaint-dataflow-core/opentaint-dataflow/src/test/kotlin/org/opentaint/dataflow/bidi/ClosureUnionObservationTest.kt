@@ -67,7 +67,7 @@ class ClosureUnionObservationTest {
             ), emptyList(), BEFORE, AFTER))
             f.statement(callee, 0, summary(starEdge(x, emptyList(), returned, emptyList())))
             val rule = sinkRule()
-            if (withSink) f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(SinkRule(rule, 3,
+            if (withSink) f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(SinkRule(rule,
                     listOf(f.pattern(y, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
             val config = f.config(roots = listOf(caller))
             val expected = NaiveClosure(f, config, semantics = NaiveClosure.Semantics.SELECTED).run()

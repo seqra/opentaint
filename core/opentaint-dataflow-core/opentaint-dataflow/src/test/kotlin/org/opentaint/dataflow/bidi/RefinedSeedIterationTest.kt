@@ -61,7 +61,7 @@ class RefinedSeedIterationTest {
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(ZERO_KEEP)),
             ), emptyList(), BEFORE, AFTER))
             val literal = p.pattern(x, tail = Tail.ANY, mark = mark)
-            val sink = SinkRule(f.rule("contains T"), 0, listOf(literal))
+            val sink = SinkRule(f.rule("contains T"), listOf(literal))
             p.exit(use, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
 
             val report = f.driver(HardRunLimitPolicy(IncreasingLimits, 11), 60.seconds, run1MarkMode = MarkMode.FULL)
@@ -89,7 +89,7 @@ class RefinedSeedIterationTest {
         val fieldF = f.field("f")
         val fieldG = f.field("g")
         val literal = f.pattern(x, tail = literalTail)
-        val sink = SinkRule(reportRule, 0, listOf(literal))
+        val sink = SinkRule(reportRule, listOf(literal))
         f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
         val trees = if (!tree) emptyMap() else {
             val captures = org.opentaint.dataflow.bidi.store.CaptureTreeStore(f.manager)
@@ -131,7 +131,7 @@ class RefinedSeedIterationTest {
             val anyLeaf = builder.leaf(f.pattern(y, tail = Tail.ANY, mark = u))
             val predicate = builder.build(builder.and(listOf(exactLeaf, anyLeaf)))
             val id = RuleOccurrenceId(FormKey(owner, f.key.method, f.key, f.inst(2)), RuleKind.CALL_SINK, 0)
-            val sink = SinkRule(reportRule, 0, predicate.leaves, id, predicate)
+            val sink = SinkRule(reportRule, predicate.leaves, id, predicate)
             f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val fieldF = f.field("f")
             val fieldG = f.field("g")

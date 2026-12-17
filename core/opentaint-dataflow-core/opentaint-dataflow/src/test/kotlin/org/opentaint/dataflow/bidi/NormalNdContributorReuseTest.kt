@@ -56,7 +56,7 @@ class NormalNdContributorReuseTest {
 
     private fun sink(f: MethodAnalysisFixtures, ordinal: Int = 0): SinkRule {
         val condition = predicate(f)
-        return SinkRule(reportRule, 0, condition.leaves,
+        return SinkRule(reportRule, condition.leaves,
             occurrence(f, RuleKind.CALL_SINK, ordinal), condition)
     }
 

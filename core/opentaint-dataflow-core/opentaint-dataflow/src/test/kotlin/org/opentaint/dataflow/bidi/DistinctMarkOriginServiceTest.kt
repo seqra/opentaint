@@ -39,7 +39,7 @@ class DistinctMarkOriginServiceTest {
             p.statement(main, exit-3, move(from, listOf(field), a, emptyList()))
             p.statement(main, exit-2, move(a, listOf(field), b, emptyList()))
             p.statement(main, exit-1, move(b, listOf(field), r, emptyList()))
-            val observer = SinkRule(f.rule("one observer"), 0,
+            val observer = SinkRule(f.rule("one observer"),
                 listOf(p.pattern(r, tail = Tail.ANY, mark = mark)))
             p.exit(main, exit, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(observer)), false, emptySet()))

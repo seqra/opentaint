@@ -207,13 +207,12 @@ class SubscriptionManager(port: SubscriptionPort) {
     }
 
     /** Publisher thread: post to the subscriber runner without reading its directory. */
-    fun notifyRequests(callee: MethodKey, rows: RequestRows): Boolean {
+    fun notifyRequests(callee: MethodKey, rows: RequestRows) {
         val port = active()
         check(port.config.run1) { "Mark requests exist only in run 1" }
         val accepted = port.post(RunEvent.ChangedRequests(callee, rows))
         port.ops.manager.cancellation.checkpoint()
         check(accepted) { "An active run rejected a request notification" }
-        return accepted
     }
 
     fun onRequests(callee: MethodKey, rows: RequestRows) {
@@ -259,12 +258,11 @@ class SubscriptionManager(port: SubscriptionPort) {
         return accepted
     }
 
-    fun notifyTargets(callee: MethodKey, rows: TargetBatch): Boolean {
+    fun notifyTargets(callee: MethodKey, rows: TargetBatch) {
         val port = active()
         val accepted = port.post(RunEvent.TargetDelivery(callee, rows))
         port.ops.manager.cancellation.checkpoint()
         check(accepted) { "An active run rejected a required terminal delivery" }
-        return accepted
     }
 
     fun onTargetDelivery(callee: MethodKey, rows: TargetBatch) {

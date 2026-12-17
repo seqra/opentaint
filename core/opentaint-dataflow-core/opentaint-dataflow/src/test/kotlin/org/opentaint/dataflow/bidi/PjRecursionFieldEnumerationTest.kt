@@ -127,7 +127,7 @@ class PjRecursionFieldEnumerationTest {
             ExclusionSet.Empty)), emptyList()))
         p.call(main, 1, call(x, y, writer)); p.call(main, 2, call(y, z, reader))
         p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(
-            SinkRule(f.rule("r1 sink"), 0, listOf(p.pattern(z, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
+            SinkRule(f.rule("r1 sink"), listOf(p.pattern(z, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
 
         // The probe: the demand pairs of the three methods in the config of each run, and the wall time of each run.
         val pairs = LinkedHashMap<Int, Int>()

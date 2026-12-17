@@ -53,7 +53,7 @@ class AlternatingConditionalCycleTest {
                     starEdge(ret,emptyList(),to,emptyList()),starEdge(arg,emptyList(),from,emptyList())))
             ),emptyList(),BEFORE,AFTER)
             p.call(main,1,call(a,x));p.call(main,2,call(x,y));p.call(main,3,call(y,z))
-            val observations=listOf(SinkRule(f.rule("alternating observation"),0,
+            val observations=listOf(SinkRule(f.rule("alternating observation"),
                 listOf(p.pattern(z,tail=Tail.ANY,mark=u))))
             p.exit(main,4,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
             val report=f.driver(TerminationBaselinePolicy,30.seconds,

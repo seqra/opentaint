@@ -112,7 +112,7 @@ class WordChunkGapSearchTest {
             p.entry(main, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT, PathFact(x, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty)), emptyList()))
             p.call(main, 1, call(x, y, writer.key)); p.call(main, 2, call(y, z, reader.key))
             p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(
-                SinkRule(f.rule("word observer"), 0, listOf(p.pattern(z, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
+                SinkRule(f.rule("word observer"), listOf(p.pattern(z, tail = Tail.EXACT, mark = mark))))), false, emptySet()))
             val driver = f.driver(TerminationBaselinePolicy, wallSeconds.seconds, run1MarkMode = MarkMode.FULL)
             val report = driver.analyze(listOf(main))
             val confirmed = report.entries.count { !it.provisional }

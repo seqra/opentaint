@@ -114,7 +114,7 @@ class CurrentModeFixtures : AutoCloseable {
     private fun gen(base: AccessPathBase, mark: TaintMark, tail: Tail = Tail.EXACT): PathEdge =
         PathEdge(ZERO_FACT, PathFact(base, emptyList(), tail, MarkSlot.Concrete(mark)), ExclusionSet.Empty)
     private fun sink(rule: RuleId, base: AccessPathBase, mark: TaintMark, path: List<Int> = emptyList()): SinkRule =
-        SinkRule(rule, 0, listOf(p(base, path, mark = MarkSlot.Concrete(mark))))
+        SinkRule(rule, listOf(p(base, path, mark = MarkSlot.Concrete(mark))))
     private fun sinks(key: MethodKey, index: Int, vararg sinks: SinkRule) {
         program.exit(key, index, ExitRules(RuleStatement(StatementSummary.EMPTY,
             sinks.toList()), false, emptySet()))

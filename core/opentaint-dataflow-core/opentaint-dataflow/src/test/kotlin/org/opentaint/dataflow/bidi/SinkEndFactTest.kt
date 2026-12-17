@@ -18,7 +18,7 @@ internal fun localCore(f: MethodAnalysisFixtures, index: Int = 1, limit: Int = m
     f.core(index = index, L = limit, key = key, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
 
 internal fun localSink(patterns: List<Pattern>,
-                       id: String = "local-sink", alternative: Int = 0,
+                       id: String = "local-sink",
                        rule: CommonTaintConfigurationSink? = null): SinkRule =
     SinkRule(rule ?: object : CommonTaintConfigurationSink {
         override val id = id
@@ -26,7 +26,7 @@ internal fun localSink(patterns: List<Pattern>,
             override val message = "local sink"
             override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
         }
-    }, alternative, patterns)
+    }, patterns)
 
 internal fun localRules(sinks: List<SinkRule>, summary: StatementSummary = StatementSummary.EMPTY): RuleStatement =
     RuleStatement(summary, sinks)
@@ -179,8 +179,8 @@ class SinkEndFactTest {
         MethodAnalysisFixtures().use { f ->
             val t = MarkSlot.Concrete(f.mark("T"))
             val literal = f.pattern(argument, tail = Tail.ANY, mark = t)
-            val first = localSink(listOf(literal), alternative = 0)
-            val second = localSink(listOf(literal), alternative = 1, rule = first.rule)
+            val first = localSink(listOf(literal))
+            val second = localSink(listOf(literal), rule = first.rule)
             f.exitRules(2, ExitRules(localRules(listOf(first, second)), false, emptySet()))
             val initial = f.manager.initial(f.pattern(argument, mark = t))
             val leftKey = f.store.key(context = "left")

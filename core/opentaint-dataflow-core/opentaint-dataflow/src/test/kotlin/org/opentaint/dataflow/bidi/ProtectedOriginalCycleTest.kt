@@ -67,7 +67,7 @@ class ProtectedOriginalCycleTest {
             p.call(main,1,call(a,tmp));p.statement(main,2,MicroEdgeBuilder().apply { read(x,tmp,listOf(hh)) }.build())
             p.call(main,3,call(x,tmp));p.statement(main,4,MicroEdgeBuilder().apply { read(y,tmp,listOf(hh)) }.build())
             p.call(main,5,call(y,tmp));p.statement(main,6,MicroEdgeBuilder().apply { read(z,tmp,listOf(hh)) }.build())
-            val observations=listOf(SinkRule(f.rule("alternating observation"),0,
+            val observations=listOf(SinkRule(f.rule("alternating observation"),
                 listOf(p.pattern(z,tail=Tail.ANY,mark=if (uniform) u else t))))
             p.exit(main,7,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
             val report=f.driver(TerminationBaselinePolicy,30.seconds,

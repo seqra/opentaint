@@ -55,7 +55,7 @@ class MaskedFlowRelaySoundnessTest {
             }
             p.call(main,1,call(wrappers.firstOrNull() ?: helper,a,r))
             p.exit(main,2,ExitRules(RuleStatement(StatementSummary.EMPTY,
-                listOf(SinkRule(f.rule("masked FLOW observation"),0,
+                listOf(SinkRule(f.rule("masked FLOW observation"),
                     listOf(p.pattern(r,tail=Tail.EXACT,mark=u))))),false,emptySet()))
             val report=f.driver(FixedLimits(List(15) { maxOf(1,it) }),20.seconds,
                 invokeRun={ config,owner,timeout ->

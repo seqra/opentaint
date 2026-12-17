@@ -32,8 +32,7 @@ internal class AddedFactAccumulator(private val m: ApManager) {
     private val interners = m.newInterners()
     val size: Int get() = entries.size
 
-    fun add(ref: CallerRef, linkLayer: Layer, added: Facts,
-            beforeChange: ((Int, Snapshot) -> Unit)? = null): Update? {
+    fun add(ref: CallerRef, linkLayer: Layer, added: Facts): Update? {
         m.cancellation.checkpoint()
         if (!RuntimeDataDomain.packet(ref.premise, added)) return null
         check(added.base !is AccessPathBase.CleanerTemporary) { "A field-action temporary cannot enter an added link" }
@@ -51,7 +50,6 @@ internal class AddedFactAccumulator(private val m: ApManager) {
         val entry = entries[handle]
         val (merged, fresh) = m.mergeAddDelta(entry.facts, added)
         if (fresh == null) return null
-        beforeChange?.invoke(handle, Snapshot(entry.key.ref, entry.key.group, entry.facts))
         entry.facts = interners.internIfRequired(merged)
         return Update(handle, Snapshot(entry.key.ref, entry.key.group, entry.facts), fresh, newGroup = false)
     }

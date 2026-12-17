@@ -70,7 +70,6 @@ class JIRBidiAnalysis internal constructor(
 
     private sealed interface RootStart {
         class Analyze(val entry: MethodEntryPoint) : RootStart
-        class Predefined(val model: org.opentaint.dataflow.bidi.interp.CompleteMethodSummary) : RootStart
     }
 
     private class PrescanResult(
@@ -93,8 +92,9 @@ class JIRBidiAnalysis internal constructor(
         val source = manager as JIRAnalysisManager
         val resolver = JIRMethodEntrypointResolver(this.graph)
         val roots = startMethods.flatMap { start ->
-            val model = org.opentaint.dataflow.bidi.interp.predefinedSummary(start.method)
-            if (model != null) listOf(RootStart.Predefined(model))
+            // Root input is ZERO. A partial identity model can only return control;
+            // it creates no data, observations, method entrypoint, or body actor.
+            if (org.opentaint.dataflow.bidi.interp.predefinedSummary(start.method) != null) emptyList()
             else resolver.resolveEntryPoints(start.method, start.ctx).map {
                 RootStart.Analyze(MethodEntryPoint(start.ctx, it))
             }
@@ -126,14 +126,8 @@ class JIRBidiAnalysis internal constructor(
     /** No PrescanResult or its duplicate lambda/rule-ID snapshots survive on the engine call stack. */
     private fun prepareRun(): PreparedRun {
         val copied = checkNotNull(prescan) { "gather() comes first" }.also { prescan = null }
-        val roots = copied.roots.mapNotNull { root -> when (root) {
+        val roots = copied.roots.map { root -> when (root) {
             is RootStart.Analyze -> root.entry
-            is RootStart.Predefined -> {
-                // Root input is ZERO. A partial identity model can only return control;
-                // it creates no data, observations, method entrypoint, or body actor.
-                root.model.zeroCanReturn
-                null
-            }
         } }
         return PreparedRun(roots, prepareShared(copied))
     }

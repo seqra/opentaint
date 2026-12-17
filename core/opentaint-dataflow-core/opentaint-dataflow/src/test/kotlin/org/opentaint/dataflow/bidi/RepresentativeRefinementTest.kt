@@ -44,7 +44,7 @@ class RepresentativeRefinementTest {
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), p.pattern(ret, tail = Tail.ANY_TAINT, mark = v).fact)
             val source = SourceRuleOccurrence(id, predicate, listOf(action))
             p.entry(callee, RuleStatement(StatementSummary(setOf(a, b), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(), sources = listOf(source)), emptyList()))
-            val sink = SinkRule(f.rule("representative result"), 0, listOf(p.pattern(ret, mark = v)))
+            val sink = SinkRule(f.rule("representative result"), listOf(p.pattern(ret, mark = v)))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
 
             val report = f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds, run1MarkMode = MarkMode.GROUP).analyze(listOf(main))

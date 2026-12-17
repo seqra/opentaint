@@ -100,7 +100,7 @@ class ProvisionalMustReplayCycleTest {
                     starEdge(ret,emptyList(),to,emptyList()),starEdge(arg,emptyList(),from,emptyList())))
             ),emptyList(),BEFORE,AFTER)
             p.call(main,1,call(b,x));p.call(main,2,call(a,y))
-            val observations=listOf(x,y).mapIndexed { i,base -> SinkRule(f.rule("uniform observation $i"),0,
+            val observations=listOf(x,y).mapIndexed { i,base -> SinkRule(f.rule("uniform observation $i"),
                 listOf(p.pattern(base,mark=u))) }
             p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
             val report=f.driver(TerminationBaselinePolicy,30.seconds,

@@ -46,8 +46,8 @@ class FullConditionalSourceDemandTest {
         p.statement(root, 2, MicroEdgeBuilder().apply { write(z, listOf(g), false, listOf(r), emptyList()) }.build())
         p.statement(root, 3, MicroEdgeBuilder().apply { write(y, listOf(field), false, listOf(z), emptyList()) }.build())
         p.call(root, 5, call(listOf(a to arg0, clean to arg1), bad))
-        val goodSink = SinkRule(f.rule("both inputs"), 0, listOf(p.pattern(y, listOf(field, g), mark = u)))
-        val badSink = SinkRule(f.rule("missing second input"), 0, listOf(p.pattern(bad, mark = u)))
+        val goodSink = SinkRule(f.rule("both inputs"), listOf(p.pattern(y, listOf(field, g), mark = u)))
+        val badSink = SinkRule(f.rule("missing second input"), listOf(p.pattern(bad, mark = u)))
         p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(goodSink, badSink)), false, emptySet()))
         val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(root))

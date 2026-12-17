@@ -82,7 +82,7 @@ class AcyclicTerminationBaselineTest {
         p.entry(root, RuleStatement(f.summary(ZERO_KEEP, PathEdge(ZERO_FACT,
             PathFact(locals.first(), path(case.producer), Tail.ANY_TAINT, mark), ExclusionSet.Empty)), emptyList()))
         repeat(case.calls) { call(root, it + 1, locals[it], locals[it + 1], callee) }
-        val observer = SinkRule(f.rule("observe"), 0,
+        val observer = SinkRule(f.rule("observe"),
             listOf(p.pattern(locals.last(), tail = Tail.ANY, mark = mark)))
         p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observer)), false, emptySet()))

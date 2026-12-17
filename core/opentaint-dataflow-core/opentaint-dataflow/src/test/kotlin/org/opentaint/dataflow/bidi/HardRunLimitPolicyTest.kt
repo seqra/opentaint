@@ -52,7 +52,7 @@ class HardRunLimitPolicyTest {
             var observedTimeout: Duration? = null
             val delegate = object : IterationPolicy by IncreasingLimits {
                 override fun continueAfter(run: RunConfig, result: RunResult<RunMethodAnalyzer>, frontiers: List<Frontier>) = false
-                override fun stopReason(run: RunConfig) = EndReason.STOP_RULE
+                override fun stopReason(run: RunConfig) = EndReason.NO_DEMAND_EDGE
                 override fun timeout(run: RunConfig, remaining: Duration): Duration {
                     observedTimeout = remaining
                     return 2.seconds
@@ -62,7 +62,7 @@ class HardRunLimitPolicyTest {
             val earlier = config(f, 9)
             val result = RunResult<RunMethodAnalyzer>(RunStatus.COMPLETE, emptyList(), 9, Direction.FORWARD)
             assertFalse(policy.continueAfter(earlier, result, emptyList()))
-            assertEquals(EndReason.STOP_RULE, policy.stopReason(earlier))
+            assertEquals(EndReason.NO_DEMAND_EDGE, policy.stopReason(earlier))
             assertEquals(2.seconds, policy.timeout(earlier, 7.seconds))
             assertEquals(7.seconds, observedTimeout)
             val final = config(f, 11)

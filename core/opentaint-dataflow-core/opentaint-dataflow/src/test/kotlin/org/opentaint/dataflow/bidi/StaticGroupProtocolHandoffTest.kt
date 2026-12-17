@@ -47,11 +47,11 @@ class StaticGroupProtocolHandoffTest {
             val read = starEdge(STATIC, path, returned, emptyList())
             val readId = OperationId(FormKey(FormOwner(), getter.method, getter, p.inst(getter, 1)))
             p.statement(getter, 1, f.summary(ZERO_KEEP, read).withStaticOperations(listOf(StaticOperation.Read(readId, read))))
-            val getterCheck = SinkRule(f.rule("getter real group refinement"), 0,
+            val getterCheck = SinkRule(f.rule("getter real group refinement"),
                 listOf(p.pattern(returned, mark = mark)))
             p.exit(getter, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(getterCheck)), false, emptySet()))
-            val sink = SinkRule(f.rule("caller after wrapper"), 0, listOf(p.pattern(local, mark = mark)))
+            val sink = SinkRule(f.rule("caller after wrapper"), listOf(p.pattern(local, mark = mark)))
             p.exit(main, 3, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))
             p.call(main, 1, call(f, setter)); p.call(main, 2, call(f, wrapper, local))

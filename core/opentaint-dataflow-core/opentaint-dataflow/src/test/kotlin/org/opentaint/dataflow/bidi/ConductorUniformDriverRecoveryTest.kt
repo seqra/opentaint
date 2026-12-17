@@ -43,7 +43,7 @@ class ConductorUniformDriverRecoveryTest {
             CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,fixture.summary(
                 starEdge(ret,emptyList(),mapped,emptyList()),ZERO_KEEP)),
         ),emptyList(),BEFORE,AFTER))
-        val sink=SinkRule(fixture.rule("E29 exact mapper sink"),0,
+        val sink=SinkRule(fixture.rule("E29 exact mapper sink"),
             listOf(program.pattern(mapped,listOf(e,h),Tail.EXACT,t)))
         program.exit(root,2,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(sink)),false,emptySet()))
         // mapper: if(flag) out.e.h.extra=p; else out.e.h=p.f.g; return out.

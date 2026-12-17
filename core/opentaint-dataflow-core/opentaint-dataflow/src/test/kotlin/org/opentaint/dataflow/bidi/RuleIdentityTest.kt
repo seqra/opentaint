@@ -23,12 +23,11 @@ class RuleIdentityTest {
         assertNotEquals(first, AccessPathBase.CleanerTemporary())
     }
 
-    @Test fun `stage action mark and generated step keep separate keys`() {
+    @Test fun `stage action and mark keep separate keys`() {
         val ordinary = action()
         val variants = listOf(ordinary, action(ActionRole.RETURN_REWRITER), action(ordinal = 1),
-            ordinary.copy(relevantMarkOrdinal = 1), ordinary.copy(generatedStep = 1))
+            ordinary.copy(relevantMarkOrdinal = 1))
         assertEquals(variants.size, variants.map { AccessPathBase.CleanerTemporary.keyed(TemporaryKey(it)) }.toSet().size)
-        assertNotEquals(TemporaryKey(ordinary), TemporaryKey(ordinary, substep = 1))
     }
 
     @Test fun `configuration owner context and occurrence ordinal keep rules separate`() {

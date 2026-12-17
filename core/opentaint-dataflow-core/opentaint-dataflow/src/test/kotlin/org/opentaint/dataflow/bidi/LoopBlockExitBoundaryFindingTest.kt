@@ -38,7 +38,7 @@ class LoopBlockExitBoundaryFindingTest {
                 write(x, listOf(field), weak = false, values = listOf(argument), aliasPaths = emptyList())
             }.build())
             p.statement(method, 4, MicroEdgeBuilder().apply { read(returned, x, listOf(field)) }.build())
-            val sink = SinkRule(f.rule("physical normal exit field sink"), 0,
+            val sink = SinkRule(f.rule("physical normal exit field sink"),
                 listOf(p.pattern(returned, mark = mark)))
             p.exit(method, 5, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), globalStateDrop = true, entryMarks = setOf(atom)))

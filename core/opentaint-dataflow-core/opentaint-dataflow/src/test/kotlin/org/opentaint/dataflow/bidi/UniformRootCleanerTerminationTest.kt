@@ -42,7 +42,7 @@ class UniformRootCleanerTerminationTest {
             CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, identity),
         ), emptyList(), BEFORE, AFTER))
-        val sink = SinkRule(f.rule("root-cleaner tree sink"), 0,
+        val sink = SinkRule(f.rule("root-cleaner tree sink"),
             listOf(p.pattern(x, tail = sinkTail, mark = mark)))
         p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)),
             false, emptySet()))

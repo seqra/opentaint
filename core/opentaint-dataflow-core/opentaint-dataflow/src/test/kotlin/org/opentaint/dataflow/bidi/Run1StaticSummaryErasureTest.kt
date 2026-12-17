@@ -192,7 +192,7 @@ class Run1StaticSummaryErasureTest {
                 keepZero(); edge(load)
                 staticOperation(StaticOperation.Read(operation(reader, 0), load))
             }.buildStage())
-            val sink = SinkRule(f.rule("dead local static value"), 0,
+            val sink = SinkRule(f.rule("dead local static value"),
                 listOf(p.pattern(local, mark = MarkSlot.Concrete(mark))))
             p.exit(reader, 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))

@@ -392,7 +392,7 @@ class MethodAnalysisFixtures(
                             parts += result.facts
                             fired += sink to result.facts.layer
                             vulnerabilities.add(VulnerabilityKey(sink.rule, key.method, node),
-                                SinkWitness(sink.alternative, key,
+                                SinkWitness(0, key,
                                     listOf(SinkEdge(premise, result.facts.layer, result.facts)), config.index))
                         }
                     }

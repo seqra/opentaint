@@ -5,7 +5,7 @@ import org.opentaint.dataflow.bidi.ap.MarkMode
 import org.opentaint.dataflow.bidi.engine.*
 import java.util.Collections
 
-enum class EndReason { STOP_RULE, NO_DEMAND_EDGE, POLICY, RUN_LIMIT, ABNORMAL }
+enum class EndReason { NO_DEMAND_EDGE, POLICY, RUN_LIMIT, ABNORMAL }
 
 data class AnalysisEnd(
     val status: RunStatus, val run: Int, val direction: Direction, val reason: EndReason,

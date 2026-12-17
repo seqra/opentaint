@@ -98,7 +98,7 @@ class Run1StaticExitRoutingTest {
                     override val severity = CommonTaintConfigurationSinkMeta.Severity.Warning
                 }
             }
-            val sink = SinkRule(rule, 0, listOf(f.pattern(STATIC, target, Tail.EXACT, MarkSlot.Concrete(atom))))
+            val sink = SinkRule(rule, listOf(f.pattern(STATIC, target, Tail.EXACT, MarkSlot.Concrete(atom))))
             f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val initial = f.manager.initial(f.pattern(STATIC, from, Tail.STAR, MarkSlot.STAR))
@@ -155,7 +155,7 @@ class Run1StaticExitRoutingTest {
             val load = starEdge(STATIC, path, read, emptyList())
             p.statement(writer, 1, f.summary(ZERO_KEEP, load).withStaticOperations(listOf(
                 StaticOperation.Read(operation(1), load))))
-            val sink = SinkRule(f.rule("pre-exit write must be visible"), 0,
+            val sink = SinkRule(f.rule("pre-exit write must be visible"),
                 listOf(p.pattern(read, mark = MarkSlot.Concrete(mark))))
             p.exit(writer, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), listOf(sink)), false, emptySet()))
             val result = f.run(p.config(roots = listOf(root)))
@@ -218,7 +218,7 @@ class Run1StaticExitRoutingTest {
             val load = starEdge(STATIC, path, ret, emptyList())
             p.statement(getter, 1, f.summary(ZERO_KEEP, load).withStaticOperations(listOf(StaticOperation.Read(operation(1), load))))
             if (kill) p.exit(getter, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
-            val sink = SinkRule(f.rule("returned pre-exit static value"), 0,
+            val sink = SinkRule(f.rule("returned pre-exit static value"),
                 listOf(p.pattern(result, mark = MarkSlot.Concrete(mark))))
             p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val report = withRun1MarkMode(markMode) { f.driver(FixedLimits(listOf(1, 1, 2))) }.analyze(listOf(root))
@@ -268,7 +268,7 @@ class Run1StaticExitRoutingTest {
             val load = starEdge(STATIC, target, ret, emptyList())
             p.statement(getter, 1, f.summary(ZERO_KEEP, load).withStaticOperations(listOf(StaticOperation.Read(operation(getter, 1), load))))
             p.exit(getter, 2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
-            val sink = SinkRule(f.rule("returned pre-exit static copy"), 0,
+            val sink = SinkRule(f.rule("returned pre-exit static copy"),
                 listOf(p.pattern(result, mark = MarkSlot.Concrete(mark))))
             p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val report = withRun1MarkMode(MarkMode.GROUP) { f.driver(FixedLimits(listOf(1, 1, 2))) }.analyze(listOf(root))
@@ -321,7 +321,7 @@ class Run1StaticExitRoutingTest {
                 StaticOperation.Read(operation(1), read))))
             p.exit(writer, 2, ExitRules(RuleStatement(
                 StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
-            val sink = SinkRule(f.rule("returned zero static source"), 0,
+            val sink = SinkRule(f.rule("returned zero static source"),
                 listOf(p.pattern(local, mark = MarkSlot.Concrete(mark))))
             p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))

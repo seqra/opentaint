@@ -17,7 +17,7 @@ class DirectBarrierSummaryTest {
         val root = f.program.method("summary-only demand", listOf(listOf(1), emptyList()), 1).key()
         val source = PathEdge(ZERO_FACT, PathFact(base, emptyList(), Tail.EXACT, t), ExclusionSet.Empty)
         val may = PathEdge(source.to, PathFact(ret, emptyList(), Tail.ANY, t), ExclusionSet.Empty)
-        val sink = SinkRule(f.rule("summary-only sink"), 0,
+        val sink = SinkRule(f.rule("summary-only sink"),
             listOf(f.program.pattern(ret, tail = Tail.ANY, mark = t)))
         f.program.entry(root, RuleStatement(f.summary(source, ZERO_KEEP), emptyList()))
         f.program.exit(root, 1, ExitRules(RuleStatement(f.summary(may, ZERO_KEEP), listOf(sink)), false, emptySet()))

@@ -29,7 +29,7 @@ class MethodExitMetadataTest {
             val input = f.manager.taintTree(STATIC, Layer.DEMAND,
                 root = f.manager.taintAlg.prepend(f.manager, f.manager.path(intArrayOf(cls, field)), both),
                 exclusion = ExclusionSet.Empty, anyTail = Tail.ANY)
-            fun check(path: List<Int>) = SinkRule(rule("drop $path"), 0,
+            fun check(path: List<Int>) = SinkRule(rule("drop $path"),
                 listOf(f.pattern(STATIC, path, Tail.EXACT, mark)))
             val checks = listOf(check(listOf(cls, field, child)), check(listOf(cls, field)))
             fun exit(sinks: List<SinkRule>) = ExitRules(RuleStatement(StatementSummary.EMPTY, sinks), true, emptySet())
@@ -65,7 +65,7 @@ class MethodExitMetadataTest {
             val field = f.field("f")
             val mark = MarkSlot.Concrete(f.mark("T"))
             val input = f.fact(STATIC, listOf(cls, field), Tail.EXACT, mark)
-            val sink = SinkRule(rule("static CM"), 0,
+            val sink = SinkRule(rule("static CM"),
                 listOf(f.pattern(STATIC, listOf(cls, field), Tail.EXACT, mark)))
             val exit = ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)),
                 true, emptySet())

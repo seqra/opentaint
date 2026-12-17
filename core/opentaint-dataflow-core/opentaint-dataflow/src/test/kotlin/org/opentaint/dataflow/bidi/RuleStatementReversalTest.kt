@@ -48,16 +48,16 @@ class RuleStatementReversalTest {
 
     @Test
     fun `sink constructors require nonempty concrete exact or may literals`(): Unit {
-        assertFails { SinkRule(rule, 0, emptyList()) }
+        assertFails { SinkRule(rule, emptyList()) }
         for (tail in listOf(Tail.STAR, Tail.ANY_TAINT)) {
-            assertFails { SinkRule(rule, 0, listOf(p(tail = tail))) }
-            assertFails { SinkRule(rule, 0, listOf(p(), p(tail = tail))) }
+            assertFails { SinkRule(rule, listOf(p(tail = tail))) }
+            assertFails { SinkRule(rule, listOf(p(), p(tail = tail))) }
         }
         for (tail in listOf(Tail.EXACT, Tail.ANY)) for (mark in listOf(MarkSlot.STAR, MarkSlot.Star(MarkSet(intArrayOf(t.id))))) {
-            assertFails { SinkRule(rule, 0, listOf(p(tail = tail, mark = mark))) }
+            assertFails { SinkRule(rule, listOf(p(tail = tail, mark = mark))) }
         }
         for (tail in listOf(Tail.EXACT, Tail.ANY)) {
-            val sink = SinkRule(rule, 3, listOf(p(tail = tail)))
+            val sink = SinkRule(rule, listOf(p(tail = tail)))
             assertFalse(sink.unconditional)
             assertFalse(sink.conjunctive)
             assertEquals(listOf(p(tail = tail)), sink.seedPatterns())
@@ -66,13 +66,13 @@ class RuleStatementReversalTest {
 
     @Test
     fun `zero sink is unconditional while every conjunction literal keeps its own exact or may seed`(): Unit {
-        val zero = SinkRule(rule, 0, listOf(ZERO_PATTERN))
+        val zero = SinkRule(rule, listOf(ZERO_PATTERN))
         assertTrue(zero.unconditional)
         assertFalse(zero.conjunctive)
         assertTrue(zero.seedPatterns().isEmpty())
         val exact = p(path = listOf(f))
         val any = p(y, listOf(g), Tail.ANY, mu)
-        val sink = SinkRule(rule, 2, listOf(exact, any, exact))
+        val sink = SinkRule(rule, listOf(exact, any, exact))
         assertFalse(sink.unconditional)
         assertTrue(sink.conjunctive)
         assertEquals(listOf(exact, any, exact), sink.seedPatterns())
@@ -88,7 +88,7 @@ class RuleStatementReversalTest {
     fun `sink owns its pattern paths and list containers while retaining its rule`(): Unit {
         val path = mutableListOf(f, g)
         val patterns = mutableListOf(p(path = path), p(y, listOf(h), Tail.ANY, mu))
-        val sink = SinkRule(rule, 4, patterns)
+        val sink = SinkRule(rule, patterns)
         path[0] = h
         patterns.clear()
         val expected = listOf(p(path = listOf(f, g)), p(y, listOf(h), Tail.ANY, mu))
@@ -105,7 +105,7 @@ class RuleStatementReversalTest {
     fun `rule reversal reverses statement edges drops filters and retains sinks`(): Unit {
         val edge = MicroEdge.of(PathEdge(p(x, listOf(f)).fact, p(y, listOf(g), mark = mu).fact, ExclusionSet.Empty))
         val body = statement(setOf(x), listOf(edge), filters = mapOf(x to accept), results = mapOf(y to accept))
-        val sink = SinkRule(rule, 1, listOf(p()))
+        val sink = SinkRule(rule, listOf(p()))
         val reversed = RuleStatement(body, listOf(sink)).reversed()
         assertEquals(PathEdge(p(y, listOf(g), mark = mu).fact, p(x, listOf(f)).fact, ExclusionSet.Empty),
             reversed.summary.edges.single { !it.isIdentity }.edge)
@@ -118,8 +118,8 @@ class RuleStatementReversalTest {
     fun `rule forms own the sink list and preserve cached forward micro-edge objects`(): Unit {
         val edge = identityEdge(x)
         val body = statement(setOf(x, z, y), listOf(edge))
-        val first = SinkRule(rule, 0, listOf(p()))
-        val second = SinkRule(rule, 1, listOf(p(y, tail = Tail.ANY)))
+        val first = SinkRule(rule, listOf(p()))
+        val second = SinkRule(rule, listOf(p(y, tail = Tail.ANY)))
         val sinks = mutableListOf(first, second)
         val form = RuleStatement(body, sinks)
         sinks.clear()

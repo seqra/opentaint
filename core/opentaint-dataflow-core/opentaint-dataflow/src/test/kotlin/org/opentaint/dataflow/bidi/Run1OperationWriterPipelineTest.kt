@@ -53,7 +53,7 @@ class Run1OperationWriterPipelineTest {
                 f.call(middle, 0, call(leaf))
                 val copy = starEdge(STATIC, from, STATIC, to)
                 f.statement(leaf, 0, directStaticRead(f, leaf, 0, copy, summary(ZERO_KEEP, copy)))
-                val sink = SinkRule(rule("copy sink"), 0,
+                val sink = SinkRule(rule("copy sink"),
                     listOf(f.pattern(STATIC, to, mark = MarkSlot.Concrete(full))))
                 val op = OperationId(FormKey(FormOwner(), main.method, main, f.inst(main, 2)))
                 val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(op, sink.patterns.single())))
@@ -105,7 +105,7 @@ class Run1OperationWriterPipelineTest {
                     val write = starEdge(arg, emptyList(), STATIC, to)
                     f.statement(setter, 0, directStaticWrite(f, setter, 0, write, summary(ZERO_KEEP, write)))
                     val required = f.pattern(STATIC, to, mark = MarkSlot.Concrete(full))
-                    val sink = SinkRule(rule("setter sink"), 0, listOf(required))
+                    val sink = SinkRule(rule("setter sink"), listOf(required))
                     val checkId = OperationId(FormKey(FormOwner(), main.method, main, f.inst(main, 3)))
                     val checks = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(checkId, required)))
                     f.call(main, 3, CallPlan(setOf(AccessPathBase.Zero, STATIC), listOf(

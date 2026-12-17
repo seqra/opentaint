@@ -31,7 +31,6 @@ internal class BlockCfgDeliveryCache(
     backward: Boolean,
     private val cancellation: Cancellation,
     directedView: DirectedMethodBlockLayout = layout.directed(graph, backward),
-    boundaryTarget: (Int) -> Boolean = { false },
     relevant: (Int, AccessPathBase) -> Boolean,
 ) {
     private val points: List<BlockDeliveryTarget>
@@ -49,7 +48,7 @@ internal class BlockCfgDeliveryCache(
         for (from in layout[block].instructions) graph.forEachSuccessor(from) { to ->
             cancellation.checkpoint()
             val route = directedView.route(from, to)
-            if (route.crossesBoundary || boundaryTarget(to)) {
+            if (route.crossesBoundary) {
                 val edge = edgeKey(from, to)
                 val value = BlockDeliveryTarget.Boundary(route)
                 boundaryIndexes[edge] = allPoints.size

@@ -54,7 +54,7 @@ class DeeperExcludedGuardCycleTest {
             ),emptyList(),BEFORE,AFTER)
             p.statement(main,1,MicroEdgeBuilder().apply { edge(ZERO_KEEP); strongKeep(a,listOf(ff,gg,gg)).forEach(::edge) }.build())
             p.call(main,2,call(a,x));p.call(main,3,call(x,y));p.call(main,4,call(y,z))
-            val observations=listOf(SinkRule(f.rule("alternating observation"),0,
+            val observations=listOf(SinkRule(f.rule("alternating observation"),
                 listOf(p.pattern(z,tail=Tail.ANY,mark=u))))
             p.exit(main,5,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
             val report=f.driver(TerminationBaselinePolicy,30.seconds,

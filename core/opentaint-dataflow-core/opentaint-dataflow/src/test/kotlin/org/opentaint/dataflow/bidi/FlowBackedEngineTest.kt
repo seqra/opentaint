@@ -109,7 +109,7 @@ class FlowBackedEngineTest {
                 CallStage.Edges(CallPoint.REWRITTEN, CallPoint.AFTER, StageKind.BIND_BACK,
                     f.summary(ZERO_KEEP, starEdge(ret, emptyList(), result, emptyList())))
             ), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
-            val sink = SinkRule(f.rule("protected same T sink"), 0, listOf(p.pattern(result, mark = t)))
+            val sink = SinkRule(f.rule("protected same T sink"), listOf(p.pattern(result, mark = t)))
             p.exit(main, 2, ExitRules(localRules(listOf(sink)), false, emptySet()))
             val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)

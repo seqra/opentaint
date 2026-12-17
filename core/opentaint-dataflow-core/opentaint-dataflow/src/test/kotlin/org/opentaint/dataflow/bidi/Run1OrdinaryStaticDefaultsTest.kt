@@ -39,7 +39,7 @@ class Run1OrdinaryStaticDefaultsTest {
             if (writes) p.statement(callee, 0, MicroEdgeBuilder().apply {
                 write(STATIC, path, weak = false, values = emptyList(), aliasPaths = emptyList())
             }.build())
-            val sink = SinkRule(f.rule("after call"), 0,
+            val sink = SinkRule(f.rule("after call"),
                 listOf(Pattern(actual, ExclusionSet.Empty)))
             val check = StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(
                 OperationId(FormKey(FormOwner(), root.method, root, p.inst(root, 2))), Pattern(actual, ExclusionSet.Empty))))

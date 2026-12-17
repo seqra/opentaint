@@ -38,7 +38,7 @@ class UniformCoverageOriginAuditTest {
             p.statement(root, 4, transfer(a, b, listOf(field)))
             p.statement(root, 5, transfer(b, merged, listOf(field)))
             p.statement(root, 6, transfer(merged, r, emptyList()))
-            val observer = SinkRule(f.rule("shared observer"), 0,
+            val observer = SinkRule(f.rule("shared observer"),
                 listOf(p.pattern(r, tail = Tail.ANY, mark = mark)))
             val end = p.inst(root, 7)
             p.exit(root, 7, ExitRules(RuleStatement(StatementSummary.EMPTY,

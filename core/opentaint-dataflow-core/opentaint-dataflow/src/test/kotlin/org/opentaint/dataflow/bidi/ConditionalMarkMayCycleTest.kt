@@ -56,7 +56,7 @@ class ConditionalMarkMayCycleTest {
                 f.summary(ZERO_KEEP, starEdge(ret, emptyList(), y, emptyList()),
                     starEdge(arg, emptyList(), x, emptyList())))
         ), emptyList(), BEFORE, AFTER))
-        val observation = SinkRule(f.rule("observe U"), 0, listOf(p.pattern(y, mark = u)))
+        val observation = SinkRule(f.rule("observe U"), listOf(p.pattern(y, mark = u)))
         p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observation)), false, emptySet()))
         return Case(main, make, field)

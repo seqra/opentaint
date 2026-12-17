@@ -12,7 +12,6 @@ import org.opentaint.dataflow.configuration.CommonTaintConfigurationSink
 /** One stable sink alternative. Repeated patterns retain separate literal slots. */
 class SinkRule(
     val rule: CommonTaintConfigurationSink,
-    val alternative: Int,
     patterns: List<Pattern>,
     val occurrenceId: RuleOccurrenceId? = null,
     val predicate: RulePredicate? = null,

@@ -47,7 +47,7 @@ class DescendantCleanerTerminationTest {
             CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(ZERO_KEEP, starEdge(arg, emptyList(), x, emptyList())))
         ), emptyList(), BEFORE, AFTER))
-        val observation = SinkRule(f.rule("observe remaining T"), 0,
+        val observation = SinkRule(f.rule("observe remaining T"),
             listOf(p.pattern(x, tail = Tail.ANY, mark = mark)))
         p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(observation)),
             false, emptySet()))

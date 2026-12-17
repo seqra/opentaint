@@ -32,11 +32,6 @@ class DeltaWorklist(private val flowFirst: Boolean = false, batchManager: ApMana
 
     fun removeNext(): EdgeDelta = when (val work = removeItem()) {
         is EdgeDelta -> work
-        is PendingWork.MarkedBatch -> {
-            val (initial, facts) = work.batch.removeFirst()
-            addBatch(work.node, work.batch)
-            EdgeDelta(initial, work.node, facts)
-        }
         else -> error("Unknown work item")
     }
 
@@ -57,9 +52,8 @@ class DeltaWorklist(private val flowFirst: Boolean = false, batchManager: ApMana
     /** Retain an unfinished quantum before any work barrier or yield. */
     fun addBatch(node: CommonInst, batch: NeutralRelationBatch) {
         if (batch.isEmpty) return
-        val admission = batches?.retain(node, batch)
-        if (admission == null) other += PendingWork.MarkedBatch(node, batch)
-        else if (admission.newlyQueued) other += admission.work
+        val admission = checkNotNull(batches) { "Marked batches exist only with a batch worklist" }.retain(node, batch)
+        if (admission.newlyQueued) other += admission.work
     }
 
     fun clear() {

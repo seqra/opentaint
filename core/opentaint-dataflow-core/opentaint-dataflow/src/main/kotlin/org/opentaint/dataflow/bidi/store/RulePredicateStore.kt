@@ -12,8 +12,8 @@ import java.util.Collections
 import java.util.IdentityHashMap
 
 /** Standing supported branches for one actor. Records contain no compiled predicate topology. */
-class RulePredicateStore(private val manager: ApManager, private val statistics: FormCacheStatistics? = null,
-                         private val premises: PremiseCombination = ExactPremises(manager)) {
+class RulePredicateStore(private val manager: ApManager, private val statistics: FormCacheStatistics? = null) {
+    private val premises: PremiseCombination = ExactPremises(manager)
     private data class Scope(val rule: RuleOccurrenceId, val statement: CommonInst)
     private data class Header(val leaf: Int, val premise: PremiseKey, val layer: Layer, val group: GroupKey?)
     private data class Choice(val node: Int, val branch: Int)

@@ -45,7 +45,7 @@ class NestedOverwriteStarAdmissionTest {
             p.statement(wrapper,2,MicroEdgeBuilder().apply { move(ret,tmp) }.build())
             p.call(main,1,call(if(wrap) wrapper else inner,a,r))
             p.exit(main,2,ExitRules(RuleStatement(StatementSummary.EMPTY,
-                listOf(SinkRule(f.rule("nested overwrite observation"),0,
+                listOf(SinkRule(f.rule("nested overwrite observation"),
                     listOf(p.pattern(r,listOf(marked),Tail.EXACT,t))))),false,emptySet()))
             val offers=arrayListOf<Pattern>();var denied=0;var relayed=0
             val actual=RunMethodHandlers(MethodLocalServicesFactory(::RunMethodLocalServices),

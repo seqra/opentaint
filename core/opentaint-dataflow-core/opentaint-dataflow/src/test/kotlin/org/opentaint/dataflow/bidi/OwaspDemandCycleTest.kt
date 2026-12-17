@@ -58,7 +58,7 @@ class OwaspDemandCycleTest {
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK,
                 f.summary(ZERO_KEEP, starEdge(returned, emptyList(), result, emptyList()))),
         ), emptyList(), BEFORE, AFTER))
-        val sink = SinkRule(f.rule("OWASP model sink"), 0,
+        val sink = SinkRule(f.rule("OWASP model sink"),
             listOf(p.pattern(result, tail = Tail.ANY, mark = mark)))
         p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(sink)), false, emptySet()))
@@ -170,7 +170,7 @@ class OwaspDemandCycleTest {
                 write(argument, listOf(written), weak = false, values = emptyList(), aliasPaths = emptyList())
             }.build())
             p.statement(helper, 2, MicroEdgeBuilder().apply { move(returned, argument) }.build())
-            val sink = SinkRule(f.rule("sibling overwrite sink"), 0,
+            val sink = SinkRule(f.rule("sibling overwrite sink"),
                 listOf(p.pattern(result, listOf(retained), mark = mark)))
             p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))

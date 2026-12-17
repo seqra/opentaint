@@ -352,7 +352,7 @@ class ScheduleFuzzerTest {
             val sinkRule = rule("view seed")
             // R1 reads the unary flag of a legacy seed from the sink alternatives at the site (K1).
             f.exit(caller, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
-                listOf(SinkRule(sinkRule, 0, listOf(f.pattern(y, mark = u))))), false, emptySet()))
+                listOf(SinkRule(sinkRule, listOf(f.pattern(y, mark = u))))), false, emptySet()))
             val config = f.config(index = 2, roots = listOf(caller), records = listOf(callee to record),
                 demand = listOf(caller to DemandPattern(ZERO_PATTERN, f.pattern(x, listOf(a), Tail.ANY, t)),
                     caller to DemandPattern(ZERO_PATTERN, ZERO_PATTERN),

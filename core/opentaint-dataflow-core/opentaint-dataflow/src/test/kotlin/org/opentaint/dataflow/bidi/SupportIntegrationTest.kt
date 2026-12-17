@@ -133,7 +133,7 @@ class SupportIntegrationTest {
             val field = f.field("one field")
             val target = PathFact(x, listOf(field), Tail.EXACT, t)
             val forward = source(target)
-            val sink = SinkRule(rule("root-exact"), 0, listOf(Pattern(target, ExclusionSet.Empty)))
+            val sink = SinkRule(rule("root-exact"), listOf(Pattern(target, ExclusionSet.Empty)))
             f.entry(key, RuleStatement(summary(ZERO_KEEP, forward), emptyList()))
             f.exit(key, 1, ExitRules(rules(sink), false, emptySet()))
             val config = f.config(L = 1, roots = listOf(key))
@@ -158,7 +158,7 @@ class SupportIntegrationTest {
             val key = method.key()
             val t = MarkSlot.Concrete(f.mark("T"))
             val target = PathFact(x, emptyList(), Tail.ANY_TAINT, t)
-            val sink = SinkRule(rule("root-demand"), 0, listOf(f.pattern(x, mark = t)))
+            val sink = SinkRule(rule("root-demand"), listOf(f.pattern(x, mark = t)))
             f.entry(key, RuleStatement(summary(ZERO_KEEP, source(target)), emptyList()))
             f.call(key, 1, unresolved(listOf(CleanStep.Clean(Cleaner(x, null, CleanReach.EXACT, t.mark)))))
             f.exit(key, 2, ExitRules(rules(sink), false, emptySet()))
@@ -189,7 +189,7 @@ class SupportIntegrationTest {
             val py = f.pattern(y, mark = u)
             val sourceX = source(px.fact)
             val sourceY = source(py.fact)
-            val sink = SinkRule(rule("joint-positive"), 3, listOf(px, py))
+            val sink = SinkRule(rule("joint-positive"), listOf(px, py))
             f.entry(caller, RuleStatement(summary(ZERO_KEEP, sourceX, sourceY), emptyList()))
             f.call(caller, 1, call(callee))
             f.exit(callee, 1, ExitRules(rules(sink), false, emptySet()))
@@ -231,7 +231,7 @@ class SupportIntegrationTest {
             val py = f.pattern(y, mark = u)
             val sourceX = source(px.fact)
             val sourceY = source(py.fact)
-            val sink = SinkRule(rule("joint-negative"), 0, listOf(px, py))
+            val sink = SinkRule(rule("joint-negative"), listOf(px, py))
             f.exit(callee, 1, ExitRules(rules(sink), false, emptySet()))
             val roots: List<MethodKey>
             val seeds: List<Seed>
@@ -302,9 +302,9 @@ class SupportIntegrationTest {
             val must = exact.fact.copy(tail = Tail.ANY_TAINT)
             val primary = rule("context alternatives")
             val secondary = rule("separate vulnerability")
-            val sinks = listOf(SinkRule(primary, 0, listOf(exact)),
-                SinkRule(primary, 1, listOf(exact.copy(fact = exact.fact.copy(tail = Tail.ANY)))),
-                SinkRule(secondary, 0, listOf(exact)))
+            val sinks = listOf(SinkRule(primary, listOf(exact)),
+                SinkRule(primary, listOf(exact.copy(fact = exact.fact.copy(tail = Tail.ANY)))),
+                SinkRule(secondary, listOf(exact)))
             f.entry(exactContext, RuleStatement(summary(ZERO_KEEP, source(exact.fact)), emptyList()))
             f.entry(demandContext, RuleStatement(summary(ZERO_KEEP, source(must)), emptyList()))
             f.call(exactContext, 1, unresolved())
@@ -341,7 +341,7 @@ class SupportIntegrationTest {
             f.entry(right, RuleStatement(summary(ZERO_KEEP, sy), emptyList()))
             f.call(left, 1, call(callee))
             f.call(right, 1, call(callee))
-            val pooled = SinkRule(rule("pooled trigger"), 0, listOf(px, py))
+            val pooled = SinkRule(rule("pooled trigger"), listOf(px, py))
             val keep = summary(keepEdge(x), keepEdge(y), keepEdge(AccessPathBase.Return), ZERO_KEEP)
             f.call(callee, 1, CallPlan(setOf(x, y, AccessPathBase.Return), listOf(
                 CallStage.Edges(BEFORE, BOUND, BIND_IN, keep),
@@ -350,7 +350,7 @@ class SupportIntegrationTest {
                 CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, keep),
             ), listOf(pooled), BEFORE, AFTER))
-            val derived = SinkRule(rule("zero GEN candidate"), 0, listOf(output))
+            val derived = SinkRule(rule("zero GEN candidate"), listOf(output))
             f.exit(callee, 2, ExitRules(rules(derived), false, emptySet()))
             val config = f.config(index = 3, L = 2, roots = listOf(left, right),
                 demand = listOf(left to DemandPattern(ZERO_PATTERN, ZERO_PATTERN),
