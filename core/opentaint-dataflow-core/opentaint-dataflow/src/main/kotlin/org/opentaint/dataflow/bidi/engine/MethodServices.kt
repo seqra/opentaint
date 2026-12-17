@@ -36,8 +36,6 @@ interface MethodLocalServices {
         marks.forEachMark { addMarkRequest(premise, it) }
     }
     val hasPendingRequests: Boolean get() = false
-    /** A positive, bounded service opportunity; callbacks can admit another frontier. */
-    fun flushRequests(quantum: Int): Boolean = true
     fun conjunction(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,
                     sink: (PremiseKey, Facts) -> Unit)
     fun conjunctionAt(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,

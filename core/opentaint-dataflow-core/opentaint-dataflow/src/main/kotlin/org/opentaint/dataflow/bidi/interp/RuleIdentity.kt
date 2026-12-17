@@ -23,7 +23,7 @@ data class RuleOccurrenceId(val form: FormKey, val kind: RuleKind, val ordinal: 
 }
 
 /** The same configured action can have different expansions at different application stages. */
-enum class ActionRole { SOURCE, END_FACT, BOUND_CLEANER, RETURN_REWRITER, GENERATED_CLEANER, MARK_INPUT, PASS_THROUGH }
+enum class ActionRole { SOURCE, BOUND_CLEANER, RETURN_REWRITER, GENERATED_CLEANER, MARK_INPUT, PASS_THROUGH }
 
 data class ActionId(
     val occurrence: RuleOccurrenceId,

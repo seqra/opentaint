@@ -80,7 +80,6 @@ internal class LocalInputDirectory(private val ops: ApOps? = null) {
 
 /** Joined ownership of one moved input directory, including saved-only entries. */
 internal class JoinedLocalInputs internal constructor(private var directory: LocalInputDirectory?) : AutoCloseable {
-    internal val groups: Int get() = checkNotNull(directory) { "Joined local inputs are closed" }.size
     fun visit(visit: (LocalLink, Facts) -> Unit) {
         for (input in checkNotNull(directory) { "Joined local inputs are closed" }.values)
             visit(input.link, input.value)

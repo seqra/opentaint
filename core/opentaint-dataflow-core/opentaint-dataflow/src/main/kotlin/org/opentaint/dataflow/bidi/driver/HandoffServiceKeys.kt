@@ -80,17 +80,6 @@ internal class HandoffServiceKeys(private val ap: ApManager) {
         }
     }
 
-    /** Stable decoded order. Comparison keys remain full native values; this string
-     * only orders origins within one owner, never authorizes coverage. */
-    fun order(row: PairedDemand): String = field(when (val e = row.entry) {
-        is DemandEntry.Data -> "D" + order(e.pattern)
-        DemandEntry.Zero -> "Z"
-        DemandEntry.Target -> "T"
-    }) + field(when (val e = row.exit) {
-        is DemandExit.Data -> "D" + order(e.pattern)
-        DemandExit.Zero -> "Z"
-    })
-
     fun order(p: Pattern): String = field(p.fact.base.toString()) +
         field(p.fact.path.joinToString("") { field(ap.accessors.accessor(it).toString()) }) +
         field(p.fact.tail.name) + field(when (val mark = p.fact.mark) {

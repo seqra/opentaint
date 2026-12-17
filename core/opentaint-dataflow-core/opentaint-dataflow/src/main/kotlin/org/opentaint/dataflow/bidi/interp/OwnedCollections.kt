@@ -133,7 +133,6 @@ private fun keyLookup(keys: Array<Any?>, size: Int = keys.size): IntArray? {
     var capacity = 1
     while (capacity.toLong() < required) capacity = capacity shl 1
     val buckets = IntArray(capacity)
-    val mask = capacity - 1
     for (index in 0 until size) addKeyBucket(buckets, keys[index], index)
     return buckets
 }

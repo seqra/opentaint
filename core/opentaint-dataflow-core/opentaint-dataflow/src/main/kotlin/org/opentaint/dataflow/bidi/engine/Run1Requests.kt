@@ -68,29 +68,6 @@ internal fun RequestMarkSelection.minus(admitted: RequestMarkSelection, counts: 
     return fresh.takeSnapshot()
 }
 
-internal fun RequestMarkSelection.toRequestMarkSet(checkpoint: () -> Unit): RequestMarkSet {
-    if (this is RequestMarkSet) return this
-    val out = RequestMarkSetBuilder()
-    val cursor = cursor()
-    while (!cursor.isComplete) cursor.step(256) { checkpoint(); out.add(it) }
-    checkpoint()
-    return out.takeSnapshot()
-}
-
-internal fun unionRequestMarks(a: RequestMarkSet, b: RequestMarkSet, checkpoint: () -> Unit): RequestMarkSet {
-    if (a.isEmpty) return b
-    if (b.isEmpty || a === b) return a
-    val larger = if (a.size >= b.size) a else b
-    val other = if (larger === a) b else a
-    var subset = true
-    other.forEachMark { checkpoint(); if (it !in larger) subset = false }
-    if (subset) return larger
-    return RequestMarkSetBuilder().apply {
-        larger.forEachMark { checkpoint(); add(it) }
-        other.forEachMark { checkpoint(); add(it) }
-    }.takeSnapshot()
-}
-
 /** One owner keeps merged non-static rows. Temporary and committed stores use the same type. */
 class RequestStorage {
     private val additions = LinkedHashMap<Run1Slot, RequestMarkSet>()

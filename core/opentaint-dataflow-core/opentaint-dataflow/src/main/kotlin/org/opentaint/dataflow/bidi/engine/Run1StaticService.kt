@@ -5,13 +5,6 @@ import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.util.Cancellation
 
-/** An immutable AP slice. The selector is stored separately from group membership. */
-data class StaticRegion(val pattern: Pattern) {
-    init { require(pattern.fact.base == STATIC) }
-    constructor(fact: PathFact, exclusion: ExclusionSet = ExclusionSet.Empty) :
-        this(Pattern(fact.copy(mark = MarkSlot.STAR), exclusion))
-}
-
 /** Selected executable atoms: GROUP handles in GROUP mode, FULL handles in FULL
  * mode. The legacy payload name does not imply owner-only membership. */
 data class RegionGroups(val region: Pattern, val groups: MarkSet)

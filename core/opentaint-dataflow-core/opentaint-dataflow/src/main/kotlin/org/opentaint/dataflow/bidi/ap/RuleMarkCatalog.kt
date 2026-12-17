@@ -144,8 +144,3 @@ class MarkTable(private val declarations: MarkDeclarations) {
     }
     fun atomsFor(groups: GroupSet): MarkSet = MarkSet(groups.ids.map { group(GroupId(it)).id }.toIntArray())
 }
-
-class RunMarkView(val mode: MarkMode, val catalog: MarkTable) {
-    fun literal(atom: TaintMark): TaintMark = catalog.runtimeAtom(atom, mode)
-    fun target(atom: TaintMark): TaintMark = catalog.runtimeAtom(atom, mode)
-}

@@ -137,18 +137,6 @@ fun recordLeafIdentity(v: RecordLeafView): Boolean = !v.result.demand && v.premi
     v.result.fact == v.premise.fact && v.result.exclusion == v.premise.exclusion
 
 
-fun meet(a: Pattern, d: Pattern): Pair<Tail, ExclusionSet> {
-    return when {
-        a.fact.tail == Tail.ANY_TAINT && d.fact.tail == Tail.STAR ->
-            Tail.ANY_TAINT to a.exclusion.union(d.exclusion)
-        a.fact.tail.isAny && d.fact.tail.isAny -> a.fact.tail to a.exclusion
-        a.fact.tail.isAny -> d.fact.tail to d.exclusion
-        d.fact.tail.isAny -> a.fact.tail to a.exclusion
-        a.fact.tail == Tail.EXACT || d.fact.tail == Tail.EXACT -> Tail.EXACT to ExclusionSet.Empty
-        else -> Tail.STAR to a.exclusion.union(d.exclusion)
-    }
-}
-
 /** Demand-only widening. Actual facts, native records and concrete demand retain field E. */
 fun normalizeDemandFieldExclusion(pattern: Pattern): Pattern =
     if (pattern.fact.mark is MarkSlot.Star && pattern.fact.tail == Tail.STAR &&
@@ -158,37 +146,6 @@ fun normalizeDemandFieldExclusion(pattern: Pattern): Pattern =
 /** Scalar table view, including forward uniform templates. The engine passes its run policy explicitly. */
 fun emit(d: Pattern, a: Pattern, catalog: MarkTable? = null): Pattern? =
     RestrictedInitialPolicy(direction = Direction.FORWARD, catalog = catalog).emit(d, a)
-
-fun flowForm(d: Pattern): Pattern {
-    val star = MarkSlot.Star(MarkSet.EMPTY)
-    return if (d.fact.tail == Tail.ANY) Pattern(d.fact.copy(tail = Tail.STAR, mark = star), ExclusionSet.Empty)
-    else Pattern(d.fact.copy(mark = star), d.exclusion)                // `STAR/E` keeps E
-}
-
-fun commonPart(d: Pattern, a: Pattern, catalog: MarkTable? = null): Pattern? {
-    if (d.fact.base != a.fact.base) return null
-    // a T demand needs the mark T: an abstract `a` gives nothing ("the added fact can't satisfy the demand", F72);
-    // `*` admits every mark (Lean: markMatchB; with no `*∖X` pattern it is markSub)
-    if (!markSub(d.fact.mark, a.fact.mark, catalog)) return null
-    val p = d.fact.path
-    val q = a.fact.path
-    return when {
-        q.size > p.size && q.startsWith(p) ->                                   // below: the fact itself
-            if (d.tailAdmits(q.drop(p.size))) a else null
-        q == p -> {                                                              // at: the meet of the tails
-            val (tail, excl) = meet(a, d)
-            Pattern(a.fact.copy(tail = tail), excl)
-        }
-        p.startsWith(q) ->                                    // above: the demand chain, the meet of the tails
-            if (a.tailAdmits(p.drop(q.size))) {
-                // E excludes first accessors at q. After the admitted descent to p it has no effect there.
-                // Keep the demand's own E at p, including the MUST/STAR and correlated STAR cells.
-                val (tail, excl) = meet(a.copy(exclusion = ExclusionSet.Empty), d)
-                Pattern(d.fact.copy(tail = tail, mark = a.fact.mark), excl)
-            } else null
-        else -> null
-    }
-}
 
 fun satisfies(j: Pattern, a: Pattern, restricted: Boolean): Boolean {
     // RR1: a STAR leaf strictly above the premise is not selected; its MAY form reads from above.
@@ -205,8 +162,6 @@ fun satisfies(j: Pattern, a: Pattern, restricted: Boolean): Boolean {
     else inside(j, a) || ((j.fact.mark == MarkSlot.STAR || j.fact.tail == Tail.STAR) && applicable(j, a))
 }
 
-fun recordDemand(j: Pattern, a: Pattern, resultDemand: Boolean): Boolean =
-    resultDemand || (j.fact.tail == Tail.ANY_TAINT && !inside(j, a))
 fun insideLoc(j: Pattern, d: Pattern): Boolean {
     val star = MarkSlot.Star(MarkSet.EMPTY)
     return covers(d.copy(fact = d.fact.copy(mark = star)), j.copy(fact = j.fact.copy(mark = star)))

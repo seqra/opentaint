@@ -62,8 +62,6 @@ internal class AddedFactAccumulator(private val m: ApManager) {
         return Snapshot(entry.key.ref, entry.key.group, entry.facts)
     }
 
-    internal fun handleOf(ref: CallerRef, added: Facts): Int = handles.getInt(Key(ref, added.groupKey))
-
     fun clear() {
         handles.clear()
         entries.clear()

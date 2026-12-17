@@ -74,7 +74,6 @@ class JIRBidiAnalysis internal constructor(
     }
 
     private class PrescanResult(
-        val ruleIds: Set<String>,
         val lambdas: PrescanLambdas,
         val roots: List<RootStart>,
         val checker: JIRFactTypeChecker,
@@ -103,7 +102,7 @@ class JIRBidiAnalysis internal constructor(
         val ids = source.prescanRuleIds()
         val lambdas = source.prescanLambdas()
         taintConfig.selectRulesWithScope(ids)
-        prescan = PrescanResult(ids, lambdas, roots, source.factTypeChecker,
+        prescan = PrescanResult(lambdas, roots, source.factTypeChecker,
             source.externalMethodTracker, graph)
 
     }

@@ -98,12 +98,6 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         if (hasPendingRequests) core.requestWork()
     }
 
-    override fun flushRequests(quantum: Int): Boolean {
-        val core = activeCore()
-        require(quantum > 0) { "The request-work quantum must be positive" }
-        return core.abstraction?.flush(quantum) ?: true
-    }
-
     override fun conjunction(edge: ConjunctiveEdge, premise: PremiseKey, facts: Facts, node: CommonInst,
                              sink: (PremiseKey, Facts) -> Unit) = conjunctionAt(edge, premise, facts, node,
         OperationInput(ResumeSite.StatementInput(activeCore().operation(node)), premise, facts), sink)

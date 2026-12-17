@@ -310,7 +310,6 @@ class FrozenStaticCompletion private constructor(
                 while (ordinals.hasNext()) yield(block.ids[ordinals.nextInt()])
             }
         }
-        fun around(base: AccessPathBase, path: IntArray): List<Int> = ids(base, path).toList()
         fun lookupPrefixes(base: AccessPathBase, path: IntArray): List<Int> = ids(base, path, true).toList()
         fun visitAroundWhile(base: AccessPathBase, path: IntArray, visit: (Int) -> Boolean): Boolean {
             for (id in ids(base, path)) if (!visit(id)) return false

@@ -156,9 +156,4 @@ class N1Statistics {
         Collections.unmodifiableList(releasedRowSizes.map { it.get() }), coarseCandidates.get(), selectedCandidates.get(),
         overlappingCandidates.get(), existingLinkCandidates.get(), selectedExistingLinks.get(),
         answers.get(), climbs.get(), noActions.get())
-
-    companion object {
-        const val PROPERTY = "org.opentaint.bidi.optimizationStatistics"
-        fun ifEnabled(): N1Statistics? = if (java.lang.Boolean.getBoolean(PROPERTY)) N1Statistics() else null
-    }
 }

@@ -55,9 +55,7 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
         }
 
         fun present(layer: Layer, index: Int, protection: Boolean = false) = bits(layer, protection, false)?.get(index) == true
-        fun isProtected(layer: Layer, index: Int) = bits(layer, true, false)?.get(index) == true
         fun setPresent(layer: Layer, index: Int, protection: Boolean = false) { bits(layer, protection, true)!!.set(index) }
-        fun setProtected(layer: Layer, index: Int) { bits(layer, true, true)!!.set(index) }
         fun ensureFull(size: Int): Array<ConclusionGroup?> =
             full ?: arrayOfNulls<ConclusionGroup>(size).also { full = it }
         fun clearIdentityBitsAt(index: Int) {

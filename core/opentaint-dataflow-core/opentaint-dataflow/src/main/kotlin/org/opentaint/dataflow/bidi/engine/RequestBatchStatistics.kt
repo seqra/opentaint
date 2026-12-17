@@ -111,11 +111,6 @@ class RequestBatchStatistics {
         Collections.unmodifiableList(List(31) { outgoingWidthHistogram.get(it) }), maxOutgoingWidth.get(),
         duplicateTargetUnions.get(), peakPendingMembers.get(), peakPendingPrimitiveCapacity.get(),
         peakPendingLinkGroups.get(), peakPendingDeltaRoots.get(), peakCapturedLinkRoots.get(), maxServiceDelayNanos.get())
-
-    companion object {
-        fun ifEnabled(): RequestBatchStatistics? =
-            if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) RequestBatchStatistics() else null
-    }
 }
 
 private fun AtomicLong.keepMaximum(value: Long) {

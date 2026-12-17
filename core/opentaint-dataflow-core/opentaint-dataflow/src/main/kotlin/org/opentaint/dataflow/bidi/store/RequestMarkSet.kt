@@ -22,7 +22,6 @@ class RequestMarkSet private constructor(private val data: IntArray, private val
     val primitiveCapacity: Int get() = data.size
 
     fun idAt(index: Int): Int = data[index]
-    fun markAt(index: Int): TaintMark = TaintMark(data[index])
     override fun containsId(id: Int): Boolean = data.binarySearch(id) >= 0
     override fun cursor(): RequestMarkCursor = object : RequestMarkCursor {
         private var offset = 0
@@ -78,19 +77,14 @@ class RequestMarkSet private constructor(private val data: IntArray, private val
 /** One writer owns the mutable frontier; build/takeSnapshot detach immutable primitive storage. */
 class RequestMarkSetBuilder {
     private class IdSet : IntOpenHashSet() {
-        val capacity: Int get() = key.size
         val cells: IntArray get() = key
         val hasZero: Boolean get() = containsNull
     }
     private var values: IdSet? = null
     val size: Int get() = values?.size ?: 0
     val isEmpty: Boolean get() = size == 0
-    val primitiveCapacity: Int get() = values?.capacity ?: 0
     fun add(mark: TaintMark): Boolean = addId(mark.id)
     fun addId(id: Int): Boolean = (values ?: IdSet().also { values = it }).add(id)
-    operator fun contains(mark: TaintMark): Boolean = values?.contains(mark.id) == true
-    fun remove(mark: TaintMark): Boolean = values?.remove(mark.id) == true
-    fun addAll(marks: RequestMarkSet) { marks.forEachId { addId(it) } }
     fun build(): RequestMarkSet = values?.let { RequestMarkSet.fromIds(it.toIntArray()) } ?: RequestMarkSet.EMPTY
     fun takeSnapshot(): RequestMarkSet = build().also { clear() }
     /** Detach first: later builder additions cannot change the cursor's backing table. */

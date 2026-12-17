@@ -59,8 +59,5 @@ internal class Run1Abstraction(
         collectRequests(slot, marks)
     }
 
-    /** Compatibility for local-service callers; only the actor can commit P. */
-    fun flush(quantum: Int): Boolean { require(quantum > 0); check(!released); return true }
-
     fun release() { released = true }
 }
