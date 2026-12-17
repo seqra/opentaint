@@ -74,6 +74,9 @@ the cost is acceptable. A native prototype shows those three.
 13. **Write proofs.** Write all the required proofs for every WI rule. Follow the [proof-guide.md](proof-guide.md).
     We must ensure that the proposed rule has no hidded sources of unsoundness. 
 
+14. **Track design progress.** Create and manage`design-<current design session name>-progress.md` file. 
+    Track all the progress: ideas, measurements, prototypes and decisions.  
+
 ## Checklist for a proposal
 
 ```text
