@@ -32,14 +32,12 @@ class DemandStore private constructor(
         if (query.scope == null) completion else scopedCompletions[OwnedScope(query.method, query.scope)]?.selectExit(query.exit)
 
     /** C2 borrows the union of this entry's exits; C5 selects one actual exit. */
-    fun scope(method: MethodKey, scope: BlockScope): ScopeDemandView = object : PreparedScopeDemandView, EntryPrecisionView, LocalAdmissionView {
+    fun scope(method: MethodKey, scope: BlockScope): ScopeDemandView = object : PreparedScopeDemandView, LocalAdmissionView {
         override fun supportsScan(actual: Facts, policy: RestrictedInitialPolicy): Boolean =
             supportsLocalScan(actual, policy)
         override fun visitInitialEmissions(actual: Facts, policy: RestrictedInitialPolicy,
                                            visit: (InitialEmission) -> DemandVisit): DemandScan =
             scanLocalInitials(Query(method, scope), actual, policy, visit)
-        override fun precisionCursors(actual: Pattern, policy: RestrictedInitialPolicy): List<AnyDemandCursor> =
-            local(Query(method, scope))?.entries?.precisionCursors(actual, ap.marks).orEmpty()
         override fun initials(actual: Facts, policy: RestrictedInitialPolicy): Set<AdmittedInitial> =
             initials(Query(method, scope), actual, policy)
         override fun intersect(exit: PortId, original: PremiseKey, raw: Facts,

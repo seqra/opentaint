@@ -1,20 +1,12 @@
 package org.opentaint.dataflow.bidi.engine
 
 import org.opentaint.dataflow.bidi.ap.*
-import org.opentaint.dataflow.bidi.store.AnyDemandCursor
-import org.opentaint.dataflow.bidi.store.BlockScope
-
-internal data class LoopPrecisionCursor(val scope: BlockScope, val family: LoopAdmissionFamily,
-                                        val cursor: AnyDemandCursor)
 
 /** One scalar query. A witness rejects early budgets; it never replaces the full observer. */
 internal class LoopRestrictionSession<R>(
-    private val ops: ApOps,
-    private val policy: RestrictedInitialPolicy,
     val observe: (Facts) -> LoopObservation<R>,
     private val probe: ((Facts, Set<LoopAdmissionDescriptor>) -> LoopAdmissionProbe)? = null,
     private val observeCompleted: ((Facts, LoopAdmissionBundle) -> LoopObservation<R>)? = null,
-    private val precision: (Pattern) -> List<LoopPrecisionCursor>?,
 ) {
     private var expectedBaseline: LoopObservation<R>? = null
     private var expectedDescriptors: Set<LoopAdmissionDescriptor> = emptySet()
@@ -34,9 +26,4 @@ internal class LoopRestrictionSession<R>(
             LoopAdmissionProbe.Unsupported -> observe(candidate)
         }
     }
-
-    /** The former certificate assumes an ANY/DEMAND primary. The expanded family has no such
-     * invariant. Keep the complete observer until a whole-family certificate is proved. */
-    @Suppress("UNUSED_PARAMETER")
-    fun certifiedFirstBudget(raw: Facts, baseline: LoopObservation<R>): Int? = null
 }

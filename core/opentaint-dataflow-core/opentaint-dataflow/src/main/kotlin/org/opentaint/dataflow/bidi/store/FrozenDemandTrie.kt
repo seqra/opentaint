@@ -10,16 +10,6 @@ internal enum class DemandScan { COMPLETED, STOPPED, UNSUPPORTED }
 
 internal enum class DemandQueryKind { INITIAL_C2, OUTPUT_C5 }
 
-/** A cursor only follows branches with a real compatible ANY witness. */
-internal interface AnyDemandCursor {
-    fun follow(accessor: Int): AnyDemandCursor?
-    fun subtreeWitness(): Pattern?
-}
-
-internal interface EntryPrecisionView {
-    fun precisionCursors(actual: Pattern, policy: RestrictedInitialPolicy): List<AnyDemandCursor>?
-}
-
 /** Snapshot-private geometry. Builder nodes never escape and are not changed after build. */
 internal class FrozenDemandTrie<P : Any> private constructor(
     private val roots: Map<AccessPathBase, Node<P>>,
@@ -32,7 +22,6 @@ internal class FrozenDemandTrie<P : Any> private constructor(
         var children: Int2ObjectOpenHashMap<Node<P>>? = null
         var nativeChildren: List<Node<P>> = emptyList()
         var profiles: Map<MarkSlot, List<Terminal<P>>> = emptyMap()
-        var witnesses: Map<MarkSlot, Terminal<P>> = emptyMap()
         fun child(accessor: Int): Node<P>? = children?.get(accessor)
     }
 
@@ -66,19 +55,6 @@ internal class FrozenDemandTrie<P : Any> private constructor(
                 node.nativeChildren = node.children?.values?.toList().orEmpty()
                 val values = checkNotNull(node.values)
                 node.profiles = values.values.groupBy { it.pattern.fact.mark }
-                val witnesses = LinkedHashMap<MarkSlot, Terminal<P>>()
-                fun offer(mark: MarkSlot, terminal: Terminal<P>) {
-                    val prior = witnesses[mark]
-                    if (prior == null || terminal.ordinal < prior.ordinal) witnesses[mark] = terminal
-                }
-                for (terminal in values.values) {
-                    val pattern = terminal.pattern
-                    if (pattern.fact.tail == Tail.ANY && pattern.exclusion == ExclusionSet.Empty) {
-                        offer(pattern.fact.mark, terminal)
-                    }
-                }
-                for (child in node.nativeChildren) for ((mark, witness) in child.witnesses) offer(mark, witness)
-                node.witnesses = witnesses
                 node.values = null
             }
             return FrozenDemandTrie(roots, cancellation)
@@ -141,22 +117,5 @@ internal class FrozenDemandTrie<P : Any> private constructor(
             }
             return DemandScan.COMPLETED
         } finally { if (work != null) counts?.invoke(work.nodes, work.profiles, work.candidates) }
-    }
-
-    fun precisionCursors(actual: Pattern, catalog: MarkTable?): List<AnyDemandCursor> {
-        val root = roots[actual.fact.base] ?: return emptyList()
-        return root.witnesses.keys.mapNotNull { profile ->
-            cancellation?.checkpoint()
-            if (markSub(profile, actual.fact.mark, catalog)) Cursor(root, profile) else null
-        }
-    }
-
-    private inner class Cursor(private val node: Node<P>, private val profile: MarkSlot) : AnyDemandCursor {
-        override fun follow(accessor: Int): AnyDemandCursor? {
-            cancellation?.checkpoint()
-            val child = node.child(accessor) ?: return null
-            return if (profile in child.witnesses) Cursor(child, profile) else null
-        }
-        override fun subtreeWitness(): Pattern? = node.witnesses[profile]?.pattern
     }
 }

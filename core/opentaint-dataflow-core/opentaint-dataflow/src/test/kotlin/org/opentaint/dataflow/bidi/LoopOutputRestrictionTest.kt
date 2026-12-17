@@ -33,6 +33,12 @@ class LoopOutputRestrictionTest {
     private fun observation(vararg adjacent: AdmittedInitial): LoopObservation<String> =
         LoopObservation(adjacent.toList(), emptyList(), emptyList())
 
+    /** The row gate of `MethodBlockRuntime.rowGate` and a session without a probe. */
+    private fun <R> LoopOutputRestriction.restrict(run1: Boolean, rowPremise: PremiseKey, scalarConclusion: Pattern,
+                                                  appliedValue: Facts, observe: (Facts) -> LoopObservation<R>): List<Facts> =
+        restrict(run1, !rowPremise.isZero && loopSummaryGrows(rowPremise, scalarConclusion), appliedValue,
+            LoopRestrictionSession(observe))
+
     @Test
     fun `strict shape uses stored accessors and zero depth rather than applied suffix depth`() {
         val element = ap.accessors.index(ElementAccessor)

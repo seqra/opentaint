@@ -32,7 +32,7 @@ class FrozenDemandTrieTest {
     }
 
     @Test
-    fun `DATA control entry is present in the precision trie and C2`() {
+    fun `DATA control entry is present in C2`() {
         val f = StoreFixtures()
         val pattern = f.pattern(path = listOf(f.field("f")), tail = Tail.ANY)
         val scope = BlockScope(org.opentaint.dataflow.graph.BlockId(2), org.opentaint.dataflow.graph.PortId(5))
@@ -43,8 +43,6 @@ class FrozenDemandTrieTest {
         val actual = f.fact(path = pattern.fact.path + f.field("g"), mark = pattern.fact.mark)
         val policy = RestrictedInitialPolicy(3, 8, Direction.FORWARD, f.manager.marks)
         assertTrue(view.initials(actual, policy).isNotEmpty())
-        val cursor = assertNotNull((view as EntryPrecisionView).precisionCursors(f.ops.leaves(actual).single(), policy)).single()
-        assertEquals(pattern, cursor.subtreeWitness())
     }
 
     @Test
@@ -79,7 +77,7 @@ class FrozenDemandTrieTest {
     }
 
     @Test
-    fun `precision cursors use compatible ANY witnesses without descendant enumeration`() {
+    fun `a trie has no root for an absent base`() {
         val f = StoreFixtures()
         val x = AccessPathBase.Argument(0)
         val a = f.field("f"); val b = f.field("g"); val c = f.field("h")
@@ -91,13 +89,6 @@ class FrozenDemandTrieTest {
         val exact = f.pattern(x, listOf(a, b, c), Tail.EXACT, t)
         listOf(short, long, wrongMark, exact).forEach { builder.add(it, it) }
         val trie = builder.build()
-        val cursor = trie.precisionCursors(f.pattern(x, listOf(a, b, c), mark = t), f.manager.marks).single()
-        assertEquals(short, cursor.subtreeWitness())
-        val atF = assertNotNull(cursor.follow(a))
-        assertEquals(short, atF.subtreeWitness())
-        val atG = assertNotNull(atF.follow(b))
-        assertEquals(long, atG.subtreeWitness())
-        assertNull(atG.follow(c), "An exact-only child cannot extend an ANY precision cursor")
         assertFalse(trie.hasBase(AccessPathBase.Return))
     }
     @Test fun `C2 skips impossible strict descendants while C5 retains them`() {

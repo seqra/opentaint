@@ -96,9 +96,6 @@ internal class LoopRestrictionStatistics {
     var drops: Long = 0; internal set
     var cuts: Long = 0; internal set
     var rawFallbacks: Long = 0; internal set
-    var certificates: Long = 0; internal set
-    var certificateFallbacks: Long = 0; internal set
-    var budgetsSkipped: Long = 0; internal set
 }
 
 /** Conservative shortest-safe-prefix reference from the selected loop specification.
@@ -111,31 +108,8 @@ internal class LoopRestrictionStatistics {
 internal class LoopOutputRestriction(private val ops: ApOps) {
     val statistics = LoopRestrictionStatistics()
 
-    fun <R> restrict(
-        run1: Boolean,
-        rowPremise: PremiseKey,
-        scalarConclusion: Pattern,
-        appliedValue: Facts,
-        observe: (Facts) -> LoopObservation<R>,
-    ): List<Facts> = restrict(run1, !rowPremise.isZero && loopSummaryGrows(rowPremise, scalarConclusion), appliedValue, observe)
-
-    /** Native reverse views keep a transient Pattern premise; classify that stored geometry
-     * directly rather than interning a query-only MUST initial merely to call the gate. */
-    fun <R> restrict(
-        run1: Boolean,
-        grows: Boolean,
-        appliedValue: Facts,
-        observe: (Facts) -> LoopObservation<R>,
-    ): List<Facts> = restrictWithCertificate(run1, grows, appliedValue, observe, null)
-
     fun <R> restrict(run1: Boolean, grows: Boolean, appliedValue: Facts,
-                     session: LoopRestrictionSession<R>): List<Facts> =
-        restrictWithCertificate(run1, grows, appliedValue, session.observe, session::certifiedFirstBudget, session::trial)
-
-    private fun <R> restrictWithCertificate(run1: Boolean, grows: Boolean, appliedValue: Facts,
-                                           observe: (Facts) -> LoopObservation<R>,
-                                           firstBudget: ((Facts, LoopObservation<R>) -> Int?)?,
-                                           trial: ((Facts, LoopObservation<R>) -> LoopObservation<R>?)? = null): List<Facts> {
+                     session: LoopRestrictionSession<R>): List<Facts> {
         val ap = ops.manager
         ap.cancellation.checkpoint()
         statistics.offers++
@@ -145,18 +119,16 @@ internal class LoopOutputRestriction(private val ops: ApOps) {
         }
         val result = ExactDemandResults(ap)
         for (scalar in annotatedLoopScalars(ops, appliedValue)) {
-            restrictScalar(scalar, observe, firstBudget, trial)?.let(result::add)
+            restrictScalar(scalar, session)?.let(result::add)
         }
         return result.all()
     }
 
-    private fun <R> restrictScalar(raw: Facts, observe: (Facts) -> LoopObservation<R>,
-                                  firstBudget: ((Facts, LoopObservation<R>) -> Int?)?,
-                                  trial: ((Facts, LoopObservation<R>) -> LoopObservation<R>?)?): Facts? {
+    private fun <R> restrictScalar(raw: Facts, session: LoopRestrictionSession<R>): Facts? {
         ops.manager.cancellation.checkpoint()
         statistics.scalarQueries++
         statistics.observations++
-        val baseline = observe(raw)
+        val baseline = session.observe(raw)
         if (baseline.isEmpty) {
             statistics.drops++
             return null
@@ -166,13 +138,7 @@ internal class LoopOutputRestriction(private val ops: ApOps) {
             is FlowTree -> raw.root.boundedDepth
             is TaintTree -> raw.root.boundedDepth
         }
-        val certified = if (depth > 1) firstBudget?.invoke(raw, baseline) else null
-        if (certified != null) {
-            check(certified in 2..depth)
-            statistics.certificates++
-            statistics.budgetsSkipped += certified - 1
-        } else if (firstBudget != null && depth > 1) statistics.certificateFallbacks++
-        for (budget in (certified ?: 1) until depth) {
+        for (budget in 1 until depth) {
             ops.manager.cancellation.checkpoint()
             statistics.trials++
             var candidate: Facts? = null
@@ -185,7 +151,7 @@ internal class LoopOutputRestriction(private val ops: ApOps) {
                 override fun markRequest(mark: TaintMark) = error("A loop prefix cut cannot request a mark")
             })
             val cut = checkNotNull(candidate) { "A scalar field limit must have an output" }
-            val observation = if (trial == null) observe(cut) else trial(cut, baseline)
+            val observation = session.trial(cut, baseline)
             if (observation == null) statistics.earlyRejectedTrials++ else statistics.observations++
             if (observation == baseline) {
                 check(cut.layer == Layer.DEMAND) { "A proper loop prefix cut must be DEMAND" }

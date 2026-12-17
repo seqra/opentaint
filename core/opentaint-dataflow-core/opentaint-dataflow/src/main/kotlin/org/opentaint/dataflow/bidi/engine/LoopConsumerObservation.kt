@@ -44,7 +44,6 @@ internal class LoopConsumerViews(
     val admissionBundle: ((Facts) -> LoopAdmissionBundle)? = null,
     val keepEnclosingData: (PortId, Facts) -> Boolean = { _, _ -> true },
     val skipEmptyDataReplay: (PremiseKey, Facts, LoopObservedRecord) -> Boolean = { _, _, _ -> false },
-    val precisionCursors: (Pattern) -> List<LoopPrecisionCursor>? = { null },
     val probeAdmissions: ((Facts, Set<LoopAdmissionDescriptor>) -> LoopAdmissionProbe)? = null,
 )
 
@@ -55,8 +54,6 @@ internal class LoopConsumerObservation(
     private val views: LoopConsumerViews,
 ) {
     private val application = LocalRelationApplication(ops, mode)
-
-    fun precisionCursors(actual: Pattern): List<LoopPrecisionCursor>? = views.precisionCursors(actual)
 
     fun probe(value: Facts, expected: Set<LoopAdmissionDescriptor>): LoopAdmissionProbe =
         views.probeAdmissions?.invoke(value, expected) ?: LoopAdmissionProbe.Unsupported

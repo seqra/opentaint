@@ -571,15 +571,14 @@ internal class MethodBlockRuntime(
         ops.limit(value, config.fieldLimit, object : ApOut {
             override fun result(bounded: Facts) {
                 val values = if (!child.isLoop || exit.ordinal < 0) listOf(bounded) else
-                    restriction.restrict(config.run1, needsGate, bounded, LoopRestrictionSession(ops, config.admissionPolicy,
+                    restriction.restrict(config.run1, needsGate, bounded, LoopRestrictionSession(
                         { candidate -> observe(parent, child, link, exit, original, candidate) },
                         probe = { candidate, expected ->
                             observers.getValue(parent.scope to child.id).probe(candidate, expected)
                         },
                         observeCompleted = { candidate, bundle ->
                             observe(parent, child, link, exit, original, candidate, bundle)
-                        },
-                        precision = { actual -> observers[parent.scope to child.id]?.precisionCursors(actual) }))
+                        }))
                 for (kept in values) {
                     if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-kept") {
                         catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
@@ -886,19 +885,6 @@ internal class MethodBlockRuntime(
             skipEmptyDataReplay = { pr, actual, saved -> skipEmptyDataReplay(parent, pr, actual, saved) },
             probeAdmissions = { actual, expected ->
                 probeLoopAdmissions(ap, config.admissionPolicy, actual, expected, admissionConsumers, quantumQueries, queryCounts)
-            },
-            precisionCursors = { actual ->
-                val packet = ap.factsOf(actual.fact, actual.exclusion, Layer.DEMAND)
-                buildList {
-                    for ((family, demands) in listOf(LoopAdmissionFamily.ADJACENT to adjacentDemands,
-                                                     LoopAdmissionFamily.REPEAT to repeatDemands))
-                        for ((scope, demand) in demands) {
-                            if (!keepLocalConclusion(scope.block, scope.entry, packet, count = false)) continue
-                            val cursors = (demand as? EntryPrecisionView)?.precisionCursors(actual, config.admissionPolicy)
-                                ?: continue
-                            for (cursor in cursors) add(LoopPrecisionCursor(scope, family, cursor))
-                        }
-                }
             })
         LoopConsumerObservation(ops, mode, views)
         }
@@ -961,7 +947,6 @@ internal class MethodBlockRuntime(
             "offers=${counts.offers} bypasses=${counts.bypasses} scalars=${counts.scalarQueries} " +
             "observations=${counts.observations} trials=${counts.trials} earlyRejectedTrials=${counts.earlyRejectedTrials} drops=${counts.drops} " +
             "cuts=${counts.cuts} rawFallbacks=${counts.rawFallbacks} " +
-            "certificates=${counts.certificates} certificateFallbacks=${counts.certificateFallbacks} budgetsSkipped=${counts.budgetsSkipped} " +
             (localMatchCounts?.diagnosticStatistics()?.plus(" ") ?: "") +
             (savedSelectionCounts?.diagnosticStatistics()?.plus(" ") ?: "") +
             "preparedExitEntries=${preparedExits.preparations} preparedExitTargetMasks=${preparedExits.targetMaskBuilds}" + gapDetails

@@ -89,12 +89,12 @@ class LoopAdmissionProbeTest {
         var full = 0
         var reused: LoopAdmissionBundle? = null
         val bundle = LoopAdmissionBundle.fromDescriptors(f.manager, emptyList())
-        val session = LoopRestrictionSession(f.ops, policy, { baseline },
+        val session = LoopRestrictionSession({ baseline },
             probe = { _, _ -> LoopAdmissionProbe.Complete(bundle) },
             observeCompleted = { _, completed ->
                 full++; reused = completed
                 LoopObservation<String>(emptyList(), listOf("needed"), emptyList())
-            }, precision = { null })
+            })
         assertNotEquals(baseline, session.trial(f.fact(), baseline))
         assertEquals(1, full)
         assertSame(bundle, reused)
@@ -103,12 +103,12 @@ class LoopAdmissionProbeTest {
     @Test fun `negative probe skips full observation while unsupported keeps it`() {
         var full = 0
         val baseline = LoopObservation<String>(emptyList(), listOf("needed"), emptyList())
-        val reject = LoopRestrictionSession(f.ops, policy, { full++; baseline },
-            probe = { _, _ -> LoopAdmissionProbe.Rejected(descriptor) }, precision = { null })
+        val reject = LoopRestrictionSession({ full++; baseline },
+            probe = { _, _ -> LoopAdmissionProbe.Rejected(descriptor) })
         assertNull(reject.trial(f.fact(), baseline))
         assertEquals(0, full)
-        val fallback = LoopRestrictionSession(f.ops, policy, { full++; baseline },
-            probe = { _, _ -> LoopAdmissionProbe.Unsupported }, precision = { null })
+        val fallback = LoopRestrictionSession({ full++; baseline },
+            probe = { _, _ -> LoopAdmissionProbe.Unsupported })
         assertEquals(baseline, fallback.trial(f.fact(), baseline))
         assertEquals(1, full)
     }
@@ -117,9 +117,8 @@ class LoopAdmissionProbeTest {
         val baseline = LoopObservation<String>(emptyList(), listOf("enclosing"), listOf(initial),
             listOf(LoopLabelledAdmission(scope, LoopAdmissionFamily.REPEAT, initial)))
         val seen = arrayListOf<Set<LoopAdmissionDescriptor>>()
-        val session = LoopRestrictionSession(f.ops, policy, { baseline },
-            probe = { _, expected -> seen += expected; LoopAdmissionProbe.Rejected(descriptor) },
-            precision = { null })
+        val session = LoopRestrictionSession({ baseline },
+            probe = { _, expected -> seen += expected; LoopAdmissionProbe.Rejected(descriptor) })
         repeat(3) { session.trial(f.fact(), baseline) }
         assertEquals(3, seen.size)
         assertSame(seen[0], seen[1])

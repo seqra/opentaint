@@ -246,8 +246,9 @@ class LocalRelationApplicationTest {
         val baseline = observe(raw)
         assertFalse(baseline.isEmpty)
         val growing = ap.initial(fixture.pattern(x, tail = Tail.STAR, mark = MarkSlot.STAR))
-        val kept = LoopOutputRestriction(ops).restrict(false, growing,
-            fixture.pattern(x, listOf(f), Tail.STAR, MarkSlot.STAR), raw, ::observe).single()
+        val kept = LoopOutputRestriction(ops).restrict(false,
+            loopSummaryGrows(growing, fixture.pattern(x, listOf(f), Tail.STAR, MarkSlot.STAR)), raw,
+            LoopRestrictionSession(::observe)).single()
         assertEquals(baseline, observe(kept))
         assertEquals(listOf(f, g, h), ops.leaves(kept).single().fact.path)
         assertEquals(Tail.ANY, ops.leaves(kept).single().fact.tail)
