@@ -20,7 +20,7 @@ import ApSpec.CumulativeSubscriptions
     leaves and their C2 links (`CumulativeSubscriptions.effects_refine`).
   * IP3 (L4). The link of a start holds its NZ1 key, the key of the rows of the start (`linkKeys_startKey`).
   * IP4. Row C11 of the spec examples (the CEX1 shape: PR on a D row) as a `decide` example.
-  * IP5. Gap D-1 (open): the `has()` skip of the run-2 static search loses nothing (same mark); the PR read of one
+  * IP5. Gap D-1 (user, 17 Dec: keep the code): the `has()` skip of the run-2 static search loses nothing (same mark); the PR read of one
     leaf does not replace the PR read of a leaf with another mark.
 -/
 

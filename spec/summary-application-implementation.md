@@ -1,8 +1,9 @@
 # Implementation proposal: PJ, PR and K8 (start emission and summary application at a call)
 
-Status: **PROPOSAL, rev 1, 17 Dec 2026.** Not landed. The engine work starts on the user's go. One gap is OPEN (D-1,
-§Decisions); two test names are OPEN (D-2, D-3). A review against the code (17 Dec) found 3 defects (the default
-arguments of `replayPersistedSummaries`, the D-1 example, the test order) and 6 nits; rev 1 fixes them.
+Status: **PROPOSAL, rev 2, 17 Dec 2026.** Not landed. The engine work starts on the user's go. No item is open: the
+user decided D-1 (keep the code of the arm), D-2 and D-3 (rename the tests) on 17 Dec (§Decisions). Rev 1: a review
+against the code found 3 defects (the default arguments of `replayPersistedSummaries`, the D-1 example, the test
+order) and 6 nits; rev 1 fixed them.
 
 | Item | Value |
 | --- | --- |
@@ -246,7 +247,7 @@ selects (definite) and the rest (pending demotion, its results resume as D). The
 | H-5 | `PjLinkKey(callee, ref, leaf)` is a data class; `Pattern` equality holds the mark, the tail and the exclusion | a map key only; no fact, store or report reads it |
 | H-6 | the PR input `Subscription` is not registered as a subscription | VERIFIED: it is only an argument of `matches`, `applySummary`, `bindTarget`. Its MAY leaf can be a key of the SA3 cover cache (H-1), and a PR binding enters the target join and the ND join (H-2, spec §3.1) |
 | H-7 | default arguments stay: `satisfying` (record → `SAVED_DIRECT`), `applySummary`, `applySummaryPart`, `KindRule.Row`, `applyParts`, `applyMatchedRecord` (`CURRENT`), `matchRecord` (`SAVED_DIRECT`) | every site that L7 does not name keeps the head role (Inventory) |
-| H-8 | the run-2 static completion gives links only for the visited (entry, leaf) pairs | a difference from the model `pjLinks` (complete per leaf): OPEN D-1 |
+| H-8 | the run-2 static completion gives links only for the visited (entry, leaf) pairs | a difference from the model `pjLinks` (complete per leaf). DECIDED D-1 (a): kept; spec §3.1 and §10 state it |
 | H-9 | `InitialLinkSink` has a default `null` in `initials`, `InitialEmissionResults`, `InitialDemandResults`, `emitRestrictedInitials` | the other callers (loop boundary, probes, tests) do not change |
 | H-10 | the order of the CURRENT and the PR read in one `applyMatch` | adds events after the CURRENT results; order-dependent behavior exists (KI1, spec §8.1) |
 
@@ -664,9 +665,9 @@ Case 2: any other leaf. The spec reads `SAVED_DIRECT`. The selection and the kin
 | T5 | `PrDemandRowRecallTest` (NEW name) | dataflow | `S1NprnCexTest` (`ea19dddd2`) | CEX1-CEX3 and their builder only; no batch families, no `S1_PICK`, no `DTEST_ARM` | 1 | no report | confirmed (L5 on D rows) |
 | T6 | `SappY1rMustRecordTest` (R10) | dataflow | `b9b525623` | keep the K8 branch only; no `PJ_Y1R` | 1 | fail | pass (L7) |
 | T7 | `SummaryApplicationSoundnessTest` (T1 battery), `SappGenTest` + `SappGenSample`, `SummaryApplicationSample` | root | `b9b525623` | remove `OPENTAINT_PJ_Y1R`, `OPENTAINT_PJ_K8`, `OPENTAINT_SAPP_ARM` | 1 | T1: 0 confirmed | T1: 1 confirmed (L7) |
-| T8 | K8 re-pins: `OrdinaryAlignmentSoundnessTest` "one straight-line call ..." (`Result(5, 0, 0)` → `Result(5, 1, 0)`), "old 165 broad observation ..." (`normal` 0 → 1); `NestedSavedReplayCycleComponentsTest` "opposite saved reader ..." (the last assert `assertFalse` → `assertTrue`, its result D) | dataflow | NEW EDIT (values of `r1/reset/battery/suite-dataflow-OFF.json`) | as listed | 4 | the old values | the new values |
+| T8 | K8 re-pins: `OrdinaryAlignmentSoundnessTest` "one straight-line call ..." (`Result(5, 0, 0)` → `Result(5, 1, 0)`), "old 165 broad observation ..." (`normal` 0 → 1); `NestedSavedReplayCycleComponentsTest` "opposite saved reader ..." (the last assert `assertFalse` → `assertTrue`, its result D). D-3: rename the 2 `OrdinaryAlignmentSoundnessTest` tests and a third test of the same class (§Decisions D-3); replace the comment "Diagnostic for the confirmed broad-observation loss" by a K8 comment | dataflow | NEW EDIT; rename (D-3) (values of `r1/reset/battery/suite-dataflow-OFF.json`) | as listed | 4 | the old values | the new values |
 | T9 | `PjAcyclicEndVariantsTest`; the builders of `TermProbeTest` (`Nested`, `nested`, `rename`, `ProbeOutcome`) move to a test fixture without the `TermProbe` dump calls | dataflow | `ddc6f55f0` | as listed; remove the mention of `OPENTAINT_PJ_K8` in the class comment (C1) | 1 | — | pass |
-| T10 | `AcyclicTerminationBaselineTest.nestedSavedReplay` (RUN_LIMIT run 101 → NO_DEMAND_EDGE run 19), `RepeatedDemandHiddenRenameTest` (the values of spec §9.3) | dataflow | `ddc6f55f0` | as spec §9.3 | 4 | the old values | the new values |
+| T10 | `AcyclicTerminationBaselineTest.nestedSavedReplay` (RUN_LIMIT run 101 → NO_DEMAND_EDGE run 19), `RepeatedDemandHiddenRenameTest` (the values of spec §9.3; D-2: the new name `HiddenRenameDemandGuideTest`, §Decisions) | dataflow | `ddc6f55f0` | as spec §9.3 | 4 | the old values | the new values |
 | T11 | `AnyKindKeyRuleProgramTest` K1 (the new program `w(a) { b.f = a; r = m(b); }`, `m(x) { ret = x.f.g; }`) | dataflow | `3ba2bf2d8` | none | 1 | — | pass |
 | T12 | `WordChunkGapSearchTest` g1-g11 | dataflow | `0cb1c5d12` | no `RecursionDemandProbe`, no `RDP_DETAIL_RUNS`; print the end and the confirmed count; keep the assert | 1 | g4, g10 fail | pass |
 | T13 | `DtestEss5Test`, `DtestK1FixedTest` | dataflow | `c7ea20af3` | remove `DTEST_ARM`, the reflection on `pjApplies`, `OPENTAINT_PJ_K8` | 1 | — | pass |
@@ -701,7 +702,7 @@ The rules land together (spec §9.5). The gate runs only on the complete commit.
 
 | # | Check | Pass condition |
 | --- | --- | --- |
-| C1 | build; search the main and the test code | no `PjDiag`, `RepeatCensus`, `Ea1AltDiag`, `TermProbe`, `RecursionDemandProbe`, `OPENTAINT_PJ_`, `OPENTAINT_R1_`, `OPENTAINT_SAPP_ARM`, `DTEST_ARM`, `RDP_`, `S1_PICK`, `PJ_ARMS`, `diagRows`, `repeatCensus`, `threadOwnerName`, `pjStartTrace`, `pjScopeTrace`, `callTrace`, `recordReadRole` |
+| C1 | build; search the main and the test code | no `PjDiag`, `RepeatCensus`, `Ea1AltDiag`, `TermProbe`, `RecursionDemandProbe`, `OPENTAINT_PJ_`, `OPENTAINT_R1_`, `OPENTAINT_SAPP_ARM`, `DTEST_ARM`, `RDP_`, `S1_PICK`, `PJ_ARMS`, `diagRows`, `repeatCensus`, `threadOwnerName`, `pjStartTrace`, `pjScopeTrace`, `callTrace`, `recordReadRole`, `RepeatedDemandHiddenRenameTest`, `still loses the broad witness`, `exposes the current missed witness` |
 | C2 | dataflow suite | 0 failures. The 5 WordChunk tests of spec §9.4 C2 end `TIMEOUT` or complete; if one fails, trace it before landing |
 | C3 | jvm, root, rule suites | jvm 474 / 0; root: the 20 failures of the clean head, no other; rule suite OK 786, FP 0, FN 0 |
 | C4 | T4, T5 | every case equal to the landing arm |
@@ -732,9 +733,9 @@ stall).
 
 | # | Question | State |
 | --- | --- | --- |
-| D-1 | the PJ links of the run-2 static completion (below) | **OPEN** (user) |
-| D-2 | `RepeatedDemandHiddenRenameTest`: the name says that the guide repeats; with PJ it does not (spec §9.3) | **OPEN** (user): rename, or keep the name with a comment |
-| D-3 | `OrdinaryAlignmentSoundnessTest`: two names say "loses" and "missed"; with K8 the witness is found (spec §9.3) | **OPEN** (user): rename, or keep the names with a comment |
+| D-1 | the PJ links of the run-2 static completion (below) | **DECIDED** (user, 17 Dec): (a) keep the code of the arm; spec §3.1 and §10 state the exception |
+| D-2 | `RepeatedDemandHiddenRenameTest`: the name says that the guide repeats; with PJ it does not (spec §9.3) | **DECIDED** (user, 17 Dec): rename. Class `HiddenRenameDemandGuideTest`; test `the same repeated guide is necessary only with the latent rename` → `the reports do not need the run-6 guide with or without the latent rename` |
+| D-3 | `OrdinaryAlignmentSoundnessTest`: two names say "loses" and "missed"; with K8 the witness is found (spec §9.3) | **DECIDED** (user, 17 Dec): rename. `one straight-line call without overwrites still loses the broad witness` → `one straight-line call without overwrites keeps the broad witness`; `old 165 broad observation exposes the current missed witness` → `old 165 broad observation reaches its witness through the record below`. Added in the same class (the same reason): `same-direction STAR replay cannot use the deeper saved premise` → `a STAR leaf reads a deeper saved premise only in the role SAVED_OPPOSITE` (the asserts do not change: `SAVED_DIRECT` selects nothing, `SAVED_OPPOSITE` selects; K8 uses `SAVED_OPPOSITE`) |
 | — | land PJ, PR and K8 together, in every run | DECIDED (user, 10 and 17 Dec) |
 | — | K8 as the constant role `SAVED_OPPOSITE` (spec §9.1) | DECIDED (spec); PROVED (IP1) |
 
@@ -774,7 +775,7 @@ the two sets are equal, but this proposal has no proof and no measurement of it.
 
 | Option | Code | Effect |
 | --- | --- | --- |
-| (a) keep the code of the arm (recommended) | none. Spec §10 states the exception (done in this revision) | equal to every measurement of spec §7. In the case above, L2 has no PR read of the rows of S |
+| (a) keep the code of the arm (recommended; **selected by the user, 17 Dec**) | none. Spec §3.1 and §10 state the exception | equal to every measurement of spec §7. In the case above, L2 has no PR read of the rows of S |
 | (b) complete links | `StaticEntryLookup.search`: after `covered()`, continue over the remaining leaves in a links-only mode (an offer that makes no new start). The case "the local search covers, so the visible search does not run" needs the same mode; this proposal has no example of a loss there | equal to the model. New run-2 work that is not measured: it needs a native prototype and the project gate (design guide rule 3) |
 
 Recommendation: (a). The case needs run 2, an inherited FLOW bridge entry, local TAINT entries for two marks, and a

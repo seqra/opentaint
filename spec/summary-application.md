@@ -228,7 +228,9 @@ A6t   for a target row t of this run (not a saved target) with a premise member 
 ```
 
 `nz1Key(s)`: a FLOW `$` start `x.f.$` has the key `x.f.*/∅`; every other start is its own key. C2 reports every start of
-the query to the link sink with a flag `pj`; the sink keeps only the starts with `pj` = true.
+the query to the link sink with a flag `pj`; the sink keeps only the starts with `pj` = true. Run 2: C2 also reads the
+static completion, and its search stops when every required start exists; a leaf then has links only for the pairs
+that the search visits (user decision of 17 Dec; implementation proposal D-1).
 
 The same K8 read acts at the other two sites that read same-direction records: the replay of block records at a loop
 boundary (`MethodBlockRuntime.replaySaved`) and the loop observation (`LocalRelationApplication.applyRecord`). The SA
@@ -509,7 +511,7 @@ Re-pins with PJ (each explained in `docs/design/dataflow-test-changes-20261210.m
 | --- | --- | --- | --- |
 | EA1 emission tests: `AnyKindEmissionTest`, `EmissionTest`, `RedesignedInitialEmissionTest`, `RestrictedDemandBoundaryTest`, `AbstractDemandExclusionTest`, `RestrictionTest`, fixture `SelectedDemandReference`, `AnyKindOracleData` (from Lean `emitPj`) | landing arm | the EA1 start becomes the PJ start | §2 |
 | `AcyclicTerminationBaselineTest.nestedSavedReplay` | dtest-term (`ddc6f55f0`) | RUN_LIMIT run 101 → NO_DEMAND_EDGE run 19, the same report | the head cycles in acyclic code (EA1 + IA keep a shallow start under a deeper entry); PJ ends |
-| `RepeatedDemandHiddenRenameTest` | dtest-term (`ddc6f55f0`) | helper D edges: run 3: 3 → 2 (4 → 3 with the rename); run 5: 3 (7 → 3 with the rename); the cut removes 2 helper origins (head: 3 and 4); the run-4 and run-6 guide pairs as listed in the test; end NO_DEMAND_EDGE run 11; the report is equal | one IA1 row goes (`helper: arg.* → ret.bytes.[wo-any]` D in F3). OPEN (user): the name says the guide repeats; with PJ it does not |
+| `RepeatedDemandHiddenRenameTest` | dtest-term (`ddc6f55f0`) | helper D edges: run 3: 3 → 2 (4 → 3 with the rename); run 5: 3 (7 → 3 with the rename); the cut removes 2 helper origins (head: 3 and 4); the run-4 and run-6 guide pairs as listed in the test; end NO_DEMAND_EDGE run 11; the report is equal | one IA1 row goes (`helper: arg.* → ret.bytes.[wo-any]` D in F3). User, 17 Dec: rename (the name says the guide repeats; with PJ it does not), to `HiddenRenameDemandGuideTest` (implementation proposal D-2) |
 | `AnyKindKeyRuleProgramTest` K1 | dtest-k1 (`3ba2bf2d8`) | a new program: `w(a) { b.f = a; r = m(b); }`, `m(x) { ret = x.f.g; }`, entry `x.[any]` | the old program seeded an entry `x.f` while `m` reads `x.g`; a whole run never makes it |
 | WordChunk "long shared-word baseline diagnostic is unaffected by the certificate", "long shared-word baseline has the same pre-existing diagnostic" | NEW EDIT | `nativeExpected = false` → `true` (0 → 1 confirmed); the first ends NO_DEMAND_EDGE at run 15 (test adapter), the second RUN_LIMIT at run 101 | a true route that the head loses in its IA4 cycle |
 | WordChunk "two sided recursive writer", 2 `RecursiveWrapperTerminationTest` tests | NEW EDIT | the values stay; the comments say growth, not a repeating store | R1 (§8.2) |
@@ -522,8 +524,9 @@ Re-pins with K8 (NEW EDIT, from the failure values of `sapp-20261208/r1/reset/ba
 | `OrdinaryAlignmentSoundnessTest` "old 165 broad observation exposes the current missed witness" | `normal` 0 → 1 | the same |
 | `NestedSavedReplayCycleComponentsTest` "opposite saved reader introduces MAY from wrapper STAR in both directions" | the last assert, `applyRecord` of the same-direction record below the STAR leaf: `assertFalse` → `assertTrue`, and its result is D | K8 at the loop observation |
 
-OPEN (user): the names of the two `OrdinaryAlignmentSoundnessTest` tests say "loses" and "missed"; with K8 the witness
-is found.
+User, 17 Dec: rename the two `OrdinaryAlignmentSoundnessTest` tests (their names say "loses" and "missed"; with K8
+the witness is found), and the test "same-direction STAR replay cannot use the deeper saved premise" of the same class.
+The new names are in the implementation proposal, D-3.
 
 Not landed: `DtestK1Test`, `TermProbe`, `TermProbeTest` (its builders move to a fixture, above), `RecursionDemandProbe`
 and its calls in `WordChunkWriteReadTerminationTest` and `RecursiveWrapperTerminationTest` (probes); the
@@ -571,7 +574,8 @@ Differences between the model and the production code:
 * The PJ link key is the leaf after the field cut of C2; the PR selection looks up the leaf of the subscription. They
   are equal: a kept leaf is not changed by the cut, a cut leaf is `[any]` and gets no PJ start, and the subscription
   holds only offered leaves (VERIFIED; IP2 proves the selection from these facts). Exception: in run 2 the static
-  completion search gives links only for the pairs that it visits (gap D-1 of the implementation proposal, OPEN).
+  completion search gives links only for the pairs that it visits (gap D-1 of the implementation proposal; user, 17 Dec:
+  keep this code, §3.1).
 
 ## 11. Not measured, and weak verdicts
 

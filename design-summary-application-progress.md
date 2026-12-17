@@ -8,9 +8,9 @@ Design guide rule 14. This file tracks the ideas, measurements, prototypes and d
 | Item | State |
 | --- | --- |
 | Spec | [spec/summary-application.md](spec/summary-application.md) rev 2 (`f723e17e9`): PJ + PR + K8 in every restricted run |
-| Implementation proposal | [spec/summary-application-implementation.md](spec/summary-application-implementation.md) rev 1: L1-L7, D1-D8 removal, tests T1-T15, steps, gate C1-C6 |
+| Implementation proposal | [spec/summary-application-implementation.md](spec/summary-application-implementation.md) rev 2: L1-L7, D1-D8 removal, tests T1-T15, steps, gate C1-C6 |
 | Lean | `spec/lean/ApSpec/{PjPr,PjPrOps,SappExamples,SappImpl}.lean`; `lake build` passes, `propext`/`Quot.sound` only |
-| Open for the user | D-1 (run-2 static completion links: keep the arm, or complete links), D-2 and D-3 (two test names) |
+| Open for the user | none (D-1, D-2, D-3 decided 17 Dec) |
 | Next | the landing commit, on the user's go (steps 1-6 of the proposal) |
 | Separate issues | KI1 (Stirling-PDF regex loop stall, a core gap); R1 (demand growth in recursion, needs a demand-representation round) |
 
@@ -23,6 +23,8 @@ Design guide rule 14. This file tracks the ideas, measurements, prototypes and d
 | 16 Dec | the KEEP work of 11-16 Dec is untrusted; reset to the landing arm | user |
 | 17 Dec | option B: keep PJ and PR in every run; KI1 and R1 are separate | user |
 | 17 Dec | K8 as the constant role `SAVED_OPPOSITE` at the three record read sites | spec rev 2; PROVED (IP1) |
+| 17 Dec | D-1 (a): keep the run-2 static completion links of the arm (links only for the visited pairs) | user |
+| 17 Dec | D-2, D-3: rename `RepeatedDemandHiddenRenameTest` and three `OrdinaryAlignmentSoundnessTest` tests | user |
 
 ## Measurements (key results)
 
@@ -50,10 +52,11 @@ Design guide rule 14. This file tracks the ideas, measurements, prototypes and d
 | NPRN (PR reads N rows only from run 4) | not sound: CEX1 |
 | KD family (keep pairs without a late analysis) | loses reports (not transitive) or costs too much |
 | LB1 (D EXACT loop start becomes STAR) | hides KI1, does not fix the core gap |
-| complete PJ links in the run-2 static completion | OPEN as D-1: not measured, no reference instance |
+| complete PJ links in the run-2 static completion (D-1 (b)) | user chose (a), 17 Dec: not measured, no reference instance |
 
 ## Log
 
+* 17 Dec: proposal rev 2: the user decided D-1 (a), D-2 and D-3 (rename).
 * 17 Dec: implementation proposal rev 1; `SappImpl.lean` (IP1-IP5); spec §4, §10, §11 updated for C11 and the link
   key; gap D-1 found by a code read of `StaticEntryLookup.search`.
 * 17 Dec: spec rev 2 and its review fixes (`ec11dc905`, `f723e17e9`).
