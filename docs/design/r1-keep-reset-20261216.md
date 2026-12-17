@@ -382,3 +382,24 @@ at each KD keep, also keep every input pair of each method reachable from the ca
 
 The call-graph closure of KDX-TC is an ablation only (on a project it keeps far too much). The candidate rule is
 KDL = KDX + contributor lineage (not built).
+
+## 20. KDL (start-level lineage) and the first KDX project launch
+
+KDL (`r1/reset/s1/kdl.md`; branch `proto/s1-kdl-20261217`, `fdd91d8c4`, +74/-15 main lines): each start records the
+callee starts whose D rows it read (ROW or PR); the links of run r go to run r+1; a KD keep follows them transitively.
+
+* KDL loses 12 of 3,916 programs (KDX-TC 0). Cause, one in all 12: a pair that came from a kept row has no start in the
+  run that made it, so that run records no links for it, and the next keep stops there (example
+  `D0_f_kqh_gq_fh_o2_exact`: F5 keeps k `(a0.k.q.[any] <- ret.f.h.*)`; B4 had no start (k, `ret.f.h`)).
+* Everything else equals KDX-TC (R1, ES-S5, g-tests, acyclic). Link memory: at most 706 starts / 1,986 links (R1 no
+  route, run 14).
+* KDL-C (links also on kept rows, start level) restores the 12 and equals KDX-TC everywhere, but its links grow (R1:
+  590,786 at run 14): start-level links on kept rows are a cross product.
+
+Stirling-PDF, KDX (`r1/reset/projects/kdx/`): F11 RUN_LIMIT, 33 C + 3 P (all 36), F7 5.21 s (no KI1 stall), driver
+779.25 s at a mean load of 15.0 (ON: 665-681 s at 11.6-12.6; PJ/PR/K8: 748.12 s), B6 542 s.
+
+Design guide rule 7 check: the KD line now has KD keep, the dual kind, KD-T, the transitive keep, and the lineage. Each
+step restored measured recall; none repaired an earlier repair's defect except KDL-C. Before more lineage machinery,
+rule 10 asks for the trivial alternative: KDX-TC (call-graph closure, no lineage) on the projects. If its cost is
+acceptable there, no lineage is needed.
