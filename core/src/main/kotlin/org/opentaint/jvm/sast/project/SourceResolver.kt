@@ -2,14 +2,13 @@ package org.opentaint.jvm.sast.project
 
 import org.opentaint.ir.api.jvm.RegisteredLocation
 import org.opentaint.jvm.sast.JIRSourceFileResolver
-import org.opentaint.project.JavaProject
 import java.nio.file.Path
 
-fun JavaProject.sourceResolver(projectClasses: ProjectClasses): JIRSourceFileResolver {
+fun ProjectClasses.sourceResolver(): JIRSourceFileResolver {
     val locationSourceRoots = hashMapOf<RegisteredLocation, Path>()
-    for ((loc, module) in projectClasses.locationProjectModules) {
+    for ((loc, module) in locationProjectModules) {
         locationSourceRoots[loc] = module.moduleSourceRoot ?: continue
     }
 
-    return JIRSourceFileResolver(sourceRoot, locationSourceRoots)
+    return JIRSourceFileResolver(locationSourceRoots)
 }

@@ -16,7 +16,6 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.extension
-import kotlin.io.path.relativeTo
 
 fun JIRClassOrInterface.mostOuterClass(): JIRClassOrInterface {
     var result = this
@@ -27,7 +26,6 @@ fun JIRClassOrInterface.mostOuterClass(): JIRClassOrInterface {
 }
 
 class JIRSourceFileResolver(
-    private val projectSourceRoot: Path?,
     private val projectLocationsSourceRoots: Map<RegisteredLocation, Path>
 ) {
     data class SourceLocation(val path: Path, val language: ClassIndex.Language)
@@ -90,9 +88,6 @@ class JIRSourceFileResolver(
 
         return SourceLocations(javaIndex, kotlinIndex)
     }
-
-    fun relativeToRoot(path: Path): String =
-        (projectSourceRoot?.let { path.relativeTo(it) } ?: path).toString()
 
     private val sourcesCache = hashMapOf<Pair<String, String>, SourceLocation?>()
     fun resolveKotlinByName(inst: CommonInst, jvmClassName: String, fileName: String): SourceLocation? =

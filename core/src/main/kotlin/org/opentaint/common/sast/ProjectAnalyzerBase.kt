@@ -5,6 +5,7 @@ import org.opentaint.common.sast.dataflow.TaintAnalyzer
 import org.opentaint.common.sast.sarif.DebugFactReachabilitySarifGenerator
 import org.opentaint.common.sast.sarif.LazyToolRunReport
 import org.opentaint.common.sast.sarif.SarifGenerator
+import org.opentaint.common.sast.sarif.SarifPaths
 import org.opentaint.common.sast.util.asSequenceWithProgress
 import org.opentaint.config.DefaultConfigLoader
 import org.opentaint.dataflow.ap.ifds.TaintAnalysisUnitRunnerManager
@@ -31,6 +32,8 @@ abstract class ProjectAnalyzerBase<
     val options: CommonAnalysisOptions,
     private val passThroughModels: List<RuleConfig>,
 ) {
+    protected val sarifPaths = SarifPaths(project, options.sarifGenerationOptions)
+
     data class AnalysisResult(
         val status: TaintAnalyzer.Status,
         val traces: List<VulnerabilityWithTrace>,

@@ -1,10 +1,12 @@
 package org.opentaint.jvm.sast.runner
 
+import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.main
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.validate
 import com.github.ajalt.clikt.parameters.types.boolean
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
@@ -98,7 +100,15 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
     private val sarifGenerateFingerprint: Boolean by option(help = "Generate partial fingerprints")
         .flag()
 
-    private val sarifUriBase: String? by option(help = "Sarif sources root uri")
+    private val sarifUriBase: String? by option(help = "Base URI for relative paths in the SARIF report")
+
+    private val sarifUseOriginalPaths: Boolean by option(
+        help = "Report original project paths in SARIF (requires --sarif-uri-base)"
+    ).flag().validate {
+        if (it && sarifUriBase.isNullOrBlank()) {
+            throw UsageError("--sarif-use-original-paths requires --sarif-uri-base")
+        }
+    }
 
     private val experimentalAAInterProcCallDepth: Int by option(help = "Experimental options: inter-proc alias analysis call depth")
         .int().default(1)
@@ -110,6 +120,8 @@ class ProjectAnalyzerRunner : AbstractAnalyzerRunner() {
         toolVersion = sarifToolVersion,
         toolSemanticVersion = sarifToolSemanticVersion,
         uriBase = sarifUriBase,
+        modelRoot = modelRoot,
+        useOriginalPaths = sarifUseOriginalPaths,
         generateFingerprint = sarifGenerateFingerprint,
     )
 

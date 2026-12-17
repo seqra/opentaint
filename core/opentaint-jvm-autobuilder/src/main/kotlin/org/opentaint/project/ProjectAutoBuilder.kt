@@ -11,6 +11,8 @@ import org.opentaint.util.directory
 import org.opentaint.util.newDirectory
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.relativeTo
 
 class ProjectAutoBuilder : CliWithLogger() {
     private val buildDir by option(help = "Project resolver (builder) working directory")
@@ -66,30 +68,12 @@ class ProjectAutoBuilder : CliWithLogger() {
             return
         }
 
-        // todo: switch to a new project model
-        if (goProjects.isEmpty()) {
-            val javaRootProject = javaProjects.first()
-            val javaOther = javaProjects.drop(1)
-            val javaTopLeveProject = javaRootProject.copy(subProjects = javaOther)
-
-            when (val b = build) {
-                is SimpleProjectBuild -> {
-                    javaTopLeveProject.dump(b.result.createParentDirectories())
-                }
-
-                is PortableProjectBuild -> {
-                    val portableProjectCreator = PortableProjectCreator(b.resultDir)
-                    portableProjectCreator.create(javaTopLeveProject)
-                }
-            }
-
-            return
-        }
+        fun Path.relativePath() = relativeTo(projectRoot).invariantSeparatorsPathString.ifEmpty { "." }
 
         val topLevelProject = Project(
             projectRoot = projectRoot,
-            goProjects = goProjects,
-            javaProjects = javaProjects,
+            goProjects = goProjects.map { it.copy(relativePath = it.projectDir.relativePath()) },
+            javaProjects = javaProjects.map { it.copy(relativePath = it.sourceRoot?.relativePath()) },
         )
 
         when (val b = build) {
