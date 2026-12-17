@@ -44,13 +44,13 @@ class RecordReadViewsTest {
         assertFalse(recordLeafIdentity(view))
 
         val input = conclusion(y, listOf(g, f, h), Tail.EXACT, mt)
-        val selected = assertNotNull(ops.satisfying(typed(input), view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+        val selected = assertNotNull(ops.satisfying(typed(input), view.premise, backward, record = true))
         assertEquals(setOf(input), decode(listOf(selected)))
         assertEquals(setOf(conclusion(x, listOf(f), Tail.EXACT, mu)), apply(view, selected, backward))
         assertNull(ops.satisfying(typed(conclusion(y, listOf(g, h, f), Tail.EXACT, mt)),
-            view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+            view.premise, backward, record = true))
         assertNull(ops.satisfying(typed(input.copy(fact = input.fact.copy(mark = mu))),
-            view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+            view.premise, backward, record = true))
         assertEquals(ex(h), view.premise.exclusion)
         assertEquals(Tail.STAR, view.premise.fact.tail)
     }
@@ -64,10 +64,10 @@ class RecordReadViewsTest {
         // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
         assertEquals(conclusion(x, listOf(f), Tail.ANY, mu).copy(kind = AnyKind.WO), view.result)
         val input = conclusion(y, listOf(g, f), Tail.EXACT, mt)
-        val selected = assertNotNull(ops.satisfying(typed(input), view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+        val selected = assertNotNull(ops.satisfying(typed(input), view.premise, backward, record = true))
         assertEquals(setOf(conclusion(x, listOf(f), Tail.ANY, mu)), apply(view, selected, backward))
         assertNull(ops.satisfying(typed(conclusion(y, listOf(g, h), Tail.EXACT, mt)),
-            view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+            view.premise, backward, record = true))
         assertEquals(ex(g), source.exclusion)
         assertEquals(ex(h), target.exclusion)
     }
@@ -80,10 +80,10 @@ class RecordReadViewsTest {
         assertEquals(pattern(y, listOf(g), Tail.EXACT, mt), view.premise)
         // RV2 (spec any-kinds §2.4, Lean viewNew): the [any] result of a must-record view is wo.
         assertEquals(conclusion(x, listOf(f), Tail.ANY, mu).copy(kind = AnyKind.WO), view.result)
-        val selected = assertNotNull(ops.satisfying(typed(target), view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+        val selected = assertNotNull(ops.satisfying(typed(target), view.premise, backward, record = true))
         assertEquals(setOf(conclusion(x, listOf(f), Tail.ANY, mu)), apply(view, selected, backward))
         assertNull(ops.satisfying(typed(conclusion(y, listOf(g, f), Tail.EXACT, mt)),
-            view.premise, backward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+            view.premise, backward, record = true))
     }
 
     @Test
@@ -107,13 +107,30 @@ class RecordReadViewsTest {
         }
         for (view in nativeViews()) for (input in inputs) {
             val a = Pattern(input.fact, input.exclusion)
-            val expectedSelected = satisfies(view.premise,a,false,SummaryReadRole.SAVED_OPPOSITE)
-            val selected = ops.satisfying(typed(input), view.premise, forward, record = true, role = SummaryReadRole.SAVED_OPPOSITE)
+            val expectedSelected = satisfies(view.premise,a,false)
+            val selected = ops.satisfying(typed(input), view.premise, forward, record = true)
             assertEquals(if (expectedSelected) setOf(input) else emptySet(),
                 selected?.let { decode(listOf(it)) } ?: emptySet(), "$view on $input")
             if (selected != null) {
                 val expected = directResults(view, listOf(input), forward)
                 assertEquals(expected, apply(view, selected, forward), "$view on $input")
+            }
+            // RR1 (spec/summary-application.md §3.1): a STAR input strictly above the view premise, whose exclusion
+            // admits the first field below it, reads the view through its MAY input; the result is the direct concat
+            // of the STAR input (the per-leaf law, Lean `SappImpl.readView_rr1_code`).
+            val above = ops.mayInputs(typed(input), view.premise)
+            val starAbove = a.fact.tail == Tail.STAR && a.fact.base == view.premise.fact.base &&
+                view.premise.fact.path.size > a.fact.path.size && view.premise.fact.path.startsWith(a.fact.path) &&
+                a.tailAdmits(view.premise.fact.path.drop(a.fact.path.size))
+            assertEquals(if (starAbove) 1 else 0, above.size, "$view on $input")
+            if (starAbove) {
+                // The MAY input is selected where the reference oracle selects the MAY form (a FLOW input, for example,
+                // reads only a `*` premise), and then it gives the direct concat of the STAR input.
+                val mayPattern = Pattern(PathFact(a.fact.base, a.fact.path, Tail.ANY, a.fact.mark), empty)
+                val may = ops.satisfying(above.single().second, view.premise, forward, record = true)
+                assertEquals(satisfies(view.premise, mayPattern, false), may != null, "$view on $input")
+                if (may != null)
+                    assertEquals(directResults(view, listOf(input), forward), apply(view, may, forward), "$view on $input")
             }
         }
     }
@@ -132,10 +149,10 @@ class RecordReadViewsTest {
             conclusion(y, listOf(h), Tail.EXACT, mt),
         )
         val added = taintBundle(inputs, y, Layer.NORMAL, ex(h))
-        val selected = assertNotNull(ops.satisfying(added, view.premise, forward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+        val selected = assertNotNull(ops.satisfying(added, view.premise, forward, record = true))
         val expected = inputs.filter {
             val a = Pattern(it.fact, it.exclusion)
-            satisfies(view.premise,a,false,SummaryReadRole.SAVED_OPPOSITE)
+            satisfies(view.premise,a,false)
         }.toSet()
         assertEquals(expected, decode(listOf(selected)))
         assertEquals(directResults(view, expected, forward), apply(view, selected, forward))
@@ -159,7 +176,7 @@ class RecordReadViewsTest {
             conclusion(x, listOf(g, f), Tail.ANY_TAINT, mu, ex(h)),
         )
         val added = taintBundle(inputs, x, Layer.NORMAL, ex(h))
-        val recordPart = assertNotNull(ops.satisfying(added, j, forward, record = true, role = SummaryReadRole.SAVED_OPPOSITE))
+        val recordPart = assertNotNull(ops.satisfying(added, j, forward, record = true))
         val insidePart = assertNotNull(ops.satisfying(recordPart, j, forward))
         val onlyPart = assertNotNull(ops.without(recordPart, insidePart))
         val expectedRecord = inputs.filter {
@@ -206,7 +223,7 @@ class RecordReadViewsTest {
         val must = pattern(x, listOf(g), Tail.ANY_TAINT, mt, ex(h))
         val input = typed(conclusion(x, listOf(g), Tail.EXACT, mt))
         for (mode in listOf(ApMode(true, Direction.FORWARD, 64), backward)) {
-            assertFails { ops.satisfying(input, must, mode, record = true, role = SummaryReadRole.SAVED_OPPOSITE) }
+            assertFails { ops.satisfying(input, must, mode, record = true) }
             assertFails { ops.satisfying(input, manager.initial(must), mode) }
         }
         assertNull(reverseRecordLeaf(Direction.BACKWARD, must,

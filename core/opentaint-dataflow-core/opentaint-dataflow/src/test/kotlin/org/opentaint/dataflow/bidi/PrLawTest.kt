@@ -10,7 +10,8 @@ import kotlin.test.assertNull
 // The PR law of spec/pj-pr.md §10 step 2 (proto/ea1-pj) at the ApOps level, on the rows of §3.3 (PR1-PR7, the M1-M4
 // rows of B run 2): the PR read of a row of a PJ start is the CURRENT read of the MAY form `x.q.[ro-any]/∅` D of the
 // caller leaf (`RunMethodCallServices.applyProjected`); it gives the NEW column of §3.3, and for a row it equals the
-// `SAVED_OPPOSITE` read of the leaf (Lean `pr_eq_may_form`). The CURRENT read of the STAR leaf reads no premise strictly
+// view read from above of the leaf (the leaf, then its MAY inputs: Lean `pr_eq_may_form`, `SappImpl.readView_rr1_code`).
+// The CURRENT read of the STAR leaf reads no premise strictly
 // below it (PJ-S4). The caller leaf is already at the callee base (the call binding is a rename of bases).
 class PrLawTest {
     private val fx = StoreFixtures()
@@ -73,15 +74,17 @@ class PrLawTest {
     private fun pr(leaf: Pattern, premise: Pattern, row: Facts, mode: ApMode, start: Pattern): Set<Obs> =
         current(mayForm(leaf), premise, row, mode, start).orEmpty()
 
-    /** The `SAVED_OPPOSITE` read of the STAR leaf on the row seen as a record view (`allowStarInside`, the ABOVE clause). */
+    /** The view read from above of the STAR leaf on the row seen as a record view (RR1): the leaf, then each of its MAY
+     * inputs (`mayInputs`), read with the record flag, then `applyRecordLeaf`. */
     private fun opposite(leaf: Facts, premise: Pattern, row: Facts, mode: ApMode, start: Pattern): Set<Obs> {
-        val selected = ops.satisfying(leaf, premise, mode, record = true, role = SummaryReadRole.SAVED_OPPOSITE)
-            ?: return emptySet()
         val out = Collect()
-        for (l in ops.leaves(row)) {
-            val kind = if (l.fact.tail != Tail.ANY) AnyKind.RW else decode(row).first { it.path == l.fact.path }.kind
-            val view = RecordLeafView(premise, Conclusion(l.fact, l.exclusion, row.layer == D, kind))
-            ops.applyRecordLeaf(selected, view, false, mode, out, original = m.initial(start))
+        for (input in listOf(leaf) + ops.mayInputs(leaf, premise).map { it.second }) {
+            val selected = ops.satisfying(input, premise, mode, record = true) ?: continue
+            for (l in ops.leaves(row)) {
+                val kind = if (l.fact.tail != Tail.ANY) AnyKind.RW else decode(row).first { it.path == l.fact.path }.kind
+                val view = RecordLeafView(premise, Conclusion(l.fact, l.exclusion, row.layer == D, kind))
+                ops.applyRecordLeaf(selected, view, false, mode, out, original = m.initial(start))
+            }
         }
         return out.results.flatMap(::decode).toSet()
     }
@@ -100,7 +103,7 @@ class PrLawTest {
         val got = pr(leafPattern, premise, row, restrictedB, start)
         assertEquals(expected, got, "$name: PR (NEW column)")
         if (equalOpposite) assertEquals(got, opposite(leaf, premise, row, restrictedB, start),
-            "$name: PR = SAVED_OPPOSITE read (pr_eq_may_form)")
+            "$name: PR = the view read from above (pr_eq_may_form)")
     }
 
     @Test fun `PR1 M1 - a move with no row exclusion read from above gives ro D`() {
@@ -156,6 +159,6 @@ class PrLawTest {
         assertNull(current(leaf, premise, row, restrictedF, start))
         val got = pr(leafPattern, premise, row, restrictedF, start)
         assertEquals(setOf(anyD(ret, listOf(h), AnyKind.RO)), got, "F PR")
-        assertEquals(got, opposite(leaf, premise, row, restrictedF, start), "F PR = SAVED_OPPOSITE read")
+        assertEquals(got, opposite(leaf, premise, row, restrictedF, start), "F PR = the view read from above")
     }
 }

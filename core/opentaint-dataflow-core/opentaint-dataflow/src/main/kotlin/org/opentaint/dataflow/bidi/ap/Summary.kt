@@ -2,8 +2,6 @@ package org.opentaint.dataflow.bidi.ap
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 
-enum class SummaryReadRole { CURRENT, SAVED_DIRECT, SAVED_OPPOSITE }
-
 /** The two annotations of a TAINT leaf and the single annotation of a FLOW flag. */
 private class SummaryTails<P : TrieLeaf>(
     val exclusion: ExclusionSet,
@@ -31,7 +29,7 @@ private fun taintTails(m: ApManager, a: TaintTree) =
     }
 
 /** Preserve full selected leaves and their input annotations. Record demotion occurs after return actions. */
-internal fun satisfyingPart(m: ApManager, a: Facts, j: Pattern, mode: ApMode, record: Boolean, role: SummaryReadRole): Facts? {
+internal fun satisfyingPart(m: ApManager, a: Facts, j: Pattern, mode: ApMode, record: Boolean): Facts? {
     m.cancellation.checkpoint()
     if (a.base != j.fact.base) return null
     check(j.fact.tail != Tail.ANY_TAINT || (mode.restricted && mode.direction == Direction.FORWARD)) {
@@ -53,9 +51,9 @@ internal fun satisfyingPart(m: ApManager, a: Facts, j: Pattern, mode: ApMode, re
     return when (a) {
         is Reach -> a.takeIf { j.fact.base == AccessPathBase.Zero }
         is FlowTree -> if (j.fact.mark !is MarkSlot.Star) null
-            else summaryPart(m, a.root, FlowAlgebra, flowTails(a), j, below, inside, role == SummaryReadRole.SAVED_OPPOSITE)
+            else summaryPart(m, a.root, FlowAlgebra, flowTails(a), j, below, inside)
                 ?.let { m.flowTree(a.base, a.layer, a.exclusion, a.markExclusion, it, a.tail, a.anyKind) }
-        is TaintTree -> summaryPart(m, a.root, m.taintAlg, taintTails(m, a), j, below, inside, role == SummaryReadRole.SAVED_OPPOSITE)
+        is TaintTree -> summaryPart(m, a.root, m.taintAlg, taintTails(m, a), j, below, inside)
             ?.let { markSubPart(m, it, j, mode) }
             ?.let { m.taintTree(a.base, if (mode.markMode == MarkMode.GROUP) Layer.DEMAND else a.layer, it, a.exclusion, a.anyTail, anyKind = a.anyKind) }
     }
@@ -85,10 +83,10 @@ private fun markSubPart(m: ApManager, n: TaintNode, j: Pattern, mode: ApMode): T
 
 private fun <P : TrieLeaf> summaryPart(
     m: ApManager, root: TrieNode<P>, alg: LeafAlgebra<P>, t: SummaryTails<P>, j: Pattern,
-    below: Boolean, inside: Boolean, allowStarInside: Boolean,
+    below: Boolean, inside: Boolean,
 ): TrieNode<P>? {
     val b = if (below) applicablePart(m, root, alg, t, j) else null
-    val i = if (inside) insidePart(m, root, alg, t, j, allowStarInside) else null
+    val i = if (inside) insidePart(m, root, alg, t, j) else null
     return if (b == null) i else if (i == null) b else alg.mergeAdd(b, i, m.cancellation)
 }
 
@@ -119,13 +117,14 @@ private fun <P : TrieLeaf> applicablePart(
 
 private fun <P : TrieLeaf> insidePart(
     m: ApManager, root: TrieNode<P>, alg: LeafAlgebra<P>, t: SummaryTails<P>, j: Pattern,
-    allowStarInside: Boolean,
 ): TrieNode<P>? {
     val path = j.fact.path.toIntArray()
     val spine = ArrayList<P>()
+    // RR1 (spec/summary-application.md §3.1): a STAR leaf strictly above the premise is not selected; its MAY form
+    // reads the premise (ApOps.mayInputs).
     val u = root.walk(path) { d, n ->
         m.cancellation.checkpoint()
-        spine += t.select(n.leaf, allowStarInside && t.exclusion.admits(path[d]), t.anyExclusion.admits(path[d]), false)
+        spine += t.select(n.leaf, false, t.anyExclusion.admits(path[d]), false)
     }
     m.cancellation.checkpoint()
     if (u != null) spine += t.select(u.leaf,
@@ -141,12 +140,12 @@ private fun <P : TrieLeaf> insidePart(
 
 /** One edge for each tail/mark kind, followed by a graft into every path having that kind. */
 internal fun applySummaryPart(ops: ApOps, a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
-                              start: InitialAp? = null, role: SummaryReadRole = SummaryReadRole.CURRENT) {
+                              start: InitialAp? = null) {
     val m = ops.manager
     m.cancellation.checkpoint()
     check(a !is FlowTree || g is FlowTree) { "a FLOW fact satisfies only a `*` premise, whose summaries are FLOW" }
     // §II.5: one edge serves every leaf of the row tree; the row kind is the tree kind (`callKind_leaf_free`).
-    val rule = KindRule.Row(g.rowKind(), start, role)
+    val rule = KindRule.Row(g.rowKind(), start)
     for (kind in leafKinds(m, g, j)) {
         m.cancellation.checkpoint()
         val one = CollectingOut()
@@ -171,10 +170,10 @@ internal fun applyRecordLeafPart(ops: ApOps, a: Facts, view: RecordLeafView, non
     m.cancellation.checkpoint()
     val edge = ops.compiled(summaryEdge(view.premise, view.result))
     val one = CollectingOut()
-    // §2.4: a must-record view has the kind `wo` (RV1, RV2); it applies as a row of that kind. A view is the reversed
-    // leaf of an opposite-direction record, so the read role is SAVED_OPPOSITE (Lean `callKind`, `moveKind`: MV9).
+    // §2.4: a must-record view has the kind `wo` (RV1, RV2); it applies as a row of that kind. A STAR leaf strictly
+    // above the view premise reads it through its MAY form (spec/summary-application.md §3.1, RR1; Lean MV9).
     ops.applyCompiledEdge(a, edge, view.result.demand, -1, mode, one,
-        kindRule = KindRule.Row(view.result.kind, start, SummaryReadRole.SAVED_OPPOSITE))
+        kindRule = KindRule.Row(view.result.kind, start))
     for (mark in one.markRequests) {
         m.cancellation.checkpoint()
         out.markRequest(mark)

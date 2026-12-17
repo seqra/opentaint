@@ -110,17 +110,17 @@ class OrdinaryAlignmentSoundnessTest {
         assertEquals(Result(5,1,0),r)
     }
 
-    // K8 in the role form: the read of the STAR leaf strictly above the saved premise selects it only in the role
-    // SAVED_OPPOSITE; its MAY form selects it in the role SAVED_DIRECT.
-    @Test fun `a STAR leaf reads a deeper saved premise only in the role SAVED_OPPOSITE`() {
+    // K8 and RR1 (spec/summary-application.md §3.1): the saved read of the STAR leaf strictly above the saved premise
+    // selects nothing; its MAY input (`mayInputs`) selects it.
+    @Test fun `a STAR leaf reads a deeper saved premise only through its MAY form`() {
         val f=StoreFixtures();val ff=f.field("f");val ret=AccessPathBase.Return
         val pattern=f.pattern(ret,listOf(ff),Tail.STAR,MarkSlot.STAR)
         val star=f.fact(ret,tail=Tail.STAR,mark=MarkSlot.STAR)
         val mode=ApMode(false,Direction.BACKWARD,3)
-        assertNull(f.ops.satisfying(star,pattern,mode,record=true,role=SummaryReadRole.SAVED_DIRECT))
-        assertNotNull(f.ops.satisfying(star,pattern,mode,record=true,role=SummaryReadRole.SAVED_OPPOSITE))
+        assertNull(f.ops.satisfying(star,pattern,mode,record=true))
+        assertNotNull(f.ops.satisfying(f.ops.mayInputs(star,pattern).single().second,pattern,mode,record=true))
         val may=f.fact(ret,tail=Tail.ANY,mark=MarkSlot.STAR,layer=Layer.DEMAND)
-        assertNotNull(f.ops.satisfying(may,pattern,mode,record=true,role=SummaryReadRole.SAVED_DIRECT))
+        assertNotNull(f.ops.satisfying(may,pattern,mode,record=true))
     }
 
 }

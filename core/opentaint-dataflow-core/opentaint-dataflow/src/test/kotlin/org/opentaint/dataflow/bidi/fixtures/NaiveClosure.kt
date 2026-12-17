@@ -499,7 +499,7 @@ class NaiveClosure(
     private fun native(part: Part, record: RawRecord) {
         val added = Pattern(part.added.fact, part.added.exclusion)
         if (targetControls) {
-            if (!satisfies(record.premise,added,false,SummaryReadRole.SAVED_DIRECT)) return
+            if (!satisfies(record.premise,added,false)) return
         } else if (!applicable(record.premise, added) && !inside(record.premise, added)) return
         val pending = record.premise.fact.tail == Tail.ANY_TAINT && !inside(record.premise, added)
         val result = reduce(part, record.premise, record.conclusion) ?: return
@@ -509,13 +509,23 @@ class NaiveClosure(
     private fun view(part: Part, view: RecordLeafView) {
         val added = Pattern(part.added.fact, part.added.exclusion)
         if (targetControls) {
-            if (!satisfies(view.premise,added,false,SummaryReadRole.SAVED_OPPOSITE)) return
+            if (!satisfies(view.premise,added,false) && !mayFormSatisfies(view.premise, added)) return
         } else if (!applicable(view.premise, added) && !inside(view.premise, added)) return
         val outcome = concat(part.added, summaryEdge(view.premise, view.result), edgeDemand = view.result.demand,
             restricted = config.restricted)
         check(outcome !is EdgeOutcome.Request && outcome !is EdgeOutcome.PositionRequest)
         if (outcome is EdgeOutcome.Fact)
             resume(part, listOf(PlanItem(part.premise, outcome.conclusion, recordLeafIdentity(view))))
+    }
+
+    /** RR1 (spec/summary-application.md §3.1): a STAR leaf strictly above [j], whose exclusion admits the first field
+     * below it, reads [j] through its MAY form `x.q.[ro-any]/∅`. */
+    private fun mayFormSatisfies(j: Pattern, a: Pattern): Boolean {
+        val p = j.fact.path
+        val q = a.fact.path
+        if (a.fact.tail != Tail.STAR || a.fact.base != j.fact.base || q.size >= p.size || !p.startsWith(q) ||
+            !a.tailAdmits(p.drop(q.size))) return false
+        return satisfies(j, Pattern(PathFact(a.fact.base, q, Tail.ANY, a.fact.mark), ExclusionSet.Empty), false)
     }
 
     private fun reduce(part: Part, premise: Pattern, conclusion: Conclusion): PlanItem? {

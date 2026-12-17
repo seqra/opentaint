@@ -72,13 +72,14 @@ class AlignedRelationCoverageTest {
         assertEquals(listOf(a),records.byExit(fixture.method,output).map { it.premise }.toList())
     }
 
-    @Test fun `ordinary STAR ancestor only matches an opposite saved record`(): Unit = with(v) {
+    @Test fun `ordinary STAR ancestor reads a saved premise below only through its MAY form`(): Unit = with(v) {
         val actual = pack(leaf(p(),Tail.STAR,mt,Layer.DEMAND))
         val initial = premise(p(f),Tail.STAR,mt)
         val mode = ApMode(run1=false,direction=Direction.FORWARD,fieldLimit=3)
         assertNull(fixture.ops.satisfying(actual,initial,mode))
         assertNull(fixture.ops.satisfying(actual,initial,mode,record=true))
-        assertNotNull(fixture.ops.satisfying(actual,initial,mode,record=true,role=SummaryReadRole.SAVED_OPPOSITE))
+        val may = fixture.ops.mayInputs(actual,initial.toPattern()).single().second
+        assertNotNull(fixture.ops.satisfying(may,initial,mode,record=true))
     }
 
     @Test fun `same-head MUST overlap applies a retained FLOW provider`(): Unit = with(v) {

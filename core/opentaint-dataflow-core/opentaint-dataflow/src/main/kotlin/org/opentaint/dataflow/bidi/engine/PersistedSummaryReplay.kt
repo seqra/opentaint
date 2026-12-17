@@ -5,15 +5,16 @@ import org.opentaint.dataflow.bidi.store.Record
 
 /** Read the previous-run store on every original offer, without live input history.
  *
- * [recordRole]: the read role of the same-direction records (K8, spec/summary-application.md §3.1 A1): the role
- * [SAME_DIRECTION_RECORD_ROLE] at a call; the SA3 cover replay passes SAVED_DIRECT (no cover beyond SA). */
+ * K8 and RR1 (spec/summary-application.md §3.1 A1, A2): a record or a view is read with the offer, then with each MAY
+ * input of the offer ([savedInputs]). [recordsFromAbove] = false: the SA3 cover replay reads records without the MAY
+ * inputs (no cover beyond SA); its view reads keep them. */
 internal fun replayPersistedSummaries(
     config: RunConfig,
     ops: ApOps,
     part: Subscription,
     applier: SummaryApplier,
     statistics: N2Statistics? = null,
-    recordRole: SummaryReadRole = SAME_DIRECTION_RECORD_ROLE,
+    recordsFromAbove: Boolean = true,
 ) {
     check(config.restricted && !part.zeroOnly)
     val records = config.records
@@ -29,9 +30,11 @@ internal fun replayPersistedSummaries(
             cancellation.checkpoint()
             statistics?.persistedReplayCandidate()
             if (record.direction != direction || !seen.add(record)) continue
-            val added = ops.satisfying(part.added, record.premise, mode, record = true, role = recordRole) ?: continue
-            statistics?.persistedReplayMatched()
-            applier.applyRecord(part.copy(added = added), record)
+            for (input in savedInputs(ops, part, record.premise.toPattern(), recordsFromAbove)) {
+                val added = ops.satisfying(input.added, record.premise, mode, record = true) ?: continue
+                statistics?.persistedReplayMatched()
+                applier.applyRecord(input.copy(added = added), record)
+            }
         }
         for (record in records.byExit(part.callee, leaf)) {
             cancellation.checkpoint()
@@ -40,18 +43,23 @@ internal fun replayPersistedSummaries(
             record.forEachReversedAt(leaf) { view, nonSubsumable ->
                 cancellation.checkpoint()
                 if (!seenViews.add(view to nonSubsumable)) return@forEachReversedAt
-                val added = ops.satisfying(part.added, view.premise, mode, record = true, role = SummaryReadRole.SAVED_OPPOSITE)
-                    ?: return@forEachReversedAt
-                statistics?.persistedReplayMatched()
-                applier.applyRecordView(part.copy(added = added), view, nonSubsumable)
+                for (input in savedInputs(ops, part, view.premise, fromAbove = true)) {
+                    val added = ops.satisfying(input.added, view.premise, mode, record = true) ?: continue
+                    statistics?.persistedReplayMatched()
+                    applier.applyRecordView(input.copy(added = added), view, nonSubsumable)
+                }
             }
         }
     }
 }
 
-/** K8 (spec/summary-application.md §3.1 A1): the read role of a same-direction record at the three record read sites
- * (the call replay, the loop replay `MethodBlockRuntime.replaySaved`, the loop observation
- * `LocalRelationApplication.applyRecord`). SAVED_OPPOSITE differs from SAVED_DIRECT only for a STAR leaf strictly above
- * the premise, so this constant role is the rule of §3.1 A1 (Lean `SappImpl.readRecordL7_eq`). The pending-demotion lane
- * of a must-premise record reads CURRENT; the SA3 and SA4 cover replays read SAVED_DIRECT. */
-internal val SAME_DIRECTION_RECORD_ROLE: SummaryReadRole = SummaryReadRole.SAVED_OPPOSITE
+/** The inputs of one saved read (RR1): the offer, and with [fromAbove] the MAY input of each STAR leaf of the offer
+ * strictly above [j], with the link layer D (as a PR input). */
+internal fun savedInputs(ops: ApOps, part: Subscription, j: Pattern, fromAbove: Boolean): List<Subscription> {
+    val above = if (fromAbove) ops.mayInputs(part.added, j) else emptyList()
+    if (above.isEmpty()) return listOf(part)
+    return buildList(above.size + 1) {
+        add(part)
+        for ((_, may) in above) add(Subscription(part.callee, part.ref, Layer.DEMAND, may))
+    }
+}

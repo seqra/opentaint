@@ -58,46 +58,60 @@ internal class LocalRelationApplication(private val ops: ApOps, private val mode
     /** Native MUST records have a definite lane and a provisional lane. With no call suffix,
      * commit the existing pending demotion at this boundary rather than after return actions. */
     fun applyRecord(actual: Facts, original: PremiseKey, record: Record, out: LocalRelationOut): Boolean {
-        // K8 (spec/summary-application.md §3.1): the loop observation reads in the record role.
-        val lanes = matchRecord(actual, original, record, SAME_DIRECTION_RECORD_ROLE) ?: return false
-        return applyMatchedRecord(lanes, original, record, out, SAME_DIRECTION_RECORD_ROLE)
+        // K8 (spec/summary-application.md §3.1): the loop observation reads the record from above.
+        val lanes = matchRecordFromAbove(actual, original, record) ?: return false
+        return applyMatchedRecord(lanes, original, record, out)
+    }
+
+    /** K8 (spec/summary-application.md §3.1, RR1): the lanes of [actual] and of each MAY input of [actual] strictly
+     * above the premise. The SA4 cover reads records with [matchRecord] only (no cover beyond SA). Lean
+     * `SappImpl.readRecord_rr1`. */
+    fun matchRecordFromAbove(actual: Facts, original: PremiseKey, record: Record): List<NativeRecordLane>? {
+        val lanes = ArrayList<NativeRecordLane>()
+        matchRecord(actual, original, record)?.let { lanes += it }
+        for ((_, may) in ops.mayInputs(actual, record.premise.toPattern()))
+            matchRecord(may, original, record)?.let { lanes += it }
+        return lanes.ifEmpty { null }
     }
 
     /** A saved native premise is matched once, including its distinct MUST lane split.
      * These invocation-local lanes can be reused for every scalar of this same native row. */
-    fun matchRecord(actual: Facts, original: PremiseKey, record: Record,
-                    role: SummaryReadRole = SummaryReadRole.SAVED_DIRECT): List<NativeRecordLane>? {
+    fun matchRecord(actual: Facts, original: PremiseKey, record: Record): List<NativeRecordLane>? {
         val initial = record.premise
         if (!valid(actual, original, initial, record.conclusion)) return null
-        val offered = ops.satisfying(actual, initial, mode, record = true, role = role) ?: return null
+        val offered = ops.satisfying(actual, initial, mode, record = true) ?: return null
         return nativeRecordLanes(ops, mode, offered, initial)
     }
 
-    /** [role]: the read role of the definite lane; the pending-demotion lane reads CURRENT (K8). */
     fun applyMatchedRecord(lanes: List<NativeRecordLane>, original: PremiseKey, record: Record,
-                           out: LocalRelationOut, role: SummaryReadRole = SummaryReadRole.CURRENT): Boolean {
+                           out: LocalRelationOut): Boolean {
         val initial = record.premise
         var applied = false
         for (lane in lanes) {
             if (!valid(lane.actual, original, initial, record.conclusion)) continue
             ops.applySummary(lane.actual, initial, record.conclusion, mode,
                 sink(original, lane.actual, initial.isZero, lane.pendingDemotion, out) { applied = true },
-                original = original, role = if (lane.pendingDemotion) SummaryReadRole.CURRENT else role)
+                original = original)
         }
         return applied
     }
 
-    /** Opposite-direction records retain the transient native view; do not intern a MUST query. */
+    /** Opposite-direction records retain the transient native view; do not intern a MUST query. A view is read with
+     * the offer, then with each MAY input of the offer (spec/summary-application.md §3.1 A2, RR1). */
     fun applyRecordView(actual: Facts, original: PremiseKey, view: RecordLeafView,
                         nonSubsumable: Boolean, out: LocalRelationOut): Boolean {
         ap.cancellation.checkpoint()
         if (!RuntimeDataDomain.packet(original, actual) || !RuntimeDataDomain.base(view.premise.fact.base) ||
             !RuntimeDataDomain.base(view.result.fact.base)) return false
-        val matched = ops.satisfying(actual, view.premise, mode, record = true, role = SummaryReadRole.SAVED_OPPOSITE) ?: return false
         var applied = false
-        ops.applyRecordLeaf(matched, view, nonSubsumable, mode,
-            sink(original, matched, view.premise.fact.base == AccessPathBase.Zero,
-                pendingDemotion = false, out) { applied = true }, original = original)
+        val above = ops.mayInputs(actual, view.premise)
+        val inputs = if (above.isEmpty()) listOf(actual) else listOf(actual) + above.map { it.second }
+        for (input in inputs) {
+            val matched = ops.satisfying(input, view.premise, mode, record = true) ?: continue
+            ops.applyRecordLeaf(matched, view, nonSubsumable, mode,
+                sink(original, matched, view.premise.fact.base == AccessPathBase.Zero,
+                    pendingDemotion = false, out) { applied = true }, original = original)
+        }
         return applied
     }
 

@@ -190,10 +190,10 @@ fun commonPart(d: Pattern, a: Pattern, catalog: MarkTable? = null): Pattern? {
     }
 }
 
-fun satisfies(j: Pattern, a: Pattern, restricted: Boolean,
-              role: SummaryReadRole = SummaryReadRole.CURRENT): Boolean {
+fun satisfies(j: Pattern, a: Pattern, restricted: Boolean): Boolean {
+    // RR1: a STAR leaf strictly above the premise is not selected; its MAY form reads from above.
     if (a.fact.tail == Tail.STAR && j.fact.path.size > a.fact.path.size &&
-        j.fact.path.startsWith(a.fact.path) && role != SummaryReadRole.SAVED_OPPOSITE) return false
+        j.fact.path.startsWith(a.fact.path)) return false
     if (j.fact.tail == Tail.STAR && a.fact.tail in setOf(Tail.STAR,Tail.ANY_TAINT) &&
         j.fact.base == a.fact.base && j.fact.path == a.fact.path && markSub(j.fact.mark,a.fact.mark)) return true
     if (j.fact.tail == Tail.ANY_TAINT && j.fact.mark is MarkSlot.Star)

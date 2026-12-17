@@ -41,9 +41,9 @@ sealed interface KindRule {
     /** Rule edges (TR10, BR9, CO2) and every edge without a known origin: RW. */
     data object Rule : KindRule
     /** A summary row or a record view whose `[any]` conclusion has [rowKind] (spec §2.1, §2.4; Lean `callKind`,
-     * `moveKind`). [start] is the start premise of the caller fact; [role] is the read role of the caller fact. */
-    class Row(val rowKind: AnyKind, val start: InitialAp?,
-              val role: SummaryReadRole = SummaryReadRole.CURRENT) : KindRule
+     * `moveKind`). [start] is the start premise of the caller fact. No STAR leaf reaches ABOVE in a row read: a STAR
+     * leaf strictly above the premise reads through its MAY form (spec/summary-application.md §3.1, RR1). */
+    class Row(val rowKind: AnyKind, val start: InitialAp?) : KindRule
 }
 
 /** The position of a caller leaf relative to the edge source path. */
@@ -110,7 +110,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                     results.flow(if (tail == Tail.ANY) Layer.DEMAND else layer,
                         if (tail == Tail.ANY || tail == Tail.EXACT) ExclusionSet.Empty else aboveExclusion, it, flagAtTarget(), tail)
                 } else results.flow(Layer.DEMAND, ExclusionSet.Empty, it, flagAtTarget(),
-                    anyKind = kindOf(KindAt.ABOVE, d, c.tail, c.anyKind, c.exclusion, c.layer))
+                    anyKind = kindOf(KindAt.ABOVE, c.tail, c.anyKind, c.exclusion, c.layer))
             }
         } ?: return
         val kids = FlowAlgebra.retainChildren(u, m.cancellation, admitsRest)
@@ -120,7 +120,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                     if (layer == Layer.DEMAND && (exact || must))
                         results.flow(Layer.DEMAND, ExclusionSet.Empty, it, FlowAlgebra.prepend(m, ce.toPath, kids), Tail.ANY)
                     else results.flow(layer, c.exclusion, it, FlowAlgebra.prepend(m, ce.toPath, kids), c.tail,
-                        kindOf(KindAt.BELOW, -1, c.tail, c.anyKind, c.exclusion, c.layer))
+                        kindOf(KindAt.BELOW, c.tail, c.anyKind, c.exclusion, c.layer))
                 }
                 if (!u.leaf.isEmpty) flowHit(mx, c, {
                     !sameFlowLeaf(m, unchanged, ce.fromPathData, ce.fromPathData.size)
@@ -130,7 +130,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                     else if (layer == Layer.DEMAND && (exact || must))
                         results.flow(Layer.DEMAND, ExclusionSet.Empty, it, flagAtTarget(), Tail.ANY)
                     else results.flow(layer, c.exclusion.union(ce.exclusion), it, flagAtTarget(), c.tail,
-                        kindOf(KindAt.AT, -1, c.tail, c.anyKind, c.exclusion, c.layer))
+                        kindOf(KindAt.AT, c.tail, c.anyKind, c.exclusion, c.layer))
                 }
             }
             else -> if (!u.leaf.isEmpty && must && keyRule(c.tail, c.layer) && c.exclusion.isSubsetOf(ce.exclusion)) {
@@ -141,7 +141,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                 }
                 if (kids != null) flowHit(mx, c, { false }) {
                     results.flow(Layer.DEMAND, ExclusionSet.Empty, it, flagAtTarget(), Tail.ANY,
-                        kindOf(KindAt.BELOW, -1, c.tail, c.anyKind, c.exclusion, c.layer))
+                        kindOf(KindAt.BELOW, c.tail, c.anyKind, c.exclusion, c.layer))
                 }
             } else if (kids != null || !u.leaf.isEmpty) flowHit(mx, c, {
                 (!u.leaf.isEmpty && !sameFlowLeaf(m, unchanged, ce.fromPathData, ce.fromPathData.size)) ||
@@ -155,8 +155,8 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                 }
                 // A target that is not STAR joins the leaf at the source path and the leaves below it (K.4).
                 val kind = if (ce.toTail != Tail.ANY) AnyKind.RW else joinKinds(
-                    if (u.leaf.isEmpty) null else kindOf(KindAt.AT, -1, c.tail, c.anyKind, c.exclusion, c.layer),
-                    if (kids == null) null else kindOf(KindAt.BELOW, -1, c.tail, c.anyKind, c.exclusion, c.layer))
+                    if (u.leaf.isEmpty) null else kindOf(KindAt.AT, c.tail, c.anyKind, c.exclusion, c.layer),
+                    if (kids == null) null else kindOf(KindAt.BELOW, c.tail, c.anyKind, c.exclusion, c.layer))
                 results.flow(if (tail == Tail.ANY) Layer.DEMAND else layer, exclusion, it, flagAtTarget(), tail, kind)
             }
         }
@@ -179,21 +179,21 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                 // The key rule (§2.3): the walk admitted the leaf exclusion on the premise path (`instanceCovers`).
                 if (must && keyRule(c.anyTail, c.layer)) put(Layer.NORMAL, Tail.ANY_TAINT, it)
                 else if (must) put(layer, mustAboveTail, it, aboveExclusion)
-                else put(Layer.DEMAND, aboveTail, it, kind = kindOf(KindAt.ABOVE, d, c.anyTail, c.anyKind, e, c.layer))
+                else put(Layer.DEMAND, aboveTail, it, kind = kindOf(KindAt.ABOVE, c.anyTail, c.anyKind, e, c.layer))
             }
         } ?: return
         when (ce.toTail) {
             Tail.STAR -> {
                 m.taintAlg.retainChildren(u, m.cancellation, admitsRest)?.let { kids ->
                     gateTree(kids)?.let { results.taint(layer, m.taintAlg.prepend(m, ce.toPath, it), e, c.anyTail,
-                        kindOf(KindAt.BELOW, -1, c.anyTail, c.anyKind, e, c.layer)) }
+                        kindOf(KindAt.BELOW, c.anyTail, c.anyKind, e, c.layer)) }
                 }
                 gate.taintMarks(u.leaf.exact)?.let { put(layer, Tail.EXACT, it) }
                 gate.taintMarks(u.leaf.any)?.let {
                     when (c.anyTail) {
                         Tail.STAR, Tail.ANY_TAINT -> put(layer, c.anyTail, it, e.union(ce.exclusion))
                         Tail.ANY -> put(Layer.DEMAND, Tail.ANY, it,
-                            kind = kindOf(KindAt.AT, -1, c.anyTail, c.anyKind, e, c.layer))
+                            kind = kindOf(KindAt.AT, c.anyTail, c.anyKind, e, c.layer))
                         else -> error("Nonexact TAINT header")
                     }
                 }
@@ -210,11 +210,11 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                             ?.let { kids -> m.taintAlg.foldAll(kids, m.cancellation) }
                         put(layer, ce.toTail, it, ce.toExclusion, joinKinds(
                             if (u.leaf.exact.isEmpty) null
-                            else kindOf(KindAt.AT, -1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
+                            else kindOf(KindAt.AT, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
                             if (below == null || below.exact.isEmpty) null
-                            else kindOf(KindAt.BELOW, -1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
+                            else kindOf(KindAt.BELOW, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
                             if (below == null || below.any.isEmpty) null
-                            else kindOf(KindAt.BELOW, -1, c.anyTail, c.anyKind, e, c.layer)))
+                            else kindOf(KindAt.BELOW, c.anyTail, c.anyKind, e, c.layer)))
                     }
                     return
                 }
@@ -226,12 +226,12 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                             ?.let { kids -> m.taintAlg.foldAll(kids, m.cancellation) }
                         joinKinds(
                             if (u.leaf.exact.isEmpty) null
-                            else kindOf(KindAt.AT, -1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
-                            if (u.leaf.any.isEmpty) null else kindOf(KindAt.AT, -1, c.anyTail, c.anyKind, e, c.layer),
+                            else kindOf(KindAt.AT, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
+                            if (u.leaf.any.isEmpty) null else kindOf(KindAt.AT, c.anyTail, c.anyKind, e, c.layer),
                             if (below == null || below.exact.isEmpty) null
-                            else kindOf(KindAt.BELOW, -1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
+                            else kindOf(KindAt.BELOW, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
                             if (below == null || below.any.isEmpty) null
-                            else kindOf(KindAt.BELOW, -1, c.anyTail, c.anyKind, e, c.layer))
+                            else kindOf(KindAt.BELOW, c.anyTail, c.anyKind, e, c.layer))
                     }
                     put(layer, ce.toTail, it, ce.toExclusion, kind)
                 }
@@ -262,15 +262,15 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
     }
 
     /** The kind of an `[any]` contribution of a caller leaf with [tail], [kind], [exclusion] and [layer] at [at]
-     * (relative to the edge source path; [depth] is the leaf depth for ABOVE). A result that is not `[any]` ignores
-     * it. Every case that the spec does not name gives RW. */
-    private fun kindOf(at: KindAt, depth: Int, tail: Tail, kind: AnyKind, exclusion: ExclusionSet,
+     * (relative to the edge source path). A result that is not `[any]` ignores it. Every case that the spec does not
+     * name gives RW. */
+    private fun kindOf(at: KindAt, tail: Tail, kind: AnyKind, exclusion: ExclusionSet,
                        layer: Layer): AnyKind = when (val rule = kindRule) {
         KindRule.Rule -> AnyKind.RW
         KindRule.Statement -> statementKind(at, tail, kind, layer)
         is KindRule.Row -> when (ce.toTail) {
-            Tail.ANY -> callKind(rule, at, depth, tail, kind, exclusion, layer)
-            Tail.STAR -> moveKind(rule, at, depth, tail, kind, exclusion, layer)
+            Tail.ANY -> callKind(rule, at, tail, kind, exclusion, layer)
+            Tail.STAR -> moveKind(at, tail, kind)
             else -> AnyKind.RW
         }
     }
@@ -305,7 +305,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
     }
 
     /** Spec §2.1 `callKind` for a STAR-premise row with an `[any]` conclusion of the kind `rowKind` (Lean `callKind`). */
-    private fun callKind(rule: KindRule.Row, at: KindAt, depth: Int, tail: Tail, kind: AnyKind,
+    private fun callKind(rule: KindRule.Row, at: KindAt, tail: Tail, kind: AnyKind,
                          exclusion: ExclusionSet, layer: Layer): AnyKind {
         if (ce.fromTail != Tail.STAR) return AnyKind.RW
         val rowExclusion = ce.exclusion
@@ -319,9 +319,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                 val holds = when (at) {
                     KindAt.AT -> (starId && exclusion.isSubsetOf(rowExclusion)) ||
                         (tail == Tail.ANY && kind == AnyKind.RO) || (flowDollar && exclusion.isSubsetOf(rowExclusion))
-                    // The walk admitted the leaf exclusion on the premise path.
-                    KindAt.ABOVE -> (starId && rule.role == SummaryReadRole.SAVED_OPPOSITE &&
-                        exclusion.admits(ce.fromPathData[depth])) || (tail == Tail.ANY && kind == AnyKind.RO)
+                    KindAt.ABOVE -> tail == Tail.ANY && kind == AnyKind.RO
                     KindAt.BELOW -> false
                 }
                 if (holds) AnyKind.RO else AnyKind.RW
@@ -345,8 +343,7 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
     }
 
     /** Spec §2.1 `moveKind` for a row with a STAR target (Lean `moveKind`). */
-    private fun moveKind(rule: KindRule.Row, at: KindAt, depth: Int, tail: Tail, kind: AnyKind,
-                         exclusion: ExclusionSet, layer: Layer): AnyKind {
+    private fun moveKind(at: KindAt, tail: Tail, kind: AnyKind): AnyKind {
         val rowExclusion = ce.exclusion
         val keepsId = !edgeDemand || !mode.run1
         if (!keepsId || ce.fromTail != Tail.STAR) return AnyKind.RW
@@ -354,13 +351,8 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
             // The leaves below passed the row exclusion (`admitsRest`).
             KindAt.BELOW -> if (tail == Tail.ANY) kind else AnyKind.RW
             KindAt.AT -> if (tail == Tail.ANY && rowExclusion == ExclusionSet.Empty) kind else AnyKind.RW
-            KindAt.ABOVE -> when {
-                tail == Tail.ANY && kind == AnyKind.RO ->
-                    if (rowExclusion == ExclusionSet.Empty) AnyKind.RO else AnyKind.RW
-                starId(tail, layer) && rule.role == SummaryReadRole.SAVED_OPPOSITE &&
-                    exclusion.admits(ce.fromPathData[depth]) && rowExclusion == ExclusionSet.Empty -> AnyKind.RO
-                else -> AnyKind.RW
-            }
+            KindAt.ABOVE -> if (tail == Tail.ANY && kind == AnyKind.RO && rowExclusion == ExclusionSet.Empty) AnyKind.RO
+                else AnyKind.RW
         }
     }
 

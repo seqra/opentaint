@@ -644,12 +644,10 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         val native = ArrayList<PlanFact>()
         val pending = ArrayList<PlanFact>()
         var applied = false
-        // K8 (spec/summary-application.md §3.1 A1): the definite lane reads in the record role; the pending-demotion
-        // lane of a must premise reads CURRENT.
         for (lane in nativeRecordLanes(core.ops, core.mode, part.added, premise)) {
             val results = if (lane.pendingDemotion) pending else native
-            applied = applyParts(part.copy(added = lane.actual), premise, record.conclusion, results, run1Summary = false,
-                role = if (lane.pendingDemotion) SummaryReadRole.CURRENT else SAME_DIRECTION_RECORD_ROLE) || applied
+            applied = applyParts(part.copy(added = lane.actual), premise, record.conclusion, results,
+                run1Summary = false) || applied
         }
         if (applied) core.countRecordCrossing()
         resumeCallees(part.ref, native)
@@ -776,7 +774,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                         }, original = part.ref.premise)
                     take(results)
                 }
-            }, null, recordRole = SummaryReadRole.SAVED_DIRECT)   // SA3: no cover beyond SA
+            }, null, recordsFromAbove = false)   // SA3: no cover beyond SA
             out
         }
 
@@ -793,7 +791,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
     }
 
     private fun applyParts(part: Subscription, premise: InitialAp, conclusion: Facts, results: MutableList<PlanFact>,
-                           run1Summary: Boolean = true, role: SummaryReadRole = SummaryReadRole.CURRENT): Boolean {
+                           run1Summary: Boolean = true): Boolean {
         val core = active()
         var applied = false
         for ((group, identity) in summaryParts(premise, conclusion, run1Summary)) {
@@ -806,7 +804,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                     if (core.config.run1 && result.base == STATIC) core.routeStaticResultToExit(part.ref.call, pr, result)
                     else results += planFact(pr, result, identity)
                 }
-            }, original = part.ref.premise, role = role)
+            }, original = part.ref.premise)
         }
         return applied
     }

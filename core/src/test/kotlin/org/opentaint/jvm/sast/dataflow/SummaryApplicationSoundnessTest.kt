@@ -76,7 +76,7 @@ class SummaryApplicationSoundnessTest : AnalysisTest() {
      * T1 (H6, R34 of 17 Nov; pj-pr.md D-E2 (b), K8). Property: a STAR caller leaf with no start in the callee reads a
      * same-direction record whose premise lies strictly below it (as its MAY form). In B run 4 wrap offers keepF the
      * STAR fact ret.*; keepF has no demand (its return was served by its B run-2 record ret.f.* -> x.f.*), and the
-     * SAVED_DIRECT read of that record does not select a STAR leaf above its premise. Without the property the caller
+     * plain saved read of that record does not select a STAR leaf above its premise. Without the property the caller
      * loses its guide and the broad observation loses the confirmed finding that the named control keeps.
      */
     @Test fun t1PrefixReturnBroad() {
@@ -146,7 +146,7 @@ class SummaryApplicationSoundnessTest : AnalysisTest() {
     @Test fun getTwo() = attempt("entryGetTwo", "sapp-below", "sapp-below2")
 
     // X4 (H-view from above). Property: a STAR caller leaf reads an opposite record view whose premise lies strictly
-    // below it (SAVED_OPPOSITE `allowStarInside`). Found by the generated family (SappGenTest g257-g270).
+    // below it (through its MAY form, spec/summary-application.md §3.1). Found by the generated family (SappGenTest g257-g270).
     @Test fun x4Twice() = attempt("entryX4Twice", "sapp-below")
     @Test fun x4TwiceAt() = attempt("entryX4TwiceAt", "sapp-at")
     @Test fun x4TwiceDirect() = attempt("entryX4TwiceDirect", "sapp-below")

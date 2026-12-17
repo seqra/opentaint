@@ -101,13 +101,14 @@ class AnyKindKeyRuleTest {
         return out.results.flatMap(::decode).toSet()
     }
 
-    // A saved record read in the other direction: the view premise reads the caller fact with the role
-    // `SAVED_OPPOSITE`, then the view applies (`applyRecordLeaf`).
+    // A saved record read in the other direction, the view read from above: the view premise reads the caller fact and
+    // each of its MAY inputs (`mayInputs`), then the view applies (`applyRecordLeaf`).
     private fun view(caller: Facts, view: RecordLeafView, mode: ApMode, start: Pattern?): Set<Obs> {
-        val selected = ops.satisfying(caller, view.premise, mode, record = true,
-            role = SummaryReadRole.SAVED_OPPOSITE) ?: return emptySet()
         val out = Collect()
-        ops.applyRecordLeaf(selected, view, false, mode, out, original = start?.let { m.initial(it) })
+        for (input in listOf(caller) + ops.mayInputs(caller, view.premise).map { it.second }) {
+            val selected = ops.satisfying(input, view.premise, mode, record = true) ?: continue
+            ops.applyRecordLeaf(selected, view, false, mode, out, original = start?.let { m.initial(it) })
+        }
         return out.results.flatMap(::decode).toSet()
     }
 

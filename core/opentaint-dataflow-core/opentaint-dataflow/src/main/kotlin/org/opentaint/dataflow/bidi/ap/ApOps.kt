@@ -64,17 +64,19 @@ class ApOps(val manager: ApManager) {
         app.results.flush(sink)
     }
 
-    fun satisfying(a: Facts, j: InitialAp, mode: ApMode, record: Boolean = false,
-                   role: SummaryReadRole = if (record) SummaryReadRole.SAVED_DIRECT else SummaryReadRole.CURRENT): Facts? =
-        satisfying(a, j.toPattern(), mode, record, role)
+    fun satisfying(a: Facts, j: InitialAp, mode: ApMode, record: Boolean = false): Facts? =
+        satisfying(a, j.toPattern(), mode, record)
 
-    fun satisfying(a: Facts, j: Pattern, mode: ApMode, record: Boolean = false,
-                   role: SummaryReadRole = if (record) SummaryReadRole.SAVED_DIRECT else SummaryReadRole.CURRENT): Facts? =
-        satisfyingPart(manager, a, j, mode, record, role)?.let { retainProtection(a, it, manager.cancellation) }
+    /** The selection of [a] for the premise [j]. A STAR leaf strictly above [j] is not selected: a site that reads
+     * from above also reads each input of [mayInputs] (spec/summary-application.md §3.1, RR1). */
+    fun satisfying(a: Facts, j: Pattern, mode: ApMode, record: Boolean = false): Facts? =
+        satisfyingPart(manager, a, j, mode, record)?.let { retainProtection(a, it, manager.cancellation) }
 
     /** The read from above (spec/summary-application.md §3.1 `above`): for each STAR leaf `x.q.*(T)/E` of [a] at the
      * base of [j], strictly above [j], whose exclusion E admits the first field below it, the leaf and its MAY form
-     * `x.q.[ro-any](T)/∅` D with the protection of [a]. Lean `PjPrOps.pr_eq_may_form`. */
+     * `x.q.[ro-any](T)/∅` D with the protection of [a]. A STAR leaf selects no premise strictly below it
+     * ([satisfying]); its MAY form is the second input of the same read (Lean `SappImpl.readRecord_rr1`,
+     * `readView_rr1_code`, `PjPrOps.pr_eq_may_form`). */
     fun mayInputs(a: Facts, j: Pattern): List<Pair<Pattern, Facts>> {
         if (a is Reach || a.base != j.fact.base) return emptyList()
         val p = j.fact.path
@@ -92,10 +94,10 @@ class ApOps(val manager: ApManager) {
     }
 
     fun applySummary(a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
-                     original: PremiseKey? = null, role: SummaryReadRole = SummaryReadRole.CURRENT) {
+                     original: PremiseKey? = null) {
         val masks = (g as? TaintTree)?.protectedPart()?.let { protected ->
             ProtectionOutputs(manager).also {
-                applySummaryPart(this, a.withoutProtection(), j, protected, mode, it, original as? InitialAp, role)
+                applySummaryPart(this, a.withoutProtection(), j, protected, mode, it, original as? InitialAp)
             }
         }
         val incoming = (j.mark as? MarkSlot.Concrete)?.mark?.let { manager.marks.runtimeAtom(it, mode.markMode) }
@@ -114,7 +116,7 @@ class ApOps(val manager: ApManager) {
             }
             override fun markRequest(mark: TaintMark) = out.markRequest(mark)
         }
-        applySummaryPart(this, a, j, g, mode, sink, original as? InitialAp, role)
+        applySummaryPart(this, a, j, g, mode, sink, original as? InitialAp)
     }
 
     fun applyRecordLeaf(a: Facts, view: RecordLeafView, nonSubsumable: Boolean,

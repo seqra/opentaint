@@ -97,27 +97,30 @@ class SappY1rMustRecordTest {
 
         // The reads of the caller leaf `x.*(T)/∅` D at `m`, and the lanes of nativeRecordLanes.
         val leaf = f.manager.factsOf(PathFact(x, emptyList(), Tail.STAR, t), none, Layer.DEMAND)
-        val direct = f.ops.satisfying(leaf, premise, config.mode, record = true, role = SummaryReadRole.SAVED_DIRECT)
-        val opposite = f.ops.satisfying(leaf, premise, config.mode, record = true, role = SummaryReadRole.SAVED_OPPOSITE)
+        val direct = f.ops.satisfying(leaf, premise, config.mode, record = true)
+        val mayInput = f.ops.mayInputs(leaf, premise.toPattern()).single().second
+        val opposite = f.ops.satisfying(mayInput, premise, config.mode, record = true)
         val current = f.ops.satisfying(leaf, premise, config.mode)
         val lanes = opposite?.let { nativeRecordLanes(f.ops, config.mode, it, premise) }.orEmpty()
         fun show(v: Facts?) = v?.let { s -> f.ops.leaves(s).map { it.toString() }.toList() }
         println("SAPPR10 status=${result.status}\n" +
             "  k start=$kStart\n  r1=$atR1\n  m processed=${mProcessed.size}\n" +
-            "  SAVED_DIRECT=${show(direct)} SAVED_OPPOSITE=${show(opposite)} CURRENT=${show(current)}\n" +
-            "  lanes(SAVED_OPPOSITE)=${lanes.map { show(it.actual) to it.pendingDemotion }}")
+            "  leaf=${show(direct)} mayInput=${show(opposite)} CURRENT=${show(current)}\n" +
+            "  lanes(mayInput)=${lanes.map { show(it.actual) to it.pendingDemotion }}")
 
         assertEquals(RunStatus.COMPLETE, result.status)
         // The caller leaf: the start `x.*(T)/∅` D of `k` (C2 at the entry `x.[any](T)`, kind rw). `m` has no start.
         assertEquals(setOf(Leaf(x, emptyList(), Tail.STAR, t, none, Layer.DEMAND, AnyKind.RW)), kStart)
         assertEquals(0, mProcessed.size)
-        // SAVED_DIRECT does not select the leaf; SAVED_OPPOSITE does (inside from above); CURRENT does not. So under
-        // the role SAVED_OPPOSITE the whole leaf is the pending-demotion lane of nativeRecordLanes.
+        // RR1: the saved read of the STAR leaf selects nothing; its MAY input `x.[ro-any](T)` D is selected (the read
+        // from above); CURRENT selects nothing. The MAY input is an `[any]` leaf above the must premise, so the CURRENT
+        // read selects it and it is the definite lane (the role form had it in the pending lane: the same result,
+        // implementation proposal IV.2).
         assertNull(direct)
         assertNotNull(opposite)
         assertNull(current)
-        assertEquals(listOf(true), lanes.map { it.pendingDemotion })
-        // K8: the record is read in the role SAVED_OPPOSITE; the pending lane applies with the role CURRENT.
+        assertEquals(listOf(false), lanes.map { it.pendingDemotion })
+        // K8: the record is read from above; the result is the same D fact as in the role form.
         assertEquals(setOf(Leaf(r1, emptyList(), Tail.ANY, t, none, Layer.DEMAND, AnyKind.RW)), atR1)
     }
 }
