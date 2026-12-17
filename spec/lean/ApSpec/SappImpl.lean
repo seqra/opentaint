@@ -3,7 +3,7 @@ import ApSpec.SappExamples
 import ApSpec.CumulativeSubscriptions
 
 /-!
-  ApSpec.SappImpl — the implementation obligations of `spec/summary-application-implementation.md` (IP1-IP5).
+  ApSpec.SappImpl — the implementation obligations of `spec/summary-application-implementation.md` (IP1-IP6).
 
   The spec model (`ApSpec.PjPrOps`) reads one caller leaf at one call. The landed code differs from the model in the
   places below. Each place has a theorem here. No `sorry`; the axioms are `propext` and `Quot.sound` only.
@@ -22,6 +22,12 @@ import ApSpec.CumulativeSubscriptions
   * IP4. Row C11 of the spec examples (the CEX1 shape: PR on a D row) as a `decide` example.
   * IP5. Gap D-1 (user, 17 Dec: keep the code): the `has()` skip of the run-2 static search loses nothing (same mark); the PR read of one
     leaf does not replace the PR read of a leaf with another mark.
+  * IP6 (L7, L8, RR1; user, 17 Dec: include). The code has no read role. A STAR leaf selects no premise strictly below
+    it; a site that reads from above reads the leaf and then its MAY form (`ApOps.mayInputs`). `readRecord_rr1`: the
+    rule `readRecordR` is the record read of the leaf plus, when the exclusion admits the first field below, the
+    record read of its MAY form, in a role that the code does not read (`applyRec_role`). `readView_rr1_code`: the
+    head view read (`SAVED_OPPOSITE`) is the view read of the leaf off-above plus the view read of its MAY form.
+    Both are per leaf and row; the read of a tree is the union of the reads of its leaves (ASSUMED, checked by C7).
 -/
 
 namespace ApSpec.SappImpl
@@ -470,6 +476,333 @@ theorem d1_other_mark :
 
 end D1
 
+/-! ## IP6. RR1: one form of the read from above, no read role (L8) -/
+
+section RR1
+
+/-- RR1 (`aboveInputs`): the leaf `c` gives the premise of `row` a MAY-form input: `c` is STAR, strictly above the
+    premise, and its exclusion admits the first field below it. -/
+def aboveAdmits (c : Fact) (row : Row) : Bool :=
+  c.tail == .star && strictlyBelow c row && exclAdmits c.excl (row.premise.path.drop c.path.length)
+
+/-- A leaf that is not a STAR leaf strictly above the premise. Every role reads such a leaf in the same way. -/
+def offAbove (c : Fact) (row : Row) : Bool := !(c.tail == .star && strictlyBelow c row)
+
+theorem mayForm_forget_tail (c : Fact) : (mayForm c).forget.tail = .any none := rfl
+
+theorem selects_record (cat : Catalog) (run1 rec1 rec2 : Bool) (r : Role) (j : Pat) (a : Fact)
+    (h : applicableLeaf j a = false) : selects cat run1 rec1 r j a = selects cat run1 rec2 r j a := by
+  unfold selects
+  simp only [h, Bool.and_false, Bool.false_or]
+
+/-- The rest of the premise path below a leaf strictly above it. -/
+theorem below_rest (c : Fact) (row : Row) (hb : strictlyBelow c row = true) :
+    ∃ rest, row.premise.path = c.path ++ rest ∧ rest ≠ [] := by
+  unfold strictlyBelow at hb
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hb
+  obtain ⟨rest, hr⟩ := List.isPrefixOf_iff_prefix.1 hb.1
+  refine ⟨rest, hr.symm, ?_⟩
+  intro hn
+  apply hb.2
+  rw [← hr, hn, List.append_nil]
+
+/-- No role but `SAVED_OPPOSITE` selects a STAR leaf strictly above the premise; `SAVED_OPPOSITE` selects it only
+    when its exclusion admits the first field below it. -/
+theorem selects_star_above (cat : Catalog) (run1 record : Bool) (r : Role) (c : Fact) (j : Pat) (rest : Path)
+    (hs : c.tail = .star) (hz : c.base ≠ .zero) (hpath : j.path = c.path ++ rest) (hne : rest ≠ [])
+    (hr : (r == .savedOpposite && exclAdmits c.excl rest) = false) :
+    selects cat run1 record r j c.forget = false := by
+  have hpath' : j.path = c.forget.path ++ rest := hpath
+  have ht1 : c.forget.tail = .star := (forget_star c).2 hs
+  have ha := applicable_above j c.forget rest hpath' hne
+  have hd := definite_not_must j c.forget (Or.inl ht1)
+  have hi : insideLeaf r j c.forget = false := by
+    unfold insideLeaf leafFlag
+    rw [hpath', prefix_append_true, len_lt_ne _ _ hne, drop_rest, ht1]
+    simp only [Bool.true_and, Bool.false_eq_true, ↓reduceIte]
+    exact hr
+  have hz' : (c.forget.base == .zero) = false := beq_false_of_ne hz
+  unfold selects
+  simp only [hz', ha, hd, hi, Bool.and_false, Bool.false_or, ite_self]
+  split <;> rfl
+
+/-- An off-above leaf: the record read `applyRec` does not read the role (selection, lanes and kind). -/
+theorem applyRec_role (ctx : Ctx) (c : Fact) (row : Row) (r1 r2 : Role) (hc : offAbove c row = true) :
+    applyRec ctx r1 c row = applyRec ctx r2 c row := by
+  have hc' : (c.tail == .star && strictlyBelow c row) = false := by
+    unfold offAbove at hc
+    cases h : (c.tail == .star && strictlyBelow c row) with
+    | false => rfl
+    | true => rw [h] at hc; exact absurd hc (by decide)
+  have hsel : ∀ r1 r2 : Role,
+      selects Catalog.plain ctx.run1 true r1 row.premise c.forget =
+        selects Catalog.plain ctx.run1 true r2 row.premise c.forget := by
+    intro r1 r2
+    apply selects_role
+    intro hs hpre
+    have hs0 : c.tail = .star := (forget_star c).1 hs
+    have hpre' : c.path.isPrefixOf row.premise.path = true := hpre
+    rcases Decidable.em (c.path = row.premise.path) with heq | heq
+    · exact congrArg List.length heq
+    · have hbelow : strictlyBelow c row = true := by
+        unfold strictlyBelow
+        simp [hpre', heq]
+      rw [hs0, hbelow] at hc'
+      exact absurd hc' (by decide)
+  have hkind : ∀ r1 r2 : Role, callKind ctx r1 c row = callKind ctx r2 c row := by
+    intro r1 r2
+    apply callKind_role
+    intro hs0 rest hrel
+    unfold relPos at hrel
+    split at hrel
+    · cases hrel
+    · split at hrel
+      · cases hrel
+      · split at hrel
+        · rename_i hne hnp hpre
+          have hbelow : strictlyBelow c row = true := by
+            unfold strictlyBelow
+            simp only [Bool.and_eq_true]
+            refine ⟨hpre, ?_⟩
+            simpa using hne
+          rw [hs0, hbelow] at hc'
+          exact absurd hc' (by decide)
+        · cases hrel
+  unfold applyRec kinded
+  rw [hsel r1 r2]
+  simp only [hkind r1 r2]
+
+/-- The MAY form is off-above. -/
+theorem offAbove_may (c : Fact) (row : Row) : offAbove (mayForm c) row = true := by
+  unfold offAbove
+  have : ((mayForm c).tail == .star) = false := rfl
+  simp [this]
+
+/-- RR1, the main step at a record: for a STAR leaf strictly above the premise, the `SAVED_OPPOSITE` record read of
+    the leaf is the record read of its MAY form when the leaf admits the first field below it, and nothing otherwise. -/
+theorem applyRec_above (ctx : Ctx) (c : Fact) (row : Row) (hrun : ctx.run1 = false) (hz : c.base ≠ .zero)
+    (hs : c.tail = .star) (hb : strictlyBelow c row = true) :
+    applyRec ctx .savedOpposite c row =
+      if exclAdmits c.excl (row.premise.path.drop c.path.length) then applyRec ctx .savedOpposite (mayForm c) row
+      else [] := by
+  obtain ⟨rest, hpath, hne⟩ := below_rest c row hb
+  have hdrop : row.premise.path.drop c.path.length = rest := by rw [hpath]; exact drop_rest _ _
+  rw [hdrop]
+  have hz' : c.base ≠ .zero := hz
+  rcases Decidable.em (exclAdmits c.excl rest = true) with hadm | hadm
+  · rw [if_pos hadm]
+    have hsel1 := selects_pr Catalog.plain ctx.run1 c row.premise rest hs hpath hne hadm
+    have ha2 : applicableLeaf row.premise (mayForm c).forget = false :=
+      applicable_above row.premise (mayForm c).forget rest hpath hne
+    have hsel2 : selects Catalog.plain ctx.run1 true .savedOpposite row.premise (mayForm c).forget =
+        selects Catalog.plain ctx.run1 false .current row.premise (mayForm c).forget := by
+      rw [selects_record Catalog.plain ctx.run1 true false .savedOpposite row.premise (mayForm c).forget ha2]
+      apply selects_role
+      intro h
+      rw [mayForm_forget_tail] at h
+      cases h
+    have hcur : selects Catalog.plain ctx.run1 false .current row.premise c.forget = false :=
+      selects_star_above Catalog.plain ctx.run1 false .current c row.premise rest hs hz hpath hne rfl
+    have hcon := concatProd_pr c (summaryEdge row.premise row.concl.forget.toPat) rest hs
+      (by simp [summaryEdge, hpath]) hne hadm (row.concl.layer == .D) true
+    obtain ⟨hk1, hk2⟩ := keyFires_pr ctx c row hs
+    have hkind1 := callKind_pr ctx c row rest hrun hs hpath hne hadm
+    have hkind2 : callKind ctx .current (mayForm c) row = callKind ctx .savedOpposite (mayForm c) row := by
+      apply callKind_role
+      intro h
+      cases h
+    have hcon' : concatProd c.forget (summaryEdge row.premise row.concl.forget.toPat) (row.concl.layer == .D)
+        (!ctx.run1) ctx.run1 =
+        concatProd (mayForm c).forget (summaryEdge row.premise row.concl.forget.toPat) (row.concl.layer == .D)
+          (!ctx.run1) ctx.run1 := by
+      rw [hrun]; exact hcon
+    unfold applyRec
+    rw [hsel1, hsel2]
+    rcases Decidable.em (selects Catalog.plain ctx.run1 false .current row.premise (mayForm c).forget = true) with hS | hS
+    · simp only [hS, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      rw [hcon']
+      cases hres : concatProd (mayForm c).forget (summaryEdge row.premise row.concl.forget.toPat)
+          (row.concl.layer == .D) (!ctx.run1) ctx.run1 with
+      | fact result =>
+        simp only
+        have hres' : concatProd c.forget (summaryEdge row.premise row.concl.forget.toPat)
+            (row.concl.layer == .D) (!ctx.run1) ctx.run1 = .fact result := by rw [hcon']; exact hres
+        have hD : result.layer = .D := by
+          have hs' : c.forget.tail = .star := (forget_star c).2 hs
+          exact concatProd_above_demand c.forget _ _ _ _ result hs'
+            (by simp [summaryEdge, Fact.forget, hpath, prefix_append_true])
+            (by
+              simp only [summaryEdge, Fact.forget, hpath]
+              intro h
+              apply hne
+              simpa using h) hres'
+        have hrec : { result with layer := Layer.D } = result := by
+          cases result; simp only at hD; subst hD; rfl
+        rcases Decidable.em ((ctx.dir == .B && row.premise.base != .zero && result.base == .zero) = true) with hB | hB
+        · simp only [hB, ↓reduceIte]
+        · simp only [hB, Bool.false_eq_true, ↓reduceIte]
+          unfold pendingLane
+          simp only [hcur, hS, Bool.not_false, Bool.not_true, Bool.and_true, Bool.and_false, Bool.false_eq_true,
+            ↓reduceIte]
+          unfold kinded
+          rcases Decidable.em ((row.premise.tail == Tail.must) = true) with hm | hm
+          · have hmust : row.premise.tail = .must := by simpa using hm
+            simp only [hm, ↓reduceIte, hrec, hk1, hk2]
+            rw [callKind_must ctx c row .current .savedOpposite hmust, hkind1, hkind2]
+          · simp only [hm, Bool.false_eq_true, ↓reduceIte, hk1, hk2]
+            rw [hkind1, hkind2]
+      | noFact => simp
+      | request m => simp
+      | positionRequest p => simp
+    · have hS' : selects Catalog.plain ctx.run1 false .current row.premise (mayForm c).forget = false := by
+        cases h : selects Catalog.plain ctx.run1 false .current row.premise (mayForm c).forget with
+        | false => rfl
+        | true => exact absurd h hS
+      simp only [hS', Bool.not_false, ↓reduceIte]
+  · rw [if_neg hadm]
+    have hadm' : exclAdmits c.excl rest = false := by
+      cases h : exclAdmits c.excl rest with
+      | false => rfl
+      | true => exact absurd h hadm
+    have hsel : selects Catalog.plain ctx.run1 true .savedOpposite row.premise c.forget = false :=
+      selects_star_above Catalog.plain ctx.run1 true .savedOpposite c row.premise rest hs hz hpath hne
+        (by simp [hadm'])
+    unfold applyRec
+    simp only [hsel, Bool.not_false, ↓reduceIte]
+
+/-- RR1 at a same-direction record (the call replay, the loop replay, the loop observation; IP6). The K8 read of
+    IP1 (`readRecordR`) is the role-free record read of the leaf and, when the leaf admits it, the role-free record
+    read of its MAY form. Both inputs are off-above, so the role is not read (`applyRec_role`); `SAVED_DIRECT` stands
+    for "no role". The role-free read of a STAR leaf strictly above the premise gives nothing. -/
+theorem readRecord_rr1 (ctx : Ctx) (c : Fact) (row : Row) (hrun : ctx.run1 = false) (hz : c.base ≠ .zero) :
+    readRecordR ctx c row =
+      applyRec ctx .savedDirect c row ++
+        (if aboveAdmits c row then applyRec ctx .savedDirect (mayForm c) row else []) := by
+  rw [← readRecordL7_eq]
+  unfold readRecordL7
+  rcases Decidable.em ((c.tail == .star && strictlyBelow c row) = true) with hc | hc
+  · have hs : c.tail = .star := by
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      exact hc.1
+    have hb : strictlyBelow c row = true := by
+      simp only [Bool.and_eq_true] at hc
+      exact hc.2
+    obtain ⟨rest, hpath, hne⟩ := below_rest c row hb
+    have hplain : applyRec ctx .savedDirect c row = [] := by
+      have hsel : selects Catalog.plain ctx.run1 true .savedDirect row.premise c.forget = false :=
+        selects_star_above Catalog.plain ctx.run1 true .savedDirect c row.premise rest hs hz hpath hne rfl
+      unfold applyRec
+      simp only [hsel, Bool.not_false, ↓reduceIte]
+    rw [hplain, List.nil_append, applyRec_above ctx c row hrun hz hs hb]
+    unfold aboveAdmits
+    simp only [hc, Bool.true_and]
+    split
+    · exact applyRec_role ctx (mayForm c) row _ _ (offAbove_may c row)
+    · rfl
+  · have hoff : offAbove c row = true := by
+      unfold offAbove
+      cases h : (c.tail == .star && strictlyBelow c row) with
+      | false => rfl
+      | true => exact absurd h hc
+    have habove : aboveAdmits c row = false := by
+      unfold aboveAdmits
+      cases h : (c.tail == .star && strictlyBelow c row) with
+      | false => simp
+      | true => exact absurd h hc
+    rw [habove, applyRec_role ctx c row .savedOpposite .savedDirect hoff]
+    simp
+
+/-- RR1 at a view (no lanes): the `SAVED_OPPOSITE` view read is the off-above read of the leaf and the CURRENT read
+    of its MAY form (`pr_eq_may_form`). On an off-above input the role is not read (`selects_role`, `callKind_role`). -/
+theorem readView_rr1 (ctx : Ctx) (c : Fact) (row : Row) (hrun : ctx.run1 = false) (hz : c.base ≠ .zero) :
+    applyNew ctx .savedOpposite c row =
+      (if offAbove c row then applyNew ctx .savedOpposite c row else []) ++
+        (if aboveAdmits c row then applyNew ctx .current (mayForm c) row else []) := by
+  rcases Decidable.em ((c.tail == .star && strictlyBelow c row) = true) with hc | hc
+  · have hs : c.tail = .star := by
+      simp only [Bool.and_eq_true, beq_iff_eq] at hc
+      exact hc.1
+    have hb : strictlyBelow c row = true := by
+      simp only [Bool.and_eq_true] at hc
+      exact hc.2
+    obtain ⟨rest, hpath, hne⟩ := below_rest c row hb
+    have hoff : offAbove c row = false := by unfold offAbove; simp [hc]
+    have hdrop : row.premise.path.drop c.path.length = rest := by rw [hpath]; exact drop_rest _ _
+    rw [hoff]
+    unfold aboveAdmits
+    simp only [hc, Bool.true_and, hdrop, Bool.false_eq_true, ↓reduceIte, List.nil_append]
+    rcases Decidable.em (exclAdmits c.excl rest = true) with hadm | hadm
+    · rw [if_pos hadm]
+      exact pr_eq_may_form ctx c row rest hrun hs hpath hne hadm
+    · rw [if_neg hadm]
+      have hadm' : exclAdmits c.excl rest = false := by
+        cases h : exclAdmits c.excl rest with
+        | false => rfl
+        | true => exact absurd h hadm
+      have hsel : selects Catalog.plain ctx.run1 true .savedOpposite row.premise c.forget = false :=
+        selects_star_above Catalog.plain ctx.run1 true .savedOpposite c row.premise rest hs hz hpath hne
+          (by simp [hadm'])
+      have r1 : (Role.savedOpposite != Role.current) = true := rfl
+      unfold applyNew applyRaw
+      simp only [r1, hsel, Bool.not_false, ↓reduceIte, List.map_nil]
+  · have hoff : offAbove c row = true := by
+      unfold offAbove
+      cases h : (c.tail == .star && strictlyBelow c row) with
+      | false => rfl
+      | true => exact absurd h hc
+    have habove : aboveAdmits c row = false := by
+      unfold aboveAdmits
+      cases h : (c.tail == .star && strictlyBelow c row) with
+      | false => simp
+      | true => exact absurd h hc
+    rw [hoff, habove]
+    simp
+
+/-- The read of a MAY-form input does not read the role or the record flag: the input is off-above
+    (`selects_role`, `callKind_role`) and no MAY leaf strictly above the premise is in `applicablePart`
+    (`selects_record`). So the RR1 view read of the MAY form (the record flag, no role) is its CURRENT read. -/
+theorem applyNew_may_role (ctx : Ctx) (c : Fact) (row : Row) (rest : Path) (hpath : row.premise.path = c.path ++ rest)
+    (hne : rest ≠ []) :
+    applyNew ctx .savedOpposite (mayForm c) row = applyNew ctx .current (mayForm c) row := by
+  have ha : applicableLeaf row.premise (mayForm c).forget = false :=
+    applicable_above row.premise (mayForm c).forget rest hpath hne
+  have hsel : selects Catalog.plain ctx.run1 true .savedOpposite row.premise (mayForm c).forget =
+      selects Catalog.plain ctx.run1 false .current row.premise (mayForm c).forget := by
+    rw [selects_record Catalog.plain ctx.run1 true false .savedOpposite row.premise (mayForm c).forget ha]
+    apply selects_role
+    intro h
+    rw [mayForm_forget_tail] at h
+    cases h
+  have hkind : callKind ctx .savedOpposite (mayForm c) row = callKind ctx .current (mayForm c) row := by
+    apply callKind_role
+    intro h
+    cases h
+  have r1 : (Role.savedOpposite != Role.current) = true := rfl
+  have r2 : (Role.current != Role.current) = false := rfl
+  have r3 : (Role.savedOpposite == Role.savedDirect) = false := rfl
+  have r4 : (Role.current == Role.savedDirect) = false := rfl
+  unfold applyNew applyRaw
+  simp only [r1, r2, r3, r4, hsel, hkind, Bool.false_and]
+
+/-- RR1 at a view, in the code form: the view read without a role (`.savedOpposite` on an off-above input reads no
+    role: `selects_role`, `callKind_role`) of the leaf, and the same read of its MAY form. -/
+theorem readView_rr1_code (ctx : Ctx) (c : Fact) (row : Row) (hrun : ctx.run1 = false) (hz : c.base ≠ .zero) :
+    applyNew ctx .savedOpposite c row =
+      (if offAbove c row then applyNew ctx .savedOpposite c row else []) ++
+        (if aboveAdmits c row then applyNew ctx .savedOpposite (mayForm c) row else []) := by
+  conv => lhs; rw [readView_rr1 ctx c row hrun hz]
+  congr 1
+  rcases Decidable.em (aboveAdmits c row = true) with h | h
+  · rw [if_pos h, if_pos h]
+    have h' := h
+    unfold aboveAdmits at h'
+    simp only [Bool.and_eq_true] at h'
+    obtain ⟨rest, hpath, hne⟩ := below_rest c row h'.1.2
+    rw [applyNew_may_role ctx c row rest hpath hne]
+  · rw [if_neg h, if_neg h]
+
+end RR1
+
 end ApSpec.SappImpl
 
 #print axioms ApSpec.SappImpl.insideLeaf_role
@@ -487,3 +820,13 @@ end ApSpec.SappImpl
 #print axioms ApSpec.SappImpl.sapp_c11_new
 #print axioms ApSpec.SappImpl.d1_same_mark
 #print axioms ApSpec.SappImpl.d1_other_mark
+#print axioms ApSpec.SappImpl.selects_record
+#print axioms ApSpec.SappImpl.below_rest
+#print axioms ApSpec.SappImpl.selects_star_above
+#print axioms ApSpec.SappImpl.applyRec_role
+#print axioms ApSpec.SappImpl.offAbove_may
+#print axioms ApSpec.SappImpl.applyRec_above
+#print axioms ApSpec.SappImpl.readRecord_rr1
+#print axioms ApSpec.SappImpl.readView_rr1
+#print axioms ApSpec.SappImpl.applyNew_may_role
+#print axioms ApSpec.SappImpl.readView_rr1_code
