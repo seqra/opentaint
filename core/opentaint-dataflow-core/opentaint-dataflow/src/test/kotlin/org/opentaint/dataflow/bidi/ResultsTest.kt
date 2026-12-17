@@ -26,9 +26,9 @@ class ResultsTest {
         val results = Results(m, base)
         val fNode = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f), arrayOf(FlowAlgebra.LEAF_NODE))
         val gNode = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(g), arrayOf(FlowAlgebra.LEAF_NODE))
-        results.flow(Layer.NORMAL, e, MarkSet.EMPTY, fNode)
-        results.flow(Layer.NORMAL, e, MarkSet.EMPTY, gNode)
-        results.flow(Layer.DEMAND, e, MarkSet.EMPTY, fNode)
+        results.flow(Layer.NORMAL, e, MarkExclusions.fromMarks(MarkSet.EMPTY, m.marks), fNode)
+        results.flow(Layer.NORMAL, e, MarkExclusions.fromMarks(MarkSet.EMPTY, m.marks), gNode)
+        results.flow(Layer.DEMAND, e, MarkExclusions.fromMarks(MarkSet.EMPTY, m.marks), fNode)
         val out = CollectingOut()
         results.flush(out)
         val expectedRoot = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f, g),
@@ -89,17 +89,17 @@ class ResultsTest {
         val union = FlowAlgebra.node(FlowLeaf.LEAF, intArrayOf(g), arrayOf(at))
         for (order in listOf(keys, keys.reversed())) {
             val results = Results(m, base)
-            for ((exclusion, marks) in order) results.flow(Layer.NORMAL, exclusion, marks, at)
+            for ((exclusion, marks) in order) results.flow(Layer.NORMAL, exclusion, MarkExclusions.fromMarks(marks, m.marks), at)
             val first = CollectingOut()
             results.flush(first)
             assertEquals(keys.map { (exclusion, marks) -> m.flowTree(base, Layer.NORMAL, exclusion, marks, at) }.toSet(),
                 first.results.toSet())
             assertEquals(keys.size, first.results.size)
 
-            for ((exclusion, marks) in order) results.flow(Layer.NORMAL, exclusion, marks, below)
+            for ((exclusion, marks) in order) results.flow(Layer.NORMAL, exclusion, MarkExclusions.fromMarks(marks, m.marks), below)
             for ((exclusion, marks) in order.reversed()) {
-                results.flow(Layer.NORMAL, exclusion, marks, at)
-                results.flow(Layer.NORMAL, exclusion, marks, below)
+                results.flow(Layer.NORMAL, exclusion, MarkExclusions.fromMarks(marks, m.marks), at)
+                results.flow(Layer.NORMAL, exclusion, MarkExclusions.fromMarks(marks, m.marks), below)
             }
             val merged = CollectingOut()
             results.flush(merged)

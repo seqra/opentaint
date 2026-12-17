@@ -311,7 +311,7 @@ class CleanerTest {
         val root = FlowAlgebra.prepend(manager, manager.path(path), FlowAlgebra.LEAF_NODE)
         val at: (Int, FlowLeaf) -> FlowLeaf = { _, leaf -> leaf }
         val inside: (FlowNode) -> FlowNode? = { it }
-        assertSame(root, FlowAlgebra.cleanSpine(root, path, CleanReach.EXACT, 0, at, inside))
+        assertSame(root, FlowAlgebra.cleanSpine(root, path, CleanReach.EXACT, 0, null, at, inside))
         var visited = 0
         try {
             assertFailsWith<Cancellation.Cancelled> {

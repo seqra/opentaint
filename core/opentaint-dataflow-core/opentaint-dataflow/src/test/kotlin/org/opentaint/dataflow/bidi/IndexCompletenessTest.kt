@@ -148,7 +148,7 @@ class IndexCompletenessTest {
             val published = PublicationIndex(f.manager, f.ops, flowBacked = true)
             assertEquals(orderedPubs, published.addAll(orderedPubs))
             val subscriptions = CalleeSubscriptions(f.ops)
-            val parts = orderedRequests.mapNotNull(subscriptions::add)
+            val parts = orderedRequests.mapNotNull({ subscriptions.admit(it)?.fresh })
             assertEquals(orderedRequests, parts)
             for (mode in selectedModes) {
                 val expected = scan(f, pubs, parts, mode)
@@ -197,7 +197,7 @@ class IndexCompletenessTest {
             f.fact(path = listOf(b)), f.fact(tail = Tail.STAR, mark = MarkSlot.STAR)).mapIndexed { i, fact -> sub(f, fact, i) }
         for (order in listOf(requests, requests.reversed())) {
             val index = CalleeSubscriptions(f.ops)
-            val accepted = order.mapNotNull(index::add)
+            val accepted = order.mapNotNull({ index.admit(it)?.fresh })
             assertEquals(order, accepted)
             for (mode in modes) {
                 val delivered = delivery(f, index, pubs, mode)
@@ -408,10 +408,10 @@ class IndexCompletenessTest {
         val index = CalleeSubscriptions(f.ops, statistics)
         val root = sub(f, f.fact(tail = Tail.STAR, mark = MarkSlot.STAR))
         val deeper = root.copy(added = f.fact(path = listOf(a), tail = Tail.STAR, mark = MarkSlot.STAR))
-        assertEquals(root, index.add(root))
-        assertNull(index.add(root))
-        assertEquals(deeper, index.add(deeper), "Exact subscriptions do not use edge subsumption")
-        assertNull(index.add(deeper))
+        assertEquals(root, index.admit(root)?.fresh)
+        assertNull(index.admit(root)?.fresh)
+        assertEquals(deeper, index.admit(deeper)?.fresh, "Exact subscriptions do not use edge subsumption")
+        assertNull(index.admit(deeper)?.fresh)
         val variants = listOf(
             root.copy(ref = root.ref.copy(caller = f.key("another-context"))),
             root.copy(ref = root.ref.copy(call = f.inst(1))),
@@ -422,8 +422,8 @@ class IndexCompletenessTest {
             root.copy(added = f.fact(tail = Tail.STAR, mark = MarkSlot.Star(f.manager.markSetOf(f.mark("U")))))
         )
         for (variant in variants) {
-            assertEquals(variant, index.add(variant))
-            assertNull(index.add(variant))
+            assertEquals(variant, index.admit(variant)?.fresh)
+            assertNull(index.admit(variant)?.fresh)
         }
         val pr = initial(f, listOf(a), Tail.STAR, MarkSlot.STAR)
         val pub = Publication(pr, f.fact(base = y, tail = Tail.STAR, mark = MarkSlot.STAR))
@@ -443,7 +443,7 @@ class IndexCompletenessTest {
             "Only the direct descendant matches this CURRENT summary; the ancestor STAR waits for an opposite record")
         val before = index.candidates(pub, 0, modes[1]).toList()
         val late = root.copy(ref = root.ref.copy(caller = f.key("late")))
-        assertEquals(late, index.add(late))
+        assertEquals(late, index.admit(late)?.fresh)
         assertEquals(expectedGroups.toSet(), before.toSet())
         assertEquals(cumulative(f, accepted + late).toSet(), index.candidates(pub, 0, modes[1]).toSet())
     }
@@ -461,8 +461,8 @@ class IndexCompletenessTest {
         verifyBoth(f, pubs, parts + ordinary)
         val index = CalleeSubscriptions(f.ops)
         for (part in parts) {
-            assertEquals(part, index.add(part))
-            assertNull(index.add(part))
+            assertEquals(part, index.admit(part)?.fresh)
+            assertNull(index.admit(part)?.fresh)
             for (mode in modes) {
                 assertSame(part.added, matches(part, zero, 0, f.ops, mode))
                 assertNull(matches(part, concrete, 0, f.ops, mode))
@@ -508,8 +508,8 @@ class IndexCompletenessTest {
         for (layer in Layer.entries) for ((pr, bad) in listOf(
             concrete to f.fact(tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY, mark = MarkSlot.STAR, layer = layer),
             flow to f.fact(layer = layer), flow to Reach.of(layer), multi to Reach.of(layer),
-            concrete to f.fact(base = AccessPathBase.CleanerTemporary(), layer = layer),
-            flow to f.fact(base = AccessPathBase.CleanerTemporary(), tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
+            concrete to f.fact(base = AccessPathBase.CleanerTemporary.keyed(Any()), layer = layer),
+            flow to f.fact(base = AccessPathBase.CleanerTemporary.keyed(Any()), tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
                 mark = MarkSlot.STAR, layer = layer))) {
             val index = PublicationIndex(f.manager, f.ops, flowBacked = true)
             assertFailsWith<IllegalStateException> { index.addAll(listOf(Publication(pr, bad))) }
@@ -531,24 +531,24 @@ class IndexCompletenessTest {
         val bad = listOf(good.copy(added = f.fact()),
             good.copy(ref = good.ref.copy(premise = initial(f))),
             good.copy(linkLayer = Layer.DEMAND))
-        for (part in bad) assertFailsWith<IllegalStateException> { index.add(part) }
-        assertEquals(good, index.add(good))
-        assertNull(index.add(good))
+        for (part in bad) assertFailsWith<IllegalStateException> { index.admit(part)?.fresh }
+        assertEquals(good, index.admit(good)?.fresh)
+        assertNull(index.admit(good)?.fresh)
         val zero = Publication(f.manager.zero, Reach.NORMAL)
         assertEquals(listOf(good), index.candidates(zero, 0, modes[0]).toList())
         for (layer in Layer.entries) for (flow in listOf(false, true)) {
             val valid = sub(f, f.fact(layer = layer, tail = if (!flow) Tail.EXACT else if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
                 mark = if (flow) MarkSlot.STAR else MarkSlot.Concrete(f.mark("T"))), 1)
-            val temporary = valid.copy(added = f.fact(base = AccessPathBase.CleanerTemporary(), layer = layer,
+            val temporary = valid.copy(added = f.fact(base = AccessPathBase.CleanerTemporary.keyed(Any()), layer = layer,
                 tail = if (!flow) Tail.EXACT else if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
                 mark = if (flow) MarkSlot.STAR else MarkSlot.Concrete(f.mark("T"))))
-            assertFailsWith<IllegalStateException> { index.add(temporary) }
-            assertEquals(valid, index.add(valid))
-            assertNull(index.add(valid))
+            assertFailsWith<IllegalStateException> { index.admit(temporary)?.fresh }
+            assertEquals(valid, index.admit(valid)?.fresh)
+            assertNull(index.admit(valid)?.fresh)
         }
         val mismatch = sub(f, f.fact(), 2).copy(linkLayer = Layer.DEMAND)
-        assertFailsWith<IllegalStateException> { index.add(mismatch) }
-        assertEquals(mismatch.copy(linkLayer = Layer.NORMAL), index.add(mismatch.copy(linkLayer = Layer.NORMAL)))
+        assertFailsWith<IllegalStateException> { index.admit(mismatch)?.fresh }
+        assertEquals(mismatch.copy(linkLayer = Layer.NORMAL), index.admit(mismatch.copy(linkLayer = Layer.NORMAL))?.fresh)
     }
 
     @Test
@@ -560,13 +560,13 @@ class IndexCompletenessTest {
         val subscriptions = CalleeSubscriptions(f.ops)
         f.cancellation.cancel()
         assertFailsWith<Cancellation.Cancelled> { publications.addAll(listOf(pub)) }
-        assertFailsWith<Cancellation.Cancelled> { subscriptions.add(part) }
+        assertFailsWith<Cancellation.Cancelled> { subscriptions.admit(part)?.fresh }
         assertFailsWith<Cancellation.Cancelled> { publications.candidates(part, modes[0]) }
         assertFailsWith<Cancellation.Cancelled> { subscriptions.candidates(pub, 0, modes[0]).toList() }
         assertFailsWith<Cancellation.Cancelled> { matches(part, pub, 0, f.ops, modes[0]) }
         f.cancellation.activate()
         assertEquals(listOf(pub), publications.addAll(listOf(pub)))
-        assertEquals(part, subscriptions.add(part))
+        assertEquals(part, subscriptions.admit(part)?.fresh)
         for (mode in modes) {
             val expected = scan(f, listOf(pub), listOf(part), mode)
             assertEquals(expected, replay(f, publications, listOf(part), mode))
@@ -589,7 +589,7 @@ class IndexCompletenessTest {
             }
             val index = CalleeSubscriptions(f.ops)
             val parts = (0 until 3).map { sub(f, added, it, zeroOnly = kind == FactsKind.REACH) }
-            for (part in parts) assertEquals(part, index.add(part))
+            for (part in parts) assertEquals(part, index.admit(part)?.fresh)
             val created = index.candidates(pub, 0, modes[0])
             f.cancellation.cancel()
             assertFailsWith<Cancellation.Cancelled> { created.iterator().next() }
@@ -613,7 +613,7 @@ class IndexCompletenessTest {
         val publications = PublicationIndex(f.manager, f.ops, flowBacked = true)
         val subscriptions = CalleeSubscriptions(f.ops)
         assertEquals(listOf(pub), publications.addAll(listOf(pub)))
-        assertEquals(part, subscriptions.add(part))
+        assertEquals(part, subscriptions.admit(part)?.fresh)
         for (mode in modes) {
             assertEquals(listOf(pub to 0), publications.candidates(part, mode))
             assertEquals(listOf(part), subscriptions.candidates(pub, 0, mode).toList())

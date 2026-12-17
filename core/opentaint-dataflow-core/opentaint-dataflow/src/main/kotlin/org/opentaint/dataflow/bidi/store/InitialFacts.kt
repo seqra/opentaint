@@ -16,9 +16,6 @@ class InitialFactStore {
         return true
     }
 
-    /** Explicit legacy entry: use the intrinsic start policy, with no actual-input support. */
-    fun add(i: InitialAp): Boolean = add(AdmittedInitial(i, Layer.NORMAL))
-
     fun all(): Collection<InitialAp> = initials.keys.toList()
     fun admissions(): Collection<AdmittedInitial> = initials.flatMap { (initial, mask) ->
         Layer.entries.filter { mask and (1 shl it.ordinal) != 0 }.map { AdmittedInitial(initial, it) }

@@ -30,7 +30,7 @@ class RestrictedSubscriptionEligibilityTest {
                 emptyList(), CallPoint.ADDED, CallPoint.AFTER))
             val directory = CalleeSubscriptions(f.ops)
             var fresh = 0
-            f.onSubscribe = { if (directory.add(it) != null) fresh++ }
+            f.onSubscribe = { if (directory.admit(it)?.fresh != null) fresh++ }
             f.onLink = { }
             val actor = f.core(index = 3, callFactory = MethodCallServicesFactory(::RunMethodCallServices))
             actor.addInitial(f.manager.initial(f.pattern(tail = Tail.EXACT,

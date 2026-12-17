@@ -40,11 +40,10 @@ internal object JIRBoundaryForms {
 
     /** Zero is kept. A context-filtered initial base has its identity; source targets are gen only. */
     fun entryRules(interp: JIRInterpreter, entry: JIRMethodEntry, key: MethodKey,
-                   aliasAnalysis: JIRLocalAliasAnalysis? = entry.aliasAnalysis,
-                   potentialUnknownAliases: Boolean = false, view: RuleView = RuleView.FULL): RuleStatement {
+                   view: RuleView = RuleView.FULL): RuleStatement {
         val method = key.method as JIRMethod
         val node = key.statement as JIRInst
-        val rewriter = calleeRewriter(interp, aliasAnalysis, method, node, potentialUnknownAliases)
+        val rewriter = calleeRewriter(interp, entry.aliasAnalysis, method, node)
         val forms = interp.ruleForms(view)
         val builder = MicroEdgeBuilder().apply { keepZero() }
         val form = FormKey(interp.entries.formOwner, method, key, node)
@@ -78,8 +77,7 @@ internal object JIRBoundaryForms {
     /** Both exits evaluate rule sources and sinks. Only the normal exit carries removal metadata. */
     fun exitRules(interp: JIRInterpreter, entry: JIRMethodEntry, key: MethodKey,
                   exit: CommonInst, entryRules: RuleStatement,
-                  aliasAnalysis: JIRLocalAliasAnalysis? = entry.aliasAnalysis,
-                  potentialUnknownAliases: Boolean = false, view: RuleView = RuleView.FULL): ExitRules {
+                  view: RuleView = RuleView.FULL): ExitRules {
         val normal = when (exit) {
             is JMethodExitNormalInst -> true
             is JMethodExitExceptionalInst -> false
@@ -87,7 +85,7 @@ internal object JIRBoundaryForms {
         }
         val forms = interp.ruleForms(view, exceptional = !normal)
         val method = key.method as JIRMethod
-        val rewriter = calleeRewriter(interp, aliasAnalysis, method, exit, potentialUnknownAliases)
+        val rewriter = calleeRewriter(interp, entry.aliasAnalysis, method, exit)
         val builder = MicroEdgeBuilder().apply { keepZero() }
         val form = FormKey(interp.entries.formOwner, method, null, exit)
         for ((ordinal, rule) in interp.rules.exitSourceRulesForMethod(method, exit, fact = null).withIndex()) {
@@ -107,7 +105,6 @@ internal object JIRBoundaryForms {
             entryMarks = if (normal) entryMarks(entryRules) else emptySet())
     }
 
-    private fun calleeRewriter(interp: JIRInterpreter, aliasAnalysis: JIRLocalAliasAnalysis?, method: JIRMethod, node: CommonInst,
-                               potentialUnknownAliases: Boolean) =
-        JIRMarkAwareConditionRewriter(CalleePositionToJIRValueResolver(method), interp.checker, aliasAnalysis, node, potentialUnknownAliases)
+    private fun calleeRewriter(interp: JIRInterpreter, aliasAnalysis: JIRLocalAliasAnalysis?, method: JIRMethod, node: CommonInst) =
+        JIRMarkAwareConditionRewriter(CalleePositionToJIRValueResolver(method), interp.checker, aliasAnalysis, node)
 }

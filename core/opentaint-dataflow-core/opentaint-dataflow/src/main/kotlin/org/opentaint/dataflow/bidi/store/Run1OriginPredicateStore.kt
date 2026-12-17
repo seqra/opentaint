@@ -92,9 +92,6 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
         }
     }
     private val states = HashMap<Scope, State>()
-    internal var originMembershipVisits = 0L
-        private set
-
     private class EmittedOrigins {
         val nonzero = Array(Layer.entries.size) { HashMap<InitialAp, Boolean>() }
         val zero = arrayOfNulls<Boolean>(Layer.entries.size)
@@ -106,23 +103,17 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
 
     /** Only a complete compatible root can create this value. Action permission is checked by the caller. */
     sealed class ReadyCube protected constructor(
-        val proof: ProofKey,
         val leaves: List<Int>,
-        val layer: Layer,
     ) {
         /** Emit each original once per fixed action target. ZERO needs one complete all-ZERO binding. */
-        fun emitOrigins(action: Any, emit: (InitialAp) -> Unit) =
-            emitProtectedOrigins(action, null) { initial, _, _ -> emit(initial) }
-        fun emitLayeredOrigins(action: Any, emit: (InitialAp, Layer) -> Unit) =
-            emitProtectedOrigins(action, null) { initial, layer, _ -> emit(initial, layer) }
         abstract fun emitProtectedOrigins(action: Any, assigned: TaintMark?, emit: (InitialAp, Layer, Boolean) -> Unit)
         /** The inputs of each leaf of this cube (capture tree, spec backward-condition-progress §I.3). */
         abstract fun forEachInput(visit: (Int, ConjunctionStore.Input) -> Unit)
     }
 
-    private class ReadyResult(proof: ProofKey, leaves: List<Int>, layer: Layer,
+    private class ReadyResult(leaves: List<Int>,
                               private val domains: PersistentMap<Int, Domain>,
-                              private val emitAction: (Any, TaintMark?, (InitialAp, Layer, Boolean) -> Unit) -> Unit) : ReadyCube(proof, leaves, layer) {
+                              private val emitAction: (Any, TaintMark?, (InitialAp, Layer, Boolean) -> Unit) -> Unit) : ReadyCube(leaves) {
         override fun emitProtectedOrigins(action: Any, assigned: TaintMark?, emit: (InitialAp, Layer, Boolean) -> Unit) =
             emitAction(action, assigned, emit)
         override fun forEachInput(visit: (Int, ConjunctionStore.Input) -> Unit) {
@@ -370,14 +361,13 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
         val layer = if (key.headers.values.any { it.layer == Layer.DEMAND }) Layer.DEMAND else Layer.NORMAL
         statistics?.rootOutcome(growth = state.emitted.containsKey(key))
         val triggering = key.leaves.mapNotNull { (predicate.leaves[it].fact.mark as? MarkSlot.Concrete)?.mark }
-        return ReadyResult(key.proof, key.leaves, layer, support.domains) answer@{ action, assigned, emit ->
+        return ReadyResult(key.leaves, support.domains) answer@{ action, assigned, emit ->
             val admitted = state.emitted.getOrPut(key) { HashMap() }.getOrPut(action) { EmittedOrigins() }
             if (admitted.shape === support.shape && admitted.version == support.version) return@answer
             val hasProtection = assigned != null && (support.domains.values.any { it.hasProtection } || assigned in triggering)
             val protectionGrowth = hasProtection && !admitted.protectedAll
             fun offer(initial: InitialAp) {
                 manager.cancellation.checkpoint()
-                originMembershipVisits++
                 if (initial.isZero) return
                 val originMark = (initial.mark as? MarkSlot.Concrete)?.mark
                 val flag = hasProtection || (assigned != null && originMark == assigned && triggering.any { it != assigned })

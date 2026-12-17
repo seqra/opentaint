@@ -63,7 +63,7 @@ class ReturnGroupScheduleTest {
     }
 
     @Test fun `suffix starts keep the raw first step and reset after a field`() {
-        val temporary = AccessPathBase.CleanerTemporary()
+        val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
         val field = CleanStep.Field(temporary, StatementSummary.EMPTY,
             Cleaner(temporary, null, CleanReach.EXACT, g), StatementSummary.EMPTY)
         val raw = listOf(clean(), clean(mark = h), clean(), field, clean(), clean())
@@ -92,7 +92,7 @@ class ReturnGroupScheduleTest {
     }
 
     @Test fun `full zero static temporary all-mark field and kill operators are barriers`() {
-        val temporary = AccessPathBase.CleanerTemporary()
+        val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
         val barriers = listOf<CleanStep>(
             clean(mark = t), clean(mark = TaintMark.ZERO), clean(base = STATIC), clean(base = temporary),
             clean(mark = null, reach = CleanReach.AT_AND_BELOW), CleanStep.Kill(StatementSummary.EMPTY),

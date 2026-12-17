@@ -1,8 +1,7 @@
 package org.opentaint.dataflow.bidi.ap
 
 /** Cached primitive forms remain full. Only the execution view projects them. */
-internal class MarkGate(private val m: ApManager, from: MarkSlot, to: MarkSlot,
-                        private val mode: ApMode = ApMode(false, Direction.FORWARD, 1)) {
+internal class MarkGate(private val m: ApManager, from: MarkSlot, to: MarkSlot, private val mode: ApMode) {
     val premise: MarkSlot = when (from) {
         is MarkSlot.Star -> from
         is MarkSlot.Concrete -> MarkSlot.Concrete(if (m.marks.isGroup(from.mark)) from.mark
@@ -18,8 +17,6 @@ internal class MarkGate(private val m: ApManager, from: MarkSlot, to: MarkSlot,
     }
     fun flowMarks(x: MarkExclusions): MarkExclusions? =
         if (premise is MarkSlot.Concrete) null else m.intern(x + (target as MarkSlot.Star).excluded)
-    fun flowMarks(x: MarkSet): MarkExclusions? = flowMarks(MarkExclusions.fromMarks(x, m.marks))
-    fun flowRequest(x: MarkSet): TaintMark? = flowRequest(MarkExclusions.fromMarks(x, m.marks))
     fun flowRequest(x: MarkExclusions): TaintMark? = (premise as? MarkSlot.Concrete)?.mark?.takeIf {
         mode.markMode == MarkMode.GROUP || it !in x
     }

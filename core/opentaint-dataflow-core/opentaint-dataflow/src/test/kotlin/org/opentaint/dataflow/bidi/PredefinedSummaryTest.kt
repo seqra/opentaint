@@ -17,7 +17,7 @@ class PredefinedSummaryTest {
     private val field = f.field("bean")
     private val child = f.field("child")
     private val model = CompleteMethodSummary(listOf(SummarySchema.ZeroIdentity,
-        SummarySchema.PrefixFlowIdentity(STATIC, listOf(registry))), touched = setOf(STATIC))
+        SummarySchema.PrefixFlowIdentity(STATIC, listOf(registry))))
 
     private fun apply(input: Facts, run1: Boolean = false, backward: Boolean = false): List<Facts> {
         val compiled = model.compile(f.manager).let { if (backward) it.reversed() else it }
@@ -62,8 +62,7 @@ class PredefinedSummaryTest {
     @Test fun `run1 predefined stage routes registry result to exit as demand without a writer`() {
         MethodAnalysisFixtures().use { m ->
             val compiled = model.compile(m.manager)
-            m.call(1, CallPlan(setOf(STATIC), listOf(CallStage.Predefined(CallPoint.BEFORE, CallPoint.AFTER,
-                m.key.method, model, compiled)), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
+            m.call(1, CallPlan(setOf(STATIC), listOf(CallStage.Predefined(CallPoint.BEFORE, CallPoint.AFTER, compiled)), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
             lateinit var calls: RunMethodCallServices
             val core = m.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
                 callFactory = MethodCallServicesFactory { RunMethodCallServices(it).also { calls = it } })
@@ -86,11 +85,11 @@ class PredefinedSummaryTest {
 
     @Test fun `complete empty model closes implicit ZERO call bypass and creates no subscriptions`() {
         MethodAnalysisFixtures().use { m ->
-            val empty = CompleteMethodSummary(emptyList(), touched = setOf(STATIC))
+            val empty = CompleteMethodSummary(emptyList())
             val plan = CallPlan(setOf(STATIC), listOf(
                 CallStage.Edges(CallPoint.BEFORE, CallPoint.ADDED, StageKind.BIND_IN,
                     MicroEdgeBuilder().apply { keepZero() }.buildStage()),
-                CallStage.Predefined(CallPoint.ADDED, CallPoint.AFTER, m.key.method, empty, empty.compile(m.manager)),
+                CallStage.Predefined(CallPoint.ADDED, CallPoint.AFTER, empty.compile(m.manager)),
             ), emptyList(), CallPoint.BEFORE, CallPoint.AFTER, zeroCanReturn = false)
             m.call(1, plan)
             lateinit var calls: RunMethodCallServices
@@ -107,7 +106,7 @@ class PredefinedSummaryTest {
     @Test fun `reversed call-site source retains T to ZERO dependency without a body control row`() {
         MethodAnalysisFixtures().use { m ->
             val x = AccessPathBase.Argument(0)
-            val empty = CompleteMethodSummary(emptyList(), touched = setOf(STATIC))
+            val empty = CompleteMethodSummary(emptyList())
             val assigned = m.store.pattern(x).fact
             val plan = CallPlan(setOf(STATIC, x), listOf(
                 CallStage.Edges(CallPoint.BEFORE, CallPoint.BOUND, StageKind.BIND_IN,
@@ -115,7 +114,7 @@ class PredefinedSummaryTest {
                 CallStage.Edges(CallPoint.BOUND, CallPoint.REWRITTEN, StageKind.SOURCES,
                     MicroEdgeBuilder().apply { edge(PathEdge(ZERO_FACT, assigned, ExclusionSet.Empty)) }.buildStage()),
                 CallStage.Actions(CallPoint.BOUND, CallPoint.ADDED, emptyList()),
-                CallStage.Predefined(CallPoint.ADDED, CallPoint.RETURNED, m.key.method, empty, empty.compile(m.manager)),
+                CallStage.Predefined(CallPoint.ADDED, CallPoint.RETURNED, empty.compile(m.manager)),
                 CallStage.Actions(CallPoint.RETURNED, CallPoint.REWRITTEN, emptyList()),
                 CallStage.Edges(CallPoint.REWRITTEN, CallPoint.AFTER, StageKind.BIND_BACK,
                     StatementSummary.identities(listOf(x))),
@@ -139,14 +138,12 @@ class PredefinedSummaryTest {
 
     @Test fun `immutable model owns its rows and unsupported exceptional lane is rejected`() {
         val rows = arrayListOf<SummarySchema>(SummarySchema.ZeroIdentity)
-        val touched = linkedSetOf(STATIC)
-        val owned = CompleteMethodSummary(rows, touched = touched)
-        rows.clear(); touched.clear()
+        val owned = CompleteMethodSummary(rows)
+        rows.clear()
         assertTrue(owned.zeroCanReturn)
-        assertEquals(setOf(STATIC), owned.touched)
         assertFails { (owned.normal as MutableList).clear() }
         assertFailsWith<IllegalArgumentException> {
-            CompleteMethodSummary(emptyList(), listOf(SummarySchema.ZeroIdentity), setOf(STATIC))
+            CompleteMethodSummary(emptyList(), listOf(SummarySchema.ZeroIdentity))
         }
     }
 }

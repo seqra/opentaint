@@ -137,7 +137,7 @@ class J03ObservedDriverBridge {
                     if (event is RunEvent.MarkRequestsIn) for ((slot, marks) in event.rows) {
                         val cursor = marks.cursor()
                         while (!cursor.isComplete) cursor.step(256) { mark ->
-                            live.requests += request(shared.ap, event.method, slot.initial(shared.ap), RequestKind.Mark(mark))
+                            live.requests += request(shared.ap, event.method, slotInitial(shared.ap, slot), RequestKind.Mark(mark))
                         }
                     }
                     return port.send(event)
@@ -320,7 +320,8 @@ class J03ObservedDriverBridge {
     private fun recordSnapshot(shared: SharedObjects): Set<JvmObservedRecord> {
         val byMethod = field(shared.records, "entry") as Map<MethodKey, PathTrie<Record>>
         val out = LinkedHashSet<JvmObservedRecord>()
-        for ((key, trie) in byMethod) for (record in trie.all()) for (leaf in shared.ops.leaves(record.conclusion))
+        for ((key, trie) in byMethod) for (base in (field(trie, "roots") as Map<*, *>).keys.map { it as AccessPathBase })
+            for (record in trie.lookupExtensions(base, IntArray(0))) for (leaf in shared.ops.leaves(record.conclusion))
             out += JvmObservedRecord(key, record.direction, path(shared.ap, record.premise.toPattern()),
                 JvmObservedConclusion(path(shared.ap, leaf), record.conclusion.layer))
         return ownSet(out)
@@ -357,6 +358,8 @@ class J03ObservedDriverBridge {
     }
 
     private fun ownPattern(p: Pattern) = p.copy(fact = p.fact.copy(path = ownList(p.fact.path)))
+    private fun slotInitial(ap: ApManager, slot: Run1Slot): InitialAp =
+        ap.initial(slot.base, ap.path(slot.pathData.toList()), Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)
     private fun field(owner: Any, name: String): Any = owner.javaClass.getDeclaredField(name).let {
         it.isAccessible = true
         checkNotNull(it.get(owner))

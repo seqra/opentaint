@@ -83,6 +83,11 @@ class JIRRuleFormsTest : BasicTestUtils() {
         return forms.sinks(rule, condition, id)
     }
 
+    private fun operation(): OperationId {
+        val method = v.method("plain")
+        return OperationId(FormKey(FormOwner(), method, null, method.instList.first()))
+    }
+
     private fun occurrence(rule: TaintConfigurationSource, ordinal: Int = 0): RuleOccurrenceId {
         val method = (rule as TaintMethodSource).method as org.opentaint.ir.api.jvm.JIRMethod
         return RuleOccurrenceId(FormKey(FormOwner(), method, null, method.instList.first()), RuleKind.CALL_SOURCE, ordinal)
@@ -235,7 +240,7 @@ class JIRRuleFormsTest : BasicTestUtils() {
         val source = summary.sources.single()
         assertEquals(40, source.predicate.leaves.size)
         assertEquals(61, source.predicate.nodeCount)
-        assertEquals(60, source.predicate.childCount)
+        assertEquals(60, (0 until source.predicate.nodeCount).sumOf { node -> var n = 0; source.predicate.childrenOf(node) { n++ }; n })
         assertEquals(2, source.actions.size)
         assertEquals(listOf(fact(AccessPathBase.Return), fact(AccessPathBase.Return, tail = Tail.ANY_TAINT, mark = u)),
             source.actions.map { it.target })
@@ -324,7 +329,7 @@ class JIRRuleFormsTest : BasicTestUtils() {
             val rule = v.pass(listOf(action))
             assertTrue(forms.valid(rule))
             val b = MicroEdgeBuilder()
-            assertEquals(arg0 to AccessPathBase.Return, forms.pass(b, rule, action))
+            assertEquals(arg0 to AccessPathBase.Return, forms.pass(b, rule, action, operation()))
             val s = b.buildStage()
             val expected = PathEdge(star(arg0, listOf(f)), star(AccessPathBase.Return, listOf(g), if (any) Tail.ANY else Tail.STAR), empty)
             assertEquals(listOf(PathEdge(star(arg0), star(arg0), empty), expected), s.edges.map { it.edge })
@@ -343,7 +348,7 @@ class JIRRuleFormsTest : BasicTestUtils() {
             val action = CopyMark(RuleMark("T"), ActionPosition.Exact(field(Argument(0))), if (any) any(Result) else ActionPosition.Exact(Result))
             val rule = v.pass(listOf(action))
             val b = MicroEdgeBuilder()
-            assertEquals(arg0 to AccessPathBase.Return, forms.pass(b, rule, action))
+            assertEquals(arg0 to AccessPathBase.Return, forms.pass(b, rule, action, operation()))
             val expected = PathEdge(fact(arg0, listOf(f)), fact(AccessPathBase.Return, tail = if (any) Tail.ANY else Tail.EXACT), empty)
             assertEquals(listOf(PathEdge(star(arg0), star(arg0), empty), expected), edges(b))
             assertEquals(any, b.build().edges.last().may)
@@ -351,7 +356,7 @@ class JIRRuleFormsTest : BasicTestUtils() {
                 concat(Conclusion(expected.from, empty, false), expected, edgeDemand = any))
         }
         val b = MicroEdgeBuilder()
-        assertNull(forms.pass(b, v.pass(emptyList()), AssignMark(RuleMark("T"), ActionPosition.Exact(Result))))
+        assertNull(forms.pass(b, v.pass(emptyList()), AssignMark(RuleMark("T"), ActionPosition.Exact(Result)), operation()))
         assertTrue(b.build().edges.isEmpty())
     }
 

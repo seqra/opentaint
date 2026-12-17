@@ -241,7 +241,7 @@ class DemandRelativeWorkloadControlsTest {
             val any=f.fact(base,path,Tail.ANY,t,layer=Layer.DEMAND)
             fun stored(values:List<Facts>):Set<Conclusion> {
                 val store=org.opentaint.dataflow.bidi.store.RunSummaryStore(f.manager)
-                values.forEach { store.addAdmitted(premise,it) }
+                values.forEach { store.addAdmittedAll(premise,it).singleOrNull() }
                 return store.all().flatMap { (_,facts) -> f.ops.leaves(facts).map {
                     Conclusion(it.fact,it.exclusion,facts.layer==Layer.DEMAND)
                 } }.toSet()
@@ -341,7 +341,7 @@ class DemandRelativeWorkloadControlsTest {
             val store=AddedFactAccumulator(f.manager)
             assertNotNull(store.add(ref,Layer.DEMAND,broad))
             val update=assertNotNull(store.add(ref,Layer.DEMAND,child))
-            val current=store.snapshot(update.handle).facts
+            val current=update.snapshot.facts
             val bp=f.ops.leaves(broad).single();val cp=f.ops.leaves(child).single()
             assertTrue(subsumes(Conclusion(bp.fact,bp.exclusion,true),Conclusion(cp.fact,cp.exclusion,true)))
             assertEquals(2,f.ops.leaves(current).count())

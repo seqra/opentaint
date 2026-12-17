@@ -163,7 +163,7 @@ class EngineAlgebraTest {
                 assertSame(Reach.NORMAL, result.single().second)
                 core.emitAfter(premise, f.inst(1), result.single().second)
             }
-            val hits = assertNotNull(core.sourceHits).entries().toList()
+            val hits = assertNotNull(core.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList()
             assertEquals(listOf(Triple(f.key, f.inst(1), forward)), hits)
             assertSame(forward, hits.single().third)
             assertTrue(f.requests.isEmpty())

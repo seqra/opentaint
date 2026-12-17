@@ -108,10 +108,10 @@ fun fieldCleanStep(
     baseFilter: TypeFilter? = null,
     valueFilter: TypeFilter? = null,
     aliasPaths: List<Pair<AccessPathBase, List<AccessorIdx>>> = emptyList(),
-    temporaryKey: TemporaryKey? = null,
+    temporaryKey: TemporaryKey,
 ): CleanStep.Field {
     check(base != AccessPathBase.ClassStatic && path.isNotEmpty() && path.last().isFieldAccessor())
-    val tmp = temporaryKey?.let(AccessPathBase.CleanerTemporary::keyed) ?: AccessPathBase.CleanerTemporary()
+    val tmp = AccessPathBase.CleanerTemporary.keyed(temporaryKey)
     val read = MicroEdgeBuilder().apply {
         read(tmp, base, path)
         operandFilter(base, baseFilter)

@@ -51,7 +51,7 @@ class StaticCatalogMarkSet internal constructor(internal val ids: PersistentSet<
         fun from(marks: RequestMarkSet): StaticCatalogMarkSet {
             var ids = persistentHashSetOf<Int>()
             var hash = 0
-            marks.forEachId { id -> ids = ids.add(id); hash += id }
+            marks.forEachMark { ids = ids.add(it.id); hash += it.id }
             return StaticCatalogMarkSet(ids, hash)
         }
     }
@@ -585,8 +585,8 @@ private class StaticProfileBuilder(private val ap: ApManager) {
             val joined = union(part.marks, part.markCount, part.declarations,
                 localInterests.marks, localInterests.markCount, localInterests.declarations)
             part.marks = joined.values; part.markCount = joined.groups; part.declarations = joined.declarations
-            local.cleanerMarks.forEachId { id ->
-                check(); ap.marks.name(TaintMark(id)); part.cleaners = part.cleaners.add(id)
+            local.cleanerMarks.forEachMark { mark ->
+                check(); ap.marks.name(mark); part.cleaners = part.cleaners.add(mark.id)
             }
             part.wideClasses = union(part.wideClasses, persistentHashSetOf<Int>().addAll(local.wideClasses))
             part.allStatic = part.allStatic || local.allStatic
@@ -733,7 +733,7 @@ private class StaticProfileBuilder(private val ap: ApManager) {
             logicalMembers = Math.addExact(logicalMembers, profile.precomputedRequests.logicalMembers)
         }
         var primitiveCells = 0L
-        for (marks in markSets.keys) { check(); primitiveCells += marks.primitiveCapacity }
+        for (marks in markSets.keys) { check(); primitiveCells += marks.size }
         val statistics = constructionStatistics.copy(ownedMarkPrimitiveCells = primitiveCells,
             precomputedBaseRoots = baseRoots.size, physicalPrecomputedRows = 0,
             uniqueBaseLogicalRows = uniqueRows, uniqueBaseLogicalMembers = uniqueMembers,

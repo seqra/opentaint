@@ -56,14 +56,14 @@ class RuntimeDataDomainTest {
         val normal = fixture.fact()
         val constant = fixture.fact(base = literal)
         val initials = InitialFactStore()
-        assertFalse(initials.add(invalid))
+        assertFalse(initials.add(AdmittedInitial(invalid, Layer.NORMAL)))
         assertTrue(initials.all().isEmpty())
         val edges = MethodEdgeStore(m, fixture.method, fixture.lm, 1)
         val summaries = RunSummaryStore(m)
         for ((premise, value) in listOf(invalid to normal, initial() to constant,
             m.premiseOf(listOf(initial(), invalid)) to normal)) {
-            assertNull(edges.add(fixture.inst(1), premise, value))
-            assertNull(summaries.addAdmitted(premise, value))
+            assertNull(edges.addAll(fixture.inst(1), premise, value).singleOrNull())
+            assertNull(summaries.addAdmittedAll(premise, value).singleOrNull())
         }
         assertTrue(edges.edgesAt(fixture.inst(1)).none())
         assertTrue(summaries.all().none())
@@ -83,7 +83,7 @@ class RuntimeDataDomainTest {
         val facts = fixture.fact(STATIC, listOf(cls, field), mark = mark)
         assertTrue(RuntimeDataDomain.packet(premise, facts))
         val store = RunSummaryStore(m)
-        assertNotNull(store.addAdmitted(premise, facts))
+        assertNotNull(store.addAdmittedAll(premise, facts).singleOrNull())
         assertEquals(1, store.all().count())
     }
 
@@ -92,7 +92,6 @@ class RuntimeDataDomainTest {
         val added = AddedFactAccumulator(m)
         assertNull(added.add(ref, Layer.NORMAL, fixture.fact(literal)))
         assertNull(added.add(ref.copy(premise = initial(literal)), Layer.NORMAL, fixture.fact()))
-        assertEquals(0, added.size)
         assertNull(Run1Slot.fromInitial(initial(literal, Tail.STAR, MarkSlot.STAR)))
         val requests = RequestStorage()
         assertTrue(requests.addAll(Run1Slot.Base(literal), RequestMarkSet.of(mark.mark)).isEmpty)

@@ -120,7 +120,7 @@ class LoopBlocksIntegrationTest {
                     for (frontier in driver.frontiers) appendLine("frontier run=${frontier.run} demand=${frontier.demandEdges} targets=${frontier.targetDemand} reports=${frontier.reportedSinks}")
                     for (config in f.configs) appendLine("config run=${config.index} sourcePermission=${config.seeds.allowsSource(root, p.inst(root, 2), source)}")
                     for (result in f.results) for (actor in result.analyzers) {
-                        appendLine("run=${result.runIndex} method=${actor.key.method.name} ROOT rows=${actor.summaries.all().map { image(it.first, it.second) }.toList()} targets=${actor.targets.map(::terminal)} sources=${actor.sourceHits?.entries()?.toList()}")
+                        appendLine("run=${result.runIndex} method=${actor.key.method.name} ROOT rows=${actor.summaries.all().map { image(it.first, it.second) }.toList()} targets=${actor.targets.map(::terminal)} sources=${actor.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.toList()}")
                         for (block in actor.blockSummaries()) appendLine("run=${result.runIndex} BLOCK key=${block.key} rows=${block.summaries.all().map { image(it.first, it.second) }.toList()}")
                         for (block in actor.blockTargets()) appendLine("run=${result.runIndex} TARGET scope=${block.scope} exit=${block.exit} rows=${block.rows.map(::terminal)}")
                     }

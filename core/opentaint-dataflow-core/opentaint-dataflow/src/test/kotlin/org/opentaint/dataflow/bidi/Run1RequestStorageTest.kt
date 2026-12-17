@@ -31,7 +31,7 @@ class Run1RequestStorageTest {
         assertEquals(RequestMarkSet.of(u), a.addAll(slot, RequestMarkSet.fromIds(intArrayOf(t.id, u.id, 0))))
         val before = a.borrow(slot)
         assertEquals(setOf(0, t.id, u.id), ids(before))
-        assertEquals(setOf(u.id), before.dynamic.let { marks -> buildSet { marks.forEachId { add(it) } } })
+        assertEquals(setOf(u.id), before.dynamic.let { marks -> buildSet { marks.forEachMark { add(it.id) } } })
         assertEquals(RequestMarkSet.of(v), a.addAll(slot, RequestMarkSet.fromIds(intArrayOf(v.id, u.id))))
         assertEquals(setOf(0, t.id, u.id), ids(before), "A borrowed row retains immutable segments only")
         assertEquals(setOf(0, t.id), ids(b.borrow(slot)), "D belongs to one authoritative storage")

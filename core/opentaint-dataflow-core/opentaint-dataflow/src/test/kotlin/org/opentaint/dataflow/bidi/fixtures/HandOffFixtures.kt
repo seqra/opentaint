@@ -53,7 +53,7 @@ class HandOffFixtures(val index: Int = 1, val L: Int = maxOf(1, index - 1)) : Au
     /** Prescribe an admitted row. The outgoing view computes final-header selection. */
     fun summary(key: MethodKey, premise: PremiseKey, facts: Facts): Facts? {
         check(!frozen)
-        return core(key).summaries.addAdmitted(premise, facts)
+        return core(key).summaries.addAdmittedAll(premise, facts).singleOrNull()
     }
     fun hit(key: MethodKey, statement: CommonInst, forward: PathEdge): Boolean {
         check(!frozen)

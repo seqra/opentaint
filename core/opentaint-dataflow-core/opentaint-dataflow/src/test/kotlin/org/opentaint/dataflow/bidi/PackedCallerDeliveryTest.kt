@@ -76,13 +76,13 @@ class PackedCallerDeliveryTest {
 
     @Test fun `candidate snapshots stay immutable when a consumer grows another input`() {
         val packed = CalleeSubscriptions(f.ops)
-        packed.add(sub(t, listOf(a)))
-        packed.add(sub(u, listOf(a)))
+        packed.admit(sub(t, listOf(a)))?.fresh
+        packed.admit(sub(u, listOf(a)))?.fresh
         val selected = packed.candidates(pub(emptyList()), 0, mode).iterator()
         val first = selected.next()
         val firstMark = ((first.ref.premise as InitialAp).mark as MarkSlot.Concrete).mark
         val other = if (firstMark == t) u else t
-        packed.add(sub(other, listOf(b), target = v))
+        packed.admit(sub(other, listOf(b), target = v))?.fresh
         val second = selected.next()
         assertEquals(1, f.ops.leaves(second.added).count(), "All snapshots precede the first callback")
         assertFalse(selected.hasNext())
@@ -93,7 +93,7 @@ class PackedCallerDeliveryTest {
         val packed = CalleeSubscriptions(f.ops)
         val scalar = ScalarSubscriptions(f.ops)
         val offers = listOf(sub(t, listOf(a)), sub(u, listOf(b)), sub(v, listOf(a, b)))
-        for (offer in offers) { packed.add(offer); scalar.add(offer) }
+        for (offer in offers) { packed.admit(offer)?.fresh; scalar.add(offer) }
         val row = RequestedRow(Run1Slot.Base(q), RequestRowView(RequestMarkSet.of(t)))
         val rows = listOf(row, row)
         val expected = ArrayList<Subscription>()
@@ -101,12 +101,12 @@ class PackedCallerDeliveryTest {
         scalar.visitRequestBatch(scalarRows(rows), expected::add)
         packed.visitRequestBatch(rows) { input ->
             actual += input
-            assertFailsWith<IllegalStateException> { packed.add(sub(t, listOf(b))) }
+            assertFailsWith<IllegalStateException> { packed.admit(sub(t, listOf(b)))?.fresh }
         }
         assertEquals(expected.map(::decoded), actual.map(::decoded))
         assertEquals(3, actual.size)
         assertFailsWith<IllegalStateException> { packed.visitRequestBatch(rows) { error("visitor") } }
-        assertNotNull(packed.add(sub(t, listOf(b))), "finally restores mutation after a failed visitor")
+        assertNotNull(packed.admit(sub(t, listOf(b)))?.fresh, "finally restores mutation after a failed visitor")
     }
 
     @Test fun `packed to scalar migration preserves request and publication posting order`() {
@@ -114,7 +114,7 @@ class PackedCallerDeliveryTest {
         val scalar = ScalarSubscriptions(f.ops)
         val group = m.marks.group(m.marks.groupOf(t))
         for (offer in listOf(sub(t, listOf(a)), sub(u, listOf(a)), sub(t, listOf(b), target = group))) {
-            assertEquals(scalar.add(offer)?.let(::decoded), packed.add(offer)?.let(::decoded))
+            assertEquals(scalar.add(offer)?.let(::decoded), packed.admit(offer)?.fresh?.let(::decoded))
         }
         val query = pub(emptyList())
         assertEquals(scalar.candidates(query, 0, mode).map(::decoded).toList(),
@@ -135,7 +135,7 @@ class PackedCallerDeliveryTest {
         val offers = listOf(sub(t, listOf(cls, a)).copy(added = f.fact(STATIC, listOf(cls, a))),
             sub(u, listOf(cls, a)).copy(added = f.fact(STATIC, listOf(cls, a), mark = MarkSlot.Concrete(u))),
             sub(t, listOf(a), scope = scope))
-        for (offer in offers) { scalar.add(offer); packed.add(offer) }
+        for (offer in offers) { scalar.add(offer); packed.admit(offer)?.fresh }
         for (query in listOf(pub(emptyList(), STATIC), pub(listOf(cls), STATIC), pub(listOf(a))))
             assertEquals(scalar.candidates(query, 0, mode).map(::decoded).toList(),
                 packed.candidates(query, 0, mode).map(::decoded).toList())
@@ -144,9 +144,9 @@ class PackedCallerDeliveryTest {
     @Test fun `joined borrow uses the same directory and release records numeric census once`() {
         val statistics = N2Statistics()
         val packed = CalleeSubscriptions(f.ops, statistics)
-        packed.add(sub(t, listOf(a)))
-        packed.add(sub(u, listOf(a)))
-        packed.add(sub(t, listOf(b), target = v))
+        packed.admit(sub(t, listOf(a)))?.fresh
+        packed.admit(sub(u, listOf(a)))?.fresh
+        packed.admit(sub(t, listOf(b), target = v))?.fresh
         val observed = ArrayList<Subscription>()
         packed.visitJoinedCandidates(pub(emptyList()), mode, observed::add)
         assertEquals(2, observed.size)

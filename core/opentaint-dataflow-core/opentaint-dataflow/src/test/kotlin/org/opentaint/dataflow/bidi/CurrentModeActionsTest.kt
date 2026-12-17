@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.bidi.ap.ReferenceRequestKind as RequestKind
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
@@ -120,7 +121,7 @@ class CurrentModeActionsTest {
             assertTrue(f.cuts.any { cut -> cut.run == 1 && cut.point == Cut.STATEMENT &&
                 cut.facts is FlowTree && f.ops.leaves(cut.facts).any { leaf ->
                     leaf.fact.base == arg && leaf.fact.path == listOf(field) && leaf.fact.tail == Tail.ANY &&
-                        leaf.fact.mark == MarkSlot.Star(MarkExclusions.of(f.manager.marks, groupT.mark))
+                        leaf.fact.mark == MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(groupT.mark), f.manager.marks))
                 }
             }, "F1 FLOW excludes the whole group on the temporary before the ordinary strong write")
             assertTrue(f.summaries(1, c.callee, selected = true).any { it.conclusion.demand &&

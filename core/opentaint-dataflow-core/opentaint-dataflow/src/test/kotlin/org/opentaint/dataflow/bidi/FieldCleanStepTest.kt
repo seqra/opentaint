@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.freshTemporaryKey
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.Accessor
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
@@ -77,8 +78,8 @@ class FieldCleanStepTest {
         val aliasPrefix = listOf(h, ELEMENT_ACCESSOR_IDX, sibling)
         val secondPrefix = listOf(g, h)
         val aliases = listOf(alias to aliasPrefix, otherAlias to secondPrefix, x to listOf(h))
-        val step = fieldCleanStep(x, path, CleanReach.BELOW, t, aliasPaths = aliases)
-        val next = fieldCleanStep(x, path, CleanReach.BELOW, t, aliasPaths = aliases)
+        val step = fieldCleanStep(x, path, CleanReach.BELOW, t, aliasPaths = aliases, temporaryKey = freshTemporaryKey())
+        val next = fieldCleanStep(x, path, CleanReach.BELOW, t, aliasPaths = aliases, temporaryKey = freshTemporaryKey())
         assertIs<AccessPathBase.CleanerTemporary>(step.temporary)
         assertNotSame(step.temporary, next.temporary)
         assertNotSame(step.cleaner, next.cleaner)
@@ -120,11 +121,11 @@ class FieldCleanStepTest {
     @Test
     fun `field action rejects static empty and nonfield target shapes but admits a full path ending in a field`(): Unit {
         for (reach in CleanReach.entries) for (mark in if (reach == CleanReach.AT_AND_BELOW) listOf<TaintMark?>(null, t) else listOf(t)) {
-            assertFails { fieldCleanStep(AccessPathBase.ClassStatic, listOf(cls, f), reach, mark) }
+            assertFails { fieldCleanStep(AccessPathBase.ClassStatic, listOf(cls, f), reach, mark, temporaryKey = freshTemporaryKey()) }
             for (path in listOf(emptyList(), listOf(ELEMENT_ACCESSOR_IDX), listOf(cls), listOf(f, ELEMENT_ACCESSOR_IDX)))
-                assertFails { fieldCleanStep(x, path, reach, mark) }
+                assertFails { fieldCleanStep(x, path, reach, mark, temporaryKey = freshTemporaryKey()) }
             for (path in listOf(listOf(f), listOf(f, g), listOf(ELEMENT_ACCESSOR_IDX, f, g))) {
-                val step = fieldCleanStep(x, path, reach, mark)
+                val step = fieldCleanStep(x, path, reach, mark, temporaryKey = freshTemporaryKey())
                 assertEquals(path, step.read.edges.single { it.edge.to.base === step.temporary }.edge.from.path)
                 assertEquals(path, step.write.edges.single { it.edge.to.base == x && it.edge.from.base === step.temporary }.edge.to.path)
                 assertEquals(reach, step.cleaner.reach)
@@ -143,7 +144,7 @@ class FieldCleanStepTest {
             for (reach in CleanReach.entries) for (selected in if (reach == CleanReach.AT_AND_BELOW) listOf<TaintMark?>(null, t, u) else listOf(t, u))
                 for (mark in listOf(mt, mu)) for (demand in listOf(false, true)) for (location in locations) {
                     val step = fieldCleanStep(x, path, reach, selected,
-                        aliasPaths = listOf(alias to aliasPrefix, x to listOf(h)))
+                        aliasPaths = listOf(alias to aliasPrefix, x to listOf(h)), temporaryKey = freshTemporaryKey())
                     val input = item(fact(path = location, mark = mark, demand = demand))
                     val under = starts(location, path)
                     val suffix = if (under) location.drop(path.size) else emptyList()
@@ -173,7 +174,7 @@ class FieldCleanStepTest {
     fun `the actual read clean write chain removes one mark and retains other marks sibling leaves and untouched aliases`(): Unit {
         val path = listOf(f, g)
         val aliasPrefix = listOf(h, ELEMENT_ACCESSOR_IDX)
-        val step = fieldCleanStep(x, path, CleanReach.AT_AND_BELOW, t, aliasPaths = listOf(alias to aliasPrefix))
+        val step = fieldCleanStep(x, path, CleanReach.AT_AND_BELOW, t, aliasPaths = listOf(alias to aliasPrefix), temporaryKey = freshTemporaryKey())
         val inputs = listOf(item(fact(path = path, mark = mt)), item(fact(path = path, mark = mu)),
             item(fact(path = path + h, mark = mt)), item(fact(path = path + h, mark = mu)),
             item(fact(path = listOf(f, sibling), mark = mt)), item(fact(path = listOf(sibling), mark = mt)),
@@ -206,7 +207,7 @@ class FieldCleanStepTest {
                 val demand = tail == Tail.ANY
                 val exclusion = if (demand) ExclusionSet.Empty else ExclusionSet.of(sibling)
                 val input = fact(path = path, tail = tail, exclusion = exclusion, demand = demand)
-                val step = fieldCleanStep(x, path, reach, selected)
+                val step = fieldCleanStep(x, path, reach, selected, temporaryKey = freshTemporaryKey())
                 val expected = if (selected == u) setOf(input) else when (reach) {
                     CleanReach.AT_AND_BELOW -> emptySet()
                     CleanReach.BELOW -> setOf(fact(path = path, demand = demand))
@@ -228,7 +229,7 @@ class FieldCleanStepTest {
         val cleanedMarks = MarkSlot.Star(MarkSet(intArrayOf(t.id, u.id)))
         val input = fact(tail = Tail.STAR, mark = originalMarks)
         for (path in listOf(listOf(f), listOf(f, g))) for (reach in CleanReach.entries) {
-            val step = fieldCleanStep(x, path, reach, t)
+            val step = fieldCleanStep(x, path, reach, t, temporaryKey = freshTemporaryKey())
             val expected = buildSet {
                 add(fact(tail = Tail.STAR, mark = originalMarks, exclusion = ExclusionSet.of(path[0])))
                 for (k in 1 until path.size) add(fact(path = path.take(k), tail = Tail.ANY,
@@ -265,7 +266,7 @@ class FieldCleanStepTest {
                 events += "value"
                 admitValue
             })
-            val step = fieldCleanStep(x, path, CleanReach.AT_AND_BELOW, t, baseFilter, valueFilter)
+            val step = fieldCleanStep(x, path, CleanReach.AT_AND_BELOW, t, baseFilter, valueFilter, temporaryKey = freshTemporaryKey())
             assertSame(baseFilter, step.read.typeFilters[x])
             assertSame(valueFilter, step.read.resultFilters[step.temporary])
             assertEquals(setOf(x), step.read.typeFilters.keys)

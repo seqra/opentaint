@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.ap.ifds.FieldAccessor
@@ -75,7 +76,7 @@ class CanonicalGroupProjectionTest {
             val exclusion = if (tail == Tail.STAR) ExclusionSet.Concrete(intArrayOf(f)) else ExclusionSet.Empty
             val inputLayer = if (tail == Tail.ANY) Layer.DEMAND else Layer.NORMAL
             val input = m.flowTree(base, inputLayer, exclusion,
-                MarkExclusions.of(m.marks, listOf(t, h, TaintMark.ZERO)), FlowAlgebra.LEAF_NODE, tail)
+                MarkExclusions.fromMarks(MarkSet(listOf(t, h, TaintMark.ZERO).map { it.id }.toIntArray()), m.marks), FlowAlgebra.LEAF_NODE, tail)
             val result = assertIs<FlowTree>(m.runtimeFact(input, grouped))
             assertEquals(if (base == STATIC) Layer.DEMAND else inputLayer, result.layer)
             assertEquals(tail, result.tail)
@@ -140,8 +141,8 @@ class CanonicalGroupProjectionTest {
     @Test fun `equal public header values use receiving canonical exclusion objects`() {
         val canonicalE = m.intern(ExclusionSet.Concrete(intArrayOf(f)))
         val publicE = ExclusionSet.Concrete(intArrayOf(f))
-        val canonicalMx = m.intern(MarkExclusions.of(m.marks, listOf(g)))
-        val publicMx = MarkExclusions.of(m.marks, listOf(g))
+        val canonicalMx = m.intern(MarkExclusions.fromMarks(MarkSet(listOf(g).map { it.id }.toIntArray()), m.marks))
+        val publicMx = MarkExclusions.fromMarks(MarkSet(listOf(g).map { it.id }.toIntArray()), m.marks)
         val input = FlowTree(x, Layer.NORMAL, publicE, publicMx, FlowAlgebra.LEAF_NODE, Tail.STAR)
         val result = assertIs<FlowTree>(m.runtimeFact(input, grouped))
         assertSame(canonicalE, result.exclusion)

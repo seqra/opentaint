@@ -5,7 +5,6 @@ import org.opentaint.dataflow.ap.ifds.Accessor
 import org.opentaint.dataflow.ap.ifds.taint.ExternalMethodTracker
 import org.opentaint.dataflow.ap.ifds.access.util.AccessorIdx
 import org.opentaint.dataflow.bidi.ap.ApManager
-import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.ap.MethodKey
 import org.opentaint.dataflow.bidi.interp.CallPlan
 import org.opentaint.dataflow.bidi.interp.ExitNode
@@ -56,12 +55,6 @@ class JIRInterpreter(
 
     override fun entryNode(method: MethodKey): CommonInst = method.statement
     override fun exitNodes(method: MethodKey): List<ExitNode> = entries[method].exitNodes()
-    override fun entryRules(method: MethodKey) = forms(method).entryRules(Direction.FORWARD)
-    override fun exitRules(method: MethodKey, exit: CommonInst) = forms(method).exitRules(Direction.FORWARD, exit)
-    override fun statementSummary(method: MethodKey, statement: CommonInst) =
-        forms(method).statement(Direction.FORWARD, statement)
-    override fun callPlan(caller: MethodKey, statement: CommonInst, call: CommonCallExpr) =
-        forms(caller).call(Direction.FORWARD, statement, call)
 
     override fun isSummaryBase(base: AccessPathBase): Boolean =
         base !is AccessPathBase.LocalVar && base !is AccessPathBase.CleanerTemporary

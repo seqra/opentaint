@@ -28,7 +28,7 @@ class BarrierFailureTest {
                            resolver: UnitResolver<CommonMethod> = source.unitResolver): SharedObjects =
         SharedObjects(source.ap, source.ops, source.interpreter, source.language, source.contexts, records,
             resolver, source.refManager, source.cancellation, threads = 1,
-            cancellationTimeout = source.cancellationTimeout, diagnostics = source.diagnostics)
+            cancellationTimeout = source.cancellationTimeout)
 
     private enum class Fault(val status: RunStatus) {
         TIMEOUT(RunStatus.TIMEOUT), GUARD_OOM(RunStatus.OOM), RESOLVER(RunStatus.FAILED), HANDLER(RunStatus.FAILED)

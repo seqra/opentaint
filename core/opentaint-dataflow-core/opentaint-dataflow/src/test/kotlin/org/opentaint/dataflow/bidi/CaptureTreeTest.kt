@@ -47,7 +47,7 @@ class CaptureTreeTest {
 
     private fun leaves(tree: TaintNode?): Set<Leaf> = buildSet {
         if (tree == null) return@buildSet
-        m.taintAlg.forEachLeaf(tree, EMPTY_PATH) { sigma, leaf ->
+        m.taintAlg.forEachLeaf(tree, EMPTY_PATH, null) { sigma, leaf ->
             if (leaf.hasAny) {
                 assertTrue(leaf.exact.isEmpty, "a capture leaf is one kind")
                 add(Leaf(sigma.toList(), Kind.ANY))

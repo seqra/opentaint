@@ -1,5 +1,7 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.initial
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
@@ -19,7 +21,7 @@ class Run1AbstractionTest {
         val requests = arrayListOf<Pair<Run1Slot, RequestMarkSet>>()
         val storage = RequestStorage()
         val emitter = Run1Abstraction(f.ops, admitted::add, { storage.borrowMatchingRows(it, {}) },
-            { slot, marks -> requests += slot to marks.minus(storage.borrow(slot)) })
+            { slot, marks -> requests += slot to marks.minus(storage.borrow(slot), null) {} })
         val slot = Run1Slot.Base(AccessPathBase.Argument(0))
         val ref get() = CallerRef(f.key("caller"), slot.initial(ap), Layer.NORMAL, f.inst(1))
         val zeroRef get() = ref.copy(premise = ap.zero)
@@ -49,7 +51,7 @@ class Run1AbstractionTest {
         val h = Harness()
         val g = h.group("T")
         h.emitter.emit(h.ref, h.f.fact(h.slot.base, tail = Tail.STAR,
-            mark = MarkSlot.Star(MarkExclusions.of(h.ap.marks, g))))
+            mark = MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(g), h.ap.marks))))
         assertEquals(listOf(h.slot.initial(h.ap)), h.answers)
         assertTrue(h.requests.isEmpty())
     }

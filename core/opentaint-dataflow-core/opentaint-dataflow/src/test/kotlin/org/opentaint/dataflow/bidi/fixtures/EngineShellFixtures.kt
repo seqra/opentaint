@@ -134,13 +134,6 @@ class EngineShellFixtures(val cancellation: Cancellation = Cancellation(),
         override fun entryNode(method: MethodKey): CommonInst = method.statement
         override fun exitNodes(method: MethodKey): List<ExitNode> =
             listOf(ExitNode(inst(method.method, 3), false), ExitNode(inst(method.method, 4), true))
-        override fun entryRules(method: MethodKey): RuleStatement = methodForms(method).entryRules(Direction.FORWARD)
-        override fun exitRules(method: MethodKey, exit: CommonInst): ExitRules =
-            methodForms(method).exitRules(Direction.FORWARD, exit)
-        override fun statementSummary(method: MethodKey, statement: CommonInst): StatementSummary =
-            methodForms(method).statement(Direction.FORWARD, statement)
-        override fun callPlan(caller: MethodKey, statement: CommonInst, call: CommonCallExpr): CallPlan =
-            methodForms(caller).call(Direction.FORWARD, statement, call)
         override fun isSummaryBase(base: AccessPathBase): Boolean =
             base !is AccessPathBase.LocalVar && base !is AccessPathBase.CleanerTemporary
     }
@@ -150,9 +143,9 @@ class EngineShellFixtures(val cancellation: Cancellation = Cancellation(),
     })
 
     fun shared(threads: Int = 1, unitResolver: UnitResolver<CommonMethod> = this.unitResolver,
-               cancellationTimeout: Duration = 1.seconds, diagnostics: Boolean = false): SharedObjects =
+               cancellationTimeout: Duration = 1.seconds): SharedObjects =
         SharedObjects(manager, ops, interpreter, language, contexts, records, unitResolver,
-            refManager, cancellation, threads, cancellationTimeout, diagnostics)
+            refManager, cancellation, threads, cancellationTimeout)
 
     fun config(index: Int = 1, L: Int = maxOf(1, index - 1), roots: List<MethodKey> = listOf(a),
                demand: DemandStore? = if (index == 1) null else DemandStore.Builder(manager).build(),

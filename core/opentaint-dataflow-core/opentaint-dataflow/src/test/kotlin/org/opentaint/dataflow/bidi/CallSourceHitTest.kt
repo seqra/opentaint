@@ -45,7 +45,7 @@ class CallSourceHitTest {
             f.onCut = { point, facts ->
                 if (point == Cut.CALL && facts is Reach) {
                     zeroCut = true
-                    assertTrue(actor.sourceHits!!.entries().any { it.first == actor.key && it.second === f.inst(1) &&
+                    assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().any { it.first == actor.key && it.second === f.inst(1) &&
                         (it.third === root.forward || it.third === field.forward) })
                 }
             }
@@ -54,15 +54,15 @@ class CallSourceHitTest {
             f.drain(actor, quantum = 1)
             assertTrue(zeroCut)
             val expectedHits = setOf(Triple(f.key, f.inst(1), root.forward), Triple(f.key, f.inst(1), field.forward))
-            assertEquals(expectedHits, actor.sourceHits!!.entries().toSet())
-            assertTrue(actor.sourceHits!!.entries().any { it.third === root.forward })
-            assertTrue(actor.sourceHits!!.entries().any { it.third === field.forward })
+            assertEquals(expectedHits, actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
+            assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().any { it.third === root.forward })
+            assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().any { it.third === field.forward })
             assertEquals(setOf(premise to Conclusion(premise.toPattern().fact, ExclusionSet.Empty, true),
                 premise to Conclusion(ZERO_FACT, ExclusionSet.Empty, true)), methodEntries(f.ops, actor.edges.edgesAt(f.inst(0))))
             val summaries = methodEntries(f.ops, actor.edges.edgesAt(f.inst(0)))
             actor.emitAfter(premise, f.inst(2), f.fact(result, tail = Tail.STAR, mark = t, layer = Layer.DEMAND))
             f.drain(actor, quantum = 1)
-            assertEquals(expectedHits, actor.sourceHits!!.entries().toSet())
+            assertEquals(expectedHits, actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
             assertEquals(summaries, methodEntries(f.ops, actor.edges.edgesAt(f.inst(0))))
             assertEquals(0L, actor.recordCrossings)
             assertTrue(actor.summaries.all().none(), "No current demand admits these post-statement results")
@@ -82,7 +82,7 @@ class CallSourceHitTest {
             val premise = f.manager.initial(f.pattern(result, mark = if (matching) t else u))
             actor.addInitial(premise)
             f.drain(actor)
-            assertEquals(if (matching) setOf(Triple(f.key, f.inst(1), source.forward)) else emptySet(), actor.sourceHits!!.entries().toSet())
+            assertEquals(if (matching) setOf(Triple(f.key, f.inst(1), source.forward)) else emptySet(), actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
             val expected = buildSet {
                 add(premise to Conclusion(premise.toPattern().fact, ExclusionSet.Empty, false))
                 if (matching) add(premise to Conclusion(ZERO_FACT, ExclusionSet.Empty, false))
@@ -128,11 +128,11 @@ class CallSourceHitTest {
             }
             assertTrue(actor.summaries.all().none(), "Saved replay does not bypass caller summary admission")
             assertEquals(1L, actor.recordCrossings)
-            assertTrue(actor.sourceHits!!.entries().none(), "Neither persisted callee edge nor caller source is executed by a record reader")
+            assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none(), "Neither persisted callee edge nor caller source is executed by a record reader")
             replayPersistedSummaries(actor.config, f.ops, part, actor)
             f.drain(actor)
             assertEquals(2L, actor.recordCrossings, "Saved replay runs for each offer; outputs still deduplicate")
-            assertTrue(actor.sourceHits!!.entries().none())
+            assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
             manager.freeze()
         }
     }

@@ -1,18 +1,5 @@
 package org.opentaint.dataflow.bidi.ap
 
-import org.opentaint.dataflow.ap.ifds.AccessPathBase
-
-/** Alias admission for a raw scalar callee summary, before caller binding. */
-internal fun hasNoMemoryEffect(initial: PathFact, result: PathFact): Boolean {
-    if (initial.base == AccessPathBase.Zero || initial.base != result.base || initial.path != result.path) return false
-    return when {
-        initial.mark is MarkSlot.Star && result.mark is MarkSlot.Star ->
-            initial.tail == Tail.STAR && result.tail == Tail.STAR
-        initial.mark is MarkSlot.Concrete && result.mark is MarkSlot.Concrete -> initial.mark == result.mark
-        else -> false
-    }
-}
-
 /** Split actual path/mark payloads. Tail, layer and both headers stay on each
  * scalar result. This does not compare against a started or normalized initial. */
 internal fun ApManager.run1SummaryParts(initial: InitialAp, result: Facts): List<Pair<Facts, Boolean>> {

@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi.fixtures
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.bidi.ap.*
 
 /** Scalar group interpretation. It does not call the packed AP transfer, MarkGate,
@@ -13,8 +14,7 @@ internal class GroupedScalarMarks(private val table: MarkTable) {
 
     fun slot(mark: MarkSlot): MarkSlot = when (mark) {
         is MarkSlot.Concrete -> MarkSlot.Concrete(atom(mark.mark))
-        is MarkSlot.Star -> MarkSlot.Star(MarkExclusions.of(table,
-            mark.excluded.ids.map { atom(TaintMark(it)) }))
+        is MarkSlot.Star -> MarkSlot.Star(MarkExclusions.fromMarks(MarkSet(mark.excluded.ids.map { atom(TaintMark(it)) }.map { it.id }.toIntArray()), table))
     }
     fun fact(fact: PathFact): PathFact = fact.copy(mark = slot(fact.mark))
     fun pattern(pattern: Pattern): Pattern = pattern.copy(fact = fact(pattern.fact))

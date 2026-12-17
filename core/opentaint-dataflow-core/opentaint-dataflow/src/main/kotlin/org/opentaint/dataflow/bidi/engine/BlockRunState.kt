@@ -175,11 +175,6 @@ open class BlockRunState internal constructor(
     /** Scalar gauges copied before release. No premise, fact or actor is retained. */
     var scalarIdentityStatistics: ScalarIdentityStatistics? = null; private set
 
-    fun addRootZero() {
-        if (config.run1) addInitial(ap.zero)
-        else for (initial in emitRestrictedInitials(config, ops, key, Reach.NORMAL)) addInitial(initial)
-    }
-
     fun addLink(ref: CallerRef, linkLayer: Layer, added: Facts) {
         if (!RuntimeDataDomain.packet(ref.premise, added)) return
         check(config.run1) { "Raw call inputs are for run-1 only" }

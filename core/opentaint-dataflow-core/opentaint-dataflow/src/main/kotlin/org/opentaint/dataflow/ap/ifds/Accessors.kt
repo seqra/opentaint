@@ -9,12 +9,11 @@ sealed interface AccessPathBase {
         override fun toString(): String = "<zero>"
     }
 
-    /** Manual actions use fresh identity; generated actions use a stable key across form rebuilds. */
-    class CleanerTemporary private constructor(private val key: Any?) : AccessPathBase {
-        constructor() : this(null)
+    /** Generated actions use a stable key across form rebuilds. */
+    class CleanerTemporary private constructor(private val key: Any) : AccessPathBase {
         override fun equals(other: Any?): Boolean = this === other ||
-            (key != null && other is CleanerTemporary && key == other.key)
-        override fun hashCode(): Int = key?.hashCode() ?: System.identityHashCode(this)
+            (other is CleanerTemporary && key == other.key)
+        override fun hashCode(): Int = key.hashCode()
         override fun toString(): String = "<cleaner-temporary>"
 
         companion object {

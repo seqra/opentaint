@@ -85,7 +85,6 @@ private class MarkKeyInterner<K> {
     private val keys = ArrayList<K>()
     fun intern(key: K): Int = byKey.getOrPut(key) { keys.size.also { keys.add(key) } }
     fun key(id: Int): K = keys[id]
-    fun existingId(key: K): Int = checkNotNull(byKey[key])
 }
 
 /** Canonical immutable keys. Ownership is complete before any handle is published. */
@@ -107,8 +106,6 @@ class MarkTable(private val declarations: MarkDeclarations) {
         groups.key(id.value)
         return TaintMark(atoms.intern(MarkAtomKey.Group(id)))
     }
-    @Synchronized fun owner(full: FullMarkId): GroupId =
-        GroupId(groups.existingId(fulls.key(full.value).group))
     @Synchronized fun key(atom: TaintMark): MarkAtomKey = atoms.key(atom.id)
     @Synchronized fun name(atom: TaintMark): String = when (val key = atoms.key(atom.id)) {
         MarkAtomKey.ControlZero -> "<zero>"

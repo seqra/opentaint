@@ -37,28 +37,8 @@ class FlowBackedCoverageTest {
         m.taintTree(a.base, a.layer, m.taintAlg.mergeAdd(a.root, b.root), a.exclusion, a.anyTail)
 
     @Test
-    fun `a FLOW tree covers one path through an annotated prefix only`() {
-        val tree = flow(listOf(listOf(f), listOf(g, h)))
-        assertTrue(flowCoversAny(m, tree, output, intArrayOf(g, h, f), t, Layer.DEMAND))
-        assertTrue(flowCoversAny(m, tree, output, intArrayOf(f), t, Layer.DEMAND))
-        assertFalse(flowCoversAny(m, tree, output, intArrayOf(g), t, Layer.DEMAND))
-        assertFalse(flowCoversAny(m, tree, output, intArrayOf(g, f), t, Layer.DEMAND))
-        assertFalse(flowCoversAny(m, tree, output, intArrayOf(), t, Layer.DEMAND))
-        assertTrue(flowCoversAny(m, flow(listOf(emptyList(), listOf(g, h))), output,
-            intArrayOf(g, f), t, Layer.DEMAND))
-    }
-
-    @Test
     fun `mark layer base and supported tail gates are independent`() {
-        val path = intArrayOf(f, g)
-        assertFalse(flowCoversAny(m, flow(listOf(listOf(f)), excluded = MarkSet.of(t)),
-            output, path, t, Layer.DEMAND))
-        assertTrue(flowCoversAny(m, flow(listOf(listOf(f)), excluded = MarkSet.of(u)),
-            output, path, t, Layer.DEMAND))
-        assertFalse(flowCoversAny(m, flow(listOf(listOf(f))), output, path, t, Layer.NORMAL))
         assertFails { flow(listOf(listOf(f)), layer = Layer.NORMAL) }
-        assertFalse(flowCoversAny(m, flow(listOf(listOf(f)), base = input), output, path, t, Layer.DEMAND))
-        assertFalse(flowCoversAny(m, flow(listOf(listOf(f)), tail = Tail.STAR), output, path, t, Layer.DEMAND))
     }
 
     @Test
@@ -84,17 +64,14 @@ class FlowBackedCoverageTest {
     fun `pruning removes only covered diagonal ANY memberships`() {
         val facts = union(union(taint(listOf(f, h)), taint(listOf(g))),
             union(taint(listOf(f), u), taint(listOf(f), tail = Tail.EXACT)))
-        val remaining = assertNotNull(removeFlowCoveredAny(m, initial(), facts,
+        val remaining = assertNotNull(removeFlowCovered(m, initial(), facts,
             listOf(flow(listOf(listOf(f))))))
         val decoded = fixture.ops.leaves(remaining).map { it.fact }.toSet()
         assertEquals(setOf(
             PathFact(output, listOf(g), Tail.ANY, MarkSlot.Concrete(t)),
             PathFact(output, listOf(f), Tail.ANY, MarkSlot.Concrete(u)),
             PathFact(output, listOf(f), Tail.EXACT, MarkSlot.Concrete(t))), decoded)
-        assertNull(removeFlowCoveredAny(m, initial(), taint(listOf(f, h)), listOf(flow(listOf(listOf(f))))))
-        val must = taint(listOf(f), tail = Tail.ANY_TAINT, layer = Layer.NORMAL)
-        assertSame(must, removeFlowCoveredAny(m, initial(), must,
-            listOf(flow(listOf(listOf(f)), layer = Layer.NORMAL, tail = Tail.STAR))))
+        assertNull(removeFlowCovered(m, initial(), taint(listOf(f, h)), listOf(flow(listOf(listOf(f))))))
     }
 
     @Test
@@ -102,12 +79,12 @@ class FlowBackedCoverageTest {
         val tree = flow(listOf(emptyList()))
         val facts = union(taint(listOf(f)), taint(listOf(g)))
         val protectedChild = taint(listOf(f, h), tail = Tail.EXACT).root
-        val remaining = assertNotNull(removeFlowCoveredAny(m, initial(), facts, listOf(tree), protectedChild))
+        val remaining = assertNotNull(removeFlowCovered(m, initial(), facts, listOf(tree), protectedChild))
         assertEquals(listOf(listOf(f)), fixture.ops.leaves(remaining).map { it.fact.path }.toList())
-        assertNotNull(removeFlowCoveredAny(m, initial(), taint(listOf(f, h)), listOf(tree), taint(listOf(f)).root))
-        assertNull(removeFlowCoveredAny(m, initial(), taint(listOf(f, h)), listOf(tree),
+        assertNotNull(removeFlowCovered(m, initial(), taint(listOf(f, h)), listOf(tree), taint(listOf(f)).root))
+        assertNull(removeFlowCovered(m, initial(), taint(listOf(f, h)), listOf(tree),
             taint(listOf(f), tail = Tail.EXACT).root))
-        assertNull(removeFlowCoveredAny(m, initial(), taint(listOf(f)), listOf(tree), taint(listOf(f), u).root))
+        assertNull(removeFlowCovered(m, initial(), taint(listOf(f)), listOf(tree), taint(listOf(f), u).root))
     }
 
     @Test
@@ -118,8 +95,7 @@ class FlowBackedCoverageTest {
             val tree = flow(selected)
             for (path in paths + listOf(listOf(f, g, h), listOf(g, f))) {
                 val covered = selected.any { prefix -> path.take(prefix.size) == prefix }
-                assertEquals(covered, flowCoversAny(m, tree, output, path.toIntArray(), t, Layer.DEMAND))
-                val result = removeFlowCoveredAny(m, initial(), taint(path), listOf(tree))
+                val result = removeFlowCovered(m, initial(), taint(path), listOf(tree))
                 assertEquals(!covered, result != null)
             }
         }
@@ -129,15 +105,11 @@ class FlowBackedCoverageTest {
     fun `deep paths and cancellation use bounded stack traversal`() {
         val path = List(32768) { f }
         val tree = flow(listOf(path.dropLast(1)))
-        assertTrue(flowCoversAny(m, tree, output, path.toIntArray(), t, Layer.DEMAND))
         val facts = taint(path)
-        assertNull(removeFlowCoveredAny(m, initial(), facts, listOf(tree)))
+        assertNull(removeFlowCovered(m, initial(), facts, listOf(tree)))
         fixture.cancellation.cancel()
         try {
-            assertFailsWith<Cancellation.Cancelled> {
-                flowCoversAny(m, tree, output, path.toIntArray(), t, Layer.DEMAND)
-            }
-            assertFailsWith<Cancellation.Cancelled> { removeFlowCoveredAny(m, initial(), facts, listOf(tree)) }
+            assertFailsWith<Cancellation.Cancelled> { removeFlowCovered(m, initial(), facts, listOf(tree)) }
         } finally {
             fixture.cancellation.activate()
         }

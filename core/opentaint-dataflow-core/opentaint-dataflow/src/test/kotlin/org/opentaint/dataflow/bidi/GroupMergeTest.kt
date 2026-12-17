@@ -59,7 +59,7 @@ class GroupMergeTest {
                      layer: Layer = Layer.NORMAL, base: AccessPathBase = x): FlowTree {
         val root = Prefix()
         for (path in paths) at(root, path).flag = true
-        return m.flowTree(base, layer, e, mx, build(root, m.flowAlg) { if (it.flag) FlowLeaf.LEAF else FlowLeaf.NONE })
+        return m.flowTree(base, layer, e, mx, build(root, FlowAlgebra) { if (it.flag) FlowLeaf.LEAF else FlowLeaf.NONE })
     }
     private fun taint(vararg atoms: Atom, e: ExclusionSet = empty,
                       layer: Layer = Layer.NORMAL, base: AccessPathBase = x): TaintTree {
@@ -286,11 +286,11 @@ class GroupMergeTest {
         assertNotSame(first.taint, second.taint)
         assertSame(Reach.NORMAL, first.internIfRequired(Reach.NORMAL))
         assertSame(Reach.DEMAND, first.internIfRequired(Reach.DEMAND))
-        var flowRoot = m.flowAlg.LEAF_NODE
+        var flowRoot = FlowAlgebra.LEAF_NODE
         var taintRoot = m.taintAlg.leafNode(m.taintLeaves(marks(t.id), marks(u.id)))
         val edges = intArrayOf(f, g).sortedArray()
         repeat(16) {
-            flowRoot = m.flowAlg.node(FlowLeaf.NONE, edges, arrayOf(flowRoot, flowRoot))
+            flowRoot = FlowAlgebra.node(FlowLeaf.NONE, edges, arrayOf(flowRoot, flowRoot))
             taintRoot = m.taintAlg.node(TaintLeaves.EMPTY, edges, arrayOf(taintRoot, taintRoot))
         }
         assertTrue(flowRoot.size >= TrieInterner.SIZE_TO_FORCE_INTERN)
@@ -316,12 +316,12 @@ class GroupMergeTest {
         results.reach(Layer.NORMAL)
         results.reach(Layer.NORMAL)
         results.reach(Layer.DEMAND)
-        results.flow(Layer.NORMAL, ex(f), marks(u.id), flow(listOf(f)).root)
-        results.flow(Layer.NORMAL, ex(f, f), marks(u.id, u.id), flow(listOf(g)).root)
-        results.flow(Layer.NORMAL, ex(g), marks(u.id), flow(listOf(f)).root)
-        results.flow(Layer.NORMAL, ex(f), marks(t.id), flow(listOf(g)).root)
-        results.flow(Layer.DEMAND, ex(f), marks(u.id), flow(listOf(f)).root)
-        results.flow(Layer.DEMAND, ex(g), marks(u.id), flow(listOf(g)).root)
+        results.flow(Layer.NORMAL, ex(f), MarkExclusions.fromMarks(marks(u.id), m.marks), flow(listOf(f)).root)
+        results.flow(Layer.NORMAL, ex(f, f), MarkExclusions.fromMarks(marks(u.id, u.id), m.marks), flow(listOf(g)).root)
+        results.flow(Layer.NORMAL, ex(g), MarkExclusions.fromMarks(marks(u.id), m.marks), flow(listOf(f)).root)
+        results.flow(Layer.NORMAL, ex(f), MarkExclusions.fromMarks(marks(t.id), m.marks), flow(listOf(g)).root)
+        results.flow(Layer.DEMAND, ex(f), MarkExclusions.fromMarks(marks(u.id), m.marks), flow(listOf(f)).root)
+        results.flow(Layer.DEMAND, ex(g), MarkExclusions.fromMarks(marks(u.id), m.marks), flow(listOf(g)).root)
         results.taint(Layer.NORMAL, taint(a(emptyList(), Tail.ANY_TAINT)).root, ex(f))
         results.taint(Layer.NORMAL, taint(a(listOf(f), Tail.ANY_TAINT, u)).root, ex(g))
         results.taint(Layer.NORMAL, taint(a(listOf(f), Tail.EXACT)).root, ex(f))

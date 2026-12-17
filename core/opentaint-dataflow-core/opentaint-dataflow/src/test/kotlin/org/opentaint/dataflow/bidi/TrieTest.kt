@@ -120,16 +120,11 @@ class TrieTest {
     fun `taint descendant cover and cut preserve the specified marks`() {
         val mixed = taintAlg.leaves(marks(t, u), marks(u, v))
         assertLeaves(intArrayOf(u, v), intArrayOf(u, v), taintAlg.below(mixed))
-        assertLeaves(intArrayOf(), intArrayOf(u, v), taintAlg.belowNormal(mixed))
         assertLeaves(intArrayOf(), intArrayOf(t, u, v), taintAlg.asAny(mixed))
-        assertLeaves(intArrayOf(), intArrayOf(u, v), taintAlg.belowIn(Layer.NORMAL)(mixed))
-        assertLeaves(intArrayOf(u, v), intArrayOf(u, v), taintAlg.belowIn(Layer.DEMAND)(mixed))
         val exact = taintAlg.leaves(marks(t), MarkSet.EMPTY)
         assertSame(TaintLeaves.EMPTY, taintAlg.below(exact))
-        assertSame(TaintLeaves.EMPTY, taintAlg.belowNormal(exact))
         assertLeaves(intArrayOf(), intArrayOf(t), taintAlg.asAny(exact))
         assertSame(TaintLeaves.EMPTY, taintAlg.below(taintAlg.empty))
-        assertSame(TaintLeaves.EMPTY, taintAlg.belowNormal(taintAlg.empty))
         assertSame(TaintLeaves.EMPTY, taintAlg.asAny(taintAlg.empty))
     }
 

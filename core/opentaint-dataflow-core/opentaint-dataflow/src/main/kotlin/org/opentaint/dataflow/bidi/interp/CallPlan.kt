@@ -9,7 +9,6 @@ import org.opentaint.dataflow.bidi.ap.GroupId
 import org.opentaint.dataflow.bidi.ap.Layer
 import org.opentaint.dataflow.bidi.ap.MarkTable
 import org.opentaint.dataflow.bidi.ap.MethodKey
-import org.opentaint.ir.api.common.CommonMethod
 import java.util.AbstractMap.SimpleImmutableEntry
 
 enum class CallPoint { BEFORE, BOUND, ADDED, RETURNED, REWRITTEN, AFTER }
@@ -217,11 +216,9 @@ sealed interface CallStage {
     data class Predefined(
         override val from: CallPoint,
         override val to: CallPoint,
-        val target: CommonMethod,
-        val model: CompleteMethodSummary,
         val summary: StatementSummary,
     ) : CallStage {
-        override fun reversed(): Predefined = Predefined(to, from, target, model.reversed(), summary.reversed())
+        override fun reversed(): Predefined = Predefined(to, from, summary.reversed())
     }
 }
 
@@ -269,11 +266,6 @@ class CallPlan(
             is CallStage.Callees -> counts.include(stage.callees)
             is CallStage.Predefined -> {
                 counts.include(stage.summary)
-                counts.include(stage.model.normal)
-                counts.include(stage.model.exceptional)
-                counts.include(stage.model.touched)
-                for (schema in stage.model.normal) if (schema is SummarySchema.PrefixFlowIdentity)
-                    counts.include(schema.prefix)
             }
         }
         for (sink in sinks) counts.include(sink)

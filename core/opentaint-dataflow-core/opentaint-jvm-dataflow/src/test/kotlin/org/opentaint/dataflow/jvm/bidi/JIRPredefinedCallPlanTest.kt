@@ -23,7 +23,6 @@ class JIRPredefinedCallPlanTest : BasicTestUtils() {
     private fun model(zero: Boolean = true) = CompleteMethodSummary(
         normal = (if (zero) listOf(SummarySchema.ZeroIdentity) else emptyList()) +
             SummarySchema.PrefixFlowIdentity(STATIC, listOf(ClassStaticAccessor("Registry"))),
-        touched = setOf(STATIC),
     )
     private fun target(model: CompleteMethodSummary): JIRMethod =
         object : JIRMethod by v.method("target"), PredefinedSummaryMethod {
@@ -42,8 +41,6 @@ class JIRPredefinedCallPlanTest : BasicTestUtils() {
             it.kind == StageKind.UNRESOLVED || it.kind == StageKind.CONSTRUCTOR
         })
         val stage = plan.stages.filterIsInstance<CallStage.Predefined>().single()
-        assertSame(target, stage.target)
-        assertSame(model, stage.model)
         assertEquals(CallPoint.ADDED, stage.from)
         assertEquals(CallPoint.RETURNED, stage.to)
         assertTrue(STATIC in plan.touched)
@@ -70,7 +67,7 @@ class JIRPredefinedCallPlanTest : BasicTestUtils() {
         val target = target(model(false))
         val plan = v.builder(resolutions = listOf(resolution(target), v.resolved())).build()
         assertEquals(listOf(v.key("target")), plan.stages.filterIsInstance<CallStage.Callees>().single().callees)
-        assertEquals(listOf(target), plan.stages.filterIsInstance<CallStage.Predefined>().map { it.target })
+        assertEquals(1, plan.stages.count { it is CallStage.Predefined })
         assertTrue(plan.zeroCanReturn)
         assertTrue(plan.stages.filterIsInstance<CallStage.Edges>().none { it.kind == StageKind.UNRESOLVED })
     }
@@ -83,7 +80,7 @@ class JIRPredefinedCallPlanTest : BasicTestUtils() {
         val ref = object : TypedMethodRef { override val name = typed.name; override val method = typed }
         val statement = JIRAssignInst(original.location, original.lhv, JIRStaticCallExpr(ref, call.args))
         val plan = v.builder(statement, resolutions = listOf(MethodResolutionResult.MethodResolutionFailed)).build()
-        assertSame(target, plan.stages.filterIsInstance<CallStage.Predefined>().single().target)
+        assertEquals(1, plan.stages.count { it is CallStage.Predefined })
         assertTrue(plan.stages.filterIsInstance<CallStage.Edges>().none { it.kind == StageKind.UNRESOLVED })
     }
 

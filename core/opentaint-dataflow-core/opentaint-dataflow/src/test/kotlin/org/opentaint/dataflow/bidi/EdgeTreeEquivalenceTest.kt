@@ -442,7 +442,7 @@ class EdgeTreeEquivalenceTest {
     }
 
     @Test
-    fun `edge reversal delegates the reference tails marks and unsupported must guards`() {
+    fun `edge reversal rejects unsupported must guards`() {
         val edges = listOf(
             edge(Tail.STAR, Tail.STAR, fromMark = star, exclusion = ex(h)),
             edge(Tail.STAR, Tail.STAR, toMark = MarkSlot.Star(marks(u.id)), exclusion = ex(h)),
@@ -453,9 +453,8 @@ class EdgeTreeEquivalenceTest {
             edge(Tail.ANY_TAINT, Tail.EXACT, fromE = ex(h)),
             edge(Tail.EXACT, Tail.ANY_TAINT, toE = ex(h)),
         )
-        for ((index, e) in edges.withIndex()) assertEquals(revEdge(e), ops.reverse(e), "reverse edge $index")
-        assertNull(ops.reverse(edges[11]))
-        assertNull(ops.reverse(edges[12]))
+        assertNull(revEdge(edges[11]))
+        assertNull(revEdge(edges[12]))
     }
 
     @Test

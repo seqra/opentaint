@@ -19,8 +19,6 @@ class FormsCache<F : Any>(
     private val statistics: FormCacheStatistics? = null,
     private val reverse: (F) -> F,
 ) {
-    constructor(size: Int, reverse: (F) -> F) : this(size, null, null, reverse)
-
     init { require(size >= 0) { "A form cache size must be nonnegative" } }
     private val slots = AtomicReferenceArray<FormSlot<F>?>(size)
     private val groupSlots = AtomicReferenceArray<FormSlot<F>?>(size)
@@ -87,10 +85,6 @@ class FormsCache<F : Any>(
         }
     }
 
-    fun <R> withForm(slot: Int, direction: Direction, forward: () -> F, use: (F) -> R): R {
-        return withForm(slot, direction, RuleView.FULL, forward, use)
-    }
-
     fun <R> withForm(slot: Int, direction: Direction, view: RuleView, forward: () -> F, use: (F) -> R): R {
         require(slot in 0 until size) { "A form slot must be within the cache" }
         statistics?.access()
@@ -103,12 +97,6 @@ class FormsCache<F : Any>(
             statistics?.unpin()
         }
     }
-
-    fun get(slot: Int, direction: Direction, forward: () -> F): F =
-        withForm(slot, direction, forward) { it }
-
-    fun get(slot: Int, direction: Direction, view: RuleView, forward: () -> F): F =
-        withForm(slot, direction, view, forward) { it }
 }
 
 /** Cached language forms retain method and context ownership. */
@@ -149,29 +137,13 @@ interface MethodForms {
 /** The run reads forward or reversed cached forms through this direction view. */
 class DirectedForms(val interp: Interpreter, val direction: Direction, private val forms: (MethodKey) -> MethodForms,
                     val ruleView: RuleView) {
-    constructor(interp: Interpreter, direction: Direction, forms: (MethodKey) -> MethodForms) :
-        this(interp, direction, forms, RuleView.FULL)
     private val forward get() = direction == Direction.FORWARD
     fun isBaseRelevant(m: MethodKey, s: CommonInst, base: org.opentaint.dataflow.ap.ifds.AccessPathBase): Boolean =
         forms(m).isBaseRelevant(direction, s, base, ruleView)
     fun startNodes(m: MethodKey, zero: Boolean): List<CommonInst> =
         if (forward) listOf(interp.entryNode(m)) else interp.exitNodes(m).filter { zero || !it.exceptional }.map { it.node }
-    fun startRules(m: MethodKey, node: CommonInst): RuleStatement =
-        if (forward) entryRules(m, Direction.FORWARD) else exitRules(m, Direction.BACKWARD, node).rules
-    fun statement(m: MethodKey, s: CommonInst) = if (ruleView == RuleView.FULL)
-        forms(m).statement(direction, s) else forms(m).statement(direction, s, ruleView)
-    fun call(m: MethodKey, s: CommonInst, c: CommonCallExpr) = if (ruleView == RuleView.FULL)
-        forms(m).call(direction, s, c) else forms(m).call(direction, s, c, ruleView)
     fun endNodes(m: MethodKey): List<CommonInst> =
         if (forward) interp.exitNodes(m).filter { !it.exceptional }.map { it.node } else listOf(interp.entryNode(m))
-    fun endRules(m: MethodKey, node: CommonInst): ExitRules =
-        if (forward) exitRules(m, Direction.FORWARD, node)
-        else ExitRules(entryRules(m, Direction.BACKWARD), globalStateDrop = false, entryMarks = emptySet())
-
-    private fun entryRules(m: MethodKey, d: Direction) = if (ruleView == RuleView.FULL)
-        forms(m).entryRules(d) else forms(m).entryRules(d, ruleView)
-    private fun exitRules(m: MethodKey, d: Direction, s: CommonInst) = if (ruleView == RuleView.FULL)
-        forms(m).exitRules(d, s) else forms(m).exitRules(d, s, ruleView)
     private fun <R> withEntry(m: MethodKey, d: Direction, use: (RuleStatement) -> R): R =
         if (ruleView == RuleView.FULL) forms(m).withEntryRules(d, use) else forms(m).withEntryRules(d, ruleView, use)
     private fun <R> withExit(m: MethodKey, d: Direction, s: CommonInst, use: (ExitRules) -> R): R =

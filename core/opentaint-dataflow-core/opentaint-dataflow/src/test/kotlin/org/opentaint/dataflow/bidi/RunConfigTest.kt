@@ -89,7 +89,7 @@ class RunConfigTest {
     }
 
     @Test fun `shared services retain analysis owners and create one usable dispatcher`(): Unit = runBlocking {
-        f.shared(threads = 2, cancellationTimeout = 2.seconds, diagnostics = true).use { shared ->
+        f.shared(threads = 2, cancellationTimeout = 2.seconds).use { shared ->
             assertSame(f.manager, shared.ap)
             assertSame(f.ops, shared.ops)
             assertSame(f.interpreter, shared.interpreter)
@@ -102,7 +102,6 @@ class RunConfigTest {
             assertSame(f.unitResolver, shared.unitResolver)
             assertSame(f.cancellation, shared.cancellation)
             assertEquals(2.seconds, shared.cancellationTimeout)
-            assertTrue(shared.diagnostics)
             assertNull(shared.unresolvedObserver)
             assertTrue(withContext(shared.dispatcher) { Thread.currentThread().name.startsWith("bidi-worker") })
         }

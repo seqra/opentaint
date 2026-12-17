@@ -30,9 +30,9 @@ class BlockHandOffTest {
     @Test fun `forward block demands reverse both control ports and whole paired AP rows`() {
         val initial = ap.initial(arg)
         val rows = RunSummaryStore(ap).apply {
-            addAdmitted(initial, raw(ret, Layer.DEMAND))
+            addAdmittedAll(initial, raw(ret, Layer.DEMAND)).singleOrNull()
             // A NORMAL singleton does not create a second continuation row.
-            addAdmitted(initial, raw(p(AccessPathBase.Return), Layer.NORMAL))
+            addAdmittedAll(initial, raw(p(AccessPathBase.Return), Layer.NORMAL)).singleOrNull()
         }
         val builder = DemandStore.Builder(ap)
         val counts = LinkedHashMap<MethodKey, Int>()
@@ -56,7 +56,7 @@ class BlockHandOffTest {
     }
 
     @Test fun `normal backward ZERO rows retain existing source continuation selection`() {
-        val rows = RunSummaryStore(ap).apply { addAdmitted(ap.zero, raw(arg, Layer.NORMAL)) }
+        val rows = RunSummaryStore(ap).apply { addAdmittedAll(ap.zero, raw(arg, Layer.NORMAL)).singleOrNull() }
         val builder = DemandStore.Builder(ap)
         val counts = LinkedHashMap<MethodKey, Int>()
         projectBlockHandOff(ap, Direction.BACKWARD,
@@ -71,7 +71,7 @@ class BlockHandOffTest {
         val i1 = ap.initial(arg)
         val i2 = ap.initial(p(AccessPathBase.Argument(1)))
         val nd = ap.premiseOf(listOf(i1, i2))
-        val rows = RunSummaryStore(ap).apply { addAdmitted(nd, raw(p(AccessPathBase.Return), Layer.NORMAL)) }
+        val rows = RunSummaryStore(ap).apply { addAdmittedAll(nd, raw(p(AccessPathBase.Return), Layer.NORMAL)).singleOrNull() }
         val builder = DemandStore.Builder(ap)
         val counts = LinkedHashMap<MethodKey, Int>()
         // The second offer is a duplicate, not another unit of guidance.

@@ -1,5 +1,7 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
+import org.opentaint.dataflow.bidi.fixtures.emit
 import org.opentaint.dataflow.bidi.fixtures.testApManager
 import org.opentaint.dataflow.bidi.fixtures.TestMark
 import org.opentaint.dataflow.bidi.fixtures.testDeclarations
@@ -75,9 +77,9 @@ class GroupedMarkViewsTest {
     }
 
     @Test fun `typed exclusion union intersection and extension-safe subset follow denotation`() {
-        val eg = MarkExclusions.of(m.marks, g)
-        val eu = MarkExclusions.of(m.marks, u)
-        val ev = MarkExclusions.of(m.marks, v)
+        val eg = MarkExclusions.fromMarks(MarkSet.of(g), m.marks)
+        val eu = MarkExclusions.fromMarks(MarkSet.of(u), m.marks)
+        val ev = MarkExclusions.fromMarks(MarkSet.of(v), m.marks)
         assertTrue(t in eg)
         assertTrue(u in eg)
         assertFalse(v in eg)
@@ -86,7 +88,7 @@ class GroupedMarkViewsTest {
         assertEquals(MarkExclusions.EMPTY, eg.intersect(ev))
         assertEquals(eg, eg.union(eu))
         assertTrue(eu.isSubsetOf(eg))
-        assertFalse(eg.isSubsetOf(MarkExclusions.of(m.marks, listOf(t, u))))
+        assertFalse(eg.isSubsetOf(MarkExclusions.fromMarks(MarkSet(listOf(t, u).map { it.id }.toIntArray()), m.marks)))
         val late = m.marks.full("late-outer")
         assertTrue(late in eg)
     }
@@ -122,7 +124,7 @@ class GroupedMarkViewsTest {
 
     @Test fun `an already excluded group still produces its required FLOW interest`() {
         val flow = m.flowTree(x, Layer.NORMAL, ExclusionSet.Empty,
-            MarkExclusions.of(m.marks, g), FlowAlgebra.LEAF_NODE, Tail.STAR)
+            MarkExclusions.fromMarks(MarkSet.of(g), m.marks), FlowAlgebra.LEAF_NODE, Tail.STAR)
         val checked = ops.checkMark(flow, Pattern(p(x, t), ExclusionSet.Empty), group)
         assertEquals(g, assertIs<MarkCheck.Request>(checked).mark)
         val out = CollectingOut()
@@ -138,7 +140,7 @@ class GroupedMarkViewsTest {
         val flow = m.flowTree(x, Layer.NORMAL, ExclusionSet.Empty, MarkExclusions.EMPTY,
             FlowAlgebra.prepend(m, m.path(listOf(f)), FlowAlgebra.LEAF_NODE), Tail.STAR)
         val edge = PathEdge(PathFact(x, listOf(k), Tail.STAR, MarkSlot.STAR),
-            PathFact(y, emptyList(), Tail.STAR, MarkSlot.Star(MarkExclusions.of(m.marks, t))), ExclusionSet.Empty)
+            PathFact(y, emptyList(), Tail.STAR, MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(t), m.marks))), ExclusionSet.Empty)
         val out = CollectingOut()
         ops.applyEdge(flow, m.initial(x, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR),
             edge, false, group, out)
@@ -157,7 +159,7 @@ class GroupedMarkViewsTest {
 
     @Test fun `an inherited group exclusion rejects every later full member in record application`() {
         val edge = PathEdge(PathFact(x, emptyList(), Tail.STAR, MarkSlot.STAR),
-            PathFact(y, emptyList(), Tail.STAR, MarkSlot.Star(MarkExclusions.of(m.marks, g))), ExclusionSet.Empty)
+            PathFact(y, emptyList(), Tail.STAR, MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(g), m.marks))), ExclusionSet.Empty)
         val initial = m.initial(x, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)
         for (atom in listOf(t, u, v)) {
             val out = CollectingOut()

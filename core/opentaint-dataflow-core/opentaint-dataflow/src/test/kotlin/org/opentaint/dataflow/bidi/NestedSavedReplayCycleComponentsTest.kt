@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
@@ -34,7 +35,7 @@ class NestedSavedReplayCycleComponentsTest {
             assertEquals(Layer.DEMAND, out.data.single().layer)
             assertEquals(f.pattern(to, tail = Tail.ANY, mark = MarkSlot.STAR), f.ops.leaves(out.data.single()).single())
             val nativeInitial = f.manager.initial(read)
-            assertFalse(app.applyCurrent(actual, initial, nativeInitial,
+            assertFalse(f.ops.applyCurrent(ApMode(false, direction, 8), actual, initial, nativeInitial,
                 f.fact(to, tail = Tail.STAR, mark = MarkSlot.STAR), Out()))
             // K8 (spec/summary-application.md §3.1) at the loop observation: the same-direction record below the STAR
             // leaf is read from above, and its result is D.

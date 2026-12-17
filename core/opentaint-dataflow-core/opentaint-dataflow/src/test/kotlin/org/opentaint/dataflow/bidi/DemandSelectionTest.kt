@@ -15,6 +15,10 @@ import kotlin.test.assertTrue
 
 /** Structural demand selection reads raw headers before restriction or native read-view conversion. */
 class DemandSelectionTest {
+    /** The handoff selection of one summary (the live truth table). */
+    private fun demandPart(premise: PremiseKey, g: Facts, direction: Direction): Facts? =
+        g.takeIf { selectedForHandoff(premise, it.layer, direction) }
+
     private val manager = testApManager(Cancellation())
     private val ops = ApOps(manager)
     private val x = AccessPathBase.Argument(0)
@@ -66,7 +70,7 @@ class DemandSelectionTest {
             (direction == Direction.BACKWARD && premise.isZero)
     private fun check(premise: PremiseKey, summary: Facts, direction: Direction) {
         val selected = expected(premise, summary, direction)
-        val actual = ops.demandPart(premise, summary, direction)
+        val actual = demandPart(premise, summary, direction)
         if (selected) assertSame(summary, actual) else assertNull(actual)
         for (leaf in decode(summary)) {
             assertEquals(selected, demandSelected(premise, leaf, direction))
@@ -81,10 +85,10 @@ class DemandSelectionTest {
     fun `raw layer and backward zero select whole summary values`() {
         val initial = manager.initial(AccessPathBase.Argument(0), null, Tail.STAR,
             ExclusionSet.Empty, MarkSlot.STAR)
-        assertNull(ops.demandPart(initial, Reach.NORMAL, Direction.FORWARD))
-        assertSame(Reach.DEMAND, ops.demandPart(initial, Reach.DEMAND, Direction.FORWARD))
-        assertNull(ops.demandPart(manager.zero, Reach.NORMAL, Direction.FORWARD))
-        assertSame(Reach.NORMAL, ops.demandPart(manager.zero, Reach.NORMAL, Direction.BACKWARD))
+        assertNull(demandPart(initial, Reach.NORMAL, Direction.FORWARD))
+        assertSame(Reach.DEMAND, demandPart(initial, Reach.DEMAND, Direction.FORWARD))
+        assertNull(demandPart(manager.zero, Reach.NORMAL, Direction.FORWARD))
+        assertSame(Reach.NORMAL, demandPart(manager.zero, Reach.NORMAL, Direction.BACKWARD))
     }
 
     @Test
@@ -100,7 +104,7 @@ class DemandSelectionTest {
         val exactLeaf = manager.taintLeaves(manager.markSetOf(u), MarkSet.EMPTY)
         val mixedLeaf = manager.taintLeaves(manager.markSetOf(t), manager.markSetOf(u))
         val taintRoot = manager.taintAlg.node(mixedLeaf, intArrayOf(f), arrayOf(manager.taintAlg.leafNode(exactLeaf)))
-        val flowRoot = manager.flowAlg.node(FlowLeaf.LEAF, intArrayOf(f), arrayOf(FlowAlgebra.LEAF_NODE))
+        val flowRoot = FlowAlgebra.node(FlowLeaf.LEAF, intArrayOf(f), arrayOf(FlowAlgebra.LEAF_NODE))
         val summaries = listOf<Facts>(Reach.NORMAL, Reach.DEMAND) + Layer.entries.flatMap { layer ->
             listOf(manager.flowTree(y, layer, ex(g), manager.markSetOf(u), flowRoot),
                 manager.taintTree(y, layer, taintRoot, ex(g)),
@@ -122,7 +126,7 @@ class DemandSelectionTest {
             val view = requireNotNull(reverseRecordLeaf(Direction.FORWARD, source, target))
             assertTrue(r1Eligible(premise, target, Direction.FORWARD))
             assertFalse(demandSelected(premise, target, Direction.FORWARD))
-            assertNull(ops.demandPart(premise, native, Direction.FORWARD))
+            assertNull(demandPart(premise, native, Direction.FORWARD))
             if (source.fact.tail == Tail.ANY_TAINT) assertTrue(view.result.demand)
             else assertFalse(view.result.demand)
             assertEquals(Layer.NORMAL, native.layer)
@@ -137,7 +141,7 @@ class DemandSelectionTest {
             arrayOf(manager.taintAlg.leafNode(manager.taintLeaves(MarkSet.EMPTY, manager.markSetOf(t)))))
         val normal = manager.taintTree(y, Layer.NORMAL, root, ex(g))
         val demand = DemandPattern(p(emptyList(), Tail.ANY, MarkSlot.Concrete(t)), p(listOf(f), Tail.STAR, exclusion = ex(h), base = y))
-        assertNull(ops.demandPart(single, normal, Direction.FORWARD))
+        assertNull(demandPart(single, normal, Direction.FORWARD))
         val narrowed = ops.restrict(single, normal, demand)
         assertEquals(setOf(empty, ex(g)), narrowed.map { (it as TaintTree).exclusion }.toSet(),
             "An abstract STAR exit demand ignores its field exclusion; raw result E remains")
@@ -150,12 +154,12 @@ class DemandSelectionTest {
         assertEquals(ex(g), single.exclusion)
         for (piece in narrowed) {
             assertEquals(Layer.NORMAL, piece.layer)
-            assertNull(ops.demandPart(single, piece, Direction.FORWARD))
+            assertNull(demandPart(single, piece, Direction.FORWARD))
         }
         val second = initial(listOf(g), Tail.EXACT, MarkSlot.Concrete(u), base = y)
         val several = manager.premiseOf(listOf(single, second))
-        assertSame(normal, ops.demandPart(several, normal, Direction.FORWARD))
-        for (piece in narrowed) assertSame(piece, ops.demandPart(several, piece, Direction.FORWARD))
+        assertSame(normal, demandPart(several, normal, Direction.FORWARD))
+        for (piece in narrowed) assertSame(piece, demandPart(several, piece, Direction.FORWARD))
     }
 
     @Test
@@ -164,7 +168,7 @@ class DemandSelectionTest {
         val leaves = manager.taintLeaves(manager.markSetOf(t), manager.markSetOf(u))
         var taintRoot = manager.taintAlg.leafNode(leaves)
         repeat(62) {
-            flowRoot = manager.flowAlg.node(FlowLeaf.NONE, intArrayOf(f, g), arrayOf(flowRoot, flowRoot))
+            flowRoot = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f, g), arrayOf(flowRoot, flowRoot))
             taintRoot = manager.taintAlg.node(TaintLeaves.EMPTY, intArrayOf(f, g), arrayOf(taintRoot, taintRoot))
         }
         assertEquals(Long.MAX_VALUE, flowRoot.size)
@@ -177,19 +181,19 @@ class DemandSelectionTest {
             val flag = manager.flowTree(y, layer, ex(g), manager.markSetOf(u), flowRoot)
             val taint = manager.taintTree(y, layer, taintRoot, ex(g))
             if (layer == Layer.DEMAND) {
-                assertSame(flag, ops.demandPart(flowPremise, flag, direction))
-                assertSame(taint, ops.demandPart(taintPremise, taint, direction))
+                assertSame(flag, demandPart(flowPremise, flag, direction))
+                assertSame(taint, demandPart(taintPremise, taint, direction))
             } else {
-                assertNull(ops.demandPart(flowPremise, flag, direction))
-                assertNull(ops.demandPart(taintPremise, taint, direction))
+                assertNull(demandPart(flowPremise, flag, direction))
+                assertNull(demandPart(taintPremise, taint, direction))
             }
-            assertSame(taint, ops.demandPart(several, taint, direction))
+            assertSame(taint, demandPart(several, taint, direction))
             assertNull(flowRoot.allLeaves)
             assertNull(taintRoot.allLeaves)
         }
         val seed = manager.taintTree(y, Layer.NORMAL, taintRoot, ex(g))
-        assertSame(seed, ops.demandPart(manager.zero, seed, Direction.BACKWARD))
-        assertNull(ops.demandPart(manager.zero, seed, Direction.FORWARD))
+        assertSame(seed, demandPart(manager.zero, seed, Direction.BACKWARD))
+        assertNull(demandPart(manager.zero, seed, Direction.FORWARD))
         assertNull(taintRoot.allLeaves)
     }
 
@@ -204,13 +208,13 @@ class DemandSelectionTest {
         val several = manager.premiseOf(listOf(single, second))
         val normal = manager.taintTree(y, Layer.NORMAL, root, ex(g))
         val demand = manager.taintTree(y, Layer.DEMAND, root)
-        assertNull(ops.demandPart(single, normal, Direction.FORWARD))
-        val selectedNormal = requireNotNull(ops.demandPart(several, normal, Direction.FORWARD)) as TaintTree
+        assertNull(demandPart(single, normal, Direction.FORWARD))
+        val selectedNormal = requireNotNull(demandPart(several, normal, Direction.FORWARD)) as TaintTree
         assertSame(normal, selectedNormal)
         assertSame(root, selectedNormal.root)
         assertEquals(ex(g), selectedNormal.exclusion)
         assertEquals(Layer.NORMAL, selectedNormal.layer)
-        assertSame(demand, ops.demandPart(single, demand, Direction.FORWARD))
+        assertSame(demand, demandPart(single, demand, Direction.FORWARD))
         assertEquals(empty, demand.exclusion)
         assertNull(root.allLeaves)
     }

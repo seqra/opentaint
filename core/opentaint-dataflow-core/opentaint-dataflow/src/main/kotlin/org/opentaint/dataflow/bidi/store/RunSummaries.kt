@@ -12,10 +12,6 @@ class RunSummaryStore(private val m: ApManager, private val handoffCover: Boolea
     private val backed = FlowBackedSummaries(m)
 
     /** Add a candidate only after the actor has completed demand restriction. */
-    fun addAdmitted(premise: PremiseKey, g: Facts): Facts? = addAdmittedAll(premise,g).also {
-        check(it.size <= 1) { "Use addAdmittedAll for multi-packet deltas" }
-    }.singleOrNull()
-
     fun addAdmittedAll(premise: PremiseKey, g: Facts): List<Facts> {
         m.cancellation.checkpoint()
         if (!RuntimeDataDomain.packet(premise, g)) return emptyList()

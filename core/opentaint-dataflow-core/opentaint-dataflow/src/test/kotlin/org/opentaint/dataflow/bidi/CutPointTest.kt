@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.addRootZero
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.Accessor
 import org.opentaint.dataflow.ap.ifds.FactTypeChecker
@@ -162,7 +163,7 @@ class CutPointTest {
                 initialX to Conclusion(PathFact(x, listOf(g), Tail.EXACT, mt), ExclusionSet.Empty, false),
             )
             assertEquals(backExpected, methodEntries(f.ops, f.completedBoundary(backward)))
-            assertEquals(setOf(Triple(f.key, f.inst(0), deep.forward)), assertNotNull(backward.sourceHits).entries().toSet())
+            assertEquals(setOf(Triple(f.key, f.inst(0), deep.forward)), assertNotNull(backward.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
             assertTrue(f.cuts.any { it.first == Cut.ENTRY_RULES && it.second === Reach.NORMAL })
             assertTrue(f.requests.isEmpty())
         }

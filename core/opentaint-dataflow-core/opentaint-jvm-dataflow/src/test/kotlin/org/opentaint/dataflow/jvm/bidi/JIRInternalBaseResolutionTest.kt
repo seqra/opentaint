@@ -23,7 +23,7 @@ class JIRInternalBaseResolutionTest {
     @Test
     fun `explicit base resolution rejects internal bases for every position shape`() {
         for (position in positions) {
-            for (base in listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary())) {
+            for (base in listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary.keyed(Any()))) {
                 assertFailsWith<IllegalStateException> { position.resolveAp(base) }
             }
         }

@@ -11,7 +11,7 @@ class DeltaWorklistTest {
     private val f = StoreFixtures()
     private val premise = f.manager.initial(f.pattern())
     private fun edge(index: Int, layer: Layer = Layer.NORMAL) = EdgeDelta(premise, f.inst(index), f.fact(layer = layer))
-    private fun zero(index: Int, layer: Layer = Layer.NORMAL) = EdgeDelta(f.manager.zero, f.inst(index), f.ops.zero(layer))
+    private fun zero(index: Int, layer: Layer = Layer.NORMAL) = EdgeDelta(f.manager.zero, f.inst(index), Reach.of(layer))
     private fun flow(index: Int, layer: Layer = Layer.NORMAL) = EdgeDelta(
         f.manager.initial(f.pattern(tail = Tail.STAR, mark = MarkSlot.STAR)),
         f.inst(index), f.fact(tail = Tail.STAR, mark = MarkSlot.STAR, layer = layer))
@@ -20,7 +20,6 @@ class DeltaWorklistTest {
         val work = DeltaWorklist()
         assertTrue(work.isEmpty)
         assertFalse(work.hasZeroWork)
-        assertEquals(0, work.size)
         assertFails { work.removeNext() }
     }
 
@@ -33,7 +32,6 @@ class DeltaWorklistTest {
         val zeroA = zero(5)
         val zeroB = zero(6, Layer.DEMAND)
         listOf(taintA, flowA, zeroA, taintB, flowB, zeroB).forEach(work::add)
-        assertEquals(6, work.size)
         for (expected in listOf(zeroB, zeroA)) {
             assertTrue(work.hasZeroWork)
             assertSame(expected, work.removeNext())
@@ -72,7 +70,6 @@ class DeltaWorklistTest {
         assertEquals(first, equal)
         work.add(first)
         work.add(equal)
-        assertEquals(2, work.size)
         assertSame(equal, work.removeNext())
         assertSame(first, work.removeNext())
         assertTrue(work.isEmpty)
@@ -89,7 +86,6 @@ class DeltaWorklistTest {
         assertNotEquals(plain, protected)
         work.add(plain)
         work.add(protected)
-        assertEquals(2, work.size)
         assertSame(protected, work.removeNext())
         assertSame(plain, work.removeNext())
         assertTrue(work.isEmpty)
@@ -112,7 +108,7 @@ class DeltaWorklistTest {
 
     @Test fun `zero priority requires both a zero premise and a REACH conclusion`() {
         val work = DeltaWorklist(flowFirst = true)
-        val nonzeroReach = EdgeDelta(premise, f.inst(1), f.ops.zero(Layer.DEMAND))
+        val nonzeroReach = EdgeDelta(premise, f.inst(1), Reach.of(Layer.DEMAND))
         val zeroTaint = EdgeDelta(f.manager.zero, f.inst(2), f.fact())
         work.add(nonzeroReach)
         work.add(zeroTaint)
@@ -135,12 +131,10 @@ class DeltaWorklistTest {
         val work = DeltaWorklist(flowFirst = true)
         val values = listOf(edge(1), flow(2), zero(3))
         values.forEach(work::add)
-        assertEquals(3, work.size)
         assertTrue(work.hasZeroWork)
         work.clear()
         assertTrue(work.isEmpty)
         assertFalse(work.hasZeroWork)
-        assertEquals(0, work.size)
         assertFails { work.removeNext() }
         values.forEach(work::add)
         for (expected in values.reversed()) assertSame(expected, work.removeNext())

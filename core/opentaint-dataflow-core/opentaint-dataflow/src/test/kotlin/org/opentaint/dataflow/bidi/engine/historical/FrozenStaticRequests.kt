@@ -50,12 +50,21 @@ internal class FrozenStaticRequests private constructor(
     private val checkpoint: () -> Unit,
 ) : FrozenRequestBase {
     private fun common(cls: Int): RequestMarkSet = commonByClass[cls] ?: root
+    /** The union of a class-common row and a field row: the same marks as the old borrowed union view. */
+    private fun union(a: RequestMarkSet, b: RequestMarkSet): ImmutableRequestMarks = when {
+        a.isEmpty -> b
+        b.isEmpty || a === b -> a
+        else -> RequestMarkSetBuilder().apply {
+            a.forEachMark { checkpoint(); add(it) }
+            b.forEachMark { checkpoint(); add(it) }
+        }.build()
+    }
     override val isEmpty: Boolean get() = false
     override fun hasRow(slot: Run1Slot): Boolean = slot is Run1Slot.StaticField && slot in selected &&
         (!common(slot.cls).isEmpty || byField[slot]?.isEmpty == false)
     override fun borrow(slot: Run1Slot): ImmutableRequestMarks {
         if (slot !is Run1Slot.StaticField || !hasRow(slot)) return RequestMarkSet.EMPTY
-        return distinctUnionView(common(slot.cls), byField[slot] ?: RequestMarkSet.EMPTY, checkpoint)
+        return union(common(slot.cls), byField[slot] ?: RequestMarkSet.EMPTY)
     }
     override fun forEachStaticRow(checkpoint: () -> Unit, visit: (Run1Slot.StaticField) -> Unit) {
         for (slot in selected) { checkpoint(); if (hasRow(slot)) visit(slot) }
@@ -93,7 +102,7 @@ internal class FrozenStaticRequests private constructor(
                 check(slot in selected)
                 val common = frozenCommon[slot.cls] ?: root
                 var additional = 0L
-                marks.forEachId { id -> checkpoint(); if (!common.containsId(id)) additional++ }
+                marks.forEachMark { checkpoint(); if (!common.containsId(it.id)) additional++ }
                 if (additional != 0L) {
                     sparse[slot] = marks // partial overlaps remain views; no residual array
                     members = Math.addExact(members, additional)

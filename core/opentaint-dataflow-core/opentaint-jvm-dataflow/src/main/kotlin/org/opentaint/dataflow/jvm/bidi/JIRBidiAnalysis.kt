@@ -82,10 +82,6 @@ class JIRBidiAnalysis internal constructor(
 
     private var prescan: PrescanResult? = null
 
-    override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>) {
-        error("JVM bidi gathering requires the successfully joined resolved prescan graph")
-    }
-
     /** Preparation consumes the caller total budget; the caller passes its remaining budget to run. */
     override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>,
                         graph: ResolvedPrescanGraph) {

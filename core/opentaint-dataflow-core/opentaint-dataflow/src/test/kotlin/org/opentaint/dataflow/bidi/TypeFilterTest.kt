@@ -56,7 +56,7 @@ class TypeFilterTest {
         val root = Prefix()
         for (path in paths) at(root, path).flag = true
         return m.flowTree(x, layer, exclusion, marks(u.id),
-            build(root, m.flowAlg) { if (it.flag) FlowLeaf.LEAF else FlowLeaf.NONE })
+            build(root, FlowAlgebra) { if (it.flag) FlowLeaf.LEAF else FlowLeaf.NONE })
     }
     private fun c(path: List<Int>, tail: Tail, mark: TaintMark = t) =
         Conclusion(PathFact(x, path, tail, MarkSlot.Concrete(mark)), empty, false)
@@ -237,8 +237,8 @@ class TypeFilterTest {
 
     @Test
     fun `shared subtree filtering is keyed by both node and filter identity`() {
-        val suffix = m.flowAlg.node(FlowLeaf.LEAF, intArrayOf(g), arrayOf(FlowAlgebra.LEAF_NODE))
-        val root = m.flowAlg.node(FlowLeaf.NONE, intArrayOf(f, h), arrayOf(suffix, suffix))
+        val suffix = FlowAlgebra.node(FlowLeaf.LEAF, intArrayOf(g), arrayOf(FlowAlgebra.LEAF_NODE))
+        val root = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f, h), arrayOf(suffix, suffix))
         val input = m.flowTree(x, Layer.NORMAL, ex(g), marks(u.id), root)
         val reject = filter { FactTypeChecker.FilterResult.Reject }
         val accept = filter { FactTypeChecker.FilterResult.Accept }
@@ -254,8 +254,8 @@ class TypeFilterTest {
 
     @Test
     fun `shared removed subtree is evaluated once including a cached null result`() {
-        val suffix = m.flowAlg.node(FlowLeaf.NONE, intArrayOf(g), arrayOf(FlowAlgebra.LEAF_NODE))
-        val root = m.flowAlg.node(FlowLeaf.NONE, intArrayOf(f, h), arrayOf(suffix, suffix))
+        val suffix = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(g), arrayOf(FlowAlgebra.LEAF_NODE))
+        val root = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f, h), arrayOf(suffix, suffix))
         val input = m.flowTree(x, Layer.NORMAL, empty, MarkSet.EMPTY, root)
         var roots = 0
         var shared = 0
@@ -284,7 +284,7 @@ class TypeFilterTest {
     fun `deep path filtering and element policies use bounded stack and exact element depth`() {
         val depth = 32768
         var flag = FlowAlgebra.LEAF_NODE
-        repeat(depth) { flag = m.flowAlg.node(FlowLeaf.NONE, intArrayOf(f), arrayOf(flag)) }
+        repeat(depth) { flag = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f), arrayOf(flag)) }
         val input = m.flowTree(x, Layer.NORMAL, empty, MarkSet.EMPTY, flag)
         var checks = 0
         val next = object : FactTypeChecker.FactApFilter {
@@ -313,7 +313,7 @@ class TypeFilterTest {
     fun `filter and policy walks observe cancellation during deep operations`() {
         val depth = 32768
         var flag = FlowAlgebra.LEAF_NODE
-        repeat(depth) { flag = m.flowAlg.node(FlowLeaf.NONE, intArrayOf(f), arrayOf(flag)) }
+        repeat(depth) { flag = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f), arrayOf(flag)) }
         val input = m.flowTree(x, Layer.NORMAL, empty, MarkSet.EMPTY, flag)
         var checks = 0
         val next = object : FactTypeChecker.FactApFilter {

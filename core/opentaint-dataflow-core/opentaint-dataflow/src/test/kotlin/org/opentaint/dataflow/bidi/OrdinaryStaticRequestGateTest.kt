@@ -37,7 +37,7 @@ class OrdinaryStaticRequestGateTest {
     private fun flow(vararg paths: List<Int>, base: AccessPathBase = STATIC,
                      layer: Layer = Layer.NORMAL, exclusion: ExclusionSet = empty,
                      mx: MarkSet = MarkSet.EMPTY): FlowTree {
-        var root = m.flowAlg.leafNode(FlowLeaf.NONE)
+        var root = FlowAlgebra.leafNode(FlowLeaf.NONE)
         for (path in paths) root = FlowAlgebra.mergeAdd(root,
             FlowAlgebra.prepend(m, m.path(path), FlowAlgebra.LEAF_NODE), cancellation)
         return m.flowTree(base, layer, exclusion, mx, root)

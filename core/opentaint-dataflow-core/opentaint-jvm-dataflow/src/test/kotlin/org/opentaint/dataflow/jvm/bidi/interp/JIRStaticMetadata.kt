@@ -81,26 +81,14 @@ internal class JIRStaticMetadata(
     }
 }
 
-/** Prescan completion alone does not certify the outcomes of later, independently timed AA.
- * A Known state requires that bridge; until then every enabled-AA runtime uses Unknown. */
-internal enum class MetadataAliases {
-    Disabled, Unknown;
-
-    companion object {
-        fun forRuntime(enabled: Boolean): MetadataAliases = if (enabled) Unknown else Disabled
-    }
-}
-
 /** Reuses effective forward forms and immediately discards each compiled form after reading its needs.
  * No AA owner or completed payload is borrowed or initialized after prescan joins. */
 internal class JIRStaticMetadataCollector(
     private val interp: JIRInterpreter,
-    private val aliases: MetadataAliases = MetadataAliases.forRuntime(interp.entries.aliasParams.useAliasAnalysis),
     private val resolvedCalls: Set<org.opentaint.ir.api.common.cfg.CommonInst>? = null,
 ) {
     fun collect(key: MethodKey): JIRStaticMetadata {
         val ap = interp.manager
-        val unknownAliases = aliases == MetadataAliases.Unknown
         val accesses = LinkedHashSet<List<Accessor>>()
         val abstractions = LinkedHashSet<List<Accessor>>()
         val marks = LinkedHashSet<StaticMarkDescriptor>()
@@ -223,8 +211,7 @@ internal class JIRStaticMetadataCollector(
         val method = key.method as JIRMethod
         if (method.instList.size == 0) return JIRStaticMetadata.EMPTY
         val entry = interp.entries[key]
-        val entryRules = JIRBoundaryForms.entryRules(interp, entry, key, aliasAnalysis = null,
-            potentialUnknownAliases = unknownAliases)
+        val entryRules = JIRBoundaryForms.entryRules(interp, entry, key)
         rules(entryRules)
         val statements = JIRStatementForms(ap, interp.typeFilters, readSources = { b, s -> interp.ruleForms.readSources(b, s) })
         for (node in method.instList.instructions) {
@@ -242,8 +229,7 @@ internal class JIRStaticMetadataCollector(
             when (node) {
                 is JMethodEnterInst -> Unit
                 is JMethodExitNormalInst, is JMethodExitExceptionalInst ->
-                    rules(JIRBoundaryForms.exitRules(interp, entry, key, node, entryRules, aliasAnalysis = null,
-                        potentialUnknownAliases = unknownAliases).rules)
+                    rules(JIRBoundaryForms.exitRules(interp, entry, key, node, entryRules).rules)
                 else -> {
                     val call = node.callExpr
                     if (call == null) summary(statements.build(node))
@@ -256,14 +242,7 @@ internal class JIRStaticMetadataCollector(
                         HistoricalJIRCallPlanBuilder(ap, interp.ruleForms, interp.checker, interp.typeFilters,
                         key, node, call, { _, _, _ -> error("Metadata must not resolve calls") },
                         interp.epResolver, emptyMap(), aliasAnalysis = null,
-                        defaultGetModel = interp.defaultGetModel, formOwner = interp.entries.formOwner,
-                        potentialUnknownAliases = unknownAliases,
-                        metadataSourceLiteral = if (unknownAliases) ({ fact ->
-                            literal(Pattern(fact, ExclusionSet.Empty), StaticMarkRole.SOURCE)
-                        }) else null,
-                        metadataSinkLiteral = if (unknownAliases) ({ fact ->
-                            literal(Pattern(fact, ExclusionSet.Empty), StaticMarkRole.SINK)
-                        }) else null)
+                        defaultGetModel = interp.defaultGetModel, formOwner = interp.entries.formOwner)
                         .visitStaticMetadata({ summary(it) }, ::sink, ::clean,
                             passSummary = { summary(it, identityFieldReads = true) })
                     }

@@ -20,10 +20,6 @@ class SourceHitStore {
         return hits.add(Hit(method, statement, forward, action))
     }
 
-    /** The driver reads these hits at the barrier to seed the next forward run. */
-    fun entries(): Sequence<Triple<MethodKey, CommonInst, PathEdge>> =
-        hits.asSequence().map { Triple(it.method, it.statement, it.forward) }.distinct()
-
     /** Equal AP/mark tuples from distinct source actions remain distinct permissions. */
     fun occurrences(): Sequence<Hit> = hits.asSequence()
 }

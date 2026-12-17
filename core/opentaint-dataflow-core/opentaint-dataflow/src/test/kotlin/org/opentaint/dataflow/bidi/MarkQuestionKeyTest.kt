@@ -63,7 +63,7 @@ class MarkQuestionKeyTest {
             storage.commit(second)
             assertEquals(RequestMarkSet.of(t), old.marks)
             assertEquals(RequestMarkSet.fromIds(intArrayOf(t.id, u.id)), storage.borrowRequest(slot).marks)
-            assertEquals(2, storage.borrowRequest(slot).countMarks {})
+            assertEquals(2, storage.borrowRequest(slot).marks.size)
         }
     }
 }

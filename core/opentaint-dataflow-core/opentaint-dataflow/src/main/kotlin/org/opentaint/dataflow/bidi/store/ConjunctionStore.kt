@@ -91,9 +91,6 @@ class NdSummaryJoin<S : Any>(private val m: ApManager, arity: Int, private val s
     private val interners = m.newInterners()
     private val conclusion = HashMap<AccessPathBase, TaintGroup>(2)
 
-    internal val memberCount: Int get() = members.memberCount
-    internal val combinationCount: Int get() = full.size
-
     /** Put a subscription under every member index it satisfies; new combinations meet all stored values. */
     fun addSubscription(index: Int, s: S, upgrade: ((S, S) -> Boolean)? = null): List<Pair<List<S>, TaintTree>> {
         m.cancellation.checkpoint()

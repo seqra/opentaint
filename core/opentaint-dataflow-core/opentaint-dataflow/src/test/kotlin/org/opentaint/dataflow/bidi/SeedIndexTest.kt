@@ -84,7 +84,6 @@ class SeedIndexTest {
         assertEquals(4, index.size)
         assertEquals(listOf(source, sink, source, sink), index.at(f.a, statement))
         assertFailsWith<UnsupportedOperationException> { (index.at(f.a, statement) as MutableList).clear() }
-        assertEquals(setOf(f.a), index.sinkMethods())
     }
 
     @Test fun `direct index construction owns the outer map and each seed list`(): Unit {
@@ -99,19 +98,9 @@ class SeedIndexTest {
         assertTrue(index.allowsSource(f.a, statement, source.edge))
     }
 
-    @Test fun `sink method enumeration includes contexts and excludes source only places`(): Unit {
-        val context = f.key(f.methodA, "second")
-        val index = SeedIndex.of(listOf(Seed.Source(f.b, f.inst(f.methodB, 1), edge()),
-            Seed.Sink(rule, f.a, statement, f.pattern()), Seed.Sink(rule, context, statement, f.pattern())))
-        assertEquals(setOf(f.a, context), index.sinkMethods())
-        assertEquals(setOf(f.a, context), index.sinkMethods())
-        assertFalse(index.sinkMethods().contains(f.b))
-    }
-
     @Test fun `empty seed index has no source admission or sink methods`(): Unit {
         assertEquals(0, SeedIndex.EMPTY.size)
         assertTrue(SeedIndex.EMPTY.at(f.a, statement).isEmpty())
-        assertTrue(SeedIndex.EMPTY.sinkMethods().isEmpty())
         assertFalse(SeedIndex.EMPTY.allowsSource(f.a, statement, edge()))
     }
 
@@ -127,7 +116,7 @@ class SeedIndexTest {
     }
 
     @Test fun `field action temporary bases cannot enter persistent seed requirements or source sides`(): Unit {
-        val temporary = AccessPathBase.CleanerTemporary()
+        val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
         assertFailsWith<IllegalStateException> { Seed.Sink(rule, f.a, statement, f.pattern(base = temporary)) }
         val forward = edge()
         assertFailsWith<IllegalStateException> { Seed.Source(f.a, statement, forward.copy(from = forward.from.copy(base = temporary))) }

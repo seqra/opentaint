@@ -257,7 +257,7 @@ class NormalizedHandOffTest {
             val forward = PathEdge(f.manager.zero.toPattern().fact, f.pattern(x, mark = t).fact, ExclusionSet.Empty)
             f.hit(key, f.inst(1), forward)
             val result = f.result()
-            val hitsBefore = result.analyzers.single().sourceHits!!.entries().toList()
+            val hitsBefore = result.analyzers.single().sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList()
             f.cancellation.cancel()
             assertFailsWith<Cancellation.Cancelled> { HandOff.of(f.config, result, f.shared) }
             f.cancellation.activate()
@@ -268,7 +268,7 @@ class NormalizedHandOffTest {
             assertEquals(setOf(DemandPattern(f.pattern(y, mark = t), f.manager.zero.toPattern())), stored(h, key, y))
             assertEquals(1, h.seeds.size)
             assertTrue(h.seeds.allowsSource(key, f.inst(1), forward))
-            assertEquals(hitsBefore, result.analyzers.single().sourceHits!!.entries().toList())
+            assertEquals(hitsBefore, result.analyzers.single().sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList())
         }
     }
 }

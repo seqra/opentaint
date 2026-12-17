@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
@@ -27,17 +28,6 @@ class FlowBackedSameBaseTest {
         values.flatMap { fixture.ops.leaves(it).map { leaf -> leaf.fact.path } }.toSet()
 
     @Test
-    fun `same base child is an effect for both FLOW ANY and diagonal TAINT ANY`() {
-        val marked = initial().toPattern().fact
-        val flow = initial(mark = MarkSlot.STAR).toPattern().fact
-        val markedChild = PathFact(base, listOf(f), Tail.ANY, MarkSlot.Concrete(t))
-        val flowPrefix = PathFact(base, emptyList(), Tail.ANY, MarkSlot.STAR)
-        assertFalse(hasNoMemoryEffect(marked, markedChild))
-        assertFalse(hasNoMemoryEffect(flow, flowPrefix))
-        assertTrue(hasNoMemoryEffect(marked, markedChild.copy(path = emptyList())))
-    }
-
-    @Test
     fun `same base identity and child are both removed in both orders`() {
         val concrete = initial()
         val abstract = initial(mark = MarkSlot.STAR)
@@ -48,7 +38,7 @@ class FlowBackedSameBaseTest {
             val offers = if (flowFirst) listOf(abstract to cover, concrete to taint)
                 else listOf(concrete to taint, abstract to cover)
             for ((key, value) in offers) {
-                store.addAdmitted(key, value)
+                store.addAdmittedAll(key, value).singleOrNull()
             }
             assertTrue(store.borrow(concrete).none())
             assertTrue(store.demandEdges(Direction.FORWARD).none { it.first === concrete })
@@ -63,9 +53,9 @@ class FlowBackedSameBaseTest {
         val taint = marked(listOf(listOf(f, g), listOf(h)))
         for (flowFirst in listOf(false, true)) {
             val store = RunSummaryStore(m)
-            if (flowFirst) store.addAdmitted(abstract, flow())
-            store.addAdmitted(concrete, taint)
-            if (!flowFirst) store.addAdmitted(abstract, flow())
+            if (flowFirst) store.addAdmittedAll(abstract, flow()).singleOrNull()
+            store.addAdmittedAll(concrete, taint).singleOrNull()
+            if (!flowFirst) store.addAdmittedAll(abstract, flow()).singleOrNull()
             assertTrue(store.borrow(concrete).none())
         }
     }
@@ -75,12 +65,12 @@ class FlowBackedSameBaseTest {
         val concrete = initial(listOf(f))
         val abstract = initial(listOf(f), MarkSlot.STAR)
         val store = DiagonalRelations(m)
-        store.add(concrete, marked(listOf(listOf(f), listOf(f, g), listOf(h))))
+        store.addAll(concrete, marked(listOf(listOf(f), listOf(f, g), listOf(h)))).singleOrNull()
         store.compact(abstract, flow())
         assertTrue(store.borrow(concrete).none())
-        val before = store.census()
+        val before = store.census(RelationCensusCounter(m.cancellation))
         store.compact(abstract, flow())
-        assertEquals(before, store.census(), "Repeated compaction is not new marked work")
+        assertEquals(before, store.census(RelationCensusCounter(m.cancellation)), "Repeated compaction is not new marked work")
     }
 
     @Test
@@ -90,9 +80,9 @@ class FlowBackedSameBaseTest {
         val taint = marked(listOf(emptyList(), listOf(f, h), listOf(g)))
         for (flowFirst in listOf(false, true)) {
             val store = RunSummaryStore(m)
-            if (flowFirst) store.addAdmitted(abstract, flow(listOf(listOf(f))))
-            store.addAdmitted(concrete, taint)
-            if (!flowFirst) store.addAdmitted(abstract, flow(listOf(listOf(f))))
+            if (flowFirst) store.addAdmittedAll(abstract, flow(listOf(listOf(f)))).singleOrNull()
+            store.addAdmittedAll(concrete, taint).singleOrNull()
+            if (!flowFirst) store.addAdmittedAll(abstract, flow(listOf(listOf(f)))).singleOrNull()
             assertEquals(setOf(emptyList<Int>()), paths(store.borrow(concrete)),
                 "The canonical MAY root already covers both longer siblings")
         }
@@ -103,12 +93,12 @@ class FlowBackedSameBaseTest {
         val concrete = initial()
         val abstract = initial(mark = MarkSlot.STAR)
         val store = RunSummaryStore(m)
-        store.addAdmitted(abstract, flow())
+        store.addAdmittedAll(abstract, flow()).singleOrNull()
         val exact = m.factsOf(PathFact(base, listOf(f), Tail.EXACT, MarkSlot.Concrete(t)),
             ExclusionSet.Empty, Layer.DEMAND)
-        assertNotNull(store.addAdmitted(concrete, exact))
+        assertNotNull(store.addAdmittedAll(concrete, exact).singleOrNull())
         val protected = marked(listOf(listOf(g))).let { it.withProtection(it.root) }
-        assertNotNull(store.addAdmitted(concrete, protected))
+        assertNotNull(store.addAdmittedAll(concrete, protected).singleOrNull())
         assertEquals(setOf(listOf(f), listOf(g)), paths(store.borrow(concrete)))
         assertTrue(store.borrow(concrete).filterIsInstance<TaintTree>().any { it.nonSubsumable != null })
     }

@@ -37,13 +37,6 @@ internal fun nativeRecordLanes(ops: ApOps, mode: ApMode, matchedActual: Facts,
 internal class LocalRelationApplication(private val ops: ApOps, private val mode: ApMode) {
     private val ap get() = ops.manager
 
-    fun applyCurrent(actual: Facts, original: PremiseKey, initial: InitialAp,
-                     conclusion: Facts, out: LocalRelationOut): Boolean {
-        if (!valid(actual, original, initial, conclusion)) return false
-        val matched = ops.satisfying(actual, initial, mode) ?: return false
-        return applyMatched(matched, original, initial, conclusion, out)
-    }
-
     /** Match once at subscription delivery, then share this exact applicator with saved replay. */
     fun applyMatched(actual: Facts, original: PremiseKey, initial: InitialAp,
                      conclusion: Facts, out: LocalRelationOut): Boolean {

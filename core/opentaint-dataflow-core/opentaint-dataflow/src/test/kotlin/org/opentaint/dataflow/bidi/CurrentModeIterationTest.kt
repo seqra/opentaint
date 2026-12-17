@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.bidi.ap.ReferenceRequestKind as RequestKind
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
@@ -104,7 +105,7 @@ class CurrentModeIterationTest {
             checkRuns(f, driver)
             val input = f.p(arg, tail = Tail.STAR)
             val groupT = GroupedScalarMarks(f.manager.marks).slot(MarkSlot.Concrete(c.t)) as MarkSlot.Concrete
-            val excluded = MarkSlot.Star(MarkExclusions.of(f.manager.marks, groupT.mark))
+            val excluded = MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(groupT.mark), f.manager.marks))
             val output = f.p(ret, tail = Tail.ANY, mark = excluded)
             val native = CurrentSummary(setOf(input), Conclusion(output.fact, ExclusionSet.Empty, true))
             assertContains(f.summaries(1, c.callee), native)

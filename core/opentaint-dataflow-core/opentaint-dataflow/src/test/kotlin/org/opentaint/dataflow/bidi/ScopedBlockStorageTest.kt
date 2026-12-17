@@ -46,13 +46,13 @@ class ScopedBlockStorageTest {
         val right = ScopedEdgeStore(ap, points, 3)
         val premise = ap.initial(pattern(tail = Tail.EXACT))
         val value = facts(pattern(ret, listOf(f), Tail.EXACT))
-        assertNotNull(left.add(70, premise, value))
-        assertNull(left.add(70, premise, value))
+        assertNotNull(left.addAll(70, premise, value).singleOrNull())
+        assertNull(left.addAll(70, premise, value).singleOrNull())
         assertTrue(left.edgesAt(1000).none())
         assertTrue(right.edgesAt(70).none())
-        assertNotNull(right.add(70, premise, value))
-        assertNotNull(left.add(1000, premise, value))
-        assertFailsWith<IllegalArgumentException> { left.add(71, premise, value) }
+        assertNotNull(right.addAll(70, premise, value).singleOrNull())
+        assertNotNull(left.addAll(1000, premise, value).singleOrNull())
+        assertFailsWith<IllegalArgumentException> { left.addAll(71, premise, value).singleOrNull() }
     }
 
     @Test fun `entry admission unions its exits but cannot borrow another entry or public row`() {
@@ -135,8 +135,8 @@ class ScopedBlockStorageTest {
     @Test fun `scoped persistence merges only the same complete port row and read view is immutable`() {
         val initial = ap.initial(pattern(tail = Tail.EXACT))
         fun summary(path: List<Int>) = RunSummaryStore(ap).apply {
-            addAdmitted(initial, facts(pattern(ret, path, Tail.EXACT)))
-            addAdmitted(initial, facts(pattern(ret, path), Layer.DEMAND))
+            addAdmittedAll(initial, facts(pattern(ret, path, Tail.EXACT))).singleOrNull()
+            addAdmittedAll(initial, facts(pattern(ret, path), Layer.DEMAND)).singleOrNull()
         }
         val records = PersistentRecordStore(ap)
         records.persistScoped(Direction.FORWARD, sequenceOf(

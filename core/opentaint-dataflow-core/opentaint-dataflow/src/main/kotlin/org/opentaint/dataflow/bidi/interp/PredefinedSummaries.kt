@@ -9,12 +9,9 @@ import org.opentaint.ir.api.common.CommonMethod
 class CompleteMethodSummary(
     normal: List<SummarySchema>,
     exceptional: List<SummarySchema> = emptyList(),
-    touched: Set<AccessPathBase>,
 ) {
     init { require(exceptional.isEmpty()) { "Predefined exceptional rows have no supported call lane" } }
     val normal: List<SummarySchema> = ownedList(normal)
-    val exceptional: List<SummarySchema> = ownedList(exceptional)
-    val touched: Set<AccessPathBase> = ownedSet(touched)
     val zeroCanReturn: Boolean get() = SummarySchema.ZeroIdentity in normal
 
     /** The supported relations are partial identities in both directions. */

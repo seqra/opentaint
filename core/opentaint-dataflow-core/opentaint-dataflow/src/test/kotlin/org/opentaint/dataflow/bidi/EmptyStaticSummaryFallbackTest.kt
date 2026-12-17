@@ -41,7 +41,7 @@ class EmptyStaticSummaryFallbackTest {
     @Test fun `empty nonstatic metadata retains read write filters cuts and ordinary output`() {
         MethodAnalysisFixtures().use { f ->
             val field = f.field("f")
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val trace = ArrayList<String>()
             val read = summary(starEdge(x, listOf(field), temporary, emptyList()),
                 inputs = mapOf(x to filter("read-input", trace)),
@@ -71,7 +71,7 @@ class EmptyStaticSummaryFallbackTest {
     @Test fun `a derived static READ still registers and resumes the addressed cleaner suffix`() {
         MethodAnalysisFixtures().use { f ->
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val read = summary(starEdge(STATIC, path, temporary, emptyList()))
             val write = summary(starEdge(temporary, emptyList(), x, emptyList()))
             plan(f, CleanStep.Field(temporary, read,
@@ -107,7 +107,7 @@ class EmptyStaticSummaryFallbackTest {
         for (rooted in listOf(false, true)) MethodAnalysisFixtures().use { f ->
             val field = f.field("f")
             val target = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("g"))
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val read = summary(starEdge(x, listOf(field), temporary, emptyList()))
             val write = summary(starEdge(temporary, emptyList(), STATIC, target))
             plan(f, CleanStep.Field(temporary, read,
@@ -141,7 +141,7 @@ class EmptyStaticSummaryFallbackTest {
             val c = f.manager.accessors.index(ClassStaticAccessor("C"))
             val first = listOf(c, f.field("f"))
             val second = listOf(c, f.field("g"))
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val firstEdge = starEdge(STATIC, first, temporary, emptyList())
             val secondEdge = starEdge(STATIC, second, temporary, emptyList())
             val descriptor = StaticOperation.Read(OperationId(

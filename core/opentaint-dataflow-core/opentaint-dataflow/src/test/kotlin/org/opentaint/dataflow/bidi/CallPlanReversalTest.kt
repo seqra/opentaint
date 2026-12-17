@@ -120,7 +120,7 @@ class CallPlanReversalTest {
 
     @Test
     fun `ordered action reversal swaps field statements and retains the cached temporary and cleaner`(): Unit {
-        val temporary = AccessPathBase.CleanerTemporary()
+        val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
         val first = CleanStep.Clean(Cleaner(x, null, CleanReach.AT_AND_BELOW, t))
         val last = CleanStep.Clean(Cleaner(y, null, CleanReach.AT_AND_BELOW, u))
         val readEdge = starEdge(x, p(f), temporary, p())

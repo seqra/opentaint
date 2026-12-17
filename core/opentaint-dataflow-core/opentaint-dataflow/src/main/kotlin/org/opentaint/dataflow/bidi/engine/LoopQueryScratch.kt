@@ -63,8 +63,6 @@ internal class LoopQueryScratch(private val ap: ApManager, val counts: LoopQuery
         return result
     }
     fun clear() { admissions.clear(); plans.clear() }
-    internal val retainedAdmissionCount get() = admissions.size
-    internal val retainedPlanCount get() = plans.size
 }
 
 /** Per-observation bundle also retains oversize answers for its two projections. */

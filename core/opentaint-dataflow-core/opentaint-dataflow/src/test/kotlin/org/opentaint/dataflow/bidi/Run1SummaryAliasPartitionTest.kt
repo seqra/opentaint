@@ -28,22 +28,6 @@ class Run1SummaryAliasPartitionTest {
         PathFact(base, fields, tail, mark)
     private fun leaves(facts: Facts) = ops.leaves(facts).toList()
 
-    @Test fun `raw scalar predicate checks all tail pairs without starting an initial`() {
-        for (a in Tail.entries) for (b in Tail.entries) {
-            assertEquals(a == Tail.STAR && b == Tail.STAR,
-                hasNoMemoryEffect(path(a, MarkSlot.STAR), path(b, MarkSlot.Star(manager.markSetOf(t)))))
-            assertTrue(hasNoMemoryEffect(path(a, MarkSlot.Concrete(group)), path(b, MarkSlot.Concrete(group))))
-            assertFalse(hasNoMemoryEffect(path(a, MarkSlot.Concrete(t)), path(b, MarkSlot.Concrete(u))),
-                "Different full marks stay different even within one group")
-        }
-        assertFalse(hasNoMemoryEffect(ZERO_FACT, ZERO_FACT))
-        assertFalse(hasNoMemoryEffect(path(Tail.EXACT, MarkSlot.Concrete(group)),
-            path(Tail.ANY, MarkSlot.Concrete(group), listOf(f))))
-        assertFalse(hasNoMemoryEffect(path(Tail.EXACT, MarkSlot.Concrete(group)),
-            path(Tail.EXACT, MarkSlot.Concrete(group), base = AccessPathBase.Return)))
-        assertFalse(hasNoMemoryEffect(path(Tail.STAR, MarkSlot.STAR), path(Tail.EXACT, MarkSlot.Concrete(group))))
-    }
-
     @Test fun `run1 guard admits unknown but never admits known no effect through DEMAND`() {
         for (layer in Layer.entries) for (flag in listOf(null, false, true)) {
             assertEquals(flag != true, Guard.MemoryEffect.admits(run1 = true, noEffect = flag, layer = layer))

@@ -38,8 +38,6 @@ class PreparedOutputProgramsTest {
         var checks = 0
         val plan = assertNotNull(demand.prepareDataPlan(f.method, original.members.map { it.toPattern() }, policy) { checks++ })
         assertEquals(2, checks, "Each complete paired occurrence must pass its own entry predicate")
-        assertEquals(2, plan.rowChecks)
-        assertEquals(1, plan.outputProgramCount, "Equal output functions must not repeat packet restriction")
         val raw = f.fact(ret, listOf(a, b, c), mark = t) as TaintTree
         exact(demand.intersect(f.method, original, raw.withProtection(raw.root), policy),
             plan.intersect(original, raw.withProtection(raw.root)))
@@ -51,8 +49,6 @@ class PreparedOutputProgramsTest {
         }.build()
         val original = ap.initial(f.pattern(x, mark = t))
         val plan = assertNotNull(demand.prepareDataPlan(f.method, listOf(original.toPattern()), policy))
-        assertEquals(1, plan.rowChecks)
-        assertEquals(0, plan.outputProgramCount)
         assertTrue(plan.emptyForBase(ret))
         exact(emptyList(), plan.intersect(original, f.fact(ret, listOf(a), mark = t)))
     }

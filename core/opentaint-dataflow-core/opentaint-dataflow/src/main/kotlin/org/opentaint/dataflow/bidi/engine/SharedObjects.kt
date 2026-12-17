@@ -33,7 +33,6 @@ class SharedObjects(
     val cancellation: Cancellation,
     threads: Int = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1),
     val cancellationTimeout: Duration = 30.seconds,
-    val diagnostics: Boolean = false,
     val formStatistics: FormCacheStatistics? = null,
     releaseRun1CatalogCoverage: (() -> Unit)? = null,
     val abstractionStatistics: Run1AbstractionStatistics? =

@@ -46,14 +46,14 @@ class MethodContextCacheTest {
             val directed = f.contexts.directed(direction)
             assertSame(f.interpreter, directed.interp)
             assertEquals(direction, directed.direction)
-            assertSame(owner.statement(direction, statement), directed.statement(f.a, statement))
-            assertSame(owner.call(direction, call, f.callExpr), directed.call(f.a, call, f.callExpr))
+            assertSame(owner.statement(direction, statement), directed.withStatement(f.a, statement) { it })
+            assertSame(owner.call(direction, call, f.callExpr), directed.withCall(f.a, call, f.callExpr) { it })
             if (direction == Direction.FORWARD) {
-                assertSame(owner.entryRules(direction), directed.startRules(f.a, f.a.statement))
-                assertSame(owner.exitRules(direction, exit), directed.endRules(f.a, exit))
+                assertSame(owner.entryRules(direction), directed.withStartRules(f.a, f.a.statement) { it })
+                assertSame(owner.exitRules(direction, exit), directed.withEndRules(f.a, exit) { it })
             } else {
-                assertSame(owner.exitRules(direction, exit).rules, directed.startRules(f.a, exit))
-                val end = directed.endRules(f.a, f.a.statement)
+                assertSame(owner.exitRules(direction, exit).rules, directed.withStartRules(f.a, exit) { it })
+                val end = directed.withEndRules(f.a, f.a.statement) { it }
                 assertSame(owner.entryRules(direction), end.rules)
                 assertFalse(end.globalStateDrop)
                 assertTrue(end.entryMarks.isEmpty())

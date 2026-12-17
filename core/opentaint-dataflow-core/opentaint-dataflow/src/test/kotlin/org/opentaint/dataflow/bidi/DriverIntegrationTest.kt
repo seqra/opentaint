@@ -38,8 +38,8 @@ class DriverIntegrationTest {
                 f.configs[1].seeds.at(program.root, program.sink))
             val backward = f.results[1].analyzers.single()
             assertEquals(listOf(Triple(program.root, program.root.statement, program.source)),
-                backward.sourceHits!!.entries().toList())
-            assertSame(program.source, backward.sourceHits.entries().single().third)
+                backward.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList())
+            assertSame(program.source, backward.sourceHits.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().single().third)
             val backwardCoarse = coarse.copy(fact = coarse.fact.copy(mark = mark))
             assertTrue(f.configs[2].demand!!.near(program.root, backwardCoarse).isEmpty(),
                 "Successful reverse GEN now uses Target control, not a coarse AP row")

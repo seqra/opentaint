@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.FieldAccessor
 import org.opentaint.dataflow.bidi.ap.*
@@ -83,7 +84,7 @@ class GroupNormalizationReferenceTest {
     @Test fun `private exclusion factories and projection match symbolic scalar denotation`() {
         for (members in subsets()) {
             val selectors = referenceNormalized(table, members)
-            val attached = MarkExclusions.of(table, members)
+            val attached = MarkExclusions.fromMarks(MarkSet(members.map { it.id }.toIntArray()), table)
             assertEquals(selectors, attached.ids.map(::TaintMark).toSet())
             atoms.forEach { assertEquals(referenceContains(table, selectors, it), it in attached) }
             val expected = referenceNormalized(table, selectors.map { referenceAtom(table, it) })
@@ -102,22 +103,22 @@ class GroupNormalizationReferenceTest {
         val foreign = MarkTable(declarations)
         val foreignV = foreign.full("V") // atom 1, while atom 1 is T in the target table
         val foreignH = foreign.group(foreign.groupOf(foreignV)) // atom 2, target U
-        val attached = MarkExclusions.of(foreign, listOf(foreignV, foreignH))
+        val attached = MarkExclusions.fromMarks(MarkSet(listOf(foreignV, foreignH).map { it.id }.toIntArray()), foreign)
         val expected = referenceNormalized(table, attached.ids.map { referenceAtom(table, TaintMark(it)) })
         assertEquals(expected, attached.projected(table, MarkMode.GROUP).ids.map(::TaintMark).toSet())
         assertFailsWith<IllegalArgumentException> { attached.withCatalog(table) }
         assertFailsWith<IllegalArgumentException> { attached.projected(table, MarkMode.FULL) }
         // Empty exclusions have no catalog even if a caller supplied one.
-        assertSame(MarkExclusions.EMPTY, MarkExclusions.of(foreign, emptyList()).withCatalog(table))
+        assertSame(MarkExclusions.EMPTY, MarkExclusions.fromMarks(MarkSet.EMPTY, foreign).withCatalog(table))
     }
 
     @Test fun `group exclusion covers a later first use but finite FULL set never covers a group`() {
-        val symbolic = MarkExclusions.of(table, g).projected(table, MarkMode.GROUP)
-        val finite = MarkExclusions.of(table, listOf(t, u))
+        val symbolic = MarkExclusions.fromMarks(MarkSet.of(g), table).projected(table, MarkMode.GROUP)
+        val finite = MarkExclusions.fromMarks(MarkSet(listOf(t, u).map { it.id }.toIntArray()), table)
         val late = table.full("late")
         assertTrue(late in symbolic)
         assertFalse(late in finite)
-        assertFalse(MarkExclusions.of(table, g).isSubsetOf(finite))
+        assertFalse(MarkExclusions.fromMarks(MarkSet.of(g), table).isSubsetOf(finite))
         assertTrue(finite.isSubsetOf(symbolic))
         assertEquals(setOf(t, u), finite.ids.map(::TaintMark).toSet())
     }
@@ -140,7 +141,7 @@ class GroupNormalizationReferenceTest {
         }
         assertSame(input, m.runtimeFact(input, full))
         val flow = m.flowTree(STATIC, Layer.NORMAL, exclusion,
-            MarkExclusions.of(table, listOf(t, h)), FlowAlgebra.LEAF_NODE, Tail.STAR)
+            MarkExclusions.fromMarks(MarkSet(listOf(t, h).map { it.id }.toIntArray()), table), FlowAlgebra.LEAF_NODE, Tail.STAR)
         val projectedFlow = assertIs<FlowTree>(m.runtimeFact(flow, grouped))
         assertEquals(Layer.DEMAND, projectedFlow.layer)
         assertEquals(flow.tail, projectedFlow.tail)

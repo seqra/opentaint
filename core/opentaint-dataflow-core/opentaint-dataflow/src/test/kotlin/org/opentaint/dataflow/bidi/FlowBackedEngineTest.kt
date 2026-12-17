@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.emit
 import org.opentaint.dataflow.bidi.engine.Target
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -280,7 +281,7 @@ class FlowBackedEngineTest {
         MethodAnalysisFixtures(listOf(listOf(1), listOf(2), listOf(3), emptyList()), normalExit = 3).use { f ->
             val t = f.mark("T")
             val u = f.mark("U")
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val written = AccessPathBase.Argument(2)
             val plainField = f.field("plain")
             val protectedField = f.field("protected")

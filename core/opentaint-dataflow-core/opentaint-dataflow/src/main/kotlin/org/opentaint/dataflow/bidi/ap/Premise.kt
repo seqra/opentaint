@@ -9,7 +9,6 @@ sealed interface PremiseKey {
     val size: Int
     fun member(k: Int): InitialAp
     val isZero: Boolean
-    val nonZeroCount: Int
 }
 
 val PremiseKey.members: List<InitialAp> get() = List(size, ::member)
@@ -45,7 +44,6 @@ class InitialAp internal constructor(
     override val size: Int get() = 1
     override fun member(k: Int): InitialAp = also { check(k == 0) }
     override val isZero: Boolean get() = base == AccessPathBase.Zero
-    override val nonZeroCount: Int get() = if (isZero) 0 else 1
     fun toPattern(): Pattern = Pattern(PathFact(base, pathArray.asList(), tail, mark), exclusion)
 }
 
@@ -65,5 +63,4 @@ class PremiseSet internal constructor(members: Array<InitialAp>) : PremiseKey {
     override val size: Int get() = data.size
     override fun member(k: Int): InitialAp = data[k]
     override val isZero: Boolean get() = false
-    override val nonZeroCount: Int get() = data.size
 }

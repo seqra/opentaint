@@ -25,7 +25,7 @@ class ConcreteStarDeliveryTest {
         existingPublications.addAll(listOf(pub))
         assertTrue(existingPublications.candidates(sub, mode).any { it.first.premise === j && it.second == 0 })
         val existingInputs = CalleeSubscriptions(f.ops)
-        existingInputs.add(sub)
+        existingInputs.admit(sub)?.fresh
         assertEquals(listOf(sub), existingInputs.candidates(pub, 0, mode).toList())
         assertNotNull(f.ops.satisfying(deep, j, mode))
         val blocked = m.initial(p, null, Tail.STAR, ExclusionSet.of(field), t)

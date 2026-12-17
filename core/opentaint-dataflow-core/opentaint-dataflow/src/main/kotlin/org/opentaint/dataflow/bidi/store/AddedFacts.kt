@@ -30,7 +30,6 @@ internal class AddedFactAccumulator(private val m: ApManager) {
     private val handles = Object2IntOpenHashMap<Key>().apply { defaultReturnValue(-1) }
     private val entries = ArrayList<Entry>()
     private val interners = m.newInterners()
-    val size: Int get() = entries.size
 
     fun add(ref: CallerRef, linkLayer: Layer, added: Facts): Update? {
         m.cancellation.checkpoint()
@@ -52,16 +51,5 @@ internal class AddedFactAccumulator(private val m: ApManager) {
         if (fresh == null) return null
         entry.facts = interners.internIfRequired(merged)
         return Update(handle, Snapshot(entry.key.ref, entry.key.group, entry.facts), fresh, newGroup = false)
-    }
-
-    fun snapshot(handle: Int): Snapshot {
-        m.cancellation.checkpoint()
-        val entry = entries[handle]
-        return Snapshot(entry.key.ref, entry.key.group, entry.facts)
-    }
-
-    fun clear() {
-        handles.clear()
-        entries.clear()
     }
 }

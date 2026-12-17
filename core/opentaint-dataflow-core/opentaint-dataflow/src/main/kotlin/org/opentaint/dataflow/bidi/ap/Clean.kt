@@ -15,12 +15,6 @@ internal fun cleanPosAt(cl: Cleaner, tail: Tail, d: Int, admitsRest: Boolean): P
 
 private class CleanFrame<P : TrieLeaf>(val node: TrieNode<P>, val kept: P, val accessor: Int)
 
-/** Keep the original positional callback interface. */
-internal fun <P : TrieLeaf> LeafAlgebra<P>.cleanSpine(
-    n: TrieNode<P>, p: IntArray, reach: CleanReach, d: Int,
-    atNode: (Int, P) -> P, inside: (TrieNode<P>) -> TrieNode<P>?,
-): TrieNode<P>? = cleanSpine(n, p, reach, d, null, atNode, inside)
-
 /** Visit and rebuild one spine. Only children below its end go through inside. */
 internal fun <P : TrieLeaf> LeafAlgebra<P>.cleanSpine(
     n: TrieNode<P>, p: IntArray, reach: CleanReach, d: Int, cancellation: Cancellation?,

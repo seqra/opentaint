@@ -63,7 +63,7 @@ class KilledStaticExitCaptureTest {
             actor.routeStaticResultToExit(f.inst(1), original, value)
             f.drain(actor)
             val frozen = actor.freezeStaticWriteCandidates()
-            assertEquals(setOf(from, to), frozen.observedRows().map { it.result.fact.path }.toSet())
+            assertEquals(setOf(from, to), buildList { frozen.forEachObservedId { add(frozen.interner.row(it)) } }.map { it.result.fact.path }.toSet())
             assertEquals(listOf(from), frozen.lostRows().map { it.result.fact.path }.toList())
             assertTrue(actor.summaries.all().any { (_, facts) -> f.ops.leaves(facts).any { it.fact.path == to } })
         }

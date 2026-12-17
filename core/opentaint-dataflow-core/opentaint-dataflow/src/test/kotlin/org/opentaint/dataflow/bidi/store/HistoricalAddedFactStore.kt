@@ -29,7 +29,7 @@ data class Link(val addedFact: Pattern, val linkLayer: Layer, val caller: Caller
 /** Historical oracle only. Production emission does not own this input relation. */
 /** Indexed raw links share the exact accumulator used by cumulative subscriptions. */
 class AddedFactStore(private val m: ApManager) {
-    private val values = AddedFactAccumulator(m)
+    private val values = SnapshotAddedFacts(m)
     private val index = AddedFactIndex(m.cancellation)
     private val ops = ApOps(m)
     private var activeView: View? = null

@@ -147,7 +147,7 @@ class PredicateClosureTest {
         selectedDemand = result.analyzers.flatMap { actor -> actor.summaries.demandEdges(actor.mode.direction).flatMap { (pr, facts) ->
             observedEdges(ops, actor.key, pr, facts).asSequence()
         }.toList() }.toSet(),
-        sourceHits = result.analyzers.flatMap { actor -> actor.sourceHits?.entries()?.map { (method, node, edge) ->
+        sourceHits = result.analyzers.flatMap { actor -> actor.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.map { (method, node, edge) ->
             ObservedSourceHit(method, node, edge)
         }?.toList().orEmpty() }.toSet(),
     )
@@ -365,7 +365,7 @@ class PredicateClosureTest {
             val sourceEdges = p.sources.map { it.second }.toSet()
             for (run in listOf(2, 4)) {
                 val hits = f.results.single { it.runIndex == run }.analyzers.flatMap {
-                    it.sourceHits?.entries()?.toList().orEmpty()
+                    it.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.toList().orEmpty()
                 }.filter { it.first == p.root }.map { it.third }.toSet()
                 assertEquals(sourceEdges, hits, "Every required actual source remains permitted after run-$run")
             }

@@ -173,12 +173,12 @@ class RulePredicateEngineTest {
                 return source(f, predicate(f) { b, l -> b.and(listOf(l[0], l[1])) })
             }
             val result = ArrayList<Pair<PremiseKey, Facts>>()
-            cache.withForm(0, Direction.FORWARD, ::build) { source ->
+            cache.withForm(0, Direction.FORWARD, RuleView.FULL, ::build) { source ->
                 services.sourcePredicate(source, f.manager.zero, f.fact(), f.inst(2), false) { pr, facts -> result += pr to facts }
                 assertEquals(1, refs.cleanup())
             }
             refs.enable()
-            cache.withForm(0, Direction.FORWARD, ::build) { source ->
+            cache.withForm(0, Direction.FORWARD, RuleView.FULL, ::build) { source ->
                 services.sourcePredicate(source, f.manager.zero, f.fact(AccessPathBase.Argument(1)), f.inst(2), false) { pr, facts -> result += pr to facts }
             }
             assertEquals(2, builds)
@@ -195,7 +195,6 @@ class RulePredicateEngineTest {
             f.exitRules(2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             val seeds = SeedIndex.of(listOf(Seed.PredicateSink(checkNotNull(sink.occurrenceId), f.key, f.inst(2))))
             assertEquals(1, seeds.size)
-            assertEquals(setOf(f.key), seeds.sinkMethods())
             val (actor, services) = core(f, run = 2, seeds = seeds)
             val decoded = ArrayList<Facts>()
             services.fireSinkSeeds(f.inst(2), decoded::add)

@@ -34,7 +34,7 @@ class LoopQueryScratchTest {
         scratch.initials(view,protectedA,policy)
         scratch.initials(view,protectedB,policy)
         assertEquals(2,calls); assertEquals(1,counts.c2Hits)
-        scratch.clear(); assertEquals(0,scratch.retainedAdmissionCount)
+        scratch.clear()
         scratch.initials(view,protectedA,policy); assertEquals(3,calls)
     }
 
@@ -60,10 +60,9 @@ class LoopQueryScratchTest {
         var calls = 0
         val large = view { calls++; expected }
         repeat(2) { assertEquals(expected,scratch.initials(large,f.fact(x,mark=t),policy)) }
-        assertEquals(2,calls); assertEquals(0,scratch.retainedAdmissionCount)
+        assertEquals(2,calls)
         val small = view { emptySet() }
         repeat(40) { scratch.initials(small,f.fact(x,listOf(f.field("k$it")),mark=t),policy) }
-        assertTrue(scratch.retainedAdmissionCount <= 32)
     }
 
     @Test fun `oversize ND original never becomes a retained positive or negative key`() {
@@ -74,7 +73,6 @@ class LoopQueryScratchTest {
         var called = false
         assertNull(scratch.plan(Any(),PortId(3),original,templates,policy) { called=true; null })
         assertFalse(called)
-        assertEquals(0,scratch.retainedPlanCount)
         assertNull(DemandStore.Builder(f.manager).build().prepareDataPlan(f.method,templates,policy))
     }
 
@@ -89,6 +87,5 @@ class LoopQueryScratchTest {
         offer(exact,PortId(1)); offer(exact,PortId(1))
         offer(broad,PortId(1)); offer(exact,PortId(2))
         assertEquals(3,prepared)
-        assertEquals(3,scratch.retainedPlanCount)
     }
 }

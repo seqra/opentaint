@@ -68,7 +68,7 @@ class BackwardSourceSummaryTargetTest {
                 assertTrue(actor.summaries.all().none(), "A source discharge does not return an AP result")
                 assertTrue(f.processed.isEmpty(), "No CFG edge is enqueued by the terminal")
                 assertTrue(f.cuts.isEmpty(), "No call return or cleanup suffix executes")
-                assertTrue(checkNotNull(actor.sourceHits).entries().none(), "Replay is not an actual reverse GEN hit")
+                assertTrue(checkNotNull(actor.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none(), "Replay is not an actual reverse GEN hit")
                 assertTrue(actor.sinkSeeds.isEmpty())
             }
     }
@@ -95,7 +95,7 @@ class BackwardSourceSummaryTargetTest {
             assertTrue(actor.targets.isEmpty())
             assertEquals(0L, actor.recordCrossings)
             assertTrue(f.processed.isEmpty() && f.cuts.isEmpty())
-            assertTrue(checkNotNull(actor.sourceHits).entries().none())
+            assertTrue(checkNotNull(actor.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
         }
     }
 

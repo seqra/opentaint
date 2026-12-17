@@ -198,7 +198,7 @@ class MethodLocalServicesTest {
             f.onCut = { point, facts ->
                 if (point == Cut.EXIT_RULES && facts is Reach && !observed) {
                     observed = true
-                    val hit = assertNotNull(actor.sourceHits).entries().single()
+                    val hit = assertNotNull(actor.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().single()
                     assertEquals(f.key, hit.first)
                     assertSame(f.inst(2), hit.second)
                     assertSame(forward, hit.third)
@@ -209,7 +209,7 @@ class MethodLocalServicesTest {
             actor.addInitial(f.manager.initial(f.pattern(result)))
             assertTrue(observed)
             f.drain(actor)
-            assertSame(forward, assertNotNull(actor.sourceHits).entries().single().third)
+            assertSame(forward, assertNotNull(actor.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().single().third)
         }
     }
 

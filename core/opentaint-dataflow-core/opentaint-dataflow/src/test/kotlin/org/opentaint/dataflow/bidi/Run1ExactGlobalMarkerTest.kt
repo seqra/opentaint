@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.addRootZero
 import org.opentaint.dataflow.bidi.engine.Target
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase

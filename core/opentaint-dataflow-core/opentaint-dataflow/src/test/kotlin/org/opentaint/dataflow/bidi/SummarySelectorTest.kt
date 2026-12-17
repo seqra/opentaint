@@ -57,7 +57,7 @@ class SummarySelectorTest {
                      layer: Layer = Layer.NORMAL, base: AccessPathBase = x): FlowTree {
         val root = Prefix()
         for (path in paths) at(root, path).flow = true
-        return m.flowTree(base, layer, e, mx, build(root, m.flowAlg) { if (it.flow) FlowLeaf.LEAF else FlowLeaf.NONE })
+        return m.flowTree(base, layer, e, mx, build(root, FlowAlgebra) { if (it.flow) FlowLeaf.LEAF else FlowLeaf.NONE })
     }
     private fun taint(vararg leaves: Conclusion, e: ExclusionSet = empty,
                       layer: Layer = Layer.NORMAL, base: AccessPathBase = x): TaintTree {

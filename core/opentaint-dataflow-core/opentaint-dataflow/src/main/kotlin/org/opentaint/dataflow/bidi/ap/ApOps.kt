@@ -137,7 +137,6 @@ class ApOps(val manager: ApManager) {
         applyMatchedCombinationPart(manager, linkLayers, g, out)
 
     fun without(c: Facts, part: Facts): Facts? = withoutPart(manager, c, part)
-    fun reverse(e: PathEdge): PathEdge? = revEdge(e)
     fun leaves(f: Facts): Sequence<Pattern> = leafViews(manager, f)
     fun leavesNear(f: Facts, p: IntArray): Sequence<Pattern> = nearLeafViews(manager, f, p)
 
@@ -190,16 +189,11 @@ class ApOps(val manager: ApManager) {
         return if (mode == null) value else manager.runtimeFact(value, mode)
     }
 
-    fun zero(layer: Layer): Reach = Reach.of(layer)
     fun startFact(i: InitialAp): Facts = initialFacts(manager, i)
     fun startFact(i: InitialAp, mode: ApMode): Facts = manager.runtimeFact(initialFacts(manager, i), mode)
     fun runtimeFact(f: Facts, mode: ApMode): Facts = manager.runtimeFact(f, mode)
     fun policy(added: Facts): InitialAp = policyInitial(manager, added)
-    fun emit(d: DemandPattern, added: Facts, policy: RestrictedInitialPolicy = RestrictedInitialPolicy(direction = Direction.FORWARD, catalog = manager.marks)): List<InitialAp> = emitInitials(this, d, added, policy)
-    fun restrictReference(j: InitialAp, g: Facts, d: DemandPattern): List<Conclusion> = restrictRaw(this, j, g, d)
     fun restrict(j: InitialAp, g: Facts, d: DemandPattern, policy: RestrictedInitialPolicy = RestrictedInitialPolicy(direction = Direction.FORWARD, catalog = manager.marks)): List<Facts> = restrictFacts(this, j, g, d, policy)
-    fun demandPart(premise: PremiseKey, g: Facts, direction: Direction): Facts? =
-        selectDemand(manager, premise, g, direction)
 }
 
 private fun staticIdentityDepth(c: Facts, premise: PremiseKey, ce: CompiledEdge,

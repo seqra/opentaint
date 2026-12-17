@@ -19,9 +19,6 @@ class NormalRuleContributors(
     private var restored: MutableSet<NormalRuleContributorKey>? = if (enabled) HashSet() else null
     private var temporary: NormalRuleContributorStore? = if (enabled) NormalRuleContributorStore(manager) else null
     private var frozen = false
-    var capturedRows: Long = 0; private set
-    var capturedUpdates: Long = 0; private set
-    var restoredRows: Long = 0; private set
 
     /** The callback inserts old leaves into the ordinary join and collects ready
      * complete bindings. Its caller drains those bindings before the new input. */
@@ -35,7 +32,6 @@ class NormalRuleContributors(
         for (row in checkNotNull(previous).rows(key)) {
             manager.cancellation.checkpoint()
             replay(row)
-            restoredRows++
         }
         return true
     }
@@ -43,12 +39,7 @@ class NormalRuleContributors(
     fun keep(rule: NormalRuleDescriptor, site: ResumeSite, leaf: Int, input: ConjunctionStore.Input): Boolean {
         check(!frozen) { "Condition contributors were frozen" }
         if (!enabled || input.layer != Layer.NORMAL || input.facts?.layer != Layer.NORMAL) return false
-        val temporary = checkNotNull(temporary)
-        val count = temporary.retainedRows
-        val fresh = temporary.publish(listOf(NormalRuleContributorRow(key(rule, site), leaf, input)))
-        capturedRows += temporary.retainedRows - count
-        if (fresh && temporary.retainedRows == count) capturedUpdates++
-        return fresh
+        return checkNotNull(temporary).publish(listOf(NormalRuleContributorRow(key(rule, site), leaf, input)))
     }
 
     /** Snapshot cleanup has no cancellation point; a failed run exports nothing

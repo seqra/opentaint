@@ -107,8 +107,6 @@ open class SpringDispatcherAcceptanceTest : BasicTestUtils() {
             override fun bidiEntry(): BidiEntry {
                 val actual = bridge.createEntry(cp, graph, units, rules, params, FixedLimits(listOf(1, 1, 2)), refManager)
                 return object : BidiEntry {
-                    override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>) =
-                        error("The real joined prescan graph must be supplied")
                     override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>, graph: ResolvedPrescanGraph) {
                         if (predefinedCleanup) {
                             val cleanup = spring.controllerDispatcherMethods.single {

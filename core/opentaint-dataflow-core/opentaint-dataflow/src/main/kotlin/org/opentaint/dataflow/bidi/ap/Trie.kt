@@ -143,7 +143,5 @@ class TaintAlgebra(private val m: ApManager) : LeafAlgebra<TaintLeaves>() {
         if (a === b) a else leaves(a.exact + b.exact, a.any + b.any)
     override fun minus(a: TaintLeaves, b: TaintLeaves) = leaves(a.exact - b.exact, a.any - b.any)
     override fun below(p: TaintLeaves) = leaves(p.any, p.any)
-    fun belowNormal(p: TaintLeaves) = leaves(MarkSet.EMPTY, p.any)
-    fun belowIn(layer: Layer): (TaintLeaves) -> TaintLeaves = if (layer == Layer.NORMAL) this::belowNormal else this::below
     override fun asAny(p: TaintLeaves) = leaves(MarkSet.EMPTY, p.exact + p.any)
 }

@@ -93,7 +93,7 @@ class CallZeroTest {
             }
             assertTrue(f.sentLinks.isEmpty())
             assertTrue(f.cuts.none { it.first == Cut.CALL || it.first == Cut.SEED })
-            assertTrue(actor.sourceHits!!.entries().none())
+            assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
         }
     }
 
@@ -134,7 +134,7 @@ class CallZeroTest {
             assertEquals(if (zero) 1 else 0, f.cuts.count { it.first == Cut.SEED })
             assertEquals(if (zero) 2 else 0, f.cuts.count { it.first == Cut.CALL })
             assertEquals(if (zero) 1 else 0, f.subscriptions.size)
-            assertTrue(actor.sourceHits!!.entries().none())
+            assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
             assertEquals(0L, actor.recordCrossings)
             assertTrue(f.events.none { it is RunEvent.MarkRequestsIn })
         }

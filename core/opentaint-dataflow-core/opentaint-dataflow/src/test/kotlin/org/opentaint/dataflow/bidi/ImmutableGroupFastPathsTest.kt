@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.TestMark
 import org.opentaint.dataflow.bidi.fixtures.testApManager
@@ -24,7 +25,7 @@ class ImmutableGroupFastPathsTest {
     @Test fun `attached normalized exclusions retain their object on repeated catalog attachment`() {
         // Both FULL and GROUP exclusions use the same private factory invariant.
         for (atoms in listOf(listOf(t, u), listOf(g), listOf(g, t, h, TaintMark.ZERO))) {
-            val value = MarkExclusions.of(m.marks, atoms)
+            val value = MarkExclusions.fromMarks(MarkSet(atoms.map { it.id }.toIntArray()), m.marks)
             assertSame(value, value.withCatalog(m.marks))
             assertSame(value, value.projected(m.marks, MarkMode.FULL))
         }
@@ -32,7 +33,7 @@ class ImmutableGroupFastPathsTest {
 
     @Test fun `GROUP and ZERO exclusions retain their object after GROUP projection`() {
         for (atoms in listOf(listOf(g), listOf(g, h), listOf(g, h, TaintMark.ZERO), listOf(TaintMark.ZERO))) {
-            val value = MarkExclusions.of(m.marks, atoms)
+            val value = MarkExclusions.fromMarks(MarkSet(atoms.map { it.id }.toIntArray()), m.marks)
             assertSame(value, value.projected(m.marks, MarkMode.GROUP))
             assertSame(value, value.projected(m.marks, MarkMode.GROUP).projected(m.marks, MarkMode.GROUP))
         }
@@ -46,7 +47,7 @@ class ImmutableGroupFastPathsTest {
         // A new public set with equal atoms must also join the manager's interner.
         assertSame(groups, m.runtimeMarks(MarkSet(groups.ids), mode))
         assertSame(MarkSet.EMPTY, m.runtimeMarks(MarkSet(IntArray(0)), mode))
-        val mixedExclusions = MarkExclusions.of(m.marks, listOf(g, v, TaintMark.ZERO))
+        val mixedExclusions = MarkExclusions.fromMarks(MarkSet(listOf(g, v, TaintMark.ZERO).map { it.id }.toIntArray()), m.marks)
         val projected = mixedExclusions.projected(m.marks, MarkMode.GROUP)
         assertEquals(setOf(g, h, TaintMark.ZERO), projected.ids.map(::TaintMark).toSet())
         assertNotSame(mixedExclusions, projected)

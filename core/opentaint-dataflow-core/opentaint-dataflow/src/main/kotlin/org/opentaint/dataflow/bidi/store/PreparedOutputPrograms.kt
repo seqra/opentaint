@@ -26,10 +26,8 @@ internal class PreparedOutputPrograms private constructor(
     private val templates: List<Pattern>,
     private val programs: List<OutputProgram>,
     private val outputs: FrozenDemandTrie<Int>,
-    override val rowChecks: Int,
     private val statistics: DemandQueryStatistics?,
 ) : PreparedLocalDataPlan {
-    override val outputProgramCount: Int get() = programs.size
     override fun emptyForBase(base: AccessPathBase): Boolean = !outputs.hasBase(base)
 
     override fun intersect(original: PremiseKey, raw: Facts): List<Facts>? {
@@ -128,7 +126,7 @@ internal class PreparedOutputPrograms private constructor(
             for (program in programs.values) outputs.add(program.key.fullExit, program.ordinal)
             statistics?.preparedPlan(checks, accepted, programs.size)
             return PreparedOutputPrograms(ap, method, templates.toList(), programs.values.toList(),
-                outputs.build(), checks, statistics)
+                outputs.build(), statistics)
         }
     }
 

@@ -39,6 +39,9 @@ class ReportTest {
         RunResult(status, actors.toList(), c.index, c.direction)
     private fun end(run: Int = 1, status: RunStatus = RunStatus.COMPLETE, reason: EndReason = EndReason.POLICY) =
         AnalysisEnd(status, run, if (run % 2 == 1) Direction.FORWARD else Direction.BACKWARD, reason)
+    /** A backward preparation returns the committed snapshot unchanged. */
+    private fun committed(f: MethodAnalysisFixtures, builder: ReportBuilder): ReportBuilder.Snapshot =
+        config(f, 2).let { builder.prepare(it, result(it), f.shared) }
 
     @Test fun `catalog identity is location and configured rule id across contexts and bound rule objects`() {
         MethodAnalysisFixtures().use { f ->
@@ -69,9 +72,9 @@ class ReportTest {
             builder.commit(builder.prepare(c, result(c, root, other), f.shared))
             val entry = builder.build(end()).entries.single()
             assertEquals(reportId, entry.id)
-            assertEquals(1, builder.reportCount)
-            assertTrue(builder.normalTargets.contains(f.key, conditional, conditionalId))
-            assertTrue(builder.normalTargets.contains(nonroot, conditional, conditionalId))
+            assertEquals(1, committed(f, builder).entries.size)
+            assertTrue(committed(f, builder).normal.contains(f.key, conditional, conditionalId))
+            assertTrue(committed(f, builder).normal.contains(nonroot, conditional, conditionalId))
         }
     }
 
@@ -82,11 +85,11 @@ class ReportTest {
             val c = config(f)
             val root = actor(f, c, f.key, TargetSummary(f.manager.zero, Target.NormalTarget(reportId)))
             val prepared = builder.prepare(c, result(c, root), f.shared)
-            assertEquals(0, builder.reportCount)
-            assertTrue(builder.normalTargets.rows().none())
+            assertEquals(0, committed(f, builder).entries.size)
+            assertTrue(committed(f, builder).normal.rows().none())
             builder.commit(prepared)
-            assertEquals(1, builder.reportCount)
-            assertTrue(builder.normalTargets.contains(f.key, f.manager.zero, reportId))
+            assertEquals(1, committed(f, builder).entries.size)
+            assertTrue(committed(f, builder).normal.contains(f.key, f.manager.zero, reportId))
         }
     }
 
@@ -100,8 +103,8 @@ class ReportTest {
             val root = actor(f, c, f.key, row)
             val nonroot = actor(f, c, child, row)
             builder.commit(builder.prepare(c, result(c, root, nonroot), f.shared))
-            assertEquals(1, builder.reportCount)
-            assertEquals(2, builder.normalTargets.zeroRows().count())
+            assertEquals(1, committed(f, builder).entries.size)
+            assertEquals(2, committed(f, builder).normal.zeroRows().count())
         }
     }
 
@@ -113,8 +116,8 @@ class ReportTest {
             val nonroot = actor(f, c, f.store.key("child"),
                 TargetSummary(f.manager.zero, Target.NormalTarget(reportId)))
             assertFailsWith<IllegalStateException> { builder.prepare(c, result(c, nonroot), f.shared) }
-            assertEquals(0, builder.reportCount)
-            assertTrue(builder.normalTargets.rows().none())
+            assertEquals(0, committed(f, builder).entries.size)
+            assertTrue(committed(f, builder).normal.rows().none())
         }
     }
 
@@ -127,12 +130,12 @@ class ReportTest {
             val root = actor(f, c1, f.key, row)
             builder.commit(builder.prepare(c1, result(c1, root), f.shared))
             val previous = builder.build(end())
-            val c3 = config(f, 3, retained = builder.normalTargets)
+            val c3 = config(f, 3, retained = committed(f, builder).normal)
             val repeated = actor(f, c3, f.key, row)
             assertTrue(repeated.targets.isEmpty())
             builder.commit(builder.prepare(c3, result(c3, repeated), f.shared))
             assertEquals(previous.entries, builder.build(end(3)).entries)
-            val c5 = config(f, 5, retained = builder.normalTargets)
+            val c5 = config(f, 5, retained = committed(f, builder).normal)
             builder.commit(builder.prepare(c5, result(c5), f.shared))
             assertEquals(previous.entries, builder.build(end(5)).entries)
         }
@@ -146,7 +149,7 @@ class ReportTest {
             builder.commit(builder.prepare(c1, result(c1,
                 actor(f, c1, f.key, TargetSummary(f.manager.zero, Target.NormalTarget(reportId)))), f.shared))
             val before = builder.build(end())
-            val c2 = config(f, 2, retained = builder.normalTargets)
+            val c2 = config(f, 2, retained = committed(f, builder).normal)
             val backward = actor(f, c2, f.key,
                 TargetSummary(f.manager.zero, Target.NormalTarget(id(f, "backward"))))
             assertTrue(backward.targets.isEmpty())
@@ -163,7 +166,7 @@ class ReportTest {
             builder.commit(builder.prepare(c1, result(c1,
                 actor(f, c1, f.key, TargetSummary(f.manager.zero, Target.NormalTarget(reportId)))), f.shared))
             val before = builder.build(end())
-            val c3 = config(f, 3, retained = builder.normalTargets)
+            val c3 = config(f, 3, retained = committed(f, builder).normal)
             assertFailsWith<IllegalStateException> { builder.prepare(c3, result(c3, status = status), f.shared) }
             assertEquals(before.entries, builder.build(end(3, status, EndReason.ABNORMAL)).entries)
         }
@@ -200,7 +203,7 @@ class ReportTest {
             assertEquals(setOf(confirmed, candidate), entries.keys)
             assertFalse(entries.getValue(confirmed).provisional)
             assertTrue(entries.getValue(candidate).provisional)
-            assertEquals(1, builder.reportCount, "Frontier report count keeps its confirmed meaning")
+            assertEquals(1, committed(f, builder).entries.size, "Frontier report count keeps its confirmed meaning")
         }
     }
 
@@ -255,7 +258,7 @@ class ReportTest {
                 .also { it.reachedSinkReportIds += reportId }
             builder.commit(builder.prepare(c, result(c, conditional), f.shared))
             assertTrue(builder.build(end(11, reason = EndReason.RUN_LIMIT)).entries.single().provisional)
-            val c11 = config(f, 11, retained = builder.normalTargets)
+            val c11 = config(f, 11, retained = committed(f, builder).normal)
             val confirmed = actor(f, c11, f.key, TargetSummary(f.manager.zero, Target.NormalTarget(reportId)))
                 .also { it.reachedSinkReportIds += reportId }
             builder.commit(builder.prepare(c11, result(c11, confirmed), f.shared))

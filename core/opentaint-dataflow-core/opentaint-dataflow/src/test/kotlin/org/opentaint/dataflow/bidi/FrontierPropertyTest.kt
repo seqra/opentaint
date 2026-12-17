@@ -52,7 +52,7 @@ class FrontierPropertyTest {
             assertTrue(f.core(concrete).nonZeroInitial)
             assertTrue(f.core(flow).nonZeroInitial)
             val handOff = HandOff.of(f.config, result, f.shared)
-            val frontier = frontierOf(f.config, result, handOff, f.report.reportCount)
+            val frontier = frontierOf(f.config, result, handOff, 0)
             assertEquals(index, frontier.run)
             assertEquals(f.config.direction, frontier.direction)
             assertEquals(setOf(concrete, flow), frontier.analysed)
@@ -88,7 +88,7 @@ class FrontierPropertyTest {
             assertEquals(setOf(first, second), f.links(actor).asSequence().map { it.caller }.toSet())
             assertEquals(0, actor.summaries.demandEdges(actor.mode.direction).count(), "Raw demand without paired exit permission is not published")
             val handOff = HandOff.of(f.config, result, f.shared)
-            val frontier = frontierOf(f.config, result, handOff, f.report.reportCount)
+            val frontier = frontierOf(f.config, result, handOff, 0)
             assertEquals(setOf(actor.key), frontier.analysed)
             assertTrue(frontier.zeroOnly.isEmpty())
             assertEquals(emptyMap(), frontier.demandEdges)
@@ -121,7 +121,7 @@ class FrontierPropertyTest {
             assertEquals(2L, result.recordCrossings)
             assertFalse(actor.nonZeroInitial, "Concrete effects of the zero premise are not nonzero initial facts")
             assertEquals(4L, actor.edgeDeltas)
-            val frontier = frontierOf(f.config, result, emptyHandOff(f), f.report.reportCount)
+            val frontier = frontierOf(f.config, result, emptyHandOff(f), 0)
             assertEquals(2L, frontier.recordCrossings)
             assertTrue(frontier.analysed.isEmpty())
             assertEquals(setOf(actor.key), frontier.zeroOnly)
@@ -167,7 +167,7 @@ class FrontierPropertyTest {
                 handOff.demand.near(key, demandProbe(y, path)).map { key to it }
             } + handOff.demand.near(key, f.manager.zero.toPattern()).map { key to it } }.toSet()
             assertEquals(expected, actual, "Normalized abstract exclusions collide, while full allowed premises and contexts remain distinct")
-            val frontier = frontierOf(f.config, result, handOff, f.report.reportCount)
+            val frontier = frontierOf(f.config, result, handOff, 0)
             assertEquals(counts, frontier.demandEdges)
             assertEquals(keys.toSet(), frontier.analysed)
             assertTrue(frontier.zeroOnly.isEmpty())
@@ -188,7 +188,7 @@ class FrontierPropertyTest {
             val handOff = HandOff(DemandStore.Builder(f.manager).build(), SeedIndex.of(seeds), counts)
             counts.clear()
             seeds.clear()
-            val frontier = frontierOf(f.config, result, handOff, f.report.reportCount)
+            val frontier = frontierOf(f.config, result, handOff, 0)
             assertEquals(mapOf(nonzero to 2), handOff.demandEdges)
             assertEquals(mapOf(nonzero to 2), frontier.demandEdges)
             assertEquals(setOf(nonzero), frontier.analysed)
@@ -211,17 +211,17 @@ class FrontierPropertyTest {
             actor.emitTarget(forward.manager.zero, Target.NormalTarget(id))
             actor.emitTarget(forward.manager.zero, Target.DemandTarget)
             val result = forward.result()
-            forward.report.commit(forward.report.prepare(forward.config, result, forward.shared))
-            val frontier = frontierOf(forward.config, result, emptyHandOff(forward), forward.report.reportCount)
+            val terminals = forward.report.prepare(forward.config, result, forward.shared)
+            forward.report.commit(terminals)
+            val frontier = frontierOf(forward.config, result, emptyHandOff(forward), terminals.entries.size)
             assertEquals(1, frontier.reportedSinks)
             assertEquals(1, frontier.targetDemand)
             HandOffFixtures(index = 2).use { backward ->
                 backward.core().addInitial(backward.manager.zero)
                 val backResult = backward.result()
-                val backFrontier = frontierOf(backward.config, backResult, emptyHandOff(backward), forward.report.reportCount)
+                val backFrontier = frontierOf(backward.config, backResult, emptyHandOff(backward), terminals.entries.size)
                 assertEquals(1, backFrontier.reportedSinks, "Committed reports remain visible during backward analysis")
                 assertEquals(0, backFrontier.targetDemand)
-                assertEquals(1, forward.report.reportCount)
             }
         }
     }
@@ -230,13 +230,13 @@ class FrontierPropertyTest {
         HandOffFixtures(index = 3).use { f ->
             val handOff = emptyHandOff(f)
             for (status in listOf(RunStatus.TIMEOUT, RunStatus.OOM, RunStatus.FAILED))
-                assertFailsWith<IllegalStateException> { frontierOf(f.config, f.result(status), handOff, f.report.reportCount) }
+                assertFailsWith<IllegalStateException> { frontierOf(f.config, f.result(status), handOff, 0) }
             f.core().addInitial(f.manager.zero)
             val complete = f.result()
             f.cancellation.cancel()
-            assertFailsWith<Cancellation.Cancelled> { frontierOf(f.config, complete, handOff, f.report.reportCount) }
+            assertFailsWith<Cancellation.Cancelled> { frontierOf(f.config, complete, handOff, 0) }
             f.cancellation.activate()
-            assertEquals(setOf(f.key()), frontierOf(f.config, complete, handOff, f.report.reportCount).zeroOnly)
+            assertEquals(setOf(f.key()), frontierOf(f.config, complete, handOff, 0).zeroOnly)
         }
     }
 }

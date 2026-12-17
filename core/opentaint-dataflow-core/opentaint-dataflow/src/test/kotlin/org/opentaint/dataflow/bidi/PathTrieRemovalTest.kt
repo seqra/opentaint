@@ -6,6 +6,9 @@ import org.opentaint.dataflow.util.Cancellation
 import kotlin.test.*
 
 class PathTrieRemovalTest {
+    /** The trie keeps no root after its last value goes. */
+    private fun released(trie: PathTrie<*>) =
+        (trie.javaClass.getDeclaredField("roots").apply { isAccessible = true }.get(trie) as Map<*, *>).isEmpty()
     private val base = AccessPathBase.Argument(0)
     @Test fun `remove one exact posting preserves parents siblings and other bases`() {
         val trie = PathTrie<String>()
@@ -21,9 +24,9 @@ class PathTrieRemovalTest {
         assertFalse(trie.remove(base, intArrayOf(1, 2), "left"))
         assertTrue(trie.remove(base, intArrayOf(), "root"))
         assertTrue(trie.remove(base, intArrayOf(1, 3), "right"))
-        assertFalse(trie.isEmpty)
+        assertFalse(released(trie))
         assertTrue(trie.remove(other, intArrayOf(1, 2), "other"))
-        assertTrue(trie.isEmpty)
+        assertTrue(released(trie))
     }
     @Test fun `equal value at different positions remains independently removable`() {
         val trie = PathTrie<String>()
@@ -32,7 +35,7 @@ class PathTrieRemovalTest {
         assertTrue(trie.remove(base, intArrayOf(1), "same"))
         assertEquals(listOf("same"), trie.lookupExtensions(base, intArrayOf()))
         assertTrue(trie.remove(base, intArrayOf(1, 2), "same"))
-        assertTrue(trie.isEmpty)
+        assertTrue(released(trie))
     }
     @Test fun `deep removal is iterative and cancellation precedes mutation`() {
         val cancellation = Cancellation()
@@ -44,6 +47,6 @@ class PathTrieRemovalTest {
         cancellation.activate()
         assertEquals(listOf("deep"), trie.lookupExtensions(base, path))
         assertTrue(trie.remove(base, path, "deep"))
-        assertTrue(trie.isEmpty)
+        assertTrue(released(trie))
     }
 }

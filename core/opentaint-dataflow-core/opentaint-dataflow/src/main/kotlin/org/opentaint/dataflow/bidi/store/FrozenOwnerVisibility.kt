@@ -24,9 +24,6 @@ internal class FrozenOwnerVisibility private constructor(
         return row[familyId ushr 6] and (1L shl (familyId and 63)) != 0L
     }
 
-    /** Read-only certificate for independent finite-graph tests. */
-    internal fun componentId(methodId: Int): Int = componentOfMethod[methodId]
-
     class Builder(
         graph: DetachedStaticCallGraph,
         private val familyCount: Int,

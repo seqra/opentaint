@@ -20,14 +20,14 @@ class RunSummaryStoreTest {
         for ((key, value) in listOf(concrete to flow, abstract to taint, abstract to Reach.NORMAL,
             multiple to flow, multiple to Reach.NORMAL, multiple to Reach.DEMAND)) {
             val store = RunSummaryStore(m)
-            assertFails { store.addAdmitted(key, value) }
+            assertFails { store.addAdmittedAll(key, value).singleOrNull() }
             assertTrue(store.all().none())
             assertTrue(store.demandEdges(Direction.FORWARD).none())
         }
         val store = RunSummaryStore(m)
         for ((key, value) in listOf(concrete to taint, abstract to flow, multiple to taint)) {
-            assertNotNull(store.addAdmitted(key, value))
-            assertNull(store.addAdmitted(key, value))
+            assertNotNull(store.addAdmittedAll(key, value).singleOrNull())
+            assertNull(store.addAdmittedAll(key, value).singleOrNull())
         }
     }
 
@@ -36,7 +36,7 @@ class RunSummaryStoreTest {
         for (key in keys) for (layer in Layer.entries) for (direction in Direction.entries) {
             val store = RunSummaryStore(m)
             val leaves = setOf(leaf(p(f), layer = layer), leaf(p(g), mark = mu, layer = layer))
-            store.addAdmitted(key, pack(*leaves.toTypedArray()))
+            store.addAdmittedAll(key, pack(*leaves.toTypedArray())).singleOrNull()
             val rows = leaves.map { key to it }.toSet()
             val selected = layer == Layer.DEMAND || key is PremiseSet ||
                 (direction == Direction.BACKWARD && key.isZero)
@@ -52,8 +52,8 @@ class RunSummaryStoreTest {
             premise(tail = Tail.ANY_TAINT, e = ex(g)), premise(tail = Tail.ANY_TAINT, e = ex(h)))
         val store = RunSummaryStore(m)
         for (key in keys) for (layer in Layer.entries) {
-            assertSame(Reach.of(layer), store.addAdmitted(key, Reach.of(layer)))
-            assertNull(store.addAdmitted(key, Reach.of(layer)))
+            assertSame(Reach.of(layer), store.addAdmittedAll(key, Reach.of(layer)).singleOrNull())
+            assertNull(store.addAdmittedAll(key, Reach.of(layer)).singleOrNull())
         }
         val expected: Set<Pair<PremiseKey, Facts>> = keys.flatMap { key ->
             Layer.entries.map { key to (Reach.of(it) as Facts) }
@@ -71,7 +71,7 @@ class RunSummaryStoreTest {
         )
         for ((key, left, right) in cases) for (order in listOf(listOf(left, right), listOf(right, left))) {
             val store = RunSummaryStore(m)
-            fun add(leaves: List<Conclusion>) = store.addAdmitted(key, pack(*leaves.toTypedArray()))
+            fun add(leaves: List<Conclusion>) = store.addAdmittedAll(key, pack(*leaves.toTypedArray())).singleOrNull()
             assertEquals(order[0].toSet(), decoded(assertNotNull(add(order[0]))))
             val expected = order[1].toSet() - order[0].toSet()
             val delta = add(order[1])
@@ -94,7 +94,7 @@ class RunSummaryStoreTest {
         )
         for (case in cases) for (order in listOf(listOf(case.left, case.right), listOf(case.right, case.left))) {
             val store = RunSummaryStore(m)
-            fun add(leaves: List<Conclusion>) = store.addAdmitted(case.key, pack(*leaves.toTypedArray()))
+            fun add(leaves: List<Conclusion>) = store.addAdmittedAll(case.key, pack(*leaves.toTypedArray())).singleOrNull()
             add(order[0])
             assertEquals(case.merged, decoded(assertNotNull(add(order[1]))))
             assertEquals(case.merged.map { case.key to it }.toSet(), observed(store.all()))
@@ -109,10 +109,10 @@ class RunSummaryStoreTest {
         val normal = leaf(p(f, g))
         for (broadFirst in listOf(false, true)) {
             val store = RunSummaryStore(m)
-            if (!broadFirst) assertNotNull(store.addAdmitted(key, pack(specific)))
-            assertNotNull(store.addAdmitted(key, pack(general)))
-            assertNull(store.addAdmitted(key, pack(specific)))
-            assertNotNull(store.addAdmitted(key, pack(normal)))
+            if (!broadFirst) assertNotNull(store.addAdmittedAll(key, pack(specific)).singleOrNull())
+            assertNotNull(store.addAdmittedAll(key, pack(general)).singleOrNull())
+            assertNull(store.addAdmittedAll(key, pack(specific)).singleOrNull())
+            assertNotNull(store.addAdmittedAll(key, pack(normal)).singleOrNull())
             // Canonical MAY coverage removes an earlier covered child too.
             // The final admitted authority is independent of arrival order.
             val demand = setOf(general)
@@ -121,10 +121,10 @@ class RunSummaryStoreTest {
         }
         val store = RunSummaryStore(m)
         val must = leaf(p(f), Tail.ANY_TAINT, e = ex(h))
-        store.addAdmitted(key, pack(must))
-        assertNull(store.addAdmitted(key, pack(leaf(p(f, g), Tail.ANY_TAINT, e = ex(h)))))
-        assertNotNull(store.addAdmitted(key, pack(normal)))
-        assertNotNull(store.addAdmitted(premise(tail = Tail.ANY_TAINT, e = ex(g)), pack(must)))
+        store.addAdmittedAll(key, pack(must)).singleOrNull()
+        assertNull(store.addAdmittedAll(key, pack(leaf(p(f, g), Tail.ANY_TAINT, e = ex(h)))).singleOrNull())
+        assertNotNull(store.addAdmittedAll(key, pack(normal)).singleOrNull())
+        assertNotNull(store.addAdmittedAll(premise(tail = Tail.ANY_TAINT, e = ex(g)), pack(must)).singleOrNull())
     }
 
     @Test fun `deep admitted rows survive cache loss in both lanes`(): Unit = with(v) {
@@ -133,10 +133,10 @@ class RunSummaryStoreTest {
         val demand = leaf(path, Tail.ANY, layer = Layer.DEMAND)
         val key = nd()
         val store = RunSummaryStore(m)
-        assertEquals(setOf(normal), decoded(assertNotNull(store.addAdmitted(key, pack(normal)))))
-        assertEquals(setOf(demand), decoded(assertNotNull(store.addAdmitted(key, pack(demand)))))
+        assertEquals(setOf(normal), decoded(assertNotNull(store.addAdmittedAll(key, pack(normal)).singleOrNull())))
+        assertEquals(setOf(demand), decoded(assertNotNull(store.addAdmittedAll(key, pack(demand)).singleOrNull())))
         m.softRefs.cleanup(); m.softRefs.enable()
-        assertNull(store.addAdmitted(key, pack(normal))); assertNull(store.addAdmitted(key, pack(demand)))
+        assertNull(store.addAdmittedAll(key, pack(normal)).singleOrNull()); assertNull(store.addAdmittedAll(key, pack(demand)).singleOrNull())
         assertEquals(setOf(key to normal, key to demand), observed(store.all()))
         assertEquals(observed(store.all()), observed(store.demandEdges(Direction.FORWARD)))
     }
@@ -146,10 +146,10 @@ class RunSummaryStoreTest {
         val first = leaf(p(f))
         val piece = leaf(p(g), layer = Layer.DEMAND)
         val store = RunSummaryStore(m)
-        store.addAdmitted(key, pack(first)); store.addAdmitted(key, pack(piece))
+        store.addAdmittedAll(key, pack(first)).singleOrNull(); store.addAdmittedAll(key, pack(piece)).singleOrNull()
         fixture.cancellation.cancel()
         try {
-            assertFailsWith<Cancellation.Cancelled> { store.addAdmitted(key, pack(leaf(p(h)))) }
+            assertFailsWith<Cancellation.Cancelled> { store.addAdmittedAll(key, pack(leaf(p(h)))).singleOrNull() }
             assertFailsWith<Cancellation.Cancelled> { store.all().toList() }
             assertFailsWith<Cancellation.Cancelled> { store.demandEdges(Direction.FORWARD).toList() }
         } finally { fixture.cancellation.activate() }

@@ -61,7 +61,7 @@ internal class Run1RequestPipelineFixtures(val steps: ProtocolSteps = ProtocolSt
     }
 
     fun collect(method: MethodKey, slot: Run1Slot, marks: RequestMarkSelection) {
-        val fresh = marks.minus(storage(method).borrowRequest(slot), f.ap.cancellation::checkpoint)
+        val fresh = marks.minus(storage(method).borrowRequest(slot), null, f.ap.cancellation::checkpoint)
         if (!fresh.isEmpty) temporary.getOrPut(method, ::RequestStorage).addAll(slot, fresh)
     }
 
@@ -95,7 +95,7 @@ internal class Run1RequestPipelineFixtures(val steps: ProtocolSteps = ProtocolSt
                     onAnswer?.invoke()
                 }
                 is RunEvent.MarkRequestsIn -> for ((slot, marks) in event.rows) {
-                    marks.forEachId { climbs += Triple(event.method, slot, it) }
+                    marks.forEachMark { climbs += Triple(event.method, slot, it.id) }
                     collect(event.method, slot, marks)
                 }
                 is RunEvent.Delivery -> subscriptions.onDelivery(event.callee, event.publications)

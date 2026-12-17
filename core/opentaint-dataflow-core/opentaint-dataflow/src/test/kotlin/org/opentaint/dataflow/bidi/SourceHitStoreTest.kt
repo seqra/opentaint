@@ -35,7 +35,7 @@ class SourceHitStoreTest {
         assertTrue(store.add(fixture.method, fixture.inst(10), first))
         assertFalse(store.add(fixture.key(), fixture.inst(10), equal))
         assertFalse(store.add(fixture.method, fixture.inst(10), first.copy()))
-        assertEquals(setOf(Triple(fixture.method, fixture.inst(10), first)), store.entries().toSet())
+        assertEquals(setOf(Triple(fixture.method, fixture.inst(10), first)), store.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
     }
 
     @Test
@@ -51,11 +51,11 @@ class SourceHitStoreTest {
             Triple(fixture.method, fixture.inst(10), source(tail = Tail.EXACT)),
             Triple(fixture.method, fixture.inst(10), source(mark = u)),
         )
-        assertTrue(store.entries().none())
+        assertTrue(store.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
         for ((method, statement, forward) in entries) assertTrue(store.add(method, statement, forward))
-        assertEquals(entries.toSet(), store.entries().toSet())
+        assertEquals(entries.toSet(), store.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
         for ((method, statement, forward) in entries.reversed()) assertFalse(store.add(method, statement, forward.copy()))
-        assertEquals(entries.size, store.entries().count())
+        assertEquals(entries.size, store.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().count())
     }
 
     @Test
@@ -65,6 +65,6 @@ class SourceHitStoreTest {
         val edge = source()
         assertTrue(first.add(fixture.method, fixture.inst(10), edge))
         assertTrue(second.add(fixture.key(), fixture.inst(10), source()))
-        assertEquals(first.entries().toSet(), second.entries().toSet())
+        assertEquals(first.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet(), second.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
     }
 }

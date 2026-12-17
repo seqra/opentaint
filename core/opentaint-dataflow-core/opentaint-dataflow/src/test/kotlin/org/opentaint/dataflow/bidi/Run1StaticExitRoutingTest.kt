@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.addRootZero
 import org.opentaint.dataflow.bidi.engine.Target
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -233,7 +234,7 @@ class Run1StaticExitRoutingTest {
                     append(run.analyzers.flatMap { actor -> actor.summaries.all().flatMap { (original, facts) ->
                         f.ops.leaves(facts).map { "${actor.key}: ${original.members.map { it.toPattern() }} -> $it/${facts.layer}" }
                     }.toList() })
-                    append(" hits=").append(run.analyzers.flatMap { it.sourceHits?.entries()?.toList().orEmpty() })
+                    append(" hits=").append(run.analyzers.flatMap { it.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.toList().orEmpty() })
                 }
             }
             assertTrue(report.entries.any { it.descriptor.rule == sink.rule },

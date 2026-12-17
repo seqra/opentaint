@@ -148,7 +148,7 @@ class StaticTargetClosureTest {
             val t = MarkSlot.Concrete(f.mark("T"))
             val static = f.pattern(STATIC, path, Tail.STAR, t)
             val written = f.fact(STATIC, path, Tail.EXACT, t, layer = Layer.DEMAND)
-            actor.summaries.addAdmitted(f.manager.zero, written)
+            actor.summaries.addAdmittedAll(f.manager.zero, written).singleOrNull()
             actor.emitTarget(f.manager.initial(static), Target.DemandTarget)
             f.drain(actor)
             actor.freeze()

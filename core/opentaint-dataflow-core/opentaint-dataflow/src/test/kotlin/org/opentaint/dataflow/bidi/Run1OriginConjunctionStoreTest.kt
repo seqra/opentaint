@@ -41,11 +41,11 @@ class Run1OriginConjunctionStoreTest {
             val expected = linkedSetOf<Pair<InitialAp, Layer>>()
             for ((slot, value) in order) {
                 slots[slot] += value
-                store.addOrigins(rule, node, 2, slot, value) { i, layer -> seen += i to layer }
+                store.addProtectedOrigins(rule, node, 2, slot, value, null, null) { i, layer, _ -> seen += i to layer }
                 expected += oracle(slots)
                 assertEquals(expected, seen)
                 val delta = arrayListOf<InitialAp>()
-                store.addOrigins(rule, node, 2, slot, value) { i, _ -> delta += i }
+                store.addProtectedOrigins(rule, node, 2, slot, value, null, null) { i, _, _ -> delta += i }
                 assertTrue(delta.isEmpty())
             }
         }
@@ -56,7 +56,7 @@ class Run1OriginConjunctionStoreTest {
         val rule = Any()
         val out = arrayListOf<InitialAp>()
         fun add(slot: Int, value: ConjunctionStore.Input) =
-            store.addOrigins(rule, node, 3, slot, value) { i, _ -> out += i }
+            store.addProtectedOrigins(rule, node, 3, slot, value, null, null) { i, _, _ -> out += i }
         val z = ConjunctionStore.Input(m.zero, Layer.NORMAL)
         add(0, z)
         add(1, z)
@@ -69,15 +69,14 @@ class Run1OriginConjunctionStoreTest {
         assertEquals(2, out.size)
     }
 
-    @Test fun `fixed independent headers visit memberships without origin products`() {
+    @Test fun `fixed independent headers emit every origin without origin products`() {
         val store = Run1OriginConjunctionStore(m)
         val rule = Any()
         val seen = hashSetOf<InitialAp>()
         // The second domain arrives first. Filling the first domain must not enumerate 40*60 bindings.
-        for (i in 40 until 100) store.addOrigins(rule, node, 2, 1, input(i)) { origin, _ -> seen += origin }
-        for (i in 0 until 40) store.addOrigins(rule, node, 2, 0, input(i)) { origin, _ -> seen += origin }
+        for (i in 40 until 100) store.addProtectedOrigins(rule, node, 2, 1, input(i), null, null) { origin, _, _ -> seen += origin }
+        for (i in 0 until 40) store.addProtectedOrigins(rule, node, 2, 0, input(i), null, null) { origin, _, _ -> seen += origin }
         assertEquals((0 until 100).map(::origin).toSet(), seen)
-        assertEquals(100, store.originMembershipVisits)
         val sets = m.javaClass.getDeclaredField("premiseSets").apply { isAccessible = true }.get(m) as Map<*, *>
         assertTrue(sets.isEmpty())
     }
@@ -91,7 +90,7 @@ class Run1OriginConjunctionStoreTest {
         val rule = Any()
         val observed = hashSetOf<InitialAp>()
         origins.forEachIndexed { slot, initial ->
-            store.addOrigins(rule, node, origins.size, slot, ConjunctionStore.Input(initial, Layer.DEMAND)) { i, layer ->
+            store.addProtectedOrigins(rule, node, origins.size, slot, ConjunctionStore.Input(initial, Layer.DEMAND), null, null) { i, layer, _ ->
                 assertEquals(Layer.DEMAND, layer)
                 observed += i
             }
@@ -106,20 +105,20 @@ class Run1OriginConjunctionStoreTest {
         val a = input(0)
         val out = arrayListOf<InitialAp>()
         val emit: (InitialAp, Layer) -> Unit = { i, _ -> out += i }
-        store.addOrigins(rule, node, 3, 0, a, emit)
-        store.addOrigins(rule, node, 3, 1, a, emit)
+        store.addProtectedOrigins(rule, node, 3, 0, a, null, null) { i, layer, _ -> emit(i, layer) }
+        store.addProtectedOrigins(rule, node, 3, 1, a, null, null) { i, layer, _ -> emit(i, layer) }
         assertTrue(out.isEmpty())
-        store.addOrigins(rule, node, 3, 2, a, emit)
+        store.addProtectedOrigins(rule, node, 3, 2, a, null, null) { i, layer, _ -> emit(i, layer) }
         assertEquals(listOf(origin(0)), out)
-        assertFails { store.addOrigins(rule, node, 2, 1, a, emit) }
-        assertFails { store.addOrigins(Any(), node, 1, 0, a, emit) }
-        assertFails { store.addOrigins(Any(), node, 2, 2, a, emit) }
-        assertFails { store.addOrigins(Any(), node, 2, 0, a.copy(premise = m.union(origin(0), origin(1))), emit) }
-        assertFails { store.addOrigins(Any(), node, 2, 0, a.copy(premise = StoreFixtures().manager.zero), emit) }
+        assertFails { store.addProtectedOrigins(rule, node, 2, 1, a, null, null) { i, layer, _ -> emit(i, layer) } }
+        assertFails { store.addProtectedOrigins(Any(), node, 1, 0, a, null, null) { i, layer, _ -> emit(i, layer) } }
+        assertFails { store.addProtectedOrigins(Any(), node, 2, 2, a, null, null) { i, layer, _ -> emit(i, layer) } }
+        assertFails { store.addProtectedOrigins(Any(), node, 2, 0, a.copy(premise = m.union(origin(0), origin(1))), null, null) { i, layer, _ -> emit(i, layer) } }
+        assertFails { store.addProtectedOrigins(Any(), node, 2, 0, a.copy(premise = StoreFixtures().manager.zero), null, null) { i, layer, _ -> emit(i, layer) } }
         f.cancellation.cancel()
-        try { assertFails { store.addOrigins(rule, node, 3, 2, input(9), emit) } }
+        try { assertFails { store.addProtectedOrigins(rule, node, 3, 2, input(9), null, null) { i, layer, _ -> emit(i, layer) } } }
         finally { f.cancellation.activate() }
-        store.addOrigins(rule, node, 3, 2, input(9), emit)
+        store.addProtectedOrigins(rule, node, 3, 2, input(9), null, null) { i, layer, _ -> emit(i, layer) }
         assertEquals(listOf(origin(0), origin(9)), out)
     }
 }

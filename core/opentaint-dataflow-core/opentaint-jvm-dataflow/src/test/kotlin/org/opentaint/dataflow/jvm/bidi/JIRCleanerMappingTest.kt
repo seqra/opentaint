@@ -40,7 +40,8 @@ class JIRCleanerMappingTest : BasicTestUtils() {
     private fun lower(rule: TaintCleaner, condition: ExprOrConstant = RuleConditionRewriter.trueExpr,
                       resolver: JIRMethodPositionBaseTypeResolver = types): List<CleanStep> {
         assertTrue(forms.valid(rule))
-        return forms.cleanSteps(rule, condition, resolver)
+        return forms.cleanSteps(rule, condition, resolver,
+            RuleOccurrenceId(FormKey(FormOwner(), method, null, method.instList.first()), RuleKind.CLEANER, 0))
     }
 
     @Test fun `selected mark reach mapping covers root element field nested field and static rows`(): Unit {

@@ -19,8 +19,8 @@ class RuleIdentityTest {
         assertNotSame(first, rebuilt)
         assertEquals(first, rebuilt)
         assertEquals(first.hashCode(), rebuilt.hashCode())
-        assertNotEquals(AccessPathBase.CleanerTemporary(), AccessPathBase.CleanerTemporary())
-        assertNotEquals(first, AccessPathBase.CleanerTemporary())
+        assertNotEquals(AccessPathBase.CleanerTemporary.keyed(Any()), AccessPathBase.CleanerTemporary.keyed(Any()))
+        assertNotEquals(first, AccessPathBase.CleanerTemporary.keyed(Any()))
     }
 
     @Test fun `stage action and mark keep separate keys`() {

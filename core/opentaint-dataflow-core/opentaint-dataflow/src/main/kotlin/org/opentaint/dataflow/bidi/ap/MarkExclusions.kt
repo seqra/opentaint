@@ -72,9 +72,6 @@ class MarkExclusions private constructor(
     companion object {
         val EMPTY = MarkExclusions(MarkSet.EMPTY, null, FullAtoms.ABSENT)
         fun fromMarks(marks: MarkSet, catalog: MarkTable? = null): MarkExclusions = normalized(marks, catalog)
-        fun of(catalog: MarkTable, atom: TaintMark): MarkExclusions = fromMarks(MarkSet(intArrayOf(atom.id)), catalog)
-        fun of(catalog: MarkTable, atoms: Iterable<TaintMark>): MarkExclusions =
-            normalized(MarkSet(atoms.map { it.id }.toIntArray()), catalog)
         private fun normalized(atoms: MarkSet, catalog: MarkTable?): MarkExclusions {
             if (atoms.isEmpty) return EMPTY
             if (catalog == null) return MarkExclusions(atoms, null, FullAtoms.UNKNOWN)

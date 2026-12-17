@@ -173,7 +173,7 @@ class SpringDispatcherFormsTest : BasicTestUtils() {
     @Test fun `cleanup call wires native action in bound to added and touches static state`(): Unit {
         val method = generated.dispatcher
         val call = cleanupCall(method)
-        val plan = interpreter.callPlan(key(method), call, checkNotNull(call.callExpr))
+        val plan = interpreter.forms(key(method)).call(Direction.FORWARD, call, checkNotNull(call.callExpr))
         assertEquals(setOf(AccessPathBase.ClassStatic), plan.touched)
         val action = plan.stages.filterIsInstance<CallStage.Actions>().single {
             it.from == CallPoint.BOUND && it.to == CallPoint.ADDED
@@ -274,12 +274,12 @@ class SpringDispatcherFormsTest : BasicTestUtils() {
             ApMode(run1, Direction.FORWARD, Int.MAX_VALUE), manager = manager))
         for (statement in segment) current = if (statement.callExpr != null) runCleanup(method, statement, current, run1)
         else current.flatMap { input -> reference.apply(FormsReference.Mode.STATEMENT,
-            interpreter.statementSummary(key(method), statement), setOf(ZERO_PATTERN), input,
+            interpreter.forms(key(method)).statement(Direction.FORWARD, statement), setOf(ZERO_PATTERN), input,
             Place(statement, statementEdge = true, sources = false)) }.toSet()
         return current
     }
     private fun runCleanup(method: JIRMethod, call: JIRInst, inputs: Set<Conclusion>, run1: Boolean = true) =
-        runPlan(interpreter.callPlan(key(method), call, checkNotNull(call.callExpr)), call, inputs, Direction.FORWARD, run1)
+        runPlan(interpreter.forms(key(method)).call(Direction.FORWARD, call, checkNotNull(call.callExpr)), call, inputs, Direction.FORWARD, run1)
     private fun runPlan(plan: CallPlan, call: JIRInst, inputs: Set<Conclusion>, direction: Direction,
                         run1: Boolean = direction == Direction.FORWARD): Set<Conclusion> {
         val reference = FormsReference(ops, ReferenceAlgebra(ApMode(run1, direction, 1), manager = manager))

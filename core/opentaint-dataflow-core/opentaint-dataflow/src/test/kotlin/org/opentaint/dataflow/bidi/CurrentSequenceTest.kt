@@ -162,7 +162,7 @@ class CurrentSequenceTest {
                 "Backward ZERO discovers the sink through exceptional-only S11 wiring; " +
                     "B2workerNodes=${f.processed.filter { it.run == 2 && it.method == worker }.map { it.delta.node.location.index }} " +
                     "seeds=$sinkSeeds")
-            assertContains(f.results[1].analyzers.flatMap { it.sourceHits!!.entries().toList() },
+            assertContains(f.results[1].analyzers.flatMap { it.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList() },
                 Triple(root, root.statement, source))
             assertTrue(f.configs[2].seeds.allowsSource(root, root.statement, source))
             assertEquals(listOf(finding.rule.id), report.entries.map { it.descriptor.key.ruleId })

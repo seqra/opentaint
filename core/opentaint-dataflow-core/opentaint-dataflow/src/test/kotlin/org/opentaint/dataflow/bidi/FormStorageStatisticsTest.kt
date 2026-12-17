@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.ap.ExclusionSet
@@ -27,7 +28,7 @@ class FormStorageStatisticsTest {
     private fun measured(form: StatementSummary): FormCacheStatistics.Snapshot {
         val statistics = FormCacheStatistics()
         FormsCache<StatementSummary>(1, statistics = statistics) { it.reversed() }
-            .get(0, Direction.FORWARD) { form }
+            .withForm(0, Direction.FORWARD, RuleView.FULL, { form }) { it }
         return statistics.snapshot()
     }
 
@@ -63,7 +64,7 @@ class FormStorageStatisticsTest {
         fun measured(plan: CallPlan): FormCacheStatistics.Snapshot {
             val statistics = FormCacheStatistics()
             FormsCache<CallPlan>(1, statistics = statistics) { it.reversed() }
-                .get(0, Direction.FORWARD) { plan }
+                .withForm(0, Direction.FORWARD, RuleView.FULL, { plan }) { it }
             return statistics.snapshot()
         }
         val empty = measured(plan(emptyList()))
@@ -86,7 +87,7 @@ class FormStorageStatisticsTest {
         val exit = ExitRules(rules, false, setOf(fixture.mark("T"), fixture.mark("U")))
         val statistics = FormCacheStatistics()
         FormsCache<ExitRules>(1, statistics = statistics) { it }
-            .get(0, Direction.FORWARD) { exit }
+            .withForm(0, Direction.FORWARD, RuleView.FULL, { exit }) { it }
         val counts = statistics.snapshot()
         assertEquals(1L, counts.exitRules)
         assertEquals(1L, counts.ruleStatements)
@@ -102,17 +103,17 @@ class FormStorageStatisticsTest {
         val cache = FormsCache<StatementSummary>(1, refs, statistics) {
             if (rejectReverse) error("reverse") else it.reversed()
         }
-        assertFailsWith<IllegalStateException> { cache.get(0, Direction.FORWARD) { error("build") } }
+        assertFailsWith<IllegalStateException> { cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("build") }) { it } }
         assertEquals(0L, statistics.snapshot().forwardFormShapes)
-        assertFailsWith<IllegalStateException> { cache.get(0, Direction.BACKWARD) { summary(1) } }
+        assertFailsWith<IllegalStateException> { cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { summary(1) }) { it } }
         assertEquals(1L, statistics.snapshot().forwardFormShapes)
         assertEquals(0L, statistics.snapshot().reversedFormShapes)
         rejectReverse = false
-        cache.get(0, Direction.BACKWARD) { error("unexpected build") }
-        repeat(3) { cache.get(0, Direction.BACKWARD) { error("cache hit rebuilt") } }
+        cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("unexpected build") }) { it }
+        repeat(3) { cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("cache hit rebuilt") }) { it } }
         assertEquals(1, refs.cleanup())
         refs.enable()
-        cache.get(0, Direction.BACKWARD) { summary(1) }
+        cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { summary(1) }) { it }
         val counts = statistics.snapshot()
         assertEquals(2L, counts.forwardFormShapes)
         assertEquals(2L, counts.reversedFormShapes)
@@ -143,16 +144,16 @@ class FormStorageStatisticsTest {
             CallStage.Edges(CallPoint.BOUND, CallPoint.AFTER, StageKind.SOURCES, indexed)),
             emptyList(), CallPoint.BEFORE, CallPoint.AFTER)
         val statistics = FormCacheStatistics()
-        FormsCache<CallPlan>(1, statistics = statistics) { it.reversed() }.get(0, Direction.FORWARD) { plan }
+        FormsCache<CallPlan>(1, statistics = statistics) { it.reversed() }.withForm(0, Direction.FORWARD, RuleView.FULL, { plan }) { it }
         assertNull(plan.stagesFrom.javaClass.getDeclaredField("entryView").apply { isAccessible = true }.get(plan.stagesFrom))
     }
 
     @Test fun `aggregate retains numbers only and unknown cache payloads have no form measurements`(): Unit {
         val statistics = FormCacheStatistics()
         FormsCache<StatementSummary>(1, statistics = statistics) { it.reversed() }
-            .get(0, Direction.FORWARD) { summary(9, copies = 2) }
+            .withForm(0, Direction.FORWARD, RuleView.FULL, { summary(9, copies = 2) }) { it }
         val before = statistics.snapshot()
-        FormsCache<Any>(1, statistics = statistics) { it }.get(0, Direction.FORWARD) { Any() }
+        FormsCache<Any>(1, statistics = statistics) { it }.withForm(0, Direction.FORWARD, RuleView.FULL, { Any() }) { it }
         val after = statistics.snapshot()
         assertEquals(before.forwardFormShapes, after.forwardFormShapes)
         assertEquals(before.ownedContainerEntries, after.ownedContainerEntries)
@@ -160,7 +161,7 @@ class FormStorageStatisticsTest {
         for (field in statistics.javaClass.declaredFields.filterNot { Modifier.isStatic(it.modifiers) })
             assertEquals(AtomicLong::class.java, field.type, "Diagnostics retain no form or collector: ${field.name}")
         val plain = FormsCache<StatementSummary>(1) { it.reversed() }
-        plain.get(0, Direction.FORWARD) { summary(1) }
+        plain.withForm(0, Direction.FORWARD, RuleView.FULL, { summary(1) }) { it }
         assertNull(plain.javaClass.getDeclaredField("statistics").apply { isAccessible = true }.get(plain))
     }
 }

@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
@@ -22,7 +23,7 @@ class CleanerStepDeduplicationTest {
             val fieldLimit = maxOf(1, index - 1)
             val prefix = if (fieldLimit == 1) listOf(a) else listOf(a, b)
             val selected = if (index == 1) f.groupMark(f.mark("U")).mark else f.mark("U")
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val field = CleanStep.Field(temporary,
                 summary(starEdge(x, prefix, temporary, emptyList()), keepEdge(x)),
                 Cleaner(temporary, null, CleanReach.AT_AND_BELOW, selected),
@@ -91,7 +92,7 @@ class CleanerStepDeduplicationTest {
             val c = f.field("c")
             val u = f.groupMark(f.mark("U")).mark
             val v = f.groupMark(f.mark("V")).mark
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             // The untouched a image and the two written a images are equal only
             // after the field cut. c is a distinct intervening result.
             val writes = listOf(listOf(a, b), listOf(c, b), listOf(a, c))
@@ -108,7 +109,7 @@ class CleanerStepDeduplicationTest {
             val services = RunMethodCallServices(actor)
             val original = f.manager.initial(f.pattern(x, tail = Tail.STAR, mark = MarkSlot.STAR))
             val input = f.fact(x, listOf(a), Tail.STAR,
-                MarkSlot.Star(MarkExclusions.of(f.manager.marks, u)))
+                MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(u), f.manager.marks)))
             val reference = FormsReference(f.ops, ReferenceAlgebra(actor.mode, manager = f.manager))
             val scalarRequests = ArrayList<TaintMark>()
             val groups = GroupedScalarMarks(f.manager.marks)

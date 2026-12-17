@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.jvm.bidi
 
+import org.opentaint.dataflow.bidi.interp.RuleView
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import kotlinx.coroutines.runBlocking
@@ -77,7 +78,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val forward = a.statement(Direction.FORWARD, inst)
         assertSame(forward, b.statement(Direction.FORWARD, inst))
         assertSame(backward, b.statement(Direction.BACKWARD, inst))
-        assertSame(forward, interp.statementSummary(key(method), inst))
+        assertSame(forward, interp.forms(key(method)).statement(Direction.FORWARD, inst))
         assertNotSame(forward, backward)
         assertEquals(forward.reversed().edges.map { it.edge }, backward.edges.map { it.edge })
         for (me in backward.edges) assertTrue(forward.edges.any { it.edge === me.forward })
@@ -92,7 +93,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
             val forward = a.exitRules(Direction.FORWARD, exit)
             assertSame(forward, b.exitRules(Direction.FORWARD, exit))
             assertSame(backward, b.exitRules(Direction.BACKWARD, exit))
-            assertSame(forward, interp.exitRules(key(method), exit))
+            assertSame(forward, interp.forms(key(method)).exitRules(Direction.FORWARD, exit))
             assertFalse(backward.globalStateDrop)
             assertTrue(backward.entryMarks.isEmpty())
             assertEquals(forward.rules.reversed().summary.edges.map { it.edge }, backward.rules.summary.edges.map { it.edge })
@@ -109,7 +110,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val forward = a.entryRules(Direction.FORWARD)
         assertSame(forward, a.entryRules(Direction.FORWARD))
         assertSame(backward, a.entryRules(Direction.BACKWARD))
-        assertSame(forward, interp.entryRules(key(method)))
+        assertSame(forward, interp.forms(key(method)).entryRules(Direction.FORWARD))
         assertNotSame(forward, b.entryRules(Direction.FORWARD))
         assertNotSame(backward, b.entryRules(Direction.BACKWARD))
         assertEquals(forward.reversed().summary.edges.map { it.edge }, backward.summary.edges.map { it.edge })
@@ -127,7 +128,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val forward = a.call(Direction.FORWARD, inst, expr)
         assertEquals(CallPoint.AFTER, backward.entry)
         assertEquals(CallPoint.BEFORE, backward.exit)
-        assertSame(forward, owner.callPlan(key(method), inst, expr))
+        assertSame(forward, owner.forms(key(method)).call(Direction.FORWARD, inst, expr))
         assertSame(backward, a.call(Direction.BACKWARD, inst, expr))
         assertNotSame(forward, backward)
         assertEquals(setOf(method("target", callOwner)), callees(forward))
@@ -145,8 +146,8 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val expr = checkNotNull(inst.callExpr)
         val derived = checkNotNull(cp.findClassOrNull("$callOwner\$Derived"))
         val constrained = key(method, JIRArgumentTypeMethodContext(0, TypeConstraintInfo(derived, exactType = true)))
-        val general = interp.callPlan(key(method), inst, expr)
-        val exact = interp.callPlan(constrained, inst, expr)
+        val general = interp.forms(key(method)).call(Direction.FORWARD, inst, expr)
+        val exact = interp.forms(constrained).call(Direction.FORWARD, inst, expr)
         assertEquals(setOf("$callOwner\$Base", "$callOwner\$Derived"), callees(general).map { it.enclosingClass.name }.toSet())
         assertEquals(setOf("$callOwner\$Derived"), callees(exact).map { it.enclosingClass.name }.toSet())
         assertNotSame(general, exact)
@@ -160,8 +161,8 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val rules = RecordingTaintRules(listOf(TaintStaticFieldSource(field, mkTrue(),
             listOf(AssignMark(RuleMark("READ"), ActionPosition.Exact(Result))), null)))
         val owner = interp(rules)
-        val first = owner.statementSummary(key(method), inst)
-        val second = owner.statementSummary(otherKey(method), inst)
+        val first = owner.forms(key(method)).statement(Direction.FORWARD, inst)
+        val second = owner.forms(otherKey(method)).statement(Direction.FORWARD, inst)
         val lhs = assertNotNull(accessPathBase(inst.lhv))
         assertSame(first, second)
         assertEquals(1, rules.staticQueries.size)
@@ -183,7 +184,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val local = assertIs<AccessPathBase.LocalVar>(assertNotNull(accessPathBase(checkNotNull(target.instance))))
         val src = assertNotNull(accessPathBase(inst.rhv as JIRValue))
         val owner = interp(aliasParams = JIRLocalAliasAnalysis.Params(useAliasAnalysis = true))
-        val summary = owner.statementSummary(key(method), inst)
+        val summary = owner.forms(key(method)).statement(Direction.FORWARD, inst)
         val box = manager.accessors.index(FieldAccessor("sample.alias.HeapAliasSample\$Nested", "box", "sample.alias.HeapAliasSample\$Box"))
         val value = manager.accessors.index(FieldAccessor("sample.alias.HeapAliasSample\$Box", "value", "java.lang.Object"))
         val expected = PathEdge(PathFact(src, emptyList(), Tail.STAR, MarkSlot.STAR),
@@ -191,7 +192,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         assertTrue(summary.edges.any { it.edge == expected })
         assertFalse(arg0 in summary.touched)
         assertTrue(local in summary.touched)
-        assertFalse(interp.statementSummary(key(method), inst).edges.any { it.edge == expected })
+        assertFalse(interp.forms(key(method)).statement(Direction.FORWARD, inst).edges.any { it.edge == expected })
         assertNotNull(owner.entries[method].aliasAnalysis)
         assertSame(owner.entries[method].aliasAnalysis, owner.entries[method].aliasAnalysis)
     }
@@ -200,7 +201,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val method = method("aliasOverwritten", callOwner)
         val inst = call(method, "external")
         val owner = interp(aliasParams = JIRLocalAliasAnalysis.Params(useAliasAnalysis = true))
-        val plan = owner.callPlan(key(method), inst, checkNotNull(inst.callExpr))
+        val plan = owner.forms(key(method)).call(Direction.FORWARD, inst, checkNotNull(inst.callExpr))
         val f = manager.accessors.index(FieldAccessor(callOwner, "f", "java.lang.Object"))
         assertIs<AccessPathBase.LocalVar>(assertNotNull(accessPathBase(checkNotNull(inst.callExpr).args[0])))
         val aliases = edgeStage(plan, StageKind.ALIASES)
@@ -209,7 +210,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val expected = PathEdge(PathFact(arg0, emptyList(), Tail.STAR, MarkSlot.STAR),
             PathFact(arg0, listOf(f), Tail.STAR, MarkSlot.STAR), ExclusionSet.Empty)
         assertTrue(aliases.flatMap { it.summary.edges }.any { it.edge == expected })
-        assertTrue(edgeStage(interp.callPlan(key(method), inst, checkNotNull(inst.callExpr)), StageKind.ALIASES).isEmpty())
+        assertTrue(edgeStage(interp.forms(key(method)).call(Direction.FORWARD, inst, checkNotNull(inst.callExpr)), StageKind.ALIASES).isEmpty())
     }
 
     @Test fun `prescan lambda snapshot owns the outer primitive and set levels before entries are read`(): Unit {
@@ -234,7 +235,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         assertFailsWith<UnsupportedOperationException> { frozen.getValue(caller).clear() }
         assertFailsWith<UnsupportedOperationException> { (frozen.getValue(caller)[inst.location.index] as MutableSet<*>).clear() }
         assertSame(frozen.getValue(caller), owner.entries[caller].lambdas)
-        assertEquals(setOf(impl), callees(owner.callPlan(key(caller), inst, checkNotNull(inst.callExpr))))
+        assertEquals(setOf(impl), callees(owner.forms(key(caller)).call(Direction.FORWARD, inst, checkNotNull(inst.callExpr))))
     }
 
     @Test fun `missing caller lambda snapshot is immutable and cannot modify another method`(): Unit {
@@ -256,7 +257,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
             frozen.int2ObjectEntrySet().single().setValue(setOf(method("lambdaOther", callOwner)))
         }
         assertEquals(setOf(impl), frozen[inst.location.index])
-        assertEquals(setOf(impl), callees(owner.callPlan(key(caller), inst, checkNotNull(inst.callExpr))))
+        assertEquals(setOf(impl), callees(owner.forms(key(caller)).call(Direction.FORWARD, inst, checkNotNull(inst.callExpr))))
     }
 
     @Test fun `prescan generic entries cannot replace frozen lambda target sets`(): Unit {
@@ -269,7 +270,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
             frozen.entries.single().setValue(setOf(method("lambdaOther", callOwner)))
         }
         assertEquals(setOf(impl), frozen[inst.location.index])
-        assertEquals(setOf(impl), callees(owner.callPlan(key(caller), inst, checkNotNull(inst.callExpr))))
+        assertEquals(setOf(impl), callees(owner.forms(key(caller)).call(Direction.FORWARD, inst, checkNotNull(inst.callExpr))))
     }
 
     @Test fun `canonical method entries and key forms publish once under concurrent lookup`(): Unit {
@@ -308,7 +309,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val exits = interp.exitNodes(key)
         assertEquals(listOf(normalExit(method), exceptionalExit(method)), exits.map { it.node })
         assertEquals(listOf(false, true), exits.map { it.exceptional })
-        val forms = DirectedForms(interp, Direction.BACKWARD, interp::forms)
+        val forms = DirectedForms(interp, Direction.BACKWARD, interp::forms, RuleView.FULL)
         assertEquals(listOf(normalExit(method)), forms.startNodes(key, zero = false))
         assertEquals(listOf(normalExit(method), exceptionalExit(method)), forms.startNodes(key, zero = true))
         assertEquals(listOf(key.statement), forms.endNodes(key))
@@ -319,7 +320,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
             AccessPathBase.Return, AccessPathBase.Exception, AccessPathBase.ClassStatic, AccessPathBase.Constant("java.lang.String", "x"))
         assertTrue(supported.all(interp::isSummaryBase))
         assertFalse(interp.isSummaryBase(AccessPathBase.LocalVar(7)))
-        assertFalse(interp.isSummaryBase(AccessPathBase.CleanerTemporary()))
+        assertFalse(interp.isSummaryBase(AccessPathBase.CleanerTemporary.keyed(Any())))
         val field = FieldAccessor("Owner", "f", "java.lang.Object")
         val cls = ClassStaticAccessor("Owner")
         for (a in listOf(field, cls, ElementAccessor)) assertEquals(manager.accessors.index(a), interp.idx(a))
@@ -371,7 +372,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val owner = interp(externalMethodTracker = tracker)
         assertTrue(owner.enabled)
         assertFalse(interp.enabled)
-        val plan = owner.callPlan(key(caller), inst, expr)
+        val plan = owner.forms(key(caller)).call(Direction.FORWARD, inst, expr)
         assertTrue(tracker.getExternalMethods().withoutRules.isEmpty())
         assertTrue(tracker.getExternalMethods().withRules.isEmpty())
         owner.reached(expr, arg0, plan)

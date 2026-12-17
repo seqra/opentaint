@@ -1,5 +1,7 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
+import org.opentaint.dataflow.bidi.fixtures.emit
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
@@ -119,7 +121,7 @@ class AbstractDemandExclusionTest {
         assertEquals(Conclusion(raw.fact, raw.exclusion, false),
             restrict(initial.toPattern(), Conclusion(raw.fact, raw.exclusion, false), demand, m.marks))
         assertEquals(e(g), (value as FlowTree).exclusion)
-        assertEquals(MarkExclusions.of(m.marks, u.mark), value.markExclusion)
+        assertEquals(MarkExclusions.fromMarks(MarkSet.of(u.mark), m.marks), value.markExclusion)
     }
 
     @Test
@@ -155,7 +157,7 @@ class AbstractDemandExclusionTest {
         val conclusion = p(exclusion = e(g), base = ret)
         val initial = m.initial(original)
         val summaries = RunSummaryStore(m)
-        assertNotNull(summaries.addAdmitted(initial, pack(conclusion)))
+        assertNotNull(summaries.addAdmittedAll(initial, pack(conclusion)).singleOrNull())
         val records = PersistentRecordStore(m)
         records.persist(Direction.FORWARD, sequenceOf(fixture.method to summaries))
         val record = records.byEntry(fixture.method, original).single()

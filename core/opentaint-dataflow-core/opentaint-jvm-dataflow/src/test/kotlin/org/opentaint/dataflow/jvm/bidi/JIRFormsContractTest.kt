@@ -240,8 +240,6 @@ class JIRFormsContractTest : BidiJIRTestUtils() {
                 }
                 is CallStage.Predefined -> {
                     val r = assertIs<CallStage.Predefined>(back)
-                    assertSame(stage.target, r.target)
-                    assertSame(stage.model, r.model)
                     reversedSummary(stage.summary, r.summary, Role.STAGE)
                 }
                 is CallStage.Callees -> {

@@ -20,12 +20,12 @@ import kotlin.test.assertNotEquals
 
 class InternalBaseBoundaryTest {
     private fun internalBases(): List<AccessPathBase> =
-        listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary())
+        listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary.keyed(Any()))
 
     @Test
     fun `A01 cleaner temporaries have object identity`() {
-        val first = AccessPathBase.CleanerTemporary()
-        val second = AccessPathBase.CleanerTemporary()
+        val first = AccessPathBase.CleanerTemporary.keyed(Any())
+        val second = AccessPathBase.CleanerTemporary.keyed(Any())
         assertNotEquals(first, second)
         assertEquals("<cleaner-temporary>", first.toString())
         for (base in listOf(AccessPathBase.Zero, AccessPathBase.This, AccessPathBase.Argument(0),

@@ -34,7 +34,7 @@ class EndFactTriggerTest {
             assertEquals(setOf(initial to Conclusion(target, ExclusionSet.Empty, false)),
                 methodEntries(f.ops, f.completedBoundary(core)))
             assertTrue(core.targets.isEmpty())
-            assertTrue(core.sourceHits!!.entries().none(), "An end fact is not an unconditional source")
+            assertTrue(core.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none(), "An end fact is not an unconditional source")
             assertTrue(f.events.isEmpty())
         }
     }
@@ -62,7 +62,7 @@ class EndFactTriggerTest {
                 methodEntries(f.ops, f.completedBoundary(core)))
             assertEquals(0, f.cuts.count { it.first == Cut.SEED })
             assertTrue(core.targets.isEmpty())
-            assertTrue(core.sourceHits!!.entries().none())
+            assertTrue(core.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
         }
     }
 
@@ -107,7 +107,7 @@ class EndFactTriggerTest {
             f.drain(core)
             assertTrue(f.cuts.none { it.first == Cut.SEED })
             assertEquals(setOf(initial to Conclusion(input, ExclusionSet.Empty, false)), methodEntries(f.ops, f.completedBoundary(core)))
-            assertTrue(core.sourceHits!!.entries().none())
+            assertTrue(core.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
             assertTrue(core.targets.isEmpty())
         }
     }
@@ -126,7 +126,7 @@ class EndFactTriggerTest {
             val initial = f.manager.initial(f.pattern(argument, tail = Tail.STAR, mark = t))
             core.addInitial(initial)
             f.drain(core, quantum = 1)
-            val hits = core.sourceHits!!.entries().toList()
+            val hits = core.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList()
             assertEquals(setOf(Triple(f.key, f.inst(0), rootSource.forward), Triple(f.key, f.inst(0), fieldSource.forward)), hits.toSet())
             assertTrue(hits.any { it.third === rootSource.forward })
             assertTrue(hits.any { it.third === fieldSource.forward })
@@ -164,7 +164,7 @@ class EndFactTriggerTest {
             f.drain(core, quantum = 1)
             assertEquals(expected, methodLeaves(f.ops, core.edges.edgesAt(f.inst(2), f.manager.zero).map { it.second }.toList()))
             assertEquals(expected.map { f.manager.zero to it }.toSet(), methodEntries(f.ops, f.completedBoundary(core)))
-            assertTrue(core.sourceHits!!.entries().none())
+            assertTrue(core.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
             assertTrue(core.targets.isEmpty())
         }
     }
@@ -181,7 +181,7 @@ class EndFactTriggerTest {
             f.drain(core)
             assertEquals(setOf(initial to Conclusion(target, ExclusionSet.Empty, false)), methodEntries(f.ops, f.completedBoundary(core)))
             assertTrue(f.cuts.none { it.first == Cut.SEED })
-            assertTrue(core.sourceHits!!.entries().none())
+            assertTrue(core.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
             assertTrue(core.targets.isEmpty())
         }
     }

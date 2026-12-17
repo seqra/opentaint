@@ -14,7 +14,7 @@ class ProtocolContractsTest {
     @Test fun `edge delta zero classification follows premise and REACH kind in either layer`(): Unit {
         val node = f.inst(f.methodA, 1)
         for (layer in Layer.entries) {
-            val reach = f.ops.zero(layer)
+            val reach = Reach.of(layer)
             val delta = EdgeDelta(f.manager.zero, node, reach)
             assertTrue(delta.zeroToZero)
             assertSame(f.manager.zero, delta.premise)
@@ -46,7 +46,7 @@ class ProtocolContractsTest {
         val premise = f.manager.initial(f.pattern())
         for (callerLayer in Layer.entries) for (linkLayer in Layer.entries) for (zeroOnly in listOf(false, true)) {
             val ref = CallerRef(f.a, premise, callerLayer, f.inst(f.methodA, 2))
-            val added = if (zeroOnly) f.ops.zero(linkLayer) else f.fact(layer = linkLayer)
+            val added = if (zeroOnly) Reach.of(linkLayer) else f.fact(layer = linkLayer)
             val subscription = Subscription(f.b, ref, linkLayer, added, zeroOnly)
             assertSame(f.b, subscription.callee)
             assertSame(ref, subscription.ref)
@@ -109,7 +109,7 @@ class ProtocolContractsTest {
         val demand = f.fact(layer = Layer.DEMAND)
         val first = Publication(premise, normal)
         val second = Publication(premise, demand)
-        val replacement = Publication(premise, f.ops.zero(Layer.NORMAL))
+        val replacement = Publication(premise, Reach.of(Layer.NORMAL))
         val pending = arrayListOf(first, second, first)
         val delivery = RunEvent.Delivery(f.b, pending)
         pending[0] = replacement

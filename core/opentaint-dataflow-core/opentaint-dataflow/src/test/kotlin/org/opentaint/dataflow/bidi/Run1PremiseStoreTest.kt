@@ -84,8 +84,10 @@ class Run1PremiseStoreTest {
             witnesses.addBinding(rule, node, predicate, ordinal, value, out::add)
             store.add(rule, node, predicate, ordinal, value) { cube ->
                 assertEquals(2, cube.leaves.size)
-                assertEquals(Layer.DEMAND, cube.layer)
-                cube.emitOrigins("result", arms::add)
+                cube.emitProtectedOrigins("result", null) { initial, layer, _ ->
+                    assertEquals(Layer.DEMAND, layer)
+                    arms += initial
+                }
             }
         }
         accept(0, a)
@@ -116,7 +118,7 @@ class Run1PremiseStoreTest {
         val bindings = ArrayList<RulePredicateStore.CompletePredicateBinding>()
         patterns.forEachIndexed { i, p ->
             val ordinal = predicate.leaves.indexOf(p)
-            selected.add(rule, node, predicate, ordinal, input(i)) { it.emitOrigins("action", arms::add) }
+            selected.add(rule, node, predicate, ordinal, input(i)) { it.emitProtectedOrigins("action", null) { initial, _, _ -> arms += initial } }
             witnesses.addBinding(rule, node, predicate, ordinal, input(i), bindings::add)
         }
         assertEquals(setOf(origin(0), origin(1)), arms.toSet())

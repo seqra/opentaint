@@ -160,7 +160,7 @@ class SubsumptionTest {
 
         // Both child states reach this same node with no stored child. Only [g] inherits the root cover.
         val rest = assertNotNull(alg.subtract(input, stored, TaintLeaves.EMPTY,
-            at = { it }, below = alg::belowNormal, admits = storedExclusion::admits,
+            at = { it }, below = { alg.leaves(MarkSet.EMPTY, it.any) }, admits = storedExclusion::admits,
             cancellation = manager.cancellation))
         assertSame(shared, rest.child(f))
         assertNull(rest.child(g))

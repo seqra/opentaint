@@ -340,7 +340,7 @@ class Run1StaticDriverSafetyTest {
                 it.view.premise == fieldFlow && it.view.result.fact == fieldFlow.fact },
                 "F3 must actually apply that opposite-direction NORMAL provider")
             val backward = seen.results.single { it.runIndex == 2 }.analyzers.single { it.key == root }
-            assertTrue(checkNotNull(backward.sourceHits).entries().any { (method, node, edge) ->
+            assertTrue(checkNotNull(backward.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().any { (method, node, edge) ->
                 method == root && node == p.inst(root, 0) && edge.to == exact.fact
             }, "The coarse B2 query still finds the exact primitive source edge")
             assertTrue(hasTaint(f,seen.processed,3,root,2,gp+deeper,t))
@@ -403,7 +403,7 @@ class Run1StaticDriverSafetyTest {
             val (report, seen) = execute(f, root, listOf(1, 1, 2))
             assertEquals(listOf(1, 2, 3), seen.invoked)
             val backward = seen.results.single { it.runIndex == 2 }
-            val hits = backward.analyzers.flatMap { checkNotNull(it.sourceHits).entries().toList() }
+            val hits = backward.analyzers.flatMap { checkNotNull(it.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList() }
             assertTrue(hits.any { it.first == root && it.second == p.inst(root, 0) && it.third == gen })
             val forward = seen.configs.single { it.index == 3 }
             assertTrue(forward.seeds.allowsSource(root, p.inst(root, 0), gen),

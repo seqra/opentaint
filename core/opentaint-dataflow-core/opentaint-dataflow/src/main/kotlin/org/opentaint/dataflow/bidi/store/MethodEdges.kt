@@ -90,11 +90,6 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
     }
 
     /** T4: new leaves, or the whole merged value when a T2 annotation changes. */
-    fun add(node: P, premise: PremiseKey, f: Facts): Facts? = addAll(node, premise, f).let {
-        check(it.size <= 1) { "Canonical point admission produced multiple packets; use addAll" }
-        it.singleOrNull()
-    }
-
     fun addAll(node: P, premise: PremiseKey, f: Facts): List<Facts> =
         f.membershipPackets(m).flatMap { addPacket(node, premise, it) }
 

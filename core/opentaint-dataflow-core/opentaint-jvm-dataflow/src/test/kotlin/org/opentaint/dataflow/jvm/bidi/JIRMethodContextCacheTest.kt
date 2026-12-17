@@ -74,9 +74,9 @@ class JIRMethodContextCacheTest : BidiJIRTestUtils() {
         val call = caller.instList.instructions.first { it.callExpr != null }
         for (direction in Direction.entries) {
             val directed = cache.directed(direction)
-            assertSame(interp.forms(copyKey).statement(direction, assignment), directed.statement(copyKey, assignment))
+            assertSame(interp.forms(copyKey).statement(direction, assignment), directed.withStatement(copyKey, assignment) { it })
             assertSame(interp.forms(callerKey).call(direction, call, checkNotNull(call.callExpr)),
-                directed.call(callerKey, call, checkNotNull(call.callExpr)))
+                directed.withCall(callerKey, call, checkNotNull(call.callExpr)) { it })
             assertSame(entries[caller].graph(direction), cache.graph(callerKey, direction))
         }
     }

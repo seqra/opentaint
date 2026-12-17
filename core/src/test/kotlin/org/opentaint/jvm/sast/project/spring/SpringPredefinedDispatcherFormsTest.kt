@@ -104,21 +104,17 @@ class SpringPredefinedDispatcherFormsTest : BasicTestUtils() {
         val model = requireNotNull(generated.cleanup.predefinedSummary)
         assertEquals(listOf(SummarySchema.ZeroIdentity::class, SummarySchema.PrefixFlowIdentity::class),
             model.normal.map { it::class })
-        assertTrue(model.exceptional.isEmpty())
-        assertEquals(setOf(AccessPathBase.ClassStatic), model.touched)
     }
 
     @Test fun `modeled cleanup is applied locally without a callee or blanket cleaner`(): Unit {
         val call = cleanupCall(generated.dispatcher)
-        val plan = interpreter.callPlan(key(generated.dispatcher), call, checkNotNull(call.callExpr))
+        val plan = interpreter.forms(key(generated.dispatcher)).call(Direction.FORWARD, call, checkNotNull(call.callExpr))
         assertTrue(plan.stages.none { it is CallStage.Callees })
         assertTrue(plan.stages.filterIsInstance<CallStage.Actions>().all { it.steps.isEmpty() },
             plan.stages.filterIsInstance<CallStage.Actions>().joinToString { "${it.from}->${it.to}: ${it.steps.map { s -> if (s is CleanStep.Clean) s.cleaner else s }}" })
-        val modeled = plan.stages.filterIsInstance<CallStage.Predefined>().single()
-        assertSame(generated.cleanup, modeled.target)
-        assertSame(generated.cleanup.predefinedSummary, modeled.model)
+        plan.stages.filterIsInstance<CallStage.Predefined>().single()
         assertEquals(setOf(AccessPathBase.ClassStatic), plan.touched)
-        val schema = modeled.model.normal.filterIsInstance<SummarySchema.PrefixFlowIdentity>().single()
+        val schema = checkNotNull(generated.cleanup.predefinedSummary).normal.filterIsInstance<SummarySchema.PrefixFlowIdentity>().single()
         assertEquals(listOf(ClassStaticAccessor(GeneratedSpringRegistry)), schema.prefix)
         assertThrows(IllegalStateException::class.java) { interpreter.forms(key(generated.cleanup)) }
     }

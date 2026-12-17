@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 class TemporaryStorageBoundaryTest {
     private val fixture = StoreFixtures()
     private val m = fixture.manager
-    private val temp = AccessPathBase.CleanerTemporary()
+    private val temp = AccessPathBase.CleanerTemporary.keyed(Any())
     private val flowPremise = m.initial(fixture.pattern(tail = Tail.STAR, mark = MarkSlot.STAR))
 
     private fun premise(flow: Boolean): InitialAp = if (flow) flowPremise else m.zero
@@ -47,12 +47,12 @@ class TemporaryStorageBoundaryTest {
         val store = MethodEdgeStore(m, fixture.method, fixture.lm, 1)
         for (flow in listOf(false, true)) for (layer in Layer.entries) {
             assertFailsWith<IllegalStateException> {
-                store.add(fixture.inst(1), premise(flow), facts(temp, flow, layer))
+                store.addAll(fixture.inst(1), premise(flow), facts(temp, flow, layer)).singleOrNull()
             }
             assertTrue(store.edgesAt(fixture.inst(1)).none())
         }
         val good = facts(AccessPathBase.Return, false, Layer.NORMAL)
-        assertNotNull(store.add(fixture.inst(1), m.zero, good))
+        assertNotNull(store.addAll(fixture.inst(1), m.zero, good).singleOrNull())
         assertEquals(listOf(m.zero to good), store.edgesAt(fixture.inst(1)).toList())
     }
 
@@ -61,13 +61,13 @@ class TemporaryStorageBoundaryTest {
         val store = RunSummaryStore(m)
         for (flow in listOf(false, true)) for (layer in Layer.entries) {
             val bad = facts(temp, flow, layer)
-            assertFailsWith<IllegalStateException> { store.addAdmitted(premise(flow), bad) }
+            assertFailsWith<IllegalStateException> { store.addAdmittedAll(premise(flow), bad).singleOrNull() }
             assertTrue(store.all().none())
             assertTrue(store.demandEdges(Direction.FORWARD).none())
         }
         val good = facts(AccessPathBase.Return, false, Layer.NORMAL)
-        assertNotNull(store.addAdmitted(m.zero, good))
-        assertNull(store.addAdmitted(m.zero, good))
+        assertNotNull(store.addAdmittedAll(m.zero, good).singleOrNull())
+        assertNull(store.addAdmittedAll(m.zero, good).singleOrNull())
         assertEquals(listOf(m.zero to good), store.all().toList())
         assertTrue(store.demandEdges(Direction.FORWARD).none())
         assertEquals(listOf(m.zero to good), store.demandEdges(Direction.BACKWARD).toList())
@@ -97,10 +97,10 @@ class TemporaryStorageBoundaryTest {
         for (edge in listOf(source.copy(from = source.from.copy(base = temp)),
             source.copy(to = source.to.copy(base = temp)))) {
             assertFailsWith<IllegalStateException> { store.add(fixture.method, fixture.inst(3), edge) }
-            assertTrue(store.entries().none())
+            assertTrue(store.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
         }
         assertTrue(store.add(fixture.method, fixture.inst(3), source))
-        assertEquals(listOf(Triple(fixture.method, fixture.inst(3), source)), store.entries().toList())
+        assertEquals(listOf(Triple(fixture.method, fixture.inst(3), source)), store.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toList())
     }
 
     @Test

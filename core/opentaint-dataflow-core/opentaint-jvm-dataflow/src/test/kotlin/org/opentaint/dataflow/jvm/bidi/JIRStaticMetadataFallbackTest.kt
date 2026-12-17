@@ -64,17 +64,6 @@ class JIRStaticMetadataFallbackTest : BidiJIRTestUtils() {
     }
 
     @Test
-    fun `absent alias owner with enabled runtime AA preserves both signed source and sink potentials`(): Unit {
-        val runtime = interp(rules(), JIRLocalAliasAnalysis.Params(useAliasAnalysis = true))
-        val m = method("aliasRule", owner)
-        assertFalse(assertNotNull(runtime.entries[key(m)].aliasAnalysis).hasComputedAliasInfo())
-        val metadata = JIRStaticMetadataCollector(runtime).collect(key(m))
-        assertEquals(setOf("SOURCE_POS", "SOURCE_NEG", "SINK_POS", "SINK_NEG"), metadata.marks.map { it.mark }.toSet())
-        assertFalse(assertNotNull(runtime.entries[key(m)].aliasAnalysis).hasComputedAliasInfo(),
-            "Metadata must not initialize runtime AA either")
-    }
-
-    @Test
     fun `potential metadata effects do not make a runtime source or sink unconditional`(): Unit {
         val m = method("aliasRule", owner)
         val at = m.instList.instructions.single { it.callExpr != null }
@@ -112,46 +101,6 @@ class JIRStaticMetadataFallbackTest : BidiJIRTestUtils() {
         assertEquals(setOf("P"), sources.sources.single().predicate.leaves.map {
             runtime.manager.marks.name((it.fact.mark as org.opentaint.dataflow.bidi.ap.MarkSlot.Concrete).mark)
         }.toSet())
-    }
-
-    @Test
-    fun `symbolic alias alternatives retain only live positive source and sink mark needs`(): Unit {
-        val m = method("aliasRule", owner)
-        val target = assertNotNull(m.instList.instructions.single { it.callExpr != null }.callExpr).method.method
-        val u: Condition = CommonCondition.Atom(ConstantMatches(This, Regex("wanted")))
-        val p: Condition = CommonCondition.Atom(ContainsMark(staticPosition, TaintMark("P")))
-        val q: Condition = CommonCondition.Atom(ContainsMark(staticPosition, TaintMark("Q")))
-        val knownFalse: Condition = CommonCondition.Atom(IsConstant(This))
-        val cases: List<Pair<Condition, Set<String>>> = listOf(
-            CommonCondition.Or(listOf(u, p)) to setOf("P"),
-            CommonCondition.Or(listOf(CommonCondition.Not(u), p)) to setOf("P"),
-            CommonCondition.And(listOf(u, p)) to setOf("P"),
-            CommonCondition.And(listOf(CommonCondition.Not(u), p)) to setOf("P"),
-            CommonCondition.Or(listOf(CommonCondition.Not(knownFalse), p)) to emptySet(),
-            CommonCondition.And(listOf(knownFalse, p)) to emptySet(),
-            CommonCondition.Or(listOf(u, CommonCondition.And(listOf(p, CommonCondition.Not(p))))) to emptySet(),
-            CommonCondition.And(listOf(u, CommonCondition.Not(u), p)) to emptySet(),
-            CommonCondition.Or(listOf(u, CommonCondition.And(listOf(CommonCondition.Not(q), p)))) to setOf("P"),
-            CommonCondition.Or(listOf(CommonCondition.Not(u), CommonCondition.And(listOf(CommonCondition.Not(p), q)))) to setOf("Q"))
-        val checkedPath = listOf(org.opentaint.dataflow.ap.ifds.ClassStaticAccessor(fieldOwner),
-            org.opentaint.dataflow.ap.ifds.FieldAccessor(fieldOwner, "sField", "java.lang.Object"))
-        val v = JIRRuleTestFixtures(cp)
-        for ((condition, expected) in cases) {
-            val source = v.source(listOf(AssignMark(TaintMark("OUT"), ActionPosition.Exact(ClassStatic("coverage.SymbolicSourcePoint")))), condition, target)
-            val sink = v.sink(condition = condition, method = target)
-            val rules = object : TaintRulesProvider by NoTaintRules {
-                override fun sourceRulesForMethod(method: CommonMethod, statement: CommonInst, fact: FactAp?, allRelevant: Boolean) =
-                    if (method == target) listOf(source) else emptyList()
-                override fun sinkRulesForMethod(method: CommonMethod, statement: CommonInst, fact: FactAp?, allRelevant: Boolean) =
-                    if (method == target) listOf(sink) else emptyList()
-            }
-            val runtime = interp(rules, JIRLocalAliasAnalysis.Params(useAliasAnalysis = true))
-            val metadata = JIRStaticMetadataCollector(runtime).collect(key(m))
-            for (role in listOf(StaticMarkRole.SOURCE, StaticMarkRole.SINK))
-                assertEquals(expected, metadata.marks.filter { it.role == role && it.path == checkedPath && it.tail == Tail.EXACT }
-                    .map { it.mark }.toSet(), "$condition $role")
-            assertEquals(expected.isNotEmpty(), checkedPath in metadata.accesses, "$condition static ownership")
-        }
     }
 
     @Test

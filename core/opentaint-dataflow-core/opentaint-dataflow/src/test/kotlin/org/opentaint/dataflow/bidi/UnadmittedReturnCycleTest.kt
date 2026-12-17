@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.bidi.fixtures.TERMINATION_BASELINE_LAST_RUN
 import org.opentaint.dataflow.bidi.fixtures.TerminationBaselinePolicy
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -151,7 +152,7 @@ class UnadmittedReturnCycleTest {
             override fun target(original: PremiseKey, target: Target) = error("Unexpected terminal")
             override fun markRequest(mark: TaintMark) = error("Unexpected request")
         }
-        LocalRelationApplication(s.ops, ApMode(false, Direction.FORWARD, 8)).applyCurrent(
+        s.ops.applyCurrent(ApMode(false, Direction.FORWARD, 8), 
             s.fact(p, listOf(ff, gg), Tail.EXACT, t), s.manager.zero, s.manager.initial(q),
             s.fact(ret, tail = Tail.ANY, mark = u, layer = Layer.DEMAND), out)
         assertEquals(setOf(s.pattern(ret, tail = Tail.ANY, mark = u)), replies.flatMap { s.ops.leaves(it).toList() }.toSet())

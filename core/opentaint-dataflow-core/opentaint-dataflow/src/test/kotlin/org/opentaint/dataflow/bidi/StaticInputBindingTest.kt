@@ -43,9 +43,9 @@ class StaticInputBindingTest {
             val fromNonzero = ordinary.copy(ref = CallerRef(caller, nonzero, Layer.NORMAL, f.inst(caller, 1)))
             val backwardOnly = ordinary.copy(ref = ordinary.ref.copy(call = f.inst(caller, 2)), zeroOnly = true)
             val directory = CalleeSubscriptions(f.ops)
-            directory.add(ordinary)
-            directory.add(fromNonzero)
-            directory.add(backwardOnly)
+            directory.admit(ordinary)?.fresh
+            directory.admit(fromNonzero)?.fresh
+            directory.admit(backwardOnly)?.fresh
             assertEquals(listOf(ordinary), directory.staticControlCandidates())
             directory.clear()
         }

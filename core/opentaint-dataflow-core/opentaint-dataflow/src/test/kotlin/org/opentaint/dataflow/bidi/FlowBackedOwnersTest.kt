@@ -30,7 +30,7 @@ class FlowBackedOwnersTest {
             store.borrow(key).filterIsInstance<TaintTree>().mapNotNull { it.protectedPart() }
                 .flatMap { decoded(it).asSequence() }.toSet())
         val flowKey = premise(tail = Tail.STAR, mark = MarkSlot.STAR)
-        store.addAdmitted(flowKey, pack(leaf(p(), Tail.ANY, MarkSlot.STAR, Layer.DEMAND, base = y)))
+        store.addAdmittedAll(flowKey, pack(leaf(p(), Tail.ANY, MarkSlot.STAR, Layer.DEMAND, base = y))).singleOrNull()
         assertEquals(setOf(leaf(p(f, h), Tail.EXACT, mt, Layer.DEMAND, base = y),
             leaf(p(g), Tail.ANY, mu, Layer.DEMAND, base = y)),
             store.borrow(key).flatMap { decoded(it).asSequence() }.toSet())
@@ -69,14 +69,14 @@ class FlowBackedOwnersTest {
             (pack(leaf(p(f), Tail.STAR, mt, Layer.DEMAND, base = y)) as TaintTree).root, anyTail = Tail.STAR)
         val markedDemand = markedNormal.withLayer(Layer.DEMAND)
         val store = RunSummaryStore(m)
-        store.addAdmitted(key, markedNormal)
-        store.addAdmitted(key, markedDemand)
-        store.addAdmitted(otherKey, markedDemand)
-        store.addAdmitted(flowKey, pack(leaf(p(f), Tail.STAR, MarkSlot.STAR, Layer.DEMAND, base = y)))
+        store.addAdmittedAll(key, markedNormal).singleOrNull()
+        store.addAdmittedAll(key, markedDemand).singleOrNull()
+        store.addAdmittedAll(otherKey, markedDemand).singleOrNull()
+        store.addAdmittedAll(flowKey, pack(leaf(p(f), Tail.STAR, MarkSlot.STAR, Layer.DEMAND, base = y))).singleOrNull()
         assertEquals(setOf(Layer.NORMAL), store.borrow(key).map { it.layer }.toSet())
         val normalFlow = m.flowTree(y, Layer.NORMAL, ExclusionSet.Empty, MarkSet.EMPTY,
             FlowAlgebra.prepend(m, m.path(p(f)), FlowAlgebra.LEAF_NODE), Tail.STAR)
-        store.addAdmitted(flowKey, normalFlow)
+        store.addAdmittedAll(flowKey, normalFlow).singleOrNull()
         assertTrue(store.borrow(key).none())
         assertTrue(store.borrow(otherKey).any())
     }

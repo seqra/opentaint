@@ -113,7 +113,7 @@ class CorrelatedFlowDemandHandOffTest {
                 ExclusionSet.of(excluded),Layer.DEMAND)
             val admitted=previous.scope(method,scope).intersect(exit,initial,raw,policy)
             assertEquals(listOf(raw),admitted)
-            val store=RunSummaryStore(ap).apply { admitted.forEach { addAdmitted(initial,it) } }
+            val store=RunSummaryStore(ap).apply { admitted.forEach { addAdmittedAll(initial,it).singleOrNull() } }
             val builder=DemandStore.Builder(ap)
             val counts=LinkedHashMap<MethodKey,Int>()
             val projected=ArrayList<Pair<Pattern,Pattern>>()

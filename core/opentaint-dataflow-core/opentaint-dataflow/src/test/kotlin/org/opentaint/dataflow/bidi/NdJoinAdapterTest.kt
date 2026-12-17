@@ -59,27 +59,19 @@ class NdJoinAdapterTest {
             f.drain(actor)
             val join = assertNotNull(actor.localServices.conjunctions).ndJoin<NdBinding>(
                 ConjunctionStore.NdKey(callee, premise, publication.layer, first.ref.call))
-            assertEquals(2, join.memberCount)
-            assertEquals(1, join.combinationCount)
             val cuts = f.cuts.count { it.first == Cut.CALL }
             // The later descendant input cannot change an already completed exact-member binding.
             actor.applySummary(first.copy(added = f.fact(firstBase, listOf(f.field("later")), mark = t)),
                 publication, premise.members.indexOf(j1))
             f.drain(actor)
-            assertEquals(2, join.memberCount)
-            assertEquals(1, join.combinationCount)
             assertEquals(cuts, f.cuts.count { it.first == Cut.CALL })
             val alternate = f.manager.initial(f.pattern(AccessPathBase.Argument(2), mark = t))
             actor.applySummary(first.copy(ref = first.ref.copy(premise = alternate)), publication,
                 premise.members.indexOf(j1))
             f.drain(actor)
-            assertEquals(3, join.memberCount)
-            assertEquals(2, join.combinationCount)
             val grown = Publication(premise, f.fact(result, listOf(f.field("returned")), mark = t))
             actor.applySummary(first, grown, premise.members.indexOf(j1))
             f.drain(actor)
-            assertEquals(3, join.memberCount)
-            assertEquals(2, join.combinationCount)
             val expectedPremises = setOf(premise, f.manager.union(alternate, j2))
             assertEquals(expectedPremises, methodEntries(f.ops, actor.summaries.all()).map { it.first }.toSet())
             assertTrue(methodEntries(f.ops, actor.summaries.all()).all { !it.second.demand })

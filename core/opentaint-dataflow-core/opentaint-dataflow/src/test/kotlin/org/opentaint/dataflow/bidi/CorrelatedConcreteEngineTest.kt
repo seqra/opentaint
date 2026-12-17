@@ -38,7 +38,7 @@ class CorrelatedConcreteEngineTest {
         val initial = premise(tail = Tail.STAR, mark = MarkSlot.STAR, e = ex(f))
         val output = fixture.fact(base = y, tail = Tail.STAR, mark = MarkSlot.STAR, exclusion = ex(g))
         val summaries = RunSummaryStore(m)
-        assertNotNull(summaries.addAdmitted(initial, output))
+        assertNotNull(summaries.addAdmittedAll(initial, output).singleOrNull())
         val records = PersistentRecordStore(m)
         records.persist(Direction.FORWARD, sequenceOf(fixture.method to summaries))
         val record = records.byEntry(fixture.method, initial.toPattern()).single()
@@ -133,8 +133,6 @@ class CorrelatedConcreteEngineTest {
         }
         assertEquals(1, add().size)
         assertTrue(a.flag)
-        assertEquals(2, join.memberCount)
-        assertEquals(1, join.combinationCount)
         assertTrue(add().isEmpty())
     }
 }

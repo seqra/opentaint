@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
@@ -23,18 +24,18 @@ class FormsCacheTest {
     @Test fun `group and full forward reverse payloads are separate and reclaimable`(): Unit {
         val refs = SoftReferenceManager(RefManager())
         val cache = FormsCache<Form>(1, refs) { it.copy(direction = Direction.BACKWARD) }
-        val group = cache.get(0, Direction.FORWARD, RuleView.RUN1_GROUP) { Form(1) }
-        val full = cache.get(0, Direction.FORWARD, RuleView.FULL) { Form(2) }
+        val group = cache.withForm(0, Direction.FORWARD, RuleView.RUN1_GROUP, { Form(1) }) { it }
+        val full = cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(2) }) { it }
         assertEquals(Form(1), group)
         assertEquals(Form(2), full)
-        assertSame(group, cache.get(0, Direction.FORWARD, RuleView.RUN1_GROUP) { error("Rebuilt GROUP") })
-        assertSame(full, cache.get(0, Direction.FORWARD) { error("Reused GROUP as FULL") })
-        assertEquals(Form(2, Direction.BACKWARD), cache.get(0, Direction.BACKWARD, RuleView.FULL) { error("Lost FULL") })
-        assertEquals(Form(1, Direction.BACKWARD), cache.get(0, Direction.BACKWARD, RuleView.RUN1_GROUP) { error("Lost GROUP") })
+        assertSame(group, cache.withForm(0, Direction.FORWARD, RuleView.RUN1_GROUP, { error("Rebuilt GROUP") }) { it })
+        assertSame(full, cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("Reused GROUP as FULL") }) { it })
+        assertEquals(Form(2, Direction.BACKWARD), cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("Lost FULL") }) { it })
+        assertEquals(Form(1, Direction.BACKWARD), cache.withForm(0, Direction.BACKWARD, RuleView.RUN1_GROUP, { error("Lost GROUP") }) { it })
         assertEquals(2, refs.cleanup())
         refs.enable()
-        assertEquals(Form(3), cache.get(0, Direction.FORWARD, RuleView.RUN1_GROUP) { Form(3) })
-        assertEquals(Form(4, Direction.BACKWARD), cache.get(0, Direction.BACKWARD, RuleView.FULL) { Form(4) })
+        assertEquals(Form(3), cache.withForm(0, Direction.FORWARD, RuleView.RUN1_GROUP, { Form(3) }) { it })
+        assertEquals(Form(4, Direction.BACKWARD), cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { Form(4) }) { it })
     }
 
     @Test fun `managed cleanup evicts one forward reverse pair and rebuilds equal values`(): Unit {
@@ -43,14 +44,14 @@ class FormsCacheTest {
         var reversals = 0
         val cache = FormsCache<Form>(1, refs) { reversals++; it.copy(direction = Direction.BACKWARD) }
         val build = { builds++; Form(17) }
-        val forward = cache.get(0, Direction.FORWARD, build)
-        val backward = cache.get(0, Direction.BACKWARD, build)
-        assertSame(forward, cache.get(0, Direction.FORWARD, build))
-        assertSame(backward, cache.get(0, Direction.BACKWARD, build))
+        val forward = cache.withForm(0, Direction.FORWARD, RuleView.FULL, build) { it }
+        val backward = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, build) { it }
+        assertSame(forward, cache.withForm(0, Direction.FORWARD, RuleView.FULL, build) { it })
+        assertSame(backward, cache.withForm(0, Direction.BACKWARD, RuleView.FULL, build) { it })
         assertEquals(1, refs.cleanup())
         refs.enable()
-        val rebuiltBackward = cache.get(0, Direction.BACKWARD, build)
-        val rebuiltForward = cache.get(0, Direction.FORWARD, build)
+        val rebuiltBackward = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, build) { it }
+        val rebuiltForward = cache.withForm(0, Direction.FORWARD, RuleView.FULL, build) { it }
         assertNotSame(forward, rebuiltForward)
         assertNotSame(backward, rebuiltBackward)
         assertEquals(forward, rebuiltForward)
@@ -66,17 +67,17 @@ class FormsCacheTest {
         var builds = 0
         val cache = FormsCache<Form>(1, refs) { it.copy(direction = Direction.BACKWARD) }
         val build = { builds++; Form(23) }
-        val first = cache.get(0, Direction.FORWARD, build)
-        val second = cache.get(0, Direction.FORWARD, build)
-        val backward = cache.get(0, Direction.BACKWARD, build)
+        val first = cache.withForm(0, Direction.FORWARD, RuleView.FULL, build) { it }
+        val second = cache.withForm(0, Direction.FORWARD, RuleView.FULL, build) { it }
+        val backward = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, build) { it }
         assertNotSame(first, second)
         assertEquals(first, second)
         assertEquals(Form(23, Direction.BACKWARD), backward)
         assertEquals(3, builds)
         assertNull(payloadReference(cache, 0))
         refs.enable()
-        val retained = cache.get(0, Direction.FORWARD, build)
-        assertSame(retained, cache.get(0, Direction.FORWARD, build))
+        val retained = cache.withForm(0, Direction.FORWARD, RuleView.FULL, build) { it }
+        assertSame(retained, cache.withForm(0, Direction.FORWARD, RuleView.FULL, build) { it })
         assertEquals(4, builds)
         assertEquals(1, refs.cleanup())
     }
@@ -85,12 +86,12 @@ class FormsCacheTest {
         val refs = SoftReferenceManager(RefManager())
         val cache = FormsCache<Form>(1, refs) { it.copy(direction = Direction.BACKWARD) }
         assertFailsWith<IllegalStateException> {
-            cache.withForm(0, Direction.BACKWARD, { error("forward failed") }) { error("Used failed form") }
+            cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("forward failed") }) { error("Used failed form") }
         }
         assertNull(payloadReference(cache, 0))
-        val forward = cache.get(0, Direction.FORWARD) { Form(7) }
+        val forward = cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(7) }) { it }
         assertEquals(Form(7), forward)
-        assertSame(forward, cache.get(0, Direction.FORWARD) { error("Unexpected rebuild") })
+        assertSame(forward, cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("Unexpected rebuild") }) { it })
         assertEquals(1, refs.cleanup())
     }
 
@@ -102,12 +103,12 @@ class FormsCacheTest {
             if (fail) error("reverse failed") else it.copy(direction = Direction.BACKWARD)
         }
         assertFailsWith<IllegalStateException> {
-            cache.withForm(0, Direction.BACKWARD, { builds++; Form(11) }) { error("Used failed reversal") }
+            cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { builds++; Form(11) }) { error("Used failed reversal") }
         }
-        val forward = cache.get(0, Direction.FORWARD) { error("Lost forward payload") }
+        val forward = cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("Lost forward payload") }) { it }
         assertEquals(Form(11), forward)
         fail = false
-        val backward = cache.get(0, Direction.BACKWARD) { error("Lost forward payload") }
+        val backward = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("Lost forward payload") }) { it }
         assertEquals(Form(11, Direction.BACKWARD), backward)
         assertEquals(1, builds)
         assertEquals(1, refs.cleanup())
@@ -118,13 +119,13 @@ class FormsCacheTest {
         var builds = 0
         val cache = FormsCache<Form>(1, refs) { it.copy(direction = Direction.BACKWARD) }
         val build = { Form(++builds) }
-        val result = cache.withForm(0, Direction.BACKWARD, build) { selected ->
+        val result = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, build) { selected ->
             val oldReference = assertNotNull(payloadReference(cache, 0))
             assertEquals(Form(1, Direction.BACKWARD), selected)
             assertEquals(1, refs.cleanup())
             assertNull(oldReference.get())
             refs.enable()
-            val replacement = cache.withForm(0, Direction.BACKWARD, build) { it }
+            val replacement = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, build) { it }
             assertEquals(Form(2, Direction.BACKWARD), replacement)
             assertEquals(Form(1, Direction.BACKWARD), selected)
             selected.value
@@ -138,12 +139,12 @@ class FormsCacheTest {
         val refs = SoftReferenceManager(RefManager())
         val cache = FormsCache<Form>(1, refs) { it.copy(direction = Direction.BACKWARD) }
         assertFailsWith<IllegalArgumentException> {
-            cache.withForm(0, Direction.BACKWARD, { Form(9) }) { throw IllegalArgumentException("callback") }
+            cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { Form(9) }) { throw IllegalArgumentException("callback") }
         }
-        assertEquals(Form(9), cache.get(0, Direction.FORWARD) { error("Rebuilt after callback failure") })
+        assertEquals(Form(9), cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("Rebuilt after callback failure") }) { it })
         assertEquals(1, refs.cleanup())
         refs.enable()
-        assertEquals(Form(10), cache.get(0, Direction.FORWARD) { Form(10) })
+        assertEquals(Form(10), cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(10) }) { it })
         assertEquals(1, refs.cleanup())
     }
 
@@ -164,7 +165,7 @@ class FormsCacheTest {
                 val direction = Direction.entries[index % 2]
                 direction to executor.submit<Form> {
                     started.countDown()
-                    cache.withForm(0, direction, {
+                    cache.withForm(0, direction, RuleView.FULL, {
                         builds.incrementAndGet()
                         entered.countDown()
                         assertTrue(resume.await(5, TimeUnit.SECONDS))
@@ -196,15 +197,15 @@ class FormsCacheTest {
         val refs = SoftReferenceManager(RefManager())
         val cache = FormsCache<Form>(2, refs) { it.copy(direction = Direction.BACKWARD) }
         assertFailsWith<IllegalStateException> {
-            cache.get(0, Direction.FORWARD) {
-                cache.get(0, Direction.BACKWARD) { error("Recursive builder ran") }
-            }
+            cache.withForm(0, Direction.FORWARD, RuleView.FULL, {
+                cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("Recursive builder ran") }) { it }
+            }) { it }
         }
         assertNull(payloadReference(cache, 0))
-        assertEquals(Form(3), cache.get(0, Direction.FORWARD) {
-            assertEquals(Form(4), cache.get(1, Direction.FORWARD) { Form(4) })
+        assertEquals(Form(3), cache.withForm(0, Direction.FORWARD, RuleView.FULL, {
+            assertEquals(Form(4), cache.withForm(1, Direction.FORWARD, RuleView.FULL, { Form(4) }) { it })
             Form(3)
-        })
+        }) { it })
         assertEquals(2, refs.cleanup())
     }
 
@@ -213,13 +214,13 @@ class FormsCacheTest {
         var recursive = true
         lateinit var cache: FormsCache<Form>
         cache = FormsCache(1, refs) { form ->
-            if (recursive) cache.get(0, Direction.BACKWARD) { error("Rebuilt during reversal") }
+            if (recursive) cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("Rebuilt during reversal") }) { it }
             else form.copy(direction = Direction.BACKWARD)
         }
-        assertFailsWith<IllegalStateException> { cache.get(0, Direction.BACKWARD) { Form(5) } }
-        assertEquals(Form(5), cache.get(0, Direction.FORWARD) { error("Lost forward form") })
+        assertFailsWith<IllegalStateException> { cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { Form(5) }) { it } }
+        assertEquals(Form(5), cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("Lost forward form") }) { it })
         recursive = false
-        assertEquals(Form(5, Direction.BACKWARD), cache.get(0, Direction.BACKWARD) { error("Lost forward form") })
+        assertEquals(Form(5, Direction.BACKWARD), cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("Lost forward form") }) { it })
         assertEquals(1, refs.cleanup())
     }
 
@@ -228,8 +229,8 @@ class FormsCacheTest {
         val cache = FormsCache<Form>(1000, refs) { it.copy(direction = Direction.BACKWARD) }
         val slots = slots(cache)
         assertTrue((0 until slots.length()).all { slots.get(it) == null })
-        cache.get(19, Direction.FORWARD) { Form(19) }
-        cache.get(900, Direction.BACKWARD) { Form(900) }
+        cache.withForm(19, Direction.FORWARD, RuleView.FULL, { Form(19) }) { it }
+        cache.withForm(900, Direction.BACKWARD, RuleView.FULL, { Form(900) }) { it }
         assertEquals(listOf(19, 900), (0 until slots.length()).filter { slots.get(it) != null })
         assertEquals(2, refs.cleanup())
     }
@@ -238,15 +239,15 @@ class FormsCacheTest {
         val refs = SoftReferenceManager(RefManager())
         val stats = FormCacheStatistics()
         val cache = FormsCache<Form>(1, refs, stats) { it.copy(direction = Direction.BACKWARD) }
-        val first = cache.get(0, Direction.FORWARD) { Form(1) }
-        assertSame(first, cache.get(0, Direction.FORWARD) { error("hit rebuilt") })
-        cache.get(0, Direction.BACKWARD) { error("reverse rebuilt forward") }
+        val first = cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(1) }) { it }
+        assertSame(first, cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("hit rebuilt") }) { it })
+        cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("reverse rebuilt forward") }) { it }
         assertEquals(1, refs.cleanup())
         refs.enable()
-        cache.get(0, Direction.BACKWARD) { Form(2) }
+        cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { Form(2) }) { it }
         assertEquals(1, refs.cleanup())
-        cache.get(0, Direction.FORWARD) { Form(3) }
-        cache.get(0, Direction.FORWARD) { Form(4) }
+        cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(3) }) { it }
+        cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(4) }) { it }
         val snapshot = stats.snapshot()
         assertEquals(6L, snapshot.accesses)
         assertEquals(2L, snapshot.hits)
@@ -268,14 +269,14 @@ class FormsCacheTest {
         val cache = FormsCache<Form>(2, statistics = stats) {
             if (reverseFails) error("reverse") else it.copy(direction = Direction.BACKWARD)
         }
-        assertFailsWith<IllegalStateException> { cache.get(0, Direction.FORWARD) { error("build") } }
-        assertFailsWith<IllegalStateException> { cache.get(0, Direction.BACKWARD) { Form(0) } }
+        assertFailsWith<IllegalStateException> { cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("build") }) { it } }
+        assertFailsWith<IllegalStateException> { cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { Form(0) }) { it } }
         assertEquals(0L, stats.snapshot().activePins)
         reverseFails = false
         assertFailsWith<IllegalArgumentException> {
-            cache.withForm(0, Direction.BACKWARD, { error("unexpected build") }) {
+            cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("unexpected build") }) {
                 assertEquals(1L, stats.snapshot().activePins)
-                cache.withForm(1, Direction.FORWARD, { Form(1) }) {
+                cache.withForm(1, Direction.FORWARD, RuleView.FULL, { Form(1) }) {
                     assertEquals(2L, stats.snapshot().activePins)
                     throw IllegalArgumentException("callback")
                 }
@@ -296,7 +297,7 @@ class FormsCacheTest {
     @Test fun `statistics default is absent and opt in is controlled by the documented property`(): Unit {
         val cache = FormsCache<Form>(1) { it }
         assertNull(cache.javaClass.getDeclaredField("statistics").apply { isAccessible = true }.get(cache))
-        cache.get(0, Direction.FORWARD) { Form(1) }
+        cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(1) }) { it }
         val property = FormCacheStatistics.PROPERTY
         val old = System.getProperty(property)
         try {
@@ -325,7 +326,7 @@ class FormsCacheTest {
         try {
             val tasks = List(4) {
                 pool.submit<Int> {
-                    cache.withForm(0, Direction.FORWARD, { Form(9) }) {
+                    cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(9) }) {
                         entered.countDown()
                         check(release.await(10, TimeUnit.SECONDS))
                         it.value
@@ -366,7 +367,7 @@ class FormsCacheTest {
             val retained = HashMap<Pair<Int, Direction>, Any>()
             repeat(20) { iteration ->
                 for (slot in 0..2) for (direction in listOf(first, if (first == Direction.FORWARD) Direction.BACKWARD else Direction.FORWARD)) {
-                    val result = cache.get(slot, direction) { builds[slot]++; Any() }
+                    val result = cache.withForm(slot, direction, RuleView.FULL, { builds[slot]++; Any() }) { it }
                     val old = retained.putIfAbsent(slot to direction, result)
                     if (iteration > 0) assertSame(old, result)
                 }
@@ -381,10 +382,10 @@ class FormsCacheTest {
         var builds = 0
         val cache = FormsCache<Any>(2) { Any() }
         for (slot in listOf(-1, 2, Int.MAX_VALUE)) for (direction in Direction.entries)
-            assertFails { cache.get(slot, direction) { builds++; Any() } }
+            assertFails { cache.withForm(slot, direction, RuleView.FULL, { builds++; Any() }) { it } }
         assertEquals(0, builds)
-        val value = cache.get(0, Direction.BACKWARD) { builds++; Any() }
-        assertSame(value, cache.get(0, Direction.BACKWARD) { error("Rebuilt cached form") })
+        val value = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { builds++; Any() }) { it }
+        assertSame(value, cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("Rebuilt cached form") }) { it })
         assertEquals(1, builds)
     }
 
@@ -392,11 +393,11 @@ class FormsCacheTest {
         var builds = 0
         var reversals = 0
         val cache = FormsCache<Any>(1) { reversals++; if (reversals == 1) error("reverse failure") else Any() }
-        assertFails { cache.get(0, Direction.BACKWARD) { builds++; Any() } }
-        val forward = cache.get(0, Direction.FORWARD) { error("Forward form was already built") }
-        val backward = cache.get(0, Direction.BACKWARD) { error("Forward form was already built") }
-        assertSame(forward, cache.get(0, Direction.FORWARD) { Any() })
-        assertSame(backward, cache.get(0, Direction.BACKWARD) { Any() })
+        assertFails { cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { builds++; Any() }) { it } }
+        val forward = cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("Forward form was already built") }) { it }
+        val backward = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("Forward form was already built") }) { it }
+        assertSame(forward, cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Any() }) { it })
+        assertSame(backward, cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { Any() }) { it })
         assertEquals(1, builds)
         assertEquals(2, reversals)
     }
@@ -416,10 +417,6 @@ class FormsCacheTest {
     private val interp = object : Interpreter {
         override fun entryNode(method: MethodKey) = entry
         override fun exitNodes(method: MethodKey) = listOf(ExitNode(normal, false), ExitNode(exceptional, true))
-        override fun entryRules(method: MethodKey): RuleStatement = error("Use cached method forms")
-        override fun exitRules(method: MethodKey, exit: CommonInst): ExitRules = error("Use cached method forms")
-        override fun statementSummary(method: MethodKey, statement: CommonInst): StatementSummary = error("Use cached method forms")
-        override fun callPlan(caller: MethodKey, statement: CommonInst, call: CommonCallExpr): CallPlan = error("Use cached method forms")
         override fun isSummaryBase(base: AccessPathBase) = true
     }
 
@@ -456,7 +453,7 @@ class FormsCacheTest {
         assertEquals(List(RuleView.entries.size) { listOf("statement", "call", "entry", "exit") }.flatten(), visited)
         assertNull(pinned)
     }
-    private fun directed(direction: Direction) = DirectedForms(interp, direction) { method ->
+    private fun directed(direction: Direction) = DirectedForms(interp, direction, { method ->
         object : MethodForms {
             override fun statement(direction: Direction, s: CommonInst): StatementSummary {
                 calls += "${method.context}:statement:$direction:${s.location.index}"
@@ -476,7 +473,7 @@ class FormsCacheTest {
                 return exits
             }
         }
-    }
+    }, RuleView.FULL)
 
     @Test fun `directed start and end nodes distinguish backward zero and normal exits`(): Unit {
         val forward = directed(Direction.FORWARD)
@@ -491,10 +488,10 @@ class FormsCacheTest {
     @Test fun `directed boundaries select cached rule orientation and remove backward exit cleanup`(): Unit {
         val forward = directed(Direction.FORWARD)
         val backward = directed(Direction.BACKWARD)
-        assertSame(rules, forward.startRules(fixture.method, entry))
-        assertSame(rules, backward.startRules(fixture.method, exceptional))
-        assertSame(exits, forward.endRules(fixture.method, normal))
-        val backwardEnd = backward.endRules(fixture.method, entry)
+        assertSame(rules, forward.withStartRules(fixture.method, entry) { it })
+        assertSame(rules, backward.withStartRules(fixture.method, exceptional) { it })
+        assertSame(exits, forward.withEndRules(fixture.method, normal) { it })
+        val backwardEnd = backward.withEndRules(fixture.method, entry) { it }
         assertSame(rules, backwardEnd.rules)
         assertFalse(backwardEnd.globalStateDrop)
         assertTrue(backwardEnd.entryMarks.isEmpty())
@@ -505,8 +502,8 @@ class FormsCacheTest {
         val other = fixture.key("other", 1)
         for (direction in Direction.entries) for (method in listOf(fixture.method, other)) {
             val directed = directed(direction)
-            assertSame(rules.summary, directed.statement(method, normal))
-            assertSame(plan, directed.call(method, normal, callExpr))
+            assertSame(rules.summary, directed.withStatement(method, normal) { it })
+            assertSame(plan, directed.withCall(method, normal, callExpr) { it })
         }
         assertEquals(Direction.entries.flatMap { direction -> listOf(fixture.method, other).flatMap { method ->
             listOf("${method.context}:statement:$direction:10", "${method.context}:call:$direction:10")
@@ -556,7 +553,7 @@ class FormsCacheTest {
             }
         }
         for (direction in Direction.entries) {
-            val directed = DirectedForms(interp, direction) { scoped }
+            val directed = DirectedForms(interp, direction, { scoped }, RuleView.FULL)
             directed.withStatement(fixture.method, normal) { assertSame(rules.summary, it) }
             directed.withCall(fixture.method, normal, callExpr) { assertSame(plan, it) }
             directed.withStartRules(fixture.method, normal) { assertSame(rules, it) }

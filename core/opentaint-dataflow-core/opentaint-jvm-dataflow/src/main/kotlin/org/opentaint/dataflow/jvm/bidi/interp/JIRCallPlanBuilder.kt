@@ -120,7 +120,7 @@ internal class JIRCallPlanBuilder(
             add(Edges(BOUND, REWRITTEN, SOURCES, sources(sinks, zeroCanReturn)))
             add(Actions(BOUND, ADDED, cleanSteps()))
             if (callees.isNotEmpty()) add(Callees(ADDED, RETURNED, callees))
-            for ((target, model) in models) add(Predefined(ADDED, RETURNED, target, model, model.compile(manager)))
+            for ((_, model) in models) add(Predefined(ADDED, RETURNED, model.compile(manager)))
             if (unresolved) {
                 add(Edges(ADDED, RETURNED, UNRESOLVED, StatementSummary.identities(boundPositions())))
                 add(Edges(ADDED, RETURNED, UNRESOLVED, passRules()))

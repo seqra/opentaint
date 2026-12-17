@@ -37,7 +37,6 @@ class NeutralBatchWorklistTest {
         queue.add(delta(t))
         queue.add(delta(u))
         queue.add(delta(v))
-        assertEquals(1, queue.size)
         val pending = assertIs<PendingWork.MarkedBatch>(queue.removeNextBatch())
         assertEquals(3, pending.batch.size)
         assertEquals(setOf(t, u, v), pending.batch.decode().map { (initial, facts) ->
@@ -54,7 +53,6 @@ class NeutralBatchWorklistTest {
         val values = listOf(delta(t), delta(u, node = 2), delta(u, path = emptyList()),
             delta(u, layer = Layer.NORMAL), delta(u, protected = true))
         values.forEach(queue::add)
-        assertEquals(values.size, queue.size)
         val batches = List(values.size) { assertIs<PendingWork.MarkedBatch>(queue.removeNextBatch()) }
         assertTrue(batches.all { it.batch.size == 1 })
         assertEquals(1, batches.count { it.batch.template.nonSubsumable != null })
@@ -67,7 +65,6 @@ class NeutralBatchWorklistTest {
         val first = delta(t)
         val last = delta(u)
         listOf(first, last, first.copy()).forEach(queue::add)
-        assertEquals(1, queue.size)
         val pending = assertIs<PendingWork.MarkedBatch>(queue.removeNextBatch())
         assertEquals(setOf(t, u), pending.batch.decode().map { (it.first.mark as MarkSlot.Concrete).mark }.toSet())
         assertEquals(2, pending.batch.size)
@@ -86,7 +83,6 @@ class NeutralBatchWorklistTest {
         queue.add(control)
         val later = delta(u)
         queue.add(later)
-        assertEquals(3, queue.size)
         assertSame(control, assertIs<PendingWork.Scalar>(queue.removeNextBatch()).delta)
         assertSame(later, assertIs<PendingWork.Scalar>(queue.removeNextBatch()).delta)
         val earlier = assertIs<PendingWork.MarkedBatch>(queue.removeNextBatch())
@@ -103,7 +99,6 @@ class NeutralBatchWorklistTest {
         assertEquals(1, first.size)
         queue.addBatch(cohort.node, cohort.batch)
         assertFalse(queue.isEmpty)
-        assertEquals(1, queue.size)
         val before = flow()
         queue.add(before)
         assertSame(before, assertIs<PendingWork.Scalar>(queue.removeNextBatch()).delta)
@@ -119,7 +114,6 @@ class NeutralBatchWorklistTest {
         queue.add(delta(u))
         queue.clear()
         assertTrue(queue.isEmpty)
-        assertEquals(0, queue.size)
         queue.add(delta(v))
         val pending = assertIs<PendingWork.MarkedBatch>(queue.removeNextBatch())
         assertEquals(setOf(v), pending.batch.decode().map { (it.first.mark as MarkSlot.Concrete).mark }.toSet())
@@ -134,7 +128,6 @@ class NeutralBatchWorklistTest {
         assertEquals(t, (cohort.batch.removeFirst().first.mark as MarkSlot.Concrete).mark)
         queue.add(delta(v))
         queue.addBatch(cohort.node, cohort.batch)
-        assertEquals(1, queue.size)
         val remaining = assertIs<PendingWork.MarkedBatch>(queue.removeNextBatch())
         assertEquals(setOf(u, v), remaining.batch.decode().map { (it.first.mark as MarkSlot.Concrete).mark }.toSet())
     }

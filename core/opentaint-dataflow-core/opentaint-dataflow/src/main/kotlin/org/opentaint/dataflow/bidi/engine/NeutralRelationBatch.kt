@@ -16,7 +16,6 @@ class NeutralRelationBatch private constructor(
 ) {
     var marks: MarkSet = marks; private set
     val size: Int get() = marks.size
-    val markCount: Int get() = size
     val geometryKey: Any = sharedGeometryKey ?: GeometryKey(initialShape, template.groupKey,
         ShapeKey(template.root, geometryHash(m, template.root), m.cancellation),
         template.nonSubsumable?.let { ShapeKey(it, geometryHash(m, it), m.cancellation) })

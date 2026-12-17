@@ -227,7 +227,7 @@ class FormsReferenceTest {
     }
 
     @Test fun `ordered field actions cut generated statements retain untouched inputs and project the temporary`(): Unit {
-        val temporary = AccessPathBase.CleanerTemporary()
+        val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
         val cleaner = Cleaner(temporary, null, CleanReach.AT_AND_BELOW, u)
         val field = CleanStep.Field(temporary, summary(starEdge(x, listOf(f), temporary, emptyList()), keepEdge(x)),
             cleaner, summary(starEdge(temporary, emptyList(), x, listOf(f, g)), touched = setOf(temporary, x)))

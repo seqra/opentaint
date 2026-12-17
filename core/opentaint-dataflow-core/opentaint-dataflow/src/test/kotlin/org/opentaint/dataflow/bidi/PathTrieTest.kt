@@ -12,6 +12,7 @@ class PathTrieTest {
     private data class Entry(val base: AccessPathBase, val path: List<Int>, val value: String)
     private fun prefixes(a: List<Int>, b: List<Int>) = a.size <= b.size && a.indices.all { a[it] == b[it] }
     private fun counts(values: List<String>) = values.groupingBy { it }.eachCount()
+    private fun all(trie: PathTrie<String>) = listOf(x, y).flatMap { trie.lookupExtensions(it, intArrayOf()) }
 
     @Test fun `all query branches equal complete positional scans`() {
         val trie = PathTrie<String>()
@@ -37,7 +38,7 @@ class PathTrieTest {
             assertTrue(trie.visitAroundWhile(base, path.toIntArray()) { visited += it; true })
             assertEquals(counts(trie.around(base, path.toIntArray())), counts(visited))
         }
-        assertEquals(counts(entries.map { it.value }), counts(trie.all().toList()))
+        assertEquals(counts(entries.map { it.value }), counts(all(trie)))
     }
 
     @Test fun `prefix order includes root and failed proper prefixes once`() {
@@ -61,7 +62,7 @@ class PathTrieTest {
         trie.add(x, intArrayOf(1), "same")
         assertEquals(listOf("same", "same"), trie.around(x, intArrayOf(1, 2)))
         assertTrue(trie.around(x, intArrayOf(9)).isEmpty())
-        assertEquals(2, trie.all().count())
+        assertEquals(2, all(trie).size)
     }
 
     @Test fun `deep indexes use iterative insertion query and traversal`() {
@@ -71,7 +72,7 @@ class PathTrieTest {
         trie.add(x, path, "deep")
         assertEquals(listOf("root", "deep"), trie.lookupPrefixes(x, path))
         assertEquals(listOf("deep"), trie.lookupExtensions(x, path.copyOf(16_384)))
-        assertEquals(setOf("root", "deep"), trie.all().toSet())
+        assertEquals(setOf("root", "deep"), all(trie).toSet())
         assertEquals(listOf("root", "deep"), trie.around(x, path))
     }
 
@@ -85,7 +86,6 @@ class PathTrieTest {
         assertFails { trie.lookupExtensions(x, intArrayOf(1)) }
         assertFails { trie.around(x, intArrayOf(1)) }
         assertFails { trie.visitAroundWhile(x, intArrayOf(1)) { true } }
-        assertFails { trie.all().toList() }
     }
 
     @Test fun `witness visit stops before another value or descendant is observed`() {
@@ -101,17 +101,5 @@ class PathTrieTest {
         })
         assertEquals(listOf("root", "parent"), visited)
         assertTrue(trie.visitAroundWhile(y, intArrayOf(1, 2)) { error("An absent base has no values") })
-    }
-
-    @Test fun `cancellation during iteration stops buffered values before the next emission`() {
-        val cancellation = Cancellation()
-        val trie = PathTrie<String>(cancellation)
-        trie.add(x, intArrayOf(1), "first")
-        trie.add(x, intArrayOf(1), "second")
-        val values = trie.all().iterator()
-        assertTrue(values.hasNext())
-        values.next()
-        cancellation.cancel()
-        assertFailsWith<Cancellation.Cancelled> { values.next() }
     }
 }

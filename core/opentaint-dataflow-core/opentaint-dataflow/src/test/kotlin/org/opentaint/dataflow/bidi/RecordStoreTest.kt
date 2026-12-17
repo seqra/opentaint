@@ -20,6 +20,10 @@ import kotlin.test.assertTrue
 
 /** Native inputs and leaf lists remain separate from the positional indexes under test. */
 class RecordStoreTest {
+    /** The handoff selection of one summary (the live truth table). */
+    private fun demandPart(premise: PremiseKey, g: Facts, direction: Direction): Facts? =
+        g.takeIf { selectedForHandoff(premise, it.layer, direction) }
+
     private val fixture = StoreFixtures()
     private val m = fixture.manager
     private val ops = fixture.ops
@@ -207,12 +211,12 @@ class RecordStoreTest {
             for (key in keys) {
                 val normal = if (key.isFlow) flow(p(g), e = ex(h)) else leaf(p(g), base = y)
                 val demand = if (key.isFlow) flow(p(h), Layer.DEMAND) else leaf(p(h), layer = Layer.DEMAND, base = y)
-                raw.addAdmitted(key, pack(normal))
-                raw.addAdmitted(key, pack(demand))
+                raw.addAdmittedAll(key, pack(normal)).singleOrNull()
+                raw.addAdmittedAll(key, pack(demand)).singleOrNull()
                 if (key is InitialAp && !(direction == Direction.BACKWARD && key.isZero)) expected += key to normal
             }
             val publicationOnly = premise(p(g, h))
-            raw.addAdmitted(publicationOnly, pack(leaf(p(h), layer = Layer.DEMAND, base = y)))
+            raw.addAdmittedAll(publicationOnly, pack(leaf(p(h), layer = Layer.DEMAND, base = y))).singleOrNull()
             store.persist(direction, sequenceOf(fixture.method to raw))
             val records = allAtEntry(store)
             assertEquals(expected, records.flatMap { record -> decoded(record.conclusion).map { record.premise to it } }.toSet())
@@ -235,10 +239,10 @@ class RecordStoreTest {
             val store = PersistentRecordStore(m)
             val raw = RunSummaryStore(m)
             if (key.members.any { it.tail == Tail.ANY }) {
-                assertFails { raw.addAdmitted(key, pack(leaf)) }
+                assertFails { raw.addAdmittedAll(key, pack(leaf)).singleOrNull() }
                 assertTrue(raw.all().none(), "An owned MAY premise is rejected before persistence")
             } else {
-                raw.addAdmitted(key, pack(leaf))
+                raw.addAdmittedAll(key, pack(leaf)).singleOrNull()
                 assertFails { store.persist(direction, sequenceOf(fixture.method to raw)) }
             }
             assertTrue(allAtEntry(store).isEmpty())
@@ -264,10 +268,10 @@ class RecordStoreTest {
         )
         for ((key, native, _) in cases) {
             val facts = pack(native)
-            raw.addAdmitted(key, facts)
-            assertNull(ops.demandPart(key, facts, Direction.FORWARD))
-            assertNull(ops.demandPart(key, facts, Direction.BACKWARD))
-            raw.addAdmitted(key, pack(leaf(p(h), layer = Layer.DEMAND, base = y)))
+            raw.addAdmittedAll(key, facts).singleOrNull()
+            assertNull(demandPart(key, facts, Direction.FORWARD))
+            assertNull(demandPart(key, facts, Direction.BACKWARD))
+            raw.addAdmittedAll(key, pack(leaf(p(h), layer = Layer.DEMAND, base = y))).singleOrNull()
         }
         store.persist(Direction.FORWARD, sequenceOf(fixture.method to raw))
         val records = store.byExit(fixture.method, fixture.pattern(base = y, path = p(g))).toList()
@@ -299,7 +303,7 @@ class RecordStoreTest {
             val order = if (forwardOrder) listOf(left, right) else listOf(right, left)
             for (leaves in order) {
                 val raw = RunSummaryStore(m)
-                raw.addAdmitted(key, pack(*leaves.toTypedArray()))
+                raw.addAdmittedAll(key, pack(*leaves.toTypedArray())).singleOrNull()
                 store.persist(Direction.FORWARD, sequenceOf(fixture.method to raw))
             }
             val records = allAtEntry(store)
@@ -313,7 +317,7 @@ class RecordStoreTest {
                 assertEquals(found.size, found.toSet().size)
             }
             val repeated = RunSummaryStore(m)
-            repeated.addAdmitted(key, pack(*(left + right).toTypedArray()))
+            repeated.addAdmittedAll(key, pack(*(left + right).toTypedArray())).singleOrNull()
             store.persist(Direction.FORWARD, sequenceOf(fixture.method to repeated))
             records.forEach(store::add)
             assertEquals(records.toSet(), allAtEntry(store).toSet())
@@ -336,7 +340,7 @@ class RecordStoreTest {
             val store = PersistentRecordStore(m)
             for (leaves in order) {
                 val raw = RunSummaryStore(m)
-                raw.addAdmitted(case.key, pack(*leaves.toTypedArray()))
+                raw.addAdmittedAll(case.key, pack(*leaves.toTypedArray())).singleOrNull()
                 store.persist(Direction.FORWARD, sequenceOf(fixture.method to raw))
             }
             val records = allAtEntry(store)
@@ -349,7 +353,7 @@ class RecordStoreTest {
             }
             for (leaves in listOf(case.left, case.right)) {
                 val raw = RunSummaryStore(m)
-                raw.addAdmitted(case.key, pack(*leaves.toTypedArray()))
+                raw.addAdmittedAll(case.key, pack(*leaves.toTypedArray())).singleOrNull()
                 store.persist(Direction.FORWARD, sequenceOf(fixture.method to raw))
             }
             assertEquals(records.toSet(), allAtEntry(store).toSet())
@@ -364,14 +368,14 @@ class RecordStoreTest {
         val methods = listOf(fixture.method, fixture.key("other-context"), fixture.key(entry = 1))
         for (method in methods) for (direction in Direction.entries) {
             val raw = RunSummaryStore(m)
-            raw.addAdmitted(key, pack(first))
+            raw.addAdmittedAll(key, pack(first)).singleOrNull()
             store.persist(direction, sequenceOf(method to raw))
         }
         val otherKey = premise(p(h))
         val later = leaf(p(h), mark = mu, base = y)
         val raw = RunSummaryStore(m)
-        raw.addAdmitted(key, pack(later))
-        raw.addAdmitted(otherKey, pack(first))
+        raw.addAdmittedAll(key, pack(later)).singleOrNull()
+        raw.addAdmittedAll(otherKey, pack(first)).singleOrNull()
         store.persist(Direction.FORWARD, sequenceOf(fixture.method to raw))
         for (method in methods) {
             val records = allAtEntry(store, method)
@@ -392,7 +396,7 @@ class RecordStoreTest {
         val key = premise(path)
         val target = leaf(path, Tail.ANY_TAINT, mu, e = ex(g), base = y)
         val raw = RunSummaryStore(m)
-        raw.addAdmitted(key, pack(target))
+        raw.addAdmittedAll(key, pack(target)).singleOrNull()
         val store = PersistentRecordStore(m)
         store.persist(Direction.FORWARD, sequenceOf(fixture.method to raw))
         val record = allAtEntry(store).single()
@@ -406,11 +410,11 @@ class RecordStoreTest {
         m.softRefs.cleanup()
         m.softRefs.enable()
         val rebuilt = RunSummaryStore(m)
-        rebuilt.addAdmitted(key, pack(target))
+        rebuilt.addAdmittedAll(key, pack(target)).singleOrNull()
         store.persist(Direction.FORWARD, sequenceOf(fixture.method to rebuilt))
         assertEquals(listOf(record), allAtEntry(store))
         val next = leaf(path.dropLast(1) + g, mark = mu, base = y)
-        rebuilt.addAdmitted(key, pack(next))
+        rebuilt.addAdmittedAll(key, pack(next)).singleOrNull()
         store.persist(Direction.FORWARD, sequenceOf(fixture.method to rebuilt))
         assertEquals(setOf(target, next), allAtEntry(store).flatMap { decoded(it.conclusion) }.toSet())
         assertEquals(2, allAtEntry(store).size)
@@ -423,7 +427,7 @@ class RecordStoreTest {
         store.add(item.record)
         val next = row(premise(p(h)), listOf(leaf(p(h), base = y)))
         val raw = RunSummaryStore(m)
-        raw.addAdmitted(next.record.premise, next.record.conclusion)
+        raw.addAdmittedAll(next.record.premise, next.record.conclusion).singleOrNull()
         fixture.cancellation.cancel()
         try {
             assertFailsWith<Cancellation.Cancelled> { store.add(next.record) }
@@ -465,8 +469,8 @@ class RecordStoreTest {
         val firstKey = premise(p(f))
         val secondKey = premise(p(h))
         val firstLeaf = leaf(p(g), base = y)
-        first.addAdmitted(firstKey, pack(firstLeaf))
-        second.addAdmitted(secondKey, pack(leaf(p(h), base = y)))
+        first.addAdmittedAll(firstKey, pack(firstLeaf)).singleOrNull()
+        second.addAdmittedAll(secondKey, pack(leaf(p(h), base = y))).singleOrNull()
         val summaries = sequence {
             yield(fixture.method to first)
             fixture.cancellation.cancel()
@@ -488,7 +492,7 @@ class RecordStoreTest {
         val store = PersistentRecordStore(m)
         for (item in listOf(source, reach)) {
             store.add(item.record)
-            assertNull(ops.demandPart(item.record.premise, item.record.conclusion, item.record.direction))
+            assertNull(demandPart(item.record.premise, item.record.conclusion, item.record.direction))
         }
         assertEquals(listOf(source.record), store.byEntry(fixture.method, m.zero.toPattern()).toList())
         assertEquals(listOf(reach.record), store.byExit(fixture.method, m.zero.toPattern()).toList())

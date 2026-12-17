@@ -336,21 +336,13 @@ class StatementSummaryReversalTest {
         val entry = fixture.inst(0)
         val normal = fixture.inst(1)
         val exceptional = fixture.inst(2)
-        val rules = RuleStatement.EMPTY
         val exits = listOf(ExitNode(normal, false), ExitNode(exceptional, true))
         val interpreter = object : Interpreter {
             override fun entryNode(method: MethodKey): CommonInst = entry
             override fun exitNodes(method: MethodKey): List<ExitNode> = exits
-            override fun entryRules(method: MethodKey): RuleStatement = rules
-            override fun exitRules(method: MethodKey, exit: CommonInst): ExitRules = ExitRules.EMPTY
-            override fun statementSummary(method: MethodKey, statement: CommonInst): StatementSummary = StatementSummary.EMPTY
-            override fun callPlan(caller: MethodKey, statement: CommonInst, call: CommonCallExpr): CallPlan = error("unused")
             override fun isSummaryBase(base: AccessPathBase): Boolean = base == STATIC || base == AccessPathBase.Return
         }
         assertSame(entry, interpreter.entryNode(fixture.method))
-        assertSame(rules, interpreter.entryRules(fixture.method))
-        assertSame(ExitRules.EMPTY, interpreter.exitRules(fixture.method, normal))
-        assertSame(StatementSummary.EMPTY, interpreter.statementSummary(fixture.method, normal))
         assertEquals(listOf(normal, exceptional), interpreter.exitNodes(fixture.method).map { it.node })
         assertEquals(listOf(false, true), interpreter.exitNodes(fixture.method).map { it.exceptional })
         assertTrue(interpreter.isSummaryBase(STATIC))

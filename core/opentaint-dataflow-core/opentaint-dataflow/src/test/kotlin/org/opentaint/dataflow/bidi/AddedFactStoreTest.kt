@@ -1,11 +1,11 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.store.SnapshotAddedFacts
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
 import org.opentaint.dataflow.bidi.store.AddedFactStore
-import org.opentaint.dataflow.bidi.store.AddedFactAccumulator
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.Link
 import org.opentaint.dataflow.util.Cancellation
@@ -103,7 +103,7 @@ class AddedFactStoreTest {
 
     @Test
     fun `accumulator keeps the admitted must key when an exact delta clears its exclusion`(): Unit {
-        val accumulator = AddedFactAccumulator(m)
+        val accumulator = SnapshotAddedFacts(m)
         val ref = caller()
         val must = pattern(p(), Tail.ANY_TAINT, exclusion = ex(g))
         val exact = pattern(p(f), Tail.EXACT, mu)

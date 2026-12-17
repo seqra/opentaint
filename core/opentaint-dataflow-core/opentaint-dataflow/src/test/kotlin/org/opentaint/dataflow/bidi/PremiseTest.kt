@@ -41,7 +41,6 @@ class PremiseTest {
         assertSame(i, manager.union(manager.zero, i))
         assertSame(i, manager.union(i, manager.zero))
         assertSame(i, manager.union(i, i))
-        assertEquals(1, i.nonZeroCount)
         assertFalse(i.isZero)
     }
 
@@ -54,7 +53,6 @@ class PremiseTest {
         assertIs<PremiseSet>(key)
         assertEquals(listOf(a, b, c).sortedBy { it.id }, key.members.toList())
         assertEquals(3, key.size)
-        assertEquals(3, key.nonZeroCount)
         assertFalse(key.isZero)
         assertSame(key, manager.premiseOf(listOf(b, c, a)))
         for (index in 0 until key.size) assertSame(key.members[index], key.member(index))

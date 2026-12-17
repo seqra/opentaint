@@ -221,7 +221,7 @@ class CurrentModeFixtures : AutoCloseable {
         write(root, 1, inner, f, vt); write(root, 2, inner, g, vg); write(root, 3, inner, k, vu)
         write(root, 4, a, h, inner); program.call(root, 5, resolved(c, a, r))
         read(c, 1, AccessPathBase.Argument(0), h, y)
-        val action = fieldCleanStep(AccessPathBase.Argument(0), listOf(f), CleanReach.AT_AND_BELOW, t)
+        val action = fieldCleanStep(AccessPathBase.Argument(0), listOf(f), CleanReach.AT_AND_BELOW, t, temporaryKey = freshTemporaryKey())
         program.call(c, 2, unresolved(y, y, summary(keepEdge(AccessPathBase.Argument(0)), ZERO_KEEP),
             listOf(action), AccessPathBase.Argument(0), preserveInput = false))
         move(c, 3, y, AccessPathBase.Return)

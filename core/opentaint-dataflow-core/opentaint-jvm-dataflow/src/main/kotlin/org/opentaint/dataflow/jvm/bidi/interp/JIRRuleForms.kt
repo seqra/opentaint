@@ -145,15 +145,11 @@ internal class JIRRuleForms(
 
     /** Validate before folding; entry eligibility can inspect signed output before negative approximation. */
     fun rewriteSourceOrSink(rule: TaintConfigurationItem, rewriter: RuleConditionRewriter<JirCondition>,
-                            projectNegatives: Boolean = true,
-                            potentialMarkLiteral: ((PathFact) -> Unit)? = null): ExprOrConstant {
+                            projectNegatives: Boolean = true): ExprOrConstant {
         check(rule is TaintConfigurationSource || rule is TaintConfigurationSink)
         if (!valid(rule)) return RuleConditionRewriter.falseExpr
         val signed = SignedConditionNormalizer.normalize(rule.rawCondition, manager.cancellation)
-        val symbolic: ((Condition) -> Unit)? = potentialMarkLiteral?.let { visit ->
-            { condition -> visitPotentialMarkLiterals(rule, condition, visit) }
-        }
-        val rewritten = rewriteStatic(signed, rewriter, symbolic)
+        val rewritten = rewriteStatic(signed, rewriter)
         return normalizedSourceOrSink(rewritten, projectNegatives)
     }
 
@@ -166,10 +162,8 @@ internal class JIRRuleForms(
             negativeLiteralsAreTrue = projectNegatives))
     }
 
-    private fun rewriteStatic(condition: Condition, rewriter: RuleConditionRewriter<JirCondition>,
-                              symbolicResult: ((Condition) -> Unit)? = null): ExprOrConstant {
+    private fun rewriteStatic(condition: Condition, rewriter: RuleConditionRewriter<JirCondition>): ExprOrConstant {
         val done = IdentityHashMap<Condition, ExprOrConstant>()
-        val symbolic = symbolicResult?.let { IdentityHashMap<Condition, Condition>() }
         val todo = ArrayDeque<Pair<Condition, Boolean>>().also { it.add(condition to false) }
         while (todo.isNotEmpty()) {
             manager.cancellation.checkpoint()
@@ -198,77 +192,8 @@ internal class JIRRuleForms(
                 is CommonCondition.And -> markJunction(children.map { checkNotNull(done[it]) }, and = true)
                 is CommonCondition.Or -> markJunction(children.map { checkNotNull(done[it]) }, and = false)
             }
-            if (symbolic != null) {
-                fun atom(atom: JirCondition, negative: Boolean): Condition {
-                    if (atom is ContainsMark || atom is ContainsMarkOnAnyField ||
-                        (rewriter as? JIRMarkAwareConditionRewriter)?.isMetadataUnknown(atom) == true) {
-                        val leaf: Condition = CommonCondition.Atom(atom)
-                        return if (negative) CommonCondition.Not(leaf) else leaf
-                    }
-                    val result = checkNotNull(done[node])
-                    check(result.isTrue || result.isFalse) { "A known basic atom must be constant" }
-                    return if (result.isTrue) mkTrue() else mkFalse()
-                }
-                symbolic[node] = when (node) {
-                    is CommonCondition.True -> mkTrue()
-                    is CommonCondition.Atom -> atom(node.atom, negative = false)
-                    is CommonCondition.Not -> (node.arg as? CommonCondition.Atom)?.let { atom(it.atom, negative = true) }
-                        ?: mkFalse()
-                    is CommonCondition.And -> CommonCondition.And(children.map { checkNotNull(symbolic[it]) })
-                    is CommonCondition.Or -> CommonCondition.Or(children.map { checkNotNull(symbolic[it]) })
-                }
-            }
         }
-        if (symbolic != null) checkNotNull(symbolicResult)(checkNotNull(symbolic[condition]))
         return checkNotNull(done[condition])
-    }
-
-    /** Source/sink metadata needs retain unknown signed basic atoms. Only negative MARK
-     * literals receive the existing positive approximation, after signed falsity folding. */
-    private fun visitPotentialMarkLiterals(rule: TaintConfigurationItem, symbolic: Condition,
-                                           visit: (PathFact) -> Unit) {
-        val signed = SignedConditionNormalizer.normalize(symbolic, manager.cancellation)
-        val done = IdentityHashMap<Condition, Condition>()
-        val todo = ArrayDeque<Pair<Condition, Boolean>>().also { it.add(signed to false) }
-        while (todo.isNotEmpty()) {
-            manager.cancellation.checkpoint()
-            val (node, finish) = todo.removeLast()
-            if (done.containsKey(node)) continue
-            val children = when (node) {
-                is CommonCondition.And -> node.args
-                is CommonCondition.Or -> node.args
-                else -> emptyList()
-            }
-            if (!finish && children.isNotEmpty()) {
-                todo.add(node to true)
-                children.asReversed().forEach { todo.add(it to false) }
-                continue
-            }
-            done[node] = when (node) {
-                is CommonCondition.Not -> {
-                    val atom = (node.arg as? CommonCondition.Atom)?.atom
-                    if (atom is ContainsMark || atom is ContainsMarkOnAnyField) mkTrue() else node
-                }
-                is CommonCondition.And -> CommonCondition.And(children.map { checkNotNull(done[it]) })
-                is CommonCondition.Or -> CommonCondition.Or(children.map { checkNotNull(done[it]) })
-                else -> node
-            }
-        }
-        val projected = SignedConditionNormalizer.normalize(checkNotNull(done[signed]), manager.cancellation)
-        val remaining = ArrayDeque<Condition>().also { it.add(projected) }
-        while (remaining.isNotEmpty()) {
-            manager.cancellation.checkpoint()
-            when (val node = remaining.removeLast()) {
-                is CommonCondition.And -> remaining.addAll(node.args.asReversed())
-                is CommonCondition.Or -> remaining.addAll(node.args.asReversed())
-                is CommonCondition.Atom -> when (val atom = node.atom) {
-                    is ContainsMark -> visit(checkNotNull(pos(rule, atom.position)).fact(mark(atom.mark)))
-                    is ContainsMarkOnAnyField -> visit(checkNotNull(pos(rule, atom.position)).copy(any = true).fact(mark(atom.mark)))
-                    else -> Unit
-                }
-                else -> Unit
-            }
-        }
     }
 
     private fun markJunction(children: List<ExprOrConstant>, and: Boolean): ExprOrConstant {
@@ -546,7 +471,7 @@ internal class JIRRuleForms(
     }
 
     fun pass(b: MicroEdgeBuilder, rule: TaintConfigurationItem, action: Action,
-             operation: OperationId? = null): Pair<AccessPathBase, AccessPathBase>? {
+             operation: OperationId): Pair<AccessPathBase, AccessPathBase>? {
         val (fromPos, toPos) = when (action) {
             is CopyAllMarks -> action.from to action.to
             is CopyMark -> action.from to action.to
@@ -563,32 +488,29 @@ internal class JIRRuleForms(
             else -> error("Not a copy action")
         }
         b.edge(transfer)
-        if (operation != null) {
-            if (from.base == AccessPathBase.ClassStatic && transfer.from != transfer.to) {
-                if (action is CopyAllMarks) b.staticOperation(StaticOperation.Read(operation, transfer))
-                else b.staticOperation(StaticOperation.MarkInput(operation, Pattern(transfer.from, ExclusionSet.Empty)))
-            }
-            if (to.base == AccessPathBase.ClassStatic && transfer.from != transfer.to)
-                b.staticOperation(StaticOperation.Write(operation, Pattern(transfer.to, ExclusionSet.Empty), transfer))
+        if (from.base == AccessPathBase.ClassStatic && transfer.from != transfer.to) {
+            if (action is CopyAllMarks) b.staticOperation(StaticOperation.Read(operation, transfer))
+            else b.staticOperation(StaticOperation.MarkInput(operation, Pattern(transfer.from, ExclusionSet.Empty)))
         }
+        if (to.base == AccessPathBase.ClassStatic && transfer.from != transfer.to)
+            b.staticOperation(StaticOperation.Write(operation, Pattern(transfer.to, ExclusionSet.Empty), transfer))
         return from.base to to.base
     }
 
     /** Only a rewritten true condition permits a cleaner; no remaining mark literal can request or clean. */
     fun cleanSteps(rule: TaintCleaner, cond: ExprOrConstant, types: PositionTypeResolver,
-                   id: RuleOccurrenceId? = null): List<CleanStep> =
+                   id: RuleOccurrenceId): List<CleanStep> =
         if (cond.isTrue) rule.actionsAfter.flatMapIndexed { ordinal, action ->
-            unconditional(rule, action, types, id?.let { ActionId(it, ActionRole.BOUND_CLEANER, rule.actionOrdinal(ordinal)) })
+            unconditional(rule, action, types, ActionId(id, ActionRole.BOUND_CLEANER, rule.actionOrdinal(ordinal)))
         } else emptyList()
 
     fun unconditional(rule: TaintConfigurationItem, a: Action, types: PositionTypeResolver,
-                      actionId: ActionId? = null): List<CleanStep> = when (a) {
+                      actionId: ActionId): List<CleanStep> = when (a) {
         is RemoveMark -> {
             val p = checkNotNull(pos(rule, a.position)) { "a rejected rule reaches the forms (§1.3): $rule" }
             val t = mark(a.mark)
             val reach = if (p.any) CleanReach.BELOW else CleanReach.EXACT
-            listOf(lowerCleaner(Cleaner(p.base, node(p.path), reach, t), types,
-                actionId?.let(::TemporaryKey)))
+            listOf(lowerCleaner(Cleaner(p.base, node(p.path), reach, t), types, TemporaryKey(actionId)))
         }
         is RemoveAllMarks -> {
             val p = checkNotNull(pos(rule, a.position)) { "a rejected rule reaches the forms (§1.3): $rule" }
@@ -599,15 +521,14 @@ internal class JIRRuleForms(
                     strongKeep(AccessPathBase.ClassStatic, p.path).forEach { edge(it) }
                 }.build()))
                 else -> listOf(lowerCleaner(Cleaner(p.base, node(p.path),
-                    CleanReach.AT_AND_BELOW, mark = null), types,
-                    actionId?.let { TemporaryKey(it) }))
+                    CleanReach.AT_AND_BELOW, mark = null), types, TemporaryKey(actionId)))
             }
         }
         else -> emptyList()
     }
 
     /** Named nonstatic terminal fields use a typed field-value temporary. */
-    fun lowerCleaner(cl: Cleaner, types: PositionTypeResolver, temporaryKey: TemporaryKey? = null): CleanStep {
+    fun lowerCleaner(cl: Cleaner, types: PositionTypeResolver, temporaryKey: TemporaryKey): CleanStep {
         val path = cl.path?.toList().orEmpty()
         if (cl.base == AccessPathBase.ClassStatic || path.isEmpty() || !path.last().isFieldAccessor())
             return CleanStep.Clean(cl)

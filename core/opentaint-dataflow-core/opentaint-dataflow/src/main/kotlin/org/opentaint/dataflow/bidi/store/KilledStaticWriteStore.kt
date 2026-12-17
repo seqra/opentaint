@@ -84,11 +84,8 @@ class FrozenStaticWrites internal constructor(
 ) {
     val observedCount: Int get() = observed.size
     val lostCount: Int get() = lost.size
-    fun observedIds(): IntArray = observed.copyOf()
-    fun lostIds(): IntArray = lost.copyOf()
     fun forEachObservedId(visit: (Int) -> Unit) { for (id in observed) visit(id) }
     fun forEachLostId(visit: (Int) -> Unit) { for (id in lost) visit(id) }
-    fun observedRows(): Sequence<StaticWriteKey> = observed.asSequence().map(interner::row)
     fun lostRows(): Sequence<StaticWriteKey> = lost.asSequence().map(interner::row)
 }
 
@@ -102,7 +99,6 @@ class KilledStaticWriteStore(
 ) {
     private var candidates: IntLinkedOpenHashSet? = IntLinkedOpenHashSet()
     private var frozen: FrozenStaticWrites? = null
-    val candidateCount: Int get() = frozen?.observedCount ?: checkNotNull(candidates).size
     var peakCount: Int = 0; private set
 
     fun observe(original: PremiseKey, result: Facts) {

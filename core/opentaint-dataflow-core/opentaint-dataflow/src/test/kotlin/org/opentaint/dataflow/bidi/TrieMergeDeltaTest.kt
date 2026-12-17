@@ -173,7 +173,7 @@ class TrieMergeDeltaTest {
     fun `withLeaf and mapChildren normalize even unchanged empty nodes to null`() {
         val empty = FlowAlgebra.leafNode(FlowLeaf.NONE)
         assertNull(FlowAlgebra.withLeaf(empty, FlowLeaf.NONE))
-        assertNull(FlowAlgebra.mapChildren(empty, FlowLeaf.NONE, f = { _, child -> child }))
+        assertNull(FlowAlgebra.mapChildren(empty, FlowLeaf.NONE, cancellation = null, f = { _, child -> child }))
         assertNull(FlowAlgebra.withLeaf(null, FlowLeaf.NONE))
         assertSame(FlowAlgebra.LEAF_NODE, FlowAlgebra.withLeaf(null, FlowLeaf.LEAF))
         assertSame(FlowAlgebra.LEAF_NODE, FlowAlgebra.withLeaf(empty, FlowLeaf.LEAF))
@@ -189,23 +189,23 @@ class TrieMergeDeltaTest {
     fun `mapChildren maps each direct child keeps order and shares unchanged children`() {
         val root = flow(p(), p(f, g), p(h, k))
         val visited = arrayListOf<Int>()
-        assertSame(root, FlowAlgebra.mapChildren(root, root.leaf, f = { accessor, child ->
+        assertSame(root, FlowAlgebra.mapChildren(root, root.leaf, cancellation = null, f = { accessor, child ->
             visited += accessor
             child
         }))
         assertEquals(listOf(f, h), visited)
-        val selected = requireNotNull(FlowAlgebra.mapChildren(root, FlowLeaf.NONE,
+        val selected = requireNotNull(FlowAlgebra.mapChildren(root, FlowLeaf.NONE, null,
             f = { accessor, child -> if (accessor == h) child else null }))
         assertEquals(setOf(p(h, k)), raw(selected).keys)
         assertSame(root.child(h), selected.child(h))
         assertContentEquals(intArrayOf(h), selected.accessors)
-        assertNull(FlowAlgebra.mapChildren(root, FlowLeaf.NONE, f = { _, _ -> null }))
+        assertNull(FlowAlgebra.mapChildren(root, FlowLeaf.NONE, cancellation = null, f = { _, _ -> null }))
         assertSame(FlowAlgebra.LEAF_NODE,
-            FlowAlgebra.mapChildren(root, FlowLeaf.LEAF, f = { _, _ -> null }))
-        val retained = requireNotNull(FlowAlgebra.retainChildren(root, pred = { it == f }))
+            FlowAlgebra.mapChildren(root, FlowLeaf.LEAF, cancellation = null, f = { _, _ -> null }))
+        val retained = requireNotNull(FlowAlgebra.retainChildren(root, cancellation = null, pred = { it == f }))
         assertEquals(setOf(p(f, g)), raw(retained).keys)
         assertSame(root.child(f), retained.child(f))
-        assertNull(FlowAlgebra.retainChildren(root, pred = { false }))
+        assertNull(FlowAlgebra.retainChildren(root, cancellation = null, pred = { false }))
     }
 
     @Test
@@ -237,8 +237,8 @@ class TrieMergeDeltaTest {
         val leaves = mapOf(p() to Payload(setOf(t, u), setOf(t)),
             p(f, f) to Payload(setOf(u)), p(g, element) to Payload(setOf(v), setOf(u, v)))
         val root = taint(leaves)
-        assertSame(root, taintAlg.mapLeaves(root, f = { it }))
-        val mapped = taintAlg.mapLeaves(root, f = { payload ->
+        assertSame(root, taintAlg.mapLeaves(root, cancellation = null, f = { it }))
+        val mapped = taintAlg.mapLeaves(root, cancellation = null, f = { payload ->
             taintAlg.leaves(payload.exact - marks(u), payload.any - marks(t))
         })
         val expected = setOf(Atom(p(), true, t), Atom(p(g, element), true, v),
@@ -246,8 +246,8 @@ class TrieMergeDeltaTest {
         assertEquals(expected, atoms(mapped))
         assertNull(mapped?.child(f))
         assertSame(root.child(g), mapped?.child(g))
-        assertNull(taintAlg.mapLeaves(root, f = { taintAlg.empty }))
-        assertNull(FlowAlgebra.mapLeaves(FlowAlgebra.leafNode(FlowLeaf.NONE), f = { it }))
+        assertNull(taintAlg.mapLeaves(root, cancellation = null, f = { taintAlg.empty }))
+        assertNull(FlowAlgebra.mapLeaves(FlowAlgebra.leafNode(FlowLeaf.NONE), cancellation = null, f = { it }))
     }
 
     @Test
@@ -255,10 +255,10 @@ class TrieMergeDeltaTest {
         val root = taint(mapOf(p() to Payload(setOf(t), setOf(u)),
             p(f, g) to Payload(setOf(v), setOf(t)), p(h, f) to Payload(setOf(u), setOf(v))))
         assertEquals(leaf(setOf(t, u, v), setOf(t, u, v)), taintAlg.foldAll(root))
-        assertEquals(leaf(setOf(t, v), setOf(t, u)), taintAlg.foldLeaves(root, pred = { it == f }))
-        assertEquals(leaf(setOf(t, u), setOf(u, v)), taintAlg.foldLeaves(root, pred = { it == h }))
-        assertEquals(leaf(setOf(t), setOf(u)), taintAlg.foldLeaves(root, pred = { false }))
-        assertEquals(taintAlg.foldAll(root), taintAlg.foldLeaves(root, pred = { true }))
+        assertEquals(leaf(setOf(t, v), setOf(t, u)), taintAlg.foldLeaves(root, cancellation = null, pred = { it == f }))
+        assertEquals(leaf(setOf(t, u), setOf(u, v)), taintAlg.foldLeaves(root, cancellation = null, pred = { it == h }))
+        assertEquals(leaf(setOf(t), setOf(u)), taintAlg.foldLeaves(root, cancellation = null, pred = { false }))
+        assertEquals(taintAlg.foldAll(root), taintAlg.foldLeaves(root, cancellation = null, pred = { true }))
         assertSame(FlowLeaf.LEAF, FlowAlgebra.foldAll(flow(p(f, g))))
         assertSame(FlowLeaf.NONE, FlowAlgebra.foldAll(FlowAlgebra.leafNode(FlowLeaf.NONE)))
     }
@@ -323,21 +323,21 @@ class TrieMergeDeltaTest {
         val prefix = intArrayOf(c, element)
         val paths = arrayListOf<IntArray>()
         val payloads = arrayListOf<FlowLeaf>()
-        FlowAlgebra.forEachLeaf(root, prefix, f = { path, payload -> paths += path; payloads += payload })
+        FlowAlgebra.forEachLeaf(root, prefix, cancellation = null, f = { path, payload -> paths += path; payloads += payload })
         assertEquals(listOf(p(c, element), p(c, element, f), p(c, element, f, g), p(c, element, h)),
             paths.map { it.toList() })
         assertEquals(List(4) { FlowLeaf.LEAF }, payloads)
         assertContentEquals(intArrayOf(c, element), prefix)
         val leaves = mapOf(p() to Payload(setOf(t, u), setOf(v)), p(f) to Payload(setOf(v)))
         val positions = arrayListOf<IntArray>()
-        taintAlg.forEachLeafPosition(taint(leaves), f = { positions += it })
+        taintAlg.forEachLeafPosition(taint(leaves), cancellation = null, f = { positions += it })
         assertEquals(listOf(p(), p(f)), positions.map { it.toList() })
         var emptyCalls = 0
-        FlowAlgebra.forEachLeaf(FlowAlgebra.leafNode(FlowLeaf.NONE), intArrayOf(), f = { _, _ -> emptyCalls++ })
+        FlowAlgebra.forEachLeaf(FlowAlgebra.leafNode(FlowLeaf.NONE), intArrayOf(), cancellation = null, f = { _, _ -> emptyCalls++ })
         assertEquals(0, emptyCalls)
         val shared = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f, g), arrayOf(root, root))
         val sharedPaths = arrayListOf<List<Int>>()
-        FlowAlgebra.forEachLeafPosition(shared, f = { sharedPaths += it.toList() })
+        FlowAlgebra.forEachLeafPosition(shared, cancellation = null, f = { sharedPaths += it.toList() })
         assertEquals((setOf(p(), p(f), p(f, g), p(h)).map { p(f) + it } +
             setOf(p(), p(f), p(f, g), p(h)).map { p(g) + it }).toSet(), sharedPaths.toSet())
         assertEquals(8, sharedPaths.size)
@@ -349,14 +349,14 @@ class TrieMergeDeltaTest {
         val childMapper: (Int, FlowNode) -> FlowNode? = { accessor, child -> if (accessor == f) child else null }
         val leafMapper: (FlowLeaf) -> FlowLeaf = { it }
         val predicate: (Int) -> Boolean = { it == f }
-        val mapped = FlowAlgebra.mapChildren(root, FlowLeaf.NONE, childMapper)
+        val mapped = FlowAlgebra.mapChildren(root, FlowLeaf.NONE, null, childMapper)
         assertEquals(setOf(p(f, g)), raw(mapped).keys)
         assertSame(root.child(f), mapped?.child(f))
-        assertSame(root, FlowAlgebra.mapLeaves(root, leafMapper))
+        assertSame(root, FlowAlgebra.mapLeaves(root, null, leafMapper))
         val foldRoot = taint(mapOf(p() to Payload(setOf(t)),
             p(f, g) to Payload(setOf(u)), p(h, k) to Payload(setOf(v))))
-        assertEquals(leaf(setOf(t, u)), taintAlg.foldLeaves(foldRoot, predicate))
-        val retained = FlowAlgebra.retainChildren(root, predicate)
+        assertEquals(leaf(setOf(t, u)), taintAlg.foldLeaves(foldRoot, null, predicate))
+        val retained = FlowAlgebra.retainChildren(root, null, predicate)
         assertEquals(setOf(p(f, g)), raw(retained).keys)
         assertSame(root.child(f), retained?.child(f))
         val paths = arrayListOf<List<Int>>()
@@ -364,11 +364,11 @@ class TrieMergeDeltaTest {
             assertSame(FlowLeaf.LEAF, payload)
             paths += path.toList()
         }
-        FlowAlgebra.forEachLeaf(root, intArrayOf(c), leafCallback)
+        FlowAlgebra.forEachLeaf(root, intArrayOf(c), null, leafCallback)
         assertEquals(listOf(p(c), p(c, f, g), p(c, h, k)), paths)
         paths.clear()
         val positionCallback: (IntArray) -> Unit = { paths += it.toList() }
-        FlowAlgebra.forEachLeafPosition(root, positionCallback)
+        FlowAlgebra.forEachLeafPosition(root, null, positionCallback)
         assertEquals(listOf(p(), p(f, g), p(h, k)), paths)
     }
 
@@ -417,13 +417,13 @@ class TrieMergeDeltaTest {
     fun `32768-edge leaf maps and folds use no recursive stack`() {
         val path = IntArray(32_768) { f }
         val root = bottomUp(taintAlg, path, leaf(setOf(t), setOf(u)))
-        val mapped = requireNotNull(taintAlg.mapLeaves(root, f = { payload -> taintAlg.asAny(payload) }))
+        val mapped = requireNotNull(taintAlg.mapLeaves(root, cancellation = null, f = { payload -> taintAlg.asAny(payload) }))
         assertEquals(32_768, mapped.boundedDepth)
         assertEquals(leaf(any = setOf(t, u)), tip(mapped, path).leaf)
         assertEquals(leaf(setOf(t), setOf(u)), taintAlg.foldAll(root))
         assertEquals(leaf(any = setOf(t, u)), taintAlg.foldAll(mapped))
-        assertSame(root, taintAlg.mapLeaves(root, f = { it }))
-        assertNull(taintAlg.mapLeaves(root, f = { taintAlg.empty }))
+        assertSame(root, taintAlg.mapLeaves(root, cancellation = null, f = { it }))
+        assertNull(taintAlg.mapLeaves(root, cancellation = null, f = { taintAlg.empty }))
     }
 
     @Test
@@ -442,14 +442,14 @@ class TrieMergeDeltaTest {
         val path = IntArray(32_768) { f }
         val root = bottomUp(FlowAlgebra, path, FlowLeaf.LEAF)
         var calls = 0
-        FlowAlgebra.forEachLeaf(root, intArrayOf(c), f = { position, payload ->
+        FlowAlgebra.forEachLeaf(root, intArrayOf(c), cancellation = null, f = { position, payload ->
             calls++
             assertContentEquals(intArrayOf(c) + path, position)
             assertSame(FlowLeaf.LEAF, payload)
         })
         assertEquals(1, calls)
         calls = 0
-        FlowAlgebra.forEachLeafPosition(root, f = { position ->
+        FlowAlgebra.forEachLeafPosition(root, cancellation = null, f = { position ->
             calls++
             assertContentEquals(path, position)
         })
@@ -541,10 +541,10 @@ class TrieMergeDeltaTest {
         val alg = CountingFlowAlgebra()
         val root = sharedDag(alg, 32, FlowLeaf.NONE, FlowLeaf.LEAF)
         var maps = 0
-        assertSame(root, alg.mapLeaves(root, f = { maps++; it }))
+        assertSame(root, alg.mapLeaves(root, cancellation = null, f = { maps++; it }))
         assertEquals(33, maps)
         maps = 0
-        val changed = requireNotNull(alg.mapLeaves(root, f = { maps++; FlowLeaf.LEAF }))
+        val changed = requireNotNull(alg.mapLeaves(root, cancellation = null, f = { maps++; FlowLeaf.LEAF }))
         assertEquals(33, maps)
         assertSame(changed.child(f), changed.child(g))
         assertEquals(8_589_934_591L, changed.size)

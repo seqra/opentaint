@@ -133,12 +133,6 @@ class MethodAnalysisFixtures(
             add(ExitNode(inst(normalExit), false))
             exceptionalExit?.let { add(ExitNode(inst(it), true)) }
         }
-        override fun entryRules(method: MethodKey): RuleStatement = forms.entryRules(Direction.FORWARD)
-        override fun exitRules(method: MethodKey, exit: CommonInst): ExitRules = forms.exitRules(Direction.FORWARD, exit)
-        override fun statementSummary(method: MethodKey, statement: CommonInst): StatementSummary =
-            forms.statement(Direction.FORWARD, statement)
-        override fun callPlan(caller: MethodKey, statement: CommonInst, call: CommonCallExpr): CallPlan =
-            forms.call(Direction.FORWARD, statement, call)
         override fun isSummaryBase(base: AccessPathBase): Boolean =
             base !is AccessPathBase.LocalVar && base !is AccessPathBase.CleanerTemporary
     }

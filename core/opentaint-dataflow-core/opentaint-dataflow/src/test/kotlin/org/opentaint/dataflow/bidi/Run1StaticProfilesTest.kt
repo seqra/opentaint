@@ -38,7 +38,7 @@ class Run1StaticProfilesTest {
         fun union(other: Raw) = Raw(fields + other.fields, needs + other.needs, cleaners + other.cleaners)
     }
     private fun members(rows: RequestRows): Map<Run1Slot, Set<Int>> = rows.mapValues { (_, marks) ->
-        buildSet { marks.forEachId { add(it) } }
+        buildSet { marks.forEachMark { add(it.id) } }
     }
     private fun members(base: FrozenRequestBase): Map<Run1Slot, Set<Int>> = buildMap {
         base.forEachStaticRow({}) { slot ->

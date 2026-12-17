@@ -1,5 +1,7 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.initial
+import org.opentaint.dataflow.bidi.fixtures.addRootZero
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
@@ -29,7 +31,7 @@ class RequestWorkBarrierTest {
             assertTrue(f.requestRow(actor, slot).isEmpty)
             assertFails { actor.freeze() }
             assertTrue(actor.work(1), "With no facts, the method-empty boundary commits the entire merged P")
-            assertEquals(3, f.requestRow(actor, slot).countMarks {})
+            assertEquals(3, f.requestRow(actor, slot).marks.size)
             assertEquals(0L, actor.steps, "Request commits are not fact steps")
             actor.freeze()
         }

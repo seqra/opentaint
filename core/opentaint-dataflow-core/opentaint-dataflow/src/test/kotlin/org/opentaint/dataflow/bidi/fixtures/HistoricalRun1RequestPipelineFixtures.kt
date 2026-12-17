@@ -114,7 +114,7 @@ internal class HistoricalRun1RequestPipelineFixtures(val steps: ProtocolSteps = 
                     onAnswer?.invoke()
                 }
                 is RunEvent.MarkRequestsIn -> for ((slot, marks) in event.rows) {
-                    marks.forEachId { climbs += Triple(event.method, slot, it) }
+                    marks.forEachMark { climbs += Triple(event.method, slot, it.id) }
                     collect(event.method, slot, marks)
                 }
                 is RunEvent.Delivery -> subscriptions.onDelivery(event.callee, event.publications)

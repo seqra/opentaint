@@ -201,7 +201,7 @@ class RefinedSeedIterationTest {
     }
 
     private fun leafSet(f: MethodAnalysisFixtures, tree: TaintNode?): Set<List<Int>> = buildSet {
-        f.manager.taintAlg.forEachLeaf(checkNotNull(tree), EMPTY_PATH) { sigma, leaf -> assertFalse(leaf.hasAny); add(sigma.toList()) }
+        f.manager.taintAlg.forEachLeaf(checkNotNull(tree), EMPTY_PATH, null) { sigma, leaf -> assertFalse(leaf.hasAny); add(sigma.toList()) }
     }
 
     @Test fun `A7 a fired unary any source edge stores its checked input`() = MethodAnalysisFixtures().use { f ->

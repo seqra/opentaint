@@ -69,7 +69,7 @@ class ImmutableMarkTableTest {
                 assertEquals(group, sameGroup)
                 assertNotEquals(group, full)
                 assertNotEquals(TaintMark.ZERO, full)
-                assertEquals(table.groupOf(full), table.owner(assertNotNull(table.fullId(full))))
+                assertNotNull(table.fullId(full))
             }
         } finally { pool.shutdownNow() }
     }

@@ -21,13 +21,6 @@ internal class Run1OriginConjunctionStore(private val manager: ApManager) {
         val emitted = HashMap<List<Header>, Emitted>()
     }
     private val states = HashMap<Pair<Any, CommonInst>, State>()
-    internal var originMembershipVisits = 0L
-        private set
-
-    fun addOrigins(rule: Any, statement: CommonInst, arity: Int, literal: Int,
-                   input: ConjunctionStore.Input, emit: (InitialAp, Layer) -> Unit) {
-        addProtectedOrigins(rule, statement, arity, literal, input, null, null) { initial, layer, _ -> emit(initial, layer) }
-    }
 
     fun addProtectedOrigins(rule: Any, statement: CommonInst, arity: Int, literal: Int,
                             input: ConjunctionStore.Input, assigned: TaintMark?, triggering: TaintMark?,
@@ -74,7 +67,6 @@ internal class Run1OriginConjunctionStore(private val manager: ApManager) {
             val hasDifferentMark = assigned != null && domains.any { d -> d.marks.data.any { it != assigned.id } }
             fun offer(i: InitialAp) {
                 manager.cancellation.checkpoint()
-                originMembershipVisits++
                 if (i.isZero) return
                 val flag = hasProtection || (assigned != null && (i.mark as? MarkSlot.Concrete)?.mark == assigned && hasDifferentMark)
                 val armLayer = if (layer == Layer.NORMAL && domains.all {

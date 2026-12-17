@@ -26,8 +26,6 @@ class ReportBuilder {
         internal val latestReached = Collections.unmodifiableMap(LinkedHashMap(latestReached))
     }
     private var state = Snapshot(NormalTargetView.EMPTY, emptyMap())
-    val normalTargets: NormalTargetView get() = state.normal
-    val reportCount: Int get() = state.entries.size
 
     fun prepare(config: RunConfig, result: RunResult<RunMethodAnalyzer>, shared: SharedObjects): Snapshot {
         check(result.status == RunStatus.COMPLETE)

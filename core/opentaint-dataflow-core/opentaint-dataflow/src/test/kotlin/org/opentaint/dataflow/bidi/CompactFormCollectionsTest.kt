@@ -1,6 +1,5 @@
 package org.opentaint.dataflow.bidi
 
-import org.opentaint.dataflow.bidi.interp.OwnedListBuilder
 import org.opentaint.dataflow.bidi.interp.ownedList
 import org.opentaint.dataflow.bidi.interp.ownedMap
 import org.opentaint.dataflow.bidi.interp.ownedSet
@@ -117,18 +116,6 @@ class CompactFormCollectionsTest {
             assertSame(list, ownedList(list))
             assertSame(set, ownedSet(set))
             assertSame(map, ownedMap(map))
-        }
-    }
-
-    @Test fun `builder freezes once and cannot mutate a published vector`(): Unit {
-        for (size in sizes) {
-            val builder = OwnedListBuilder<Int>()
-            repeat(size) { builder.add(it) }
-            val snapshot = builder.freeze()
-            assertEquals(List(size) { it }, snapshot)
-            assertFails { builder.add(-1) }
-            assertFails { builder.freeze() }
-            assertEquals(List(size) { it }, snapshot)
         }
     }
 

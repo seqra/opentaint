@@ -33,20 +33,6 @@ internal fun policyInitial(m: ApManager, added: Facts): InitialAp {
         else m.initial(added.base, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)
 }
 
-/** An abstract entry shares one FLOW initial across matching concrete marks and exit patterns. */
-internal fun emitInitials(ops: ApOps, d: DemandPattern, added: Facts,
-                          policy: RestrictedInitialPolicy = RestrictedInitialPolicy(direction = Direction.FORWARD, catalog = ops.manager.marks)): List<InitialAp> {
-    val m = ops.manager
-    m.cancellation.checkpoint()
-    check(d.entry.fact.tail != Tail.ANY_TAINT) { "W8 (d): a demand entry cannot have a must tail" }
-    val result = LinkedHashSet<InitialAp>()
-    for (a in ops.leaves(added)) {
-        m.cancellation.checkpoint()
-        for (emitted in policy.emitAdmissions(d.entry, a, added.layer)) result += m.initial(emitted.pattern)
-    }
-    return result.toList()
-}
-
 /** Preserve the reference result, including shapes outside typed Facts. */
 internal fun restrictRaw(ops: ApOps, j: InitialAp, g: Facts, d: DemandPattern,
                          policy: RestrictedInitialPolicy = RestrictedInitialPolicy(direction = Direction.FORWARD, catalog = ops.manager.marks)): List<Conclusion> {
@@ -157,9 +143,4 @@ internal fun selectedForHandoff(premise: PremiseKey, layer: Layer, direction: Di
     if (layer == Layer.DEMAND) return true
     val single = premise as? InitialAp ?: return true
     return direction == Direction.BACKWARD && single.isZero
-}
-
-internal fun selectDemand(m: ApManager, premise: PremiseKey, g: Facts, direction: Direction): Facts? {
-    m.cancellation.checkpoint()
-    return g.takeIf { selectedForHandoff(premise, it.layer, direction) }
 }

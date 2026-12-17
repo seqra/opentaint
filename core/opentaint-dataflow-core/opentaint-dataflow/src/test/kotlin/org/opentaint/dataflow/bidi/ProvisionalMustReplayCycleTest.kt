@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.bidi.fixtures.TERMINATION_BASELINE_LAST_RUN
 import org.opentaint.dataflow.bidi.fixtures.TerminationBaselinePolicy
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -48,7 +49,7 @@ class ProvisionalMustReplayCycleTest {
             Record(f.method, Direction.FORWARD, child, conclusion), narrowOutput))
         assertEquals(Layer.NORMAL, narrowOutput.facts.single().layer)
         val current = Output()
-        assertFalse(app.applyCurrent(actual, f.manager.zero, whole, conclusion, current))
+        assertFalse(f.ops.applyCurrent(ApMode(false, Direction.FORWARD, 4), actual, f.manager.zero, whole, conclusion, current))
         assertTrue(current.facts.isEmpty(), "Only saved replay adds the provisional result")
         val packet = ConclusionGroup(f.manager, f.manager.newInterners())
         (broadOutput.facts + narrowOutput.facts).forEach { packet.addAll(it) }

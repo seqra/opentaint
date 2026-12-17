@@ -94,8 +94,8 @@ class CallPlanTest {
             val plan = straight()
             f.call(1, plan)
             val (core, calls) = service(f, index)
-            assertSame(core.forms.call(f.key, f.inst(1), f.callExpression),
-                core.forms.call(f.key, f.inst(1), f.callExpression))
+            assertSame(core.forms.withCall(f.key, f.inst(1), f.callExpression) { it },
+                core.forms.withCall(f.key, f.inst(1), f.callExpression) { it })
             process(f, calls, EdgeDelta(initial, f.inst(1), input), index = index)
             assertEquals(expected(f, plan, initial, Conclusion(pattern.fact, pattern.exclusion, false), index),
                 stored(f, core))
@@ -268,7 +268,7 @@ class CallPlanTest {
             val field = f.field("f")
             val g = f.field("g")
             val h = f.field("h")
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val step = CleanStep.Field(temporary, summary(starEdge(x, listOf(field), temporary, emptyList())),
                 Cleaner(temporary, null, CleanReach.AT_AND_BELOW, f.mark("unrelated")),
                 summary(starEdge(temporary, emptyList(), x, listOf(field))))

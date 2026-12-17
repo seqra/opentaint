@@ -146,7 +146,7 @@ class RuleStatementReversalTest {
         for (base in listOf(AccessPathBase.This, x, z, AccessPathBase.Argument(63)))
             assertEquals(expected, exit.entryMarkRemoval(base))
         for (base in listOf(AccessPathBase.Zero, AccessPathBase.Return, AccessPathBase.Exception, STATIC,
-            AccessPathBase.LocalVar(0), AccessPathBase.Constant("str", "value"), AccessPathBase.CleanerTemporary()))
+            AccessPathBase.LocalVar(0), AccessPathBase.Constant("str", "value"), AccessPathBase.CleanerTemporary.keyed(Any())))
             assertNull(exit.entryMarkRemoval(base))
         try { (exit.entryMarks as? MutableSet<TaintMark>)?.clear() } catch (_: UnsupportedOperationException) { }
         assertEquals(setOf(t, u), exit.entryMarks)
@@ -178,8 +178,8 @@ class RuleStatementReversalTest {
 
     @Test
     fun `field reversal swaps reversed read and write while sharing its fresh temporary and root cleaner`(): Unit {
-        val temporary = AccessPathBase.CleanerTemporary()
-        val otherTemporary = AccessPathBase.CleanerTemporary()
+        val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
+        val otherTemporary = AccessPathBase.CleanerTemporary.keyed(Any())
         assertNotSame(temporary, otherTemporary)
         val cleaner = Cleaner(temporary, null, CleanReach.EXACT, t)
         val readEdge = MicroEdge.of(starEdge(x, listOf(f), temporary, emptyList()))

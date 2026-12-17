@@ -127,7 +127,7 @@ class AnyTaintIterationTest {
                     }.toList() }.toSet(),
                     links = inputs.filter { it.first == config.index }.map { it.second }.toSet(),
                     requests = requests.filter { it.first == config.index }.map { it.second }.toSet(),
-                    sourceHits = joined.analyzers.flatMap { actor -> actor.sourceHits?.entries()?.map {
+                    sourceHits = joined.analyzers.flatMap { actor -> actor.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.map {
                         ObservedSourceHit(it.first, it.second, it.third)
                     }?.toList().orEmpty() }.toSet(),
                     targets = joined.analyzers.flatMap { actor -> actor.targets.map { row ->

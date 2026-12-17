@@ -21,9 +21,6 @@ sealed interface Run1Slot {
         override val pathData: IntArray get() = IntArray(0)
     }
 
-    fun initial(ap: ApManager): InitialAp = ap.initial(base, ap.path(pathData.toList()), Tail.STAR,
-        ExclusionSet.Empty, MarkSlot.STAR)
-
     companion object {
         fun fromInitial(initial: InitialAp): Run1Slot? {
             if (!RuntimeDataDomain.initial(initial) || initial.tail != Tail.STAR || initial.mark != MarkSlot.STAR ||
@@ -43,15 +40,10 @@ data class RequestRowView(val marks: RequestMarkSet) : RequestMarkSelection {
     override fun containsId(id: Int): Boolean = marks.containsId(id)
     operator fun contains(mark: TaintMark): Boolean = mark in marks
     fun forEachMark(visit: (TaintMark) -> Unit) = marks.forEachMark(visit)
-    fun countMarks(checkpoint: () -> Unit): Int { checkpoint(); return marks.size }
     override fun cursor(): RequestMarkCursor = marks.cursor()
 }
 
 data class RequestedRow(val slot: Run1Slot, val marks: RequestRowView)
-
-fun RequestMarkSelection.minus(admitted: RequestMarkSelection, checkpoint: () -> Unit = {}): RequestMarkSet {
-    return minus(admitted, null, checkpoint)
-}
 
 internal fun RequestMarkSelection.minus(admitted: RequestMarkSelection, counts: RequestAdmissionCounts?,
                                         checkpoint: () -> Unit): RequestMarkSet {

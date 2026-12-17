@@ -25,8 +25,6 @@ class CalleeSubscriptions(private val ops: ApOps, private val statistics: N2Stat
         }
     }
 
-    fun add(sub: Subscription): Subscription? = admit(sub)?.fresh
-
     internal fun admit(sub: Subscription): Admission? {
         ops.manager.cancellation.checkpoint()
         if (!RuntimeDataDomain.packet(sub.ref.premise, sub.added)) return null

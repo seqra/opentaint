@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.ap.ifds.Accessor
@@ -79,7 +80,7 @@ class Run1OperationStaticWriterTest {
 
     @Test fun `local writer owns its bounded mx relation after a promoted merge removes the exact selector`() {
         for (promoteFirst in listOf(false, true)) for (supplyFirst in listOf(false, true)) Fixture().use { t ->
-            val excluded = MarkExclusions.of(t.f.manager.marks, t.f.manager.marks.group(t.other))
+            val excluded = MarkExclusions.fromMarks(MarkSet.of(t.f.manager.marks.group(t.other)), t.f.manager.marks)
             if (promoteFirst) t.actor.routeStaticResultToExit(t.f.inst(1), t.initial, t.flow())
             t.local(t.flow(excluded))
             if (!promoteFirst) t.actor.routeStaticResultToExit(t.f.inst(1), t.initial, t.flow())
@@ -99,7 +100,7 @@ class Run1OperationStaticWriterTest {
     }
 
     @Test fun `promotion cannot relax the immutable local writer mark exclusions`() = Fixture().use { t ->
-        val excluded = MarkExclusions.of(t.f.manager.marks, t.f.manager.marks.group(t.group))
+        val excluded = MarkExclusions.fromMarks(MarkSet.of(t.f.manager.marks.group(t.group)), t.f.manager.marks)
         t.local(t.flow(excluded))
         t.actor.routeStaticResultToExit(t.f.inst(1), t.initial, t.flow())
         t.f.drain(t.actor)

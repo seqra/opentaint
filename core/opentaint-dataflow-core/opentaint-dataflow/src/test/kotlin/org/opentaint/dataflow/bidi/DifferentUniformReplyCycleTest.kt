@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.bidi.fixtures.TERMINATION_BASELINE_LAST_RUN
 import org.opentaint.dataflow.bidi.fixtures.TerminationBaselinePolicy
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -75,7 +76,7 @@ class DifferentUniformReplyCycleTest {
             assertTrue(out.values.isEmpty(), "The more precise g guard cannot match f")
         }
         val current = Output()
-        assertFalse(application.applyCurrent(actual, f.manager.zero, records[2].premise,
+        assertFalse(f.ops.applyCurrent(ApMode(false, Direction.FORWARD, 8), actual, f.manager.zero, records[2].premise,
             records[2].conclusion, current))
         assertTrue(current.values.isEmpty())
     }

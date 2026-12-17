@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.TestMark
 import org.opentaint.dataflow.bidi.fixtures.testDeclarations
@@ -61,7 +62,7 @@ class MarkExclusionsFastPathTest {
             for (id in header.ids) {
                 assertSame(header, header + TaintMark(id))
                 assertSame(header, header + MarkSet(intArrayOf(id)))
-                assertSame(header, header.union(MarkExclusions.of(f.table, TaintMark(id))))
+                assertSame(header, header.union(MarkExclusions.fromMarks(MarkSet.of(TaintMark(id)), f.table)))
             }
             assertSame(header, header.union(MarkExclusions.EMPTY))
             assertSame(header, header.union(header))
@@ -135,7 +136,7 @@ class MarkExclusionsFastPathTest {
         val foreignGroup = other.group(other.groupOf(foreignFull))
         val bound = f.header(listOf(f.g))
         val free = MarkExclusions.fromMarks(MarkSet(bound.ids))
-        val otherBound = MarkExclusions.of(other, foreignFull)
+        val otherBound = MarkExclusions.fromMarks(MarkSet.of(foreignFull), other)
         assertEquals(bound, otherBound)
         assertEquals(bound.hashCode(), otherBound.hashCode())
         for (header in listOf(bound, free)) {
@@ -160,12 +161,12 @@ class MarkExclusionsFastPathTest {
         for (mode in MarkMode.entries) {
             assertSame(MarkExclusions.EMPTY, MarkExclusions.EMPTY.projected(f.table, mode))
         }
-        val zero = MarkExclusions.of(f.table, TaintMark.ZERO)
+        val zero = MarkExclusions.fromMarks(MarkSet.of(TaintMark.ZERO), f.table)
         assertSame(zero, zero.projected(f.table, MarkMode.GROUP))
         assertSame(zero, zero.projected(f.table, MarkMode.FULL))
         assertTrue(TaintMark.ZERO in zero)
         assertFalse(f.t.mark in zero)
-        val selected = MarkExclusions.of(f.table, listOf(f.g.mark, TaintMark.ZERO))
+        val selected = MarkExclusions.fromMarks(MarkSet(listOf(f.g.mark, TaintMark.ZERO).map { it.id }.toIntArray()), f.table)
         assertSame(selected, selected.projected(f.table, MarkMode.FULL))
         assertSame(selected, selected.projected(f.table, MarkMode.GROUP))
         assertTrue(f.t.mark in selected)

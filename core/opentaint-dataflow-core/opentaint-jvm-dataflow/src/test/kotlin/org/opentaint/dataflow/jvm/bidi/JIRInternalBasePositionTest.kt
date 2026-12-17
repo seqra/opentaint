@@ -17,7 +17,7 @@ class JIRInternalBasePositionTest : BasicTestUtils() {
     @Test
     fun `A01 JVM simple position type resolution rejects internal bases`() {
         val resolver = resolver()
-        for (base in listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary())) {
+        for (base in listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary.keyed(Any()))) {
             assertFailsWith<IllegalStateException>("resolve $base") {
                 resolver.resolve(PositionAccess.Simple(base))
             }
@@ -28,7 +28,7 @@ class JIRInternalBasePositionTest : BasicTestUtils() {
     fun `A01 JVM accessed position type resolution rejects internal bases`() {
         val resolver = resolver()
         val field = FieldAccessor("Box", "value", "java.lang.Object")
-        for (base in listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary())) {
+        for (base in listOf(AccessPathBase.Zero, AccessPathBase.CleanerTemporary.keyed(Any()))) {
             assertFailsWith<IllegalStateException>("resolve accessed $base") {
                 resolver.resolve(PositionAccess.Complex(PositionAccess.Simple(base), field))
             }

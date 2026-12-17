@@ -56,7 +56,7 @@ class RepresentativeRefinementTest {
             assertEquals(setOf(a, b), outputs.map { it.first.members.single().base }.toSet())
             assertTrue(outputs.all { (initial, result) -> initial is InitialAp && result.layer == Layer.DEMAND })
             val backward = f.results.single { it.runIndex == 2 }
-            val recovered = backward.analyzers.flatMap { it.sourceHits?.entries()?.toList().orEmpty() }
+            val recovered = backward.analyzers.flatMap { it.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.toList().orEmpty() }
             assertTrue(recovered.any { it.first == main && it.third == first }, "The first input has its real source")
             assertTrue(recovered.any { it.first == main && it.third == second }, "The second input also has its real source")
             assertTrue(report.entries.any { it.descriptor.rule == sink.rule })

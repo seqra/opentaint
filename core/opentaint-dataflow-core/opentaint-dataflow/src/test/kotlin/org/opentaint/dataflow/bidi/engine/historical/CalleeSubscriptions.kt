@@ -4,14 +4,14 @@ package org.opentaint.dataflow.bidi.engine.historical
 import org.opentaint.dataflow.bidi.engine.*
 
 import org.opentaint.dataflow.bidi.ap.*
-import org.opentaint.dataflow.bidi.store.AddedFactAccumulator
+import org.opentaint.dataflow.bidi.store.SnapshotAddedFacts
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.PathTrie
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 
 /** The caller runner owns exact added groups, indexed as the transpose of replay. */
 class CalleeSubscriptions(private val ops: ApOps, private val statistics: N2Statistics? = null) {
-    private val values = AddedFactAccumulator(ops.manager)
+    private val values = SnapshotAddedFacts(ops.manager)
     private val callees = ArrayList<MethodKey>()
     private var index = PathTrie<Int>(ops.manager.cancellation)
     private val zeroParts = LinkedHashMap<CallerRef, Subscription>()

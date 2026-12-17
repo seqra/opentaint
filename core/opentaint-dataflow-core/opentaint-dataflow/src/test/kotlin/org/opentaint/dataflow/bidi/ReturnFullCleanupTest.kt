@@ -36,14 +36,14 @@ class ReturnFullCleanupTest {
 
     @Test fun `all effects and geometry changes terminate a full block`() {
         val p = m.path(intArrayOf(f.field("f")))
-        val temp = AccessPathBase.CleanerTemporary()
+        val temp = AccessPathBase.CleanerTemporary.keyed(Any())
         val barriers = listOf<CleanStep>(CleanStep.Kill(StatementSummary.EMPTY),
             CleanStep.Field(temp, StatementSummary.EMPTY, cleaner(base = temp), StatementSummary.EMPTY),
             CleanStep.Clean(cleaner(m.marks.group(m.marks.groupOf(t)))),
             CleanStep.Clean(cleaner(null, reach = CleanReach.AT_AND_BELOW)), CleanStep.Clean(cleaner(path = p)),
             CleanStep.Clean(cleaner(reach = CleanReach.BELOW)),
             CleanStep.Clean(cleaner(base = STATIC)),
-            CleanStep.Clean(cleaner(base = AccessPathBase.CleanerTemporary())))
+            CleanStep.Clean(cleaner(base = AccessPathBase.CleanerTemporary.keyed(Any()))))
         for (barrier in barriers) {
             val a = CallStage.Actions.run1FullReturnRewriter(steps(t, u) + barrier + steps(u, t), m.marks)
             val s = assertNotNull(a.returnFullCleanupSchedule)

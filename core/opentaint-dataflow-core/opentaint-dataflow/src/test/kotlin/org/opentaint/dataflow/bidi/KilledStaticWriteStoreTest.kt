@@ -20,6 +20,8 @@ class KilledStaticWriteStoreTest {
     private fun value(mark: MarkSlot = t, tail: Tail = Tail.STAR, at: List<Int> = path) =
         f.fact(STATIC, at, tail, mark, layer = Layer.DEMAND)
     private fun store(owner: MethodKey = f.method) = KilledStaticWriteStore(owner, ap, f.ops, interner)
+    private fun observedIds(frozen: FrozenStaticWrites) = buildList { frozen.forEachObservedId(::add) }
+    private fun observedRows(frozen: FrozenStaticWrites) = observedIds(frozen).map(frozen.interner::row)
 
     @Test fun `lost candidates retain original mark mapping and exact output geometry`() {
         val store = store()
@@ -29,7 +31,7 @@ class KilledStaticWriteStoreTest {
         store.observe(original(t, AccessPathBase.Argument(1)), value(u))
         val frozen = store.freeze(emptySequence(), emptySequence())
         assertEquals(3, frozen.observedCount)
-        assertEquals(frozen.observedRows().toSet(), frozen.lostRows().toSet())
+        assertEquals(observedRows(frozen).toSet(), frozen.lostRows().toSet())
         assertEquals(setOf(Tail.STAR, Tail.ANY), frozen.lostRows().map { it.result.fact.tail }.toSet())
         assertTrue(frozen.lostRows().all { it.original.mark == t && it.result.fact.mark == u })
         assertEquals(setOf(AccessPathBase.Argument(0), AccessPathBase.Argument(1)),
@@ -47,12 +49,12 @@ class KilledStaticWriteStoreTest {
         val frozen = store.freeze(emptySequence(), emptySequence())
         assertEquals(2, frozen.observedCount)
         assertEquals(2, frozen.peakCount)
-        assertEquals(f.ops.leaves(packed).toSet(), frozen.observedRows().map { it.result }.toSet())
-        assertTrue(frozen.observedRows().all { it.original === ap.zero })
+        assertEquals(f.ops.leaves(packed).toSet(), observedRows(frozen).map { it.result }.toSet())
+        assertTrue(observedRows(frozen).all { it.original === ap.zero })
         val shared = store(f.key("other owner"))
         shared.observe(ap.zero, packed)
         val other = shared.freeze(emptySequence(), emptySequence())
-        assertEquals(frozen.observedIds().toSet(), other.observedIds().toSet())
+        assertEquals(observedIds(frozen).toSet(), observedIds(other).toSet())
         assertNotEquals(frozen.owner, other.owner)
     }
 
@@ -78,8 +80,8 @@ class KilledStaticWriteStoreTest {
         store.observe(flow, raw)
         val frozen = store.freeze(sequenceOf(flow to value(MarkSlot.STAR)), emptySequence())
         assertEquals(0, frozen.lostCount)
-        assertEquals(excluded, frozen.observedRows().single().result.fact.mark)
-        assertEquals(MarkSlot.STAR, frozen.observedRows().single().guidance().to.fact.mark)
+        assertEquals(excluded, observedRows(frozen).single().result.fact.mark)
+        assertEquals(MarkSlot.STAR, observedRows(frozen).single().guidance().to.fact.mark)
     }
 
     @Test fun `interner keeps raw field exclusions and genuine ZERO without sharing their originals`() {
@@ -102,10 +104,10 @@ class KilledStaticWriteStoreTest {
         val flow = value(MarkSlot.STAR)
         val common = RunSummaryStore(ap)
         store.observe(markedOrigin, marked)
-        common.addAdmitted(markedOrigin, marked)
+        common.addAdmittedAll(markedOrigin, marked).singleOrNull()
         assertTrue(common.all().any { it.first === markedOrigin })
-        assertEquals(1, store.candidateCount)
-        common.addAdmitted(flowOrigin, flow)
+        assertEquals(1, store.peakCount)
+        common.addAdmittedAll(flowOrigin, flow).singleOrNull()
         store.observe(flowOrigin, flow)
         assertTrue(common.all().none { it.first === markedOrigin })
         val frozen = store.freeze(common.all(), emptySequence())
@@ -114,20 +116,11 @@ class KilledStaticWriteStoreTest {
         assertEquals(t, frozen.lostRows().single().result.fact.mark)
     }
 
-    @Test fun `freeze is idempotent and published ID arrays do not mutate the inventory`() {
+    @Test fun `freeze is idempotent and the frozen inventory rejects new observations`() {
         val store = store()
         store.observe(original(), value())
         val frozen = store.freeze(emptySequence(), emptySequence())
-        val ids = frozen.observedIds()
-        ids[0] = -1
-        assertEquals(1, frozen.observedRows().count())
-        val observedIds = ArrayList<Int>()
-        frozen.forEachObservedId(observedIds::add)
-        val lostIds = ArrayList<Int>()
-        frozen.forEachLostId(lostIds::add)
-        assertEquals(frozen.observedIds().toList(), observedIds)
-        assertEquals(frozen.lostIds().toList(), lostIds)
-        assertEquals(1, store.candidateCount, "Final statistics survive mutable collector release")
+        assertEquals(1, observedRows(frozen).size)
         assertSame(frozen, store.freeze(emptySequence(), emptySequence()))
         assertFailsWith<IllegalStateException> { store.observe(original(), value()) }
     }

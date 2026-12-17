@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.emit
 import org.opentaint.dataflow.bidi.fixtures.testApManager
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -152,7 +153,7 @@ class EmissionTest {
             }
         }
         for (layer in Layer.entries) {
-            val zero = ops.zero(layer)
+            val zero = Reach.of(layer)
             assertSame(Reach.of(layer), zero)
             assertSame(manager.zero, ops.policy(zero))
             assertSame(Reach.NORMAL, ops.startFact(ops.policy(zero)))
@@ -322,7 +323,7 @@ class EmissionTest {
             assertEquals(expected, check(input, demand).map { it.toPattern() }.toSet())
             assertTrue(check(input, DemandPattern(pattern(path, Tail.ANY, star), null)).isEmpty())
         }
-        assertTrue(ops.emit(DemandPattern(zeroPattern.copy(fact = zeroPattern.fact.copy(tail = Tail.ANY, mark = star)), null), ops.zero(Layer.NORMAL)).isEmpty())
+        assertTrue(ops.emit(DemandPattern(zeroPattern.copy(fact = zeroPattern.fact.copy(tail = Tail.ANY, mark = star)), null), Reach.of(Layer.NORMAL)).isEmpty())
     }
 
     @Test

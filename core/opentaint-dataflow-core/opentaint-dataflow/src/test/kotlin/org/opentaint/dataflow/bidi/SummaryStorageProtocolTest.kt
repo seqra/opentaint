@@ -376,15 +376,15 @@ class SummaryStorageProtocolTest {
             val directory = CalleeSubscriptions(f.ops)
             val normal = f.subscription(Reach.NORMAL, zeroOnly = true)
             val demand = normal.copy(linkLayer = Layer.DEMAND, added = Reach.DEMAND)
-            assertSame(normal, directory.add(normal))
-            assertNull(directory.add(demand))
-            assertFails { directory.add(demand.copy(linkLayer = Layer.NORMAL)) }
-            assertFails { directory.add(normal.copy(added = f.store.fact())) }
-            assertFails { directory.add(normal.copy(ref = normal.ref.copy(premise = f.ap.initial(f.store.pattern())))) }
+            assertSame(normal, directory.admit(normal)?.fresh)
+            assertNull(directory.admit(demand)?.fresh)
+            assertFails { directory.admit(demand.copy(linkLayer = Layer.NORMAL))?.fresh }
+            assertFails { directory.admit(normal.copy(added = f.store.fact()))?.fresh }
+            assertFails { directory.admit(normal.copy(ref = normal.ref.copy(premise = f.ap.initial(f.store.pattern()))))?.fresh }
             val pub = Publication(f.ap.zero, Reach.NORMAL)
             assertEquals(listOf(normal), directory.candidates(pub, 0, f.config.mode).toList())
             val otherCallerLayer = demand.copy(ref = normal.ref.copy(callerLayer = Layer.DEMAND))
-            assertSame(otherCallerLayer, directory.add(otherCallerLayer))
+            assertSame(otherCallerLayer, directory.admit(otherCallerLayer)?.fresh)
             assertEquals(listOf(normal, otherCallerLayer), directory.candidates(pub, 0, f.config.mode).toList())
         }
     }
@@ -395,9 +395,9 @@ class SummaryStorageProtocolTest {
             val directory = CalleeSubscriptions(f.ops, statistics)
             val first = f.subscription(f.store.fact(path = listOf(f.store.field("a"))))
             val second = first.copy(added = f.store.fact(path = listOf(f.store.field("b"))))
-            assertEquals(first, directory.add(first))
-            assertEquals(second, directory.add(second))
-            assertNull(directory.add(second))
+            assertEquals(first, directory.admit(first)?.fresh)
+            assertEquals(second, directory.admit(second)?.fresh)
+            assertNull(directory.admit(second)?.fresh)
             for (input in listOf(first, second)) {
                 val leaf = f.ops.leaves(input.added).single()
                 val initial = f.ap.initial(Pattern(leaf.fact, leaf.exclusion))

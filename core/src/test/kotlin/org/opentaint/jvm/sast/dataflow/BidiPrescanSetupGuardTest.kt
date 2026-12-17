@@ -1,5 +1,6 @@
 package org.opentaint.jvm.sast.dataflow
 
+import org.opentaint.dataflow.ap.ifds.ResolvedPrescanGraph
 import kotlinx.coroutines.runBlocking
 import org.opentaint.common.sast.dataflow.TaintAnalyzer
 import org.opentaint.common.sast.dataflow.TaintAnalyzerOptions
@@ -47,7 +48,7 @@ class BidiPrescanSetupGuardTest : BasicTestUtils() {
             var managerCalls = 0
             val calls = ArrayList<String>()
             val hook = object : BidiEntry {
-                override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>) { calls += "gather" }
+                override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>, graph: ResolvedPrescanGraph) { calls += "gather" }
                 override fun run(budget: Duration): Report { calls += "run"; error("Failed setup must block run") }
                 override fun toVulnerabilities(report: Report): List<VulnerabilityWithTrace> { calls += "output"; return emptyList() }
                 override fun status(report: Report): TaintAnalysisUnitRunnerManager.Status { calls += "status"; return TaintAnalysisUnitRunnerManager.Status.OK }

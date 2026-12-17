@@ -24,12 +24,12 @@ class Run1OriginPredicateStoreTest {
         return builder.build(root(builder, leaves))
     }
     private fun ordinal(predicate: RulePredicate, i: Int) = predicate.leaves.indexOf(pattern(i))
-    private data class Arm(val proof: ProofKey, val layer: Layer, val initial: InitialAp)
+    private data class Arm(val leaves: List<Int>, val layer: Layer, val initial: InitialAp)
     private fun Run1OriginPredicateStore.accept(predicate: RulePredicate, leaf: Int, value: ConjunctionStore.Input,
                                                 id: RuleOccurrenceId = rule, action: Any = "action"): List<Arm> =
         ArrayList<Arm>().also { arms ->
             add(id, statement, predicate, ordinal(predicate, leaf), value) { cube ->
-                cube.emitLayeredOrigins(action) { initial, layer -> arms += Arm(cube.proof, layer, initial) }
+                cube.emitProtectedOrigins(action, null) { initial, layer, _ -> arms += Arm(cube.leaves, layer, initial) }
             }
         }
 
@@ -65,12 +65,12 @@ class Run1OriginPredicateStoreTest {
                 }
             }
         }
-        data class Partition(val proof: ProofKey, val headers: Map<Int, Pair<Layer, GroupKey?>>)
+        data class Partition(val proof: ProofKey, val leaves: List<Int>, val headers: Map<Int, Pair<Layer, GroupKey?>>)
         return eval(predicate.root).groupBy { binding ->
             val proof = ProofKey(rule, binding.inputs.keys.sorted(), binding.choices
                 .sortedWith(compareBy<Pair<Int, Int>> { it.first }.thenBy { it.second })
                 .flatMap { listOf(it.first, it.second) })
-            Partition(proof, binding.inputs.mapValues { (_, input) -> input.layer to input.facts?.groupKey })
+            Partition(proof, binding.inputs.keys.sorted(), binding.inputs.mapValues { (_, input) -> input.layer to input.facts?.groupKey })
         }.flatMapTo(HashSet()) { (partition, bindings) ->
             val layer = if (partition.headers.values.any { it.first == Layer.DEMAND }) Layer.DEMAND else Layer.NORMAL
             val nonzero = bindings.flatMap { it.inputs.values }.map { it.premise as InitialAp }.filterNot { it.isZero }.toSet()
@@ -78,10 +78,10 @@ class Run1OriginPredicateStoreTest {
                 val complete = layer == Layer.NORMAL && bindings.any { binding ->
                     binding.inputs.values.all { it.premise.isZero || it.premise == origin }
                 }
-                Arm(partition.proof, if (complete) Layer.NORMAL else Layer.DEMAND, origin)
+                Arm(partition.leaves, if (complete) Layer.NORMAL else Layer.DEMAND, origin)
             }
             if (bindings.any { binding -> binding.inputs.values.all { it.premise.isZero } })
-                arms + Arm(partition.proof, layer, manager.zero) else arms
+                arms + Arm(partition.leaves, layer, manager.zero) else arms
         }
     }
 
@@ -108,7 +108,7 @@ class Run1OriginPredicateStoreTest {
             for ((leaf, value) in events) {
                 pool.getOrPut(leaf) { ArrayList() }.add(value)
                 store.add(rule, statement, predicate, leaf, value) { cube ->
-                    cube.emitLayeredOrigins("action") { initial, layer -> observed.add(Arm(cube.proof, layer, initial)) }
+                    cube.emitProtectedOrigins("action", null) { initial, layer, _ -> observed.add(Arm(cube.leaves, layer, initial)) }
                 }
                 expected += scalar(predicate, pool)
                 assertEquals(expected, observed, "predicate=$predicateIndex order=$order leaf=$leaf")
@@ -155,20 +155,20 @@ class Run1OriginPredicateStoreTest {
         store.accept(predicate, 0, input(0))
         val byAction = HashMap<String, List<InitialAp>>()
         store.add(rule, statement, predicate, ordinal(predicate, 1), input(1)) { cube ->
-            // An action rejected by the existing source-seed test does not call emitOrigins.
+            // An action rejected by the existing source-seed test does not emit origins.
             for (action in listOf("first", "second")) {
                 val emitted = ArrayList<InitialAp>()
-                cube.emitOrigins(action, emitted::add)
+                cube.emitProtectedOrigins(action, null) { initial, _, _ -> emitted += initial }
                 byAction[action] = emitted
             }
-            cube.emitOrigins("first") { fail("A repeated action must not emit the same origin") }
+            cube.emitProtectedOrigins("first", null) { _, _, _ -> fail("A repeated action must not emit the same origin") }
         }
         assertEquals(setOf(origin(0), origin(1)), byAction.getValue("first").toSet())
         assertEquals(byAction["first"], byAction["second"])
         val other = fixture.inst(2)
         val arms = ArrayList<InitialAp>()
         store.add(rule, other, predicate, ordinal(predicate, 0), input(0)) { fail("Partial statement") }
-        store.add(rule, other, predicate, ordinal(predicate, 1), input(1)) { it.emitOrigins("first", arms::add) }
+        store.add(rule, other, predicate, ordinal(predicate, 1), input(1)) { it.emitProtectedOrigins("first", null) { initial, _, _ -> arms += initial } }
         assertEquals(setOf(origin(0), origin(1)), arms.toSet())
         assertTrue(store.accept(predicate, 0, input(0), id = rule.copy(ordinal = 1)).isEmpty())
     }
@@ -195,7 +195,7 @@ class Run1OriginPredicateStoreTest {
         val count = 64
         for (leaf in predicate.leaves.indices) repeat(count) { index ->
             store.add(rule, statement, predicate, leaf, input(index)) { cube ->
-                cube.emitLayeredOrigins("action") { initial, layer -> assertTrue(observed.add(initial to layer)) }
+                cube.emitProtectedOrigins("action", null) { initial, layer, _ -> assertTrue(observed.add(initial to layer)) }
             }
         }
         assertEquals((0 until count).map(::origin).toSet(), observed.map { it.first }.toSet())
@@ -213,7 +213,7 @@ class Run1OriginPredicateStoreTest {
         assertTrue(sets.isEmpty(), "Factored roots cannot create executable ND premises")
     }
 
-    @Test fun `fixed independent headers visit n plus m result memberships not n times m bindings`() {
+    @Test fun `fixed independent headers emit n plus m result origins once each`() {
         val predicate = build { b, l -> b.and(listOf(l[0], l[1])) }
         val store = Run1OriginPredicateStore(manager)
         val n = 80
@@ -222,15 +222,12 @@ class Run1OriginPredicateStoreTest {
         repeat(n) { index ->
             store.add(rule, statement, predicate, ordinal(predicate, 0), input(index)) { fail("Missing second slot") }
         }
-        assertEquals(0L, store.originMembershipVisits)
         repeat(m) { index ->
             store.add(rule, statement, predicate, ordinal(predicate, 1), input(n + index)) { cube ->
-                cube.emitOrigins("action") { assertTrue(observed.add(it), "Fixed result arm can emit once") }
+                cube.emitProtectedOrigins("action", null) { initial, _, _ -> assertTrue(observed.add(initial), "Fixed result arm can emit once") }
             }
         }
         assertEquals(n + m, observed.size)
-        assertEquals((n + m).toLong(), store.originMembershipVisits)
-        assertTrue(store.originMembershipVisits < n.toLong() * m)
     }
 
     @Test fun `deep shared proofs and equivalent predicate rebuilds use iterative propagation`() {

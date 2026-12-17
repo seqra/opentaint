@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
@@ -32,12 +33,12 @@ class CallServiceLifetimeTest {
                                           s: org.opentaint.ir.api.common.cfg.CommonInst,
                                           call: org.opentaint.ir.api.common.cfg.CommonCallExpr,
                                           use: (CallPlan) -> R): R =
-                    cache.withForm(0, direction, { builds++; plan(f) }, use)
+                    cache.withForm(0, direction, RuleView.FULL, { builds++; plan(f) }, use)
             }
             val originalPort = f.core().runnerPort
             lateinit var actor: RunMethodAnalyzer
             val port = object : RunnerPort<RunMethodAnalyzer> by originalPort {
-                override val forms = DirectedForms(f.interpreter, Direction.FORWARD) { cachedForms }
+                override val forms = DirectedForms(f.interpreter, Direction.FORWARD, { cachedForms }, RuleView.FULL)
                 override fun analyzer(key: MethodKey): RunMethodAnalyzer = actor.also { check(key == it.key) }
             }
             lateinit var calls: RunMethodCallServices

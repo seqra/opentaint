@@ -74,53 +74,6 @@ internal fun <E> ownedList(size: Int, elementAt: (Int) -> E): List<E> {
     }
 }
 
-/** Single-use internal builder. Public form builders continue to create independent snapshots. */
-internal class OwnedListBuilder<E>(private val initialCapacity: Int = 0) {
-    init { require(initialCapacity >= 0) }
-    private var first: Any? = null
-    private var elements: Array<Any?>? = null
-    private var count = 0
-    private var frozen = false
-
-    fun add(value: E) {
-        check(!frozen) { "An owned vector builder was already frozen" }
-        if (count == 0) first = value
-        else {
-            var array = elements
-            if (array == null) {
-                array = arrayOfNulls(maxOf(2, initialCapacity))
-                array[0] = first
-                first = null
-                elements = array
-            } else if (count == array.size) {
-                val capacity = maxOf(count.toLong() + 1, array.size.toLong() * 2)
-                check(capacity <= Int.MAX_VALUE) { "An owned vector exceeds its array representation" }
-                array = array.copyOf(capacity.toInt())
-                elements = array
-            }
-            array[count] = value
-        }
-        count++
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    fun freeze(): List<E> {
-        check(!frozen) { "An owned vector builder was already frozen" }
-        frozen = true
-        val result: List<E> = when (count) {
-            0 -> EmptyVector as List<E>
-            1 -> SingletonVector(first as E)
-            else -> {
-                val array = checkNotNull(elements)
-                adoptVector(if (count == array.size) array else array.copyOf(count))
-            }
-        }
-        first = null
-        elements = null
-        return result
-    }
-}
-
 private abstract class OwnedSet<E> : AbstractSet<E>() {
     open fun storageIndex(): IntArray? = null
 }

@@ -3,6 +3,8 @@ package org.opentaint.dataflow.bidi
 import org.opentaint.dataflow.bidi.fixtures.testApManager
 
 import org.opentaint.dataflow.bidi.ap.ApManager
+import org.opentaint.dataflow.bidi.ap.ApMode
+import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.ap.MarkExclusions
 import org.opentaint.dataflow.bidi.ap.MarkGate
 import org.opentaint.dataflow.bidi.ap.MarkSet
@@ -17,6 +19,7 @@ import kotlin.test.assertSame
 
 class MarkGateTest {
     private val manager = testApManager(Cancellation())
+    private val mode = ApMode(false, Direction.FORWARD, 1)
     private val t = manager.marks.mark("T")
     private val u = manager.marks.mark("U")
     private val fresh = manager.marks.mark("fresh")
@@ -45,7 +48,7 @@ class MarkGateTest {
             Row(MarkSlot.Concrete(TaintMark.ZERO), mt, marks(TaintMark.ZERO.id), marks(t.id)),
         )
         for (row in rows) {
-            assertEquals(row.output, MarkGate(manager, row.premise, row.target).taintMarks(row.input), row.toString())
+            assertEquals(row.output, MarkGate(manager, row.premise, row.target, mode).taintMarks(row.input), row.toString())
         }
     }
 
@@ -59,40 +62,40 @@ class MarkGateTest {
             Row(excluded(t.id, u.id), marks(t.id, fresh.id), marks(t.id, u.id, fresh.id)),
         )
         for (row in rows) {
-            val gate = MarkGate(manager, MarkSlot.STAR, row.target)
-            assertEquals(MarkExclusions.fromMarks(row.output, manager.marks), gate.flowMarks(row.input), row.toString())
-            assertNull(gate.flowRequest(row.input))
+            val gate = MarkGate(manager, MarkSlot.STAR, row.target, mode)
+            assertEquals(MarkExclusions.fromMarks(row.output, manager.marks), gate.flowMarks(MarkExclusions.fromMarks(row.input, manager.marks)), row.toString())
+            assertNull(gate.flowRequest(MarkExclusions.fromMarks(row.input, manager.marks)))
         }
     }
 
     @Test
     fun `a concrete flow premise requests its own unexcluded mark and produces no flow marks`() {
         for (target in listOf(MarkSlot.STAR, excluded(u.id), mu)) {
-            val gate = MarkGate(manager, mt, target)
+            val gate = MarkGate(manager, mt, target, mode)
             for ((input, request) in listOf(
                 MarkSet.EMPTY to t, marks(u.id) to t, marks(t.id) to null, marks(t.id, u.id) to null,
             )) {
-                assertNull(gate.flowMarks(input))
-                assertEquals(request, gate.flowRequest(input))
+                assertNull(gate.flowMarks(MarkExclusions.fromMarks(input, manager.marks)))
+                assertEquals(request, gate.flowRequest(MarkExclusions.fromMarks(input, manager.marks)))
             }
         }
     }
 
     @Test
     fun `S7 rejects excluded premises and abstract to concrete targets at gate construction`() {
-        assertFails { MarkGate(manager, excluded(t.id), MarkSlot.STAR) }
-        assertFails { MarkGate(manager, excluded(t.id), mu) }
-        assertFails { MarkGate(manager, MarkSlot.STAR, mt) }
+        assertFails { MarkGate(manager, excluded(t.id), MarkSlot.STAR, mode) }
+        assertFails { MarkGate(manager, excluded(t.id), mu, mode) }
+        assertFails { MarkGate(manager, MarkSlot.STAR, mt, mode) }
     }
 
     @Test
     fun `nonempty gate outputs are canonical manager mark sets`() {
         val input = marks(t.id, u.id, fresh.id)
-        val concrete = MarkGate(manager, mt, mu)
+        val concrete = MarkGate(manager, mt, mu, mode)
         assertSame(manager.markSetOf(u), concrete.taintMarks(input))
-        val abstract = MarkGate(manager, MarkSlot.STAR, excluded(t.id))
+        val abstract = MarkGate(manager, MarkSlot.STAR, excluded(t.id), mode)
         assertSame(manager.intern(marks(u.id, fresh.id)), abstract.taintMarks(input))
-        assertSame(manager.intern(MarkExclusions.fromMarks(marks(t.id, u.id, fresh.id), manager.marks)), abstract.flowMarks(input))
+        assertSame(manager.intern(MarkExclusions.fromMarks(marks(t.id, u.id, fresh.id), manager.marks)), abstract.flowMarks(MarkExclusions.fromMarks(input, manager.marks)))
         assertEquals(marks(t.id, u.id, fresh.id), input)
     }
 }

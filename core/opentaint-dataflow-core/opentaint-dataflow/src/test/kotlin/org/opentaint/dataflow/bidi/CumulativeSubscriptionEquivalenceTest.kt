@@ -86,8 +86,8 @@ class CumulativeSubscriptionEquivalenceTest {
                         // Cumulative growth contains an old must leaf when a fresh exact delta has Empty E.
                         val input = cumulativeInput(f.manager, accepted.take(size))
                         val part = Subscription(callee, ref, input.layer, input)
-                        assertNotNull(storage.add(part))
-                        assertNull(storage.add(part))
+                        assertNotNull(storage.admit(part)?.fresh)
+                        assertNull(storage.admit(part)?.fresh)
                         val selected = storage.candidates(publication, 0, mode).toList().mapNotNull { candidate ->
                             matches(candidate, publication, 0, f.ops, mode)
                         }

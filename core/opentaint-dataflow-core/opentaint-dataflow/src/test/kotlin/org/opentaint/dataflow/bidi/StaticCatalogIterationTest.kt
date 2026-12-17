@@ -86,7 +86,7 @@ class StaticCatalogIterationTest {
         selectedDemand = result.analyzers.flatMap { actor -> actor.summaries.demandEdges(actor.mode.direction).flatMap { (pr, facts) ->
             observedEdges(ops, actor.key, pr, facts).asSequence()
         }.toList() }.toSet(),
-        sourceHits = result.analyzers.flatMap { actor -> actor.sourceHits?.entries()?.map { (method, node, edge) ->
+        sourceHits = result.analyzers.flatMap { actor -> actor.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.map { (method, node, edge) ->
             ObservedSourceHit(method, node, edge)
         }?.toList().orEmpty() }.toSet(),
     )

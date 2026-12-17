@@ -34,9 +34,6 @@ class FlowTree internal constructor(
     /** The kind of every `[any]` leaf of this tree (header field, part of the fact). */
     val anyKind: AnyKind = AnyKind.RW,
 ) : Facts {
-    internal constructor(base: AccessPathBase, layer: Layer, exclusion: ExclusionSet, mx: MarkSet,
-                         root: FlowNode, tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY) :
-        this(base, layer, exclusion, MarkExclusions.fromMarks(mx), root, tail)
     init {
         check(base != AccessPathBase.Zero) { "Only REACH represents zero" }
         check(!root.isEmpty) { "A conclusion tree must be nonempty" }
@@ -95,14 +92,7 @@ data class GroupKey(
     },
     val protected: Boolean = false,
     val anyKind: AnyKind = AnyKind.RW,
-) {
-    constructor(kind: FactsKind, layer: Layer, base: AccessPathBase, exclusion: ExclusionSet,
-                markExclusion: MarkSet, tail: Tail = when (kind) {
-                    FactsKind.REACH -> Tail.EXACT
-                    FactsKind.FLOW -> if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY
-                    FactsKind.TAINT -> if (layer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY
-                }) : this(kind, layer, base, exclusion, MarkExclusions.fromMarks(markExclusion), tail)
-}
+)
 
 val Facts.groupKey: GroupKey get() = when (this) {
     is Reach -> GroupKey(kind = FactsKind.REACH, layer = layer, base = base)

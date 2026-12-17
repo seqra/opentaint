@@ -15,7 +15,6 @@ import org.opentaint.dataflow.jvm.bidi.fixtures.JIRRuleTestFixtures
 import org.opentaint.dataflow.jvm.bidi.fixtures.NoTaintRules
 import org.opentaint.dataflow.jvm.bidi.fixtures.JIRPrescanFixtures
 import org.opentaint.dataflow.jvm.bidi.interp.JIRStaticMetadataCollector
-import org.opentaint.dataflow.jvm.bidi.interp.MetadataAliases
 import org.opentaint.dataflow.jvm.ap.ifds.taint.ContainsMarkOnAnyField
 import org.opentaint.dataflow.util.Cancellation
 import org.opentaint.ir.api.common.CommonMethod
@@ -237,37 +236,6 @@ class JIRStaticMetadataTest : BidiJIRTestUtils() {
         assertEquals(setOf(slot), metadata.abstractions, "A rule read stays a read even when its target is identical")
         assertTrue(metadata.marks.isEmpty(), "CopyAllMarks does not manufacture concrete mark needs")
         assertTrue(JIRStaticMetadataCollector(interp).collect(key(method("staticWrite"))).abstractions.isEmpty())
-    }
-
-    @Test
-    fun `uncomputed prescan aliases stay uncomputed and signed potential branches keep only live footprints`(): Unit {
-        val m = method("aliasRule", "sample.bidi.BidiStaticMetadataSample")
-        val call = m.instList.instructions.single { it.callExpr != null }
-        assertIs<org.opentaint.ir.api.jvm.cfg.JIRLocalVar>(
-            (checkNotNull(call.callExpr) as org.opentaint.ir.api.jvm.cfg.JIRInstanceCallExpr).instance)
-        val target = checkNotNull(call.callExpr).method.method
-        val unknown: Condition = CommonCondition.Atom(ConstantMatches(This, Regex("wanted")))
-        fun marked(name: String): Condition = CommonCondition.Atom(ContainsMark(
-            PositionWithAccess(ClassStatic(owner), PositionAccessor.FieldAccessor(owner, "sField", "java.lang.Object")),
-            TaintMark(name)))
-        fun source(name: String, cond: Condition) = TaintMethodSource(target,
-            CommonCondition.And(listOf(marked(name), cond)), listOf(AssignMark(TaintMark("OUT"), ActionPosition.Exact(Result))), null)
-        val rules = object : org.opentaint.dataflow.jvm.ap.ifds.taint.TaintRulesProvider by NoTaintRules {
-            override fun sourceRulesForMethod(method: CommonMethod, statement: CommonInst, fact: FactAp?, allRelevant: Boolean) =
-                if (method == target) listOf(source("P", unknown), source("N", CommonCondition.Not(unknown)),
-                    source("CONTRADICTION", CommonCondition.And(listOf(unknown, CommonCondition.Not(unknown)))),
-                    source("KNOWN_FALSE", CommonCondition.Atom(IsConstant(This)))) else emptyList()
-        }
-        JIRPrescanFixtures(cp, graph, aliases = true).use { f ->
-            f.run("normal")
-            assertFalse(f.cancellation.isActive(), "Prescan shutdown has cancelled its token")
-            val aliases = assertNotNull(f.context(m).aliasAnalysis)
-            assertFalse(aliases.hasComputedAliasInfo())
-            f.beforeResolve = { error("Metadata may not resolve a call") }
-            val metadata = JIRStaticMetadataCollector(interp(rules), MetadataAliases.Unknown).collect(key(m))
-            assertFalse(aliases.hasComputedAliasInfo(), "Metadata must borrow, never initialize, alias analysis")
-            assertEquals(setOf("P", "N"), metadata.marks.map { it.mark }.toSet())
-        }
     }
 
     @Test

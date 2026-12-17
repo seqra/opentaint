@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
@@ -325,7 +326,7 @@ class BlockSummaryLinksTest {
         val reply = service.commit(subscribed).filterIsInstance<StaticOwnerEffect.PointReady>().single()
         val actual = service.facts(reply.supply.region, reply.supply.groups)
         val expected = ArrayList<Pair<PremiseKey, Facts>>()
-        LocalRelationApplication(ops, ApMode(true, Direction.FORWARD, 1)).applyCurrent(actual, i, i, result,
+        ops.applyCurrent(ApMode(true, Direction.FORWARD, 1), actual, i, i, result,
             object : LocalRelationOut {
                 override fun data(original: PremiseKey, value: Facts) { expected += original to value }
                 override fun target(original: PremiseKey, target: Target) = error("No Target")

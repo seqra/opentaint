@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
@@ -31,15 +32,15 @@ class RelationCensusTest {
             val leaf = m.taintAlg.leafNode(m.taintLeaves(MarkSet.EMPTY, m.markSetOf(mark)))
             val root = m.taintAlg.node(TaintLeaves.EMPTY, intArrayOf(f, g).sortedArray(), arrayOf(leaf, leaf))
             val facts = m.taintTree(output, Layer.DEMAND, root, anyTail = Tail.ANY)
-            store.add(initial(MarkSlot.Concrete(mark)), if (mark == t) facts.withProtection(root) else facts)
+            store.addAll(initial(MarkSlot.Concrete(mark)), if (mark == t) facts.withProtection(root) else facts).singleOrNull()
         }
         assertEquals(RelationCensus(concreteOutputMemberships = 4, protectedOutputMemberships = 2,
-            diagonalGeometryRows = 1, diagonalMarkRows = 2), store.census())
+            diagonalGeometryRows = 1, diagonalMarkRows = 2), store.census(RelationCensusCounter(m.cancellation)))
         val flow = m.flowTree(output, Layer.DEMAND, ExclusionSet.Empty, MarkSet.EMPTY,
             FlowAlgebra.prepend(m, m.path(listOf(f)), FlowAlgebra.LEAF_NODE), Tail.ANY)
         store.compact(initial(MarkSlot.STAR), flow)
         assertEquals(RelationCensus(concreteOutputMemberships = 3, protectedOutputMemberships = 2,
-            diagonalGeometryRows = 2, diagonalMarkRows = 2), store.census())
+            diagonalGeometryRows = 2, diagonalMarkRows = 2), store.census(RelationCensusCounter(m.cancellation)))
     }
 
     @Disabled("Part V R3.7: tested a non-production path (the census of a RunSummaryStore that is not flow-backed; production stores are flow-backed); reported")
@@ -55,8 +56,8 @@ class RelationCensusTest {
         store.addAdmittedAll(initial(), facts)
         val flowLeaf = FlowAlgebra.LEAF_NODE
         val flowRoot = FlowAlgebra.node(FlowLeaf.NONE, intArrayOf(f, g).sortedArray(), arrayOf(flowLeaf, flowLeaf))
-        store.addAdmitted(initial(MarkSlot.STAR), m.flowTree(output, Layer.DEMAND, ExclusionSet.Empty, MarkSet.EMPTY, flowRoot, Tail.ANY))
-        store.addAdmitted(m.zero, Reach.NORMAL)
+        store.addAdmittedAll(initial(MarkSlot.STAR), m.flowTree(output, Layer.DEMAND, ExclusionSet.Empty, MarkSet.EMPTY, flowRoot, Tail.ANY)).singleOrNull()
+        store.addAdmittedAll(m.zero, Reach.NORMAL).singleOrNull()
         // Same-head plain g/ANY/T covers plain g/EXACT/T. The protected
         // f/EXACT/T remains in its separate class, so only one row is removed.
         assertEquals(RelationCensus(concreteOutputMemberships = 7, protectedOutputMemberships = 2,
@@ -74,11 +75,11 @@ class RelationCensusTest {
         val mixed = m.taintTree(output, Layer.DEMAND, mixedRoot, anyTail = Tail.ANY, nonSubsumable = exact.root)
         val store = RunSummaryStore(m)
         store.addAdmittedAll(initial(), mixed)
-        store.addAdmitted(initial(MarkSlot.Concrete(u)), any(u))
+        store.addAdmittedAll(initial(MarkSlot.Concrete(u)), any(u)).singleOrNull()
         assertEquals(RelationCensus(concreteOutputMemberships = 4, protectedOutputMemberships = 1,
             diagonalGeometryRows = 1, diagonalMarkRows = 2, scalarConcreteRows = 2), store.census())
-        store.addAdmitted(initial(MarkSlot.STAR), m.flowTree(output, Layer.DEMAND, ExclusionSet.Empty, MarkSet.EMPTY,
-            FlowAlgebra.prepend(m, m.path(listOf(f)), FlowAlgebra.LEAF_NODE), Tail.ANY))
+        store.addAdmittedAll(initial(MarkSlot.STAR), m.flowTree(output, Layer.DEMAND, ExclusionSet.Empty, MarkSet.EMPTY,
+            FlowAlgebra.prepend(m, m.path(listOf(f)), FlowAlgebra.LEAF_NODE), Tail.ANY)).singleOrNull()
         assertEquals(RelationCensus(concreteOutputMemberships = 2, protectedOutputMemberships = 1,
             scalarConcreteRows = 2, flowOutputAnnotations = 1), store.census())
         assertEquals(store.census(), store.demandCensus(Direction.FORWARD))
@@ -91,8 +92,8 @@ class RelationCensusTest {
             val facts = m.factsOf(PathFact(output, listOf(if (layer == Layer.NORMAL) g else f),
                 if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY, MarkSlot.Concrete(mark)),
                 ExclusionSet.Empty, layer) as TaintTree
-            store.addAdmitted(initial(MarkSlot.Concrete(mark)),
-                if (mark == t) facts.withProtection(facts.root) else facts)
+            store.addAdmittedAll(initial(MarkSlot.Concrete(mark)),
+                if (mark == t) facts.withProtection(facts.root) else facts).singleOrNull()
         }
         assertEquals(RelationCensus(concreteOutputMemberships = 4, protectedOutputMemberships = 2,
             diagonalGeometryRows = 2, diagonalMarkRows = 4), store.census())
@@ -110,21 +111,21 @@ class RelationCensusTest {
         assertEquals(RelationCensus(5, 3, 5, 7, 9, 11), left + right)
         assertEquals(left, RelationCensus.ZERO + left)
         assertEquals(RelationCensus.ZERO, RunSummaryStore(m).census())
-        assertEquals(RelationCensus.ZERO, DiagonalRelations(m).census())
+        assertEquals(RelationCensus.ZERO, DiagonalRelations(m).census(RelationCensusCounter(m.cancellation)))
     }
 
     @Test
     fun `census is stack safe and cancellation does not mutate stored rows`() {
         val store = DiagonalRelations(m)
-        store.add(initial(), any(t, List(32768) { f }))
+        store.addAll(initial(), any(t, List(32768) { f })).singleOrNull()
         val expected = RelationCensus(concreteOutputMemberships = 1, diagonalGeometryRows = 1, diagonalMarkRows = 1)
-        assertEquals(expected, store.census())
+        assertEquals(expected, store.census(RelationCensusCounter(m.cancellation)))
         fixture.cancellation.cancel()
         try {
-            assertFailsWith<Cancellation.Cancelled> { store.census() }
+            assertFailsWith<Cancellation.Cancelled> { store.census(RelationCensusCounter(m.cancellation)) }
             assertFailsWith<Cancellation.Cancelled> { RunSummaryStore(m).census() }
         } finally { fixture.cancellation.activate() }
-        assertEquals(expected, store.census())
+        assertEquals(expected, store.census(RelationCensusCounter(m.cancellation)))
         assertEquals(1, store.all().count())
     }
 }

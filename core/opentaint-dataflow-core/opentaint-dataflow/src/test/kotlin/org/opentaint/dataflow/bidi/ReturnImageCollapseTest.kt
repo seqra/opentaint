@@ -40,8 +40,8 @@ class ReturnImageCollapseTest {
             val ref = CallerRef(f.store.key("caller"), f.manager.zero, Layer.DEMAND, f.inst(1), 0)
             val directory = CalleeSubscriptions(f.ops)
             val inputs = actuals.map { Subscription(f.key, ref, it.layer, it) }
-            assertNotNull(directory.add(inputs[0]))
-            assertNotNull(directory.add(inputs[1]), "Existing input dedup must keep these distinct headers")
+            assertNotNull(directory.admit(inputs[0])?.fresh)
+            assertNotNull(directory.admit(inputs[1])?.fresh, "Existing input dedup must keep these distinct headers")
             val pub = Publication(initials[0].initial, f.fact(argument, abc, Tail.ANY, MarkSlot.STAR, layer = Layer.DEMAND))
             val images = inputs.map { part ->
                 val matched = assertNotNull(matches(part, pub, 0, f.ops, config.mode))

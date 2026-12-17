@@ -261,7 +261,7 @@ class ProductionSchedule(
                 selected += observedEdges(shared.ops, method, premise, facts)
             for (row in actor.targets) targets += ObservedTarget(method, observedPremise(row.premise),
                 (row.target as? Target.NormalTarget)?.let { shared.reportCatalog.descriptor(it.id).key })
-            actor.sourceHits?.entries()?.mapTo(hits) { (key, statement, forward) ->
+            actor.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.mapTo(hits) { (key, statement, forward) ->
                 ObservedSourceHit(key, statement, forward)
             }
         }

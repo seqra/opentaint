@@ -104,7 +104,7 @@ class ExactDemandMaySourcePermissionTest {
                 assertTrue(f.links(2, c.factory).isEmpty() && f.links(3, c.factory).isEmpty(),
                     "A native effect does not admit a current callee input")
                 val source = checkNotNull(c.source)
-                assertTrue(f.results[1].analyzers.flatMap { it.sourceHits?.entries()?.toList().orEmpty() }
+                assertTrue(f.results[1].analyzers.flatMap { it.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.toList().orEmpty() }
                     .none { it.first == c.factory && it.third == source })
                 assertFalse(f.configs[2].seeds.allowsSource(c.factory, c.factory.statement, source))
                 assertTrue(f.results[2].recordCrossings > 0, "The forward saved source supplies U without a Source seed")

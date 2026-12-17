@@ -111,7 +111,7 @@ class KindFactoryTest {
     }
 
     private fun rebuildFlow(leaves: Collection<Conclusion>): FlowNode =
-        build(prefixMap(leaves), manager.flowAlg) { at ->
+        build(prefixMap(leaves), FlowAlgebra) { at ->
             assertTrue(at.all { it.fact.tail == Tail.STAR || it.fact.tail == Tail.ANY })
             assertTrue(at.all { it.fact.mark is MarkSlot.Star })
             if (at.isEmpty()) FlowLeaf.NONE else FlowLeaf.LEAF
@@ -127,8 +127,7 @@ class KindFactoryTest {
         }
 
     @Test
-    fun `manager exposes shared flow algebra and canonical concrete payloads`() {
-        assertSame(FlowAlgebra, manager.flowAlg)
+    fun `manager exposes canonical concrete payloads`() {
         assertSame(manager.taintAlg, manager.taintAlg)
         assertSame(TaintLeaves.EMPTY, manager.taintLeaves(marks(), marks()))
         val first = manager.taintLeaves(marks(u.id, t.id, t.id), marks(u.id))
@@ -143,10 +142,10 @@ class KindFactoryTest {
 
     @Test
     fun `sparse flow flags decode as star in normal and may in demand`() {
-        val root = branch(manager.flowAlg, FlowLeaf.NONE,
-            cls to chain(manager.flowAlg, listOf(f, element), FlowLeaf.LEAF),
-            element to manager.flowAlg.LEAF_NODE,
-            f to chain(manager.flowAlg, listOf(g), FlowLeaf.LEAF))
+        val root = branch(FlowAlgebra, FlowLeaf.NONE,
+            cls to chain(FlowAlgebra, listOf(f, element), FlowLeaf.LEAF),
+            element to FlowAlgebra.LEAF_NODE,
+            f to chain(FlowAlgebra, listOf(g), FlowLeaf.LEAF))
         val mx = marks(u.id)
         val normal = manager.flowTree(x, Layer.NORMAL, ex(g), mx, root)
         assertEquals(setOf(
@@ -163,8 +162,8 @@ class KindFactoryTest {
         assertEquals(empty, demand.exclusion)
         assertSame(root, normal.root)
         assertSame(root, demand.root)
-        assertEquals(FlowTree(x, Layer.NORMAL, ex(g), mx, root), normal)
-        assertEquals(FlowTree(x, Layer.DEMAND, empty, mx, root), demand)
+        assertEquals(FlowTree(x, Layer.NORMAL, ex(g), MarkExclusions.fromMarks(mx), root), normal)
+        assertEquals(FlowTree(x, Layer.DEMAND, empty, MarkExclusions.fromMarks(mx), root), demand)
     }
 
     @Test
@@ -200,10 +199,10 @@ class KindFactoryTest {
 
     @Test
     fun `sparse flow roots rebuild from decoded leaf paths in both layers`() {
-        val root = branch(manager.flowAlg, FlowLeaf.LEAF,
-            cls to branch(manager.flowAlg, FlowLeaf.LEAF, f to manager.flowAlg.LEAF_NODE),
-            f to chain(manager.flowAlg, listOf(g), FlowLeaf.LEAF),
-            element to manager.flowAlg.LEAF_NODE)
+        val root = branch(FlowAlgebra, FlowLeaf.LEAF,
+            cls to branch(FlowAlgebra, FlowLeaf.LEAF, f to FlowAlgebra.LEAF_NODE),
+            f to chain(FlowAlgebra, listOf(g), FlowLeaf.LEAF),
+            element to FlowAlgebra.LEAF_NODE)
         for (layer in Layer.entries) {
             val original = manager.flowTree(x, layer, ex(f, g), marks(u.id), root)
             val leaves = decode(original).toList()
@@ -271,7 +270,7 @@ class KindFactoryTest {
     fun `direct typed constructors reject nonempty E in demand and E without must leaves`() {
         val anyRoot = manager.taintAlg.leafNode(manager.taintLeaves(marks(), marks(t.id)))
         val exactRoot = manager.taintAlg.leafNode(manager.taintLeaves(marks(t.id), marks()))
-        assertFails { FlowTree(x, Layer.DEMAND, ex(f), marks(), manager.flowAlg.LEAF_NODE) }
+        assertFails { FlowTree(x, Layer.DEMAND, ex(f), MarkExclusions.fromMarks(marks()), FlowAlgebra.LEAF_NODE) }
         assertFails { TaintTree(x, Layer.DEMAND, anyRoot, ex(f)) }
         assertFails { TaintTree(x, Layer.NORMAL, exactRoot, ex(f)) }
     }
@@ -346,12 +345,12 @@ class KindFactoryTest {
 
     @Test
     fun `flow and taint constructors and factories reject the zero base`() {
-        val flowRoot = manager.flowAlg.LEAF_NODE
+        val flowRoot = FlowAlgebra.LEAF_NODE
         val taintRoot = manager.taintAlg.leafNode(manager.taintLeaves(marks(TaintMark.ZERO.id), marks()))
         for (layer in Layer.entries) {
             assertFails { manager.flowTree(AccessPathBase.Zero, layer, empty, marks(), flowRoot) }
             assertFails { manager.taintTree(AccessPathBase.Zero, layer, taintRoot) }
-            assertFails { FlowTree(AccessPathBase.Zero, layer, empty, marks(), flowRoot) }
+            assertFails { FlowTree(AccessPathBase.Zero, layer, empty, MarkExclusions.fromMarks(marks()), flowRoot) }
             assertFails { TaintTree(AccessPathBase.Zero, layer, taintRoot) }
         }
     }
@@ -380,7 +379,7 @@ class KindFactoryTest {
 
     @Test
     fun `fact factories reject roots with no leaves`() {
-        val emptyFlow = manager.flowAlg.leafNode(FlowLeaf.NONE)
+        val emptyFlow = FlowAlgebra.leafNode(FlowLeaf.NONE)
         val emptyTaint = manager.taintAlg.leafNode(TaintLeaves.EMPTY)
         assertTrue(emptyFlow.isEmpty)
         assertTrue(emptyTaint.isEmpty)
@@ -392,10 +391,10 @@ class KindFactoryTest {
 
     @Test
     fun `group keys retain kind layer base and the applicable exclusions but omit root content`() {
-        val fRoot = chain(manager.flowAlg, listOf(f), FlowLeaf.LEAF)
-        val gRoot = chain(manager.flowAlg, listOf(g), FlowLeaf.LEAF)
+        val fRoot = chain(FlowAlgebra, listOf(f), FlowLeaf.LEAF)
+        val gRoot = chain(FlowAlgebra, listOf(g), FlowLeaf.LEAF)
         val flow = manager.flowTree(x, Layer.NORMAL, ex(f), marks(u.id), fRoot)
-        assertEquals(GroupKey(FactsKind.FLOW, Layer.NORMAL, x, ex(f), marks(u.id)), flow.groupKey)
+        assertEquals(GroupKey(FactsKind.FLOW, Layer.NORMAL, x, ex(f), MarkExclusions.fromMarks(marks(u.id))), flow.groupKey)
         assertEquals(flow.groupKey, manager.flowTree(x, Layer.NORMAL, ex(f), marks(u.id), gRoot).groupKey)
         assertNotEquals(flow.groupKey, manager.flowTree(y, Layer.NORMAL, ex(f), marks(u.id), fRoot).groupKey)
         assertNotEquals(flow.groupKey, manager.flowTree(x, Layer.NORMAL, ex(g), marks(u.id), fRoot).groupKey)
@@ -414,8 +413,8 @@ class KindFactoryTest {
 
     @Test
     fun `facts equality compares separate sparse roots by value and preserves all annotations`() {
-        val firstRoot = chain(manager.flowAlg, listOf(cls, f, element), FlowLeaf.LEAF)
-        val secondRoot = chain(manager.flowAlg, listOf(cls, f, element), FlowLeaf.LEAF)
+        val firstRoot = chain(FlowAlgebra, listOf(cls, f, element), FlowLeaf.LEAF)
+        val secondRoot = chain(FlowAlgebra, listOf(cls, f, element), FlowLeaf.LEAF)
         assertNotSame(firstRoot, secondRoot)
         val first = manager.flowTree(x, Layer.NORMAL, ex(g), marks(u.id), firstRoot)
         val second = manager.flowTree(x, Layer.NORMAL, ex(g), marks(u.id), secondRoot)
@@ -425,7 +424,7 @@ class KindFactoryTest {
         assertNotEquals(first, manager.flowTree(x, Layer.NORMAL, ex(f), marks(u.id), secondRoot))
         assertNotEquals(first, manager.flowTree(x, Layer.NORMAL, ex(g), marks(t.id), secondRoot))
         assertNotEquals(first, manager.flowTree(x, Layer.DEMAND, empty, marks(u.id), secondRoot))
-        assertNotEquals(first, manager.flowTree(x, Layer.NORMAL, ex(g), marks(u.id), manager.flowAlg.LEAF_NODE))
+        assertNotEquals(first, manager.flowTree(x, Layer.NORMAL, ex(g), marks(u.id), FlowAlgebra.LEAF_NODE))
         val firstTaint = chain(manager.taintAlg, listOf(cls, f, element), manager.taintLeaves(marks(t.id), marks(u.id)))
         val secondTaint = chain(manager.taintAlg, listOf(cls, f, element), manager.taintLeaves(marks(t.id), marks(u.id)))
         assertNotSame(firstTaint, secondTaint)
@@ -469,7 +468,7 @@ class KindFactoryTest {
                         val e = ex(g, f, g)
                         val zero = PathFact(AccessPathBase.Zero, emptyList(), Tail.EXACT, MarkSlot.Concrete(TaintMark.ZERO))
                         FactorySample(leaf, leafNode,
-                            manager.flowTree(x, Layer.NORMAL, e, mx, manager.flowAlg.LEAF_NODE),
+                            manager.flowTree(x, Layer.NORMAL, e, mx, FlowAlgebra.LEAF_NODE),
                             manager.factsOf(PathFact(x, emptyList(), Tail.STAR, MarkSlot.Star(mx)), e, Layer.DEMAND) as FlowTree,
                             manager.taintTree(x, Layer.NORMAL, leafNode, e),
                             manager.taintTree(x, Layer.DEMAND, leafNode, e),

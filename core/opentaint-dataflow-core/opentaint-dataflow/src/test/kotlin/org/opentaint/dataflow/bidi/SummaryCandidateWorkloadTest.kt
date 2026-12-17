@@ -35,7 +35,7 @@ class SummaryCandidateWorkloadTest {
             }
             val delta = publications.addAll(offered)
             assertEquals(markCount * outputsPerPremise, delta.size)
-            parts.forEach { assertNotNull(inputs.add(it)) }
+            parts.forEach { assertNotNull(inputs.admit(it)?.fresh) }
 
             var replayCandidates = 0
             var replayMatches = 0

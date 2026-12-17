@@ -95,10 +95,6 @@ class SeedIndex(byPlace: Map<Pair<MethodKey, CommonInst>, List<Seed>>,
         RuntimeDataDomain.producer(forward) && Seed.Source(method, statement, forward, action) in sources
     val size: Int get() = byPlace.values.sumOf { it.size }
 
-    fun sinkMethods(): Set<MethodKey> = byPlace.values.asSequence().flatten()
-        .filter { it is Seed.Sink || it is Seed.PredicateSink }
-        .mapTo(HashSet()) { it.method }
-
     companion object {
         val EMPTY = SeedIndex(emptyMap())
         fun of(seeds: List<Seed>): SeedIndex = SeedIndex(seeds.groupBy { it.method to it.statement })

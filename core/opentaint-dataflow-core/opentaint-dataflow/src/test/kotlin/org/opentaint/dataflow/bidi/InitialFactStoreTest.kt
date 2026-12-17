@@ -30,9 +30,9 @@ class InitialFactStoreTest {
         assertEquals(initials.size, initials.toSet().size)
         assertTrue(store.all().isEmpty())
         for (i in initials) {
-            assertTrue(store.add(i))
-            assertFalse(store.add(i))
-            assertFalse(store.add(m.initial(i.toPattern())))
+            assertTrue(store.add(AdmittedInitial(i, Layer.NORMAL)))
+            assertFalse(store.add(AdmittedInitial(i, Layer.NORMAL)))
+            assertFalse(store.add(AdmittedInitial(m.initial(i.toPattern()), Layer.NORMAL)))
         }
         assertEquals(initials.toSet(), store.all().toSet())
         for (i in initials) assertEquals(ApOps(m).startFact(i).layer, intrinsicInitialLayer(i))

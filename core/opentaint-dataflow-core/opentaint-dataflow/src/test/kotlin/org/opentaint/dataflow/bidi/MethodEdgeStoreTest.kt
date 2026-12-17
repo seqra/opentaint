@@ -87,12 +87,12 @@ class MethodEdgeStoreTest {
         val flow = pack(flow(p(f)))
         for ((key, fact) in listOf(concrete to flow, abstract to taint, abstract to Reach.NORMAL,
             multiple to flow, multiple to Reach.NORMAL, multiple to Reach.DEMAND)) {
-            assertFails { store.add(node, key, fact) }
+            assertFails { store.addAll(node, key, fact).singleOrNull() }
             assertTrue(store.edgesAt(node).none())
         }
-        assertNotNull(store.add(node, concrete, taint))
-        assertNotNull(store.add(node, abstract, flow))
-        assertNotNull(store.add(node, multiple, taint))
+        assertNotNull(store.addAll(node, concrete, taint).singleOrNull())
+        assertNotNull(store.addAll(node, abstract, flow).singleOrNull())
+        assertNotNull(store.addAll(node, multiple, taint).singleOrNull())
     }
 
     @Test
@@ -101,8 +101,8 @@ class MethodEdgeStoreTest {
         val keys = listOf(m.zero, premise(), premise(tail = Tail.ANY), premise(tail = Tail.ANY_TAINT, e = ex(g)))
         for (index in listOf(0, 3, fixture.maxIndex)) for (key in keys) for (layer in Layer.entries) {
             val reach = Reach.of(layer)
-            assertSame(reach, store.add(fixture.inst(index), key, reach))
-            assertNull(store.add(fixture.inst(index), key, reach))
+            assertSame(reach, store.addAll(fixture.inst(index), key, reach).singleOrNull())
+            assertNull(store.addAll(fixture.inst(index), key, reach).singleOrNull())
         }
         for (index in listOf(0, 3, fixture.maxIndex)) {
             assertEquals(keys.flatMap { key -> Layer.entries.map { key to (Reach.of(it) as Facts) } }.toSet(),
@@ -122,14 +122,14 @@ class MethodEdgeStoreTest {
         val leaf = leaf(p(f))
         val facts = pack(leaf)
         for (node in listOf(fixture.inst(0), fixture.inst(1))) for (key in keys) {
-            assertEquals(setOf(leaf), decoded(assertNotNull(store.add(node, key, facts))))
-            assertNull(store.add(node, key, facts))
+            assertEquals(setOf(leaf), decoded(assertNotNull(store.addAll(node, key, facts).singleOrNull())))
+            assertNull(store.addAll(node, key, facts).singleOrNull())
             assertEquals(setOf(key to leaf), observed(store.edgesAt(node, key)))
         }
         assertEquals(keys.map { it to leaf }.toSet(), observed(store.edgesAt(fixture.inst(1))))
         val separateRun = MethodEdgeStore(m, fixture.key("other-context", 1), fixture.lm, 1)
         assertTrue(separateRun.edgesAt(fixture.inst(1)).none())
-        assertNotNull(separateRun.add(fixture.inst(1), keys.first(), facts))
+        assertNotNull(separateRun.addAll(fixture.inst(1), keys.first(), facts).singleOrNull())
         assertEquals(keys.map { it to leaf }.toSet(), observed(store.edgesAt(fixture.inst(1))))
     }
 
@@ -142,13 +142,13 @@ class MethodEdgeStoreTest {
         for ((key, left, right) in shapes) for (order in listOf(listOf(left, right), listOf(right, left))) {
             val store = store()
             val node = fixture.inst(1)
-            assertEquals(order[0].toSet(), decoded(assertNotNull(store.add(node, key, pack(*order[0].toTypedArray())))))
-            val delta = store.add(node, key, pack(*order[1].toTypedArray()))
+            assertEquals(order[0].toSet(), decoded(assertNotNull(store.addAll(node, key, pack(*order[0].toTypedArray())).singleOrNull())))
+            val delta = store.addAll(node, key, pack(*order[1].toTypedArray())).singleOrNull()
             val expected = order[1].toSet() - order[0].toSet()
             if (expected.isEmpty()) assertNull(delta) else assertEquals(expected, decoded(assertNotNull(delta)))
             assertEquals((left + right).map { key to it }.toSet(), observed(store.edgesAt(node)))
-            assertNull(store.add(node, key, pack(*left.toTypedArray())))
-            assertNull(store.add(node, key, pack(*right.toTypedArray())))
+            assertNull(store.addAll(node, key, pack(*left.toTypedArray())).singleOrNull())
+            assertNull(store.addAll(node, key, pack(*right.toTypedArray())).singleOrNull())
         }
     }
 
@@ -165,11 +165,11 @@ class MethodEdgeStoreTest {
         for ((left, right, merged) in cases) for (order in listOf(listOf(left, right), listOf(right, left))) {
             val store = store()
             val node = fixture.inst(1)
-            store.add(node, key, pack(*order[0].toTypedArray()))
-            assertEquals(merged, decoded(assertNotNull(store.add(node, key, pack(*order[1].toTypedArray())))))
+            store.addAll(node, key, pack(*order[0].toTypedArray())).singleOrNull()
+            assertEquals(merged, decoded(assertNotNull(store.addAll(node, key, pack(*order[1].toTypedArray())).singleOrNull())))
             assertEquals(merged.map { key to it }.toSet(), observed(store.edgesAt(node)))
-            assertNull(store.add(node, key, pack(*left.toTypedArray())))
-            assertNull(store.add(node, key, pack(*right.toTypedArray())))
+            assertNull(store.addAll(node, key, pack(*left.toTypedArray())).singleOrNull())
+            assertNull(store.addAll(node, key, pack(*right.toTypedArray())).singleOrNull())
         }
     }
 
@@ -183,8 +183,8 @@ class MethodEdgeStoreTest {
         for (order in listOf(listOf(left, right), listOf(right, left))) {
             val store = store()
             val node = fixture.inst(1)
-            store.add(node, key, pack(*order[0].toTypedArray()))
-            assertEquals(merged, decoded(assertNotNull(store.add(node, key, pack(*order[1].toTypedArray())))))
+            store.addAll(node, key, pack(*order[0].toTypedArray())).singleOrNull()
+            assertEquals(merged, decoded(assertNotNull(store.addAll(node, key, pack(*order[1].toTypedArray())).singleOrNull())))
             assertEquals(merged.map { key to it }.toSet(), observed(store.edgesAt(node)))
         }
     }
@@ -206,9 +206,9 @@ class MethodEdgeStoreTest {
         for (case in cases) for (order in listOf(listOf(case.general, case.specific), listOf(case.specific, case.general))) {
             val store = store()
             val node = fixture.inst(1)
-            store.add(node, case.key, pack(order[0]))
+            store.addAll(node, case.key, pack(order[0])).singleOrNull()
             val dropped = subsumes(order[0], order[1])
-            val delta = store.add(node, case.key, pack(order[1]))
+            val delta = store.addAll(node, case.key, pack(order[1])).singleOrNull()
             if (dropped) assertNull(delta) else assertEquals(setOf(order[1]), decoded(assertNotNull(delta)))
             val expected = when {
                 dropped -> setOf(order[0])
@@ -221,8 +221,8 @@ class MethodEdgeStoreTest {
         val key = premise()
         val normal = leaf(p(f))
         val demand = leaf(p(), Tail.ANY, layer = Layer.DEMAND)
-        store.add(fixture.inst(1), key, pack(demand))
-        assertEquals(setOf(normal), decoded(assertNotNull(store.add(fixture.inst(1), key, pack(normal)))))
+        store.addAll(fixture.inst(1), key, pack(demand)).singleOrNull()
+        assertEquals(setOf(normal), decoded(assertNotNull(store.addAll(fixture.inst(1), key, pack(normal)).singleOrNull())))
     }
 
     @Test
@@ -238,7 +238,7 @@ class MethodEdgeStoreTest {
             premise(p(f), Tail.STAR, MarkSlot.STAR) to listOf(flow(p(f), Layer.DEMAND), flow(p(h), Layer.DEMAND)),
             m.zero to listOf(leaf(p(), mark = MarkSlot.Concrete(TaintMark.ZERO), base = AccessPathBase.Zero)),
         )
-        for ((key, leaves) in rows) store.add(node, key, pack(*leaves.toTypedArray()))
+        for ((key, leaves) in rows) store.addAll(node, key, pack(*leaves.toTypedArray())).singleOrNull()
         val canonicalRows = rows.map { (key, _) -> key to store.edgesAt(node, key).flatMap { decoded(it.second).asSequence() }.toList() }
         for (base in listOf(x, y, AccessPathBase.Zero)) for (path in listOf(p(), p(f), p(f, g), p(f, h), p(g), p(h), p(h, f)))
             for (tail in Tail.entries) for (e in listOf(ExclusionSet.Empty, ex(g))) {
@@ -256,21 +256,21 @@ class MethodEdgeStoreTest {
         val classAccessor = m.accessors.index(ClassStaticAccessor("Box"))
         val elementAccessor = m.accessors.index(ElementAccessor)
         val oneField = store(1)
-        assertNotNull(oneField.add(fixture.inst(1), premise(), pack(leaf(p(classAccessor, f)))))
+        assertNotNull(oneField.addAll(fixture.inst(1), premise(), pack(leaf(p(classAccessor, f)))).singleOrNull())
         assertFailsWith<AssertionError> {
-            oneField.add(fixture.inst(1), premise(), pack(leaf(p(classAccessor, f, elementAccessor))))
+            oneField.addAll(fixture.inst(1), premise(), pack(leaf(p(classAccessor, f, elementAccessor)))).singleOrNull()
         }
         val path = List(32768) { f }
         val facts = pack(leaf(path))
         val key = premise()
         val accepted = store(32768)
-        assertNotNull(accepted.add(fixture.inst(1), key, facts))
+        assertNotNull(accepted.addAll(fixture.inst(1), key, facts).singleOrNull())
         assertEquals(setOf(key to leaf(path)), observed(accepted.edgesAt(fixture.inst(1), fixture.pattern(path = path))))
         val rejected = store(32767)
-        assertFailsWith<AssertionError> { rejected.add(fixture.inst(1), key, facts) }
+        assertFailsWith<AssertionError> { rejected.addAll(fixture.inst(1), key, facts).singleOrNull() }
         assertTrue(rejected.edgesAt(fixture.inst(1)).none())
         val abstract = premise(tail = Tail.STAR, mark = MarkSlot.STAR)
-        assertFailsWith<AssertionError> { rejected.add(fixture.inst(1), abstract, pack(flow(path))) }
+        assertFailsWith<AssertionError> { rejected.addAll(fixture.inst(1), abstract, pack(flow(path))).singleOrNull() }
     }
 
     @Test
@@ -280,11 +280,11 @@ class MethodEdgeStoreTest {
         val path = List(160) { f }
         val first = leaf(path)
         val second = leaf(path.dropLast(1) + g, mark = mu)
-        store.add(fixture.inst(1), key, pack(first))
+        store.addAll(fixture.inst(1), key, pack(first)).singleOrNull()
         m.softRefs.cleanup()
         m.softRefs.enable()
-        assertNull(store.add(fixture.inst(1), key, pack(first)))
-        assertEquals(setOf(second), decoded(assertNotNull(store.add(fixture.inst(1), key, pack(first, second)))))
+        assertNull(store.addAll(fixture.inst(1), key, pack(first)).singleOrNull())
+        assertEquals(setOf(second), decoded(assertNotNull(store.addAll(fixture.inst(1), key, pack(first, second)).singleOrNull())))
         assertEquals(setOf(key to first, key to second), observed(store.edgesAt(fixture.inst(1))))
     }
 
@@ -293,12 +293,12 @@ class MethodEdgeStoreTest {
         val store = store()
         val key = premise()
         val first = leaf(p(f))
-        store.add(fixture.inst(1), key, pack(first))
+        store.addAll(fixture.inst(1), key, pack(first)).singleOrNull()
         val next = pack(leaf(List(32768) { g }))
         fixture.cancellation.cancel()
         try {
-            assertFailsWith<Cancellation.Cancelled> { store.add(fixture.inst(1), key, next) }
-            assertFailsWith<Cancellation.Cancelled> { store.add(fixture.inst(1), m.zero, Reach.NORMAL) }
+            assertFailsWith<Cancellation.Cancelled> { store.addAll(fixture.inst(1), key, next).singleOrNull() }
+            assertFailsWith<Cancellation.Cancelled> { store.addAll(fixture.inst(1), m.zero, Reach.NORMAL).singleOrNull() }
             assertFailsWith<Cancellation.Cancelled> { store.edgesAt(fixture.inst(1)).toList() }
             assertFailsWith<Cancellation.Cancelled> { store.edgesAt(fixture.inst(1), fixture.pattern()).toList() }
         } finally {
@@ -312,8 +312,8 @@ class MethodEdgeStoreTest {
         for (keySpecific in listOf(true, false)) {
             val store = store()
             val node = fixture.inst(1)
-            store.add(node, m.zero, Reach.NORMAL)
-            store.add(node, m.zero, Reach.DEMAND)
+            store.addAll(node, m.zero, Reach.NORMAL).singleOrNull()
+            store.addAll(node, m.zero, Reach.DEMAND).singleOrNull()
             val iterator = (if (keySpecific) store.edgesAt(node, m.zero) else store.edgesAt(node)).iterator()
             val first = iterator.next()
             assertSame(m.zero, first.first)

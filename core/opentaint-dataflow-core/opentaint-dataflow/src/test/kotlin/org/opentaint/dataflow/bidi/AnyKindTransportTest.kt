@@ -665,7 +665,7 @@ class AnyKindTransportTest {
     @Test
     fun `K DiagonalRelations decode gives the tree the header kind`() {
         val scalar = DiagonalRelations(m)
-        assertNotNull(scalar.add(taintStart(x), anyTaint(y, t, RO, p(f))))
+        assertNotNull(scalar.addAll(taintStart(x), anyTaint(y, t, RO, p(f))).singleOrNull())
         assertEquals(listOf(RO), scalar.all().map { kindOf(it.second) }.toList())
         val packed = DiagonalRelations(m)
         val delta = DiagonalDelta(flowStart(x), y, Layer.DEMAND, flowNode(p(f)), m.markSetOf(t), false, Tail.ANY,

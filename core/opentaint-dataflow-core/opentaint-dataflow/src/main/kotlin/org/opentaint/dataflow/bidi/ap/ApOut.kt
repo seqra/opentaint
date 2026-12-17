@@ -33,10 +33,6 @@ internal class Results(private val m: ApManager, private val base: AccessPathBas
         flow[key] = flow[key]?.let { FlowAlgebra.mergeAdd(it, node, m.cancellation) } ?: node
     }
 
-    fun flow(layer: Layer, exclusion: ExclusionSet, mx: MarkSet, node: FlowNode,
-             tail: Tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY, anyKind: AnyKind = AnyKind.RW) =
-        flow(layer, exclusion, MarkExclusions.fromMarks(mx, m.marks), node, tail, anyKind)
-
     fun taint(layer: Layer, node: TaintNode, exclusion: ExclusionSet = ExclusionSet.Empty,
               anyTail: Tail = if (layer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY, anyKind: AnyKind = AnyKind.RW) {
         if (node.isEmpty) return

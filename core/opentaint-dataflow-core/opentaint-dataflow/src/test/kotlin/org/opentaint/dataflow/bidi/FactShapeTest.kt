@@ -82,7 +82,6 @@ class FactShapeTest {
         assertTrue(zero.pathArray.isEmpty())
         assertTrue(zero.isZero)
         assertEquals(1, zero.size)
-        assertEquals(0, zero.nonZeroCount)
     }
 
     @Test

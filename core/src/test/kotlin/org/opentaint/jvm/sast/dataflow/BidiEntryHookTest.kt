@@ -1,5 +1,6 @@
 package org.opentaint.jvm.sast.dataflow
 
+import org.opentaint.dataflow.ap.ifds.ResolvedPrescanGraph
 import org.opentaint.dataflow.bidi.ap.MarkTable
 import org.opentaint.dataflow.bidi.ap.FrozenMarkDeclarations
 import kotlinx.coroutines.runBlocking
@@ -92,7 +93,7 @@ class BidiEntryHookTest : BasicTestUtils() {
         val calls = ArrayList<String>()
         lateinit var analyzer: TaintAnalyzer<JIRMethod, JIRInst>
         val hook = object : BidiEntry {
-            override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>) {
+            override fun gather(manager: TaintAnalysisManager, startMethods: List<MethodWithContext>, graph: ResolvedPrescanGraph) {
                 calls += "gather"
                 assertSame(legacy, manager)
                 analyzer.ifdsEngine.requirePrescanJoined()

@@ -28,8 +28,6 @@ class PathTrie<V : Any>(private val cancellation: Cancellation? = null) {
         return node.values.add(value)
     }
 
-    val isEmpty: Boolean get() = roots.isEmpty()
-
     /** Remove one exact posting and release its now-empty path. No retained
      * historical key remains after the owner removes its last relation. */
     fun remove(base: AccessPathBase, path: IntArray, value: V): Boolean {
@@ -110,18 +108,6 @@ class PathTrie<V : Any>(private val cancellation: Cancellation? = null) {
             }
         }
         return true
-    }
-
-    fun all(): Sequence<V> = sequence {
-        cancellation?.checkpoint()
-        for (root in roots.values) {
-            val out = ArrayList<V>()
-            collect(root, out, self = true)
-            for (value in out) {
-                cancellation?.checkpoint()
-                yield(value)
-            }
-        }
     }
 
     private fun find(base: AccessPathBase, path: IntArray): Node<V>? {

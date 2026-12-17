@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.addRootZero
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.ap.ExclusionSet
@@ -332,7 +333,7 @@ class ExitRulesTest {
                 assertNull(core.sourceHits)
             } else {
                 assertNull(core.abstraction)
-                val hit = core.sourceHits!!.entries().single()
+                val hit = core.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().single()
                 assertEquals(f.key, hit.first)
                 assertSame(f.inst(1), hit.second)
                 assertSame(source, hit.third)

@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.bidi.fixtures.TERMINATION_BASELINE_LAST_RUN
 import org.opentaint.dataflow.bidi.fixtures.TerminationBaselinePolicy
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -54,7 +55,7 @@ class ProvisionalUniformReplayCycleTest {
         val uniform = f.pattern(ret, tail = Tail.ANY_TAINT, mark = u)
         assertEquals(setOf(uniform to Layer.NORMAL, uniform to Layer.DEMAND), folded(f, out.values))
         val current = Output()
-        assertFalse(app.applyCurrent(actual, f.manager.zero, whole, conclusion, current))
+        assertFalse(f.ops.applyCurrent(ApMode(false, Direction.FORWARD, 4), actual, f.manager.zero, whole, conclusion, current))
         assertTrue(current.values.isEmpty())
         // The extra exact members of the selected C2/C5 policy strengthen the
         // packet, but exact absorption still leaves the uniform DEMAND member.

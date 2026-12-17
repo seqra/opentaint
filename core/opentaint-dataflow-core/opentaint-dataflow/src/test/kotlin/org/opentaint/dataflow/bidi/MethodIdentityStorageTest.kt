@@ -29,7 +29,7 @@ class MethodIdentityStorageTest {
                 val reference = ConclusionGroup(m, m.newInterners())
                 val node = fixture.inst(1)
                 for (offered in listOf(a, b, c, a)) {
-                    assertEquals(annotated(reference.add(offered)), annotated(store.add(node, key, offered)))
+                    assertEquals(annotated(reference.add(offered)), annotated(store.addAll(node, key, offered).singleOrNull()))
                     assertEquals(annotated(reference.all()), annotated(store.edgesAt(node, key).map { it.second }))
                 }
                 assertTrue(store.edgesAt(fixture.inst(2), key).none())
@@ -62,10 +62,10 @@ class MethodIdentityStorageTest {
                 val reference = ConclusionGroup(m, m.newInterners())
                 val node = fixture.inst(1)
                 val untouched = fixture.inst(2)
-                store.add(untouched, key, original)
+                store.addAll(untouched, key, original).singleOrNull()
                 for (offered in listOf(original, original.withLayer(
                     if (firstLayer == Layer.NORMAL) Layer.DEMAND else Layer.NORMAL), other, original, other)) {
-                    assertEquals(annotated(reference.add(offered)), annotated(store.add(node, key, offered)))
+                    assertEquals(annotated(reference.add(offered)), annotated(store.addAll(node, key, offered).singleOrNull()))
                     assertEquals(annotated(reference.all()), annotated(store.edgesAt(node, key).map { it.second }))
                 }
                 assertEquals(setOf(annotated(original)), annotated(store.edgesAt(untouched, key).map { it.second }))
@@ -82,12 +82,12 @@ class MethodIdentityStorageTest {
         val identity = initialImage(m, key, Layer.NORMAL, false)
         val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, collectStatistics = true)
         val node = fixture.inst(1)
-        store.add(node, key, identity)
+        store.addAll(node, key, identity).singleOrNull()
         val query = fixture.pattern(path = p(f), tail = Tail.STAR)
         assertEquals(setOf(key to identity), store.edgesAt(node, query).toSet())
         assertTrue(store.edgesAt(node, fixture.pattern(path = p(g))).none())
         val nd = nd()
-        store.add(node, nd, identity)
+        store.addAll(node, nd, identity).singleOrNull()
         assertEquals(setOf(key to identity, nd to identity), store.edgesAt(node).toSet())
         val statistics = assertNotNull(store.scalarStatisticsSnapshot())
         assertEquals(1L, statistics.compactNormal)
@@ -107,7 +107,7 @@ class MethodIdentityStorageTest {
                 val offered = if (offeredProtected) guarded else plain
                 val lane = if (offeredProtected) 1 else 0
                 val fresh = !present[lane]
-                val delta = store.add(fixture.inst(1), key, offered)
+                val delta = store.addAll(fixture.inst(1), key, offered).singleOrNull()
                 assertEquals(fresh, delta != null)
                 if (fresh) assertEquals(annotated(offered), annotated(delta))
                 present[lane] = true
@@ -128,17 +128,17 @@ class MethodIdentityStorageTest {
         val key = premise(p(f), Tail.STAR, mt)
         val normal = initialImage(m, key, Layer.NORMAL, false)
         val demand = initialImage(m, key, Layer.DEMAND, false)
-        store.add(fixture.inst(1), key, normal)
-        store.add(fixture.inst(1), key, demand)
-        store.add(fixture.inst(2), key, normal)
-        store.add(fixture.inst(3), key, demand)
+        store.addAll(fixture.inst(1), key, normal).singleOrNull()
+        store.addAll(fixture.inst(1), key, demand).singleOrNull()
+        store.addAll(fixture.inst(2), key, normal).singleOrNull()
+        store.addAll(fixture.inst(3), key, demand).singleOrNull()
         val both = assertNotNull(store.scalarStatisticsSnapshot())
         assertEquals(3L, both.compactPoints)
         assertEquals(2L, both.compactNormal)
         assertEquals(2L, both.compactDemand)
         assertEquals(4L, both.compactTaint)
         // Promoting the shared point removes one cell and both layer memberships.
-        store.add(fixture.inst(1), key, pack(leaf(p(g))))
+        store.addAll(fixture.inst(1), key, pack(leaf(p(g)))).singleOrNull()
         val promoted = assertNotNull(store.scalarStatisticsSnapshot())
         assertEquals(2L, promoted.compactPoints)
         assertEquals(1L, promoted.compactNormal)
@@ -151,9 +151,9 @@ class MethodIdentityStorageTest {
         val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2)
         assertNull(store.scalarStatisticsSnapshot())
         val key = premise(p(f), Tail.STAR, mt)
-        store.add(fixture.inst(1), key, initialImage(m, key, Layer.NORMAL, false))
+        store.addAll(fixture.inst(1), key, initialImage(m, key, Layer.NORMAL, false)).singleOrNull()
         assertNull(store.scalarStatisticsSnapshot())
-        store.add(fixture.inst(1), key, pack(leaf(p(g))))
+        store.addAll(fixture.inst(1), key, pack(leaf(p(g)))).singleOrNull()
         assertNull(store.scalarStatisticsSnapshot())
     }
 
@@ -163,10 +163,10 @@ class MethodIdentityStorageTest {
         val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, flowBacked = true, collectStatistics = true)
         val node = fixture.inst(1)
         val identity = initialImage(m, key, Layer.NORMAL, false)
-        assertNotNull(store.add(node, key, identity))
-        assertNull(store.add(node, key, identity))
-        assertSame(Reach.NORMAL, store.add(node, key, Reach.NORMAL))
-        assertNull(store.add(node, key, Reach.NORMAL))
+        assertNotNull(store.addAll(node, key, identity).singleOrNull())
+        assertNull(store.addAll(node, key, identity).singleOrNull())
+        assertSame(Reach.NORMAL, store.addAll(node, key, Reach.NORMAL).singleOrNull())
+        assertNull(store.addAll(node, key, Reach.NORMAL).singleOrNull())
         assertEquals(setOf(key to identity, key to Reach.NORMAL), store.edgesAt(node).toSet())
         assertEquals(0L, assertNotNull(store.scalarStatisticsSnapshot()).compactNormal)
     }

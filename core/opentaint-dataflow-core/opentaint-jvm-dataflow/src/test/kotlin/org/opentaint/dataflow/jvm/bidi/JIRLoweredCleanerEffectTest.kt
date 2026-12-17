@@ -60,7 +60,8 @@ class JIRLoweredCleanerEffectTest : BasicTestUtils() {
         val owner = fixture.method(method)
         val rule = fixture.cleaner(actions, method = owner)
         assertTrue(forms.valid(rule))
-        return forms.cleanSteps(rule, condition, JIRMethodPositionBaseTypeResolver(owner))
+        return forms.cleanSteps(rule, condition, JIRMethodPositionBaseTypeResolver(owner),
+            RuleOccurrenceId(FormKey(FormOwner(), owner, null, owner.instList.first()), RuleKind.CLEANER, 0))
     }
     private fun selected(position: Position, mark: String = "T") =
         RemoveMark(RuleMark(mark), ActionPosition.Exact(position))

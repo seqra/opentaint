@@ -120,10 +120,9 @@ class FrontierSeedIndexTest {
             val actual = keys.flatMap { handOff.seeds.at(it, f.inst(2)) }.toSet()
             assertEquals(expected, actual)
             assertEquals(4, handOff.seeds.size, "Contexts remain distinct; alternatives and repeated literals give no duplicate exact seed")
-            assertEquals(keys.toSet(), handOff.seeds.sinkMethods())
             assertTrue(actual.all { (it as Seed.Sink).rule === id })
             assertTrue(actual.none { (it as Seed.Sink).requirement == ZERO_PATTERN }, "An unconditional alternative has no positive seed")
-            assertEquals(4, frontierOf(f.config, result, handOff, f.report.reportCount).seeds)
+            assertEquals(4, frontierOf(f.config, result, handOff, 0).seeds)
         }
     }
 
@@ -147,7 +146,6 @@ class FrontierSeedIndexTest {
             assertSame(forward, (index.at(left, f.inst(1)).first() as Seed.Source).edge)
             assertEquals(listOf(a), sink.requirement.fact.path)
             assertFalse(index.allowsSource(right, f.inst(1), forward))
-            assertEquals(setOf(right), index.sinkMethods())
             assertFailsWith<UnsupportedOperationException> { (index.at(right, f.inst(2)) as MutableList).clear() }
             assertFailsWith<UnsupportedOperationException> { (sink.requirement.fact.path as MutableList).clear() }
         }

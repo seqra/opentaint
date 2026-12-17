@@ -117,7 +117,7 @@ class RulePredicateCompilerTest {
         })
         val predicate = builder.build(root)
         assertEquals(193, predicate.nodeCount)
-        assertEquals(192, predicate.childCount)
+        assertEquals(192, (0 until predicate.nodeCount).sumOf { node -> var n = 0; predicate.childrenOf(node) { n++ }; n })
         assertEquals(128, predicate.leaves.size)
         assertTrue(predicate.leaves.indices.all { !predicate.isUnary(it) && predicate.isMulti(it) })
     }

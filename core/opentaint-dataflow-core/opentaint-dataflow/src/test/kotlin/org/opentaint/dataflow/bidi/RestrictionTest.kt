@@ -60,7 +60,7 @@ class RestrictionTest {
         val root = Prefix()
         for (path in paths) at(root, path).flag = true
         return manager.flowTree(y, layer, exclusion, mx,
-            build(root, manager.flowAlg) { if (it.flag) FlowLeaf.LEAF else FlowLeaf.NONE })
+            build(root, FlowAlgebra) { if (it.flag) FlowLeaf.LEAF else FlowLeaf.NONE })
     }
     private fun taint(vararg leaves: Conclusion, exclusion: ExclusionSet = empty,
                       layer: Layer = Layer.NORMAL): TaintTree {
@@ -117,7 +117,7 @@ class RestrictionTest {
         (c.fact.tail == Tail.STAR) || (c.fact.tail == Tail.ANY && c.demand)
     private fun check(initial: InitialAp, summary: Facts, demand: DemandPattern): List<Conclusion> {
         val expected = decode(summary).mapNotNull { restrict(initial.toPattern(), it, demand) }.toSet()
-        val reference = ops.restrictReference(initial, summary, demand)
+        val reference = restrictRaw(ops, initial, summary, demand)
         assertEquals(expected, reference.toSet())
         assertEquals(expected.size, reference.size)
         assertTrue(reference.all { it.demand == (summary.layer == Layer.DEMAND) })
@@ -161,7 +161,7 @@ class RestrictionTest {
         for (layer in Layer.entries) {
             val reach = Reach.of(layer)
             assertEquals(listOf(Conclusion(zero.fact, ExclusionSet.Empty, layer == Layer.DEMAND)),
-                ops.restrictReference(manager.zero, reach, demand))
+                restrictRaw(ops, manager.zero, reach, demand))
             assertSame(reach, ops.restrict(manager.zero, reach, demand).single())
         }
     }
@@ -272,7 +272,7 @@ class RestrictionTest {
         val may = flow(emptyList(), listOf(f), mx = marks(u.id), layer = Layer.DEMAND)
         val demand = DemandPattern(p(emptyList(), Tail.ANY), p(listOf(f), Tail.EXACT, MarkSlot.Concrete(t), base = y))
         val expected = Conclusion(PathFact(y, listOf(f), Tail.EXACT, MarkSlot.Star(marks(u.id))), empty, true)
-        assertEquals(listOf(expected), ops.restrictReference(initial, may, demand))
+        assertEquals(listOf(expected), restrictRaw(ops, initial, may, demand))
         assertEquals(listOf(expected.copy(fact = expected.fact.copy(tail = Tail.STAR))),
             ops.restrict(initial, may, demand).flatMap(::decode))
     }
@@ -305,7 +305,7 @@ class RestrictionTest {
         val initial = manager.initial(p(emptyList(), Tail.EXACT, MarkSlot.Concrete(t)))
         val input = taint(c(emptyList(), Tail.ANY_TAINT), c(listOf(f), Tail.ANY_TAINT), exclusion = ex(g))
         val demand = DemandPattern(p(emptyList(), Tail.ANY, MarkSlot.Concrete(t)), p(listOf(f), Tail.EXACT, MarkSlot.Concrete(t), base = y))
-        assertEquals(listOf(c(listOf(f), Tail.EXACT)), ops.restrictReference(initial, input, demand))
+        assertEquals(listOf(c(listOf(f), Tail.EXACT)), restrictRaw(ops, initial, input, demand))
         val packed = ops.restrict(initial, input, demand).single() as TaintTree
         assertEquals(empty, packed.exclusion)
         assertFalse(packed.root.hasAny)
@@ -323,7 +323,7 @@ class RestrictionTest {
         val input = manager.taintTree(y, Layer.NORMAL, root, ex(g))
         val initial = manager.initial(p(emptyList(), Tail.EXACT, MarkSlot.Concrete(t)))
         val demand = DemandPattern(p(emptyList(), Tail.ANY, MarkSlot.Concrete(t)), p(path, Tail.EXACT, MarkSlot.Concrete(t), base = y))
-        assertEquals(listOf(c(path, Tail.EXACT)), ops.restrictReference(initial, input, demand))
+        assertEquals(listOf(c(path, Tail.EXACT)), restrictRaw(ops, initial, input, demand))
         val packed = ops.restrict(initial, input, demand).single() as TaintTree
         assertEquals(Layer.NORMAL, packed.layer)
         assertEquals(empty, packed.exclusion)
@@ -332,7 +332,7 @@ class RestrictionTest {
         assertTrue(tip.leaf.any.isEmpty)
         assertNull(tip.accessors)
         cancellation.cancel()
-        assertFailsWith<Cancellation.Cancelled> { ops.restrictReference(initial, input, demand) }
+        assertFailsWith<Cancellation.Cancelled> { restrictRaw(ops, initial, input, demand) }
         assertFailsWith<Cancellation.Cancelled> { ops.restrict(initial, input, demand) }
     }
 }

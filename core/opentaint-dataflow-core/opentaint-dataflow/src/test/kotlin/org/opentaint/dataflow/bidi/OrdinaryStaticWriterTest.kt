@@ -1,5 +1,7 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
+import org.opentaint.dataflow.bidi.fixtures.addRootZero
 import org.opentaint.dataflow.bidi.engine.Target
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -50,7 +52,7 @@ class OrdinaryStaticWriterTest {
                     _, _ -> fail("A static result must be published through the static protocol")
                 }
             }
-            publish(MarkExclusions.of(f.manager.marks, atom))
+            publish(MarkExclusions.fromMarks(MarkSet.of(atom), f.manager.marks))
             actor.addRootZero()
             f.drain(actor, quantum = 1)
             assertTrue(actor.targets.isEmpty(), "The actual group is excluded by the saved FLOW relation")
@@ -78,7 +80,7 @@ class OrdinaryStaticWriterTest {
             val initial = f.manager.initial(base, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)
             val input = f.fact(base, tail = Tail.STAR, mark = MarkSlot.STAR)
             val edge = PathEdge(f.pattern(base, tail = Tail.STAR, mark = MarkSlot.STAR).fact,
-                f.pattern(STATIC, path, Tail.STAR, MarkSlot.Star(MarkExclusions.of(f.manager.marks, atom))).fact,
+                f.pattern(STATIC, path, Tail.STAR, MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(atom), f.manager.marks))).fact,
                 ExclusionSet.Empty)
             val id = operation(f, 0)
             val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))

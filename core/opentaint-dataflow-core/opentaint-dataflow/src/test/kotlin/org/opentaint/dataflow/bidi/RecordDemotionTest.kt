@@ -193,7 +193,7 @@ class RecordDemotionTest {
             val b = f.field("blocked")
             val t = MarkSlot.Concrete(f.mark("T"))
             val u = MarkSlot.Concrete(f.mark("U"))
-            val temporary = AccessPathBase.CleanerTemporary()
+            val temporary = AccessPathBase.CleanerTemporary.keyed(Any())
             val alias = AccessPathBase.Argument(7)
             val read = if (blocked) b else a
             val action = CleanStep.Field(temporary, summary(starEdge(returned, listOf(read), temporary, emptyList())),

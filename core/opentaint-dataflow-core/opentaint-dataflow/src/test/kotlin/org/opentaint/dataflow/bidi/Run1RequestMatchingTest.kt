@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.emit
 import org.opentaint.dataflow.bidi.engine.historical.forEachDirectClassInitial
 
 import org.opentaint.dataflow.bidi.engine.historical.Run1Slot

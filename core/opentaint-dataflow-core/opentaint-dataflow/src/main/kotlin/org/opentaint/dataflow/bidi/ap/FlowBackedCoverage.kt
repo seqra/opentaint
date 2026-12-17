@@ -1,6 +1,5 @@
 package org.opentaint.dataflow.bidi.ap
 
-import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import java.util.ArrayDeque
 
 /** The owner fixes method, run, view and summary endpoint. Preserve all
@@ -11,27 +10,6 @@ fun flowInitialForCoverage(m: ApManager, premise: PremiseKey): InitialAp? {
     val mark = initial.mark as? MarkSlot.Concrete ?: return null
     if (initial.manager !== m || initial.isZero || mark.mark == TaintMark.ZERO || (initial.tail != Tail.STAR && initial.tail != Tail.ANY)) return null
     return m.initial(initial.base, initial.path, initial.tail, initial.exclusion, MarkSlot.STAR)
-}
-
-// LJ4: only an RW FLOW `[any]` row covers TAINT rows.
-private fun eligibleAnyHeader(flow: FlowTree, base: AccessPathBase, mark: TaintMark, layer: Layer): Boolean =
-    flow.base == base && flow.tail == Tail.ANY && flow.anyKind == AnyKind.RW && mark !in flow.markExclusion &&
-        (flow.layer == Layer.NORMAL || layer == Layer.DEMAND)
-
-/** Look only along the one TAINT path. A branch without a FLOW leaf is not
- * an output. All header gates apply to the same selected FLOW output. */
-fun flowCoversAny(m: ApManager, flow: FlowTree, base: AccessPathBase, path: IntArray,
-                  mark: TaintMark, layer: Layer): Boolean {
-    m.cancellation.checkpoint()
-    if (!eligibleAnyHeader(flow, base, mark, layer)) return false
-    var node = flow.root
-    if (!node.leaf.isEmpty) return true
-    for (accessor in path) {
-        m.cancellation.checkpoint()
-        node = node.child(accessor) ?: return false
-        if (!node.leaf.isEmpty) return true
-    }
-    return false
 }
 
 /** Remove plain diagonal memberships under one complete FLOW candidate.
@@ -56,11 +34,6 @@ fun removeFlowCovered(m: ApManager, initial: PremiseKey, facts: TaintTree,
     }
     return if (root === facts.root) facts else facts.withRoot(root)
 }
-
-/** Compatibility entry for callers which explicitly inspect the ANY cell. */
-fun removeFlowCoveredAny(m: ApManager, initial: PremiseKey, facts: TaintTree,
-                         flow: Iterable<FlowTree>, protection: TaintNode? = null): TaintTree? =
-    if (facts.anyTail == Tail.ANY) removeFlowCovered(m, initial, facts, flow, protection) else facts
 
 private class StarCoverKey(val taint: TaintNode, val flow: FlowNode?, val protected: TaintNode?) {
     override fun hashCode(): Int = (System.identityHashCode(taint) * 31 + System.identityHashCode(flow)) * 31 +

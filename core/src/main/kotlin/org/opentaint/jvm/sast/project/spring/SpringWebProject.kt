@@ -390,7 +390,6 @@ private fun SpringWebProjectContext.generateCleanup(): JIRMethod {
             normal = listOf(SummarySchema.ZeroIdentity,
                 SummarySchema.PrefixFlowIdentity(AccessPathBase.ClassStatic,
                     listOf(ClassStaticAccessor(GeneratedSpringRegistry)))),
-            touched = setOf(AccessPathBase.ClassStatic),
         ),
     ).also {
         controllerDispatcherMethods += it

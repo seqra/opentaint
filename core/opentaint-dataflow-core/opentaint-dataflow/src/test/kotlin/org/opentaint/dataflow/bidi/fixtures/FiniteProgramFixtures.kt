@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi.fixtures
 
+import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.ap.ifds.*
 import org.opentaint.dataflow.ap.ifds.serialization.MethodContextSerializer
 import org.opentaint.dataflow.bidi.ap.*
@@ -204,18 +205,18 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
         val exitRows = exits.filter { it.key == key }.associate { it.index to it.rules }
         val callRows = calls.filter { it.key == key }.associate { it.index to it.plan }
         val entryRules = entries.singleOrNull { it.key == key }?.rules ?: RuleStatement.EMPTY
-        val statementCache = FormsCache(programMethod(key).successors.size, StatementSummary::reversed)
+        val statementCache = FormsCache(programMethod(key).successors.size, reverse = StatementSummary::reversed)
         val exitCache = FormsCache(programMethod(key).successors.size) { e: ExitRules -> ExitRules(e.reversed(), false, emptySet()) }
-        val callCache = FormsCache(programMethod(key).successors.size, CallPlan::reversed)
-        val entryCache = FormsCache(1, RuleStatement::reversed)
+        val callCache = FormsCache(programMethod(key).successors.size, reverse = CallPlan::reversed)
+        val entryCache = FormsCache(1, reverse = RuleStatement::reversed)
         val full = object : MethodForms {
             override fun statement(direction: Direction, s: CommonInst): StatementSummary =
-                statementCache.get(s.location.index, direction) { statementRows[s.location.index] ?: StatementSummary.EMPTY }
-            override fun entryRules(direction: Direction): RuleStatement = entryCache.get(0, direction) { entryRules }
+                statementCache.withForm(s.location.index, direction, RuleView.FULL, { statementRows[s.location.index] ?: StatementSummary.EMPTY }) { it }
+            override fun entryRules(direction: Direction): RuleStatement = entryCache.withForm(0, direction, RuleView.FULL, { entryRules }) { it }
             override fun exitRules(direction: Direction, exit: CommonInst): ExitRules =
-                exitCache.get(exit.location.index, direction) { exitRows[exit.location.index] ?: ExitRules.EMPTY }
+                exitCache.withForm(exit.location.index, direction, RuleView.FULL, { exitRows[exit.location.index] ?: ExitRules.EMPTY }) { it }
             override fun call(direction: Direction, s: CommonInst, call: CommonCallExpr): CallPlan =
-                callCache.get(s.location.index, direction) { checkNotNull(callRows[s.location.index]) { "A known call needs a full-key plan" } }
+                callCache.withForm(s.location.index, direction, RuleView.FULL, { checkNotNull(callRows[s.location.index]) { "A known call needs a full-key plan" } }) { it }
         }
         groupRuleViews?.forms(full) ?: full
     }
@@ -261,10 +262,6 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
         override fun exitNodes(method: MethodKey): List<ExitNode> = programMethod(method).let { m ->
             listOf(ExitNode(m.inst(m.normalExit), false)) + listOfNotNull(m.exceptionalExit?.let { ExitNode(m.inst(it), true) })
         }
-        override fun entryRules(method: MethodKey): RuleStatement = forms(method).entryRules(Direction.FORWARD)
-        override fun exitRules(method: MethodKey, exit: CommonInst): ExitRules = forms(method).exitRules(Direction.FORWARD, exit)
-        override fun statementSummary(method: MethodKey, statement: CommonInst): StatementSummary = forms(method).statement(Direction.FORWARD, statement)
-        override fun callPlan(caller: MethodKey, statement: CommonInst, call: CommonCallExpr): CallPlan = forms(caller).call(Direction.FORWARD, statement, call)
         override fun isSummaryBase(base: AccessPathBase): Boolean = base !is AccessPathBase.LocalVar && base !is AccessPathBase.CleanerTemporary
     }
     val language = object : LanguageManager {
@@ -418,7 +415,7 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
             is CallStage.Edges -> "Edges(kind=${s.kind}, summary={${summary(s.summary)}}, guard=" +
                 when (s.guard) { null -> "none"; Guard.MemoryEffect -> "MemoryEffect" } + ")"
             is CallStage.Actions -> "Actions(ordered=${s.steps.map(::action)})"
-            is CallStage.Predefined -> "Predefined(target=${s.target}, summary={${summary(s.summary)}})"
+            is CallStage.Predefined -> "Predefined(summary={${summary(s.summary)}})"
             is CallStage.Callees -> "Callees(keys=${s.callees.map(::key)})"
         }
         for (row in statementInputs) appendLine("statement ${key(row.key)}:${row.index} ${summary(row.summary)}")

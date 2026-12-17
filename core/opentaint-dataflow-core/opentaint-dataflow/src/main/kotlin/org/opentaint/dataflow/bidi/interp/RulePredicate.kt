@@ -27,7 +27,6 @@ class RulePredicate private constructor(
     enum class Kind { FALSE, TRUE, LEAF, AND, OR }
 
     val nodeCount: Int get() = tags.size
-    val childCount: Int get() = children.size
     val isTrue: Boolean get() = kind(root) == Kind.TRUE
     val isFalse: Boolean get() = kind(root) == Kind.FALSE
     fun kind(node: Int): Kind = Kind.entries[tags[node].toInt()]

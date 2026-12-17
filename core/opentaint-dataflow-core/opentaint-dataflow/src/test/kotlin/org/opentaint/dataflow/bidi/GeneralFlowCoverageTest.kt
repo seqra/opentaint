@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.NeutralRelationBatch
@@ -44,12 +45,12 @@ class GeneralFlowCoverageTest {
         val i = initial()
         val parent = marked()
         val child = marked(listOf(f, g))
-        assertNotNull(store.add(i, parent))
-        assertNotNull(store.add(i, child.withProtection(child.root)))
-        assertNull(store.add(i, child.withProtection(child.root)))
+        assertNotNull(store.addAll(i, parent).singleOrNull())
+        assertNotNull(store.addAll(i, child.withProtection(child.root)).singleOrNull())
+        assertNull(store.addAll(i, child.withProtection(child.root)).singleOrNull())
         store.compact(checkNotNull(flowInitialForCoverage(m, i)), flow())
         assertEquals(setOf(listOf(f, g)), paths(store.borrow(i)))
-        assertNull(store.add(i, child.withProtection(child.root)))
+        assertNull(store.addAll(i, child.withProtection(child.root)).singleOrNull())
     }
 
     @Test fun `full and group atoms keep complete initial geometry in both arrival orders`() {
@@ -61,9 +62,9 @@ class GeneralFlowCoverageTest {
             assertEquals(tail, counterpart.tail)
             assertEquals(inputE, counterpart.exclusion)
             val store = RunSummaryStore(m)
-            if (flowFirst) store.addAdmitted(counterpart, flow())
-            store.addAdmitted(i, marked(atom = atom))
-            if (!flowFirst) store.addAdmitted(counterpart, flow())
+            if (flowFirst) store.addAdmittedAll(counterpart, flow()).singleOrNull()
+            store.addAdmittedAll(i, marked(atom = atom)).singleOrNull()
+            if (!flowFirst) store.addAdmittedAll(counterpart, flow()).singleOrNull()
             assertTrue(store.borrow(i).none())
         }
     }
@@ -106,7 +107,7 @@ class GeneralFlowCoverageTest {
         val packet = DiagonalDelta(shape, output, Layer.DEMAND, geometry, m.intern(MarkSet(atoms.map { it.id }.toIntArray())),
             protected = false, tail = Tail.STAR, exclusion = e)
         assertNotNull(store.addDiagonal(packet))
-        assertEquals(1, store.rowCount)
+        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
         assertEquals(atoms.size, store.all().count())
         for ((premise, facts) in store.all()) {
             val atom = ((premise as InitialAp).mark as MarkSlot.Concrete).mark

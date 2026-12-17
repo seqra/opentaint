@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.bidi.fixtures.testApManager
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -34,14 +35,14 @@ class GroupedScalarReferenceTest {
     @Test fun `bounded full forms agree with independent group interpretation before and after mark gates`() {
         val paths = listOf(emptyList(), listOf(a), listOf(b))
         val concrete = listOf(t, u, v).map { MarkSlot.Concrete(it) }
-        val marks = listOf(MarkSlot.STAR, MarkSlot.Star(MarkExclusions.of(m.marks, t))) + concrete
+        val marks = listOf(MarkSlot.STAR, MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(t), m.marks))) + concrete
         var checked = 0
         for (inputPath in paths) for (inputMark in marks) {
             val input = scalar.conclusion(Conclusion(PathFact(x, inputPath,
                 if (inputMark is MarkSlot.Star) Tail.STAR else Tail.EXACT, inputMark), ExclusionSet.Empty, false))
             for (fromPath in paths) for (fromMark in listOf(MarkSlot.STAR) + concrete) {
                 val targets = if (fromMark is MarkSlot.Star)
-                    listOf(MarkSlot.STAR, MarkSlot.Star(MarkExclusions.of(m.marks, t)))
+                    listOf(MarkSlot.STAR, MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(t), m.marks)))
                     else listOf(MarkSlot.Concrete(t), MarkSlot.Concrete(v), MarkSlot.STAR)
                 for (target in targets) {
                     val edge = PathEdge(PathFact(x, fromPath, Tail.STAR, fromMark),
@@ -73,7 +74,7 @@ class GroupedScalarReferenceTest {
             for (reach in CleanReach.entries) for (selected in if (reach == CleanReach.AT_AND_BELOW) listOf(null, t, v) else listOf(t, v)) {
                 val input = scalar.conclusion(Conclusion(PathFact(x, path,
                     if (flow) Tail.STAR else Tail.EXACT,
-                    if (flow) MarkSlot.Star(MarkExclusions.of(m.marks, t)) else MarkSlot.Concrete(u)),
+                    if (flow) MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(t), m.marks)) else MarkSlot.Concrete(u)),
                     ExclusionSet.Empty, false))
                 val cleaner = Cleaner(x, m.path(cleanPath), reach, selected)
                 val expected = scalar.clean(cleaner, input)

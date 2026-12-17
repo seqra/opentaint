@@ -77,10 +77,7 @@ internal class HistoricalJIRCallPlanBuilder(
         aliasAnalysis?.aliasesPersistedThroughCall(base, at).orEmpty()
     },
     private val formOwner: FormOwner = FormOwner(),
-    potentialUnknownAliases: Boolean = false,
     private val requireCatalogTarget: (org.opentaint.ir.api.common.CommonMethod, org.opentaint.ir.api.common.CommonMethod) -> Unit = { _, _ -> },
-    private val metadataSourceLiteral: ((PathFact) -> Unit)? = null,
-    private val metadataSinkLiteral: ((PathFact) -> Unit)? = null,
 ) {
     private val lambdas: Map<Int, Set<JIRMethod>> = Collections.unmodifiableMap(lambdas.mapValues { (_, methods) ->
         Collections.unmodifiableSet(LinkedHashSet(methods))
@@ -93,7 +90,7 @@ internal class HistoricalJIRCallPlanBuilder(
     private val o: AccessPathBase? = (call as? JIRInstanceCallExpr)?.instance?.let(::accessPathBase)
     private val args: List<AccessPathBase?> = call.args.map(::accessPathBase)
     private val rewriter = JIRMarkAwareConditionRewriter(CallPositionToJIRValueResolver(call, returnValue),
-        checker, aliasAnalysis, s, potentialUnknownAliases)
+        checker, aliasAnalysis, s)
     private val types = JIRMethodPositionBaseTypeResolver(callee)
     private fun filter(t: JIRType?) = typeFilters.of(t)
     private val passReads = LinkedHashSet<AccessPathBase>()
@@ -137,7 +134,7 @@ internal class HistoricalJIRCallPlanBuilder(
         return forms.rules.sinkRulesForMethod(callee, s, fact = null).withIndex()
             .flatMap { (ordinal, rule) ->
                 if (!forms.valid(rule)) emptyList() else forms.sinks(rule,
-                    forms.rewriteSourceOrSink(rule, rewriter, potentialMarkLiteral = metadataSinkLiteral),
+                    forms.rewriteSourceOrSink(rule, rewriter),
                     occurrence(RuleKind.CALL_SINK, ordinal))
             }
     }
@@ -208,8 +205,7 @@ internal class HistoricalJIRCallPlanBuilder(
         for ((ordinal, rule) in forms.rules.sourceRulesForMethod(callee, s, fact = null).withIndex()) {
             if (!forms.valid(rule)) continue
             forms.source(this, rule, occurrence(RuleKind.CALL_SOURCE, ordinal),
-                forms.rewriteSourceOrSink(rule, rewriter,
-                    potentialMarkLiteral = metadataSourceLiteral.takeIf { rule.actionsAfter.isNotEmpty() }))
+                forms.rewriteSourceOrSink(rule, rewriter))
         }
     }.buildStage()
 

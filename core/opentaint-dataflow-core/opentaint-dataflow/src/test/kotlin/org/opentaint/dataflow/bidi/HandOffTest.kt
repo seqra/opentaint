@@ -203,7 +203,6 @@ class HandOffTest {
             assertFalse(handOff.seeds.allowsSource(recordOnly, f.inst(0), first))
             assertFalse(handOff.seeds.allowsSource(a, f.inst(2), first))
             assertFalse(handOff.seeds.allowsSource(b, f.inst(0), other))
-            assertTrue(handOff.seeds.sinkMethods().isEmpty())
             assertTrue(handOff.demandEdges.isEmpty())
             assertTrue(f.records.byEntry(recordOnly, native.toPattern()).any())
             assertTrue(explicit(f, handOff, recordOnly).isEmpty())
@@ -242,7 +241,6 @@ class HandOffTest {
                 Seed.Sink(demandRule, b, f.inst(2), p), Seed.Sink(demandRule, b, f.inst(2), q))
             assertEquals(expected, (handOff.seeds.at(a, f.inst(2)) + handOff.seeds.at(b, f.inst(2))).toSet())
             assertEquals(4, handOff.seeds.size, "Literal, alternative and witness repetitions do not duplicate derived sink seeds")
-            assertEquals(setOf(a, b), handOff.seeds.sinkMethods())
             assertTrue(handOff.seeds.at(absent, f.inst(2)).isEmpty())
             assertTrue(handOff.seeds.at(a, f.inst(1)).isEmpty())
             assertTrue(handOff.seeds.at(a, f.inst(2)).filterIsInstance<Seed.Sink>().all { it.rule === demandRule })
@@ -279,7 +277,7 @@ class HandOffTest {
             second.addSource(source, f.fact(y, listOf(fieldH), mark = u))
             val handOff = HandOff.of(f.config, f.result(), f.shared)
             fun leaves(tree: TaintNode?): Set<List<Int>> = buildSet {
-                f.manager.taintAlg.forEachLeaf(checkNotNull(tree), EMPTY_PATH) { sigma, _ -> add(sigma.toList()) }
+                f.manager.taintAlg.forEachLeaf(checkNotNull(tree), EMPTY_PATH, null) { sigma, _ -> add(sigma.toList()) }
             }
             assertEquals(setOf(listOf(fieldG), listOf(fieldH)), leaves(handOff.seeds.sinkTree(a, f.inst(2), demandRule, q)))
             assertNull(handOff.seeds.sinkTree(a, f.inst(2), otherRule, q), "another rule at the seeded site")
@@ -309,7 +307,6 @@ class HandOffTest {
             val resolved = f.shared.contexts.forms(handle.method).exitRules(Direction.FORWARD, handle.statement)
                 .rules.sinks.single { it.occurrenceId == handle.occurrence }
             assertEquals(setOf(first, unwitnessed), resolved.seedPatterns().toSet())
-            assertEquals(setOf(witnessed), handOff.seeds.sinkMethods())
             assertTrue(handOff.seeds.at(unrelated, f.inst(2)).isEmpty())
         }
     }
@@ -352,7 +349,6 @@ class HandOffTest {
             val result = f.result()
             val handOff = HandOff.of(f.config, result, f.shared)
             assertEquals(0, handOff.seeds.size)
-            assertTrue(handOff.seeds.sinkMethods().isEmpty())
             assertTrue((0..2).all { handOff.seeds.at(key, f.inst(it)).isEmpty() })
             assertTrue(handOff.demandEdges.isEmpty())
         }

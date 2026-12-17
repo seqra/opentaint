@@ -11,8 +11,8 @@ class AdmittedSummaryViewTest {
         val store = RunSummaryStore(f.manager)
         val key = f.manager.initial(f.pattern())
         val piece = f.fact(layer = Layer.DEMAND)
-        assertNotNull(store.addAdmitted(key, piece))
-        assertNull(store.addAdmitted(key, piece), "Outgoing guidance is a view, not another owner")
+        assertNotNull(store.addAdmittedAll(key, piece).singleOrNull())
+        assertNull(store.addAdmittedAll(key, piece).singleOrNull(), "Outgoing guidance is a view, not another owner")
         assertEquals(listOf(piece), store.borrow(key).toList())
         assertEquals(listOf(key to piece), store.demandEdges(Direction.FORWARD).toList())
     }

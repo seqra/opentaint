@@ -1,12 +1,15 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.driver.SeedIndex
 import org.opentaint.dataflow.bidi.engine.*
 import org.opentaint.dataflow.bidi.fixtures.MethodAnalysisFixtures
+import org.opentaint.dataflow.bidi.store.BlockScope
 import org.opentaint.dataflow.bidi.store.CallerRef
+import org.opentaint.dataflow.bidi.store.OwnedScope
 import org.opentaint.dataflow.util.Cancellation
 import kotlin.test.*
 import kotlin.time.Duration.Companion.milliseconds
@@ -40,11 +43,16 @@ class JoinedStaticWriterBindingTest {
                 CallerRef(caller, original, actual.layer, f.inst(1), stage), actual.layer, actual, zeroOnly))
         }
         private val lease = JoinedBindingLease()
-        fun binder(checkpoint: () -> Unit = f.cancellation::checkpoint): JoinedStaticWriterBinding {
+        fun binder(checkpoint: () -> Unit = f.cancellation::checkpoint): OwnedJoinedStaticWriterBinding {
             for (store in stores.values) lease.addCallers(store)
-            return JoinedStaticWriterBinding(f.ops, config.mode, keys,
-                borrow = { method, writer, visit -> lease.visitCallerInputs(method, writer, config.mode, visit) },
-                onBound = { method, original, output -> outputs += Triple(method, original, output) }, checkpoint = checkpoint)
+            return OwnedJoinedStaticWriterBinding(f.ops, config.mode, keys,
+                borrow = { owner, writer, visit ->
+                    lease.visitCallerInputs(owner.method, writer, config.mode) { input ->
+                        check(input.callee == owner.method) { "A writer can bind only its complete callee key" }
+                        visit(OwnedWriterInput.call(input))
+                    }
+                },
+                onBound = { owner, original, output -> outputs += Triple(owner.method, original, output) }, checkpoint = checkpoint)
         }
         override fun close() { lease.close(); manager.freeze(); f.close() }
     }
@@ -61,7 +69,7 @@ class JoinedStaticWriterBindingTest {
         val binder = t.binder()
         val output = t.f.pattern(STATIC, t.path, Tail.STAR, MarkSlot.STAR)
         val id = t.keys.intern(formal, output)
-        binder.offer(leaf, id); binder.offer(leaf, id)
+        binder.offer(OwnedScope(leaf, BlockScope.ROOT), id); binder.offer(OwnedScope(leaf, BlockScope.ROOT), id)
         val stats = binder.complete()
         assertEquals(3L, stats.admittedWriters)
         assertEquals(stats.admittedWriters, stats.processedWriters)
@@ -78,7 +86,7 @@ class JoinedStaticWriterBindingTest {
         t.bind(callee, good, t.ap.zero, Reach.NORMAL, stage = 5, zeroOnly = true)
         t.bind(callee, wrong, wrongOrigin, Reach.NORMAL, stage = 6)
         val binder = t.binder()
-        binder.offer(callee, t.keys.intern(t.ap.zero, t.f.pattern(STATIC, t.path, mark = MarkSlot.Concrete(atom))))
+        binder.offer(OwnedScope(callee, BlockScope.ROOT), t.keys.intern(t.ap.zero, t.f.pattern(STATIC, t.path, mark = MarkSlot.Concrete(atom))))
         binder.complete()
         assertEquals(setOf(good), t.outputs.map { it.first }.toSet())
         assertTrue(t.outputs.all { it.second.isZero })
@@ -93,7 +101,7 @@ class JoinedStaticWriterBindingTest {
         t.bind(callee, right, t.ap.zero, t.f.fact(arg, mark = MarkSlot.Concrete(a)), stage = 8)
         val initial = t.ap.initial(t.f.pattern(arg, mark = MarkSlot.Concrete(a)))
         val binder = t.binder()
-        binder.offer(callee, t.keys.intern(initial, t.f.pattern(STATIC, t.path, mark = MarkSlot.Concrete(b))))
+        binder.offer(OwnedScope(callee, BlockScope.ROOT), t.keys.intern(initial, t.f.pattern(STATIC, t.path, mark = MarkSlot.Concrete(b))))
         binder.complete()
         assertEquals(setOf(right), t.outputs.map { it.first }.toSet())
         assertTrue(t.outputs.all { it.third.fact.mark == MarkSlot.Concrete(b) })
@@ -105,9 +113,9 @@ class JoinedStaticWriterBindingTest {
         val first = t.f.fact(arg, mark = MarkSlot.Concrete(a))
         val both = t.ap.mergeAddDelta(first, t.f.fact(arg, mark = MarkSlot.Concrete(b))).first
         t.bind(callee, caller, t.ap.zero, both)
-        val excluded = MarkSlot.Star(MarkExclusions.of(t.ap.marks, a))
+        val excluded = MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(a), t.ap.marks))
         val binder = t.binder()
-        binder.offer(callee, t.keys.intern(t.flow(arg), t.f.pattern(STATIC, t.path, Tail.STAR, excluded)))
+        binder.offer(OwnedScope(callee, BlockScope.ROOT), t.keys.intern(t.flow(arg), t.f.pattern(STATIC, t.path, Tail.STAR, excluded)))
         binder.complete()
         assertEquals(setOf(MarkSlot.Concrete(b)), t.outputs.map { it.third.fact.mark }.toSet())
     }
@@ -117,9 +125,9 @@ class JoinedStaticWriterBindingTest {
         val arg = AccessPathBase.Argument(0); val original = t.flow(AccessPathBase.Argument(1))
         val atom = t.f.mark("T")
         t.bind(callee, caller, original, t.f.fact(arg, tail = Tail.STAR, mark = MarkSlot.STAR))
-        val excluded = MarkSlot.Star(MarkExclusions.of(t.ap.marks, atom))
+        val excluded = MarkSlot.Star(MarkExclusions.fromMarks(MarkSet.of(atom), t.ap.marks))
         val binder = t.binder()
-        binder.offer(callee, t.keys.intern(t.flow(arg), t.f.pattern(STATIC, t.path, Tail.STAR, excluded)))
+        binder.offer(OwnedScope(callee, BlockScope.ROOT), t.keys.intern(t.flow(arg), t.f.pattern(STATIC, t.path, Tail.STAR, excluded)))
         binder.complete()
         assertEquals(setOf<MarkSlot>(excluded), t.outputs.map { it.third.fact.mark }.toSet())
         assertTrue(t.outputs.single().second === original)
@@ -132,7 +140,7 @@ class JoinedStaticWriterBindingTest {
         val staticOriginal = t.ap.initial(t.f.pattern(STATIC, t.path, Tail.STAR, MarkSlot.STAR))
         t.bind(callee, caller, staticOriginal, t.f.fact(arg, tail = Tail.STAR, mark = MarkSlot.STAR))
         val binder = t.binder()
-        binder.offer(callee, t.keys.intern(t.flow(arg), t.f.pattern(STATIC, t.path, Tail.STAR, MarkSlot.STAR)))
+        binder.offer(OwnedScope(callee, BlockScope.ROOT), t.keys.intern(t.flow(arg), t.f.pattern(STATIC, t.path, Tail.STAR, MarkSlot.STAR)))
         val stats = binder.complete()
         assertEquals(1L, stats.admittedWriters)
         assertTrue(t.outputs.single().second === staticOriginal)
@@ -154,7 +162,7 @@ class JoinedStaticWriterBindingTest {
     @Test fun `cancelled joined writer completion exports no bound keys`() = Fixture().use { t ->
         val binder = t.binder()
         val callee = t.f.store.key("callee")
-        binder.offer(callee, t.keys.intern(t.flow(AccessPathBase.Argument(0)),
+        binder.offer(OwnedScope(callee, BlockScope.ROOT), t.keys.intern(t.flow(AccessPathBase.Argument(0)),
             t.f.pattern(STATIC, t.path, Tail.STAR, MarkSlot.STAR)))
         t.f.cancellation.cancel()
         assertFailsWith<Cancellation.Cancelled> { binder.complete() }

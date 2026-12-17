@@ -54,8 +54,6 @@ class FrozenOwnerVisibilityTest {
                     val expected = (0 until n).any { family and (1 shl it) != 0 && paths[from][it] }
                     assertEquals(expected, index.contains(ids[from], family), "n=$n graph=$mask from=$from owners=$family")
                 }
-                for (to in 0 until n) assertEquals(paths[from][to] && paths[to][from],
-                    index.componentId(ids[from]) == index.componentId(ids[to]), "SCC certificate: n=$n graph=$mask $from/$to")
             }
             assertFalse(index.contains(null, familyCount - 1))
         }

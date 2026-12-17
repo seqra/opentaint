@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicInteger
 class ApManager(val cancellation: Cancellation, refManager: RefManager = RefManager(), val marks: MarkTable) {
     val softRefs: SoftReferenceManager = refManager.softRefManager("bidi")
     val accessors = AccessorTable()
-    val flowAlg: FlowAlgebra get() = FlowAlgebra
     val taintAlg = TaintAlgebra(this)
 
     private val markSets = ConcurrentHashMap<MarkSet, MarkSet>()

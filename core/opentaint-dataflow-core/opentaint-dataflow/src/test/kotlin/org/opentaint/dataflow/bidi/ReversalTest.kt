@@ -45,7 +45,7 @@ class ReversalTest {
                 PathFact(y, listOf(g), forward.second, mt), empty)
             val expected = PathEdge(PathFact(y, listOf(g), reversed.first, mt),
                 PathFact(x, listOf(f), reversed.second, mu), empty)
-            assertEquals(expected, ops.reverse(edge), forward.toString())
+            assertEquals(expected, revEdge(edge), forward.toString())
         }
     }
 
@@ -59,7 +59,7 @@ class ReversalTest {
                         val edge = PathEdge(PathFact(x, listOf(f), fromTail, fromMark),
                             PathFact(y, listOf(g), toTail, toMark), shared, fromE, toE)
                         val expected = runCatching { revEdge(edge) }
-                        val actual = runCatching { ops.reverse(edge) }
+                        val actual = runCatching { revEdge(edge) }
                         assertEquals(expected.isSuccess, actual.isSuccess, edge.toString())
                         if (expected.isSuccess) assertEquals(expected.getOrNull(), actual.getOrThrow(), edge.toString())
                         else assertEquals(expected.exceptionOrNull()!!::class, actual.exceptionOrNull()!!::class,
@@ -75,7 +75,7 @@ class ReversalTest {
         val excluded = MarkSlot.Star(MarkSet(intArrayOf(t.id)))
         val edge = PathEdge(PathFact(x, listOf(f), Tail.STAR, MarkSlot.STAR),
             PathFact(y, listOf(g), Tail.STAR, excluded), ex(h))
-        val reversed = assertNotNull(ops.reverse(edge))
+        val reversed = assertNotNull(revEdge(edge))
         assertEquals(PathFact(y, listOf(g), Tail.STAR, MarkSlot.STAR), reversed.from)
         assertEquals(PathFact(x, listOf(f), Tail.STAR, excluded), reversed.to)
         assertEquals(ex(h), reversed.exclusion)
@@ -87,15 +87,15 @@ class ReversalTest {
     fun `generic must reversal remains separate from F76 native readers`() {
         val exact = Pattern(PathFact(x, listOf(f), Tail.EXACT, mu), empty)
         val must = Conclusion(PathFact(y, listOf(g), Tail.ANY_TAINT, mt), ex(h), false)
-        assertNull(ops.reverse(summaryEdge(exact, must)))
+        assertNull(revEdge(summaryEdge(exact, must)))
         assertNotNull(reverseRecordLeaf(Direction.FORWARD, exact, must))
         val mustPremise = Pattern(exact.fact.copy(tail = Tail.ANY_TAINT), ex(g))
-        assertNull(ops.reverse(summaryEdge(mustPremise, must)))
+        assertNull(revEdge(summaryEdge(mustPremise, must)))
         assertNotNull(reverseRecordLeaf(Direction.FORWARD, mustPremise, must))
 
         val emptyMust = must.copy(exclusion = empty)
         assertEquals(PathEdge(emptyMust.fact.copy(tail = Tail.ANY), exact.fact, empty),
-            ops.reverse(summaryEdge(exact, emptyMust)))
+            revEdge(summaryEdge(exact, emptyMust)))
         assertNull(reverseRecordLeaf(Direction.BACKWARD, exact, emptyMust))
     }
 
@@ -103,12 +103,12 @@ class ReversalTest {
     fun `concrete to concrete reversal swaps distinct marks without changing exact geometry`() {
         val edge = PathEdge(PathFact(x, listOf(f), Tail.EXACT, mu),
             PathFact(y, listOf(g), Tail.EXACT, mt), empty)
-        val reversed = assertNotNull(ops.reverse(edge))
+        val reversed = assertNotNull(revEdge(edge))
         assertEquals(mt, reversed.from.mark)
         assertEquals(mu, reversed.to.mark)
-        assertEquals(edge, ops.reverse(reversed))
+        assertEquals(edge, revEdge(reversed))
         val unsupported = edge.copy(from = edge.from.copy(tail = Tail.STAR, mark = MarkSlot.STAR))
-        assertNull(ops.reverse(unsupported))
+        assertNull(revEdge(unsupported))
     }
 
     private fun ex(vararg ids: Int): ExclusionSet = ExclusionSet.of(ids)

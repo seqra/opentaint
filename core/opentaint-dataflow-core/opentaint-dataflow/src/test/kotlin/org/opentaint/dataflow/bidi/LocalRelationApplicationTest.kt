@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
@@ -56,7 +57,7 @@ class LocalRelationApplicationTest {
         val original = ap.initial(fixture.pattern(y, mark = t))
         val trigger = ap.initial(fixture.pattern(x, mark = u))
         val out = Output()
-        assertTrue(application.applyCurrent(fixture.fact(x, mark = u), original, trigger,
+        assertTrue(ops.applyCurrent(mode, fixture.fact(x, mark = u), original, trigger,
             fixture.fact(ret, mark = t), out))
         val result = out.data.single().second as TaintTree
         assertNotNull(result.nonSubsumable)
@@ -94,7 +95,7 @@ class LocalRelationApplicationTest {
         val app = LocalRelationApplication(f.ops, ApMode(false, Direction.FORWARD, 2))
         val current = Output()
         val saved = Output()
-        assertTrue(app.applyCurrent(actual, f.manager.zero, initial, protected, current))
+        assertTrue(f.ops.applyCurrent(ApMode(false, Direction.FORWARD, 2), actual, f.manager.zero, initial, protected, current))
         assertTrue(app.applyRecord(actual, f.manager.zero,
             Record(f.method, Direction.FORWARD, initial, protected), saved))
         assertEquals(current.data, saved.data)
@@ -116,11 +117,11 @@ class LocalRelationApplicationTest {
         val result = f.fact(ret, tail = Tail.ANY_TAINT, mark = MarkSlot.Star(MarkSet.of(t)))
         val app = LocalRelationApplication(f.ops, ApMode(false, Direction.FORWARD, 2))
         val blocked = Output()
-        app.applyCurrent(f.fact(p, tail = Tail.ANY_TAINT, mark = MarkSlot.Concrete(t)),
+        f.ops.applyCurrent(ApMode(false, Direction.FORWARD, 2), f.fact(p, tail = Tail.ANY_TAINT, mark = MarkSlot.Concrete(t)),
             f.manager.zero, initial, result, blocked)
         assertTrue(blocked.data.isEmpty())
         val allowed = Output()
-        assertTrue(app.applyCurrent(f.fact(p, tail = Tail.ANY_TAINT, mark = MarkSlot.Concrete(u)),
+        assertTrue(f.ops.applyCurrent(ApMode(false, Direction.FORWARD, 2), f.fact(p, tail = Tail.ANY_TAINT, mark = MarkSlot.Concrete(u)),
             f.manager.zero, initial, result, allowed))
         assertEquals(f.pattern(ret, tail = Tail.ANY_TAINT, mark = MarkSlot.Concrete(u)),
             f.ops.leaves(allowed.data.single().second).single())
@@ -137,7 +138,7 @@ class LocalRelationApplicationTest {
         val protected = TaintTree(raw.base, raw.layer, raw.root, raw.exclusion, raw.anyTail, raw.root)
         val out = Output()
         val app = LocalRelationApplication(f.ops, ApMode(false, Direction.FORWARD, 2))
-        assertTrue(app.applyCurrent(f.fact(p, tail = Tail.ANY_TAINT, mark = t, layer = Layer.DEMAND),
+        assertTrue(f.ops.applyCurrent(ApMode(false, Direction.FORWARD, 2), f.fact(p, tail = Tail.ANY_TAINT, mark = t, layer = Layer.DEMAND),
             initial, initial, protected, out))
         assertTrue(out.data.isNotEmpty())
         assertTrue(out.data.all { it.second.layer == Layer.DEMAND && (it.second as TaintTree).nonSubsumable != null })

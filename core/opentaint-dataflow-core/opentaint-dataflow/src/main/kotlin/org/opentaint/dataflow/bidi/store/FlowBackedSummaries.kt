@@ -35,10 +35,6 @@ internal class FlowBackedSummaries(private val m: ApManager,
     fun addAll(premise: PremiseKey, facts: Facts): List<Facts> =
         facts.membershipPackets(m).flatMap { addPacket(premise, it) }
 
-    fun add(premise: PremiseKey, facts: Facts): Facts? = addAll(premise, facts).also {
-        check(it.size <= 1) { "Use addAll for a multi-packet summary delta" }
-    }.singleOrNull()
-
     private fun recompact(flowInput: InitialAp) {
         // Derived positional entries may outlive a removed row. Only groups is authoritative.
         for (key in flowIndex.lookupExtensions(flowInput.base, flowInput.pathArray)) {

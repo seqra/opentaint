@@ -30,7 +30,6 @@ internal class CallerInputValues(private val m: ApManager, private val markMode:
     private var migrations = 0L
 
     val size: Int get() = slots.size
-    internal val packedFamilyCount: Int get() = families.size
     internal val packedSourceCount: Int get() = families.values.sumOf { it.relations.sourceCount }
     internal val scalarCount: Int get() = slots.count { it.location is Location.Scalar }
 

@@ -171,10 +171,6 @@ internal fun <P : TrieLeaf> LeafAlgebra<P>.withLeaf(n: TrieNode<P>?, leaf: P): T
 }
 
 internal fun <P : TrieLeaf> LeafAlgebra<P>.mapChildren(
-    n: TrieNode<P>, leaf: P, f: (AccessorIdx, TrieNode<P>) -> TrieNode<P>?,
-): TrieNode<P>? = mapChildren(n, leaf, null, f)
-
-internal fun <P : TrieLeaf> LeafAlgebra<P>.mapChildren(
     n: TrieNode<P>, leaf: P, cancellation: Cancellation?,
     f: (AccessorIdx, TrieNode<P>) -> TrieNode<P>?,
 ): TrieNode<P>? {
@@ -229,10 +225,6 @@ internal fun <P : TrieLeaf> LeafAlgebra<P>.replaceChild(
 }
 
 internal fun <P : TrieLeaf> LeafAlgebra<P>.retainChildren(
-    n: TrieNode<P>, pred: (AccessorIdx) -> Boolean,
-): TrieNode<P>? = retainChildren(n, null, pred)
-
-internal fun <P : TrieLeaf> LeafAlgebra<P>.retainChildren(
     n: TrieNode<P>, cancellation: Cancellation?, pred: (AccessorIdx) -> Boolean,
 ): TrieNode<P>? = mapChildren(n, empty, cancellation) { accessor, child -> if (pred(accessor)) child else null }
 
@@ -262,10 +254,6 @@ private fun <P : TrieLeaf, T> walkNodes(
     }
     return memo.getValue(root)
 }
-
-fun <P : TrieLeaf> LeafAlgebra<P>.mapLeaves(
-    n: TrieNode<P>, f: (P) -> P,
-): TrieNode<P>? = mapLeaves(n, null, f)
 
 fun <P : TrieLeaf> LeafAlgebra<P>.mapLeaves(
     n: TrieNode<P>, cancellation: Cancellation?, f: (P) -> P,
@@ -310,10 +298,6 @@ fun <P : TrieLeaf> LeafAlgebra<P>.foldAll(n: TrieNode<P>, cancellation: Cancella
     }
     return checkNotNull(n.allLeaves)
 }
-
-internal fun <P : TrieLeaf> LeafAlgebra<P>.foldLeaves(
-    n: TrieNode<P>, pred: (AccessorIdx) -> Boolean,
-): P = foldLeaves(n, null, pred)
 
 internal fun <P : TrieLeaf> LeafAlgebra<P>.foldLeaves(
     n: TrieNode<P>, cancellation: Cancellation?, pred: (AccessorIdx) -> Boolean,
@@ -370,10 +354,6 @@ private class LeafFrame<P : TrieLeaf>(
 
 /** A shared subtree contributes once per path; callbacks receive owned path arrays. */
 fun <P : TrieLeaf> LeafAlgebra<P>.forEachLeaf(
-    n: TrieNode<P>, prefix: IntArray, f: (IntArray, P) -> Unit,
-) = forEachLeaf(n, prefix, null, f)
-
-fun <P : TrieLeaf> LeafAlgebra<P>.forEachLeaf(
     n: TrieNode<P>, prefix: IntArray, cancellation: Cancellation?, f: (IntArray, P) -> Unit,
 ) {
     var path = prefix.copyOf(maxOf(16, prefix.size))
@@ -401,10 +381,6 @@ fun <P : TrieLeaf> LeafAlgebra<P>.forEachLeaf(
         stack.addLast(LeafFrame(frame.node.childData!![i], Math.addExact(frame.depth, 1)))
     }
 }
-
-fun <P : TrieLeaf> LeafAlgebra<P>.forEachLeafPosition(
-    n: TrieNode<P>, f: (IntArray) -> Unit,
-) = forEachLeafPosition(n, null, f)
 
 fun <P : TrieLeaf> LeafAlgebra<P>.forEachLeafPosition(
     n: TrieNode<P>, cancellation: Cancellation?, f: (IntArray) -> Unit,

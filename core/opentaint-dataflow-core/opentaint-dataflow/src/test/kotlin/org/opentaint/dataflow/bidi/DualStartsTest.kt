@@ -61,7 +61,7 @@ class DualStartsTest {
 
     @Test fun backwardGetterHasBothResults() {
         val read = starEdge(p, listOf(g), ret, emptyList())
-        val backward = assertNotNull(f.ops.reverse(read))
+        val backward = assertNotNull(revEdge(read))
         val exact = pat(ret, Tail.EXACT)
         val may = pat(ret, Tail.ANY)
         val normal = form(exact, apply(exact, Layer.NORMAL, backward, Direction.BACKWARD).single())

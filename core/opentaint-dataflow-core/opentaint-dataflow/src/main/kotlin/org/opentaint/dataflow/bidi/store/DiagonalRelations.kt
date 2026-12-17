@@ -84,13 +84,7 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
         for (scope in headers.keys) yieldAll(scopedRows(scope))
     }
 
-    val isEmpty: Boolean get() = headers.isEmpty()
-    val rowCount: Int get() = allRows().sumOf { it.second.size }
-    val markMembershipCount: Int get() = allRows().sumOf { (_, rows) -> rows.values.sumOf { it.plain.size + it.protected.size } }
-
     /** Scan exact masks without constructing their scalar decoded trees. */
-    fun census(): RelationCensus = census(RelationCensusCounter(m.cancellation))
-
     internal fun census(counter: RelationCensusCounter,
                         include: (PremiseKey, Layer) -> Boolean = { _, _ -> true }): RelationCensus {
         m.cancellation.checkpoint()
@@ -153,11 +147,6 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
     }
 
     /** Scalar adapter preserves each class while retaining shared mark masks. */
-    fun add(premise: PremiseKey, facts: Facts): Facts? = addAll(premise, facts).let {
-        check(it.size <= 1) { "Diagonal admission produced multiple packets; use addAll" }
-        it.singleOrNull()
-    }
-
     fun addAll(premise: PremiseKey, facts: Facts): List<Facts> {
         if (!RuntimeDataDomain.packet(premise, facts)) return emptyList()
         require(supports(premise, facts))

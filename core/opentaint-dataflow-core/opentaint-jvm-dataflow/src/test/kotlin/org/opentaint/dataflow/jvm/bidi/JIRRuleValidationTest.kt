@@ -193,7 +193,7 @@ class JIRRuleValidationTest : BasicTestUtils() {
             org.opentaint.dataflow.bidi.interp.RuleKind.CALL_SOURCE, 0)
         val builder = MicroEdgeBuilder()
         if (forms.valid(src)) forms.source(builder, src, occurrence, RuleConditionRewriter.trueExpr)
-        if (forms.valid(ps)) ps.actionsAfter.forEach { forms.pass(builder, ps, it) }
+        if (forms.valid(ps)) ps.actionsAfter.forEach { forms.pass(builder, ps, it, org.opentaint.dataflow.bidi.interp.OperationId(occurrence.form)) }
         var cleanerActions = 0
         if (forms.valid(cl)) cleanerActions = cl.actionsAfter.size
         val sinks = if (forms.valid(sk)) forms.sinks(sk, RuleConditionRewriter.trueExpr, occurrence.copy(kind = org.opentaint.dataflow.bidi.interp.RuleKind.CALL_SINK)) else emptyList()
@@ -353,7 +353,9 @@ class JIRRuleValidationTest : BasicTestUtils() {
             repeat(3) { errors.applied(rule, "pass rule has mark literals (§4.2, D24)") }
             val builder = MicroEdgeBuilder()
             assertEquals<Pair<AccessPathBase, AccessPathBase>?>(AccessPathBase.Argument(0) to AccessPathBase.Argument(1),
-                forms.pass(builder, rule, action))
+                forms.pass(builder, rule, action, org.opentaint.dataflow.bidi.interp.OperationId(
+                    org.opentaint.dataflow.bidi.interp.FormKey(org.opentaint.dataflow.bidi.interp.FormOwner(), method, null,
+                        (method as org.opentaint.ir.api.jvm.JIRMethod).instList.first()))))
             assertEquals(2, builder.build().edges.size)
             assertTrue(forms.valid(rule))
         }

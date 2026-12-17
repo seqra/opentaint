@@ -539,11 +539,9 @@ class AnyKindStoreTest {
             val facts = taintAny(taintKind, retF)
             for (flowKind in listOf(RO, WO)) {
                 assertSame(facts, removeFlowCovered(m, initial, facts, listOf(any(flowKind, top))), "TAINT $taintKind, FLOW $flowKind")
-                assertTrue(!flowCoversAny(m, any(flowKind, top), ret, intArrayOf(f), t, D), "FLOW $flowKind")
             }
             assertNull(removeFlowCovered(m, initial, facts, listOf(any(RW, top))), "TAINT $taintKind, FLOW rw")
         }
-        assertTrue(flowCoversAny(m, any(RW, top), ret, intArrayOf(f), t, D))
     }
 
     // ============================================================================ E0I: identity images
