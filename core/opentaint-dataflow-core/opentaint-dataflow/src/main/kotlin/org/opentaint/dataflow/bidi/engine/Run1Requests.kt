@@ -45,16 +45,12 @@ data class RequestRowView(val marks: RequestMarkSet) : RequestMarkSelection {
 
 data class RequestedRow(val slot: Run1Slot, val marks: RequestRowView)
 
-internal fun RequestMarkSelection.minus(admitted: RequestMarkSelection, counts: RequestAdmissionCounts?,
-                                        checkpoint: () -> Unit): RequestMarkSet {
+internal fun RequestMarkSelection.minus(admitted: RequestMarkSelection, checkpoint: () -> Unit): RequestMarkSet {
     val fresh = RequestMarkSetBuilder()
     val cursor = cursor()
     while (!cursor.isComplete) cursor.step(256) { mark ->
         checkpoint()
-        if (counts != null) counts.offeredMembers++
-        if (admitted.containsId(mark.id)) {
-            if (counts != null) counts.authoritativeDuplicates++
-        } else fresh.add(mark)
+        if (!admitted.containsId(mark.id)) fresh.add(mark)
     }
     checkpoint()
     return fresh.takeSnapshot()
@@ -63,28 +59,18 @@ internal fun RequestMarkSelection.minus(admitted: RequestMarkSelection, counts: 
 /** One owner keeps merged non-static rows. Temporary and committed stores use the same type. */
 class RequestStorage {
     private val additions = LinkedHashMap<Run1Slot, RequestMarkSet>()
-    private var addedMembers = 0L
     val isEmpty: Boolean get() = additions.isEmpty()
-    val dynamicRows: Int get() = additions.size
-    val dynamicMembers: Long get() = addedMembers
 
     fun borrow(slot: Run1Slot): RequestRowView = RequestRowView(additions[slot] ?: RequestMarkSet.EMPTY)
 
     fun addAll(slot: Run1Slot, offered: RequestMarkSelection, checkpoint: () -> Unit = {}): RequestMarkSet {
-        return addAll(slot, offered, null, checkpoint)
-    }
-
-    internal fun addAll(slot: Run1Slot, offered: RequestMarkSelection, counts: RequestAdmissionCounts?,
-                        checkpoint: () -> Unit): RequestMarkSet {
         if (!RuntimeDataDomain.base(slot.base)) return RequestMarkSet.EMPTY
         val old = borrow(slot)
         val fresh = RequestMarkSetBuilder()
         val cursor = offered.cursor()
         while (!cursor.isComplete) cursor.step(256) { mark ->
             checkpoint()
-            if (mark in old) {
-                if (counts != null) counts.temporaryDuplicates++
-            } else fresh.add(mark)
+            if (mark !in old) fresh.add(mark)
         }
         if (fresh.isEmpty) return RequestMarkSet.EMPTY
         checkpoint()
@@ -94,7 +80,6 @@ class RequestStorage {
             prior.forEachMark { checkpoint(); add(it) }
             delta.forEachMark { checkpoint(); add(it) }
         }.takeSnapshot()
-        addedMembers = Math.addExact(addedMembers, delta.size.toLong())
         checkpoint()
         return delta
     }
@@ -105,10 +90,7 @@ class RequestStorage {
     }
 
     /** Hold SummaryStorage's lock until the complete descriptor list is built. No actor callbacks. */
-    fun borrowMatchingRows(input: Facts, checkpoint: () -> Unit): List<RequestedRow> =
-        borrowMatchingRows(input, checkpoint, null)
-
-    fun borrowMatchingRows(input: Facts, checkpoint: () -> Unit, counts: RequestMatchCounts?): List<RequestedRow> = buildList {
+    fun borrowMatchingRows(input: Facts, checkpoint: () -> Unit): List<RequestedRow> = buildList {
         checkpoint()
         if (!RuntimeDataDomain.base(input.base)) return@buildList
         val root: TrieNode<*> = when (input) {
@@ -123,27 +105,9 @@ class RequestStorage {
             if (!row.isEmpty) add(RequestedRow(slot, row))
         }
         if (input.base == STATIC) return@buildList
-        if (counts != null) counts.directLookups++
         addSlot(Run1Slot.Base(input.base))
     }
 
-}
-
-/** Per-call numeric aggregation; no atomic operation for individual candidate rows. */
-class RequestMatchCounts {
-    var directLookups: Long = 0
-    var broadScans: Long = 0
-    var scannedKeys: Long = 0
-    var frozenSlotsExamined: Long = 0
-    var dynamicKeysExamined: Long = 0
-}
-
-/** One actor collection attempt; populated only inside its existing R/P membership passes. */
-internal class RequestAdmissionCounts {
-    var offeredMembers = 0L
-    var authoritativeDuplicates = 0L
-    var temporaryDuplicates = 0L
-    var freshTemporaryMembers = 0L
 }
 
 internal fun freezeRequestRows(rows: Map<Run1Slot, RequestMarkSet>): RequestRows = ownedMap(rows)

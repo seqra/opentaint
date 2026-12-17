@@ -86,18 +86,6 @@ internal fun loopSummaryGrows(premise: PremiseKey, scalarConclusion: Pattern): B
     return true
 }
 
-internal class LoopRestrictionStatistics {
-    var offers: Long = 0; internal set
-    var bypasses: Long = 0; internal set
-    var scalarQueries: Long = 0; internal set
-    var observations: Long = 0; internal set
-    var trials: Long = 0; internal set
-    var earlyRejectedTrials: Long = 0; internal set
-    var drops: Long = 0; internal set
-    var cuts: Long = 0; internal set
-    var rawFallbacks: Long = 0; internal set
-}
-
 /** Conservative shortest-safe-prefix reference from the selected loop specification.
  *
  * A call is for one stored output geometry, not an arbitrary packed summary. Applied values may
@@ -106,17 +94,11 @@ internal class LoopRestrictionStatistics {
  * [observe]. Restriction neither rewrites that context nor publishes a result.
  */
 internal class LoopOutputRestriction(private val ops: ApOps) {
-    val statistics = LoopRestrictionStatistics()
-
     fun <R> restrict(run1: Boolean, grows: Boolean, appliedValue: Facts,
                      session: LoopRestrictionSession<R>): List<Facts> {
         val ap = ops.manager
         ap.cancellation.checkpoint()
-        statistics.offers++
-        if (run1 || appliedValue is Reach || !grows) {
-            statistics.bypasses++
-            return listOf(appliedValue)
-        }
+        if (run1 || appliedValue is Reach || !grows) return listOf(appliedValue)
         val result = ExactDemandResults(ap)
         for (scalar in annotatedLoopScalars(ops, appliedValue)) {
             restrictScalar(scalar, session)?.let(result::add)
@@ -126,13 +108,8 @@ internal class LoopOutputRestriction(private val ops: ApOps) {
 
     private fun <R> restrictScalar(raw: Facts, session: LoopRestrictionSession<R>): Facts? {
         ops.manager.cancellation.checkpoint()
-        statistics.scalarQueries++
-        statistics.observations++
         val baseline = session.observe(raw)
-        if (baseline.isEmpty) {
-            statistics.drops++
-            return null
-        }
+        if (baseline.isEmpty) return null
         val depth = when (raw) {
             is Reach -> 0
             is FlowTree -> raw.root.boundedDepth
@@ -140,7 +117,6 @@ internal class LoopOutputRestriction(private val ops: ApOps) {
         }
         for (budget in 1 until depth) {
             ops.manager.cancellation.checkpoint()
-            statistics.trials++
             var candidate: Facts? = null
             ops.limit(raw, budget, object : ApOut {
                 override fun result(f: Facts) {
@@ -151,15 +127,11 @@ internal class LoopOutputRestriction(private val ops: ApOps) {
                 override fun markRequest(mark: TaintMark) = error("A loop prefix cut cannot request a mark")
             })
             val cut = checkNotNull(candidate) { "A scalar field limit must have an output" }
-            val observation = session.trial(cut, baseline)
-            if (observation == null) statistics.earlyRejectedTrials++ else statistics.observations++
-            if (observation == baseline) {
+            if (session.trial(cut, baseline) == baseline) {
                 check(cut.layer == Layer.DEMAND) { "A proper loop prefix cut must be DEMAND" }
-                statistics.cuts++
                 return cut
             }
         }
-        statistics.rawFallbacks++
         return raw
     }
 }

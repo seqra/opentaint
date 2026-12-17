@@ -5,20 +5,16 @@ import org.opentaint.dataflow.bidi.ap.ExclusionSet
 import org.opentaint.dataflow.bidi.ap.PathFact
 import org.opentaint.dataflow.bidi.ap.Pattern
 import org.opentaint.dataflow.bidi.interp.RulePredicate
-import org.opentaint.dataflow.bidi.interp.FormCacheStatistics
 import org.opentaint.dataflow.taint.RuleConditionRewriter.ExprOrConstant
 import org.opentaint.dataflow.taint.TaintMarkAwareConditionExpr
 import java.util.IdentityHashMap
 
 /** Bind positive NNF once. Reach comes only from explicit rule positions. */
 internal class JIRRulePredicates(private val manager: ApManager,
-                                 private val statistics: FormCacheStatistics? = null,
                                  private val literal: (TaintMarkAwareConditionExpr.Literal) -> PathFact) {
     fun compile(condition: ExprOrConstant): RulePredicate {
         val builder = RulePredicate.Builder(manager.cancellation)
-        fun built(root: Int): RulePredicate = builder.build(root).also {
-            statistics?.compiledPredicate(it.nodeCount, it.leaves.size)
-        }
+        fun built(root: Int): RulePredicate = builder.build(root)
         if (condition.isFalse) return built(builder.falseNode)
         if (condition.isTrue) return built(builder.trueNode)
         val done = IdentityHashMap<TaintMarkAwareConditionExpr, Int>()

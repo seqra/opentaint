@@ -36,12 +36,6 @@ class MethodAnalysisFixtures(
     val exceptionalExit: Int? = null,
     val unresolvedEnabled: Boolean = true,
     staticProfiles: ((MethodAnalysisFixtures) -> Run1StaticProfiles)? = null,
-    abstractionStatistics: Run1AbstractionStatistics? =
-        if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) Run1AbstractionStatistics() else null,
-    requestBatchStatistics: RequestBatchStatistics? =
-        if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) RequestBatchStatistics() else null,
-    n2Statistics: N2Statistics? =
-        if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) N2Statistics() else null,
 ) : AutoCloseable {
     val cancellation = Cancellation()
     val refManager = RefManager()
@@ -162,9 +156,7 @@ class MethodAnalysisFixtures(
     private val sharedOwner = lazy {
         profileBound = true
         SharedObjects(manager, ops, interpreter, language, contexts, records,
-            UnitResolver { UnknownUnit }, refManager, cancellation, threads = 1,
-            abstractionStatistics = abstractionStatistics, requestBatchStatistics = requestBatchStatistics,
-            n2Statistics = n2Statistics)
+            UnitResolver { UnknownUnit }, refManager, cancellation, threads = 1)
     }
     val shared: SharedObjects get() = sharedOwner.value
 

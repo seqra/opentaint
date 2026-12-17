@@ -53,8 +53,6 @@ class LoopBlockSavedIdentityTest {
                 "Genuine saved BL/L/AL spans include both original endpoint transfers")
             val runtime = actor.blockRuntime!!
             assertEquals(1, runtime.states().size, "Empty local C2 allocates no child transfer state")
-            assertTrue(runtime.diagnosticStatistics().contains("rawFallbacks=1"))
-            assertTrue(runtime.diagnosticStatistics().contains("drops=0"))
             actor.captureJoinedExports()
             val moved = runtime.detachJoinedLocalInputs()
             try {

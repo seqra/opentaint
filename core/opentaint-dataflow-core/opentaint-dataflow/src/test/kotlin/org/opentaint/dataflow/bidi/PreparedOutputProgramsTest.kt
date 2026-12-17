@@ -35,9 +35,7 @@ class PreparedOutputProgramsTest {
             add(f.method, DemandPattern(f.pattern(y, mark = u), f.pattern(ret, listOf(a), Tail.ANY, t)))
         }.build()
         val original = ap.union(ap.initial(f.pattern(x, mark = t)), ap.initial(f.pattern(y, mark = u)))
-        var checks = 0
-        val plan = assertNotNull(demand.prepareDataPlan(f.method, original.members.map { it.toPattern() }, policy) { checks++ })
-        assertEquals(2, checks, "Each complete paired occurrence must pass its own entry predicate")
+        val plan = assertNotNull(demand.prepareDataPlan(f.method, original.members.map { it.toPattern() }, policy))
         val raw = f.fact(ret, listOf(a, b, c), mark = t) as TaintTree
         exact(demand.intersect(f.method, original, raw.withProtection(raw.root), policy),
             plan.intersect(original, raw.withProtection(raw.root)))
@@ -156,33 +154,19 @@ class PreparedOutputProgramsTest {
         }
     }
 
-    @Test fun `prepared diagnostics count programs and keep bounded native row witnesses`() {
-        val property = "org.opentaint.bidi.optimizationStatistics"
-        val previous = System.getProperty(property)
-        System.setProperty(property,"true")
-        try {
-            val demand = DemandStore.Builder(ap).apply {
-                add(f.method,DemandPattern(f.pattern(x,mark=t),f.pattern(ret,tail=Tail.ANY,mark=t)))
-                add(f.method,DemandPattern(f.pattern(y,mark=u),f.pattern(ret,tail=Tail.ANY,mark=t)))
-            }.build()
-            val original = ap.union(ap.initial(f.pattern(x,mark=t)),ap.initial(f.pattern(y,mark=u)))
-            val plan = assertNotNull(demand.prepareDataPlan(f.method,original.members.map { it.toPattern() },policy))
-            val raw = f.fact(ret,mark=t) as TaintTree
-            assertNotNull(plan.intersect(original,raw.withProtection(raw.root)))
-            assertNull(demand.prepareDataPlan(f.method,emptyList(),policy))
-            assertNull(demand.prepareDataPlan(f.method,listOf(ap.zero.toPattern()),policy))
-            assertNull(demand.prepareDataPlan(f.method,List(2049) { xt -> original.member(xt % 2).toPattern() },policy))
-            assertNull(demand.prepareDataPlan(f.method,original.members.map { it.toPattern() },
-                RestrictedInitialPolicy(2,4,Direction.BACKWARD,ap.marks)))
-            val stats = demand.staticCompletionStatistics()
-            for (part in listOf("c5PlanOccurrences=2","c5AcceptedOccurrences=2","c5OutputPrograms=1",
-                "c5PacketStreams=1","c5ScalarEnumerations=1","c5SelectedReferencePeak=1",
-                "c5PlanFallbackEmptyTemplates=1","c5PlanFallbackZeroTemplate=1",
-                "c5PlanFallbackOversizeTemplates=1","c5PlanFallbackRun=1"))
-                assertTrue(stats.orEmpty().split(' ').contains(part),stats)
-            assertTrue(demand.diagnosticC5Samples().any { "matchingMember=" in it && "Dc=" in it && "admitted=" in it })
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property,previous)
-        }
+    @Test fun `prepared plans fall back on unsupported templates and runs`() {
+        val demand = DemandStore.Builder(ap).apply {
+            add(f.method,DemandPattern(f.pattern(x,mark=t),f.pattern(ret,tail=Tail.ANY,mark=t)))
+            add(f.method,DemandPattern(f.pattern(y,mark=u),f.pattern(ret,tail=Tail.ANY,mark=t)))
+        }.build()
+        val original = ap.union(ap.initial(f.pattern(x,mark=t)),ap.initial(f.pattern(y,mark=u)))
+        val plan = assertNotNull(demand.prepareDataPlan(f.method,original.members.map { it.toPattern() },policy))
+        val raw = f.fact(ret,mark=t) as TaintTree
+        assertNotNull(plan.intersect(original,raw.withProtection(raw.root)))
+        assertNull(demand.prepareDataPlan(f.method,emptyList(),policy))
+        assertNull(demand.prepareDataPlan(f.method,listOf(ap.zero.toPattern()),policy))
+        assertNull(demand.prepareDataPlan(f.method,List(2049) { xt -> original.member(xt % 2).toPattern() },policy))
+        assertNull(demand.prepareDataPlan(f.method,original.members.map { it.toPattern() },
+            RestrictedInitialPolicy(2,4,Direction.BACKWARD,ap.marks)))
     }
 }

@@ -4,12 +4,10 @@ import mu.KLogging
 import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.ap.MethodKey
 import org.opentaint.dataflow.bidi.ap.MarkMode
-import org.opentaint.dataflow.bidi.ap.TaintMark
 import org.opentaint.dataflow.bidi.engine.MethodCallServicesFactory
 import org.opentaint.dataflow.bidi.engine.MethodLocalServicesFactory
 import org.opentaint.dataflow.bidi.engine.RunConfig
 import org.opentaint.dataflow.bidi.engine.RunManager
-import org.opentaint.dataflow.bidi.engine.LoopPipelineTrace
 import org.opentaint.dataflow.bidi.engine.RunMethodAnalyzer
 import org.opentaint.dataflow.bidi.engine.RunMethodCallServices
 import org.opentaint.dataflow.bidi.engine.RunMethodHandlers
@@ -18,7 +16,6 @@ import org.opentaint.dataflow.bidi.engine.RunResult
 import org.opentaint.dataflow.bidi.engine.RunStatus
 import org.opentaint.dataflow.bidi.engine.SharedObjects
 import org.opentaint.dataflow.bidi.engine.readRun1MarkMode
-import org.opentaint.dataflow.bidi.store.RelationCensus
 import org.opentaint.dataflow.util.Cancellation
 import org.opentaint.dataflow.util.MemoryManager
 import java.util.Collections
@@ -77,16 +74,11 @@ class IterationDriver internal constructor(
     private fun runOnce(config: RunConfig, report: ReportBuilder, timeout: Duration): Next {
         val start = TimeSource.Monotonic.markNow()
         logger.info { "BIDI_RUN_START run=${config.index} direction=${config.direction} limit=${config.fieldLimit} timeout=$timeout markMode=${config.mode.markMode}" }
-        logOptimizationStatistics(config, "START")
         val result = try {
             invokeRun(config, shared, timeout)
         } catch (error: Throwable) {
             logger.info { "BIDI_RUN_END run=${config.index} status=FAILED engineTime=${start.elapsedNow()}" }
-            logOptimizationStatistics(config, "END")
             throw error
-        } finally {
-            // Diagnostic counters only. Engine workers have joined before this callback returns.
-            LoopPipelineTrace.finishRun(config.index)
         }
         logger.info { "BIDI_JOINED_RELEASE run=${config.index} sealReleaseTime=${result.joinedSealReleaseTime} status=${result.status}" }
         val engineTime = (start.elapsedNow() - result.joinedStaticBindingTime).coerceAtLeast(Duration.ZERO)
@@ -94,78 +86,8 @@ class IterationDriver internal constructor(
         if (config.run1 && config.mode.markMode == MarkMode.FULL && result.status == RunStatus.COMPLETE) {
             logger.info { "BIDI_FLOW_BACKED_STATISTICS run=${config.index} neutralBatches=${result.analyzers.sumOf { it.neutralBatchApplications }} neutralMemberships=${result.analyzers.sumOf { it.neutralBatchMemberships }} bulkStorePackets=${result.analyzers.sumOf { it.neutralBulkStorePackets }} bulkStoreMemberships=${result.analyzers.sumOf { it.neutralBulkStoreMemberships }} scalarStoreFallbackMemberships=${result.analyzers.sumOf { it.neutralScalarFallbackMemberships }}" }
         }
-        if (shared.n2Statistics != null && result.status == RunStatus.COMPLETE) {
-            logger.info {
-                "BIDI_CFG_DELIVERY_STATISTICS run=${config.index} hits=${result.analyzers.sumOf { it.cfgDeliveryHits }} " +
-                    "searches=${result.analyzers.sumOf { it.cfgDeliverySearches }} " +
-                    "visitedNodes=${result.analyzers.sumOf { it.cfgDeliveryVisitedNodes }} " +
-                    "destinations=${result.analyzers.sumOf { it.cfgDeliveryDestinations }} " +
-                    "maxWidth=${result.analyzers.maxOfOrNull { it.cfgDeliveryMaxWidth } ?: 0}"
-            }
-        }
-        if (shared.n2Statistics != null) {
-            val loopMethods = result.analyzers.mapNotNull { actor -> actor.blockDiagnostics()?.let { actor to it } }
-            logger.info { "BIDI_LOOP_BLOCK_STATISTICS run=${config.index} methods=${loopMethods.size}" }
-            for ((actor, summary) in loopMethods.sortedByDescending { it.first.steps }.take(24)) logger.info {
-                "BIDI_LOOP_BLOCK_METHOD run=${config.index} method=${actor.key} $summary"
-            }
-            val measured = result.analyzers.mapNotNull { actor -> actor.bodyWorkSnapshot?.let { actor.key to it } }
-            logger.info {
-                "BIDI_BODY_WORK_STATISTICS run=${config.index} scope=packet-events " +
-                    "snapshotActors=${measured.size} unavailableActors=${result.analyzers.size - measured.size} " +
-                    "processed=${measured.sumOf { it.second.processedPackets }} " +
-                    "freshPostS=${measured.sumOf { it.second.freshPackets }} " +
-                    "candidateOffers=${measured.sumOf { it.second.candidatePackets }} " +
-                    "methodCandidateOffers=${measured.sumOf { it.second.methodCandidatePackets }} " +
-                    "blockCandidateOffers=${measured.sumOf { it.second.blockCandidatePackets }} " +
-                    "cyclicProcessed=${measured.sumOf { it.second.cyclicProcessedPackets }} " +
-                    "cyclicFreshPostS=${measured.sumOf { it.second.cyclicFreshPackets }} " +
-                    "sampledPackets=${(0..2).map { stage -> measured.sumOf { it.second.sampledPackets[stage] } }} " +
-                    "sampledMemberships=${(0..2).map { stage -> measured.sumOf { it.second.sampledMemberships[stage] } }} " +
-                    "droppedSamples=${measured.sumOf { it.second.droppedSamples }}"
-            }
-            val hot = (measured.sortedByDescending { it.second.processedPackets }.take(12) +
-                measured.sortedByDescending { it.second.candidatePackets }.take(12)).distinctBy { it.first }
-            for ((method, snapshot) in hot) logger.info {
-                "BIDI_BODY_WORK_METHOD run=${config.index} method=$method snapshot=$snapshot"
-            }
-            // Only copied IDs from bounded hot-method samples enter this read-only dictionary.
-            val fieldIds = hot.asSequence().flatMap { it.second.samples.asSequence() }.flatMap { sample ->
-                (sample.firstPath + sample.initials.flatMap { it.path }).asSequence()
-            }.distinct().take(256).toList()
-            val markIds = hot.asSequence().flatMap { it.second.samples.asSequence() }.flatMap { sample ->
-                (sample.exampleMarkIds + sample.initials.mapNotNull { it.concreteMark }).asSequence()
-            }.distinct().take(256).toList()
-            for (id in fieldIds) logger.info {
-                "BIDI_BODY_FIELD run=${config.index} id=$id accessor=${shared.ap.accessors.accessor(id)}"
-            }
-            for (id in markIds) logger.info {
-                "BIDI_BODY_MARK run=${config.index} id=$id name=${shared.ap.marks.name(TaintMark(id))} key=${shared.ap.marks.key(TaintMark(id))}"
-            }
-            // These are scalar-store end-state gauges, not cumulative edge work.
-            // Cancelled/live actors need a heap census; absent snapshots are not zero.
-            val snapshots = result.analyzers.mapNotNull { it.scalarIdentityStatistics }
-            val reasons = sortedMapOf<String, Long>()
-            for (snapshot in snapshots) for ((reason, count) in snapshot.fallbackReasons)
-                reasons[reason] = (reasons[reason] ?: 0L) + count
-            logger.info {
-                "BIDI_IDENTITY_STORAGE_STATISTICS run=${config.index} scope=frozen-scalar-stores " +
-                    "snapshotActors=${snapshots.size} unavailableActors=${result.analyzers.size - snapshots.size} " +
-                    "compactPoints=${snapshots.sumOf { it.compactPoints }} " +
-                    "compactNormal=${snapshots.sumOf { it.compactNormal }} compactDemand=${snapshots.sumOf { it.compactDemand }} " +
-                    "compactFlow=${snapshots.sumOf { it.compactFlow }} compactTaint=${snapshots.sumOf { it.compactTaint }} " +
-                    "protectedNormal=${snapshots.sumOf { it.protectedNormal }} protectedDemand=${snapshots.sumOf { it.protectedDemand }} " +
-                    "fullPoints=${snapshots.sumOf { it.fullPoints }} promotedPoints=${snapshots.sumOf { it.promotedPoints }} " +
-                    "firstFullPoints=${snapshots.sumOf { it.firstFullPoints }} bitWords=${snapshots.sumOf { it.bitWords }} " +
-                    "fullArrayCapacity=${snapshots.sumOf { it.fullArrayCapacity }} fallbackReasons=$reasons"
-            }
-        }
-        logOptimizationStatistics(config, "END")
         config.demand?.staticCompletionStatistics()?.let {
             logger.info { "BIDI_STATIC_CLOSURE_LOOKUP run=${config.index} $it" }
-        }
-        config.demand?.diagnosticC5Samples()?.forEach { sample ->
-            logger.info { "BIDI_C5_ROW_SAMPLE run=${config.index} $sample" }
         }
         if (result.status != RunStatus.COMPLETE) return Next.End(result.status)
         val barrierStart = TimeSource.Monotonic.markNow()
@@ -182,34 +104,7 @@ class IterationDriver internal constructor(
         return Next.End(RunStatus.OOM)
     }
 
-    private fun logOptimizationStatistics(config: RunConfig, phase: String) {
-        shared.abstractionStatistics?.let { statistics ->
-            logger.info { "BIDI_ABSTRACTION_STATISTICS run=${config.index} direction=${config.direction} limit=${config.fieldLimit} phase=$phase totals=${statistics.snapshot()}" }
-        }
-        shared.n1Statistics?.let { statistics ->
-            logger.info { "BIDI_N1_STATISTICS run=${config.index} direction=${config.direction} limit=${config.fieldLimit} phase=$phase totals=${statistics.snapshot()}" }
-        }
-        shared.n2Statistics?.let { statistics ->
-            logger.info { "BIDI_N2_STATISTICS run=${config.index} direction=${config.direction} limit=${config.fieldLimit} phase=$phase totals=${statistics.snapshot()}" }
-        }
-        shared.requestBatchStatistics?.let { statistics ->
-            logger.info { "BIDI_REQUEST_BATCH_STATISTICS run=${config.index} direction=${config.direction} limit=${config.fieldLimit} phase=$phase totals=${statistics.snapshot()}" }
-        }
-    }
-
     private fun barrier(config: RunConfig, result: RunResult<RunMethodAnalyzer>, report: ReportBuilder): Next {
-        if (shared.n2Statistics != null) {
-            val censusStart = TimeSource.Monotonic.markNow()
-            val publicAdmitted = result.analyzers.fold(RelationCensus()) { counts, actor -> counts + actor.summaries.census() }
-            val publicOutgoing = result.analyzers.fold(RelationCensus()) { counts, actor -> counts + actor.summaries.demandCensus(config.direction) }
-            val blockAdmitted = result.analyzers.asSequence().flatMap { it.blockSummaries() }
-                .fold(RelationCensus()) { counts, block -> counts + block.summaries.census() }
-            val blockOutgoing = result.analyzers.asSequence().flatMap { it.blockSummaries() }
-                .fold(RelationCensus()) { counts, block -> counts + block.summaries.demandCensus(config.direction) }
-            val admitted = publicAdmitted + blockAdmitted
-            val outgoing = publicOutgoing + blockOutgoing
-            logger.info { "BIDI_FLOW_BACKED_CENSUS run=${config.index} admitted=$admitted outgoing=$outgoing blockAdmitted=$blockAdmitted blockOutgoing=$blockOutgoing scanTime=${censusStart.elapsedNow()}" }
-        }
         val forward = config.direction == Direction.FORWARD
         val terminals = report.prepare(config, result, shared)
         shared.records.persist(config.direction, result.analyzers.asSequence().map { it.key to it.summaries })

@@ -32,20 +32,10 @@ open class BlockRunState internal constructor(
     internal val mode: ApMode = port.config.mode
     internal val forward: Boolean = port.config.direction == Direction.FORWARD
     private val limit = port.config.fieldLimit
-    private var bodyWork = if (binding != null) binding.bodyWork else context.bodyWorkStatistics()
-    internal val sharedBodyWork: BodyWorkStatistics? get() = bodyWork
-    internal var bodyWorkSnapshot: BodyWorkSnapshot? = null; private set
-    /** The run manager may call this only after all runner jobs have joined.
-     * It copies numeric diagnostics; it does not export an incomplete run store. */
-    internal fun stoppedBodyWorkSnapshot(): BodyWorkSnapshot? = bodyWorkSnapshot ?: bodyWork?.snapshot()
-    internal val diagnosticCandidateOffers: Long get() =
-        bodyWorkSnapshot?.candidatePackets ?: bodyWork?.candidatePackets ?: 0L
 
     private var edgeStore: ScopedEdgeStore<CommonInst>? = if (binding != null) ScopedEdgeStore(ap, binding.points, limit,
-        flowBacked = mode.run1 && mode.markMode == MarkMode.FULL,
-        collectStatistics = port.shared.n2Statistics != null) else MethodEdgeStore(ap, key, port.shared.language, limit,
-        flowBacked = mode.run1 && mode.markMode == MarkMode.FULL,
-        collectStatistics = port.shared.n2Statistics != null)
+        flowBacked = mode.run1 && mode.markMode == MarkMode.FULL) else MethodEdgeStore(ap, key, port.shared.language, limit,
+        flowBacked = mode.run1 && mode.markMode == MarkMode.FULL)
     private var initialStore: InitialFactStore? = InitialFactStore()
     val edges: ScopedEdgeStore<CommonInst> get() = checkNotNull(edgeStore) { "The method edges were released" }
     val initials: InitialFactStore get() = checkNotNull(initialStore) { "The initial facts were released" }
@@ -83,10 +73,9 @@ open class BlockRunState internal constructor(
 
     private val checkRun2StaticAnchors = config.index == 2
     private var temporary = RequestStorage()
-    private var temporarySinceNanos = 0L
     private val staticSupplyProfile = if (config.run1 && config.direction == Direction.FORWARD &&
         mode.markMode == MarkMode.FULL) SupplyProfile.CANONICAL_RUN1_FULL else SupplyProfile.ORDERED_REFERENCE
-    internal var staticBatch = StaticBatch(staticSupplyProfile, ap.cancellation, context.shared.n2Statistics); private set
+    internal var staticBatch = StaticBatch(staticSupplyProfile, ap.cancellation); private set
     private var pointResumes = if (config.run1) Run1PointResume(this) else null
     private data class PointWork(val premise: PremiseKey, val facts: Facts,
                                  val site: ResumeSite, val state: CallResumeState?)
@@ -98,16 +87,11 @@ open class BlockRunState internal constructor(
         answer = ::addInitial,
         borrowRequests = { input -> binding?.borrowRequests(input) ?: runnerPort.summaryStorage(key).borrowMatchingRequests(input) },
         collectRequests = ::collectRequests,
-        statistics = context.shared.requestBatchStatistics,
     ) else null
         private set
     internal open fun releaseAbstraction() {
         abstraction?.release(); abstraction = null
-        if (!temporary.isEmpty) {
-            context.shared.abstractionStatistics?.temporaryChanged(-temporary.dynamicRows.toLong(), -temporary.dynamicMembers)
-            temporary = RequestStorage()
-        }
-        temporarySinceNanos = 0L
+        if (!temporary.isEmpty) temporary = RequestStorage()
     }
 
     private var publicationSink: PublicationSink? = publisher
@@ -172,8 +156,6 @@ open class BlockRunState internal constructor(
     var cfgDeliveryVisitedNodes: Long = 0; private set
     var cfgDeliveryDestinations: Long = 0; private set
     var cfgDeliveryMaxWidth: Int = 0; private set
-    /** Scalar gauges copied before release. No premise, fact or actor is retained. */
-    var scalarIdentityStatistics: ScalarIdentityStatistics? = null; private set
 
     fun addLink(ref: CallerRef, linkLayer: Layer, added: Facts) {
         if (!RuntimeDataDomain.packet(ref.premise, added)) return
@@ -182,7 +164,6 @@ open class BlockRunState internal constructor(
         ap.cancellation.checkpoint()
         check(added.base !is AccessPathBase.CleanerTemporary) { "A field-action temporary cannot enter an added link" }
         check(linkLayer == added.layer) { "The link layer must be the added fact's layer" }
-        context.shared.abstractionStatistics?.arrival()
         // Diagnostic input presence; this is not selected outgoing demand or a retained-group count.
         if (added.layer == Layer.DEMAND && !sawDemandInput) { sawDemandInput = true; localDemandLayerEdges++ }
         checkNotNull(abstraction).emit(ref, added)
@@ -207,24 +188,10 @@ open class BlockRunState internal constructor(
 
     internal fun collectRequests(slot: Run1Slot, offered: RequestMarkSelection) {
         check(config.run1) { "Requests exist only in run 1" }
-        val statistics = context.shared.abstractionStatistics
-        val counts = statistics?.let { RequestAdmissionCounts() }
-        val beforeRows = temporary.dynamicRows
-        val beforeMembers = temporary.dynamicMembers
-        try {
-            val fresh = offered.minus(binding?.borrowRequest(slot) ?: runnerPort.summaryStorage(key).borrowRequest(slot), counts, ap.cancellation::checkpoint)
-            if (fresh.isEmpty) return
-            val delta = temporary.addAll(slot, fresh, counts, ap.cancellation::checkpoint)
-            if (!delta.isEmpty && temporarySinceNanos == 0L && context.shared.requestBatchStatistics != null)
-                temporarySinceNanos = System.nanoTime()
-            requestWork() // also schedules request-only actors; producers never read P
-        } finally {
-            if (counts != null) {
-                counts.freshTemporaryMembers = temporary.dynamicMembers - beforeMembers
-                statistics?.temporaryChanged((temporary.dynamicRows - beforeRows).toLong(), counts.freshTemporaryMembers)
-                statistics?.requestOffer(counts)
-            }
-        }
+        val fresh = offered.minus(binding?.borrowRequest(slot) ?: runnerPort.summaryStorage(key).borrowRequest(slot), ap.cancellation::checkpoint)
+        if (fresh.isEmpty) return
+        temporary.addAll(slot, fresh, ap.cancellation::checkpoint)
+        requestWork() // also schedules request-only actors; producers never read P
     }
 
     internal fun addInitial(initial: InitialAp) = addInitial(AdmittedInitial(initial, Layer.NORMAL))
@@ -242,7 +209,6 @@ open class BlockRunState internal constructor(
         val intrinsic = ops.startFact(initial, mode)
         val start = forceRun1Layer(initial, intrinsic.withLayer(intrinsic.layer or (admitted.layer == Layer.DEMAND)))
         val fresh = initials.add(AdmittedInitial(initial, start.layer))
-        context.shared.abstractionStatistics?.initial(fresh)
         if (!fresh) return
         if (!initial.isZero) nonZeroInitial = true
         if (binding != null) {
@@ -488,12 +454,8 @@ open class BlockRunState internal constructor(
 
     private fun commitRequests() {
         if (!config.run1 || temporary.isEmpty) return
-        if (temporarySinceNanos != 0L)
-            context.shared.requestBatchStatistics?.serviceDelay(System.nanoTime() - temporarySinceNanos)
         if (binding != null) binding.commitRequests(this, temporary) else runnerPort.summaryStorage(key).commit(temporary)
-        context.shared.abstractionStatistics?.temporaryChanged(-temporary.dynamicRows.toLong(), -temporary.dynamicMembers)
         temporary = RequestStorage() // replace only after synchronous commit and secured sends
-        temporarySinceNanos = 0L
     }
 
     open fun work(quantum: Int): Boolean = workLocal(quantum)
@@ -539,7 +501,7 @@ open class BlockRunState internal constructor(
             if (config.run1 && !staticBatch.isEmpty) {
                 val committed = staticBatch
                 val effects = checkNotNull(runnerPort.staticService) { "Run-1 needs its static service" }.commit(committed)
-                staticBatch = StaticBatch(staticSupplyProfile, ap.cancellation, context.shared.n2Statistics)
+                staticBatch = StaticBatch(staticSupplyProfile, ap.cancellation)
                 for (effect in effects) check(runnerPort.sendStatic(effect)) { "Static effect delivery was rejected" }
             }
             ap.cancellation.checkpoint()
@@ -552,7 +514,6 @@ open class BlockRunState internal constructor(
         if (!RuntimeDataDomain.packet(item.premise, item.facts)) return
         ap.cancellation.checkpoint()
         localSteps++
-        bodyWork?.processed(context.shared.language.getInstIndex(item.node), item.premise, item.facts)
         runnerPort.onProcess?.invoke(key, item)
         if (config.run1 && item.facts.base == STATIC && context.isEnd(item.node))
             completeMethodBoundary(item.premise, item.node, item.facts, summary = true)
@@ -681,7 +642,6 @@ open class BlockRunState internal constructor(
         if (!RuntimeDataDomain.packet(premise, facts)) return emptyList()
         checkKinds(premise, facts)
         return edges.addAll(node, premise, facts).onEach { fresh ->
-            bodyWork?.fresh(context.shared.language.getInstIndex(node), premise, fresh)
             localEdgeDeltas++
             if (fresh.layer == Layer.DEMAND) localDemandLayerEdges++
         }
@@ -897,17 +857,6 @@ open class BlockRunState internal constructor(
         val normalized = normalizeFlowSummary(ap, rawPremise, rawFacts)
         val premise = normalized.premise
         val facts = normalized.facts
-        val trace = LoopPipelineTrace.enabled(config.index, key)
-        if (trace) LoopPipelineTrace.record(config.index, key, "c5-normalized") {
-            catalog(ap)
-            text("scope", scope.toString())
-            number("exit", exit.ordinal)
-            this.premise("rawP", rawPremise)
-            this.facts("rawF", rawFacts)
-            this.premise("P", premise)
-            this.facts("F", facts)
-        }
-        bodyWork?.candidate(premise, facts, internalBlock = !isRootScope)
         assertCanonicalFlowSummary(premise, facts)
         // DEMAND does not imply ANY: paired C5 can preserve a correlated STAR.
         checkKinds(premise, facts)
@@ -928,13 +877,6 @@ open class BlockRunState internal constructor(
         for (piece in admitted) {
             ap.cancellation.checkpoint()
             checkKinds(premise, piece)
-            if (trace) LoopPipelineTrace.record(config.index, key, "c5-admitted") {
-                catalog(ap)
-                text("scope", scope.toString())
-                number("exit", exit.ordinal)
-                this.premise("P", premise)
-                this.facts("F", piece)
-            }
             val store = if (isRootScope) summaries else portSummaries.at(exit)
             for (delta in store.addAdmittedAll(premise, piece)) {
                 localEdgeDeltas++
@@ -1005,36 +947,12 @@ open class BlockRunState internal constructor(
     internal fun countRecordCrossing() { localRecordCrossings++ }
 
     /** Copy closed local-store gauges only. No child state remains in the method result. */
-    internal fun includeClosedBlockMeasurements(
-        blocks: Collection<BlockRunState>,
-        completionStatistics: Collection<ScalarIdentityStatistics> = emptyList(),
-    ) {
+    internal fun includeClosedBlockMeasurements(blocks: Collection<BlockRunState>) {
         cfgDeliveryHits += blocks.sumOf { it.cfgDeliveryHits }
         cfgDeliverySearches += blocks.sumOf { it.cfgDeliverySearches }
         cfgDeliveryVisitedNodes += blocks.sumOf { it.cfgDeliveryVisitedNodes }
         cfgDeliveryDestinations += blocks.sumOf { it.cfgDeliveryDestinations }
         cfgDeliveryMaxWidth = maxOf(cfgDeliveryMaxWidth, blocks.maxOfOrNull { it.cfgDeliveryMaxWidth } ?: 0)
-        val snapshots = listOfNotNull(scalarIdentityStatistics) + blocks.mapNotNull { it.scalarIdentityStatistics } +
-            completionStatistics
-        if (snapshots.isEmpty()) return
-        val reasons = LinkedHashMap<String, Long>()
-        for (snapshot in snapshots) for ((reason, count) in snapshot.fallbackReasons)
-            reasons[reason] = (reasons[reason] ?: 0L) + count
-        scalarIdentityStatistics = ScalarIdentityStatistics(
-            compactPoints = snapshots.sumOf { it.compactPoints },
-            compactNormal = snapshots.sumOf { it.compactNormal },
-            compactDemand = snapshots.sumOf { it.compactDemand },
-            compactFlow = snapshots.sumOf { it.compactFlow },
-            compactTaint = snapshots.sumOf { it.compactTaint },
-            protectedNormal = snapshots.sumOf { it.protectedNormal },
-            protectedDemand = snapshots.sumOf { it.protectedDemand },
-            fullPoints = snapshots.sumOf { it.fullPoints },
-            promotedPoints = snapshots.sumOf { it.promotedPoints },
-            firstFullPoints = snapshots.sumOf { it.firstFullPoints },
-            bitWords = snapshots.sumOf { it.bitWords },
-            fullArrayCapacity = snapshots.sumOf { it.fullArrayCapacity },
-            fallbackReasons = java.util.Collections.unmodifiableMap(reasons),
-        )
     }
 
     private var joinedCaptured = false
@@ -1057,8 +975,6 @@ open class BlockRunState internal constructor(
             cfgDeliveryVisitedNodes = it.visited; cfgDeliveryDestinations = it.destinations
             cfgDeliveryMaxWidth = it.maxWidth
         }
-        scalarIdentityStatistics = edgeStore?.scalarStatisticsSnapshot()
-        if (isRootScope) bodyWorkSnapshot = bodyWork?.snapshot()
     }
 
     open fun freeze() {
@@ -1097,7 +1013,6 @@ open class BlockRunState internal constructor(
                 batchManager = ap.takeIf { mode.run1 && mode.markMode == MarkMode.FULL })
             pending = ArrayList()
             localPublications = LinkedHashMap()
-            bodyWork = null
             edgeStore = null
             initialStore = null
             temporary = RequestStorage()

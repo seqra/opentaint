@@ -39,7 +39,7 @@ class LoopAdmissionProbeTest {
     @Test fun `late extra companion stops the entire trial and never scans another consumer`() {
         val v = view(listOf(primary, companion, primary))
         val probe = probeLoopAdmissions(f.manager, policy, f.fact(), setOf(descriptor),
-            listOf(consumer(v), consumer(v, LoopAdmissionFamily.ADJACENT)), null, LoopQueryCounts())
+            listOf(consumer(v), consumer(v, LoopAdmissionFamily.ADJACENT)), null)
         val rejected = assertIs<LoopAdmissionProbe.Rejected>(probe)
         assertEquals(companion.pattern, rejected.extra.pattern)
         assertEquals(2, emitted)
@@ -51,7 +51,7 @@ class LoopAdmissionProbeTest {
                                  descriptor.copy(layer = Layer.NORMAL),
                                  descriptor.copy(family = LoopAdmissionFamily.ADJACENT))) {
             assertIs<LoopAdmissionProbe.Rejected>(probeLoopAdmissions(f.manager, policy, f.fact(), setOf(different),
-                listOf(consumer(view(listOf(primary)))), null, LoopQueryCounts()))
+                listOf(consumer(view(listOf(primary)))), null))
         }
     }
 
@@ -59,14 +59,14 @@ class LoopAdmissionProbeTest {
         val supported = view(listOf(primary))
         val unsupported = view(emptyList(), supported = false)
         assertSame(LoopAdmissionProbe.Unsupported, probeLoopAdmissions(f.manager, policy, f.fact(), setOf(descriptor),
-            listOf(consumer(supported), consumer(unsupported)), null, LoopQueryCounts()))
+            listOf(consumer(supported), consumer(unsupported)), null))
         assertEquals(0, queries)
         assertEquals(0, emitted)
     }
 
     @Test fun `completed bundle retains exact complete labels and reuses cached answer`() {
         val v = view(listOf(primary, companion))
-        val scratch = LoopQueryScratch(f.manager, LoopQueryCounts())
+        val scratch = LoopQueryScratch(f.manager)
         val actual = f.fact()
         assertNull(scratch.peekInitials(v, actual, policy))
         assertEquals(0, queries)
@@ -75,7 +75,7 @@ class LoopAdmissionProbeTest {
             LoopAdmissionDescriptor(scope, LoopAdmissionFamily.REPEAT, it.initial.toPattern(), it.layer)
         }
         val complete = assertIs<LoopAdmissionProbe.Complete>(probeLoopAdmissions(f.manager, policy, actual, expected,
-            listOf(consumer(v)), scratch, LoopQueryCounts()))
+            listOf(consumer(v)), scratch))
         assertEquals(native, complete.bundle.repeat())
         assertEquals(native.mapTo(HashSet()) { LoopLabelledAdmission(scope, LoopAdmissionFamily.REPEAT, it) },
             complete.bundle.labelled().toSet())

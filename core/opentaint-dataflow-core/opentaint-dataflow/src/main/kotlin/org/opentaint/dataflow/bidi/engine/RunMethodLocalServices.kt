@@ -14,11 +14,11 @@ import org.opentaint.ir.api.common.cfg.CommonInst
 /** Rule joins use the method abstraction for completed mark-demand deliveries. */
 class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
     private var owner: BlockRunState? = core
-    private var conjunctionStore: ConjunctionStore? = if (core.forward) ConjunctionStore(core.ap, core.context.shared.n2Statistics) else null
+    private var conjunctionStore: ConjunctionStore? = if (core.forward) ConjunctionStore(core.ap) else null
     private var predicateStore: RulePredicateStore? =
-        if (core.forward) RulePredicateStore(core.ap, core.context.shared.formStatistics) else null
+        if (core.forward) RulePredicateStore(core.ap) else null
     private var originPredicateStore: Run1OriginPredicateStore? =
-        if (core.forward && core.config.run1) Run1OriginPredicateStore(core.ap, core.context.shared.formStatistics) else null
+        if (core.forward && core.config.run1) Run1OriginPredicateStore(core.ap) else null
     // FULL condition evidence belongs to one semantic operation point. E6
     // call-summary joins keep the separate actor-wide conjunctionStore above.
     private val conditionConjunctions = HashMap<NormalRuleSite, ConjunctionStore>()
@@ -33,7 +33,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         val core = activeCore()
         return if (core.mode.markMode != MarkMode.FULL) checkNotNull(predicateStore)
         else conditionPredicates.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
-            RulePredicateStore(core.ap, core.context.shared.formStatistics)
+            RulePredicateStore(core.ap)
         }
     }
 
@@ -41,7 +41,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         val core = activeCore()
         return if (core.mode.markMode != MarkMode.FULL) checkNotNull(conjunctionStore)
         else conditionConjunctions.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
-            ConjunctionStore(core.ap, core.context.shared.n2Statistics)
+            ConjunctionStore(core.ap)
         }
     }
 
@@ -49,7 +49,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         val core = activeCore()
         return if (core.mode.markMode != MarkMode.FULL) checkNotNull(originPredicateStore)
         else conditionOriginPredicates.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
-            Run1OriginPredicateStore(core.ap, core.context.shared.formStatistics)
+            Run1OriginPredicateStore(core.ap)
         }
     }
 

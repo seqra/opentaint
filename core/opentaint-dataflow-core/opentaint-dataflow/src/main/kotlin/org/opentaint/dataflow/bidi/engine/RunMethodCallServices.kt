@@ -228,32 +228,23 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             if (schedule != null && !schedule.execute(stepIndex, firstStep)) { stepIndex++; continue }
             val block = fullSchedule?.blockContaining(stepIndex)
             if (block != null) {
-                val statistics = core.context.shared.n2Statistics
                 if (current.all { fullCleanupCollectorFixed(it.premise, it.facts) }) {
                     val mask = block.marksFrom(stepIndex, core.ap.cancellation)
-                    statistics?.fullCleanupBlock(stepIndex > block.first, block.end - stepIndex, current.size)
                     val next = PlanFacts(core.ap)
                     for (input in current) {
                         core.ap.cancellation.checkpoint()
                         val address = at(input, stepIndex, CleanerPhase.CLEAN)
                         core.ops.cleanSelectedFullMask(input.facts, block.geometry, mask, core.mode,
-                            request = { requested ->
-                                statistics?.fullCleanupRequested(requested.size)
-                                core.needGroups(address, requested)
-                            }, out = core.collect(address) { premise, result ->
+                            request = { requested -> core.needGroups(address, requested) },
+                            out = core.collect(address) { premise, result ->
                                 if (result.base == STATIC) core.routeStaticResultToExit(node, premise, result)
                                 else next += planFact(premise, result, input.identityCandidate)
                             })
-                        if (statistics != null && current.size == 1 && input.facts is FlowTree &&
-                            input.facts.base == block.geometry.base) {
-                            statistics.fullCleanupSingletonFlow(block.end - stepIndex)
-                        }
                     }
                     current = next.toList()
                     stepIndex = block.end
                     continue
                 }
-                statistics?.fullCleanupFallback()
             }
             val step = steps[stepIndex]
             val phase = if (stepIndex == firstStep) firstPhase else CleanerPhase.INPUT
@@ -340,17 +331,15 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                 continue
             }
 
-            val statistics = core.context.shared.n2Statistics
-            statistics?.selectedCallOffered()
             // Saved NORMAL records apply to every offer, without standing input admission.
-            replayPersistedSummaries(core.config, core.ops, part, core, statistics)
+            replayPersistedSummaries(core.config, core.ops, part, core)
             if (core.forward) for ((row, member) in core.config.normalTargets.candidates(callee, part, core.mode)) {
                 core.ap.cancellation.checkpoint()
                 if (!row.premise.isZero) applyTarget(part, row, member, saved = true)
             }
             // Demand admission uses the complete original offer, never a live merge delta.
             val c2 = C2Links()
-            val initials = emitRestrictedInitials(core.config, core.ops, callee, part.added, statistics, c2)
+            val initials = emitRestrictedInitials(core.config, core.ops, callee, part.added, c2)
             if (initials.isEmpty()) continue
             // PR (spec/summary-application.md §3.1 A4): the links of the leaves, before a replay of the subscription
             // can read them.
@@ -360,7 +349,6 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             core.runnerPort.subscribe(part)
             core.ap.cancellation.checkpoint()
             // A duplicate live offer can still carry a complete initial packet.
-            statistics?.initialPacketOffered(initials.size)
             core.runnerPort.startInitials(callee, initials)
         }
     }
@@ -473,11 +461,8 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             resumeCallees(part.ref, listOf(planFact(initial, value, false)))
         } else if (core.hasKnownStaticGroupInput(pub.premise)) {
             val actual = core.knownStaticInput(pub.premise as InitialAp)
-            val statistics = core.context.shared.n2Statistics
             for (leaf in core.ops.leaves(pub.conclusion)) {
                 core.ap.cancellation.checkpoint()
-                statistics?.staticGroupCallOffered()
-                statistics?.staticGroupCallDirect()
                 val plain = core.ap.factsOf(leaf.fact, leaf.exclusion, pub.layer)
                 val scalar = if (plain is TaintTree && pub.conclusion is TaintTree)
                     plain.withProtection(pub.conclusion.nonSubsumable) else plain
@@ -516,11 +501,8 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                     val pub = result.publication
                     if (pub.premise is PremiseSet) ndMatch(input, pub, pub.premise, member)
                     else {
-                        val statistics = core.context.shared.n2Statistics
                         val results = ArrayList<PlanFact>()
-                        statistics?.staticGroupScalarApplied()
                         applyParts(input, initial, pub.conclusion, results)
-                        if (results.isNotEmpty()) statistics?.staticGroupSuffixEntered()
                         resumeCallees(ref, results)
                     }
                 }
@@ -754,7 +736,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                         }, original = part.ref.premise)
                     take(results)
                 }
-            }, null, recordsFromAbove = false)   // SA3: no cover beyond SA
+            }, recordsFromAbove = false)   // SA3: no cover beyond SA
             out
         }
 

@@ -25,7 +25,6 @@ import org.opentaint.dataflow.bidi.interp.ActionRole
 import org.opentaint.dataflow.bidi.interp.FormOwner
 import org.opentaint.dataflow.bidi.interp.FormKey
 import org.opentaint.dataflow.bidi.interp.RuleKind
-import org.opentaint.dataflow.bidi.interp.FormCacheStatistics
 import org.opentaint.dataflow.bidi.interp.RuleOccurrenceId
 import org.opentaint.dataflow.bidi.interp.RulePredicate
 import org.opentaint.dataflow.bidi.interp.RuleView
@@ -95,7 +94,6 @@ internal class JIRRuleForms(
     val errors: RuleErrors,
     private val typeFilters: JIRTypeFilters,
     private val resultBase: AccessPathBase = AccessPathBase.Return,
-    private val statistics: FormCacheStatistics? = null,
     private val view: RuleView = RuleView.FULL,
 ) {
     private val fallbackFormOwner = FormOwner()
@@ -275,7 +273,7 @@ internal class JIRRuleForms(
     }
 
     private fun fullPredicate(rule: Any, cond: ExprOrConstant): RulePredicate =
-        JIRRulePredicates(manager, if (view == RuleView.FULL) statistics else null) {
+        JIRRulePredicates(manager) {
             checkNotNull(literal(rule, it)) { "A rejected rule reaches predicate compilation" }
         }
             .compile(normalizedSourceOrSink(cond))
@@ -284,9 +282,7 @@ internal class JIRRuleForms(
         ?: GroupRuleConditions(manager.marks, manager.cancellation)
 
     private fun selectedPredicate(full: RulePredicate): RulePredicate =
-        if (view == RuleView.FULL) full else groupConditions().select(full).also {
-            statistics?.compiledPredicate(it.nodeCount, it.leaves.size)
-        }
+        if (view == RuleView.FULL) full else groupConditions().select(full)
 
     fun predicate(rule: Any, cond: ExprOrConstant): RulePredicate =
         selectedPredicate(fullPredicate(rule, cond))

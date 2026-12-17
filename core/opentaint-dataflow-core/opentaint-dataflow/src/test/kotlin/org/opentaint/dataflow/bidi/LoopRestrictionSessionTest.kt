@@ -33,8 +33,6 @@ class LoopRestrictionSessionTest {
         val optimized = LoopOutputRestriction(f.ops)
         val expected = reference.restrict(false, true, raw, LoopRestrictionSession(::observe))
         assertEquals(expected, optimized.restrict(false, true, raw, session))
-        assertEquals(3L, reference.statistics.trials)
-        assertEquals(reference.statistics.trials, optimized.statistics.trials)
     }
 
     @Test
@@ -57,6 +55,5 @@ class LoopRestrictionSessionTest {
         val optimized = LoopOutputRestriction(f.ops)
         val kept = optimized.restrict(false, true, raw, session).single()
         assertEquals(path.take(1), f.ops.leaves(kept).single().fact.path)
-        assertEquals(1L, optimized.statistics.trials)
     }
 }

@@ -49,8 +49,8 @@ internal class BlockBoundaryDemandView(
         admission(actual, policy).initials
 
     override fun prepareDataPlan(exit: PortId, templates: List<Pattern>,
-                                 policy: RestrictedInitialPolicy, onEntryCheck: () -> Unit): org.opentaint.dataflow.bidi.store.PreparedLocalDataPlan? =
-        (physical as? org.opentaint.dataflow.bidi.store.PreparedScopeDemandView)?.prepareDataPlan(exit, templates, policy, onEntryCheck)
+                                 policy: RestrictedInitialPolicy): org.opentaint.dataflow.bidi.store.PreparedLocalDataPlan? =
+        (physical as? org.opentaint.dataflow.bidi.store.PreparedScopeDemandView)?.prepareDataPlan(exit, templates, policy)
 
     override fun intersect(exit: PortId, original: PremiseKey, raw: Facts,
                            policy: RestrictedInitialPolicy): List<Facts> {

@@ -37,13 +37,13 @@ class JIRInterpreter(
     internal val errors = RuleErrors()
     internal val typeFilters = JIRTypeFilters(checker, manager)
     internal val enumAliasTargets = EnumAliasTargets(callResolver.cp)
-    internal val ruleForms = JIRRuleForms(rules, manager, errors, typeFilters, statistics = entries.formStatistics)
+    internal val ruleForms = JIRRuleForms(rules, manager, errors, typeFilters)
     internal val ruleFormsAtThrow = JIRRuleForms(rules, manager, errors, typeFilters,
-        resultBase = AccessPathBase.Exception, statistics = entries.formStatistics)
+        resultBase = AccessPathBase.Exception)
     private val groupRuleForms = JIRRuleForms(rules, manager, errors, typeFilters,
-        statistics = entries.formStatistics, view = RuleView.RUN1_GROUP)
+        view = RuleView.RUN1_GROUP)
     private val groupRuleFormsAtThrow = JIRRuleForms(rules, manager, errors, typeFilters,
-        resultBase = AccessPathBase.Exception, statistics = entries.formStatistics, view = RuleView.RUN1_GROUP)
+        resultBase = AccessPathBase.Exception, view = RuleView.RUN1_GROUP)
 
     internal fun ruleForms(view: RuleView, exceptional: Boolean = false): JIRRuleForms = when (view) {
         RuleView.FULL -> if (exceptional) ruleFormsAtThrow else ruleForms

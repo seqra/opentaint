@@ -77,17 +77,6 @@ internal class FlowBackedSummaries(private val m: ApManager,
         if (!RuntimeDataDomain.initial(offered.initialShape) || !RuntimeDataDomain.base(offered.base)) emptyList()
         else if (replaceCovered) null else diagonal.addDiagonal(offered)
 
-    fun census(include: (PremiseKey, Layer) -> Boolean = { _, _ -> true }): RelationCensus {
-        m.cancellation.checkpoint()
-        val counter = RelationCensusCounter(m.cancellation)
-        var result = diagonal.census(counter, include)
-        for ((premise, group) in groups) for (facts in group.all()) {
-            m.cancellation.checkpoint()
-            if (include(premise, facts.layer)) result += counter.scalar(facts)
-        }
-        return result
-    }
-
     private fun addPacket(premise: PremiseKey, offered: Facts): List<Facts> {
         m.cancellation.checkpoint()
         if (!RuntimeDataDomain.packet(premise, offered)) return emptyList()

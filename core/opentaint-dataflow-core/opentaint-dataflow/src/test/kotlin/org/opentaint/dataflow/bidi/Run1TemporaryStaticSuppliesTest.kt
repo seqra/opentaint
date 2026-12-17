@@ -206,27 +206,6 @@ class Run1TemporaryStaticSuppliesTest {
         assertEquals(1, checkNotNull(actor.runnerPort.staticService).statistics().writeRegions)
     }
 
-    @Test fun `aggregate counters describe offers and unique batch membership without retaining history`() = Fixture().use { t ->
-        val statistics = N2Statistics()
-        val batch = StaticBatch(SupplyProfile.CANONICAL_RUN1_FULL, t.f.cancellation, statistics)
-        batch.supplies += RegionGroups(t.fieldRegion, MarkSet.EMPTY)
-        batch.supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t))
-        batch.supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t))
-        batch.supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t) + t.u)
-        val snapshot = statistics.snapshot()
-        assertEquals(4L, snapshot.staticSupplyOffers)
-        assertEquals(4L, snapshot.staticSupplyOfferedMembers)
-        assertEquals(2L, snapshot.staticSupplyFreshMembers)
-        assertEquals(1L, snapshot.staticSupplyRegionRows)
-        Run1StaticService(t.ap).commit(batch)
-        assertEquals(1L, statistics.snapshot().staticSupplyCommits)
-        val replacement = StaticBatch(batch.supplyProfile, t.f.cancellation, statistics)
-        assertTrue(replacement.isEmpty)
-        replacement.supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t))
-        assertEquals(3L, statistics.snapshot().staticSupplyFreshMembers,
-            "Fresh membership is batch-local; no answered history or global admission gate is added")
-    }
-
     @Test fun `canonical offers and iteration remain cancellable`() = Fixture().use { t ->
         val batch = t.batch()
         batch.supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t))

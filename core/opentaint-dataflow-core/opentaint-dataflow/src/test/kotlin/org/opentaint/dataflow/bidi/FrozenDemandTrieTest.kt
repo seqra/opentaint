@@ -98,33 +98,28 @@ class FrozenDemandTrieTest {
         val trie = FrozenDemandTrie.Builder<Int>().apply { add(root, 0); add(child, 1) }.build()
         for (tail in Tail.entries) for (kind in DemandQueryKind.entries) {
             val selected = arrayListOf<Int>()
-            var nodes = -1L
-            trie.visitCountedNativeOrder(root.copy(fact = root.fact.copy(tail = tail)), kind,
-                f.manager.marks, { n, _, _ -> nodes = n }, selected::add)
+            trie.visitNativeOrder(root.copy(fact = root.fact.copy(tail = tail)), kind,
+                f.manager.marks, selected::add)
             // The C2 walk stops only for an EXACT added fact: a STAR added fact gets the EA1 start from an entry
             // below it (spec any-kinds §4.4).
             val descend = kind != DemandQueryKind.INITIAL_C2 || tail != Tail.EXACT
             assertEquals(if (descend) listOf(0, 1) else listOf(0), selected)
-            assertEquals(if (descend) 2L else 1L, nodes)
         }
     }
 
-    @Test fun `STOP unwinds ancestors and descendants and finalizes counts`() {
+    @Test fun `STOP unwinds ancestors and descendants`() {
         val f = StoreFixtures()
         val root = f.pattern(tail = Tail.ANY)
         val child = f.pattern(path = listOf(f.field("f")), tail = Tail.ANY)
         val trie = FrozenDemandTrie.Builder<Int>().apply { add(root, 0); add(child, 1) }.build()
         for (actual in listOf(root, child)) {
             val selected = arrayListOf<Int>()
-            var counts = emptyList<Long>()
-            val status = trie.visitCountedUntil(actual, DemandQueryKind.INITIAL_C2, f.manager.marks,
-                { n, p, c -> counts = listOf(n, p, c) }) {
+            val status = trie.visitUntil(actual, DemandQueryKind.INITIAL_C2, f.manager.marks) {
                 selected += it
                 DemandVisit.STOP
             }
             assertEquals(DemandScan.STOPPED, status)
             assertEquals(listOf(0), selected)
-            assertEquals(listOf(1L, 1L, 1L), counts)
         }
     }
 
@@ -161,24 +156,19 @@ class FrozenDemandTrieTest {
         assertEquals(DemandScan.UNSUPPORTED, scan.visitInitialEmissions(Reach.NORMAL, policy) { error("control scan") })
     }
 
-    @Test fun `visitor exception and cancellation unwind with final work counts`() {
+    @Test fun `visitor exception and cancellation unwind`() {
         val f = StoreFixtures()
         val root = f.pattern(tail = Tail.ANY)
         val trie = FrozenDemandTrie.Builder<Int>(f.cancellation).apply { add(root, 0); add(root, 1) }.build()
-        var counts = emptyList<Long>()
         assertFailsWith<IllegalStateException> {
-            trie.visitCountedUntil(root, DemandQueryKind.INITIAL_C2, f.manager.marks,
-                { n, p, c -> counts = listOf(n, p, c) }) { error("visitor error") }
+            trie.visitUntil(root, DemandQueryKind.INITIAL_C2, f.manager.marks) { error("visitor error") }
         }
-        assertEquals(listOf(1L, 1L, 1L), counts)
         assertFailsWith<org.opentaint.dataflow.util.Cancellation.Cancelled> {
-            trie.visitCountedUntil(root, DemandQueryKind.INITIAL_C2, f.manager.marks,
-                { n, p, c -> counts = listOf(n, p, c) }) {
+            trie.visitUntil(root, DemandQueryKind.INITIAL_C2, f.manager.marks) {
                 f.cancellation.cancel()
                 DemandVisit.CONTINUE
             }
         }
-        assertEquals(listOf(1L, 1L, 1L), counts)
     }
 
     @Test fun `pure emission scan does not intern primary or companion initials`() {

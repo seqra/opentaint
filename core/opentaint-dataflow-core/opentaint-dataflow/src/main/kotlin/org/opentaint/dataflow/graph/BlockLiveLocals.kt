@@ -16,8 +16,6 @@ class BlockLiveLocals private constructor(
     private val forwardTargets: Map<Int, BitSet>,
     private val backwardTargets: Map<Int, BitSet>,
 ) {
-    val retainedMasks: Int get() = forwardTargets.size + backwardTargets.size
-    val retainedWords: Long get() = (forwardTargets.values + backwardTargets.values).sumOf { it.size().toLong() / 64 }
     fun mayFollow(backward: Boolean, route: MethodBlockRoute, local: Int): Boolean =
         mayEnter(backward, route.to, local)
 

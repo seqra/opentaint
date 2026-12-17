@@ -24,9 +24,6 @@ class RunMethodHandlers(
             override val config get() = active().config
             override val ops get() = active().ops
             override val steps get() = active().steps
-            override val statistics get() = active().shared.n2Statistics
-            override val abstractionStatistics get() = active().shared.abstractionStatistics
-            override val requestBatchStatistics get() = active().shared.requestBatchStatistics
             override val staticService get() = active().staticService
             override fun summaryStorage(key: MethodKey): SummaryStorage = active().summaryStorage(key)
             override fun applier(key: MethodKey): SummaryApplier = active().analyzer(key)

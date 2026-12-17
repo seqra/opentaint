@@ -33,8 +33,6 @@ class RunMethodAnalyzer(
     private var frozenChildCounters = LongArray(9)
     private var capturedChildCounters = LongArray(9)
     private var joinedMethodCaptured = false
-    private var frozenBlockDiagnostics: String? = null
-    internal fun blockDiagnostics(): String? = blockRuntime?.diagnosticStatistics() ?: frozenBlockDiagnostics
 
     init {
         if (port.shared.contexts.blockLayout(key).hasLoops) {
@@ -153,11 +151,9 @@ class RunMethodAnalyzer(
         runtime?.requireIdle()
         joinedMethodCaptured = true // Failed capture cannot be retried during best-effort release.
         val closedChildren = children().toList()
-        val completionStatistics = runtime?.completionScalarStatistics()?.toList().orEmpty()
         super.captureJoinedExports()
         for (child in closedChildren) child.captureJoinedExports()
         if (runtime != null) {
-            if (context.shared.n2Statistics != null) frozenBlockDiagnostics = runtime.diagnosticStatistics()
             scopedSummaries = runtime.scopedSummaries().toList()
             scopedTargets = runtime.scopedTargets().toList()
             scopedOutgoingTargets = runtime.scopedOutgoingTargets().toList()
@@ -168,7 +164,7 @@ class RunMethodAnalyzer(
                 closedChildren.sumOf { it.neutralBulkStoreMemberships }, closedChildren.sumOf { it.neutralScalarFallbackMemberships })
         }
         childNormalContributorRows = closedChildren.flatMap { it.frozenNormalContributorRows }
-        includeClosedBlockMeasurements(closedChildren, completionStatistics)
+        includeClosedBlockMeasurements(closedChildren)
     }
 
     override fun freeze() {

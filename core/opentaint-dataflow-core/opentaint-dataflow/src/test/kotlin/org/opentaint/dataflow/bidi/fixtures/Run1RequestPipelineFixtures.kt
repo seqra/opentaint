@@ -8,8 +8,6 @@ import org.opentaint.dataflow.bidi.store.RequestMarkSet
 /** Test-owned scheduling only. Storage, caller replay and input emission are production code. */
 internal class Run1RequestPipelineFixtures(val steps: ProtocolSteps = ProtocolSteps.Inline) : AutoCloseable {
     val f = PipelineFixtures(limit = 1, protocol = steps)
-    val statistics = Run1AbstractionStatistics()
-    val batchStatistics = RequestBatchStatistics()
     val events = ArrayDeque<RunEvent>()
     val sent = ArrayList<RunEvent>()
     val initialObservations = ArrayList<Pair<MethodKey, InitialAp>>()
@@ -30,8 +28,6 @@ internal class Run1RequestPipelineFixtures(val steps: ProtocolSteps = ProtocolSt
     }
 
     private val port = object : SubscriptionPort by f.port {
-        override val abstractionStatistics get() = this@Run1RequestPipelineFixtures.statistics
-        override val requestBatchStatistics get() = batchStatistics
         override fun summaryStorage(key: MethodKey): SummaryStorage = storage(key)
         override fun post(event: RunEvent.ChangedRequests): Boolean {
             if (!acceptNotifications) return false
@@ -61,7 +57,7 @@ internal class Run1RequestPipelineFixtures(val steps: ProtocolSteps = ProtocolSt
     }
 
     fun collect(method: MethodKey, slot: Run1Slot, marks: RequestMarkSelection) {
-        val fresh = marks.minus(storage(method).borrowRequest(slot), null, f.ap.cancellation::checkpoint)
+        val fresh = marks.minus(storage(method).borrowRequest(slot), f.ap.cancellation::checkpoint)
         if (!fresh.isEmpty) temporary.getOrPut(method, ::RequestStorage).addAll(slot, fresh)
     }
 

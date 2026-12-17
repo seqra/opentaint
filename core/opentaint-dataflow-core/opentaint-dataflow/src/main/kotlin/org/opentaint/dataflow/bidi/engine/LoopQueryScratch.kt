@@ -12,16 +12,8 @@ private class IdentityKey(private val value: Any) {
     override fun hashCode(): Int = System.identityHashCode(value)
 }
 
-internal class LoopQueryCounts {
-    var c2Queries = 0L; var c2Hits = 0L; var c2Native = 0L; var c2Rows = 0L
-    var probeUnsupported = 0L; var probeComplete = 0L; var probeCacheHits = 0L
-    var plans = 0L; var planChecks = 0L; var planHits = 0L; var planFallbacks = 0L; var emptyReplays = 0L
-    var oversizedPlanRequests = 0L
-    var c5PreparedQueries = 0L; var c5NativeQueries = 0L; var c5ReferenceFallbacks = 0L
-}
-
 /** One synchronous owner work quantum; never retained by a frozen result. */
-internal class LoopQueryScratch(private val ap: ApManager, val counts: LoopQueryCounts) {
+internal class LoopQueryScratch(private val ap: ApManager) {
     private data class AdmissionKey(val view: IdentityKey, val policy: IdentityKey, val packet: LoopPacketKey)
     private data class PlanKey(val view: IdentityKey, val exit: PortId?, val policy: IdentityKey,
                                val original: PremiseKey, val templates: List<Pattern>)
@@ -32,16 +24,14 @@ internal class LoopQueryScratch(private val ap: ApManager, val counts: LoopQuery
     fun peekInitials(view: ScopeDemandView, actual: Facts, policy: RestrictedInitialPolicy): Set<AdmittedInitial>? {
         ap.cancellation.checkpoint()
         val key = AdmissionKey(IdentityKey(view), IdentityKey(policy), LoopPacketKey(actual))
-        return admissions[key]?.also { counts.c2Hits++ }
+        return admissions[key]
     }
 
     fun initials(view: ScopeDemandView, actual: Facts, policy: RestrictedInitialPolicy): Set<AdmittedInitial> {
-        ap.cancellation.checkpoint(); counts.c2Queries++
+        ap.cancellation.checkpoint()
         val key = AdmissionKey(IdentityKey(view), IdentityKey(policy), LoopPacketKey(actual))
-        admissions[key]?.let { counts.c2Hits++; return it }
-        counts.c2Native++
+        admissions[key]?.let { return it }
         val answer = view.initials(actual, policy)
-        counts.c2Rows += answer.size
         if (answer.size > 128) return answer
         if (admissions.size == 32) admissions.clear()
         return Collections.unmodifiableSet(LinkedHashSet(answer)).also { admissions[key] = it }
@@ -50,14 +40,10 @@ internal class LoopQueryScratch(private val ap: ApManager, val counts: LoopQuery
     fun plan(view: Any, exit: PortId?, original: PremiseKey, templates: List<Pattern>, policy: RestrictedInitialPolicy,
              prepare: () -> PreparedLocalDataPlan?): PreparedLocalDataPlan? {
         ap.cancellation.checkpoint()
-        if (templates.size > 2048 || original.size > 2048) {
-            counts.planFallbacks++; counts.oversizedPlanRequests++; return null
-        }
+        if (templates.size > 2048 || original.size > 2048) return null
         val key = PlanKey(IdentityKey(view), exit, IdentityKey(policy), original, templates)
-        if (plans.containsKey(key)) { counts.planHits++; return plans[key] }
-        counts.plans++
+        if (plans.containsKey(key)) return plans[key]
         val result = prepare()
-        if (result == null) counts.planFallbacks++
         if (plans.size == 32) plans.clear()
         plans[key] = result
         return result
@@ -109,13 +95,11 @@ internal sealed interface LoopAdmissionProbe {
 /** Negative membership witnesses reject a trial; absence of one never accepts it. */
 internal fun probeLoopAdmissions(ap: ApManager, policy: RestrictedInitialPolicy, actual: Facts,
                                  expected: Set<LoopAdmissionDescriptor>, consumers: List<LoopAdmissionConsumer>,
-                                 scratch: LoopQueryScratch?, counts: LoopQueryCounts): LoopAdmissionProbe {
+                                 scratch: LoopQueryScratch?): LoopAdmissionProbe {
     ap.cancellation.checkpoint()
     // Preflight the complete route set, before running any emitter or cache lookup.
-    if (consumers.any { (it.demand as? LocalAdmissionView)?.supportsScan(actual, policy) != true }) {
-        counts.probeUnsupported++
+    if (consumers.any { (it.demand as? LocalAdmissionView)?.supportsScan(actual, policy) != true })
         return LoopAdmissionProbe.Unsupported
-    }
     val complete = ArrayList<LoopAdmissionDescriptor>()
     for (consumer in consumers) {
         ap.cancellation.checkpoint()
@@ -128,23 +112,16 @@ internal fun probeLoopAdmissions(ap: ApManager, policy: RestrictedInitialPolicy,
             complete += descriptor
             return DemandVisit.CONTINUE
         }
-        counts.c2Queries++
         val cached = scratch?.peekInitials(consumer.demand, actual, policy)
         if (cached != null) {
-            counts.probeCacheHits++
             for (initial in cached) if (offer(InitialEmission(initial.initial.toPattern(), initial.layer)) == DemandVisit.STOP)
                 break
         } else {
-            counts.c2Native++
-            val status = (consumer.demand as LocalAdmissionView).visitInitialEmissions(actual, policy) {
-                counts.c2Rows++
-                offer(it)
-            }
+            val status = (consumer.demand as LocalAdmissionView).visitInitialEmissions(actual, policy) { offer(it) }
             check(status != DemandScan.UNSUPPORTED) { "A preflighted frozen demand view changed capability" }
             check(status != DemandScan.STOPPED || extra != null)
         }
         extra?.let { return LoopAdmissionProbe.Rejected(it) }
     }
-    counts.probeComplete++
     return LoopAdmissionProbe.Complete(LoopAdmissionBundle.fromDescriptors(ap, complete))
 }

@@ -1,7 +1,5 @@
 package org.opentaint.dataflow.bidi
 
-import org.opentaint.dataflow.bidi.store.RelationCensus
-import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
@@ -66,10 +64,8 @@ class DiagonalTypedAdmissionTest {
             val actual = if(usePackets && (offered.nonSubsumable == null || offered.nonSubsumable == offered.root)) {
                 val value = packet(offered)
                 val before = observe(store.all().map { it.second })
-                val census = store.census(RelationCensusCounter(m.cancellation))
                 store.addDiagonal(value)?.flatMap { scalar(it).map { it.second } } ?: run {
                     assertEquals(before,observe(store.all().map { it.second }),"Fallback must precede mutation")
-                    assertEquals(census,store.census(RelationCensusCounter(m.cancellation)),"Fallback must precede mask mutation")
                     scalar(value).flatMap { (key,facts) -> store.addAll(key,facts) }
                 }
             } else store.addAll(initial(),offered)
@@ -127,13 +123,10 @@ class DiagonalTypedAdmissionTest {
             store.addAll(initial(),if(anyFlag)protected(Tail.ANY)else facts(Tail.ANY)).singleOrNull()
             val offered=packet(if(packetFlag)protected(Tail.STAR)else facts(Tail.STAR),
                 m.intern(MarkSet(intArrayOf(t.id,u.id))))
-            val before=store.census(RelationCensusCounter(m.cancellation))
             assertNull(store.addDiagonal(offered))
-            assertEquals(before,store.census(RelationCensusCounter(m.cancellation)))
             val deltas=scalar(offered).mapNotNull { (key,facts) -> store.addAll(key,facts).singleOrNull()?.let { key to it } }
             val expected=if(packetFlag != anyFlag)listOf(t,u)else listOf(u)
             assertEquals(expected,deltas.map { ((it.first.mark)as MarkSlot.Concrete).mark })
-            assertEquals(1+expected.size.toLong(),store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
         }
     }
     @Test fun `different initial base layer and output scope do not acquire cross-coverage`() {
@@ -142,7 +135,6 @@ class DiagonalTypedAdmissionTest {
         assertNotNull(store.addAll(initial(path=listOf(g)),facts(Tail.STAR)).singleOrNull())
         assertNotNull(store.addAll(initial(),facts(Tail.STAR,layer=Layer.NORMAL)).singleOrNull())
         assertNotNull(store.addAll(initial(),facts(Tail.STAR,base=AccessPathBase.Argument(1))).singleOrNull())
-        assertEquals(4,store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
     }
     @Test fun `summary owner uses the same cross-header admission without changing FLOW tail gates`() {
         val owner=FlowBackedSummaries(m)
@@ -165,13 +157,10 @@ class DiagonalTypedAdmissionTest {
             assertNotNull(store.addDiagonal(packet(shared,m.intern(MarkSet(intArrayOf(t.id,u.id))))))
             val beforeU=observe(store.borrow(initial(u)))
             val update=protected(Tail.STAR,e=eh)
-            val before=store.census(RelationCensusCounter(m.cancellation))
             assertNull(store.addDiagonal(packet(update)))
-            assertEquals(before,store.census(RelationCensusCounter(m.cancellation)))
             val delta=assertNotNull(store.addAll(initial(),update).singleOrNull())
             assertEquals(if(sharedFlag) ExclusionSet.Empty else eh,(delta as TaintTree).exclusion)
             assertEquals(beforeU,observe(store.borrow(initial(u))))
-            assertEquals(if(sharedFlag) 2L else 3L,store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
             assertNull(store.addAll(initial(),update).singleOrNull())
         }
     }
@@ -185,12 +174,10 @@ class DiagonalTypedAdmissionTest {
             if(starFirst) {store.addAll(initial(u),star).singleOrNull();store.addAll(initial(),any).singleOrNull()}
             else {store.addAll(initial(),any).singleOrNull();store.addAll(initial(u),star).singleOrNull()}
             store.compact(shape,flow(Tail.ANY))
-            assertEquals(1,store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
             assertNotNull(store.addAll(initial(),facts(Tail.STAR)).singleOrNull())
             store.compact(shape,flow(Tail.STAR))
-            assertEquals(RelationCensus.ZERO, store.census(RelationCensusCounter(m.cancellation)))
+            assertTrue(store.all().none())
             assertNotNull(store.addDiagonal(packet(any)))
-            assertEquals(1,store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
             assertNull(store.addAll(initial(),facts(Tail.STAR)).singleOrNull())
         }
     }

@@ -24,8 +24,7 @@ class CallServiceLifetimeTest {
         MethodAnalysisFixtures().use { f ->
             f.callExpressions[1] = f.callExpression
             val refs = f.refManager.softRefManager("bidi-method-forms")
-            val stats = FormCacheStatistics()
-            val cache = FormsCache<CallPlan>(1, refs, stats) { it.reversed() }
+            val cache = FormsCache<CallPlan>(1, refs) { it.reversed() }
             var builds = 0
             val delegate = f.contexts.forms(f.key)
             val cachedForms = object : MethodForms by delegate {
@@ -54,7 +53,6 @@ class CallServiceLifetimeTest {
             assertEquals(1, f.sentLinks.size)
             assertTrue(f.cuts.isEmpty())
             assertTrue(actor.edges.edgesAt(f.inst(1), initial).none())
-            assertEquals(0L, stats.snapshot().activePins)
             assertEquals(1, refs.cleanup())
             refs.enable()
 
@@ -62,7 +60,6 @@ class CallServiceLifetimeTest {
                 f.run1Fact(AccessPathBase.Return)), 0)
 
             assertEquals(2, builds)
-            assertEquals(0L, stats.snapshot().activePins)
             assertEquals(setOf(initial to Conclusion(f.run1Pattern(AccessPathBase.Return).fact,
                 ExclusionSet.Empty, true)), methodEntries(f.ops, actor.edges.edgesAt(f.inst(1), initial)))
             assertEquals(listOf(Cut.CALL), f.cuts.map { it.first })

@@ -391,8 +391,7 @@ class SummaryStorageProtocolTest {
 
     @Test fun `ordinary cumulative groups stay indexed at all old and new paths in both matching modes`(): Unit {
         for (run in listOf(1, 2, 3)) PipelineFixtures(index = run).use { f ->
-            val statistics = N2Statistics()
-            val directory = CalleeSubscriptions(f.ops, statistics)
+            val directory = CalleeSubscriptions(f.ops)
             val first = f.subscription(f.store.fact(path = listOf(f.store.field("a"))))
             val second = first.copy(added = f.store.fact(path = listOf(f.store.field("b"))))
             assertEquals(first, directory.admit(first)?.fresh)
@@ -407,14 +406,7 @@ class SummaryStorageProtocolTest {
                 assertEquals(f.ops.leaves(first.added).toSet() + f.ops.leaves(second.added).toSet(),
                     f.ops.leaves(candidates.single().added).toSet())
             }
-            val snapshot = statistics.snapshot()
-            assertEquals(2L, snapshot.acceptedDeltas)
-            assertEquals(1L, snapshot.cumulativeGroups)
-            assertEquals(2L, snapshot.indexPostings)
             directory.clear()
-            assertEquals(0L, statistics.snapshot().cumulativeGroups)
-            assertEquals(0L, statistics.snapshot().indexPostings)
-            assertEquals(2L, statistics.snapshot().acceptedDeltas, "The accepted count is cumulative")
         }
     }
 

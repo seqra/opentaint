@@ -251,22 +251,6 @@ class JIRRuleFormsTest : BasicTestUtils() {
     }
 
     @Test
-    fun `optional compilation counters sum actual compact graphs and constants`(): Unit {
-        val statistics = FormCacheStatistics()
-        val counted = org.opentaint.dataflow.jvm.bidi.interp.JIRRuleForms(forms.rules, v.manager,
-            org.opentaint.dataflow.jvm.bidi.interp.RuleErrors(), v.typeFilters, statistics = statistics)
-        counted.predicate("false", RuleConditionRewriter.falseExpr)
-        counted.predicate("true", RuleConditionRewriter.trueExpr)
-        counted.predicate("and", condition(TaintMarkAwareConditionExpr.And(arrayOf(literal(arg0), literal(arg1)))))
-        val snapshot = statistics.snapshot()
-        assertEquals(3L, snapshot.compiledPredicates)
-        assertEquals(5L, snapshot.compiledNodes)
-        assertEquals(2L, snapshot.compiledLeaves)
-        assertEquals(0L, snapshot.accesses)
-        assertEquals(0L, snapshot.buildAttempts)
-    }
-
-    @Test
     fun `empty source action list emits no descriptor but preserves its compiled exit read footprint`(): Unit {
         val rule = v.source(emptyList())
         val builder = MicroEdgeBuilder()

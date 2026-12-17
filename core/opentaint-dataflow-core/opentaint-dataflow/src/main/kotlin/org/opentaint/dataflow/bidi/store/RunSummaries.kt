@@ -34,16 +34,6 @@ class RunSummaryStore(private val m: ApManager, private val handoffCover: Boolea
         }
     }
 
-    fun census(): RelationCensus = census { _, _ -> true }
-
-    fun demandCensus(direction: Direction): RelationCensus =
-        census { premise, layer -> selectedForHandoff(premise, layer, direction) }
-
-    private fun census(include: (PremiseKey, Layer) -> Boolean): RelationCensus {
-        m.cancellation.checkpoint()
-        return backed.census(include)
-    }
-
     /** Borrow the current admitted relation on its actor owner. Consume this view
      * before mutating the store; do not retain a historical Facts snapshot. */
     fun borrow(premise: PremiseKey): Sequence<Facts> {

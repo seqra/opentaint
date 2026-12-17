@@ -10,12 +10,11 @@ import org.opentaint.dataflow.bidi.store.PathTrie
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 
 /** The caller runner owns exact added groups, indexed as the transpose of replay. */
-class CalleeSubscriptions(private val ops: ApOps, private val statistics: N2Statistics? = null) {
+class CalleeSubscriptions(private val ops: ApOps) {
     private val values = SnapshotAddedFacts(ops.manager)
     private val callees = ArrayList<MethodKey>()
     private var index = PathTrie<Int>(ops.manager.cancellation)
     private val zeroParts = LinkedHashMap<CallerRef, Subscription>()
-    private var postings = 0L
     private var visitingQuestion = false
 
     /** A queued replay keeps the established fresh delta, not an old cumulative root. */
@@ -38,18 +37,11 @@ class CalleeSubscriptions(private val ops: ApOps, private val statistics: N2Stat
             check(sub.linkLayer == sub.added.layer) { "The link layer must be the added fact's layer" }
             if (sub.ref in zeroParts) return null
             zeroParts[sub.ref] = sub
-            statistics?.accepted(zeroOnly = true)
             return Admission(sub, -1)
         }
         val update = values.add(sub.ref, sub.linkLayer, sub.added) ?: return null
         if (update.newGroup) callees += sub.callee
-        statistics?.accepted(newGroup = update.newGroup)
-        ops.manager.forEachLeafPosition(update.delta) { base, path ->
-            if (index.add(base, path, update.handle) && statistics != null) {
-                postings++
-                statistics.posted()
-            }
-        }
+        ops.manager.forEachLeafPosition(update.delta) { base, path -> index.add(base, path, update.handle) }
         // This immutable delta is retained only by the pending replay callback.
         return Admission(sub.copy(added = update.delta), update.handle, growth = !update.newGroup)
     }
@@ -107,11 +99,9 @@ class CalleeSubscriptions(private val ops: ApOps, private val statistics: N2Stat
     /** Called only after the runner joins. */
     fun clear() {
         check(!visitingQuestion) { "A live question visit cannot release its input directory" }
-        statistics?.releaseDirectory(values.size, zeroParts.size, postings)
         values.clear()
         callees.clear()
         zeroParts.clear()
         index = PathTrie(ops.manager.cancellation)
-        postings = 0L
     }
 }

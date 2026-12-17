@@ -9,7 +9,6 @@ internal fun emitRestrictedInitials(
     ops: ApOps,
     callee: MethodKey,
     actual: Facts,
-    statistics: N2Statistics? = null,
     links: InitialLinkSink? = null,
 ): List<AdmittedInitial> {
     check(config.restricted)
@@ -25,6 +24,5 @@ internal fun emitRestrictedInitials(
             result.addAll(checkNotNull(config.demand).initials(callee, bounded, config.admissionPolicy, links))
         }
     })
-    statistics?.demandLookupCompleted(result.isNotEmpty())
     return result.toList()
 }

@@ -26,9 +26,8 @@ class Run1ConcreteAnswerOracleTest {
     private val t = f.mark("T")
     private val u = f.mark("U")
 
-    private fun answers(input: Facts, slot: Run1Slot, marks: RequestMarkSet,
-                        counts: RequestBatchStatistics.Counts? = null): Set<InitialAp> = buildSet {
-        forEachConcreteAnswer(ap, input, listOf(RequestedRow(slot, RequestRowView(marks, RequestMarkSet.EMPTY))), counts) { add(it) }
+    private fun answers(input: Facts, slot: Run1Slot, marks: RequestMarkSet): Set<InitialAp> = buildSet {
+        forEachConcreteAnswer(ap, input, listOf(RequestedRow(slot, RequestRowView(marks, RequestMarkSet.EMPTY)))) { add(it) }
     }
 
     @Test
@@ -57,12 +56,10 @@ class Run1ConcreteAnswerOracleTest {
     }
 
     @Test
-    fun `one concrete leaf probes actual marks rather than a wide request set`() {
+    fun `one concrete leaf answers only its actual mark from a wide request set`() {
         val input = f.fact(mark = MarkSlot.Concrete(TaintMark(250)))
-        val counts = RequestBatchStatistics.Counts()
-        val result = answers(input, Run1Slot.Base(b), RequestMarkSet.fromIds(IntArray(500) { it + 1 }), counts)
+        val result = answers(input, Run1Slot.Base(b), RequestMarkSet.fromIds(IntArray(500) { it + 1 }))
         assertEquals(1, result.size)
-        assertEquals(1L, counts.memberScans)
     }
 
     @Test

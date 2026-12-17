@@ -33,14 +33,7 @@ internal class MethodBlockRuntime(
     private val application = LocalRelationApplication(ops, mode)
     private val restriction = LoopOutputRestriction(ops)
     private val liveLocals = port.shared.contexts.blockLiveLocals(key)
-    private val queryCounts = LoopQueryCounts()
-    private val localMatchCounts = if (port.shared.n2Statistics != null) LocalSummaryMatchStatistics() else null
-    private val savedSelectionCounts = if (port.shared.n2Statistics != null) SavedRecordSelectionStatistics() else null
     private var quantumQueries: LoopQueryScratch? = null
-    private var localBoundaryOffers = 0L
-    private var localBoundaryDrops = 0L
-    private var prePublicationLocalOffers = 0L
-    private var prePublicationDeadLocals = 0L
     private val observers = HashMap<Pair<BlockScope, BlockId>, LoopConsumerObservation>()
     private val entries = LinkedHashMap<BlockScope, Entry>()
     private val ready = LinkedHashSet<BlockScope>()
@@ -48,8 +41,6 @@ internal class MethodBlockRuntime(
     private val staticBoundaryRequests by lazy {
         StaticBoundaryInputRequests(ops, mode, ::forEachLocalInput, ::onRequest)
     }
-    private var boundaryLimitOffers = 0L
-    private var boundaryLimitCuts = 0L
     private val methodExit = if (forward) PortId.ROOT_EXIT else PortId.ROOT_ENTRY
     private val controlEntry = if (forward) PortId.ROOT_ENTRY else PortId.ROOT_EXIT
     private val exceptionExit = PortId(-4)
@@ -99,7 +90,7 @@ internal class MethodBlockRuntime(
                 TargetPublicationSink { _, _ -> error("An internal block cannot publish external Targets") }, Binding(this))
                 .also { stateOrNull = it }
         }
-        val links = BlockSummaryLinks(ops, mode, scope, ::onData, ::onTerminal, ::onRequest, localMatchCounts,
+        val links = BlockSummaryLinks(ops, mode, scope, ::onData, ::onTerminal, ::onRequest,
             coverSet = if (forward && config.restricted) ::savedCoverSet else null)
         fun addCompletion(child: BlockId, exit: PortId, original: PremiseKey, value: Facts): List<Facts> {
             val point = ChildPoint(child, exit)
@@ -113,8 +104,7 @@ internal class MethodBlockRuntime(
                     private val childPoint = point
                 }
                 ScopedEdgeStore(ap, directory, config.fieldLimit,
-                    flowBacked = mode.run1 && mode.markMode == MarkMode.FULL,
-                    collectStatistics = port.shared.n2Statistics != null)
+                    flowBacked = mode.run1 && mode.markMode == MarkMode.FULL)
             }
             return store.addAll(point, original, value)
         }
@@ -166,7 +156,7 @@ internal class MethodBlockRuntime(
     /** Call only on the method owner while its counted work reservation is held. */
     fun work(quantum: Int): Boolean {
         check(quantumQueries == null)
-        quantumQueries = LoopQueryScratch(ap, queryCounts)
+        quantumQueries = LoopQueryScratch(ap)
         return try { workQuantum(quantum) } finally {
             quantumQueries?.clear()
             quantumQueries = null
@@ -231,7 +221,6 @@ internal class MethodBlockRuntime(
                 return layout.localIndex(index)
             }
         }
-        override val bodyWork get() = root.sharedBodyWork
         override val sourceHits get() = root.sourceHits
         override val captures get() = root.captures
         override val sinkSeeds get() = root.sinkSeeds
@@ -239,14 +228,8 @@ internal class MethodBlockRuntime(
         override val demand get() = e.demand
         override fun intersectSummary(exit: PortId, original: PremiseKey, raw: Facts): List<Facts>? =
             if (quantumQueries == null) null else intersect(e, exit, original, raw)
-        override fun prepareExit(exit: PortId, base: org.opentaint.dataflow.ap.ifds.AccessPathBase): PreparedExit {
-            val prepared = preparedExits.getOrPrepare(e.scope, exit, base)
-            if (base is org.opentaint.dataflow.ap.ifds.AccessPathBase.LocalVar) {
-                prePublicationLocalOffers++
-                if (prepared === PreparedExit.DeadData) prePublicationDeadLocals++
-            }
-            return prepared
-        }
+        override fun prepareExit(exit: PortId, base: org.opentaint.dataflow.ap.ifds.AccessPathBase): PreparedExit =
+            preparedExits.getOrPrepare(e.scope, exit, base)
         override fun schedule() { ready += scope; port.enqueue(root) }
         override fun start(state: BlockRunState, original: InitialAp, value: Facts) {
             check(original.isZero || e.starts.size <= 1 || layout.normalExit(scope.entry) != null) { "A DATA initial has one exact entry target" }
@@ -349,11 +332,6 @@ internal class MethodBlockRuntime(
         val childEntry = entry(scope)
         if (methodStart) childEntry.methodStarts += target
         val link = LocalLink(parent.scope, logical, original, value.layer, scope)
-        if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-offer") {
-            catalog(ap); text("parent", parent.scope.toString()); text("child", scope.toString())
-            number("point", logical.ordinal); number("target", target)
-            premise("P", original); facts("offered", value)
-        }
         replaySaved(childEntry, link, value)
         val admission = if (config.run1) null else childEntry.demand!!.admission(value, config.admissionPolicy)
         val initials = admission?.initials
@@ -424,7 +402,7 @@ internal class MethodBlockRuntime(
     }
 
     private fun savedRows(scope: BlockScope, actual: Facts): Sequence<SavedRecordSelection> =
-        selectSavedRecords(config.records, key, scope, actual, ops, config.direction, savedSelectionCounts).asSequence()
+        selectSavedRecords(config.records, key, scope, actual, ops, config.direction).asSequence()
 
     private fun replaySaved(child: Entry, link: LocalLink, actual: Facts) {
         for (selected in savedRows(child.scope, actual)) {
@@ -433,7 +411,6 @@ internal class MethodBlockRuntime(
             if (record.direction == config.direction) {
                 preparedExits.getOrPrepare(child.scope, if (isEmptyBlock(child.scope.block)) child.scope.entry else exit,
                     record.conclusion.base)
-                savedSelectionCounts?.let { it.replayDirectMatches++ }
                 // K8 (spec/summary-application.md §3.1): the loop replay reads the record from above.
                 val lanes = application.matchRecordFromAbove(actual, link.original, record) ?: continue
                 for (scalar in annotatedLoopScalars(ops, record.conclusion)) {
@@ -465,13 +442,6 @@ internal class MethodBlockRuntime(
     private fun applySavedView(child: Entry, link: LocalLink, actual: Facts, exit: PortId,
                                view: RecordLeafView, protected: Boolean) {
         preparedExits.getOrPrepare(child.scope, if (isEmptyBlock(child.scope.block)) child.scope.entry else exit, view.result.fact.base)
-        if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-reversed-record") {
-            catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
-            number("exit", exit.ordinal); number("point", link.point.ordinal)
-            premise("P", link.original); facts("offered", actual)
-            pattern("I", view.premise); pattern("O", Pattern(view.result.fact, view.result.exclusion))
-            flag("resultDemand", view.result.demand); flag("protected", protected)
-        }
         val needsGate = viewGate(view)
         application.applyRecordView(actual, link.original, view, protected, object : LocalRelationOut {
             override fun data(original: PremiseKey, value: Facts) = onApplied(link, exit, needsGate, original, value, null)
@@ -534,11 +504,6 @@ internal class MethodBlockRuntime(
 
     private fun onData(link: LocalLink, exit: PortId, row: PremiseKey, geometry: Pattern,
                        original: PremiseKey, value: Facts, coverLeaf: Facts?) {
-        if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-relation") {
-            catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
-            number("exit", exit.ordinal); number("point", link.point.ordinal)
-            premise("I", row); pattern("O", geometry); premise("P", original); facts("applied", value)
-        }
         onApplied(link, exit, rowGate(row, geometry), original, value, coverLeaf)
     }
 
@@ -548,24 +513,11 @@ internal class MethodBlockRuntime(
         val child = layout[link.child.block]
         val completionExit = if (isEmptyBlock(child.id)) link.point else exit
         val routes = preparedExits.getOrPrepare(link.child, completionExit, value.base)
-        if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-applied") {
-            catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
-            number("exit", exit.ordinal); number("point", completionExit.ordinal)
-            premise("P", original); facts("value", value); flag("needsGate", needsGate)
-            text("prepared", routes.javaClass.simpleName)
-        }
         if (routes === PreparedExit.DeadData) return
         // Reuse the ordinary global AP bound before a local result is stored
         // or offered onward. A saved relation can add its own prefix to the
         // caller suffix, just as a real call summary does. This is not a new
         // loop cut and does not invoke a physical instruction/rule cut hook.
-        boundaryLimitOffers++
-        val depth = when (value) {
-            is Reach -> 0
-            is FlowTree -> value.root.boundedDepth
-            is TaintTree -> value.root.boundedDepth
-        }
-        if (depth > config.fieldLimit) boundaryLimitCuts++
         ops.limit(value, config.fieldLimit, object : ApOut {
             override fun result(bounded: Facts) {
                 val values = if (!child.isLoop || exit.ordinal < 0) listOf(bounded) else
@@ -578,11 +530,6 @@ internal class MethodBlockRuntime(
                             observe(parent, child, exit, original, candidate, bundle)
                         }))
                 for (kept in values) {
-                    if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-kept") {
-                        catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
-                        number("exit", exit.ordinal); number("point", completionExit.ordinal)
-                        premise("P", original); facts("kept", kept)
-                    }
                     // Rule SA2: a DEMAND value of a covered leaf loses the part that the saved values of the same
                     // leaf cover at this exit; a null remainder adds no completion.
                     val covered = if (coverLeaf != null && kept is TaintTree && kept.layer == Layer.DEMAND &&
@@ -590,12 +537,6 @@ internal class MethodBlockRuntime(
                         crossLayerRemaining(ap, kept, savedCoverSet(link, coverLeaf, exit).asSequence()) ?: continue
                     else kept
                     val fresh = parent.addCompletion(child.id, completionExit, original, covered)
-                    if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-completion") {
-                        catalog(ap); text("parent", link.parent.toString()); text("child", link.child.toString())
-                        number("exit", exit.ordinal); number("point", completionExit.ordinal)
-                        premise("P", original); facts("offered", covered); flag("fresh", fresh.isNotEmpty())
-                        fresh.forEachIndexed { index, delta -> facts("delta$index", delta) }
-                    }
                     for (delta in fresh) queue { routeCompleted(parent, child, link, exit, original, delta, routes) }
                 }
             }
@@ -764,47 +705,37 @@ internal class MethodBlockRuntime(
     private fun directedRoute(portId: PortId): MethodBlockRoute =
         routesByPort[portId] ?: error("Unknown directed block port $portId")
 
-    private fun keepAlongRoute(route: MethodBlockRoute, value: Facts, count: Boolean = true): Boolean {
+    private fun keepAlongRoute(route: MethodBlockRoute, value: Facts): Boolean {
         val local = value.base as? org.opentaint.dataflow.ap.ifds.AccessPathBase.LocalVar ?: return true
-        if (count) localBoundaryOffers++
         // The actual endpoint handler must run before filtering its completed DATA.
-        val keep = isRootEnd(route.to) || route.to == originalEntry ||
+        return isRootEnd(route.to) || route.to == originalEntry ||
             liveLocals?.mayFollow(!forward, route, local.idx) != false
-        if (!keep && count) localBoundaryDrops++
-        return keep
     }
 
-    private fun keepLocalConclusion(exit: PortId, value: Facts, count: Boolean = true): Boolean {
+    private fun keepLocalConclusion(exit: PortId, value: Facts): Boolean {
         if (value.base !is org.opentaint.dataflow.ap.ifds.AccessPathBase.LocalVar) return true
-        if (count) localBoundaryOffers++
         // Synthetic/unknown interfaces retain the native path until a real
         // continuation is available. A missing mask is not an empty mask.
         if (exit.ordinal < 0 || liveLocals == null) return true
         val normal = layout.normalExit(exit)
         if (normal == null && exit !in routesByPort) return true
-        val keep = deliveryRoutes(exit).any { keepAlongRoute(it, value, count = false) }
-        if (!keep && count) localBoundaryDrops++
-        return keep
+        return deliveryRoutes(exit).any { keepAlongRoute(it, value) }
     }
 
     private fun plan(parent: Entry, exit: PortId, original: PremiseKey, templates: List<Pattern>): PreparedLocalDataPlan? {
         val scratch = quantumQueries ?: return null
         val view: Any = if (parent.rootEntry) checkNotNull(config.demand) else checkNotNull(parent.demand)
         return scratch.plan(view, exit, original, templates, config.admissionPolicy) {
-            if (parent.rootEntry) checkNotNull(config.demand).prepareDataPlan(key, templates, config.admissionPolicy) { queryCounts.planChecks++ }
-            else (parent.demand as? PreparedScopeDemandView)?.prepareDataPlan(exit, templates, config.admissionPolicy) { queryCounts.planChecks++ }
+            if (parent.rootEntry) checkNotNull(config.demand).prepareDataPlan(key, templates, config.admissionPolicy)
+            else (parent.demand as? PreparedScopeDemandView)?.prepareDataPlan(exit, templates, config.admissionPolicy)
         }
     }
 
     private fun intersect(parent: Entry, exit: PortId, original: PremiseKey, value: Facts): List<Facts> {
         if (value !is Reach && !original.isZero && original.size <= 2048) {
             val prepared = plan(parent, exit, original, original.members.map { it.toPattern() })
-            if (prepared != null) {
-                prepared.intersect(original, value)?.let { queryCounts.c5PreparedQueries++; return it }
-                queryCounts.c5ReferenceFallbacks++
-            }
+            if (prepared != null) prepared.intersect(original, value)?.let { return it }
         }
-        queryCounts.c5NativeQueries++
         return if (parent.rootEntry) checkNotNull(config.demand).intersect(key, original, value, config.admissionPolicy)
             else checkNotNull(parent.demand).intersect(exit, original, value, config.admissionPolicy)
     }
@@ -820,9 +751,7 @@ internal class MethodBlockRuntime(
             original.isFlow && record.conclusion !is FlowTree) return false
         val templates = normalizedOriginalTemplates(original, flow = original.isFlow)
         val prepared = plan(parent, saved.enclosingExit, original, templates) ?: return false
-        if (!prepared.emptyForBase(record.conclusion.base)) return false
-        queryCounts.emptyReplays++
-        return true
+        return prepared.emptyForBase(record.conclusion.base)
     }
 
     private fun observe(parent: Entry, loop: MethodBlock, exit: PortId,
@@ -840,16 +769,16 @@ internal class MethodBlockRuntime(
         val adjacentDemands = adjacentScopes.associateWith { checkNotNull(config.demand).scope(key, it) }
         val repeatDemands = repeatScopes.associateWith { checkNotNull(config.demand).scope(key, it) }
         fun initials(scope: BlockScope, demand: ScopeDemandView, actual: Facts): Set<AdmittedInitial> {
-            if (!keepLocalConclusion(scope.entry, actual, count = false)) return emptySet()
+            if (!keepLocalConclusion(scope.entry, actual)) return emptySet()
             quantumQueries?.let { return it.initials(demand, actual, config.admissionPolicy) }
-            ap.cancellation.checkpoint(); queryCounts.c2Queries++; queryCounts.c2Native++
-            return demand.initials(actual, config.admissionPolicy).also { queryCounts.c2Rows += it.size }
+            ap.cancellation.checkpoint()
+            return demand.initials(actual, config.admissionPolicy)
         }
         val admissionConsumers = buildList {
             for ((family, demands) in listOf(LoopAdmissionFamily.ADJACENT to adjacentDemands,
                                              LoopAdmissionFamily.REPEAT to repeatDemands))
                 for ((scope, demand) in demands) add(LoopAdmissionConsumer(scope, family, demand) { actual ->
-                    keepLocalConclusion(scope.entry, actual, count = false)
+                    keepLocalConclusion(scope.entry, actual)
                 })
         }
         val enclosingDemand = parent.demand
@@ -871,82 +800,15 @@ internal class MethodBlockRuntime(
                     LoopLabelledAdmission(scope, LoopAdmissionFamily.ADJACENT, it) } } },
                 { repeatDemands.flatMap { (scope, demand) -> initials(scope, demand, actual).map {
                     LoopLabelledAdmission(scope, LoopAdmissionFamily.REPEAT, it) } } }) },
-            keepEnclosingData = { output, actual -> keepLocalConclusion(output, actual, count = false) },
+            keepEnclosingData = { output, actual -> keepLocalConclusion(output, actual) },
             skipEmptyDataReplay = { pr, actual, saved -> skipEmptyDataReplay(parent, pr, actual, saved) },
             probeAdmissions = { actual, expected ->
-                probeLoopAdmissions(ap, config.admissionPolicy, actual, expected, admissionConsumers, quantumQueries, queryCounts)
+                probeLoopAdmissions(ap, config.admissionPolicy, actual, expected, admissionConsumers, quantumQueries)
             })
         LoopConsumerObservation(ops, mode, views)
         }
         val observation = observer.observe(original, value, completedBundle)
-        if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "loop-observation") {
-            catalog(ap); text("parent", parent.scope.toString()); number("loop", loop.id.ordinal)
-            number("exit", exit.ordinal); premise("P", original); facts("F", value)
-            number("adjacentCount", observation.adjacentInitials.size)
-            number("repeatCount", observation.repeatInitials.size)
-            number("labelCount", observation.labelledAdmissions.size)
-            number("enclosingCount", observation.enclosingResults.size)
-            for ((index, admitted) in observation.adjacentInitials.withIndex()) {
-                premise("adjacent${index}Initial", admitted.initial); text("adjacent${index}Layer", admitted.layer.name)
-            }
-            for ((index, admitted) in observation.repeatInitials.withIndex()) {
-                premise("repeat${index}Initial", admitted.initial); text("repeat${index}Layer", admitted.layer.name)
-            }
-            for ((index, labelled) in observation.labelledAdmissions.withIndex()) {
-                text("label${index}Scope", labelled.scope.toString()); text("label${index}Family", labelled.family.name)
-                premise("label${index}Initial", labelled.admitted.initial); text("label${index}Layer", labelled.admitted.layer.name)
-            }
-            for ((index, result) in observation.enclosingResults.withIndex()) when (result) {
-                is LoopEnclosingResult.Data -> {
-                    text("result${index}Scope", result.scope.toString()); number("result${index}Exit", result.exit.ordinal)
-                    premise("result${index}P", result.original); pattern("result${index}F", result.member.pattern)
-                    text("result${index}Layer", result.member.layer.name); flag("result${index}Protected", result.member.nonSubsumable)
-                }
-                is LoopEnclosingResult.Terminal -> {
-                    text("result${index}Scope", result.scope.toString()); number("result${index}Exit", result.exit.ordinal)
-                    premise("result${index}P", result.original); text("result${index}Target", result.target.toString())
-                }
-            }
-        }
         return observation
-    }
-
-    /** Barrier-only scalar census. It retains no edge, premise or form snapshot. */
-    fun diagnosticStatistics(): String {
-        val counts = restriction.statistics
-        val gapDetails = if (layout.normalExitGaps.isEmpty()) "" else " normalGapDetails=" +
-            layout.normalExitGaps.joinToString("|") {
-                "${it.loop.ordinal}:headers[${it.headers.joinToString(",")}]:continuations[${it.continuations.joinToString(",")}]"
-            }
-        return "layoutBlocks=${layout.blocks.size} loops=${layout.blocks.count { it.isLoop }} " +
-            "normalExitGaps=${layout.normalExitGaps.size} " +
-            "maxDepth=${layout.blocks.maxOfOrNull { it.depth } ?: 0} entryScopes=${entries.size} " +
-            "instantiatedStates=${entries.values.count { it.stateOrNull != null }} " +
-            "liveInputGroups=${entries.values.sumOf { it.links.inputGroups.toLong() }} " +
-            "completionPoints=${entries.values.sumOf { it.completions.size.toLong() }} " +
-            "boundaryLimitOffers=$boundaryLimitOffers boundaryLimitCuts=$boundaryLimitCuts " +
-            "localBoundaryOffers=$localBoundaryOffers localBoundaryDrops=$localBoundaryDrops " +
-            "prePublicationLocalOffers=$prePublicationLocalOffers prePublicationDeadLocals=$prePublicationDeadLocals " +
-            "localMasks=${liveLocals?.retainedMasks ?: 0} localMaskWords=${liveLocals?.retainedWords ?: 0} " +
-            "c2Queries=${queryCounts.c2Queries} c2Hits=${queryCounts.c2Hits} c2Native=${queryCounts.c2Native} c2Rows=${queryCounts.c2Rows} " +
-            "probeUnsupported=${queryCounts.probeUnsupported} probeComplete=${queryCounts.probeComplete} probeCacheHits=${queryCounts.probeCacheHits} " +
-            "c5Plans=${queryCounts.plans} c5PlanChecks=${queryCounts.planChecks} c5PlanHits=${queryCounts.planHits} c5PlanFallbacks=${queryCounts.planFallbacks} " +
-            "oversizedPlanRequests=${queryCounts.oversizedPlanRequests} c5PreparedQueries=${queryCounts.c5PreparedQueries} " +
-            "c5NativeQueries=${queryCounts.c5NativeQueries} c5ReferenceFallbacks=${queryCounts.c5ReferenceFallbacks} " +
-            "emptyDataReplays=${queryCounts.emptyReplays} " +
-            "offers=${counts.offers} bypasses=${counts.bypasses} scalars=${counts.scalarQueries} " +
-            "observations=${counts.observations} trials=${counts.trials} earlyRejectedTrials=${counts.earlyRejectedTrials} drops=${counts.drops} " +
-            "cuts=${counts.cuts} rawFallbacks=${counts.rawFallbacks} " +
-            (localMatchCounts?.diagnosticStatistics()?.plus(" ") ?: "") +
-            (savedSelectionCounts?.diagnosticStatistics()?.plus(" ") ?: "") +
-            "preparedExitEntries=${preparedExits.preparations} preparedExitTargetMasks=${preparedExits.targetMaskBuilds}" + gapDetails
-    }
-
-    /** Numeric-only snapshots at the owner barrier; no completion facts escape. */
-    fun completionScalarStatistics(): Sequence<ScalarIdentityStatistics> = sequence {
-        for (entry in entries.values) for (store in entry.completions.values) {
-            store.scalarStatisticsSnapshot()?.let { yield(it) }
-        }
     }
 
     fun forEachLocalInput(scope: BlockScope, visit: (LocalLink, Facts) -> Unit) {

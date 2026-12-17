@@ -10,7 +10,7 @@ class LoopBlockLifecycleTest {
     private val graph = listOf(listOf(1), listOf(2), listOf(2, 3), emptyList())
 
     @Test fun `frozen method gauges include all scoped caches and scalar stores without retaining child state`() {
-        MethodAnalysisFixtures(graph, normalExit = 3, n2Statistics = N2Statistics()).use { f ->
+        MethodAnalysisFixtures(graph, normalExit = 3).use { f ->
             val actor = f.core()
             actor.addRootZero()
             actor.addInitial(f.manager.initial(f.run1Pattern()))
@@ -25,12 +25,6 @@ class LoopBlockLifecycleTest {
             val expectedVisited = rootCache.visitedNodes + caches.sumOf { it.visited }
             val expectedDestinations = rootCache.destinations + caches.sumOf { it.destinations }
             val expectedWidth = maxOf(rootCache.maxWidth, caches.maxOf { it.maxWidth })
-            val completionSnapshots = actor.blockRuntime!!.completionScalarStatistics().toList()
-            assertTrue(completionSnapshots.isNotEmpty(), "The control must include real composite completion storage")
-            val snapshots = (listOf(actor) + children).mapNotNull { it.edges.scalarStatisticsSnapshot() } + completionSnapshots
-            val compact = snapshots.sumOf { it.compactPoints }
-            val full = snapshots.sumOf { it.fullPoints }
-            val words = snapshots.sumOf { it.bitWords }
             val steps = actor.steps
             actor.freeze()
             assertEquals(expectedHits, actor.cfgDeliveryHits)
@@ -38,15 +32,7 @@ class LoopBlockLifecycleTest {
             assertEquals(expectedVisited, actor.cfgDeliveryVisitedNodes)
             assertEquals(expectedDestinations, actor.cfgDeliveryDestinations)
             assertEquals(expectedWidth, actor.cfgDeliveryMaxWidth)
-            val frozen = assertNotNull(actor.scalarIdentityStatistics)
-            assertEquals(compact, frozen.compactPoints)
-            assertEquals(full, frozen.fullPoints)
-            assertEquals(words, frozen.bitWords)
             assertEquals(steps, actor.steps)
-            val body = assertNotNull(actor.bodyWorkSnapshot)
-            assertTrue(body.blockCandidatePackets > 0)
-            assertEquals(body.candidatePackets, body.methodCandidatePackets + body.blockCandidatePackets,
-                "Internal boundaries must not be presented as only public-method candidate work")
             assertNull(actor.blockRuntime)
             assertNull(actor.rootRouting)
             assertEquals(listOf(BlockScope.ROOT), actor.joinedBlockStates().map { it.first })

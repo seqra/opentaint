@@ -18,8 +18,6 @@ import org.opentaint.dataflow.bidi.store.RequestMarkSet
 /** Historical a80 request protocol laws. This fixture is not the selected grouped/direct engine. */
 internal class HistoricalRun1RequestPipelineFixtures(val steps: ProtocolSteps = ProtocolSteps.Inline) : AutoCloseable {
     val f = HistoricalPipelineFixtures(limit = 1, protocol = steps)
-    val statistics = Run1AbstractionStatistics()
-    val batchStatistics = RequestBatchStatistics()
     val events = ArrayDeque<RunEvent>()
     val sent = ArrayList<RunEvent>()
     val initialObservations = ArrayList<Pair<MethodKey, InitialAp>>()
@@ -51,8 +49,6 @@ internal class HistoricalRun1RequestPipelineFixtures(val steps: ProtocolSteps = 
     }
 
     private val port = object : SubscriptionPort by f.port {
-        override val abstractionStatistics get() = this@HistoricalRun1RequestPipelineFixtures.statistics
-        override val requestBatchStatistics get() = batchStatistics
         override fun summaryStorage(key: MethodKey): SummaryStorage = storage(key)
         override fun post(event: RunEvent.ChangedRequests): Boolean {
             if (!acceptNotifications) return false

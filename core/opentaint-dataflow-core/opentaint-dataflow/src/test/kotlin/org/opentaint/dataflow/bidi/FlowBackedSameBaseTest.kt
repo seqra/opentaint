@@ -1,6 +1,5 @@
 package org.opentaint.dataflow.bidi
 
-import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
@@ -68,9 +67,7 @@ class FlowBackedSameBaseTest {
         store.addAll(concrete, marked(listOf(listOf(f), listOf(f, g), listOf(h)))).singleOrNull()
         store.compact(abstract, flow())
         assertTrue(store.borrow(concrete).none())
-        val before = store.census(RelationCensusCounter(m.cancellation))
         store.compact(abstract, flow())
-        assertEquals(before, store.census(RelationCensusCounter(m.cancellation)), "Repeated compaction is not new marked work")
     }
 
     @Test

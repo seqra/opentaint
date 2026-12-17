@@ -25,7 +25,7 @@ class MethodIdentityStorageTest {
             val choices = initials + initials.filterIsInstance<TaintTree>().map { it.withProtection(it.root) }
             // Exhaust every event sequence of length three: plain repeats and late protection upgrades.
             for (a in choices) for (b in choices) for (c in choices) {
-                val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, collectStatistics = true)
+                val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2)
                 val reference = ConclusionGroup(m, m.newInterners())
                 val node = fixture.inst(1)
                 for (offered in listOf(a, b, c, a)) {
@@ -58,7 +58,7 @@ class MethodIdentityStorageTest {
                     leaf(p(g), Tail.STAR, mu, firstLayer, ex(h))),
             )
             for (other in competing) {
-                val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, collectStatistics = true)
+                val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2)
                 val reference = ConclusionGroup(m, m.newInterners())
                 val node = fixture.inst(1)
                 val untouched = fixture.inst(2)
@@ -69,9 +69,6 @@ class MethodIdentityStorageTest {
                     assertEquals(annotated(reference.all()), annotated(store.edgesAt(node, key).map { it.second }))
                 }
                 assertEquals(setOf(annotated(original)), annotated(store.edgesAt(untouched, key).map { it.second }))
-                val statistics = assertNotNull(store.scalarStatisticsSnapshot())
-                assertEquals(1L, statistics.fullPoints)
-                assertEquals(1L, statistics.compactNormal + statistics.compactDemand)
             }
         }
     }
@@ -80,7 +77,7 @@ class MethodIdentityStorageTest {
     fun `whole stored images remain queryable and unsupported multi-premises stay full`(): Unit = with(v) {
         val key = premise(p(f), Tail.STAR, mt)
         val identity = initialImage(m, key, Layer.NORMAL, false)
-        val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, collectStatistics = true)
+        val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2)
         val node = fixture.inst(1)
         store.addAll(node, key, identity).singleOrNull()
         val query = fixture.pattern(path = p(f), tail = Tail.STAR)
@@ -89,9 +86,6 @@ class MethodIdentityStorageTest {
         val nd = nd()
         store.addAll(node, nd, identity).singleOrNull()
         assertEquals(setOf(key to identity, nd to identity), store.edgesAt(node).toSet())
-        val statistics = assertNotNull(store.scalarStatisticsSnapshot())
-        assertEquals(1L, statistics.compactNormal)
-        assertEquals(1L, statistics.fullPoints)
     }
 
     @Test
@@ -122,45 +116,9 @@ class MethodIdentityStorageTest {
     }
 
     @Test
-    fun `unique compact points count layer overlap once without changing layer membership gauges`(): Unit = with(v) {
-        val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, collectStatistics = true)
-        assertEquals(0L, assertNotNull(store.scalarStatisticsSnapshot()).compactPoints)
-        val key = premise(p(f), Tail.STAR, mt)
-        val normal = initialImage(m, key, Layer.NORMAL, false)
-        val demand = initialImage(m, key, Layer.DEMAND, false)
-        store.addAll(fixture.inst(1), key, normal).singleOrNull()
-        store.addAll(fixture.inst(1), key, demand).singleOrNull()
-        store.addAll(fixture.inst(2), key, normal).singleOrNull()
-        store.addAll(fixture.inst(3), key, demand).singleOrNull()
-        val both = assertNotNull(store.scalarStatisticsSnapshot())
-        assertEquals(3L, both.compactPoints)
-        assertEquals(2L, both.compactNormal)
-        assertEquals(2L, both.compactDemand)
-        assertEquals(4L, both.compactTaint)
-        // Promoting the shared point removes one cell and both layer memberships.
-        store.addAll(fixture.inst(1), key, pack(leaf(p(g)))).singleOrNull()
-        val promoted = assertNotNull(store.scalarStatisticsSnapshot())
-        assertEquals(2L, promoted.compactPoints)
-        assertEquals(1L, promoted.compactNormal)
-        assertEquals(1L, promoted.compactDemand)
-        assertEquals(1L, promoted.fullPoints)
-    }
-
-    @Test
-    fun `statistics disabled path remains absent before and after admissions`(): Unit = with(v) {
-        val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2)
-        assertNull(store.scalarStatisticsSnapshot())
-        val key = premise(p(f), Tail.STAR, mt)
-        store.addAll(fixture.inst(1), key, initialImage(m, key, Layer.NORMAL, false)).singleOrNull()
-        assertNull(store.scalarStatisticsSnapshot())
-        store.addAll(fixture.inst(1), key, pack(leaf(p(g)))).singleOrNull()
-        assertNull(store.scalarStatisticsSnapshot())
-    }
-
-    @Test
     fun `packed path and reach bits retain their current storage and delta behavior`(): Unit = with(v) {
         val key = premise(p(f), Tail.STAR, mt)
-        val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, flowBacked = true, collectStatistics = true)
+        val store = MethodEdgeStore(m, fixture.method, fixture.lm, 2, flowBacked = true)
         val node = fixture.inst(1)
         val identity = initialImage(m, key, Layer.NORMAL, false)
         assertNotNull(store.addAll(node, key, identity).singleOrNull())
@@ -168,6 +126,5 @@ class MethodIdentityStorageTest {
         assertSame(Reach.NORMAL, store.addAll(node, key, Reach.NORMAL).singleOrNull())
         assertNull(store.addAll(node, key, Reach.NORMAL).singleOrNull())
         assertEquals(setOf(key to identity, key to Reach.NORMAL), store.edgesAt(node).toSet())
-        assertEquals(0L, assertNotNull(store.scalarStatisticsSnapshot()).compactNormal)
     }
 }

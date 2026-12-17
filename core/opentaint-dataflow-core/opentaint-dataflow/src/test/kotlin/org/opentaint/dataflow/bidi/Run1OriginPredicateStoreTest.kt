@@ -130,18 +130,15 @@ class Run1OriginPredicateStoreTest {
 
     @Test fun `late origins and late zero emit once while checked annotation growth emits no fixed arm`() {
         val predicate = build { b, l -> b.and(listOf(l[0], l[1])) }
-        val statistics = FormCacheStatistics()
-        val store = Run1OriginPredicateStore(manager, statistics)
+        val store = Run1OriginPredicateStore(manager)
         val a = input(0).copy(facts = fixture.fact(base = AccessPathBase.Argument(0)))
         val b = input(1).copy(facts = fixture.fact(base = AccessPathBase.Argument(1)))
         assertTrue(store.accept(predicate, 0, a).isEmpty())
         assertEquals(setOf(origin(0), origin(1)), store.accept(predicate, 1, b).map { it.initial }.toSet())
         val growth = a.copy(facts = fixture.fact(base = AccessPathBase.Argument(0), path = listOf(fixture.field("child"))))
         assertTrue(store.accept(predicate, 0, growth).isEmpty())
-        val afterGrowth = statistics.snapshot()
         assertTrue(store.accept(predicate, 0, growth).isEmpty())
         assertTrue(store.accept(predicate, 0, a).isEmpty())
-        assertEquals(afterGrowth, statistics.snapshot(), "Unchanged accepted input cannot reschedule parents")
         assertEquals(listOf(origin(2)), store.accept(predicate, 0, a.copy(premise = origin(2))).map { it.initial })
         assertEquals(listOf(origin(1) to Layer.NORMAL), store.accept(predicate, 0, a.copy(premise = manager.zero))
             .map { it.initial to it.layer }, "A new ZERO choice completes the older second origin")
@@ -189,8 +186,7 @@ class Run1OriginPredicateStoreTest {
 
     @Test fun `many origins retain one supported shape per header not an origin product`() {
         val predicate = build { b, l -> b.and(l) }
-        val statistics = FormCacheStatistics()
-        val store = Run1OriginPredicateStore(manager, statistics)
+        val store = Run1OriginPredicateStore(manager)
         val observed = HashSet<Pair<InitialAp, Layer>>()
         val count = 64
         for (leaf in predicate.leaves.indices) repeat(count) { index ->
@@ -201,14 +197,9 @@ class Run1OriginPredicateStoreTest {
         assertEquals((0 until count).map(::origin).toSet(), observed.map { it.first }.toSet())
         assertEquals((0 until count).map { origin(it) to Layer.NORMAL }.toSet(),
             observed.filter { it.second == Layer.NORMAL }.toSet())
-        val counts = statistics.snapshot()
-        assertEquals(5L, counts.observedSupportShapes, "Four leaf domains plus their AND root")
-        assertEquals(5L, counts.observedProofRecords)
-        val stable = statistics.snapshot()
         for (leaf in predicate.leaves.indices) repeat(count) { index ->
             store.add(rule, statement, predicate, leaf, input(index)) { fail("Duplicate input cannot publish") }
         }
-        assertEquals(stable, statistics.snapshot())
         val sets = manager.javaClass.getDeclaredField("premiseSets").apply { isAccessible = true }.get(manager) as Map<*, *>
         assertTrue(sets.isEmpty(), "Factored roots cannot create executable ND premises")
     }

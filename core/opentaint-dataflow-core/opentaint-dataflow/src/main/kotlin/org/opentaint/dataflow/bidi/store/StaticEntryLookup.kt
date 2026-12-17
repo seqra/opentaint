@@ -10,12 +10,9 @@ internal class StaticEntryLookup(
     private val completion: FrozenCompletion,
     private val actual: List<Pattern>,
     private val out: InitialDemandResults,
-    private val stats: DemandQueryStatistics?,
 ) {
-    private fun joins(output: Pattern, input: Pattern): Boolean {
-        stats?.add(6)
-        return staticAnchor(ap, output) == staticAnchor(ap, input) && overlap(output, input)
-    }
+    private fun joins(output: Pattern, input: Pattern): Boolean =
+        staticAnchor(ap, output) == staticAnchor(ap, input) && overlap(output, input)
     fun directLocal() {
         val view = completion.local(method)
         for (leaf in actual) for (entry in view.entries(leaf)) {
@@ -26,7 +23,6 @@ internal class StaticEntryLookup(
 
     /** Remote search starts afresh. No local visited bit can hide remote adjacency. */
     fun search(visible: Boolean, covered: () -> Boolean) {
-        stats?.add(if (visible) 2 else 1)
         val view = if (visible) completion.visible(method) else completion.local(method)
         for (leaf in actual) {
             ap.cancellation.checkpoint()
@@ -60,7 +56,6 @@ internal class StaticEntryLookup(
             val value = geometry(p)
             val seen = if (isForward) seenForward else seenBackward
             if (!seen.add(value)) return false
-            stats?.add(5)
             val opposite = if (isForward) backwardLocations else forwardLocations
             var meeting = false
             opposite.visitAroundWhile(STATIC, value.fact.path.toIntArray()) { other ->
@@ -93,7 +88,6 @@ internal class StaticEntryLookup(
                 if (rootsOpen) {
                     if (roots.hasNext()) {
                         estimatedRoots = maxOf(0, estimatedRoots - 1)
-                        stats?.add(4)
                         if (admit(roots.next(), true)) return true
                     } else { rootsOpen = false; estimatedRoots = 0 }
                 }

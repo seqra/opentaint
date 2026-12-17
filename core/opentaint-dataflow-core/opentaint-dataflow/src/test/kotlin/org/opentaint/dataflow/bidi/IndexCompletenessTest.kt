@@ -404,8 +404,7 @@ class IndexCompletenessTest {
         val f = StoreFixtures()
         val a = f.field("a")
         val b = f.field("b")
-        val statistics = N2Statistics()
-        val index = CalleeSubscriptions(f.ops, statistics)
+        val index = CalleeSubscriptions(f.ops)
         val root = sub(f, f.fact(tail = Tail.STAR, mark = MarkSlot.STAR))
         val deeper = root.copy(added = f.fact(path = listOf(a), tail = Tail.STAR, mark = MarkSlot.STAR))
         assertEquals(root, index.admit(root)?.fresh)
@@ -430,8 +429,6 @@ class IndexCompletenessTest {
         val accepted = listOf(root, deeper) + variants
         val expectedGroups = cumulative(f, accepted)
         assertEquals(accepted.size - 1, expectedGroups.size, "Root and descendant share one exact group")
-        assertEquals(accepted.size.toLong(), statistics.snapshot().acceptedDeltas)
-        assertEquals(expectedGroups.size.toLong(), statistics.snapshot().cumulativeGroups)
         for (mode in modes) {
             val delivered = delivery(f, index, listOf(pub), mode)
             assertEquals(scan(f, listOf(pub), expectedGroups, mode), delivered)

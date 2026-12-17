@@ -62,7 +62,6 @@ class PreparedSummaryFallbackTest {
             override val size=0
             override fun index(point: CommonInst): Int = error("No physical statement in this boundary control")
         }
-        override val bodyWork: BodyWorkStatistics? = null
         override val sourceHits: SourceHitStore? = null
         override val captures: CaptureTreeStore? = null
         override val sinkSeeds = LinkedHashSet<org.opentaint.dataflow.bidi.driver.Seed>()

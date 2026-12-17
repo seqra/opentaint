@@ -84,28 +84,6 @@ class DiagonalRelations(private val m: ApManager, private val interners: StoreIn
         for (scope in headers.keys) yieldAll(scopedRows(scope))
     }
 
-    /** Scan exact masks without constructing their scalar decoded trees. */
-    internal fun census(counter: RelationCensusCounter,
-                        include: (PremiseKey, Layer) -> Boolean = { _, _ -> true }): RelationCensus {
-        m.cancellation.checkpoint()
-        var result = RelationCensus.ZERO
-        for ((header, rows) in allRows()) {
-            // Diagonal scopes are nonzero singleton premises. Selection does not decode a mark.
-            if (!include(header.initial, header.layer)) continue
-            for ((shape, masks) in rows) {
-                m.cancellation.checkpoint()
-                val outputs = counter.flowAnnotations(shape)
-                result += RelationCensus(
-                    concreteOutputMemberships = Math.multiplyExact(outputs, (masks.plain.size + masks.protected.size).toLong()),
-                    protectedOutputMemberships = Math.multiplyExact(outputs, masks.protected.size.toLong()),
-                    diagonalGeometryRows = 1,
-                    diagonalMarkRows = (masks.plain.size + masks.protected.size).toLong(),
-                )
-            }
-        }
-        return result
-    }
-
     /** Same-geometry mask admission. Null selects the scalar fallback before
      * mutation; an empty list means the whole offered mask was already stored.
      * Different geometry for an overlapping mark needs the existing spatial

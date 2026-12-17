@@ -1,7 +1,5 @@
 package org.opentaint.dataflow.bidi
 
-import org.opentaint.dataflow.bidi.store.RelationCensus
-import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
@@ -46,8 +44,6 @@ class DiagonalRelationsTest {
             assertNotNull(store.addAll(initial(mark), facts(mark)).singleOrNull())
             assertNull(store.addAll(initial(mark), facts(mark)).singleOrNull())
         }
-        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
-        assertEquals(2L, store.census(RelationCensusCounter(m.cancellation)).diagonalMarkRows)
         val decoded = store.all().toList()
         assertEquals(2, decoded.size)
         for ((key, value) in decoded) {
@@ -67,8 +63,6 @@ class DiagonalRelationsTest {
         assertEquals(setOf(listOf(g)), paths(delta))
         assertEquals(setOf(listOf(f), listOf(g)), stored(store, initial()))
         assertNull(store.addAll(initial(), facts(paths = listOf(listOf(f, h)))).singleOrNull())
-        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalMarkRows)
-        assertEquals(2, store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
     }
 
     @Test
@@ -87,7 +81,6 @@ class DiagonalRelationsTest {
         assertEquals(setOf(listOf(f), listOf(g)), stored(store, initial()))
         store.compact(checkNotNull(flowInitialForCoverage(m, initial())), flow(listOf(emptyList())))
         assertEquals(setOf(listOf(f)), stored(store, initial()))
-        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
     }
 
     @Test
@@ -115,8 +108,6 @@ class DiagonalRelationsTest {
         store.compact(checkNotNull(flowInitialForCoverage(m, initial())), flow(listOf(emptyList())))
         assertEquals(setOf(listOf(f)), stored(store, initial(t)))
         assertTrue(store.borrow(initial(u)).none())
-        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
-        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalMarkRows)
     }
 
     @Test
@@ -134,7 +125,6 @@ class DiagonalRelationsTest {
         store.addAll(initial(), base).singleOrNull()
         store.addAll(initial(), facts(layer = Layer.NORMAL)).singleOrNull()
         store.addAll(initial(path = listOf(h)), base).singleOrNull()
-        assertEquals(3L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
         store.compact(checkNotNull(flowInitialForCoverage(m, initial())), flow(listOf(emptyList())))
         assertEquals(setOf(Layer.NORMAL), store.borrow(initial()).map { it.layer }.toSet())
         assertEquals(setOf(listOf(f)), stored(store, initial(path = listOf(h))))
@@ -148,8 +138,6 @@ class DiagonalRelationsTest {
             for (mark in ordered) store.addAll(initial(mark), facts(mark, listOf(listOf(f, h), listOf(g)))).singleOrNull()
             store.compact(checkNotNull(flowInitialForCoverage(m, initial())), flow(listOf(listOf(f))))
             for (mark in ordered) assertEquals(setOf(listOf(g)), stored(store, initial(mark)))
-            assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
-            assertEquals(2L, store.census(RelationCensusCounter(m.cancellation)).diagonalMarkRows)
         }
     }
 
@@ -167,6 +155,6 @@ class DiagonalRelationsTest {
         } finally { fixture.cancellation.activate() }
         assertEquals(setOf(path), stored(store, initial()))
         store.compact(checkNotNull(flowInitialForCoverage(m, initial())), flow(listOf(emptyList())))
-        assertEquals(RelationCensus.ZERO, store.census(RelationCensusCounter(m.cancellation)))
+        assertTrue(store.all().none())
     }
 }

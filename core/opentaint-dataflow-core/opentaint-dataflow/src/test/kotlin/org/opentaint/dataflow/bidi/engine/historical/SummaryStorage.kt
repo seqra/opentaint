@@ -16,11 +16,10 @@ class SummaryStorage(
     ops: ApOps,
     private val steps: ProtocolSteps,
     precomputedRequests: FrozenRequestBase = EmptyFrozenRequestBase,
-    private val statistics: Run1AbstractionStatistics? = null,
 ) {
     constructor(method: MethodKey, ap: ApManager, ops: ApOps, steps: ProtocolSteps,
-                precomputedRequests: RequestRows, statistics: Run1AbstractionStatistics? = null) :
-        this(method, ap, ops, steps, MapFrozenRequestBase(precomputedRequests), statistics)
+                precomputedRequests: RequestRows) :
+        this(method, ap, ops, steps, MapFrozenRequestBase(precomputedRequests))
 
     private val lock = Any()
     private val published = PublicationIndex(ap, ops, flowBacked = true)
@@ -30,24 +29,19 @@ class SummaryStorage(
     fun borrowRequest(slot: Run1Slot): RequestRowView = synchronized(lock) { requests.borrow(slot) }
 
     fun borrowMatchingRequests(input: Facts): List<RequestedRow> = synchronized(lock) {
-        val counts = statistics?.let { RequestMatchCounts() }
-        requests.borrowMatchingRows(input, ap.cancellation::checkpoint, counts).also { rows ->
-            if (counts != null) statistics?.requestMatch(org.opentaint.dataflow.bidi.engine.RequestMatchCounts().also { it.directLookups=counts.directLookups;it.broadScans=counts.broadScans;it.scannedKeys=counts.scannedKeys;it.frozenSlotsExamined=counts.frozenSlotsExamined;it.dynamicKeysExamined=counts.dynamicKeysExamined }, rows.size)
-        }
+        requests.borrowMatchingRows(input, ap.cancellation::checkpoint)
     }
 
     /** Commit synchronously; keep B shared and queue fresh D after releasing the storage lock. */
     fun commit(temporary: RequestStorage) {
         ap.cancellation.checkpoint()
         val (fresh, recipients) = synchronized(lock) {
-            val oldRows = requests.dynamicRows
             val rows = LinkedHashMap<Run1Slot, org.opentaint.dataflow.bidi.store.RequestMarkSet>()
             for ((slot, marks) in temporary.pendingRows()) {
                 ap.cancellation.checkpoint()
                 val delta = requests.addAll(slot, marks, ap.cancellation::checkpoint)
                 if (!delta.isEmpty) rows[slot] = delta
             }
-            statistics?.requestCommit(rows.size, rows.values.sumOf { it.size.toLong() }, requests.dynamicRows - oldRows)
             freezeRequestRows(rows) to if (rows.isEmpty()) emptyList() else subscribers.toList()
         }
         if (fresh.isEmpty()) return

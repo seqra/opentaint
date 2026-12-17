@@ -72,8 +72,6 @@ class PreparedDemandPlanTest {
         repeat(2049) { ordinal -> builder.add(f.method, DemandPattern(f.pattern(x, mark = t),
             f.pattern(ret, listOf(f.field("out$ordinal")), Tail.ANY, t))) }
         val original = f.manager.initial(f.pattern(x, mark = t))
-        var checks = 0
-        assertNull(builder.build().prepareDataPlan(f.method, listOf(original.toPattern()), policy) { checks++ })
-        assertEquals(2047,checks, "Count real checks even when the completed plan cannot be retained")
+        assertNull(builder.build().prepareDataPlan(f.method, listOf(original.toPattern()), policy))
     }
 }

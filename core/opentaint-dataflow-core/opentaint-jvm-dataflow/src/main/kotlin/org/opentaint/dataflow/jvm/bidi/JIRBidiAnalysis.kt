@@ -107,13 +107,7 @@ class JIRBidiAnalysis internal constructor(
         val start = TimeSource.Monotonic.markNow()
         val prepared = prepareRun()
         prepared.shared.use { shared ->
-            try {
-                return driverFactory(policy, shared, budget - start.elapsedNow()).analyze(prepared.roots)
-            } finally {
-                shared.formStatistics?.let {
-                    logger.info { "Bidi form statistics: ${it.snapshot()}" }
-                }
-            }
+            return driverFactory(policy, shared, budget - start.elapsedNow()).analyze(prepared.roots)
         }
     }
 
@@ -148,7 +142,6 @@ class JIRBidiAnalysis internal constructor(
         @Suppress("UNCHECKED_CAST")
         return SharedObjects(ap, ApOps(ap), interpreter, language, contexts, PersistentRecordStore(ap),
             unitResolver as UnitResolver<CommonMethod>, refManager, cancellation,
-            formStatistics = entries.formStatistics,
             releaseRun1CatalogCoverage = entries::releaseRun1CatalogCoverage, staticCallGraph = staticCallGraph)
     }
 

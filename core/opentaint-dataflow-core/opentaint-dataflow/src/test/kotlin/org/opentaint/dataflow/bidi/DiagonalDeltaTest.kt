@@ -1,8 +1,6 @@
 package org.opentaint.dataflow.bidi
 
 import org.opentaint.dataflow.bidi.engine.decode
-import org.opentaint.dataflow.bidi.store.RelationCensus
-import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.NeutralRelationBatch
@@ -44,8 +42,6 @@ class DiagonalDeltaTest {
         val fresh = assertNotNull(store.addDiagonal(overlap)).single()
         assertEquals(MarkSet.of(v), fresh.marks)
         assertFalse(fresh.protected)
-        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
-        assertEquals(3L, store.census(RelationCensusCounter(m.cancellation)).diagonalMarkRows)
         assertEquals(first.marks, m.intern(MarkSet(intArrayOf(t.id, u.id))), "Input masks stay immutable")
         for ((initial, facts) in store.all()) {
             val mark = ((initial as InitialAp).mark as MarkSlot.Concrete).mark
@@ -68,10 +64,6 @@ class DiagonalDeltaTest {
         assertEquals(MarkSet.of(v), plainV.marks)
         assertFalse(plainV.protected)
         assertEquals(emptyList(), store.addDiagonal(packet(listOf(t, u, v))))
-        val census = store.census(RelationCensusCounter(m.cancellation))
-        assertEquals(6, census.concreteOutputMemberships)
-        assertEquals(3, census.protectedOutputMemberships)
-        assertEquals(1, census.diagonalGeometryRows)
     }
 
     @Test
@@ -101,14 +93,10 @@ class DiagonalDeltaTest {
     fun `unsupported overlapping geometry returns fallback before any mask mutation`() {
         val store = DiagonalRelations(m)
         store.addDiagonal(packet(listOf(t)))
-        val before = store.census(RelationCensusCounter(m.cancellation))
         val different = packet(listOf(t, u), field = g)
         assertNull(store.addDiagonal(different))
-        assertEquals(before, store.census(RelationCensusCounter(m.cancellation)))
         for ((initial, facts) in decode(different)) store.addAll(initial, facts).singleOrNull()
-        assertEquals(3, store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
         assertNotNull(store.addDiagonal(packet(listOf(v), field = g)), "Disjoint marks can use a different geometry")
-        assertEquals(4, store.census(RelationCensusCounter(m.cancellation)).concreteOutputMemberships)
     }
 
     @Test
@@ -128,7 +116,7 @@ class DiagonalDeltaTest {
         assertFailsWith<IllegalArgumentException> {
             store.addDiagonal(packet().copy(initialShape = foreign, marks = MarkSet.of(foreignMark)))
         }
-        assertEquals(RelationCensus.ZERO, store.census(RelationCensusCounter(m.cancellation)))
+        assertTrue(store.all().none())
     }
 
     @Test
@@ -139,7 +127,7 @@ class DiagonalDeltaTest {
         try {
             assertFailsWith<Cancellation.Cancelled> { store.addDiagonal(offered) }
         } finally { fixture.cancellation.activate() }
-        assertEquals(RelationCensus.ZERO, store.census(RelationCensusCounter(m.cancellation)))
+        assertTrue(store.all().none())
         assertNotNull(store.addDiagonal(offered))
     }
 }

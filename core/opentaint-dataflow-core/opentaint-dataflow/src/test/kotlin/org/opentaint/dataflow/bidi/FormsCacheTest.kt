@@ -235,10 +235,9 @@ class FormsCacheTest {
         assertEquals(2, refs.cleanup())
     }
 
-    @Test fun `optional statistics count hits rebuilds reversals and uncached successes`(): Unit {
+    @Test fun `hits and reversals do not rebuild and cleared slots rebuild`(): Unit {
         val refs = SoftReferenceManager(RefManager())
-        val stats = FormCacheStatistics()
-        val cache = FormsCache<Form>(1, refs, stats) { it.copy(direction = Direction.BACKWARD) }
+        val cache = FormsCache<Form>(1, refs) { it.copy(direction = Direction.BACKWARD) }
         val first = cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(1) }) { it }
         assertSame(first, cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("hit rebuilt") }) { it })
         cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("reverse rebuilt forward") }) { it }
@@ -248,78 +247,27 @@ class FormsCacheTest {
         assertEquals(1, refs.cleanup())
         cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(3) }) { it }
         cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(4) }) { it }
-        val snapshot = stats.snapshot()
-        assertEquals(6L, snapshot.accesses)
-        assertEquals(2L, snapshot.hits)
-        assertEquals(4L, snapshot.buildAttempts)
-        assertEquals(4L, snapshot.buildSuccesses)
-        assertEquals(0L, snapshot.buildFailures)
-        assertEquals(2L, snapshot.reversals)
-        assertEquals(0L, snapshot.reversalFailures)
-        assertEquals(2L, snapshot.uncachedBuilds)
-        assertEquals(0L, snapshot.activePins)
-        assertEquals(1L, snapshot.peakPins)
-        assertTrue(snapshot.buildNanos >= 0)
-        assertTrue(snapshot.reversalNanos >= 0)
     }
 
-    @Test fun `statistics release nested callback pins and distinguish build reversal and callback failures`(): Unit {
-        val stats = FormCacheStatistics()
+    @Test fun `build reversal and nested callback failures propagate`(): Unit {
         var reverseFails = true
-        val cache = FormsCache<Form>(2, statistics = stats) {
+        val cache = FormsCache<Form>(2) {
             if (reverseFails) error("reverse") else it.copy(direction = Direction.BACKWARD)
         }
         assertFailsWith<IllegalStateException> { cache.withForm(0, Direction.FORWARD, RuleView.FULL, { error("build") }) { it } }
         assertFailsWith<IllegalStateException> { cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { Form(0) }) { it } }
-        assertEquals(0L, stats.snapshot().activePins)
         reverseFails = false
         assertFailsWith<IllegalArgumentException> {
             cache.withForm(0, Direction.BACKWARD, RuleView.FULL, { error("unexpected build") }) {
-                assertEquals(1L, stats.snapshot().activePins)
                 cache.withForm(1, Direction.FORWARD, RuleView.FULL, { Form(1) }) {
-                    assertEquals(2L, stats.snapshot().activePins)
                     throw IllegalArgumentException("callback")
                 }
             }
         }
-        val snapshot = stats.snapshot()
-        assertEquals(4L, snapshot.accesses)
-        assertEquals(1L, snapshot.hits)
-        assertEquals(3L, snapshot.buildAttempts)
-        assertEquals(2L, snapshot.buildSuccesses)
-        assertEquals(1L, snapshot.buildFailures)
-        assertEquals(2L, snapshot.reversals)
-        assertEquals(1L, snapshot.reversalFailures)
-        assertEquals(0L, snapshot.activePins)
-        assertEquals(2L, snapshot.peakPins)
     }
 
-    @Test fun `statistics default is absent and opt in is controlled by the documented property`(): Unit {
-        val cache = FormsCache<Form>(1) { it }
-        assertNull(cache.javaClass.getDeclaredField("statistics").apply { isAccessible = true }.get(cache))
-        cache.withForm(0, Direction.FORWARD, RuleView.FULL, { Form(1) }) { it }
-        val property = FormCacheStatistics.PROPERTY
-        val old = System.getProperty(property)
-        try {
-            System.clearProperty(property)
-            assertNull(FormCacheStatistics.ifEnabled())
-            System.setProperty(property, "false")
-            assertNull(FormCacheStatistics.ifEnabled())
-            System.setProperty(property, "true")
-            val enabled = assertNotNull(FormCacheStatistics.ifEnabled())
-            enabled.compiledPredicate(7, 4)
-            enabled.compiledPredicate(1, 0)
-            assertEquals(2L, enabled.snapshot().compiledPredicates)
-            assertEquals(8L, enabled.snapshot().compiledNodes)
-            assertEquals(4L, enabled.snapshot().compiledLeaves)
-        } finally {
-            if (old == null) System.clearProperty(property) else System.setProperty(property, old)
-        }
-    }
-
-    @Test fun `aggregate statistics count overlapping callbacks without storing form references`(): Unit {
-        val stats = FormCacheStatistics()
-        val cache = FormsCache<Form>(1, statistics = stats) { it.copy(direction = Direction.BACKWARD) }
+    @Test fun `overlapping callbacks run together and return the form value`(): Unit {
+        val cache = FormsCache<Form>(1) { it.copy(direction = Direction.BACKWARD) }
         val entered = CountDownLatch(4)
         val release = CountDownLatch(1)
         val pool = Executors.newFixedThreadPool(4)
@@ -334,17 +282,8 @@ class FormsCacheTest {
                 }
             }
             assertTrue(entered.await(10, TimeUnit.SECONDS))
-            val active = stats.snapshot()
-            assertEquals(4L, active.accesses)
-            assertEquals(3L, active.hits)
-            assertEquals(1L, active.buildAttempts)
-            assertEquals(4L, active.activePins)
-            assertEquals(4L, active.peakPins)
             release.countDown()
             tasks.forEach { assertEquals(9, it.get(10, TimeUnit.SECONDS)) }
-            assertEquals(0L, stats.snapshot().activePins)
-            val fields = stats.javaClass.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }
-            assertTrue(fields.all { it.type == java.util.concurrent.atomic.AtomicLong::class.java })
         } finally {
             release.countDown()
             pool.shutdownNow()

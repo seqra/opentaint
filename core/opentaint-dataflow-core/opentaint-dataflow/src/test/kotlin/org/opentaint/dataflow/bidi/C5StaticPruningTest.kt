@@ -27,13 +27,12 @@ class C5StaticPruningTest {
         fun keep(entry: Pattern, initial: InitialAp): Boolean =
             entry.fact.base == initial.base && entry.fact.path == initial.toPattern().fact.path && entry.fact.mark == initial.mark
 
-        fun optimized(snapshot: FrozenCompletion, outputs: List<Pattern>): Pair<Set<DemandPattern>, Long> {
+        fun optimized(snapshot: FrozenCompletion, outputs: List<Pattern>): Set<DemandPattern> {
             val accepted = linkedSetOf<DemandPattern>()
-            val stats = DemandQueryStatistics()
             val initial = ap.initial(ret)
-            StaticPairLookup(ap, snapshot, stats, ::keep).walk(f.a, initial, outputs, false,
+            StaticPairLookup(ap, snapshot, ::keep).walk(f.a, initial, outputs, false,
                 { member, pair -> if (keep(pair.entry, member) && pair.exit in outputs) accepted += pair }, { false })
-            return accepted to Regex("c5States=(\\d+)").find(stats.toString())!!.groupValues[1].toLong()
+            return accepted
         }
 
         /** The prior worklist algorithm, with independent finite label composition. */
@@ -75,16 +74,15 @@ class C5StaticPruningTest {
         }
     }
 
-    @Test fun `fixed incompatible reader removes all predecessor work before queue admission`() {
+    @Test fun `fixed incompatible reader admits no pair`() {
         val f = Fixture()
         val pU = f.at(AccessPathBase.Argument(0), f.u)
         val snapshot = f.snapshot(pU to f.c(0, f.u), f.c(0, f.u) to f.at(AccessPathBase.Return, f.u))
         val before = f.unfiltered(snapshot, listOf(pU))
         val after = f.optimized(snapshot, listOf(pU))
-        assertEquals(before.first, after.first)
-        assertTrue(after.first.isEmpty())
+        assertEquals(before.first, after)
+        assertTrue(after.isEmpty())
         assertEquals(2L, before.second)
-        assertEquals(0L, after.second)
     }
 
     @Test fun `unfixed FLOW reader survives until mapped writer supplies the mark`() {
@@ -92,9 +90,8 @@ class C5StaticPruningTest {
         val snapshot = f.snapshot(f.p to f.c(0), f.c(0, MarkSlot.STAR) to f.at(AccessPathBase.Return, MarkSlot.STAR))
         val before = f.unfiltered(snapshot, listOf(f.p))
         val after = f.optimized(snapshot, listOf(f.p))
-        assertEquals(setOf(DemandPattern(f.ret, f.p)), after.first)
-        assertEquals(before, after)
-        assertEquals(2L, after.second)
+        assertEquals(setOf(DemandPattern(f.ret, f.p)), after)
+        assertEquals(before.first, after)
     }
 
     @Test fun `left endpoint can be repaired and source preflight does not apply target predicate`() {
@@ -102,9 +99,8 @@ class C5StaticPruningTest {
         val snapshot = f.snapshot(f.p to f.c(0), f.c(0) to f.c(1), f.c(1) to f.ret)
         val before = f.unfiltered(snapshot, listOf(f.p))
         val after = f.optimized(snapshot, listOf(f.p))
-        assertEquals(setOf(DemandPattern(f.ret, f.p)), after.first)
-        assertEquals(before, after)
-        assertEquals(3L, after.second)
+        assertEquals(setOf(DemandPattern(f.ret, f.p)), after)
+        assertEquals(before.first, after)
     }
 
     @Test fun `full writer joins GROUP input without enumerating group members`() {
@@ -113,9 +109,8 @@ class C5StaticPruningTest {
         val snapshot = f.snapshot(f.p to f.c(0), f.c(0, group) to f.ret)
         val before = f.unfiltered(snapshot, listOf(f.p))
         val after = f.optimized(snapshot, listOf(f.p))
-        assertEquals(setOf(DemandPattern(f.ret, f.p)), after.first)
-        assertEquals(before, after)
-        assertEquals(2L, after.second)
+        assertEquals(setOf(DemandPattern(f.ret, f.p)), after)
+        assertEquals(before.first, after)
     }
 
     @Test fun `packed concrete label is restored before demand exclusion normalization`() {
@@ -125,7 +120,7 @@ class C5StaticPruningTest {
         val snapshot = f.snapshot(f.c(0) to right)
         val seen = arrayListOf<Pattern>()
         val original = f.ap.initial(f.c(1))
-        StaticPairLookup(f.ap, snapshot, null) { entry, _ -> seen += entry; false }
+        StaticPairLookup(f.ap, snapshot) { entry, _ -> seen += entry; false }
             .walk(f.f.a, original, listOf(f.c(0)), false, { _, _ -> fail("Rejected right endpoint") }, { false })
         assertTrue(seen.isNotEmpty())
         assertTrue(seen.all { it.fact.mark == f.t && it.exclusion == excluded },
@@ -138,8 +133,7 @@ class C5StaticPruningTest {
         val snapshot = f.snapshot(zero to f.c(0), f.c(0) to f.c(1), f.c(1) to f.c(0), f.c(1) to f.ret)
         val before = f.unfiltered(snapshot, listOf(zero))
         val after = f.optimized(snapshot, listOf(zero))
-        assertEquals(setOf(DemandPattern(f.ret, zero)), after.first)
-        assertEquals(before, after)
-        assertEquals(3L, after.second)
+        assertEquals(setOf(DemandPattern(f.ret, zero)), after)
+        assertEquals(before.first, after)
     }
 }

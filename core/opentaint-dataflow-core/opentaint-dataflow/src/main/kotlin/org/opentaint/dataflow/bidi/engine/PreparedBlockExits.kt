@@ -30,18 +30,14 @@ internal class PreparedExitDirectory(
     private data class Key(val scope: BlockScope, val exit: PortId, val base: AccessPathBase)
     private val prepared = HashMap<Key, PreparedExit>()
     private val allowedTargets = HashMap<Int, BitSet>()
-    var preparations: Long = 0; private set
-    var targetMaskBuilds: Long = 0; private set
 
     fun getOrPrepare(scope: BlockScope, exit: PortId, base: AccessPathBase): PreparedExit =
         prepared.getOrPut(Key(scope, exit, base)) {
-            preparations++
             val block = layout[scope.block]
             if (block.isLeaf && !block.isLoop && block.instructions.isEmpty() && exit.ordinal < 0) {
                 // Starts are mutable reachability state, not a frozen destination list.
                 val local = base as? AccessPathBase.LocalVar
                 PreparedExit.ActualStarts(local?.let { l -> allowedTargets.getOrPut(l.idx) {
-                    targetMaskBuilds++
                     BitSet(layout.instructionCount).apply {
                         for (target in 0 until layout.instructionCount) if (keep(target, l.idx)) set(target)
                     }

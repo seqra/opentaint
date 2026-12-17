@@ -4,7 +4,6 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentHashMapOf
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.interp.ProofKey
-import org.opentaint.dataflow.bidi.interp.FormCacheStatistics
 import org.opentaint.dataflow.bidi.interp.RuleOccurrenceId
 import org.opentaint.dataflow.bidi.interp.RulePredicate
 import org.opentaint.ir.api.common.cfg.CommonInst
@@ -16,7 +15,7 @@ import java.util.IdentityHashMap
  * rather than one support for every tuple of original premises. Sink witnesses use RulePredicateStore.
  * One actor owns the store. Standing records do not retain compiled predicate topology or callbacks.
  */
-internal class Run1OriginPredicateStore(private val manager: ApManager, private val statistics: FormCacheStatistics? = null) {
+internal class Run1OriginPredicateStore(private val manager: ApManager) {
     private data class Scope(val rule: RuleOccurrenceId, val statement: CommonInst)
     private data class Header(val leaf: Int, val layer: Layer, val group: GroupKey?)
     private data class Choice(val node: Int, val branch: Int)
@@ -86,10 +85,7 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
         val proofs = HashMap<Proof, Proof>()
         val rootKeys = HashMap<Shape, RootKey>()
         val emitted = HashMap<RootKey, MutableMap<Any, EmittedOrigins>>()
-        fun intern(proof: Proof, statistics: FormCacheStatistics?): Proof = proofs.getOrPut(proof) {
-            statistics?.observedProof()
-            proof
-        }
+        fun intern(proof: Proof): Proof = proofs.getOrPut(proof) { proof }
     }
     private val states = HashMap<Scope, State>()
     private class EmittedOrigins {
@@ -141,13 +137,12 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
             val previous = standing[support.shape]
             val fresh = if (previous == null) support else merge(previous, support) ?: return
             standing[support.shape] = fresh
-            if (previous == null) statistics?.observedSupport() else statistics?.supportGrowth()
             queue.addLast(node to fresh)
         }
 
         val node = predicate.leafNode(leaf)
         val header = Header(leaf, input.layer, input.facts?.groupKey)
-        val shape = Shape(state.intern(LeafProof(node, leaf), statistics), persistentHashMapOf(leaf to header),
+        val shape = Shape(state.intern(LeafProof(node, leaf)), persistentHashMapOf(leaf to header),
             leaf.hashCode() xor header.hashCode())
         publish(node, Support(shape, persistentHashMapOf(leaf to Domain(persistentHashMapOf(initial to VersionedInput(input))))))
         while (queue.isNotEmpty()) {
@@ -163,7 +158,7 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
                 manager.cancellation.checkpoint()
                 when (predicate.kind(parent)) {
                     RulePredicate.Kind.OR -> {
-                        val proof = state.intern(OrProof(parent, current, support.shape.proof), statistics)
+                        val proof = state.intern(OrProof(parent, current, support.shape.proof))
                         publish(parent, Support(Shape(proof, support.shape.headers, support.shape.headersHash), support.domains))
                     }
                     RulePredicate.Kind.AND -> {
@@ -211,7 +206,7 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
                     manager.cancellation.checkpoint()
                     checkNotNull(selected[order[it]])
                 }
-                val proof = state.intern(AndProof(parent, children), statistics)
+                val proof = state.intern(AndProof(parent, children))
                 val value = checkNotNull(partial[depth])
                 emit(Support(Shape(proof, value.headers, value.headersHash), value.domains))
                 depth--
@@ -359,7 +354,6 @@ internal class Run1OriginPredicateStore(private val manager: ApManager, private 
         check(support.domains.isNotEmpty()) { "Unconditional sources keep their existing GEN path" }
         check(support.domains.values.all { it.choices.isNotEmpty() })
         val layer = if (key.headers.values.any { it.layer == Layer.DEMAND }) Layer.DEMAND else Layer.NORMAL
-        statistics?.rootOutcome(growth = state.emitted.containsKey(key))
         val triggering = key.leaves.mapNotNull { (predicate.leaves[it].fact.mark as? MarkSlot.Concrete)?.mark }
         return ReadyResult(key.leaves, support.domains) answer@{ action, assigned, emit ->
             val admitted = state.emitted.getOrPut(key) { HashMap() }.getOrPut(action) { EmittedOrigins() }

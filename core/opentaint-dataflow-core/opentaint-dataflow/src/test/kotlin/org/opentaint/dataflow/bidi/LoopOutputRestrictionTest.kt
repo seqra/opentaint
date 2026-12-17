@@ -65,8 +65,6 @@ class LoopOutputRestrictionTest {
             @Suppress("UNREACHABLE_CODE") observation()
         }
         assertSame(raw, kept.single())
-        assertEquals(1L, gate.statistics.bypasses)
-        assertEquals(0L, gate.statistics.observations)
     }
 
     @Test
@@ -82,7 +80,6 @@ class LoopOutputRestrictionTest {
         assertEquals(Tail.ANY, ops.leaves(kept).single().fact.tail)
         assertEquals(Layer.DEMAND, kept.layer)
         assertEquals(expectedImage, admissions(demand, kept))
-        assertEquals(1L, gate.statistics.cuts)
     }
 
     @Test
@@ -94,7 +91,6 @@ class LoopOutputRestrictionTest {
             LoopObservation(emptyList(), emptyList<String>(), admissions(bodyDemand, candidate))
         }
         assertEquals(raw, result.single())
-        assertEquals(0L, gate.statistics.drops)
     }
 
     @Test
@@ -107,7 +103,6 @@ class LoopOutputRestrictionTest {
         }.single()
         assertEquals(listOf(f, g), ops.leaves(kept).single().fact.path)
         assertEquals(Tail.ANY, ops.leaves(kept).single().fact.tail)
-        assertEquals(2L, gate.statistics.trials)
     }
 
     @Test
@@ -118,9 +113,6 @@ class LoopOutputRestrictionTest {
             LoopObservation(admissions(demand, candidate), emptyList<String>(), emptyList())
         }
         assertTrue(kept.isEmpty())
-        assertEquals(1L, gate.statistics.observations)
-        assertEquals(0L, gate.statistics.trials)
-        assertEquals(1L, gate.statistics.drops)
     }
 
     @Test
@@ -133,7 +125,6 @@ class LoopOutputRestrictionTest {
         }.single()
         assertEquals(raw, kept)
         assertEquals(Layer.NORMAL, kept.layer)
-        assertEquals(1L, gate.statistics.rawFallbacks)
     }
 
     @Test
@@ -216,7 +207,6 @@ class LoopOutputRestrictionTest {
         assertEquals(setOf(listOf(f), listOf(g)), retained.map { it.pattern.fact.path }.toSet())
         assertEquals(2, retained.size)
         assertTrue(retained.all { it.layer == Layer.DEMAND && it.pattern.fact.tail == Tail.ANY })
-        assertEquals(16L, gate.statistics.cuts)
     }
 
     @Test

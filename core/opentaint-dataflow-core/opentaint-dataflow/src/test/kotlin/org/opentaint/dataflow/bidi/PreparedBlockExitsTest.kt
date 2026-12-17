@@ -66,7 +66,6 @@ class PreparedBlockExitsTest {
         actualStarts+=2
         actualStarts+=3
         assertEquals(listOf(0,3),actualStarts.filter(prepared::allows),"Reachability can grow; dead targets stay excluded")
-        assertEquals(1L,directory.targetMaskBuilds)
         assertSame(prepared,directory.getOrPrepare(scope,PortId.ROOT_ENTRY,AccessPathBase.LocalVar(0)))
     }
 

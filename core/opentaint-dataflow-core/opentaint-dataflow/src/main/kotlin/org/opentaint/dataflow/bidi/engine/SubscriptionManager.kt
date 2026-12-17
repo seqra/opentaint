@@ -31,27 +31,10 @@ class SubscriptionManager(port: SubscriptionPort) {
         check(!port.config.run1 || sub.ref.premise is InitialAp) { "Run-1 subscriptions have one original premise" }
         val storage = port.summaryStorage(sub.callee)
         val entry = byCallee.getOrPut(sub.callee) {
-            CalleeSubscriptions(port.ops, port.statistics, port.config.mode.markMode).also { storage.addSubscriber(this) }
+            CalleeSubscriptions(port.ops, port.config.mode.markMode).also { storage.addSubscriber(this) }
         }
         val admitted = entry.admit(sub) ?: return
-        val statistics = port.statistics
-        if (statistics == null) {
-            port.steps.replay { replay(storage, admitted) }
-            return
-        }
-        statistics.replayQueued()
-        var entered = false
-        try {
-            port.steps.replay {
-                entered = true
-                try { replay(storage, admitted) }
-                finally { statistics.replayFinished() }
-            }
-        } catch (error: Throwable) {
-            // Inline failures release in the callback; admission failures release here.
-            if (!entered) statistics.replayFinished()
-            throw error
-        }
+        port.steps.replay { replay(storage, admitted) }
     }
 
     private fun replay(storage: SummaryStorage, admitted: CalleeSubscriptions.Admission) {
@@ -77,7 +60,6 @@ class SubscriptionManager(port: SubscriptionPort) {
             val current = admitted.current
             checkKinds(current)
             if (current.added is FlowTree) {
-                port.abstractionStatistics?.freshFlowInputVisit(admitted.growth)
                 val rows = storage.borrowMatchingRequests(current.added)
                 joinRequests(rows) { visit -> visit(current) }
             }
@@ -85,12 +67,6 @@ class SubscriptionManager(port: SubscriptionPort) {
     }
 
     private data class ClimbTarget(val owner: OwnedScope, val slot: Run1Slot)
-    private class ReplayCounts {
-        var candidates = 0L
-        var tests = 0L
-        var answers = 0L
-        var climbs = 0L
-    }
 
     private fun checkKinds(part: Subscription) {
         check((part.added is FlowTree) == part.ref.premise.isFlow) {
@@ -107,102 +83,73 @@ class SubscriptionManager(port: SubscriptionPort) {
         check(port.config.run1) { "Mark requests exist only in run 1" }
         if (rows.isEmpty()) return
         val ap = port.ops.manager
-        val statistics = port.abstractionStatistics
-        val counts = statistics?.let { ReplayCounts() }
-        val batchStatistics = port.requestBatchStatistics
-        val batch = batchStatistics?.let { RequestBatchStatistics.Counts() }
-        val started = if (statistics == null) 0L else System.nanoTime()
         val answers = LinkedHashMap<MethodKey, LinkedHashSet<AdmittedInitial>>()
         val climbs = LinkedHashMap<ClimbTarget, RequestMarkSetBuilder>()
         val staticPoints = LinkedHashMap<Subscription, RequestMarkSetBuilder>()
-        try {
-            inputs { part ->
-                ap.cancellation.checkpoint()
-                if (counts != null) counts.candidates++
-                checkKinds(part) // K6 before eligibility guards
-                if (!part.zeroOnly) when (part.added) {
-                    is FlowTree -> {
-                        val original = normalRun1Slot(part.ref.premise)
-                        val staticOriginal = (part.ref.premise as? InitialAp)?.takeIf {
-                            it.base == STATIC && it.mark is MarkSlot.Star
+        inputs { part ->
+            ap.cancellation.checkpoint()
+            checkKinds(part) // K6 before eligibility guards
+            if (!part.zeroOnly) when (part.added) {
+                is FlowTree -> {
+                    val original = normalRun1Slot(part.ref.premise)
+                    val staticOriginal = (part.ref.premise as? InitialAp)?.takeIf {
+                        it.base == STATIC && it.mark is MarkSlot.Star
+                    }
+                    if (original != null || staticOriginal != null) {
+                        val offered = RequestMarkSetBuilder()
+                        // Compute geometry once per row, then merge the matching
+                        // marks before one target-R read and one destination union.
+                        for (row in rows) {
+                            ap.cancellation.checkpoint()
+                            if (!slotMatches(row.slot, part.added)) continue
+                            row.marks.forEachMark { ap.cancellation.checkpoint(); offered.add(it) }
                         }
-                        if (original != null || staticOriginal != null) {
-                            if (counts != null) counts.tests++
-                            if (batch != null) batch.groupGeometryTests++
-                            val offered = RequestMarkSetBuilder()
-                            // Compute geometry once per row, then merge the matching
-                            // marks before one target-R read and one destination union.
-                            for (row in rows) {
+                        if (!offered.isEmpty) {
+                            if (staticOriginal != null) {
+                                val target = staticPoints.getOrPut(part, ::RequestMarkSetBuilder)
+                                offered.takeSnapshot().forEachMark { ap.cancellation.checkpoint(); target.add(it) }
+                                return@inputs
+                            }
+                            val target = ClimbTarget(OwnedScope(part.ref.caller, part.ref.scope), checkNotNull(original))
+                            // Only the root snapshot is exposed here. A nonroot caller
+                            // admits/deduplicates requests in its own R/P stores on delivery.
+                            val admitted = if (target.owner.local == BlockScope.ROOT)
+                                port.summaryStorage(target.owner.method).borrowRequest(original) else null
+                            val destination = climbs.getOrPut(target, ::RequestMarkSetBuilder)
+                            offered.takeSnapshot().forEachMark { mark ->
                                 ap.cancellation.checkpoint()
-                                if (batch != null) batch.groupGeometrySteps++
-                                if (!slotMatches(row.slot, part.added)) continue
-                                row.marks.forEachMark {
-                                    ap.cancellation.checkpoint(); offered.add(it)
-                                    if (batch != null) batch.memberScans++
-                                }
-                            }
-                            if (!offered.isEmpty) {
-                                if (staticOriginal != null) {
-                                    val target = staticPoints.getOrPut(part, ::RequestMarkSetBuilder)
-                                    offered.takeSnapshot().forEachMark { ap.cancellation.checkpoint(); target.add(it) }
-                                    return@inputs
-                                }
-                                val target = ClimbTarget(OwnedScope(part.ref.caller, part.ref.scope), checkNotNull(original))
-                                // Only the root snapshot is exposed here. A nonroot caller
-                                // admits/deduplicates requests in its own R/P stores on delivery.
-                                val admitted = if (target.owner.local == BlockScope.ROOT)
-                                    port.summaryStorage(target.owner.method).borrowRequest(original) else null
-                                val destination = climbs.getOrPut(target, ::RequestMarkSetBuilder)
-                                offered.takeSnapshot().forEachMark { mark ->
-                                    ap.cancellation.checkpoint()
-                                    if (admitted?.containsId(mark.id) != true) {
-                                        if (counts != null) counts.climbs++
-                                        if (batch != null) batch.climbs++
-                                        if (!destination.add(mark) && batch != null) batch.duplicateTargetUnions++
-                                    }
-                                }
+                                if (admitted?.containsId(mark.id) != true) destination.add(mark)
                             }
                         }
                     }
-                    is TaintTree -> {
-                        if (counts != null) counts.tests++
-                        if (batch != null) batch.groupGeometryTests++
-                        forEachConcreteAnswer(ap, part.added, rows, batch) { initial ->
-                            if (counts != null) counts.answers++
-                            if (batch != null) batch.answers++
-                            answers.getOrPut(part.callee, ::LinkedHashSet).add(initial)
-                        }
-                    }
-                    is Reach -> Unit
                 }
+                is TaintTree -> forEachConcreteAnswer(ap, part.added, rows) { initial ->
+                    answers.getOrPut(part.callee, ::LinkedHashSet).add(initial)
+                }
+                is Reach -> Unit
             }
-            val requestsByOwner = LinkedHashMap<OwnedScope, MutableMap<Run1Slot, org.opentaint.dataflow.bidi.store.RequestMarkSet>>()
-            for ((part, marks) in staticPoints) {
-                ap.cancellation.checkpoint()
-                port.applier(part.caller).requestStaticGroups(part, marks.takeSnapshot())
-            }
-            for ((target, marks) in climbs) {
-                ap.cancellation.checkpoint()
-                if (!marks.isEmpty) requestsByOwner.getOrPut(target.owner, ::LinkedHashMap)[target.slot] = marks.takeSnapshot()
-            }
-            for ((owner, rowsToSend) in requestsByOwner) {
-                ap.cancellation.checkpoint()
-                val accepted = port.send(RunEvent.MarkRequestsIn(owner.method,
-                    java.util.Collections.unmodifiableMap(rowsToSend), owner.local))
-                ap.cancellation.checkpoint()
-                check(accepted) { "An active run rejected a request delivery" }
-                if (batch != null) batch.acceptedBatch(rowsToSend.values.sumOf { it.size })
-            }
-            for ((method, values) in answers) {
-                ap.cancellation.checkpoint()
-                val accepted = port.send(RunEvent.InitialAnswersIn(method, values))
-                ap.cancellation.checkpoint()
-                check(accepted) { "An active run rejected a concrete answer delivery" }
-            }
-        } finally {
-            if (counts != null) statistics?.replayVisit(counts.candidates, counts.tests, counts.answers,
-                counts.climbs, System.nanoTime() - started)
-            if (batch != null) batchStatistics?.record(batch)
+        }
+        val requestsByOwner = LinkedHashMap<OwnedScope, MutableMap<Run1Slot, org.opentaint.dataflow.bidi.store.RequestMarkSet>>()
+        for ((part, marks) in staticPoints) {
+            ap.cancellation.checkpoint()
+            port.applier(part.caller).requestStaticGroups(part, marks.takeSnapshot())
+        }
+        for ((target, marks) in climbs) {
+            ap.cancellation.checkpoint()
+            if (!marks.isEmpty) requestsByOwner.getOrPut(target.owner, ::LinkedHashMap)[target.slot] = marks.takeSnapshot()
+        }
+        for ((owner, rowsToSend) in requestsByOwner) {
+            ap.cancellation.checkpoint()
+            val accepted = port.send(RunEvent.MarkRequestsIn(owner.method,
+                java.util.Collections.unmodifiableMap(rowsToSend), owner.local))
+            ap.cancellation.checkpoint()
+            check(accepted) { "An active run rejected a request delivery" }
+        }
+        for ((method, values) in answers) {
+            ap.cancellation.checkpoint()
+            val accepted = port.send(RunEvent.InitialAnswersIn(method, values))
+            ap.cancellation.checkpoint()
+            check(accepted) { "An active run rejected a concrete answer delivery" }
         }
     }
 

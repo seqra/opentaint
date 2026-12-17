@@ -65,7 +65,6 @@ class Run1RequestPipelineIntegrationTest {
             h.collect(f.callee, first, RequestMarkSet.of(t))
             h.collect(f.callee, second, RequestMarkSet.of(u))
             h.commit(); h.drain()
-            assertEquals(1L, h.statistics.snapshot().replayCandidates)
             val batch = h.sent.filterIsInstance<RunEvent.MarkRequestsIn>().single()
             assertEquals(setOf<Run1Slot>(original), batch.rows.keys)
             assertEquals(RequestMarkSet.fromIds(intArrayOf(t.id, u.id)), batch.rows.getValue(original))

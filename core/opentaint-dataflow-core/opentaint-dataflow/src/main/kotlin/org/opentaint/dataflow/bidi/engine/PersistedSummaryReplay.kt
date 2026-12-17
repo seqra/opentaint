@@ -13,7 +13,6 @@ internal fun replayPersistedSummaries(
     ops: ApOps,
     part: Subscription,
     applier: SummaryApplier,
-    statistics: N2Statistics? = null,
     recordsFromAbove: Boolean = true,
 ) {
     check(config.restricted && !part.zeroOnly)
@@ -21,31 +20,26 @@ internal fun replayPersistedSummaries(
     val direction = config.direction
     val mode = config.mode
     val cancellation = ops.manager.cancellation
-    statistics?.persistedReplayStarted()
     val seen = HashSet<Record>()
     val seenViews = HashSet<Pair<RecordLeafView, Boolean>>()
     for (leaf in ops.leaves(part.added)) {
         cancellation.checkpoint()
         for (record in records.byEntry(part.callee, leaf)) {
             cancellation.checkpoint()
-            statistics?.persistedReplayCandidate()
             if (record.direction != direction || !seen.add(record)) continue
             for (input in savedInputs(ops, part, record.premise.toPattern(), recordsFromAbove)) {
                 val added = ops.satisfying(input.added, record.premise, mode, record = true) ?: continue
-                statistics?.persistedReplayMatched()
                 applier.applyRecord(input.copy(added = added), record)
             }
         }
         for (record in records.byExit(part.callee, leaf)) {
             cancellation.checkpoint()
-            statistics?.persistedReplayCandidate()
             if (record.direction == direction) continue
             record.forEachReversedAt(leaf) { view, nonSubsumable ->
                 cancellation.checkpoint()
                 if (!seenViews.add(view to nonSubsumable)) return@forEachReversedAt
                 for (input in savedInputs(ops, part, view.premise, fromAbove = true)) {
                     val added = ops.satisfying(input.added, view.premise, mode, record = true) ?: continue
-                    statistics?.persistedReplayMatched()
                     applier.applyRecordView(input.copy(added = added), view, nonSubsumable)
                 }
             }

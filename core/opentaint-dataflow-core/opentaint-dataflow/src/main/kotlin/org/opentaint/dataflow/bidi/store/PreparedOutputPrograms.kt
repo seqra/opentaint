@@ -22,11 +22,9 @@ internal class OutputProgram(
 /** Immutable within one exact normalized whole-original/scope/policy query. */
 internal class PreparedOutputPrograms private constructor(
     private val ap: ApManager,
-    private val method: MethodKey,
     private val templates: List<Pattern>,
     private val programs: List<OutputProgram>,
     private val outputs: FrozenDemandTrie<Int>,
-    private val statistics: DemandQueryStatistics?,
 ) : PreparedLocalDataPlan {
     override fun emptyForBase(base: AccessPathBase): Boolean = !outputs.hasBase(base)
 
@@ -34,18 +32,16 @@ internal class PreparedOutputPrograms private constructor(
         ap.cancellation.checkpoint()
         if (raw is Reach || original.isZero || original.members.map { it.toPattern() } != templates) return null
         if (!RuntimeDataDomain.packet(original, raw)) return emptyList()
-        statistics?.preparedQuery()
         if (!outputs.hasBase(raw.base)) return emptyList()
         val ops = ApOps(ap)
         val buckets = arrayOfNulls<ProgramBucket>(programs.size)
         var references = 0
         var overflow = false
-        forEachDemandScalar(ops, raw, statistics) { protected, scalar, kind ->
+        forEachDemandScalar(ops, raw) { protected, scalar, kind ->
             if (!overflow) outputs.visitNativeOrder(Pattern(scalar.fact, scalar.exclusion),
                 DemandQueryKind.OUTPUT_C5, ap.marks) { ordinal ->
                 if (!overflow) {
                     ap.cancellation.checkpoint()
-                    statistics?.candidate()
                     val program = programs[ordinal]
                     // restrictNew (spec any-kinds §5): the same kind as the native C5 (`EntryRestrictionTicket.restrict`).
                     val exit = program.representative.fullExit
@@ -55,11 +51,7 @@ internal class PreparedOutputPrograms private constructor(
                         val selections = if (protected) bucket.protectedSelections else bucket.ordinarySelections
                         if (selections.add(selected)) {
                             references++
-                            statistics?.selectedReference(references)
-                            if (references > MAX_SELECTED_REFERENCES) {
-                                overflow = true
-                                statistics?.overflow()
-                            }
+                            if (references > MAX_SELECTED_REFERENCES) overflow = true
                         }
                     }
                 }
@@ -71,26 +63,13 @@ internal class PreparedOutputPrograms private constructor(
         val result = ExactDemandResults(ap)
         for (program in programs) {
             ap.cancellation.checkpoint()
-            statistics?.add(7)
-            statistics?.add(9)
-            statistics?.dataRow(raw, program.key.fullExit, program.key.fieldBudget, route = 0)
-            val sample = statistics?.samplePreparedRow(method, program.representative.initial,
-                raw, program.representative.pair, program.key.fieldBudget, route = 0)
-            val bucket = buckets[program.ordinal]
-            if (bucket == null) {
-                statistics?.rejectedRow()
-                statistics?.sampleResult(sample, null, null)
-                continue
-            }
+            val bucket = buckets[program.ordinal] ?: continue
             // NZ5c: the cut kind of the premise member, as the native C5 (`offerDataPair`); the key holds its class.
             // A representative outside the templates gets no premise: the cut kind is then rw (sound).
             val member = templates.indexOf(program.representative.initial).takeIf { it >= 0 }?.let { original.members[it] }
-            for (packet in packProgramStreams(ops, bucket, statistics)) {
-                statistics?.selected(packet, program.key.fieldBudget)
+            for (packet in packProgramStreams(ops, bucket)) {
                 ops.limit(packet, program.key.fieldBudget, object : ApOut {
                     override fun result(f: Facts) {
-                        statistics?.limited(packet, f)
-                        statistics?.sampleResult(sample, packet, f)
                         result.add(f)
                     }
                     override fun markRequest(mark: TaintMark) = error("A field cut must not emit a mark request")
@@ -100,18 +79,13 @@ internal class PreparedOutputPrograms private constructor(
         return result.all()
     }
 
-    class Builder(private val ap: ApManager, private val method: MethodKey, private val templates: List<Pattern>,
-                  private val policy: RestrictedInitialPolicy,
-                  private val statistics: DemandQueryStatistics?) {
+    class Builder(private val ap: ApManager, private val templates: List<Pattern>,
+                  private val policy: RestrictedInitialPolicy) {
         private val programs = LinkedHashMap<OutputProgramKey, OutputProgram>()
-        private var checks = 0
-        private var accepted = 0
 
         /** Call for every native member/prefix/row occurrence, including rejected rows. */
         fun offer(ticket: EntryRestrictionTicket?) {
-            checks++
             if (ticket == null) return
-            accepted++
             val output = ticket.acceptedOutput() ?: return
             val depth = output.fullExit.fact.path.count { it.isCounted() }
             val global = policy.fieldLimit
@@ -124,9 +98,8 @@ internal class PreparedOutputPrograms private constructor(
         fun build(): PreparedOutputPrograms {
             val outputs = FrozenDemandTrie.Builder<Int>(ap.cancellation)
             for (program in programs.values) outputs.add(program.key.fullExit, program.ordinal)
-            statistics?.preparedPlan(checks, accepted, programs.size)
-            return PreparedOutputPrograms(ap, method, templates.toList(), programs.values.toList(),
-                outputs.build(), statistics)
+            return PreparedOutputPrograms(ap, templates.toList(), programs.values.toList(),
+                outputs.build())
         }
     }
 

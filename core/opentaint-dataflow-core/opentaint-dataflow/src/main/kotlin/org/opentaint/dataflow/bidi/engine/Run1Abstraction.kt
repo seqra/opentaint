@@ -10,7 +10,6 @@ internal class Run1Abstraction(
     private val answer: (AdmittedInitial) -> Unit,
     private val borrowRequests: (Facts) -> List<RequestedRow>,
     private val collectRequests: (Run1Slot, RequestMarkSelection) -> Unit,
-    private val statistics: RequestBatchStatistics? = null,
 ) {
     private var released = false
 
@@ -33,12 +32,7 @@ internal class Run1Abstraction(
             // Read after any synchronous abstraction starts; later P admission is
             // covered by registered caller-input replay, never by an emitter memo.
             val rows = borrowRequests(input)
-            val counts = statistics?.let { RequestBatchStatistics.Counts() }
-            forEachConcreteAnswer(ap, input, rows, counts) { initial ->
-                if (counts != null) counts.answers++
-                answer(initial)
-            }
-            if (counts != null) statistics?.record(counts)
+            forEachConcreteAnswer(ap, input, rows) { initial -> answer(initial) }
         }
     }
 

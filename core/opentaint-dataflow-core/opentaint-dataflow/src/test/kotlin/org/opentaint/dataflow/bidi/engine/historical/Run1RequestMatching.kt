@@ -47,8 +47,7 @@ internal fun slotMatches(slot: Run1Slot, input: Facts): Boolean {
 /** All concrete branches and all actual requested marks, with no supplier memo.
  * Exact and nonexact alternatives remain distinct; every nonexact answer is STAR. */
 internal fun forEachConcreteAnswer(
-    ap: ApManager, input: Facts, rows: List<RequestedRow>,
-    statistics: RequestBatchStatistics.Counts? = null, emit: (InitialAp) -> Unit,
+    ap: ApManager, input: Facts, rows: List<RequestedRow>, emit: (InitialAp) -> Unit,
 ) {
     if (input !is TaintTree || rows.isEmpty()) return
     val stack = ArrayDeque<Pair<TaintNode, IntArray>>()
@@ -60,7 +59,6 @@ internal fun forEachConcreteAnswer(
             if (marks.isEmpty) return
             for (row in rows) {
                 ap.cancellation.checkpoint()
-                if (statistics != null) statistics.groupGeometrySteps++
                 val slot = row.slot
                 if (slot.base != input.base) continue
                 val matches = when (slot) {
@@ -81,7 +79,6 @@ internal fun forEachConcreteAnswer(
                 var prepared = false
                 for (id in marks.data) {
                     ap.cancellation.checkpoint()
-                    if (statistics != null) statistics.memberScans++
                     val mark = TaintMark(id)
                     if (mark !in row.marks) continue
                     if (!prepared) { canonicalPath = ap.path(slot.pathData); prepared = true }

@@ -18,15 +18,13 @@ import org.opentaint.dataflow.util.Cancellation
 /** Actor-owned exact standing relation. Rows, not logical memberships, enter the positional index. */
 class RequestStore(
     private val cancellation: Cancellation? = null,
-    private val statistics: N1Statistics? = null,
 ) {
-    private val census = statistics?.newCensus()
-    private val origins = RequestOrigins(census, cancellation)
-    private val rows = RequestDirectory<Row>(census)
+    private val origins = RequestOrigins(cancellation)
+    private val rows = RequestDirectory<Row>()
     private val positions = HashMap<PathNode, Int>()
-    private val memberRows = RequestIntLane(census)
-    private val memberKeys = RequestIntLane(census)
-    private val index = RequestPathIndex(cancellation, census)
+    private val memberRows = RequestIntLane()
+    private val memberKeys = RequestIntLane()
+    private val index = RequestPathIndex(cancellation)
     private var released = false
     val membershipHorizon: Int get() { active(); return memberRows.size }
 
@@ -102,10 +100,9 @@ class RequestStore(
         val position: RequestKind.Position?,
         val query: Pattern,
         val bucket: RequestBucket,
-        census: N1Statistics.Census?,
         cancellation: Cancellation?,
     ) {
-        val members = RequestMembers(census, cancellation)
+        val members = RequestMembers(cancellation)
     }
 
     private fun active() {
@@ -127,10 +124,7 @@ class RequestStore(
             is RequestKind.Mark -> kind.mark.id
             is RequestKind.Position -> origin
         }
-        if (previous >= 0 && rows[previous].members[key] >= 0) {
-            statistics?.duplicate()
-            return false
-        }
+        if (previous >= 0 && rows[previous].members[key] >= 0) return false
         // All cancellation checks precede the exact membership commit. An interrupted path build
         // can leave empty topology, but never a seen member missing from its encounter lane.
         val rowHandle = if (previous >= 0) previous else {
@@ -139,25 +133,22 @@ class RequestStore(
                 is RequestKind.Position -> Pattern(PathFact(STATIC, kind.path.toList(), Tail.STAR, MarkSlot.STAR), ExclusionSet.Empty)
             }
             val bucket = index.bucket(query.fact.base, query.fact.path.toIntArray())
-            val handle = rows.add(Row(origin, kind as? RequestKind.Position, query, bucket, census, cancellation))
+            val handle = rows.add(Row(origin, kind as? RequestKind.Position, query, bucket, cancellation))
             bucket.rows.add(handle)
             when (kind) {
                 is RequestKind.Mark -> origins.setMarkRow(origin, handle)
                 is RequestKind.Position -> positions[kind.path] = handle
             }
-            census?.row(kind is RequestKind.Mark)
             handle
         }
         cancellation?.checkpoint()
         val row = rows[rowHandle]
         val member = memberRows.size
-        val previousSize = row.members.size
         row.members.put(key, member)
         memberRows.add(rowHandle)
         memberKeys.add(key)
         row.bucket.lane.add(member)
         if (row.position != null) row.bucket.positions.add(member)
-        census?.member(kind is RequestKind.Mark, previousSize)
         return true
     }
 
@@ -186,64 +177,56 @@ class RequestStore(
         val horizon = memberRows.size
         val rowHorizon = rows.size
         val buckets = index.around(a.fact.base, a.fact.path)
-        val counts = if (statistics == null) null else N1Statistics.Candidates()
         fun candidate(member: Int) {
             active()
-            if (counts != null) counts.selected++
             val row = rows[memberRows[member]]
             if (!overlap(a, row.query)) return
-            if (counts != null) counts.overlapping++
             visit(initial(row, member), kind(row, member))
         }
-        try {
-            for (bucket in buckets) {
-                active()
-                if (counts != null) counts.coarse += bucket.lane.countBefore(horizon)
-                when (val mark = a.fact.mark) {
-                    is MarkSlot.Star -> {
-                        val bound = bucket.lane.countBefore(horizon)
-                        for (offset in 0 until bound) {
-                            active()
-                            val member = bucket.lane[offset]
-                            val row = rows[memberRows[member]]
-                            if (row.position != null || TaintMark(memberKeys[member]) !in mark.excluded) candidate(member)
-                        }
+        for (bucket in buckets) {
+            active()
+            when (val mark = a.fact.mark) {
+                is MarkSlot.Star -> {
+                    val bound = bucket.lane.countBefore(horizon)
+                    for (offset in 0 until bound) {
+                        active()
+                        val member = bucket.lane[offset]
+                        val row = rows[memberRows[member]]
+                        if (row.position != null || TaintMark(memberKeys[member]) !in mark.excluded) candidate(member)
                     }
-                    is MarkSlot.Concrete -> {
-                        // Mark rows contribute at most one membership each. Position memberships have
-                        // their own ordered lane; merge it without scanning unrelated requested marks.
-                        var singleton = -1
-                        var selected: RequestIntLane? = null
-                        val rowBound = bucket.rows.countBefore(rowHorizon)
-                        for (offset in 0 until rowBound) {
-                            active()
-                            val row = rows[bucket.rows[offset]]
-                            if (row.position != null) continue
-                            val member = row.members[mark.mark.id]
-                            if (member >= 0 && member < horizon) {
-                                if (singleton < 0) singleton = member
-                                else {
-                                    val lane = selected ?: RequestIntLane(null).also { it.add(singleton); selected = it }
-                                    lane.add(member)
-                                }
+                }
+                is MarkSlot.Concrete -> {
+                    // Mark rows contribute at most one membership each. Position memberships have
+                    // their own ordered lane; merge it without scanning unrelated requested marks.
+                    var singleton = -1
+                    var selected: RequestIntLane? = null
+                    val rowBound = bucket.rows.countBefore(rowHorizon)
+                    for (offset in 0 until rowBound) {
+                        active()
+                        val row = rows[bucket.rows[offset]]
+                        if (row.position != null) continue
+                        val member = row.members[mark.mark.id]
+                        if (member >= 0 && member < horizon) {
+                            if (singleton < 0) singleton = member
+                            else {
+                                val lane = selected ?: RequestIntLane().also { it.add(singleton); selected = it }
+                                lane.add(member)
                             }
                         }
-                        val markMembers = selected?.sorted()
-                        val markCount = markMembers?.size ?: if (singleton >= 0) 1 else 0
-                        val positionBound = bucket.positions.countBefore(horizon)
-                        var markOffset = 0
-                        var positionOffset = 0
-                        while (markOffset < markCount || positionOffset < positionBound) {
-                            val markMember = if (markOffset < markCount) markMembers?.get(markOffset) ?: singleton else Int.MAX_VALUE
-                            val positionMember = if (positionOffset < positionBound) bucket.positions[positionOffset] else Int.MAX_VALUE
-                            if (markMember < positionMember) { candidate(markMember); markOffset++ }
-                            else { candidate(positionMember); positionOffset++ }
-                        }
+                    }
+                    val markMembers = selected?.sorted()
+                    val markCount = markMembers?.size ?: if (singleton >= 0) 1 else 0
+                    val positionBound = bucket.positions.countBefore(horizon)
+                    var markOffset = 0
+                    var positionOffset = 0
+                    while (markOffset < markCount || positionOffset < positionBound) {
+                        val markMember = if (markOffset < markCount) markMembers?.get(markOffset) ?: singleton else Int.MAX_VALUE
+                        val positionMember = if (positionOffset < positionBound) bucket.positions[positionOffset] else Int.MAX_VALUE
+                        if (markMember < positionMember) { candidate(markMember); markOffset++ }
+                        else { candidate(positionMember); positionOffset++ }
                     }
                 }
             }
-        } finally {
-            if (counts != null) statistics?.candidates(counts)
         }
     }
 
@@ -280,6 +263,5 @@ class RequestStore(
         if (released) return
         released = true
         origins.clear(); rows.clear(); positions.clear(); memberRows.clear(); memberKeys.clear(); index.clear()
-        census?.release()
     }
 }

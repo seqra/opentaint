@@ -38,9 +38,6 @@ internal class CallerMarkRelation {
     }
 
     val isEmpty: Boolean get() = diagonal.isEmpty && changingByTarget.isEmpty()
-    val diagonalCount: Int get() = diagonal.size
-    val changingPairCount: Long get() = changingByTarget.values.sumOf { it.size.toLong() }
-    val changingTargetCount: Int get() = changingByTarget.size
 }
 
 /** One header/owner family shares geometry. Source postings select complete packets. */
@@ -62,10 +59,6 @@ internal class CallerMarkRelations(private val m: ApManager) {
     private val cells = HashMap<Coordinate, Cell>()
     private val cellsBySource = Int2ObjectOpenHashMap<LinkedHashSet<Cell>>()
     val sourceCount: Int get() = cellsBySource.size
-    val cellCount: Int get() = cells.size
-    val diagonalCount: Long get() = cells.values.sumOf { it.exact.diagonalCount.toLong() + it.any.diagonalCount }
-    val changingPairCount: Long get() = cells.values.sumOf { it.exact.changingPairCount + it.any.changingPairCount }
-    val changingTargetCount: Long get() = cells.values.sumOf { it.exact.changingTargetCount.toLong() + it.any.changingTargetCount }
 
     fun add(source: TaintMark, root: TaintNode) {
         val sourceCells = cellsBySource.getOrPut(source.id) { LinkedHashSet() }

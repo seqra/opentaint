@@ -1,7 +1,6 @@
 package org.opentaint.dataflow.bidi
 
 import org.opentaint.dataflow.bidi.engine.decode
-import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.NeutralRelationBatch
@@ -108,7 +107,6 @@ class GeneralFlowCoverageTest {
         val packet = DiagonalDelta(shape, output, Layer.DEMAND, geometry, m.intern(MarkSet(atoms.map { it.id }.toIntArray())),
             protected = false, tail = Tail.STAR, exclusion = e)
         assertNotNull(store.addDiagonal(packet))
-        assertEquals(1L, store.census(RelationCensusCounter(m.cancellation)).diagonalGeometryRows)
         assertEquals(atoms.size, store.all().count())
         for ((premise, facts) in store.all()) {
             val atom = ((premise as InitialAp).mark as MarkSlot.Concrete).mark

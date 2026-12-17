@@ -141,7 +141,6 @@ class MarkQuestionProtocolTest {
             h.publish(Run1Slot.Base(AccessPathBase.Argument(0)), t.id)
             h.acceptSends = false
             assertFailsWith<IllegalStateException> { h.drain() }
-            assertEquals(1L, h.statistics.snapshot().replayAnswers)
             assertTrue(h.initials.none { it.second.mark == MarkSlot.Concrete(t) })
         }
     }

@@ -7,30 +7,6 @@ import org.opentaint.dataflow.graph.PortId
 private typealias Input = LocalInputValue
 private typealias InputKey = LocalInputKey
 
-/** Optional numeric census shared by one method's block links. No input or result history. */
-internal class LocalSummaryMatchStatistics {
-    var offers = 0L; internal set
-    var freshInputGroups = 0L; internal set
-    var freshInputDeltas = 0L; internal set
-    var publicationRows = 0L; internal set
-    var targetRows = 0L; internal set
-    var candidatePairs = 0L; internal set
-    var publicationCandidatePairs = 0L; internal set
-    var publicationLinearPairBound = 0L; internal set
-    var nativeMatches = 0L; internal set
-    var ndCombinations = 0L; internal set
-    var dataCallbacks = 0L; internal set
-    var targetCallbacks = 0L; internal set
-
-    fun diagnosticStatistics(): String =
-        "localInputOffers=$offers localFreshInputGroups=$freshInputGroups localFreshInputDeltas=$freshInputDeltas " +
-        "localPublishedRows=$publicationRows localPublishedTargetRows=$targetRows " +
-        "localCandidatePairs=$candidatePairs localPublicationCandidatePairs=$publicationCandidatePairs " +
-        "localPublicationLinearPairs=$publicationLinearPairBound " +
-        "localNativeMatches=$nativeMatches localNdCombinations=$ndCombinations " +
-        "localDataCallbacks=$dataCallbacks localTargetCallbacks=$targetCallbacks"
-}
-
 /** A local boundary has no call instruction, binding stages, or iteration counter. */
 internal data class LocalLink(
     val parent: BlockScope,
@@ -52,7 +28,6 @@ internal class BlockSummaryLinks(
     private val data: (LocalLink, PortId, PremiseKey, Pattern, PremiseKey, Facts, Facts?) -> Unit,
     private val terminal: (LocalLink, PremiseKey, Target) -> Unit,
     private val request: (LocalLink, Facts, TaintMark) -> Unit,
-    private val matchStatistics: LocalSummaryMatchStatistics? = null,
     /** Rule SA4 (spec/must-cover-apply-implementation.md C3): the cover set of (link, input leaf, exit); null when
      * the run is not forward restricted. */
     private val coverSet: ((LocalLink, Facts, PortId) -> List<TaintTree>)? = null,
@@ -86,7 +61,6 @@ internal class BlockSummaryLinks(
 
     fun offer(link: LocalLink, actual: Facts) {
         checkLive()
-        matchStatistics?.let { it.offers++ }
         require(link.child == scope)
         ap.cancellation.checkpoint()
         if (!RuntimeDataDomain.packet(link.original, actual)) return
@@ -94,7 +68,6 @@ internal class BlockSummaryLinks(
         val key = InputKey(link, actual.groupKey)
         val old = inputs[key]
         val fresh = if (old == null) {
-            matchStatistics?.let { it.freshInputGroups++ }
             inputs[key] = Input(link, actual)
             actual
         } else {
@@ -103,7 +76,6 @@ internal class BlockSummaryLinks(
             old.value = merged
             delta
         }
-        matchStatistics?.let { it.freshInputDeltas++ }
         inputs.recordDelta(key, fresh)
         // Deliver the fresh packet only. The standing row retains the current union.
         val offered = Input(link, fresh)
@@ -124,14 +96,9 @@ internal class BlockSummaryLinks(
         checkLive()
         val index = publications.getOrPut(exit) { PublicationIndex(ap, ops, flowBacked = true) }
         val fresh = index.addAll(rows)
-        matchStatistics?.let { stats ->
-            stats.publicationRows += fresh.size
-            for (row in fresh) stats.publicationLinearPairBound += inputs.size.toLong() * row.premise.size
-        }
         // Snapshot before delivery. A callback can offer another local input.
         val matches = HashMap<InputKey, MutableMap<InitialAp, MatchedInput?>>()
         for (row in fresh) for ((input, member) in inputs.candidates(row.premise, mode)) {
-            matchStatistics?.let { it.publicationCandidatePairs++ }
             val cache = matches.getOrPut(InputKey(input.link, input.value.groupKey)) { HashMap() }
             queueData(input, exit, row, member, cache)
         }
@@ -140,9 +107,6 @@ internal class BlockSummaryLinks(
     fun publishTargets(rows: TargetBatch) {
         checkLive()
         val fresh = targets.addTargets(rows)
-        matchStatistics?.let { stats ->
-            stats.targetRows += fresh.size
-        }
         for (row in fresh) for ((input, member) in inputs.candidates(row.premise, mode)) {
             ap.cancellation.checkpoint()
             if (isStaticControl(input) && row.premise.member(member).base == STATIC ||
@@ -157,12 +121,10 @@ internal class BlockSummaryLinks(
     private data class MatchedInput(val input: Input, val facts: Facts)
     private fun queueData(offered: Input, exit: PortId, row: Publication, member: Int,
                           cache: MutableMap<InitialAp, MatchedInput?>) {
-        matchStatistics?.let { it.candidatePairs++ }
         val initial = row.premise.member(member)
         if (!cache.containsKey(initial)) {
             val input = if (isStaticControl(offered) && initial.base == STATIC)
                 suppliedStaticInput(offered, initial) else offered
-            matchStatistics?.let { it.nativeMatches++ }
             cache[initial] = ops.satisfying(input.value, initial, mode)?.let { MatchedInput(input, it) }
         }
         val matched = cache[initial] ?: return
@@ -194,11 +156,9 @@ internal class BlockSummaryLinks(
     private fun output(input: Input, exit: PortId, row: PremiseKey, geometry: Pattern,
                        coverLeaf: Facts? = null) = object : LocalRelationOut {
         override fun data(original: PremiseKey, value: Facts) {
-            matchStatistics?.let { it.dataCallbacks++ }
             data(input.link, exit, row, geometry, original, value, coverLeaf)
         }
         override fun target(original: PremiseKey, target: Target) {
-            matchStatistics?.let { it.targetCallbacks++ }
             terminal(input.link, original, target)
         }
         override fun markRequest(mark: TaintMark) = request(input.link, input.value, mark)
@@ -232,7 +192,6 @@ internal class BlockSummaryLinks(
                     val join = joins.getOrPut(key) { NdSummaryJoin(ap, premise.size) }
                     val binding = NdInput(input.link, premise.member(member), matched.layer, matched.nonSubsumable != null).also { it.matched = matched }
                     fun emit(parts: List<NdInput>, value: TaintTree) {
-                        matchStatistics?.let { it.ndCombinations++ }
                         var original: PremiseKey = ap.zero
                         for (part in parts) original = ap.union(original, part.link.original)
                         val complete = Input(input.link.copy(original = original), input.value)
@@ -266,7 +225,6 @@ internal class BlockSummaryLinks(
             var original: PremiseKey = ap.zero
             for (part in parts) original = ap.union(original, part.link.original)
             if (row.target !is Target.NormalTarget || parts.all { it.layer == Layer.NORMAL }) {
-                matchStatistics?.let { it.targetCallbacks++ }
                 terminal(input.link, original, row.target)
             }
         }

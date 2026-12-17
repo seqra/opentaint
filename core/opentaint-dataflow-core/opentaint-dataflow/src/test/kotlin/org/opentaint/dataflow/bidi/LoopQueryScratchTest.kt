@@ -23,7 +23,7 @@ class LoopQueryScratchTest {
     @Test fun `empty hits and full protection masks remain distinct and scratch clears`() {
         var calls = 0
         val view = view { calls++; emptySet() }
-        val counts = LoopQueryCounts(); val scratch = LoopQueryScratch(f.manager, counts)
+        val scratch = LoopQueryScratch(f.manager)
         val a = f.fact(x, listOf(f.field("a")), mark = t) as TaintTree
         val b = f.fact(x, listOf(f.field("b")), mark = t) as TaintTree
         val both = f.manager.mergeAddDelta(a,b).first as TaintTree
@@ -33,7 +33,7 @@ class LoopQueryScratchTest {
         scratch.initials(view,protectedA,policy)
         scratch.initials(view,protectedA,policy)
         scratch.initials(view,protectedB,policy)
-        assertEquals(2,calls); assertEquals(1,counts.c2Hits)
+        assertEquals(2,calls)
         scratch.clear()
         scratch.initials(view,protectedA,policy); assertEquals(3,calls)
     }
@@ -54,7 +54,7 @@ class LoopQueryScratchTest {
     }
 
     @Test fun `capacity and oversize answers cannot change admission`() {
-        val scratch = LoopQueryScratch(f.manager,LoopQueryCounts())
+        val scratch = LoopQueryScratch(f.manager)
         val expected = (0..128).mapTo(LinkedHashSet()) { AdmittedInitial(f.manager.initial(f.pattern(x,
             listOf(f.field("v$it")),mark=t)),Layer.NORMAL) }
         var calls = 0
@@ -69,7 +69,7 @@ class LoopQueryScratchTest {
         val members = (0..2048).map { f.manager.initial(f.pattern(x,listOf(f.field("m$it")),mark=t)) }
         val original = f.manager.premiseOf(members)
         val templates = members.map { it.toPattern() }
-        val scratch = LoopQueryScratch(f.manager,LoopQueryCounts())
+        val scratch = LoopQueryScratch(f.manager)
         var called = false
         assertNull(scratch.plan(Any(),PortId(3),original,templates,policy) { called=true; null })
         assertFalse(called)
@@ -77,7 +77,7 @@ class LoopQueryScratchTest {
     }
 
     @Test fun `plan memo keeps raw whole origins and exact exits separate`() {
-        val scratch = LoopQueryScratch(f.manager,LoopQueryCounts())
+        val scratch = LoopQueryScratch(f.manager)
         val exact = f.manager.initial(f.pattern(x,tail=Tail.EXACT,mark=MarkSlot.STAR))
         val broad = f.manager.initial(f.pattern(x,tail=Tail.STAR,mark=MarkSlot.STAR))
         val templates = listOf(broad.toPattern())

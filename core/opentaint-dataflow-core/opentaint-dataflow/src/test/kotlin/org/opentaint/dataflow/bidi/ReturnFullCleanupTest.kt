@@ -54,7 +54,7 @@ class ReturnFullCleanupTest {
         assertNull(CallStage.Actions.run1FullReturnRewriter(steps(t), m.marks).returnFullCleanupSchedule)
     }
 
-    @Test fun `metadata owns raw steps rebuilds deterministically and retains linear storage`() {
+    @Test fun `metadata owns raw steps and rebuilds deterministically`() {
         val raw = (0 until 100).map { if (it % 2 == 0) t else u }.map { CleanStep.Clean(cleaner(it)) }.toMutableList<CleanStep>()
         val first = CallStage.Actions.run1FullReturnRewriter(raw, m.marks)
         val rebuilt = CallStage.Actions.run1FullReturnRewriter(raw.map { step ->
@@ -68,14 +68,6 @@ class ReturnFullCleanupTest {
             assertSame(block, first.returnFullCleanupSchedule!!.blockContaining(start))
             assertEquals(block.marksFrom(start), rebuilt.returnFullCleanupSchedule!!.blockContaining(start)!!.marksFrom(start))
         }
-        fun counts(actions: CallStage.Actions) = FormStorageCounts().apply {
-            measure(CallPlan(emptySet(), listOf(actions, actions), emptyList(), CallPoint.RETURNED, CallPoint.AFTER))
-        }
-        val plain = counts(CallStage.Actions(first.from, first.to, first.steps))
-        val selected = counts(first)
-        // One raw directory plus one maximal block's two-atom mask; no retained suffix masks.
-        assertEquals(plain.primitiveIndexCells + 102, selected.primitiveIndexCells)
-        assertEquals(plain.ownedContainerEntries + 1, selected.ownedContainerEntries)
     }
 
     private fun decode(values: List<Facts>): Set<Pair<Pattern, Layer>> = values.flatMap { value ->

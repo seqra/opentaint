@@ -54,15 +54,12 @@ class SavedRecordSelectionTest {
         listOf(first,plain,second,third).forEach(store::add)
         val actual = ap.mergeAddDelta(f.fact(y,listOf(a),Tail.ANY,t),
             f.fact(y,listOf(c),Tail.ANY,t)).first
-        val stats = SavedRecordSelectionStatistics()
-        val selected = selectSavedRecords(store.view(), f.method, reverseScope, actual, ops, Direction.BACKWARD, stats)
+        val selected = selectSavedRecords(store.view(), f.method, reverseScope, actual, ops, Direction.BACKWARD)
         assertEquals(oracle(store,actual,Direction.BACKWARD),selected.map { it.record })
         for (selection in selected.filter { it.record.direction == Direction.FORWARD }) {
             val views = buildList { selection.forEachReversedAt(actual,ops) { view,protected -> add(view to protected) } }
             assertEquals(reversed(selection.record,actual),views)
         }
-        assertEquals(1L,stats.queries)
-        assertTrue(stats.reversedViews > 0)
         // Query metadata cannot change the observer's native record/exit identity.
         assertEquals(LoopObservedRecord(first,exit,SavedRecordSelection(first)),LoopObservedRecord(first,exit,selected.first { it.record === first }))
     }

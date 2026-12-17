@@ -30,7 +30,6 @@ enum class SupplyProfile { CANONICAL_RUN1_FULL, ORDERED_REFERENCE }
 class StaticSupplies internal constructor(
     private val profile: SupplyProfile,
     private val cancellation: Cancellation?,
-    private val statistics: N2Statistics?,
 ) : AbstractCollection<RegionGroups>() {
     private val ordered = if (profile == SupplyProfile.ORDERED_REFERENCE) ArrayList<RegionGroups>() else null
     private val merged = if (profile == SupplyProfile.CANONICAL_RUN1_FULL) LinkedHashMap<Pattern, MarkSet>() else null
@@ -42,10 +41,7 @@ class StaticSupplies internal constructor(
             return
         }
         cancellation?.checkpoint()
-        if (supply.groups.isEmpty) {
-            statistics?.staticSupplyOffered(0, 0, false)
-            return
-        }
+        if (supply.groups.isEmpty) return
         val p = supply.region
         require(p.fact.base == STATIC && p.exclusion == ExclusionSet.Empty &&
             (p.fact.path.size == 2 && p.fact.path[0].isClass() && !p.fact.path[1].isClass() ||
@@ -55,15 +51,11 @@ class StaticSupplies internal constructor(
         val rows = checkNotNull(merged)
         val region = if (p.fact.mark == MarkSlot.STAR) p else Run1StaticService.region(p)
         val old = rows[region] ?: MarkSet.EMPTY
-        if (supply.groups.isSubsetOf(old)) {
-            statistics?.staticSupplyOffered(supply.groups.size, 0, false)
-            return
-        }
+        if (supply.groups.isSubsetOf(old)) return
         // Snapshot only a newly retained key. Duplicate offers allocate no path copy or delta mask.
         val key = if (old.isEmpty) region.copy(fact = region.fact.copy(path = ownedList(region.fact.path))) else region
         val combined = old + supply.groups
         rows[key] = combined
-        statistics?.staticSupplyOffered(supply.groups.size, combined.size - old.size, old.isEmpty)
     }
 
     operator fun plusAssign(supplies: Iterable<RegionGroups>) {
@@ -90,17 +82,13 @@ class StaticSupplies internal constructor(
 
 /** Temporary actor-owned deltas. Commit is the only route to cumulative service membership. */
 class StaticBatch(val supplyProfile: SupplyProfile = SupplyProfile.ORDERED_REFERENCE,
-                  cancellation: Cancellation? = null,
-                  private val statistics: N2Statistics? = null) {
+                  cancellation: Cancellation? = null) {
     val reads = ArrayList<StaticReadRegistration>()
     val interests = ArrayList<StaticInterest>()
     val writes = ArrayList<Pattern>()
-    val supplies = StaticSupplies(supplyProfile, cancellation, statistics)
+    val supplies = StaticSupplies(supplyProfile, cancellation)
     val writers = ArrayList<StaticWriterRegistration>()
     val flowWriters = ArrayList<StaticFlowWriter>()
-    internal fun committed() {
-        if (supplyProfile == SupplyProfile.CANONICAL_RUN1_FULL) statistics?.staticSupplyCommitted()
-    }
     val isEmpty: Boolean get() = reads.isEmpty() && interests.isEmpty() && writes.isEmpty() &&
         supplies.isEmpty() && writers.isEmpty() && flowWriters.isEmpty()
 }
@@ -230,7 +218,6 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
             }
         }
         replies += out.size
-        batch.committed()
         out
     }
 

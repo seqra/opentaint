@@ -12,7 +12,6 @@ class SummaryStorage(
     private val ap: ApManager,
     ops: ApOps,
     private val steps: ProtocolSteps,
-    private val statistics: Run1AbstractionStatistics? = null,
 ) {
     private val lock = Any()
     private var publishedIndex: PublicationIndex? = PublicationIndex(ap, ops, flowBacked = true)
@@ -24,24 +23,19 @@ class SummaryStorage(
     fun borrowRequest(slot: Run1Slot): RequestRowView = synchronized(lock) { requests.borrow(slot) }
 
     fun borrowMatchingRequests(input: Facts): List<RequestedRow> = synchronized(lock) {
-        val counts = statistics?.let { RequestMatchCounts() }
-        requests.borrowMatchingRows(input, ap.cancellation::checkpoint, counts).also { rows ->
-            if (counts != null) statistics?.requestMatch(counts, rows.size)
-        }
+        requests.borrowMatchingRows(input, ap.cancellation::checkpoint)
     }
 
     /** Commit merged rows synchronously, then queue new marks after releasing the storage lock. */
     fun commit(temporary: RequestStorage) {
         ap.cancellation.checkpoint()
         val (fresh, recipients) = synchronized(lock) {
-            val oldRows = requests.dynamicRows
             val rows = LinkedHashMap<Run1Slot, org.opentaint.dataflow.bidi.store.RequestMarkSet>()
             for ((slot, marks) in temporary.pendingRows()) {
                 ap.cancellation.checkpoint()
                 val delta = requests.addAll(slot, marks, ap.cancellation::checkpoint)
                 if (!delta.isEmpty) rows[slot] = delta
             }
-            statistics?.requestCommit(rows.size, rows.values.sumOf { it.size.toLong() }, requests.dynamicRows - oldRows)
             freezeRequestRows(rows) to if (rows.isEmpty()) emptyList() else subscribers.toList()
         }
         if (fresh.isEmpty()) return

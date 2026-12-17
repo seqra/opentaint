@@ -11,7 +11,6 @@ internal interface BlockRuntimeBinding {
     val scope: BlockScope
     val context: RunMethodContext
     val points: PointDirectory<CommonInst>
-    val bodyWork: BodyWorkStatistics?
     val sourceHits: SourceHitStore?
     val captures: CaptureTreeStore?
     val sinkSeeds: LinkedHashSet<org.opentaint.dataflow.bidi.driver.Seed>

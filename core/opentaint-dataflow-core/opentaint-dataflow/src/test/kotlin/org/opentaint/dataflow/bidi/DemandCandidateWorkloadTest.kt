@@ -18,24 +18,15 @@ class DemandCandidateWorkloadTest {
         ops.leaves(value).map { Conclusion(it.fact, it.exclusion, value.layer == Layer.DEMAND) }.toList()
     }.toSet()
 
-    private fun countedStore(fixture: StoreFixtures, demands: List<DemandPattern>): DemandStore {
-        val property = "org.opentaint.bidi.optimizationStatistics"
-        val previous = System.getProperty(property)
-        return try {
-            System.setProperty(property, "true")
-            DemandStore.Builder(fixture.manager).apply {
-                demands.forEach { assertTrue(add(fixture.method, it)) }
-            }.build()
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
-    }
+    private fun demandStore(fixture: StoreFixtures, demands: List<DemandPattern>): DemandStore =
+        DemandStore.Builder(fixture.manager).apply {
+            demands.forEach { assertTrue(add(fixture.method, it)) }
+        }.build()
 
     /**
      * Code shape: Box fanout(Object p, int choice) { switch (choice) { case i: r.fi = p; } return r; }
      * Raw: p.* -> {ret.f0.*, ..., ret.fK.*}. Demand: one paired exit per field, same p.* entry.
      * The exit trie finds K useful leaf/row pairs. A full scan has K*K scalar cells and K results.
-     * The production counter measures K whole-packet restrict calls, not their inner scalar cells.
      */
     @Test
     fun `disjoint paired exits retain K outputs while packet restriction repeats K candidates`() {
@@ -57,7 +48,7 @@ class DemandCandidateWorkloadTest {
         val entry = at(AccessPathBase.Argument(0))
         val exits = (0 until count).map { at(AccessPathBase.Return, listOf(f.field("f$it"))) }
         val demands = exits.map { DemandPattern(entry, it) }
-        val store = countedStore(f, demands)
+        val store = demandStore(f, demands)
         val initial = m.initial(entry)
         val raw = exits.map { m.factsOf(it.fact, it.exclusion, layer) }.reduce { a, b ->
             m.mergeAddDelta(a, b).first
@@ -84,9 +75,6 @@ class DemandCandidateWorkloadTest {
         val actual = store.intersect(f.method, initial, raw)
         assertEquals(count, reference.size)
         assertEquals(reference, patterns(f.ops, actual))
-        val restrictionCalls = Regex("(?:^| )c5Restrict=(\\d+)(?: |$)")
-            .find(checkNotNull(store.staticCompletionStatistics()))!!.groupValues[1].toLong()
-        assertEquals(count.toLong(), restrictionCalls)
         if (protected) {
             val protectedLeaves = actual.flatMap { value ->
                 (value as TaintTree).protectedPart()?.let { f.ops.leaves(it).toList() }.orEmpty()
@@ -102,7 +90,7 @@ class DemandCandidateWorkloadTest {
         val p = AccessPathBase.Argument(0)
         val entry = f.pattern(base = p, tail = Tail.STAR, mark = MarkSlot.STAR)
         val exit = f.pattern(base = AccessPathBase.Return, tail = Tail.STAR, mark = MarkSlot.STAR)
-        val store = countedStore(f, listOf(DemandPattern(entry, exit)))
+        val store = demandStore(f, listOf(DemandPattern(entry, exit)))
         val held = InitialFactStore()
         val first = store.initials(f.method, f.fact(base = p, mark = MarkSlot.Concrete(f.mark("T")))).single()
         assertTrue(held.add(first))

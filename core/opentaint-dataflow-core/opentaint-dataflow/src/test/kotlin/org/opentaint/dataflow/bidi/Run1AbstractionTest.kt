@@ -21,7 +21,7 @@ class Run1AbstractionTest {
         val requests = arrayListOf<Pair<Run1Slot, RequestMarkSet>>()
         val storage = RequestStorage()
         val emitter = Run1Abstraction(f.ops, admitted::add, { storage.borrowMatchingRows(it, {}) },
-            { slot, marks -> requests += slot to marks.minus(storage.borrow(slot), null) {} })
+            { slot, marks -> requests += slot to marks.minus(storage.borrow(slot)) {} })
         val slot = Run1Slot.Base(AccessPathBase.Argument(0))
         val ref get() = CallerRef(f.key("caller"), slot.initial(ap), Layer.NORMAL, f.inst(1))
         val zeroRef get() = ref.copy(premise = ap.zero)

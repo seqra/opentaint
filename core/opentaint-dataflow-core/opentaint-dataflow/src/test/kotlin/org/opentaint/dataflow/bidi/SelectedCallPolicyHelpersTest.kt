@@ -31,7 +31,7 @@ class SelectedCallPolicyHelpersTest {
     }
 
     @Test
-    fun `aggregate counters separate saved offers from empty and eligible demand lookups`() {
+    fun `saved replay repeats and demand lookups emit only eligible initials`() {
         PipelineFixtures(index = 3).use { f ->
             val initial = f.ap.initial(f.store.pattern(tail = Tail.STAR, mark = MarkSlot.STAR))
             f.records.add(Record(f.callee, Direction.FORWARD, initial,
@@ -39,25 +39,15 @@ class SelectedCallPolicyHelpersTest {
             val actual = f.store.fact(path = listOf(f.store.field("f")),
                 mark = MarkSlot.Concrete(f.store.mark("T")))
             val part = f.subscription(actual)
-            val statistics = N2Statistics()
             repeat(2) {
-                replayPersistedSummaries(f.config, f.ops, part, f.port.applier(part.caller), statistics)
+                replayPersistedSummaries(f.config, f.ops, part, f.port.applier(part.caller))
             }
-            assertTrue(emitRestrictedInitials(f.config, f.ops, f.callee, actual, statistics).isEmpty())
+            assertTrue(emitRestrictedInitials(f.config, f.ops, f.callee, actual).isEmpty())
             val demand = DemandStore.Builder(f.ap).apply {
                 add(f.callee, DemandPattern(f.store.pattern(tail = Tail.ANY, mark = MarkSlot.STAR), null))
             }.build()
             val eligible = f.method.config(index = 3, demand = demand)
-            assertEquals(2, emitRestrictedInitials(eligible, f.ops, f.callee, actual, statistics).size)
-            val snapshot = statistics.snapshot()
-            assertEquals(2L, snapshot.persistedReplayInvocations)
-            assertEquals(2L, snapshot.persistedReplayCandidates)
-            assertEquals(2L, snapshot.persistedReplayMatches)
-            assertEquals(2L, snapshot.demandLookupInvocations)
-            assertEquals(1L, snapshot.demandLookupEmpty)
-            assertEquals(1L, snapshot.demandLookupEligible)
-            assertEquals(0L, snapshot.initialPackets, "A query alone sends no initial packet")
-            assertEquals(0L, snapshot.acceptedDeltas, "A saved replay does not admit live input")
+            assertEquals(2, emitRestrictedInitials(eligible, f.ops, f.callee, actual).size)
         }
     }
 

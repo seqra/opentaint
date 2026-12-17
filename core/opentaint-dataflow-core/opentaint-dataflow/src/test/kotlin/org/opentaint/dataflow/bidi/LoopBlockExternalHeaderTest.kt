@@ -63,7 +63,7 @@ class LoopBlockExternalHeaderTest {
             val retained = actor.summaries.all().toList()
             if (retained.isEmpty()) println(buildString {
                 val runtime = assertNotNull(actor.blockRuntime)
-                appendLine("EXTERNAL_HEADER_TRACE ${runtime.diagnosticStatistics()}")
+                appendLine("EXTERNAL_HEADER_TRACE")
                 for ((scope, state) in runtime.states()) {
                     appendLine("scope=$scope initials=${state.initials.all().map { it.toPattern() }}")
                     for ((exit, rows) in state.portSummaries.entries()) for ((origin, image) in rows.all())
@@ -83,7 +83,6 @@ class LoopBlockExternalHeaderTest {
                 }
             }, "The inner normal interface must restore the actual enclosing repeat $repeat")
             assertTrue(f.processed.isEmpty(), "Every executed span in this control is covered by a genuine saved NORMAL row")
-            assertTrue(runtime.diagnosticStatistics().contains("drops=0"))
             actor.freeze()
         }
     }

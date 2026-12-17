@@ -11,7 +11,6 @@ import org.opentaint.dataflow.bidi.fixtures.StoreFixtures
 import org.opentaint.dataflow.bidi.store.AddedFactStore
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.Link
-import org.opentaint.dataflow.bidi.store.N1Statistics
 import org.opentaint.dataflow.bidi.ap.ReferenceRequestKind as RequestKind
 import org.opentaint.dataflow.bidi.store.RequestStore
 import org.opentaint.dataflow.util.Cancellation
@@ -350,8 +349,7 @@ class RequestStoreTest {
 
     @Test
     fun `deep single-row index is iterative and preserves the complete request chain`(): Unit {
-        val statistics = N1Statistics()
-        val store = RequestStore(fixture.cancellation, statistics)
+        val store = RequestStore(fixture.cancellation)
         val path = List(32768) { f }
         val initial = policy(path)
         val kind = RequestKind.Mark(t)
@@ -361,10 +359,7 @@ class RequestStoreTest {
         val selected = ArrayList<Pair<InitialAp, RequestKind>>()
         store.visitActionCandidates(added) { i, request -> selected += i to request }
         assertEquals(listOf<Pair<InitialAp, RequestKind>>(initial to kind), selected)
-        assertEquals(32769L, statistics.snapshot().liveIndexNodes)
-        assertEquals(1L, statistics.snapshot().liveIndexBuckets)
         store.release()
-        assertEquals(0L, statistics.snapshot().liveIndexNodes)
     }
 
     @Test
@@ -392,10 +387,9 @@ class RequestStoreTest {
     }
 
     @Test
-    fun `optional census distinguishes live storage final row density and cumulative attempts`(): Unit {
-        val statistics = N1Statistics()
-        val store = RequestStore(statistics = statistics)
-        val other = RequestStore(statistics = statistics)
+    fun `duplicate admission is rejected and overlap selects every request`(): Unit {
+        val store = RequestStore()
+        val other = RequestStore()
         val root = policy(base = STATIC)
         val atClass = policy(p(cls), STATIC)
         store.add(root, RequestKind.Mark(t)); store.add(root, RequestKind.Mark(u))
@@ -406,36 +400,7 @@ class RequestStoreTest {
         val added = pattern(p(cls, f), Tail.EXACT, base = STATIC)
         assertEquals(5, store.overlapping(added).count())
         store.visitActionCandidates(added) { _, _ -> }
-        val live = statistics.snapshot()
-        assertEquals(2L, live.liveStores)
-        assertEquals(6L, live.insertions)
-        assertEquals(1L, live.duplicates)
-        assertEquals(4L, live.liveMarkRequests)
-        assertEquals(2L, live.livePositionRequests)
-        assertEquals(3L, live.liveMarkRows)
-        assertEquals(1L, live.livePositionRows)
-        assertEquals(listOf(2L, 2L), live.liveRowSizeHistogram.take(2))
-        assertEquals(5L, live.coarseCandidates)
-        assertEquals(4L, live.selectedCandidates)
-        assertEquals(4L, live.overlappingCandidates)
-        assertTrue(live.livePrimitiveCells > 0)
-        assertTrue(live.liveReferenceCells > 0)
-        assertFailsWith<UnsupportedOperationException> { (live.liveRowSizeHistogram as MutableList<Long>).add(1) }
         store.release()
-        val remaining = statistics.snapshot()
-        assertEquals(1L, remaining.liveStores)
-        assertEquals(1L, remaining.liveMarkRequests)
-        assertEquals(listOf(1L, 0L), remaining.liveRowSizeHistogram.take(2))
-        assertEquals(listOf(1L, 2L), remaining.releasedRowSizeHistogram.take(2))
         other.release()
-        val final = statistics.snapshot()
-        assertEquals(0L, final.liveStores)
-        assertEquals(0L, final.livePrimitiveCells)
-        assertEquals(0L, final.liveReferenceCells)
-        assertEquals(0L, final.liveIndexNodes)
-        assertEquals(0L, final.liveRowSizeHistogram.sum())
-        assertEquals(listOf(2L, 2L), final.releasedRowSizeHistogram.take(2))
-        assertEquals(live.allocatedPrimitiveCells, final.allocatedPrimitiveCells)
-        assertEquals(6L, final.insertions)
     }
 }

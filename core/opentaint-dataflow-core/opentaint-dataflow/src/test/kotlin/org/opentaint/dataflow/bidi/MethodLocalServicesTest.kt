@@ -136,7 +136,7 @@ class MethodLocalServicesTest {
             populateState(f, actor, service)
             val abstraction = assertNotNull(actor.abstraction)
             val pending = assertIs<RequestStorage>(fieldNamed(actor, "temporary"))
-            assertEquals(1L, pending.dynamicMembers)
+            assertFalse(pending.isEmpty)
             assertTrue(mapFields(abstraction).isEmpty(), "The emitter owns no cumulative request mirror")
             assertNotNull(service.conjunctions)
             assertNotNull(fieldNamed(service, "predicateStore"))
@@ -144,7 +144,7 @@ class MethodLocalServicesTest {
             assertLocalReleased(service)
             assertSame(abstraction, actor.abstraction, "Local freeze cannot release the core-owned interest policy")
             assertSame(pending, fieldNamed(actor, "temporary"))
-            assertEquals(1L, pending.dynamicMembers)
+            assertFalse(pending.isEmpty)
             assertFailsWith<IllegalStateException> { actor.freeze() }
             assertFailsWith<IllegalStateException> {
                 service.addMarkRequest(f.manager.initial(f.pattern(tail = Tail.STAR, mark = MarkSlot.STAR)),
@@ -165,7 +165,7 @@ class MethodLocalServicesTest {
             populateState(f, actor, service)
             assertSame(service, actor.localServices)
             val abstraction = assertNotNull(actor.abstraction)
-            assertEquals(1L, assertIs<RequestStorage>(fieldNamed(actor, "temporary")).dynamicMembers)
+            assertFalse(assertIs<RequestStorage>(fieldNamed(actor, "temporary")).isEmpty)
             val otherPolicy = f.manager.initial(AccessPathBase.Argument(1), null, Tail.STAR,
                 ExclusionSet.Empty, MarkSlot.STAR)
             service.addMarkRequest(otherPolicy, f.groupMark(f.mark("T")).mark)

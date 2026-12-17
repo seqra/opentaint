@@ -53,14 +53,6 @@ private fun ApManager.sameCanonicalInitialImage(i: InitialAp, f: Facts): Boolean
     }
 }
 
-/** Diagnostic classification is called only for an enabled first full admission. */
-internal fun literalImageFallbackReason(initial: InitialAp?, f: Facts): String = when {
-    initial == null -> "unsupported-premise"
-    f.base != initial.base -> "different-base"
-    !sameCanonicalHeader(initial, f) -> "different-typed-header"
-    else -> "nonliteral-tree-or-mask"
-}
-
 /** Restore a stored image without applying normalization or a new abstraction. */
 internal fun initialImage(m: ApManager, i: InitialAp, layer: Layer, isProtected: Boolean): Facts {
     m.cancellation.checkpoint()

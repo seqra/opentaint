@@ -73,8 +73,7 @@ class RunManager<A : RunActor>(
     fun summaryStorage(key: MethodKey): SummaryStorage = synchronized(admission) {
         check(!ended) { "The run has ended" }
         shared.cancellation.checkpoint()
-        storages.computeIfAbsent(key) { SummaryStorage(it, shared.ap, shared.ops, steps,
-            shared.abstractionStatistics) }
+        storages.computeIfAbsent(key) { SummaryStorage(it, shared.ap, shared.ops, steps) }
     }
 
     fun route(event: RunEvent): Boolean {
@@ -302,25 +301,6 @@ class RunManager<A : RunActor>(
         }
         val end = checkNotNull(status.get())
         val analyzers = if (end == RunStatus.COMPLETE) joinedActors else emptyList()
-        if (joined && end != RunStatus.COMPLETE && shared.n2Statistics != null) {
-            // Failed runs export no actors. Read only stopped-owner diagnostics,
-            // while the joined actors still exist, before releasing their runners.
-            val measured = joinedActors.filterIsInstance<RunMethodAnalyzer>()
-            logger.info {
-                "BIDI_BODY_WORK_ABORTED run=${config.index} status=$end scope=joined-packet-events " +
-                    "actors=${measured.size} steps=${measured.sumOf { it.steps }} " +
-                    "candidateOffers=${measured.sumOf { it.diagnosticCandidateOffers }}"
-            }
-            // Copy bounded samples for the hot owners only, especially after an OOM.
-            val hot = (measured.sortedByDescending { it.steps }.take(12) +
-                measured.sortedByDescending { it.diagnosticCandidateOffers }.take(12)).distinctBy { it.key }
-            for (actor in hot) logger.info {
-                "BIDI_BODY_WORK_ABORTED_METHOD run=${config.index} status=$end method=${actor.key} snapshot=${actor.stoppedBodyWorkSnapshot()}"
-            }
-            for (actor in hot) actor.blockDiagnostics()?.let { summary -> logger.info {
-                "BIDI_LOOP_BLOCK_ABORTED run=${config.index} status=$end method=${actor.key} $summary"
-            } }
-        }
         staticService?.let { logger.info { "BIDI_STATIC_STATISTICS run=${config.index} status=$end totals=${it.statistics()} requests=${it.requestStatistics()}" } }
         try {
             for (analyzer in analyzers) release { analyzer.freeze() }

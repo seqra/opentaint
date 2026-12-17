@@ -6,8 +6,7 @@ import org.opentaint.dataflow.graph.PortId
 
 /** Private capability; unknown views and unsupported cells use native C5. */
 internal interface PreparedScopeDemandView : ScopeDemandView {
-    fun prepareDataPlan(exit: PortId, templates: List<Pattern>, policy: RestrictedInitialPolicy,
-                        onEntryCheck: () -> Unit = {}): PreparedLocalDataPlan?
+    fun prepareDataPlan(exit: PortId, templates: List<Pattern>, policy: RestrictedInitialPolicy): PreparedLocalDataPlan?
 }
 
 internal interface PreparedLocalDataPlan {

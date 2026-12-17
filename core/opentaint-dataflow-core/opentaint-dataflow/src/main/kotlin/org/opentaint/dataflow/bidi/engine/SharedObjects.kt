@@ -7,12 +7,10 @@ import kotlinx.coroutines.newFixedThreadPoolContext
 import org.opentaint.dataflow.ap.ifds.LanguageManager
 import org.opentaint.dataflow.bidi.ap.ApManager
 import org.opentaint.dataflow.bidi.ap.ApOps
-import org.opentaint.dataflow.bidi.interp.FormCacheStatistics
 import org.opentaint.dataflow.bidi.interp.Interpreter
 import org.opentaint.dataflow.bidi.interp.UnresolvedCallObserver
 import org.opentaint.dataflow.bidi.interp.enabled
 import org.opentaint.dataflow.bidi.store.RecordStore
-import org.opentaint.dataflow.bidi.store.N1Statistics
 import org.opentaint.dataflow.ifds.UnitResolver
 import org.opentaint.dataflow.util.Cancellation
 import org.opentaint.dataflow.util.RefManager
@@ -33,14 +31,7 @@ class SharedObjects(
     val cancellation: Cancellation,
     threads: Int = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1),
     val cancellationTimeout: Duration = 30.seconds,
-    val formStatistics: FormCacheStatistics? = null,
     releaseRun1CatalogCoverage: (() -> Unit)? = null,
-    val abstractionStatistics: Run1AbstractionStatistics? =
-        if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) Run1AbstractionStatistics() else null,
-    val n1Statistics: N1Statistics? = if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) N1Statistics() else null,
-    val n2Statistics: N2Statistics? = if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) N2Statistics() else null,
-    val requestBatchStatistics: RequestBatchStatistics? =
-        if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics")) RequestBatchStatistics() else null,
     staticCallGraph: org.opentaint.dataflow.bidi.store.DetachedStaticCallGraph =
         org.opentaint.dataflow.bidi.store.DetachedStaticCallGraph.EMPTY,
 ) : AutoCloseable {

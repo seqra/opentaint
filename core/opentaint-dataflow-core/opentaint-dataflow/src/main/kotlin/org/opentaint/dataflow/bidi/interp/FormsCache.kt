@@ -16,7 +16,6 @@ enum class RuleView { RUN1_GROUP, FULL }
 class FormsCache<F : Any>(
     private val size: Int,
     private val refs: SoftReferenceManager? = null,
-    private val statistics: FormCacheStatistics? = null,
     private val reverse: (F) -> F,
 ) {
     init { require(size >= 0) { "A form cache size must be nonnegative" } }
@@ -28,7 +27,7 @@ class FormsCache<F : Any>(
         var building = false
     }
 
-    private class ForwardReversePayload<F : Any>(val forward: F, private val statistics: FormCacheStatistics?) {
+    private class ForwardReversePayload<F : Any>(val forward: F) {
         @Volatile private var backward: F? = null
         private var reversing = false
 
@@ -39,16 +38,9 @@ class FormsCache<F : Any>(
                 backward?.let { return it }
                 check(!reversing) { "Recursive reversal of a form slot" }
                 reversing = true
-                val start = if (statistics != null) statistics.startReversal() else 0L
-                var success = false
                 try {
-                    reverse(forward).also {
-                        backward = it
-                        success = true
-                        statistics?.formBuilt(it, reversed = true)
-                    }
+                    reverse(forward).also { backward = it }
                 } finally {
-                    statistics?.finishReversal(start, success)
                     reversing = false
                 }
             }
@@ -63,23 +55,16 @@ class FormsCache<F : Any>(
     }
 
     private fun payload(slot: FormSlot<F>, forward: () -> F): ForwardReversePayload<F> {
-        slot.payload?.get()?.let { statistics?.hit(); return it }
+        slot.payload?.get()?.let { return it }
         return synchronized(slot) {
-            slot.payload?.get()?.let { statistics?.hit(); return it }
+            slot.payload?.get()?.let { return it }
             check(!slot.building) { "Recursive construction of a form slot" }
             slot.building = true
-            val start = if (statistics != null) statistics.startBuild() else 0L
-            var success = false
-            var cached = false
             try {
-                ForwardReversePayload(forward(), statistics).also {
+                ForwardReversePayload(forward()).also {
                     slot.payload = if (refs == null) SoftReference(it) else refs.createRef(it)
-                    cached = slot.payload != null
-                    success = true
-                    statistics?.formBuilt(it.forward, reversed = false)
                 }
             } finally {
-                statistics?.finishBuild(start, success, cached)
                 slot.building = false
             }
         }
@@ -87,14 +72,11 @@ class FormsCache<F : Any>(
 
     fun <R> withForm(slot: Int, direction: Direction, view: RuleView, forward: () -> F, use: (F) -> R): R {
         require(slot in 0 until size) { "A form slot must be within the cache" }
-        statistics?.access()
         val selectedPayload = payload(formSlot(slot, view), forward)
-        statistics?.pin()
         try {
             return use(selectedPayload.selected(direction, reverse))
         } finally {
             Reference.reachabilityFence(selectedPayload)
-            statistics?.unpin()
         }
     }
 }

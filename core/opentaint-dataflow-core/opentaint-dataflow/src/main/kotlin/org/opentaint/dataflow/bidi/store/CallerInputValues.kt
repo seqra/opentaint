@@ -26,24 +26,10 @@ internal class CallerInputValues(private val m: ApManager, private val markMode:
     private val slots = ArrayList<Slot>()
     private val families = HashMap<FamilyKey, Family>()
     private val interners = m.newInterners()
-    private var decoded = 0L
-    private var migrations = 0L
 
     val size: Int get() = slots.size
     internal val packedSourceCount: Int get() = families.values.sumOf { it.relations.sourceCount }
     internal val scalarCount: Int get() = slots.count { it.location is Location.Scalar }
-
-    internal data class Census(val logicalGroups: Int, val families: Int, val sources: Int,
-                               val cells: Long, val diagonal: Long, val changingPairs: Long,
-                               val changingTargets: Long, val scalar: Int, val migrations: Long,
-                               val decodedSnapshots: Long)
-
-    /** A joined numeric census. It retains no historical packets or keys. */
-    internal fun census(): Census = Census(size, families.size, packedSourceCount,
-        families.values.sumOf { it.relations.cellCount.toLong() },
-        families.values.sumOf { it.relations.diagonalCount },
-        families.values.sumOf { it.relations.changingPairCount },
-        families.values.sumOf { it.relations.changingTargetCount }, scalarCount, migrations, decoded)
 
     fun add(ref: CallerRef, linkLayer: Layer, offered: Facts): AddedFactAccumulator.Update? {
         m.cancellation.checkpoint()
@@ -82,7 +68,6 @@ internal class CallerInputValues(private val m: ApManager, private val markMode:
                 location.family.relations.remove(location.source)
                 if (location.family.relations.sourceCount == 0) families.remove(location.family.key)
                 slot.location = Location.Scalar(interners.internIfRequired(merged))
-                migrations++
             }
         }
         return AddedFactAccumulator.Update(handle,
@@ -95,7 +80,6 @@ internal class CallerInputValues(private val m: ApManager, private val markMode:
         val value = when (val location = slot.location) {
             is Location.Scalar -> location.facts
             is Location.Packed -> {
-                decoded++
                 val root = location.family.relations.root(location.source)
                 val header = slot.key.group
                 m.taintTree(header.base, header.layer, root, header.exclusion, header.tail,
@@ -126,7 +110,5 @@ internal class CallerInputValues(private val m: ApManager, private val markMode:
         handles.clear()
         slots.clear()
         families.clear()
-        decoded = 0
-        migrations = 0
     }
 }

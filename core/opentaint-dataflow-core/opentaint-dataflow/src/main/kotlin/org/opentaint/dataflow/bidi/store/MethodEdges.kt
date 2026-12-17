@@ -17,8 +17,7 @@ interface PointDirectory<P> {
 /** One writer owns completed post-point results for a run. A row at S is
  * the output of S, never its incoming input or the output of a predecessor. */
 open class ScopedEdgeStore<P>(private val m: ApManager, private val points: PointDirectory<P>,
-                             private val fieldLimit: Int, flowBacked: Boolean = false,
-                             collectStatistics: Boolean = false) {
+                             private val fieldLimit: Int, flowBacked: Boolean = false) {
     init {
         require(fieldLimit >= 1) { "The field limit must be positive" }
         require(points.size >= 0) { "A point directory cannot have negative size" }
@@ -30,7 +29,6 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
     }
     private val reach = IdentityHashMap<PremiseKey, Array<BitSet>>()
     private val groups = IdentityHashMap<PremiseKey, ScalarPremiseRows>()
-    private val statistics = if (collectStatistics) ScalarCounters() else null
 
     /** A premise owns its point bits. Only competing images allocate full cells. */
     private class ScalarPremiseRows(val initial: InitialAp?) {
@@ -64,11 +62,6 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
         }
     }
 
-    private class ScalarCounters {
-        var promotedPoints = 0L
-        var firstFullPoints = 0L
-        val fallbackReasons = HashMap<String, Long>()
-    }
     private val interners = m.newInterners()
     // Local rule observations still need concrete membership. Share its exact
     // diagonal geometry here; semantic replacement is a summary boundary only.
@@ -130,71 +123,15 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
     /** Restore current compact images only. The restoration delta never escapes. */
     private fun promoteAndAdd(rows: ScalarPremiseRows, index: Int, offered: Facts): List<Facts> {
         val group = ConclusionGroup(m, interners)
-        var promoted = false
         for (layer in Layer.entries) {
             m.cancellation.checkpoint()
-            for (protected in listOf(false, true)) if (rows.present(layer, index, protected)) {
-                promoted = true
+            for (protected in listOf(false, true)) if (rows.present(layer, index, protected))
                 group.add(initialImage(m, checkNotNull(rows.initial), layer, protected))
-            }
         }
         m.cancellation.checkpoint()
         rows.ensureFull(size)[index] = group
         rows.clearIdentityBitsAt(index)
-        statistics?.let {
-            if (promoted) it.promotedPoints++ else it.firstFullPoints++
-            val reason = literalImageFallbackReason(rows.initial, offered)
-            it.fallbackReasons[reason] = (it.fallbackReasons[reason] ?: 0L) + 1L
-        }
         return group.addAll(offered)
-    }
-
-    /** Scan only on an explicit enabled request, at a quiescent owner boundary.
-     * The returned object contains scalars only and cannot retain the actor. */
-    fun scalarStatisticsSnapshot(): ScalarIdentityStatistics? {
-        val counters = statistics ?: return null
-        var compactPoints = 0L
-        var compactNormal = 0L
-        var compactDemand = 0L
-        var compactFlow = 0L
-        var compactTaint = 0L
-        var protectedNormal = 0L
-        var protectedDemand = 0L
-        var fullPoints = 0L
-        var bitWords = 0L
-        var fullArrayCapacity = 0L
-        for (rows in groups.values) {
-            m.cancellation.checkpoint()
-            val plainNormal = rows.normal?.cardinality()?.toLong() ?: 0L
-            val plainDemand = rows.demand?.cardinality()?.toLong() ?: 0L
-            val flaggedNormal = rows.protectedNormal?.cardinality()?.toLong() ?: 0L
-            val flaggedDemand = rows.protectedDemand?.cardinality()?.toLong() ?: 0L
-            val normal = plainNormal + flaggedNormal
-            val demand = plainDemand + flaggedDemand
-            compactNormal += normal
-            compactDemand += demand
-            val occupied = BitSet()
-            for (bits in listOfNotNull(rows.normal, rows.demand, rows.protectedNormal, rows.protectedDemand))
-                occupied.or(bits)
-            compactPoints += occupied.cardinality().toLong()
-            if (rows.initial?.isFlow == true) compactFlow += normal + demand else compactTaint += normal + demand
-            protectedNormal += rows.protectedNormal?.cardinality()?.toLong() ?: 0L
-            protectedDemand += rows.protectedDemand?.cardinality()?.toLong() ?: 0L
-            bitWords += (rows.normal?.size()?.toLong() ?: 0L) / 64L
-            bitWords += (rows.demand?.size()?.toLong() ?: 0L) / 64L
-            bitWords += (rows.protectedNormal?.size()?.toLong() ?: 0L) / 64L
-            bitWords += (rows.protectedDemand?.size()?.toLong() ?: 0L) / 64L
-            rows.full?.let { cells ->
-                fullArrayCapacity += cells.size
-                for (cell in cells) {
-                    m.cancellation.checkpoint()
-                    if (cell != null) fullPoints++
-                }
-            }
-        }
-        return ScalarIdentityStatistics(compactPoints, compactNormal, compactDemand, compactFlow, compactTaint,
-            protectedNormal, protectedDemand, fullPoints, counters.promotedPoints, counters.firstFullPoints,
-            bitWords, fullArrayCapacity, counters.fallbackReasons.toMap())
     }
 
     /** Test view of all complete stored values at a statement. */
@@ -246,33 +183,13 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
     }
 }
 
-/** End-state gauges and separately named cumulative promotion counters. */
-data class ScalarIdentityStatistics(
-    /** Unique (premise, producing statement) cells, independent of layer. */
-    val compactPoints: Long,
-    /** The next four gauges count point-layer memberships. */
-    val compactNormal: Long,
-    val compactDemand: Long,
-    val compactFlow: Long,
-    val compactTaint: Long,
-    val protectedNormal: Long,
-    val protectedDemand: Long,
-    val fullPoints: Long,
-    val promotedPoints: Long,
-    val firstFullPoints: Long,
-    val bitWords: Long,
-    val fullArrayCapacity: Long,
-    val fallbackReasons: Map<String, Long>,
-)
-
 /** Compatibility directory for the unchanged no-loop method path. */
 class MethodEdgeStore(m: ApManager, method: MethodKey, lm: LanguageManager,
-                      fieldLimit: Int, flowBacked: Boolean = false,
-                      collectStatistics: Boolean = false) : ScopedEdgeStore<CommonInst>(
+                      fieldLimit: Int, flowBacked: Boolean = false) : ScopedEdgeStore<CommonInst>(
     m,
     object : PointDirectory<CommonInst> {
         override val size = lm.getMaxInstIndex(method.method) + 1
         override fun index(point: CommonInst): Int = lm.getInstIndex(point)
     },
-    fieldLimit, flowBacked, collectStatistics,
+    fieldLimit, flowBacked,
 )

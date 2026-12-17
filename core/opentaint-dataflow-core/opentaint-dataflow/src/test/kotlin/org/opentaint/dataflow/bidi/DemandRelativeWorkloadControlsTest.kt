@@ -227,7 +227,7 @@ class DemandRelativeWorkloadControlsTest {
                 "A one-field scoped obligation needs at most the admitted prefix and one inverse read")
             if(limit==7) assertTrue(physical.size<flat.size,
                 "The high-limit scoped body must remove work from the independent binary witness")
-            println("FIELD_LOOP_BACKWARD limit=$limit processed=${core.steps} edgeDeltas=${core.edgeDeltas} admittedLeaves=${raw.size} selectedLeaves=${selected.size} pointLeaves=${physical.size} flatReferenceLeaves=${flat.size} bodyMaxDepth=${physical.maxOf { it.fact.path.size }} blocks=${core.blockDiagnostics()}")
+            println("FIELD_LOOP_BACKWARD limit=$limit processed=${core.steps} edgeDeltas=${core.edgeDeltas} admittedLeaves=${raw.size} selectedLeaves=${selected.size} pointLeaves=${physical.size} flatReferenceLeaves=${flat.size} bodyMaxDepth=${physical.maxOf { it.fact.path.size }}")
         }
     }
 

@@ -45,32 +45,28 @@ class DemandStore private constructor(
             intersect(Query(method, scope, exit), original, raw, policy)
         override fun acceptsTarget(exit: PortId, original: PremiseKey, policy: RestrictedInitialPolicy): Boolean =
             intersect(Query(method, scope, exit), original, Reach.DEMAND, policy).isNotEmpty()
-        override fun prepareDataPlan(exit: PortId, templates: List<Pattern>, policy: RestrictedInitialPolicy,
-                                     onEntryCheck: () -> Unit): PreparedLocalDataPlan? =
-            prepareLocalDataPlan(Query(method, scope, exit), templates, policy, onEntryCheck)
+        override fun prepareDataPlan(exit: PortId, templates: List<Pattern>,
+                                     policy: RestrictedInitialPolicy): PreparedLocalDataPlan? =
+            prepareLocalDataPlan(Query(method, scope, exit), templates, policy)
     }
 
     internal fun prepareDataPlan(method: MethodKey, templates: List<Pattern>,
-                                 policy: RestrictedInitialPolicy, onEntryCheck: () -> Unit = {}): PreparedLocalDataPlan? =
-        prepareLocalDataPlan(Query(method), templates, policy, onEntryCheck)
+                                 policy: RestrictedInitialPolicy): PreparedLocalDataPlan? =
+        prepareLocalDataPlan(Query(method), templates, policy)
 
     /** Exact local DATA capability. Static/control/unsupported cases keep native C5. */
     private fun prepareLocalDataPlan(query: Query, templates: List<Pattern>,
-                                     policy: RestrictedInitialPolicy, onEntryCheck: () -> Unit): PreparedLocalDataPlan? {
+                                     policy: RestrictedInitialPolicy): PreparedLocalDataPlan? {
         ap.cancellation.checkpoint()
-        fun fallback(reason: PreparedPlanFallback): PreparedLocalDataPlan? {
-            statistics?.preparedFallback(reason)
-            return null
-        }
-        if (policy.run < 3) return fallback(PreparedPlanFallback.RUN)
-        if (hasStaticCompletion) return fallback(PreparedPlanFallback.STATIC_COMPLETION)
-        if (hasSharedStaticCarry) return fallback(PreparedPlanFallback.SHARED_CARRY)
-        if (templates.isEmpty()) return fallback(PreparedPlanFallback.EMPTY_TEMPLATES)
-        if (templates.size > 2048) return fallback(PreparedPlanFallback.OVERSIZE_TEMPLATES)
-        if (templates.any { it.fact.base == AccessPathBase.Zero }) return fallback(PreparedPlanFallback.ZERO_TEMPLATE)
+        if (policy.run < 3) return null
+        if (hasStaticCompletion) return null
+        if (hasSharedStaticCarry) return null
+        if (templates.isEmpty()) return null
+        if (templates.size > 2048) return null
+        if (templates.any { it.fact.base == AccessPathBase.Zero }) return null
         val local = local(query)
         val ops = ApOps(ap)
-        val programs = PreparedOutputPrograms.Builder(ap, query.method, templates, policy, statistics)
+        val programs = PreparedOutputPrograms.Builder(ap, templates, policy)
         var occurrences = 0
         for (member in templates) {
             ap.cancellation.checkpoint()
@@ -78,9 +74,8 @@ class DemandStore private constructor(
             if (local != null) for (id in local.byEntry.lookupPrefixes(member.fact.base, member.fact.path.toIntArray())) {
                 if (query.scope != null && query.exit != null &&
                     scoped.getValue(OwnedScope(query.method, query.scope)).rowPorts[id] != query.exit) continue
-                if (occurrences + templates.size == 2048) return fallback(PreparedPlanFallback.OCCURRENCE_BUDGET)
+                if (occurrences + templates.size == 2048) return null
                 val pair = local.rows[id]
-                onEntryCheck()
                 programs.offer(EntryRestrictionTicket.prepare(ops, member, pair, policy))
                 occurrences++
             }
@@ -88,9 +83,6 @@ class DemandStore private constructor(
         return programs.build()
     }
 
-    private val statistics = if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics"))
-        DemandQueryStatistics() else null
-    private val entryTrieCounts = statistics?.let { stats -> stats::trieQuery }
     val hasStaticCompletion: Boolean get() = completion != null || scopedCompletions.isNotEmpty()
     internal fun validateIncoming(run: Int) {
         require(run >= 2)
@@ -119,9 +111,7 @@ class DemandStore private constructor(
         " scopedCompletions=${scopedCompletions.size}" +
         " entryRows=${byMethod.values.sumOf { it.entryCount.toLong() } + scoped.values.sumOf { it.data.entryCount.toLong() }}" +
         " pairRows=${byMethod.values.sumOf { it.rows.size.toLong() } + controls.values.sumOf { it.size.toLong() } +
-            scoped.values.sumOf { it.data.rows.size.toLong() + it.controls.size.toLong() }}" +
-        (statistics?.let { " $it" } ?: "")
-    internal fun diagnosticC5Samples(): List<String> = statistics?.rowSamples().orEmpty()
+            scoped.values.sumOf { it.data.rows.size.toLong() + it.controls.size.toLong() }}"
 
     /** C2 uses an entry-only index and never materializes origin products. */
     fun admissionPolicy(run: Int, fieldLimit: Int, direction: Direction): RestrictedInitialPolicy =
@@ -141,12 +131,11 @@ class DemandStore private constructor(
                                   visit: (InitialEmission) -> DemandVisit): DemandScan {
         ap.cancellation.checkpoint()
         if (!supportsLocalScan(actual, policy)) return DemandScan.UNSUPPORTED
-        statistics?.add(0)
         val entries = local(query)?.entries ?: return DemandScan.COMPLETED
-        val result = InitialEmissionResults(policy, actual.layer, statistics)
+        val result = InitialEmissionResults(policy, actual.layer)
         for (leaf in ApOps(ap).leaves(actual)) {
             ap.cancellation.checkpoint()
-            val status = entries.visitCountedUntil(leaf, DemandQueryKind.INITIAL_C2, ap.marks, entryTrieCounts) {
+            val status = entries.visitUntil(leaf, DemandQueryKind.INITIAL_C2, ap.marks) {
                 result.offer(it.pattern, leaf, visit, it.info)
             }
             if (status == DemandScan.STOPPED) return status
@@ -158,7 +147,6 @@ class DemandStore private constructor(
                          links: InitialLinkSink? = null): Set<AdmittedInitial> {
         val method = query.method
         ap.cancellation.checkpoint()
-        statistics?.add(0)
         if (!RuntimeDataDomain.base(boundedActual.base)) return emptySet()
         if (boundedActual is Reach) {
             var admitted = false
@@ -170,22 +158,22 @@ class DemandStore private constructor(
         }
         val ops = ApOps(ap)
         val leaves = ops.leaves(boundedActual).toList()
-        val result = InitialDemandResults(ap, policy, boundedActual.layer, statistics, links)
+        val result = InitialDemandResults(ap, policy, boundedActual.layer, links)
         val local = local(query)
         for (leaf in leaves) {
             ap.cancellation.checkpoint()
-            local?.entries?.visitCountedNativeOrder(leaf, DemandQueryKind.INITIAL_C2, ap.marks, entryTrieCounts) {
+            local?.entries?.visitNativeOrder(leaf, DemandQueryKind.INITIAL_C2, ap.marks) {
                 result.offer(it.pattern, leaf, it.info)
             }
             staticCarryEntry(leaf)?.let { result.offer(it, leaf) }
         }
         val skipped = completion(query) ?: return result.initials // run-3 onward: local only
-        val query = StaticEntryLookup(ap, method, skipped, leaves, result, statistics)
+        val query = StaticEntryLookup(ap, method, skipped, leaves, result)
         query.directLocal()
         // This query-local structural bound uses scalar emit only. No possible key is interned.
         for (leaf in leaves) {
             ap.cancellation.checkpoint()
-            local?.entries?.visitCountedNativeOrder(leaf, DemandQueryKind.INITIAL_C2, ap.marks, entryTrieCounts) {
+            local?.entries?.visitNativeOrder(leaf, DemandQueryKind.INITIAL_C2, ap.marks) {
                 result.requireFamily(it.pattern, false, leaf, it.info)
             }
             skipped.visitPossibleTargets(method, leaf) { target, flow ->
@@ -193,9 +181,9 @@ class DemandStore private constructor(
             }
         }
         fun covered(): Boolean = result.fullyCovered
-        if (covered()) { statistics?.add(3); return result.initials }
+        if (covered()) return result.initials
         query.search(visible = false, ::covered)
-        if (covered()) { statistics?.add(3); return result.initials }
+        if (covered()) return result.initials
         if (!skipped.mayNeedInheritedEntries(method, leaves)) return result.initials
         query.search(visible = true, ::covered)
         return result.initials
@@ -228,19 +216,17 @@ class DemandStore private constructor(
                     // Data/Data rows use the AP index. A control entry admitted ZERO;
                     // use the existing AP restriction, including protection transport.
                     val dataPair = DemandPattern(ap.zero.toPattern(), exit.pattern)
-                    offerDataPair(method, ops, ap.zero, raw, dataPair, policy, result, route = 2)
+                    offerDataPair(ops, ap.zero, raw, dataPair, policy, result)
                 }
             }
             !saturated()
         }
-        fun offer(member: InitialAp, pair: DemandPattern, route: Int = 0) {
-            statistics?.add(7)
+        fun offer(member: InitialAp, pair: DemandPattern) {
             val exit = pair.exit ?: return
-            statistics?.add(9)
             if (exit.fact.base == AccessPathBase.Zero) {
                 // The static walker can expose a typed ZERO through its legacy AP view.
                 if (raw is Reach) for (kept in ops.restrict(member, raw, pair, policy)) result.add(kept)
-            } else offerDataPair(method, ops, member, raw, pair, policy, result, route)
+            } else offerDataPair(ops, member, raw, pair, policy, result)
         }
         val outputIds = HashSet<Int>()
         if (local != null) for (leaf in outputLeaves)
@@ -254,28 +240,28 @@ class DemandStore private constructor(
                         scoped[OwnedScope(method, query.scope)]!!.rowPorts[id] == query.exit))
                     offer(member, local.rows[id])
             }
-            staticCarry(member.toPattern())?.let { offer(member, it, route = 3) }
+            staticCarry(member.toPattern())?.let { offer(member, it) }
         }
         val skipped = completion(query) ?: return result.all() // later snapshots have no graph lookup
         // Primitive seed pairs use the same complete source/target row. They do not form a product.
         val primitive = skipped.local(method)
         original.forEachMember { member ->
             for (edge in primitive.pairs(member, outputLeaves))
-                offer(member, DemandPattern(edge.to, edge.from), route = 1)
+                offer(member, DemandPattern(edge.to, edge.from))
         }
-        if (saturated()) { statistics?.add(10); return result.all() }
-        val query = StaticPairLookup(ap, skipped, statistics) { entry, member -> policy.canStoreInitial(entry, member.toPattern()) }
-        val offerVirtual: (InitialAp, DemandPattern) -> Unit = { member, pair -> offer(member, pair, route = 1) }
+        if (saturated()) return result.all()
+        val query = StaticPairLookup(ap, skipped) { entry, member -> policy.canStoreInitial(entry, member.toPattern()) }
+        val offerVirtual: (InitialAp, DemandPattern) -> Unit = { member, pair -> offer(member, pair) }
         query.walk(method, original, outputLeaves, visible = false, offerVirtual, ::saturated)
-        if (saturated()) { statistics?.add(10); return result.all() }
+        if (saturated()) return result.all()
         if (!skipped.mayNeedInheritedPairs(method)) return result.all()
         query.walk(method, original, outputLeaves, visible = true, offerVirtual, ::saturated)
         return result.all()
     }
 
     /** Exact C5 must precede the cut, and each complete row supplies its own exit depth. */
-    private fun offerDataPair(method: MethodKey, ops: ApOps, member: InitialAp, raw: Facts, pair: DemandPattern,
-                              policy: RestrictedInitialPolicy, result: ExactDemandResults, route: Int) {
+    private fun offerDataPair(ops: ApOps, member: InitialAp, raw: Facts, pair: DemandPattern,
+                              policy: RestrictedInitialPolicy, result: ExactDemandResults) {
         ap.cancellation.checkpoint()
         val exit = pair.exit ?: return
         val depth = exit.fact.path.count { it.isCounted() }
@@ -283,19 +269,9 @@ class DemandStore private constructor(
         check(global >= 1)
         // Clamp before adding: the default public policy uses Int.MAX_VALUE.
         val budget = if (depth >= global) global else depth + 1
-        statistics?.dataRow(raw, exit, budget, route)
-        val sampledRow = statistics?.sampleRow(method, member, raw, pair, budget, route)
-        val selected = ops.restrict(member, raw, pair, policy)
-        if (selected.isEmpty()) {
-            statistics?.rejectedRow()
-            statistics?.sampleResult(sampledRow, null, null)
-        }
-        for (kept in selected) {
-            statistics?.selected(kept, budget)
+        for (kept in ops.restrict(member, raw, pair, policy)) {
             ops.limit(kept, budget, object : ApOut {
                 override fun result(f: Facts) {
-                    statistics?.limited(kept, f)
-                    statistics?.sampleResult(sampledRow, kept, f)
                     result.add(f)
                 }
                 override fun markRequest(mark: TaintMark) = error("A field cut must not emit a mark request")
@@ -355,7 +331,7 @@ class DemandStore private constructor(
             offer(DemandPattern(row.to, row.from))
             if (accepted) return true
         }
-        val query = StaticPairLookup(ap, skipped, statistics) { entry, initial ->
+        val query = StaticPairLookup(ap, skipped) { entry, initial ->
             policy.canStoreInitial(entry, initial.toPattern())
         }
         query.walk(method, member, outputs, visible = false,
@@ -381,7 +357,7 @@ class DemandStore private constructor(
             if ((query.exit == null || query.exit == exit) && !visit(pair)) return false
         }
         val skipped = completion(query)?.takeIf { includeDerived } ?: return true
-        val query = StaticPairLookup(ap, skipped, statistics) { entry, member ->
+        val query = StaticPairLookup(ap, skipped) { entry, member ->
             policy.canStoreInitial(entry, member.toPattern())
         }
         fun walk(visible: Boolean): Boolean = query.walkTargetOrigins(method, visible) { origin ->

@@ -141,9 +141,8 @@ class PackedCallerDeliveryTest {
                 packed.candidates(query, 0, mode).map(::decoded).toList())
     }
 
-    @Test fun `joined borrow uses the same directory and release records numeric census once`() {
-        val statistics = N2Statistics()
-        val packed = CalleeSubscriptions(f.ops, statistics)
+    @Test fun `joined borrow uses the same directory and clear releases it`() {
+        val packed = CalleeSubscriptions(f.ops)
         packed.admit(sub(t, listOf(a)))?.fresh
         packed.admit(sub(u, listOf(a)))?.fresh
         packed.admit(sub(t, listOf(b), target = v))?.fresh
@@ -151,17 +150,7 @@ class PackedCallerDeliveryTest {
         packed.visitJoinedCandidates(pub(emptyList()), mode, observed::add)
         assertEquals(2, observed.size)
         packed.clear()
-        val snapshot = statistics.snapshot()
-        assertEquals(2L, snapshot.releasedCallerGroups)
-        assertEquals(1L, snapshot.releasedCallerFamilies)
-        assertEquals(2L, snapshot.releasedCallerSources)
-        assertEquals(2L, snapshot.releasedCallerCells)
-        assertEquals(2L, snapshot.releasedCallerDiagonal)
-        assertEquals(1L, snapshot.releasedCallerChangingPairs)
-        assertEquals(0L, snapshot.releasedCallerScalar)
-        assertEquals(0L, snapshot.cumulativeGroups)
         assertTrue(packed.candidates(pub(emptyList()), 0, mode).none())
         packed.clear()
-        assertEquals(snapshot, statistics.snapshot(), "Cleared values contribute no second terminal census")
     }
 }

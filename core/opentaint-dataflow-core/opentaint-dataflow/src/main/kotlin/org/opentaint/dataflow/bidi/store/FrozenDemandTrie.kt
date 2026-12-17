@@ -15,7 +15,6 @@ internal class FrozenDemandTrie<P : Any> private constructor(
     private val roots: Map<AccessPathBase, Node<P>>,
     private val cancellation: Cancellation?,
 ) {
-    private class QueryWork(var nodes: Long = 0, var profiles: Long = 0, var candidates: Long = 0)
     private data class Terminal<P>(val ordinal: Int, val pattern: Pattern, val payload: P)
     private class Node<P : Any> {
         var values: LinkedHashMap<P, Terminal<P>>? = LinkedHashMap(2)
@@ -63,26 +62,19 @@ internal class FrozenDemandTrie<P : Any> private constructor(
 
     fun hasBase(base: AccessPathBase): Boolean = roots.containsKey(base)
 
-    fun visitNativeOrder(actual: Pattern, kind: DemandQueryKind, catalog: MarkTable?, visit: (P) -> Unit) =
-        visitCountedNativeOrder(actual, kind, catalog, null, visit)
-
-    fun visitCountedNativeOrder(actual: Pattern, kind: DemandQueryKind, catalog: MarkTable?,
-                                counts: ((Long, Long, Long) -> Unit)?, visit: (P) -> Unit) {
-        visitCountedUntil(actual, kind, catalog, counts) { visit(it); DemandVisit.CONTINUE }
+    fun visitNativeOrder(actual: Pattern, kind: DemandQueryKind, catalog: MarkTable?, visit: (P) -> Unit) {
+        visitUntil(actual, kind, catalog) { visit(it); DemandVisit.CONTINUE }
     }
 
     /** One walker serves materialized C2, non-creating probes and unchanged C5. */
-    fun visitCountedUntil(actual: Pattern, kind: DemandQueryKind, catalog: MarkTable?,
-                          counts: ((Long, Long, Long) -> Unit)?, visit: (P) -> DemandVisit): DemandScan {
+    fun visitUntil(actual: Pattern, kind: DemandQueryKind, catalog: MarkTable?,
+                   visit: (P) -> DemandVisit): DemandScan {
         cancellation?.checkpoint()
-        var node = roots[actual.fact.base] ?: run { counts?.invoke(0, 0, 0); return DemandScan.COMPLETED }
-        val work = if (counts == null) null else QueryWork()
+        var node = roots[actual.fact.base] ?: return DemandScan.COMPLETED
         fun values(at: Node<P>): DemandVisit {
-            if (work != null) work.nodes++
             val selected = ArrayList<Terminal<P>>()
             for ((mark, terminals) in at.profiles) {
                 cancellation?.checkpoint()
-                if (work != null) work.profiles++
                 val compatible = when (kind) {
                     DemandQueryKind.INITIAL_C2 -> markSub(mark, actual.fact.mark, catalog)
                     DemandQueryKind.OUTPUT_C5 -> marksMeet(mark, actual.fact.mark, catalog)
@@ -92,30 +84,27 @@ internal class FrozenDemandTrie<P : Any> private constructor(
             if (selected.size > 1) selected.sortBy { it.ordinal }
             for (terminal in selected) {
                 cancellation?.checkpoint()
-                if (work != null) work.candidates++
                 if (visit(terminal.payload) == DemandVisit.STOP) return DemandVisit.STOP
             }
             return DemandVisit.CONTINUE
         }
-        try {
-            for (accessor in actual.fact.path) {
-                if (values(node) == DemandVisit.STOP) return DemandScan.STOPPED
-                node = node.child(accessor) ?: return DemandScan.COMPLETED
-            }
-            // A strict descendant cannot produce a C2 primary from EXACT. A STAR added fact gets a PJ start at each
-            // entry below it (spec/summary-application.md §2). MAY/MUST, STAR and C5 keep DFS.
-            if (kind == DemandQueryKind.INITIAL_C2 && actual.fact.tail == Tail.EXACT) {
-                return if (values(node) == DemandVisit.STOP) DemandScan.STOPPED else DemandScan.COMPLETED
-            }
-            val stack = ArrayDeque<Node<P>>()
-            stack.addLast(node)
-            while (stack.isNotEmpty()) {
-                cancellation?.checkpoint()
-                val at = stack.removeLast()
-                if (values(at) == DemandVisit.STOP) return DemandScan.STOPPED
-                stack.addAll(at.nativeChildren)
-            }
-            return DemandScan.COMPLETED
-        } finally { if (work != null) counts?.invoke(work.nodes, work.profiles, work.candidates) }
+        for (accessor in actual.fact.path) {
+            if (values(node) == DemandVisit.STOP) return DemandScan.STOPPED
+            node = node.child(accessor) ?: return DemandScan.COMPLETED
+        }
+        // A strict descendant cannot produce a C2 primary from EXACT. A STAR added fact gets a PJ start at each
+        // entry below it (spec/summary-application.md §2). MAY/MUST, STAR and C5 keep DFS.
+        if (kind == DemandQueryKind.INITIAL_C2 && actual.fact.tail == Tail.EXACT) {
+            return if (values(node) == DemandVisit.STOP) DemandScan.STOPPED else DemandScan.COMPLETED
+        }
+        val stack = ArrayDeque<Node<P>>()
+        stack.addLast(node)
+        while (stack.isNotEmpty()) {
+            cancellation?.checkpoint()
+            val at = stack.removeLast()
+            if (values(at) == DemandVisit.STOP) return DemandScan.STOPPED
+            stack.addAll(at.nativeChildren)
+        }
+        return DemandScan.COMPLETED
     }
 }

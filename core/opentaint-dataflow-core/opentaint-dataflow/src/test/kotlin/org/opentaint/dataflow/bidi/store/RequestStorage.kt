@@ -11,7 +11,7 @@ import org.opentaint.dataflow.bidi.ap.TrieNode
 import org.opentaint.dataflow.util.Cancellation
 
 /** Append-only primitive lane. Handles are insertion ordinals, so a horizon needs no copied member list. */
-internal class RequestIntLane(private val census: N1Statistics.Census?) {
+internal class RequestIntLane {
     private var data = REQUEST_EMPTY_INTS
     var size = 0
         private set
@@ -20,7 +20,6 @@ internal class RequestIntLane(private val census: N1Statistics.Census?) {
         if (size == data.size) {
             val capacity = requestCapacity(data.size)
             val next = data.copyOf(capacity)
-            census?.primitiveArray(data.size, capacity)
             data = next
         }
         data[size] = value
@@ -39,7 +38,7 @@ internal class RequestIntLane(private val census: N1Statistics.Census?) {
     fun clear() { data = REQUEST_EMPTY_INTS; size = 0 }
 }
 
-internal class RequestDirectory<T : Any>(private val census: N1Statistics.Census?) {
+internal class RequestDirectory<T : Any> {
     private var data = REQUEST_EMPTY_REFERENCES
     var size = 0
         private set
@@ -49,7 +48,6 @@ internal class RequestDirectory<T : Any>(private val census: N1Statistics.Census
         if (size == data.size) {
             val capacity = requestCapacity(data.size)
             val next = data.copyOf(capacity)
-            census?.referenceArray(data.size, capacity)
             data = next
         }
         val handle = size
@@ -61,8 +59,8 @@ internal class RequestDirectory<T : Any>(private val census: N1Statistics.Census
 }
 
 /** One InitialAp reference per local header. Hash slots contain local handles, never manager IDs. */
-internal class RequestOrigins(private val census: N1Statistics.Census?, private val cancellation: Cancellation?) {
-    private val values = RequestDirectory<InitialAp>(census)
+internal class RequestOrigins(private val cancellation: Cancellation?) {
+    private val values = RequestDirectory<InitialAp>()
     private var slots = REQUEST_EMPTY_INTS
     private var markRows = REQUEST_EMPTY_INTS
     operator fun get(handle: Int): InitialAp = values[handle]
@@ -84,14 +82,12 @@ internal class RequestOrigins(private val census: N1Statistics.Census?, private 
         if (values.size == markRows.size) {
             val capacity = requestCapacity(markRows.size)
             val next = markRows.copyOf(capacity)
-            census?.primitiveArray(markRows.size, capacity)
             markRows = next
         }
         val handle = values.add(initial)
         var slot = requestMix(System.identityHashCode(initial)) and (slots.size - 1)
         while (slots[slot] != 0) slot = (slot + 1) and (slots.size - 1)
         slots[slot] = Math.addExact(handle, 1)
-        census?.origin()
         return handle
     }
     private fun rehash() {
@@ -102,14 +98,13 @@ internal class RequestOrigins(private val census: N1Statistics.Census?, private 
             while (next[slot] != 0) slot = (slot + 1) and (next.size - 1)
             next[slot] = handle + 1
         }
-        census?.primitiveArray(slots.size, next.size)
         slots = next
     }
     fun clear() { values.clear(); slots = REQUEST_EMPTY_INTS; markRows = REQUEST_EMPTY_INTS }
 }
 
 /** Empty/singleton fields, a small primitive array, then an open-addressed sparse int-to-handle table. */
-internal class RequestMembers(private val census: N1Statistics.Census?, private val cancellation: Cancellation?) {
+internal class RequestMembers(private val cancellation: Cancellation?) {
     var size = 0
         private set
     private var firstKey = 0
@@ -210,19 +205,18 @@ internal class RequestMembers(private val census: N1Statistics.Census?, private 
         } else {
             keys.copyInto(nextKeys); handles.copyInto(nextHandles)
         }
-        census?.primitiveArray(Math.multiplyExact(keys.size, 2), Math.multiplyExact(capacity, 2))
         keys = nextKeys; handles = nextHandles; this.hashed = hashed
     }
 }
 
-internal class RequestBucket(census: N1Statistics.Census?) {
-    val rows = RequestIntLane(census)
-    val lane = RequestIntLane(census)
-    val positions = RequestIntLane(census)
+internal class RequestBucket {
+    val rows = RequestIntLane()
+    val lane = RequestIntLane()
+    val positions = RequestIntLane()
 }
 
 /** The same prefix/extension traversal as PathTrie, with buckets only at populated positions. */
-internal class RequestPathIndex(private val cancellation: Cancellation?, private val census: N1Statistics.Census?) {
+internal class RequestPathIndex(private val cancellation: Cancellation?) {
     class Node {
         var children: Int2ObjectOpenHashMap<Node>? = null
         val childOrder = ArrayList<Node>()
@@ -232,14 +226,14 @@ internal class RequestPathIndex(private val cancellation: Cancellation?, private
     private val roots = HashMap<AccessPathBase, Node>(4)
     fun bucket(base: AccessPathBase, path: IntArray): RequestBucket {
         cancellation?.checkpoint()
-        var node = roots.getOrPut(base) { Node().also { census?.node() } }
+        var node = roots.getOrPut(base) { Node() }
         for (accessor in path) {
             cancellation?.checkpoint()
             val children = node.children ?: Int2ObjectOpenHashMap<Node>().also { node.children = it }
-            node = children.getOrPut(accessor) { Node().also { node.childOrder.add(it); census?.node() } }
+            node = children.getOrPut(accessor) { Node().also { node.childOrder.add(it) } }
         }
         cancellation?.checkpoint()
-        return node.bucket ?: RequestBucket(census).also { node.bucket = it; census?.bucket() }
+        return node.bucket ?: RequestBucket().also { node.bucket = it }
     }
     fun around(base: AccessPathBase, path: List<Int>): List<RequestBucket> {
         cancellation?.checkpoint()

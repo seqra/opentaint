@@ -103,8 +103,7 @@ class Run1LoopTerminationInvestigationTest {
             val delivered = f.pumpQuestions()
             complete = drained && !delivered
         }
-        val detail = "quanta=$quanta physicalEvents=${f.processed.size} " +
-            actor.blockRuntime?.diagnosticStatistics().orEmpty()
+        val detail = "quanta=$quanta physicalEvents=${f.processed.size}"
         println("LOOP_FIXED_POINT_CONTROL $detail")
         assertTrue(complete, "The finite GROUP relation must close within 512 counted work quanta; $detail")
         assertTrue(f.processed.size <= 64, "Local dispatch must not repeat unbounded physical work; $detail")

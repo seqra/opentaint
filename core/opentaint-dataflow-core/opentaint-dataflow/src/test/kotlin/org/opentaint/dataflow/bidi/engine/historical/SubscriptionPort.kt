@@ -12,9 +12,6 @@ interface SubscriptionPort {
     val config: RunConfig
     val ops: ApOps
     val steps: ProtocolSteps
-    val statistics: N2Statistics? get() = null
-    val abstractionStatistics: Run1AbstractionStatistics? get() = null
-    val requestBatchStatistics: RequestBatchStatistics? get() = null
     fun summaryStorage(key: MethodKey): SummaryStorage
     fun staticFootprint(method: CommonMethod): Run1StaticFootprint? = null
     fun applier(key: MethodKey): SummaryApplier

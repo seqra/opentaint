@@ -32,8 +32,6 @@ class JIRMethodEntries(
     val cancellation: Cancellation,
     prescanLambdas: PrescanLambdas,
     internal val formReferences: SoftReferenceManager? = null,
-    internal val formStatistics: org.opentaint.dataflow.bidi.interp.FormCacheStatistics? =
-        org.opentaint.dataflow.bidi.interp.FormCacheStatistics.ifEnabled(),
     run1Adjacency: Map<CommonMethod, Set<CommonMethod>>? = null,
 ) {
     val formOwner = org.opentaint.dataflow.bidi.interp.FormOwner()

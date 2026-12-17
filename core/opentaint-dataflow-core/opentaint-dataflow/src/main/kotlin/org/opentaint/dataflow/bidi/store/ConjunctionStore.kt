@@ -2,7 +2,6 @@ package org.opentaint.dataflow.bidi.store
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
-import org.opentaint.dataflow.bidi.engine.N2Statistics
 import org.opentaint.ir.api.common.cfg.CommonInst
 import java.util.Collections
 
@@ -13,7 +12,7 @@ internal data class NdBinding(val ref: CallerRef, val linkLayer: Layer, val nonS
 }
 
 /** Standing literal inputs for one method and run. One writer owns this store. */
-class ConjunctionStore(private val m: ApManager, private val statistics: N2Statistics? = null) {
+class ConjunctionStore(private val m: ApManager) {
     private val premises: PremiseCombination = ExactPremises(m)
     /** Facts already accepted by the literal; layer is the effective contribution layer. */
     data class Input(val premise: PremiseKey, val layer: Layer, val facts: Facts? = null)
@@ -80,12 +79,12 @@ class ConjunctionStore(private val m: ApManager, private val statistics: N2Stati
     @Suppress("UNCHECKED_CAST")
     fun <S : Any> ndJoin(key: NdKey): NdSummaryJoin<S> {
         m.cancellation.checkpoint()
-        return ndJoins.getOrPut(key) { NdSummaryJoin<S>(m, key.premise.size, statistics) } as NdSummaryJoin<S>
+        return ndJoins.getOrPut(key) { NdSummaryJoin<S>(m, key.premise.size) } as NdSummaryJoin<S>
     }
 }
 
 /** E6 keeps every full member combination and growing TAINT conclusions. Matching is caller-owned. */
-class NdSummaryJoin<S : Any>(private val m: ApManager, arity: Int, private val statistics: N2Statistics? = null) {
+class NdSummaryJoin<S : Any>(private val m: ApManager, arity: Int) {
     private val members = KaryJoin<S>(arity, m.cancellation)
     private val full = ArrayList<List<S>>()
     private val interners = m.newInterners()
@@ -96,7 +95,6 @@ class NdSummaryJoin<S : Any>(private val m: ApManager, arity: Int, private val s
         m.cancellation.checkpoint()
         val previous = members.current(index, s)
         if (previous != null) {
-            statistics?.recordE6(0, 1, 0)
             if (upgrade == null || !upgrade(previous, s)) return emptyList()
             val out = ArrayList<Pair<List<S>, TaintTree>>()
             for (combination in full) {
@@ -106,12 +104,7 @@ class NdSummaryJoin<S : Any>(private val m: ApManager, arity: Int, private val s
             }
             return out
         }
-        val previousMembers = if (statistics != null) members.memberCount else 0
         val fresh = members.add(index, s)
-        statistics?.let {
-            val newBindings = members.memberCount - previousMembers
-            it.recordE6(newBindings, 1 - newBindings, fresh.size)
-        }
         val out = ArrayList<Pair<List<S>, TaintTree>>()
         for (inputs in fresh) {
             m.cancellation.checkpoint()

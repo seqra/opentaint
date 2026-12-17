@@ -159,26 +159,4 @@ class DemandRelativeRestrictionTest {
             assertEquals(expected, payload(store(*exits.toTypedArray()).intersect(fixture.method, initial, input, q)))
         }
     }
-
-    @Test fun `optional counters count row and packet attempts without scalar fact enumeration`() {
-        val property = "org.opentaint.bidi.optimizationStatistics"
-        val previous = System.getProperty(property)
-        val demand = try {
-            System.setProperty(property, "true")
-            store(p())
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
-        demand.intersect(fixture.method, initial, raw(p(path = listOf(f, g), tail = Tail.EXACT)), policy(7))
-        val counters = checkNotNull(demand.staticCompletionStatistics())
-        for (name in listOf("c5RowAttempts", "c5SelectedPackets", "c5LimitCalls", "c5LimitResults",
-            "c5CutInputs", "c5NormalToDemandPackets", "c5LocalRows"))
-            assertContains(counters, "$name=1")
-        assertContains(counters, "c5ExactRejectRows=0")
-        assertContains(counters, "c5MaxDepthRaw_2=1")
-        assertContains(counters, "c5MaxDepthDp_0=1")
-        assertContains(counters, "c5MaxDepthBudget_1=1")
-        assertContains(counters, "c5MaxDepthSelected_2=1")
-        assertContains(counters, "c5MaxDepthAdmitted_1=1")
-    }
 }

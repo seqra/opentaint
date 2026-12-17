@@ -92,19 +92,17 @@ class BlockSummaryLinksTest {
         assertEquals(1, h.links.inputGroups)
     }
 
-    @Test fun `one unary match is shared by every output scalar without changing callbacks`() {
-        val stats = LocalSummaryMatchStatistics()
+    @Test fun `one unary match delivers every output scalar`() {
         val received = ArrayList<Facts>()
         val links = BlockSummaryLinks(ops, mode, child,
             { _, _, _, _, _, value, _ -> received += value }, { _, _, _ -> error("No Target") },
-            { _, _, _ -> error("No request") }, stats)
+            { _, _, _ -> error("No request") })
         val i = initial()
         val result = ap.mergeAddDelta(fixture.fact(ret, listOf(f), mark = u),
             fixture.fact(ret, listOf(g), mark = u)).first
         links.offer(link(i), fixture.fact(x, mark = t))
         links.publish(exit, listOf(Publication(i, result)))
         while (links.hasPending) links.drain(1)
-        assertEquals(1L, stats.nativeMatches)
         assertEquals(setOf(fixture.pattern(ret,listOf(f),mark=u),fixture.pattern(ret,listOf(g),mark=u)),
             received.flatMap { ops.leaves(it).toList() }.toSet())
     }
@@ -145,7 +143,6 @@ class BlockSummaryLinksTest {
         val directory=PreparedExitDirectory(layout,routes,false,live,setOf(6),0)
         val i1=initial(x,t);val i2=initial(y,u);val premise=ap.union(i1,i2)
         val outputs=ArrayList<Pair<Pattern,Facts>>()
-        val stats=LocalSummaryMatchStatistics()
         val links=BlockSummaryLinks(ops,mode,scope,
             { _,port,_,geometry,original,value,_ ->
                 assertEquals(setOf(i1,i2),original.members.toSet())
@@ -159,7 +156,7 @@ class BlockSummaryLinksTest {
                 }
                 assertEquals(expected,prepared.routes,"Each prior output uses its own base and full canonical J routes")
                 outputs+=geometry to value
-            },{ _,_,_ -> error("No Target") },{ _,_,_ -> error("No request") },stats)
+            },{ _,_,_ -> error("No Target") },{ _,_,_ -> error("No request") })
         val first=LocalLink(parent,PortId(10),i1,Layer.NORMAL,scope)
         val second=first.copy(original=i2)
         links.publish(output.id,listOf(Publication(premise,fixture.fact(tmp,mark=u))))
@@ -171,8 +168,6 @@ class BlockSummaryLinksTest {
         links.offer(second,fixture.fact(y,mark=u))
         while(links.hasPending) links.drain(1)
         assertEquals(setOf(tmp,ret),outputs.map { it.second.base }.toSet())
-        assertEquals(2L,stats.ndCombinations,"The late member emits both stored output bases")
-        assertEquals(2L,stats.dataCallbacks)
     }
 
     @Test fun `ND inputs at different parent points or entries cannot complete each other`() {

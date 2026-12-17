@@ -4,7 +4,6 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentHashMapOf
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.interp.ProofKey
-import org.opentaint.dataflow.bidi.interp.FormCacheStatistics
 import org.opentaint.dataflow.bidi.interp.RuleOccurrenceId
 import org.opentaint.dataflow.bidi.interp.RulePredicate
 import org.opentaint.ir.api.common.cfg.CommonInst
@@ -12,7 +11,7 @@ import java.util.Collections
 import java.util.IdentityHashMap
 
 /** Standing supported branches for one actor. Records contain no compiled predicate topology. */
-class RulePredicateStore(private val manager: ApManager, private val statistics: FormCacheStatistics? = null) {
+class RulePredicateStore(private val manager: ApManager) {
     private val premises: PremiseCombination = ExactPremises(manager)
     private data class Scope(val rule: RuleOccurrenceId, val statement: CommonInst)
     private data class Header(val leaf: Int, val premise: PremiseKey, val layer: Layer, val group: GroupKey?)
@@ -80,10 +79,7 @@ class RulePredicateStore(private val manager: ApManager, private val statistics:
         val proofs = HashMap<Proof, Proof>()
         val rootKeys = HashMap<Shape, RootKey>()
         val emitted = HashMap<RootKey, PersistentMap<Int, VersionedInput>>()
-        fun intern(proof: Proof, statistics: FormCacheStatistics?): Proof = proofs.getOrPut(proof) {
-            statistics?.observedProof()
-            proof
-        }
+        fun intern(proof: Proof): Proof = proofs.getOrPut(proof) { proof }
     }
     private val states = HashMap<Scope, State>()
 
@@ -127,13 +123,12 @@ class RulePredicateStore(private val manager: ApManager, private val statistics:
             val previous = standing[support.shape]
             val fresh = if (previous == null) support else merge(previous, support) ?: return
             standing[support.shape] = fresh
-            if (previous == null) statistics?.observedSupport() else statistics?.supportGrowth()
             queue.addLast(node to fresh)
         }
 
         val node = predicate.leafNode(leaf)
         val header = Header(leaf, input.premise, input.layer, input.facts?.groupKey)
-        val shape = Shape(state.intern(LeafProof(node, leaf), statistics), persistentHashMapOf(leaf to header),
+        val shape = Shape(state.intern(LeafProof(node, leaf)), persistentHashMapOf(leaf to header),
             leaf.hashCode() xor header.hashCode())
         publish(node, Support(shape, persistentHashMapOf(leaf to VersionedInput(input))))
         while (queue.isNotEmpty()) {
@@ -149,7 +144,7 @@ class RulePredicateStore(private val manager: ApManager, private val statistics:
                 manager.cancellation.checkpoint()
                 when (predicate.kind(parent)) {
                     RulePredicate.Kind.OR -> {
-                        val proof = state.intern(OrProof(parent, current, support.shape.proof), statistics)
+                        val proof = state.intern(OrProof(parent, current, support.shape.proof))
                         publish(parent, Support(Shape(proof, support.shape.headers, support.shape.headersHash), support.inputs))
                     }
                     RulePredicate.Kind.AND -> {
@@ -197,7 +192,7 @@ class RulePredicateStore(private val manager: ApManager, private val statistics:
                     manager.cancellation.checkpoint()
                     checkNotNull(selected[order[it]])
                 }
-                val proof = state.intern(AndProof(parent, children), statistics)
+                val proof = state.intern(AndProof(parent, children))
                 val value = checkNotNull(partial[depth])
                 emit(Support(Shape(proof, value.headers, value.headersHash), value.inputs))
                 depth--
@@ -314,7 +309,6 @@ class RulePredicateStore(private val manager: ApManager, private val statistics:
             if (input.layer == Layer.DEMAND) layer = Layer.DEMAND
         }
         val combination = CompletePredicateBinding(key.proof, layer, key.leaves, Collections.unmodifiableList(ordered))
-        statistics?.rootOutcome(growth = previous != null)
         return combination
     }
 

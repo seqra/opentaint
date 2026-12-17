@@ -132,7 +132,7 @@ class ReturnGroupScheduleTest {
         assertNull(bound.returnGroupSchedule)
     }
 
-    @Test fun `schedule owns stable metadata and storage counts its raw array once`() {
+    @Test fun `schedule owns stable metadata`() {
         val raw = listOf(clean(), clean(mark = h), clean(), clean())
         val first = stage(raw)
         val rebuilt = stage(raw.map { step ->
@@ -140,13 +140,6 @@ class ReturnGroupScheduleTest {
             CleanStep.Clean(Cleaner(c.base, c.path, c.reach, c.mark))
         })
         for (start in 0..raw.size) assertEquals(selected(first, start), selected(rebuilt, start))
-        fun counts(actions: CallStage.Actions) = FormStorageCounts().apply {
-            measure(CallPlan(emptySet(), listOf(actions, actions), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
-        }
-        val plain = counts(CallStage.Actions(first.from, first.to, first.steps))
-        val packed = counts(first)
-        assertEquals(plain.primitiveIndexCells + raw.size, packed.primitiveIndexCells)
-        assertEquals(plain.ownedContainerEntries, packed.ownedContainerEntries)
         assertEquals(raw.size, first.returnGroupSchedule!!.size)
     }
 }

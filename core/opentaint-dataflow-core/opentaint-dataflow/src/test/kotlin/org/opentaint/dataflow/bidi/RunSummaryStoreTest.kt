@@ -42,8 +42,6 @@ class RunSummaryStoreTest {
                 (direction == Direction.BACKWARD && key.isZero)
             assertEquals(rows, observed(store.all()))
             assertEquals(if (selected) rows else emptySet(), observed(store.demandEdges(direction)))
-            assertEquals(if (selected) store.census() else org.opentaint.dataflow.bidi.store.RelationCensus.ZERO,
-                store.demandCensus(direction))
         }
     }
 

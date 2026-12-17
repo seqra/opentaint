@@ -61,7 +61,6 @@ internal class Run1PointResume(private val core: BlockRunState) {
         if (!RuntimeDataDomain.packet(part.ref.premise, part.added) || !RuntimeDataDomain.premise(result.premise)) return
         val initial = result.premise.member(member)
         val atom = (initial.mark as? MarkSlot.Concrete)?.mark ?: return
-        val statistics = core.context.shared.n2Statistics
         val pieces = when (result) {
             is StaticCallResult.Ap -> {
                 val pub = result.publication
@@ -76,7 +75,6 @@ internal class Run1PointResume(private val core: BlockRunState) {
             is StaticCallResult.Terminal -> listOf(CallResultKey.Terminal(result.summary.target) to result)
         }
         for ((resultKey, piece) in pieces) {
-            statistics?.staticGroupCallOffered()
             val key = CallKey(part.callee, part.ref, part.linkLayer, result.premise, resultKey, member, part.added.groupKey)
             val id = callKeys.getOrPut(key) {
                 (core.nextStaticTicket()).also { calls[it] = CallContinuation(key, part, piece, member) }
@@ -90,7 +88,6 @@ internal class Run1PointResume(private val core: BlockRunState) {
             row.part = row.part.copy(added = core.ap.mergeAddDelta(row.part.added, part.added).first)
             val fresh = MarkSet.of(core.ap.marks.runtimeAtom(atom, core.mode.markMode)) - row.waiting
             if (fresh.isEmpty) continue
-            statistics?.staticGroupCallFallbackAdmitted()
             row.waiting += fresh
             core.staticBatch.interests += StaticInterest(core.key, id, initial.toPattern(), fresh)
         }
@@ -212,7 +209,6 @@ internal class Run1PointResume(private val core: BlockRunState) {
             val actual = core.knownStaticInput(initial)
             for (leaf in core.ops.leaves(value)) {
                 core.ap.cancellation.checkpoint()
-                core.context.shared.n2Statistics?.staticGroupSupplyDirect()
                 val scalar = core.ap.factsOf(leaf.fact, leaf.exclusion, value.layer)
                 core.composeStaticSummaryWithActualInput(initial, scalar, actual) { value ->
                     core.staticBatch.supplies += core.staticSlices(value)
@@ -220,7 +216,6 @@ internal class Run1PointResume(private val core: BlockRunState) {
             }
         } else if (!premise.isZero && (0 until premise.size).all { premise.member(it).base == STATIC }) {
             for (leaf in core.ops.leaves(value)) {
-                core.context.shared.n2Statistics?.staticGroupJoinFallback()
                 val key = WriterKey(premise, leaf, value.layer)
                 if (key in conditionalKeys) continue
                 // A fixed-group conditional is a pending complete binding, not a
