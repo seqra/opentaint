@@ -294,7 +294,7 @@ pinned in `spec/lean/ApSpec/SappExamples.lean` (`sapp_<id>_cur`, `sapp_<id>_new`
 | T4a | F `a.*(T)/∅` N; `s` has the entry `a.f.$(T)` | `a.f.$(T) → sink` of the PJ start `a.f.$(T)` | run target on a PJ link | below | none | none (D dropped) |
 | T4b | the same | `a.f.$(T) → DemandTarget` of the PJ start | run target on a PJ link | below | none | **D** (PR) |
 
-C11 is the shape of CEX1 (§5.2). It is not yet a row of `SappExamples.lean` (§10). R10: the model reads the leaf as N;
+C11 is the shape of CEX1 (§5.2); `SappImpl.lean` pins it (`sapp_c11_cur`, `sapp_c11_new`, §10). R10: the model reads the leaf as N;
 in the engine this leaf is D (a TAINT STAR fact comes only from a C2 start), and the engine result is `y.[rw-any](T)`
 D (`SappY1rMustRecordTest`). The C5 of `SappExamples.lean` is the C5 of `spec/pj-pr.md` §3.7.
 
@@ -553,23 +553,25 @@ The clean commit differs from the measured arm only by D1-D7 and the test edits 
 
 ## 10. Lean
 
-`spec/lean`, `lake build` passes (17 Dec 2026, 227 jobs); in the three files below every `#print axioms` shows
-`propext` and `Quot.sound` only; no `sorry`.
+`spec/lean`, `lake build` passes (17 Dec 2026, 228 jobs); in the four files below every `#print axioms` shows
+`propext` and `Quot.sound` only, or fewer; no `sorry`.
 
 | File | Content |
 | --- | --- |
 | `ApSpec/PjPr.lean` | the set model: the PJ cell, C2K, the locations, the C5 image, the PR kinds, the hand-off |
 | `ApSpec/PjPrOps.lean` | the executable model: `emitPj`, `c2Pj`; the PR law `pr_eq_may_form`, `pr_current_none`, `target_pr_demand_only`; the application at a call `applyAtCall`, `applyAtCallR` (K8), `readRecordR_below`, `readRecordR_excluded`, `applyAtCallR_mem`, `applyAtCallR_not_star` |
 | `ApSpec/SappExamples.lean` | 33 example rows: the rows of §4 except C11, and the rows of `spec/pj-pr.md` §3.7 (its C5 is another example), CURRENT and NEW, by `decide` |
+| `ApSpec/SappImpl.lean` | the obligations of the code forms ([summary-application-implementation.md](summary-application-implementation.md) §Proofs): IP1 K8 as the constant role (`readRecordL7_eq`), IP2 the links before the subscription (`offer_links_invariant`, `pr_effects_offered`), IP3 the NZ1 key, IP4 row C11, IP5 the examples of gap D-1 |
 
 Differences between the model and the production code:
 
 * Not in the model: the loop sites of K8, the leaf protection (`retainProtection`), the store covers (inputs only),
   the link layer of a target binding, the order of the CURRENT and the PR read, the run sequence (the model is one
   call in one run; the need of PR in late runs, §5, is MEASURED, not PROVED).
-* The PJ link key is the leaf after the field cut of C2; the PR selection looks up the leaf of the offer. They are
-  equal when the offer is inside the field limit of the run.
-* Row C11 of §4 is not yet a `decide` example.
+* The PJ link key is the leaf after the field cut of C2; the PR selection looks up the leaf of the subscription. They
+  are equal: a kept leaf is not changed by the cut, a cut leaf is `[any]` and gets no PJ start, and the subscription
+  holds only offered leaves (VERIFIED; IP2 proves the selection from these facts). Exception: in run 2 the static
+  completion search gives links only for the pairs that it visits (gap D-1 of the implementation proposal, OPEN).
 
 ## 11. Not measured, and weak verdicts
 
@@ -583,4 +585,4 @@ Differences between the model and the production code:
   but no project finding is shown to need a late D-row PR read (ON keeps the project findings).
 * S1 family Z: `m(x) { ret = x }`, `root { x1 = m(v); x2 = v }` gives no report in every arm (also in run 1). Not
   investigated; not a change of this spec.
-* The claim "the PJ link key equals the offered leaf" (§10) is not checked by a test.
+* The claim "the PJ link key equals the offered leaf" (§10) is checked by a code read and IP2, not by a test.
