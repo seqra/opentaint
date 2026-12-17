@@ -1,6 +1,6 @@
 # R1 KEEP: reset to a trusted base
 
-Status: RUNNING (§15), 17 Dec 2026. Process: `spec/design-guide.md`. Handoff state: `docs/reports/r1-keep-handoff-20261216.md`
+Status: WAITING FOR THE USER (§24), 17 Dec 2026. Process: `spec/design-guide.md`. Handoff state: `docs/reports/r1-keep-handoff-20261216.md`
 (snapshot `d98a2d7dd`). Data: `/drive-testcomp/opentaint-go-rules/sapp-20261208/r1/reset/`.
 
 ## 1. Why a reset
@@ -442,3 +442,35 @@ Stirling-PDF 3, Conductor 2); ends and SARIF equal to the OFF control, except on
 
 So on the reference projects, late PJ-only analysis is a small part of the late work (except Conductor B6), but it is
 associated with KI1.
+
+## 23. KDX-TC on the projects: the call-graph closure keeps too much
+
+Data: `r1/reset/projects/kdxtc/README.md` (tree `proto/kdxtc-proj-20261217`, `2a729ad16`). One measurement launch and
+one trace launch per project.
+
+* Stirling-PDF: the measurement launch stalls in F7 (TIMEOUT, 33 C; KI1 signature); the trace launch completes (F11,
+  all 36, 692.76 s). The closure brings back the F7 start keys `AuthController#buildUserResponse(User)` and
+  `TeamController#addUserToTeam(Long, Long)`: they are in all 6 stalled launches of all arms and in none of the 3 ON/KDX
+  launches (2 launches with them complete). Correlation only.
+* Conductor: B4 KD keeps 220 rows, the closure 20,019 (7,471 survive KD-T, in 131 methods); F5 16,668 (4,059 survive).
+  Demand keys after F5: 286 (KDX 196, ON 192, OFF 219). F5 takes 86.07 s (other arms 36.76-48.75 s).
+* OWASP: KD keeps no row (no PJ visit after run 3). The earlier KDX OWASP B4 time (8.37 s) is not KD work; KDX-TC B4
+  takes 3.45 s; cause unknown.
+
+The trivial alternative fails its cost gate on Conductor. A transitive keep must follow real derivation links.
+
+## 24. Where the round stands (17 Dec)
+
+1. NPRN is not sound (§17, CEX1). The caller's MAY-form read of a callee D row below its leaf is necessary in general,
+   in any run and at any key. ON, NOPR, NPRN lose 1,548-1,620 of 3,916 corpus programs.
+2. Late PJ-only analysis is a small part of the late work on the projects (§22: 0.08-7.4 % of late steps; most late PJ
+   keys are twins; OWASP none), but it is associated with KI1 (with late PJ 7 of 8 Stirling launches stall, without 0
+   of 4; KDX-TC 1 of 2).
+3. An analysis-free replacement works for recall: keep the callee's input pair with the dual kind, the caller reads it
+   once, KD-T drains at the hand-off (KDX), and the keep is transitive (KDX-TC: 0 of 3,916 lost). The transitive part
+   needs derivation links: the call-graph closure keeps too much (§23); start-level read links (KDL) miss kept pairs
+   (12 lost); carrying start-level links to kept rows (KDL-C) is exact on the tests but stores a cross product.
+4. The R1 deep growth is not a late-PJ effect: every recall-safe arm (OFF, KDX, KDX-TC, KDL) has 1,184 pairs at run 14.
+   It comes from the necessary caller read (item 1). Bounding it needs another demand representation.
+5. Design guide rule 7: the KD line has grown (keep, dual kind, KD-T, transitive keep, lineage, carry). The next fix
+   (KDL-C with origin pointers instead of stored cross-product links) would be a repair of a repair. Stop and decide.
