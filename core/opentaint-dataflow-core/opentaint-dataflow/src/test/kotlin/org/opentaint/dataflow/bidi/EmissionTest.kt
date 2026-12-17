@@ -78,26 +78,25 @@ class EmissionTest {
         Conclusion(it.fact, it.exclusion, facts.layer == Layer.DEMAND)
     }.toSet()
 
-    /** EA1 (spec any-kinds §4.4): a STAR added fact strictly above the entry, whose exclusion admits the first
-     * accessor of the rest of the entry path, starts at its own path with `/∅` and the entry mark. The test data use
-     * argument bases and plain marks, so the start is legal and the bound mark is the entry mark. */
-    private fun ea1(entry: Pattern, actual: Pattern): Pattern? {
+    /** proto/ea1-pj (spec pj-pr §2.1, `pjApplies`, `project`): a STAR added fact strictly above the entry, whose
+     * exclusion admits the first accessor of the rest of the entry path (the EA1 condition of r43), is replaced by its
+     * projection `x.p.*(markA)/∅` at the entry path. */
+    private fun pj(entry: Pattern, actual: Pattern): Pattern? {
         val p = entry.fact.path
         val q = actual.fact.path
         if (actual.fact.tail != Tail.STAR || entry.fact.tail == Tail.ANY_TAINT || entry.fact.base != actual.fact.base ||
             !markSub(entry.fact.mark, actual.fact.mark, manager.marks) || q.size >= p.size || !p.startsWith(q) ||
             !actual.tailAdmits(p.drop(q.size))) return null
-        return pattern(q, Tail.STAR, entry.fact.mark, base = entry.fact.base)
+        return pattern(p, Tail.STAR, actual.fact.mark, base = actual.fact.base)
     }
 
     private fun check(input: Input, demand: DemandPattern, name: String = ""): List<InitialAp> {
-        // The selected command laws (spec any-kinds section 4, emitNEW): EA1 first; else the scalar primary and,
-        // at a FLOW ANY entry with an added fact strictly below it, the companion (CP1). No FLOW form (NF1).
+        // The selected command laws (spec pj-pr §2.1, emitPJ): where PJ applies, the C2 of the projection at the entry;
+        // the scalar primary and, at a FLOW ANY entry with an added fact strictly below it, the companion (CP1). No
+        // FLOW form (NF1).
         val expected = buildSet {
             for (leaf in input.leaves) {
-                val actual = Pattern(leaf.fact, leaf.exclusion)
-                val above = ea1(demand.entry, actual)
-                if (above != null) { add(above); continue }
+                val actual = pj(demand.entry, Pattern(leaf.fact, leaf.exclusion)) ?: Pattern(leaf.fact, leaf.exclusion)
                 val primary = emit(demand.entry, actual) ?: continue
                 add(primary)
                 if (demand.entry.fact.tail == Tail.ANY && demand.entry.fact.mark is MarkSlot.Star &&
@@ -199,9 +198,9 @@ class EmissionTest {
             setOf(pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.ANY_TAINT,star,ex(g)),
                 pattern(p(f,h),Tail.STAR,star)),
             setOf(pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.STAR,star),pattern(p(f,h),Tail.STAR,star)),
-            // EA1: the abstract added root x.*/{g} is above the entry x.f and admits f: the start x.*/∅.
-            setOf(pattern(p(),Tail.STAR,star),pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.STAR,star),
-                pattern(p(f,h),Tail.STAR,star)))
+            // proto/ea1-pj (spec pj-pr §2.2, PJa): the abstract added root x.*/{g} is above the entry x.f and admits f:
+            // the PJ start x.f.*/∅ (the CURRENT cell at the entry), which the added x.f.* gives too (was the EA1 start x.*/∅).
+            setOf(pattern(p(f),Tail.EXACT,star),pattern(p(f),Tail.STAR,star),pattern(p(f,h),Tail.STAR,star)))
         val shared = linkedMapOf<Pattern,InitialAp>()
         for ((index,added) in listOf(input,demandInput,abstractAdded).withIndex()) for (exit in exits) {
             val initials=check(added,DemandPattern(entry,exit))

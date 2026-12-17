@@ -33,9 +33,10 @@ internal class SelectedDemandReference(
         return Pattern(PathFact(d.fact.base, path, tail, mark), e)
     }
 
-    /** EA1 (spec any-kinds §4.4), selected table only: a STAR added fact strictly above the entry, whose exclusion
-     * admits the first accessor of the rest of the entry path, starts at its own path with `/∅`. */
-    fun ea1(demand: Pattern, actual: Pattern): Pattern? {
+    /** PJ (spec pj-pr §2.1, `pjApplies`, `project`; proto/ea1-pj), selected table only: a STAR added fact strictly
+     * above the entry, whose exclusion admits the first accessor of the rest of the entry path (the EA1 condition of
+     * r43), is replaced by its projection `x.p.*(markA)/∅` at the entry path. */
+    fun pj(demand: Pattern, actual: Pattern): Pattern? {
         if (!rejectMayForExact) return null
         val d = normalizeEntry(demand)
         if (actual.fact.tail != Tail.STAR || d.fact.tail == Tail.ANY_TAINT) return null
@@ -44,7 +45,7 @@ internal class SelectedDemandReference(
         val p = d.fact.path
         val q = actual.fact.path
         if (q.size >= p.size || !p.startsWith(q) || !actual.tailAdmits(p.drop(q.size))) return null
-        return start(d, boundMark(d, actual), q, Tail.STAR)
+        return Pattern(PathFact(actual.fact.base, p, Tail.STAR, actual.fact.mark), ExclusionSet.Empty)
     }
 
     fun emit(demand: Pattern, actual: Pattern): Pattern? {
@@ -90,16 +91,17 @@ internal class SelectedDemandReference(
         return null
     }
 
-    /** The selected C2 family (spec any-kinds §4, `emitNEW`): EA1 first; else the primary and, at a FLOW `[any]`
-     * entry with an added fact strictly below it, the companion (CP1). No FLOW form (NF1). The oracle has no pair
-     * payload, so EE1 reads `entryExcl = ∅` here (the fixtures give no hand-off leaf exclusion). */
-    fun family(d: Pattern,a: Pattern,support: Layer): List<Pair<Pattern,Layer>> {
+    /** The selected C2 family (spec pj-pr §2.1, `emitPJ`): where PJ applies, the family of the projection; the
+     * primary and, at a FLOW `[any]` entry with an added fact strictly below it, the companion (CP1). No FLOW form
+     * (NF1). The oracle has no pair payload, so EE1 reads `entryExcl = ∅` here (the fixtures give no hand-off leaf
+     * exclusion). */
+    fun family(d: Pattern,added: Pattern,support: Layer): List<Pair<Pattern,Layer>> {
+        val a = pj(d,added) ?: added
         fun layer(start: Pattern) = when {
             start.fact.base == AccessPathBase.Zero || start.fact.mark is MarkSlot.Star -> Layer.NORMAL
             start.fact.tail == Tail.STAR || support == Layer.DEMAND || a.fact.tail == Tail.ANY -> Layer.DEMAND
             else -> Layer.NORMAL
         }
-        ea1(d,a)?.let { return listOf(it to layer(it)) }
         val primary = emit(d,a) ?: return emptyList()
         val rows = linkedSetOf(primary to layer(primary))
         if (rejectMayForExact && d.fact.tail == Tail.ANY && d.fact.mark is MarkSlot.Star &&
@@ -109,9 +111,8 @@ internal class SelectedDemandReference(
     }
 
     /** Check the emitter image with explicit finite witness forms, then test raw containment. No FLOW-form clause
-     * (NF1): a FLOW start is stored only under a FLOW entry. IA1: the EA1 image, witnessed by the start itself. */
-    fun stores(entry: Pattern, stored: Pattern): Boolean =
-        primaryStores(entry,stored) || ea1(entry,stored) == stored
+     * (NF1): a FLOW start is stored only under a FLOW entry. No IA1 (spec pj-pr §4.1, K3): the CURRENT image. */
+    fun stores(entry: Pattern, stored: Pattern): Boolean = primaryStores(entry,stored)
 
     private fun primaryStores(entry: Pattern, stored: Pattern): Boolean {
         val raw = buildList {

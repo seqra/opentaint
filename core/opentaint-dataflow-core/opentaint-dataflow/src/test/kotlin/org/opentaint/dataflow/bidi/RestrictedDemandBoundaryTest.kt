@@ -27,20 +27,21 @@ class RestrictedDemandBoundaryTest {
             Layer.DEMAND else Layer.NORMAL
         val packed = m.factsOf(actual.fact, actual.exclusion, layer)
         val result = ops.emit(demand, packed).map { it.toPattern() }.toSet()
-        val primary=org.opentaint.dataflow.bidi.ap.emit(entry,actual,m.marks)
-        // spec any-kinds §4 (emitNEW): EA1 first; else the primary and, at a FLOW ANY entry with the added fact
-        // strictly below it, the companion (CP1); no FLOW form (NF1).
+        // proto/ea1-pj (spec pj-pr §2.1, emitPJ): where PJ applies (the EA1 condition of r43), the C2 of the projection
+        // `x.p.*(markA)/∅` at the entry; else the primary and, at a FLOW ANY entry with the added fact strictly below
+        // it, the companion (CP1); no FLOW form (NF1).
         val p=entry.fact.path
         val q=actual.fact.path
-        val ea1=actual.fact.tail==Tail.STAR && entry.fact.tail!=Tail.ANY_TAINT && entry.fact.base==actual.fact.base &&
+        val pj=actual.fact.tail==Tail.STAR && entry.fact.tail!=Tail.ANY_TAINT && entry.fact.base==actual.fact.base &&
             markSub(entry.fact.mark,actual.fact.mark,m.marks) && q.size<p.size && p.startsWith(q) &&
             actual.tailAdmits(p.drop(q.size))
+        val added=if(pj) Pattern(PathFact(actual.fact.base,p,Tail.STAR,actual.fact.mark),ExclusionSet.Empty) else actual
+        val primary=org.opentaint.dataflow.bidi.ap.emit(entry,added,m.marks)
         val expected=buildSet {
-            if(ea1) add(Pattern(PathFact(entry.fact.base,q,Tail.STAR,entry.fact.mark),ExclusionSet.Empty))
-            else if(primary!=null) {
+            if(primary!=null) {
                 add(primary)
                 if(entry.fact.tail==Tail.ANY && entry.fact.mark is MarkSlot.Star &&
-                    actual.fact.path.size>entry.fact.path.size && actual.fact.path.startsWith(entry.fact.path))
+                    added.fact.path.size>entry.fact.path.size && added.fact.path.startsWith(entry.fact.path))
                     add(Pattern(entry.fact.copy(tail=Tail.EXACT,mark=MarkSlot.STAR),ExclusionSet.Empty))
             }
         }
@@ -79,12 +80,12 @@ class RestrictedDemandBoundaryTest {
     fun `broader uniform input admits ANY and STAR demand uses a point query`() {
         for (tail in listOf(Tail.STAR, Tail.ANY_TAINT)) {
             val actual = p(tail = tail, e = ExclusionSet.of(f))
-            assertEquals(emptySet(), emit(p(listOf(f)), actual))   // EA1d: {f} excludes the first entry accessor
-            // EA1 (spec any-kinds §4.4, EA1b/EA1c): a STAR added fact above the entry starts at its own path.
-            assertEquals(if (tail == Tail.ANY_TAINT) setOf(p(listOf(g), tail)) else setOf(p(tail = Tail.STAR)),
+            assertEquals(emptySet(), emit(p(listOf(f)), actual))   // PJe (EA1d): {f} excludes the first entry accessor
+            // proto/ea1-pj (spec pj-pr §2.2, PJb): a STAR added fact above the entry gets the at-entry cell of its
+            // projection: `x.g.*(T)/∅` at the `[rw-any]` entry, `x.g.$(T)` at the STAR entry (was the EA1 start `x.*(T)`).
+            assertEquals(if (tail == Tail.ANY_TAINT) setOf(p(listOf(g), tail)) else setOf(p(listOf(g), Tail.STAR)),
                 emit(p(listOf(g)), actual))
-            assertEquals(if(tail==Tail.ANY_TAINT) setOf(p(listOf(g), Tail.EXACT)) else setOf(p(tail = Tail.STAR)),
-                emit(p(listOf(g), Tail.STAR, e = ExclusionSet.of(h)), actual))
+            assertEquals(setOf(p(listOf(g), Tail.EXACT)), emit(p(listOf(g), Tail.STAR, e = ExclusionSet.of(h)), actual))
             assertEquals(ExclusionSet.of(f), actual.exclusion)
         }
     }

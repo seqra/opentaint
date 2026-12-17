@@ -207,9 +207,10 @@ class RestrictionTest {
         val root = manager.initial(p(emptyList(), Tail.STAR))
         val overlapping = p(listOf(f), Tail.STAR)
         assertTrue(overlap(root.toPattern(), overlapping))
-        // IA1 (spec any-kinds §5.2): the STAR `/∅` start above the entry is the EA1 image, so C5 admits it.
-        assertEquals(decode(conclusion), check(root, conclusion, DemandPattern(overlapping, exit)).toSet())
-        // An overlapping start that is not the EA1 image is still rejected.
+        // proto/ea1-pj (spec pj-pr §4.1, K3; Lean `canStoreInitialPj_cur`, VECTOR `ea1_not_in_image_pj`): IA1 is
+        // dropped, so C5 has the CURRENT image and rejects the STAR `/∅` start above the entry (was admitted by IA1).
+        assertTrue(check(root, conclusion, DemandPattern(overlapping, exit)).isEmpty())
+        // An overlapping start with an exclusion is rejected too.
         val excludedRoot = manager.initial(p(emptyList(), Tail.STAR, exclusion = ex(g)))
         assertTrue(overlap(excludedRoot.toPattern(), overlapping))
         assertTrue(check(excludedRoot, conclusion, DemandPattern(overlapping, exit)).isEmpty())

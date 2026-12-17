@@ -183,14 +183,20 @@ class AnyKindEmissionTest {
         for (kind in kinds) assertCell(emptySet(), anyEntry(p, star), kind, blocked, N, rule = "no read through {f}")
     }
 
-    @Test fun `EA1a and EA1c - a STAR added fact above a FLOW entry gets x STAR N at every column`() {
+    // proto/ea1-pj (spec pj-pr §2.2, PJa; Lean `pja_flow`): PJ replaces EA1. The STAR added fact above the entry gets
+    // the at-entry cell of its projection `x.f.*/∅`: `x.f.$` N at `[ro-any]`, at the STAR and the `$` entry,
+    // `x.f.*/∅` N at `[wo-any]` and `[rw-any]` (was the EA1 start `x.*/∅` N at every column).
+    @Test fun `PJa - a STAR added fact above a FLOW entry gets the at-entry cell of its projection`() {
         val p = listOf(f)
-        val expected = setOf(start(emptyList(), Tail.STAR, star, N))
+        val dollar = setOf(start(p, Tail.EXACT, star, N))
+        val starStart = setOf(start(p, Tail.STAR, star, N))
         for (layer in listOf(N, D)) {
             val added = pat(emptyList(), Tail.STAR, star, ex(g))
-            for (kind in kinds) assertCell(expected, anyEntry(p, star), kind, added, layer, rule = "EA1a/EA1 $kind")
-            assertCell(expected, starEntry(p, star), AnyKind.RW, added, layer, rule = "EA1c STAR")
-            assertCell(expected, dollarEntry(p, star), AnyKind.RW, added, layer, rule = "EA1c \$")
+            assertCell(dollar, anyEntry(p, star), AnyKind.RO, added, layer, rule = "PJa RO")
+            for (kind in listOf(AnyKind.WO, AnyKind.RW))
+                assertCell(starStart, anyEntry(p, star), kind, added, layer, rule = "PJa $kind")
+            assertCell(dollar, starEntry(p, star), AnyKind.RW, added, layer, rule = "PJa STAR")
+            assertCell(dollar, dollarEntry(p, star), AnyKind.RW, added, layer, rule = "PJa \$")
         }
     }
 
@@ -296,14 +302,20 @@ class AnyKindEmissionTest {
         }
     }
 
-    @Test fun `EA1b and EA1c - a STAR added fact above a TAINT entry gets x STAR(T) D at every column`() {
+    // proto/ea1-pj (spec pj-pr §2.2, PJb; Lean `pjb_taint`): PJ replaces EA1. `x.f.$(T)` in the layer of the added
+    // fact at `[ro-any]`, at the STAR and the `$` entry; `x.f.*(T)/∅` D at `[wo-any]` and `[rw-any]` (was the EA1 start
+    // `x.*(T)/∅` D at every column).
+    @Test fun `PJb - a STAR added fact above a TAINT entry gets the at-entry cell of its projection`() {
         val p = listOf(f)
-        val expected = setOf(start(emptyList(), Tail.STAR, t, D))
         for (layer in listOf(N, D)) {
             val added = pat(emptyList(), Tail.STAR, t, ex(g))
-            for (kind in kinds) assertCell(expected, anyEntry(p, t), kind, added, layer, rule = "EA1b $kind")
-            assertCell(expected, starEntry(p, t), AnyKind.RW, added, layer, rule = "EA1c STAR")
-            assertCell(expected, dollarEntry(p, t), AnyKind.RW, added, layer, rule = "EA1c \$")
+            val dollar = setOf(start(p, Tail.EXACT, t, layer))
+            val starStart = setOf(start(p, Tail.STAR, t, D))
+            assertCell(dollar, anyEntry(p, t), AnyKind.RO, added, layer, rule = "PJb RO")
+            for (kind in listOf(AnyKind.WO, AnyKind.RW))
+                assertCell(starStart, anyEntry(p, t), kind, added, layer, rule = "PJb $kind")
+            assertCell(dollar, starEntry(p, t), AnyKind.RW, added, layer, rule = "PJb STAR")
+            assertCell(dollar, dollarEntry(p, t), AnyKind.RW, added, layer, rule = "PJb \$")
         }
     }
 
@@ -369,9 +381,10 @@ class AnyKindEmissionTest {
             rule = "EE1 at")
         assertCell(setOf(start(p, Tail.EXACT, star, N)), entry, AnyKind.RW, pat(emptyList(), Tail.ANY), D,
             excl = ex(g), rule = "EE1 above")
-        // EA1 comes first: a STAR added fact above the entry gets its own start.
-        assertCell(setOf(start(emptyList(), Tail.STAR, star, N)), entry, AnyKind.RW, pat(emptyList(), Tail.STAR), N,
-            excl = ex(f), rule = "EA1 before EE1")
+        // proto/ea1-pj (spec pj-pr §2.2, PJa): a STAR added fact above the entry gets the at-entry cell of its
+        // projection, `x.f.$` N at the STAR entry (was the EA1 start `x.*/∅` N); EE1 does not act above the entry.
+        assertCell(setOf(start(p, Tail.EXACT, star, N)), entry, AnyKind.RW, pat(emptyList(), Tail.STAR), N,
+            excl = ex(f), rule = "PJ above EE1")
     }
 
     @Test fun `EE1 - an ANY entry does not read entryExcl`() {

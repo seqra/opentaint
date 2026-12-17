@@ -69,10 +69,13 @@ class RedesignedInitialEmissionTest {
 
     @Test fun `rejected primaries never get companion commands`() {
         val q = policy()
-        // EA1 (spec any-kinds §4.4, EA1b/EA1c): a STAR added fact above the entry gets only its own start `p.*(T)/∅` D.
-        assertEquals(listOf(admission(pat(),Layer.DEMAND)),q.emitAdmissions(pat(listOf(a),Tail.EXACT),pat(),Layer.DEMAND))
-        assertEquals(listOf(admission(pat(),Layer.DEMAND)),q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(),Layer.NORMAL))
-        assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(e=ExclusionSet.of(a)),Layer.NORMAL).isEmpty())   // EA1d
+        // proto/ea1-pj (spec pj-pr §2.2, PJb): a STAR added fact above the entry gets only the at-entry cell of its
+        // projection: `p.a.$(T)` in the layer of the added fact at the `$` entry, `p.a.*(T)/∅` D at the `[rw-any]` entry
+        // (was the EA1 start `p.*(T)/∅` D at both).
+        assertEquals(listOf(admission(pat(listOf(a),Tail.EXACT),Layer.DEMAND)),
+            q.emitAdmissions(pat(listOf(a),Tail.EXACT),pat(),Layer.DEMAND))
+        assertEquals(listOf(admission(pat(listOf(a)),Layer.DEMAND)),q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(),Layer.NORMAL))
+        assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(e=ExclusionSet.of(a)),Layer.NORMAL).isEmpty())   // PJe (EA1d)
         assertTrue(q.emitAdmissions(pat(tail=Tail.ANY,mark=u),pat(listOf(a),Tail.EXACT),Layer.NORMAL).isEmpty())
         assertTrue(q.emitAdmissions(pat(),pat(listOf(a),Tail.EXACT),Layer.NORMAL).isEmpty())
         assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),
