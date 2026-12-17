@@ -303,3 +303,37 @@ Data: `r1/reset/s2/README.md`; branch `proto/s2-family-s-20261217` (`bdf010538`)
    (its real start comes later in the same run). Measured: no order-free rule separates them.
 
 Running: KDX project launches and its full suite (`r1/reset/projects/kdx/`).
+
+## 17. S1 result: NPRN is not sound (counterexample); ON loses more
+
+Data: `r1/reset/s1/README.md`; test class `S1NprnCexTest` on `proto/s1-nprn-cex-20261217` (`ea19dddd2`).
+
+Minimal counterexample CEX1 (`M0_hgk_f_B_exact`):
+
+```
+m(x) { ret = new; ret.h.g.k = x }
+k(x) { r = m(x); c = new; c.f = r; ret = c }
+root { x1 = k(v) }          source v (EXACT or MUST), sink x1
+```
+
+OFF confirms `sink x1` (end 7). NPRN: no report (end 5, no demand). Runs 1-3 are equal. B4: k starts at `ret.f.h.*`;
+its STAR leaf `ret.h.*` is above the entry of m, so C2 makes the PJ-only start m `ret.h.g.*`, with the row
+`ret.h.g.* -> a0.[ro-any] D`. OFF reads it by PR: k `ret.f.h.* -> a0.[ro-any] D`, the only read of k at m in B4. NPRN
+skips it: k has no row and no pair, the root loses `Target <- Zero`, F5 starts nothing. A view cannot replace the read
+in B4 (F3 cut the write to `ret.h.g.[wo-any]`, so m has no N record before F5).
+
+* H-delay holds: with a deeper wrap (`c.f.q.g = r`) the only needed read is in B6.
+* H-twin holds: CEX3 adds a second caller `k2(x) { r = m(x); s = r.h.g; ret = s }` on its own source; the key
+  `m: ret.h.g.*` is a real start; NPRN loses `x1`. Family MT: 24 of 28 lost with all D-row reads at twin keys.
+* Volume, 3,916 generated programs: programs that lose an entry: NPRN 1,434, NPRN-ALL 2,215, ON 1,620, NOPR 1,548. No
+  arm gains an entry or ends later than OFF. 992 of 1,002 traced NPRN losses first differ at the B4 hand-off.
+* The earlier test sets were too shallow (no NPRN loss with a sink of 3 or fewer fields).
+
+Consequences:
+
+1. The caller's MAY-form read of a callee D row below its leaf is necessary in general, from any run, at PJ-only and at
+   twin keys. NPRN, NOPR, ON and "D rows only at PJ-only keys" are not sound against OFF.
+2. ON (the 11 Dec decision, PJ and PR off from run 4) loses 1,620 of 3,916 programs.
+3. So the R1 growth that comes from this read is a cost of the current demand representation, not a removable extra.
+
+Running: KDX on the 3,916 programs and CEX1-3.
