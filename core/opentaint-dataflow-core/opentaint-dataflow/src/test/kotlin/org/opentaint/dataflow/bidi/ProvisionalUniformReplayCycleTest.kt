@@ -118,8 +118,7 @@ class ProvisionalUniformReplayCycleTest {
             val observations=listOf(x,y).mapIndexed { i,base -> SinkRule(f.rule("uniform observation $i"),
                 listOf(p.pattern(base,tail=Tail.ANY,mark=u))) }
             p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
-            val report=f.driver(TerminationBaselinePolicy,30.seconds,
-                run1MarkMode=MarkMode.FULL).analyze(listOf(main))
+            val report=f.driver(TerminationBaselinePolicy,30.seconds).analyze(listOf(main))
             println("UNIFORM_OUTPUT latest=${report.end.run} reason=${report.end.reason}")
             for(run in f.results) {
                 val actor=run.analyzers.singleOrNull{it.key==make}

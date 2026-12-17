@@ -1,6 +1,5 @@
 package org.opentaint.dataflow.jvm.bidi
 
-import org.opentaint.dataflow.bidi.interp.RuleView
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import kotlinx.coroutines.runBlocking
@@ -309,7 +308,7 @@ class JIRMethodCacheTest : BidiJIRTestUtils() {
         val exits = interp.exitNodes(key)
         assertEquals(listOf(normalExit(method), exceptionalExit(method)), exits.map { it.node })
         assertEquals(listOf(false, true), exits.map { it.exceptional })
-        val forms = DirectedForms(interp, Direction.BACKWARD, interp::forms, RuleView.FULL)
+        val forms = DirectedForms(interp, Direction.BACKWARD, interp::forms)
         assertEquals(listOf(normalExit(method)), forms.startNodes(key, zero = false))
         assertEquals(listOf(normalExit(method), exceptionalExit(method)), forms.startNodes(key, zero = true))
         assertEquals(listOf(key.statement), forms.endNodes(key))

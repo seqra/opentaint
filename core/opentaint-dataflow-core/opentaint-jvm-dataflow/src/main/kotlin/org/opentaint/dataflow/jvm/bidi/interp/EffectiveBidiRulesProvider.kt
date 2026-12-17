@@ -2,20 +2,14 @@ package org.opentaint.dataflow.jvm.bidi.interp
 
 import org.opentaint.dataflow.ap.ifds.access.FactAp
 import org.opentaint.dataflow.ap.ifds.access.InitialFactAp
-import org.opentaint.dataflow.bidi.ap.MarkTable
 import org.opentaint.dataflow.configuration.jvm.*
 import org.opentaint.dataflow.jvm.ap.ifds.taint.TaintRulesProvider
 import org.opentaint.ir.api.common.CommonMethod
 import org.opentaint.ir.api.common.cfg.CommonInst
 import org.opentaint.ir.api.jvm.JIRField
-import org.opentaint.dataflow.util.Cancellation
 
 /** Effective new-core rules. Keep full conditions and eagerly remove sink end actions. */
-class EffectiveBidiRulesProvider(private val delegate: TaintRulesProvider,
-                                 private val catalog: MarkTable) : TaintRulesProvider by delegate {
-    /** Select only after full signed folding, binding and original role admission. */
-    internal fun groupConditions(cancellation: Cancellation): GroupRuleConditions = GroupRuleConditions(catalog, cancellation)
-
+class EffectiveBidiRulesProvider(private val delegate: TaintRulesProvider) : TaintRulesProvider by delegate {
     private fun <R> materialized(values: Iterable<R>): List<R> =
         if (values is SpecializedRules<R>) values else values.toList()
 

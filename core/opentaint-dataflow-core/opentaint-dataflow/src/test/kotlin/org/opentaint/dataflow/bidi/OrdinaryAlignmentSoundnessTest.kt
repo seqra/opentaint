@@ -71,7 +71,7 @@ class OrdinaryAlignmentSoundnessTest {
             p.exit(main,if(minimal) 2 else 3,ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(SinkRule(f.rule("alignment $case observation"),
                     listOf(p.pattern(c,if(exact) observed else emptyList(),if(exact) Tail.EXACT else Tail.ANY,t))))),false,emptySet()))
-            val report=f.driver(IncreasingLimits,30.seconds,run1MarkMode=MarkMode.FULL).analyze(listOf(main))
+            val report=f.driver(IncreasingLimits,30.seconds).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE,report.end.status)
             assertEquals(EndReason.NO_DEMAND_EDGE,report.end.reason)
             return Result(report.end.run,report.entries.count{!it.provisional},report.entries.count{it.provisional})

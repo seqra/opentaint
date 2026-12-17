@@ -13,7 +13,7 @@ class CfgDeliveryEngineTest {
 
     @Test fun `initial is input and completed results remain under their producer across neutral chain`() {
         MethodAnalysisFixtures(List(6) { if (it == 5) emptyList() else listOf(it + 1) }, normalExit = 5).use { f ->
-            f.baseRelevance = { _, s, _, _ -> s.location.index == 0 || s.location.index == 4 }
+            f.baseRelevance = { _, s, _ -> s.location.index == 0 || s.location.index == 4 }
             f.statement(4, MicroEdgeBuilder().apply { move(ret, x) }.build())
             val core = f.core()
             val initial = f.manager.initial(f.run1Pattern())
@@ -65,7 +65,7 @@ class CfgDeliveryEngineTest {
 
     @Test fun `closed neutral loop uses local boundary delivery and has no invented exit`() {
         MethodAnalysisFixtures(listOf(listOf(1), listOf(1), emptyList())).use { f ->
-            f.baseRelevance = { _, s, _, _ -> s.location.index == 0 }
+            f.baseRelevance = { _, s, _ -> s.location.index == 0 }
             val core = f.core()
             core.addInitial(f.manager.initial(f.run1Pattern()))
             f.drain(core, 1)

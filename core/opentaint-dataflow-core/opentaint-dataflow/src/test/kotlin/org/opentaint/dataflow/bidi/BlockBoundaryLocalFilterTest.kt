@@ -33,7 +33,7 @@ class BlockBoundaryLocalFilterTest {
             val result=f.fact(dead,tail=Tail.STAR,mark=MarkSlot.Star(f.manager.markSetOf(t)))
             f.records.add(Record(f.key,Direction.FORWARD,initial,result,BlockScope(loop.id,input),output))
             val actor=f.core(RunConfig(1,1,null,f.records,org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY,
-                listOf(f.key),run1MarkMode=MarkMode.FULL),
+                listOf(f.key)),
                 localFactory=MethodLocalServicesFactory(::RunMethodLocalServices))
             actor.addInitial(initial)
             f.drain(actor,quantum=1)
@@ -55,7 +55,7 @@ class BlockBoundaryLocalFilterTest {
             f.statement(3, MicroEdgeBuilder().apply { move(AccessPathBase.Return, tmp) }.build())
             f.instructionLocalAccess = listOf(access(), access(), access(listOf(0), listOf(1)), access(listOf(1)), access())
             val actor = f.core(RunConfig(1, 1, null, f.records, org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY,
-                listOf(f.key), run1MarkMode = MarkMode.FULL))
+                listOf(f.key)))
             actor.addInitial(f.manager.initial(f.store.pattern(x, tail = Tail.STAR, mark = MarkSlot.STAR)))
             f.drain(actor)
             val rows = actor.joinedBlockStates().flatMap { (_, state) ->
@@ -74,7 +74,7 @@ class BlockBoundaryLocalFilterTest {
             f.statement(3,MicroEdgeBuilder().apply { move(AccessPathBase.Return,tmp) }.build())
             f.instructionLocalAccess=listOf(access(),access(),access(listOf(0),listOf(1)),access(listOf(1)),access(),access(),access())
             val actor=f.core(RunConfig(1,1,null,f.records,org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY,
-                listOf(f.key),run1MarkMode=MarkMode.FULL),
+                listOf(f.key)),
                 localFactory=MethodLocalServicesFactory(::RunMethodLocalServices))
             actor.addInitial(f.manager.initial(f.store.pattern(x,tail=Tail.STAR,mark=MarkSlot.STAR)))
             f.drain(actor)

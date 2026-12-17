@@ -5,7 +5,6 @@ import org.opentaint.dataflow.bidi.ap.ApMode
 import org.opentaint.dataflow.bidi.ap.ApOps
 import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.ap.MethodKey
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.interp.DirectedForms
 import org.opentaint.dataflow.bidi.interp.Interpreter
 import org.opentaint.dataflow.bidi.interp.MethodForms
@@ -38,8 +37,8 @@ class MethodContextCache(val interpreter: Interpreter, private val source: Metho
     fun graph(key: MethodKey, direction: Direction): MethodInstGraph = source.graph(key, direction)
     fun blockLiveLocals(key: MethodKey): org.opentaint.dataflow.graph.BlockLiveLocals? = source.blockLiveLocals(key)
     fun blockLayout(key: MethodKey): MethodBlockLayout = source.blockLayout(key, interpreter.entryNode(key), interpreter.exitNodes(key))
-    fun directed(direction: Direction, view: RuleView = RuleView.FULL): DirectedForms =
-        DirectedForms(interpreter, direction, ::forms, view)
+    fun directed(direction: Direction): DirectedForms =
+        DirectedForms(interpreter, direction, ::forms)
 }
 
 /** A run selects its graph and form direction while retaining the full method key. */

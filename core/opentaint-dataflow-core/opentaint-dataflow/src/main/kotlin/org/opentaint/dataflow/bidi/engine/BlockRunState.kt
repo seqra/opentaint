@@ -34,8 +34,8 @@ open class BlockRunState internal constructor(
     private val limit = port.config.fieldLimit
 
     private var edgeStore: ScopedEdgeStore<CommonInst>? = if (binding != null) ScopedEdgeStore(ap, binding.points, limit,
-        flowBacked = mode.run1 && mode.markMode == MarkMode.FULL) else MethodEdgeStore(ap, key, port.shared.language, limit,
-        flowBacked = mode.run1 && mode.markMode == MarkMode.FULL)
+        flowBacked = mode.run1) else MethodEdgeStore(ap, key, port.shared.language, limit,
+        flowBacked = mode.run1)
     private var initialStore: InitialFactStore? = InitialFactStore()
     val edges: ScopedEdgeStore<CommonInst> get() = checkNotNull(edgeStore) { "The method edges were released" }
     val initials: InitialFactStore get() = checkNotNull(initialStore) { "The initial facts were released" }
@@ -73,8 +73,8 @@ open class BlockRunState internal constructor(
 
     private val checkRun2StaticAnchors = config.index == 2
     private var temporary = RequestStorage()
-    private val staticSupplyProfile = if (config.run1 && config.direction == Direction.FORWARD &&
-        mode.markMode == MarkMode.FULL) SupplyProfile.CANONICAL_RUN1_FULL else SupplyProfile.ORDERED_REFERENCE
+    private val staticSupplyProfile = if (config.run1 && config.direction == Direction.FORWARD)
+        SupplyProfile.CANONICAL_RUN1_FULL else SupplyProfile.ORDERED_REFERENCE
     internal var staticBatch = StaticBatch(staticSupplyProfile, ap.cancellation); private set
     private var pointResumes = if (config.run1) Run1PointResume(this) else null
     private data class PointWork(val premise: PremiseKey, val facts: Facts,
@@ -101,8 +101,8 @@ open class BlockRunState internal constructor(
     private val callServices: MethodCallServices get() = checkNotNull(calls) { "The call services were released" }
     private var formApplier: FormApplier<PremiseKey, Facts>? = FormApplier(EngineAlgebra(this))
     internal val applier get() = checkNotNull(formApplier) { "The form applier was released" }
-    private var worklist = DeltaWorklist(flowFirst = mode.run1 && mode.markMode == MarkMode.FULL,
-        batchManager = ap.takeIf { mode.run1 && mode.markMode == MarkMode.FULL })
+    private var worklist = DeltaWorklist(flowFirst = mode.run1,
+        batchManager = ap.takeIf { mode.run1 })
     private var pending = ArrayList<Publication>()
     private var targetPublicationSink: TargetPublicationSink? = targetPublisher
     private var pendingTargets = ArrayList<TargetSummary>()
@@ -224,10 +224,10 @@ open class BlockRunState internal constructor(
         return run1Layer(premise, ops.runtimeFact(value, mode))
     }
 
-    /** FULL uses the ordinary AP layer. GROUP projection and the independent
-     * run-1 static approximation keep their DEMAND policy. */
+    /** FULL uses the ordinary AP layer. The independent run-1 static
+     * approximation keeps its DEMAND policy. */
     private fun run1Layer(premise: PremiseKey, value: Facts): Facts {
-        return if ((value is TaintTree && mode.markMode == MarkMode.GROUP) || value.base == STATIC ||
+        return if (value.base == STATIC ||
             Run1StaticService.hasStaticMember(premise)) value.withLayer(Layer.DEMAND) else value
     }
 
@@ -275,7 +275,6 @@ open class BlockRunState internal constructor(
         if (!config.run1 || marks.isEmpty) return
         val original = at.premise as? InitialAp ?: return
         if (at.facts !is FlowTree || original.mark !is MarkSlot.Star) return
-        check(mode.markMode == MarkMode.FULL)
         if (original.base == STATIC) {
             checkNotNull(pointResumes).request(at, marks)
             for (id in marks.ids) binding?.staticMarkRequest(original, TaintMark(id))
@@ -456,7 +455,7 @@ open class BlockRunState internal constructor(
                 if (processed >= quantum) {
                     return false
                 }
-                if (mode.run1 && mode.markMode == MarkMode.FULL)
+                if (mode.run1)
                     processed += processPending(worklist.removeNextBatch(), quantum - processed)
                 else {
                     processed++
@@ -921,8 +920,8 @@ open class BlockRunState internal constructor(
             runContext = null
             rootRouting = null
             worklist.clear()
-            worklist = DeltaWorklist(flowFirst = mode.run1 && mode.markMode == MarkMode.FULL,
-                batchManager = ap.takeIf { mode.run1 && mode.markMode == MarkMode.FULL })
+            worklist = DeltaWorklist(flowFirst = mode.run1,
+                batchManager = ap.takeIf { mode.run1 })
             pending = ArrayList()
             localPublications = LinkedHashMap()
             edgeStore = null

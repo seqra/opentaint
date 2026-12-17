@@ -35,8 +35,7 @@ class LoopBlockNormalFlowTest {
             p.statement(method, 3, MicroEdgeBuilder().apply { move(x, x) }.build())
             val sink = SinkRule(f.rule("loop-normal-sink"), listOf(p.pattern(x, mark = mark)))
             p.call(method, 4, plan(sourceStep = false, sinks = listOf(sink)))
-            val result = f.driver(FixedLimits(listOf(1, 1, 2)), 10.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(method))
+            val result = f.driver(FixedLimits(listOf(1, 1, 2)), 10.seconds).analyze(listOf(method))
             assertEquals(1, result.end.run)
             assertEquals(1, result.entries.size)
             assertTrue(result.entries.any { it.descriptor.key.ruleId == "loop-normal-sink" })

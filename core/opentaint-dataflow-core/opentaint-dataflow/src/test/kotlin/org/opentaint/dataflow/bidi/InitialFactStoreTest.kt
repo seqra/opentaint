@@ -52,7 +52,7 @@ class InitialFactStoreTest {
         }
     }
 
-    @Test fun `intrinsic STAR and run1 GROUP floors have no fictitious NORMAL membership and ZERO stays NORMAL`() {
+    @Test fun `intrinsic STAR floors have no fictitious NORMAL membership and ZERO stays NORMAL`() {
         val f = StoreFixtures()
         val m = f.manager
         val mark = MarkSlot.Concrete(f.mark("T"))
@@ -61,10 +61,6 @@ class InitialFactStoreTest {
         assertTrue(store.add(AdmittedInitial(star, Layer.NORMAL)))
         assertFalse(store.add(AdmittedInitial(star, Layer.DEMAND)))
         assertEquals(listOf(AdmittedInitial(star, Layer.DEMAND)), store.admissions())
-        val groupMode = ApMode(true, Direction.FORWARD, 1, MarkMode.GROUP)
-        val exact = m.initial(f.pattern(mark = mark, tail = Tail.EXACT))
-        assertEquals(AdmittedInitial(exact, Layer.DEMAND), canonicalAdmission(exact, Layer.NORMAL, groupMode))
-        assertEquals(existingZeroAdmission(m.zero), canonicalAdmission(m.zero, Layer.NORMAL, groupMode))
         assertEquals(existingZeroAdmission(m.zero), canonicalAdmission(m.zero, Layer.NORMAL,
             ApMode(true, Direction.FORWARD, 1, MarkMode.FULL)))
     }

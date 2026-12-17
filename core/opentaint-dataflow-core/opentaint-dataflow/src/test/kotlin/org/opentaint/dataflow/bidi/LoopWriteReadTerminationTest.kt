@@ -41,14 +41,12 @@ class LoopWriteReadTerminationTest {
             val r = RegularFieldPathQuery.grammar(listOf(if (positive) fieldF else g),listOf(listOf(g),listOf(h)))
             val noRoute = RegularFieldPathQuery.disjoint(w,r) == true
             var rewrites = 0
-            val report = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds,
-                run1MarkMode=MarkMode.FULL,invokeRun = { config, owner, timeout ->
+            val report = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds,invokeRun = { config, owner, timeout ->
                     val previous = f.configs.lastOrNull()
                     val normalBefore = previous?.normalTargets?.zeroRows()?.any { it.method==main } == true
                     val actual = if (repair && config.direction==Direction.BACKWARD && previous!=null && !previous.run1 && (noRoute || normalBefore)) {
                         rewrites++
-                        RunConfig(config.index,config.fieldLimit,withoutCertifiedRootTarget(f,previous,main),config.records,config.seeds,config.roots,
-                            run1MarkMode=config.run1MarkMode,normalTargets=config.normalTargets)
+                        RunConfig(config.index,config.fieldLimit,withoutCertifiedRootTarget(f,previous,main),config.records,config.seeds,config.roots,normalTargets=config.normalTargets)
                     } else config
                     f.run(actual,owner,timeout)
                 }).analyze(listOf(main))

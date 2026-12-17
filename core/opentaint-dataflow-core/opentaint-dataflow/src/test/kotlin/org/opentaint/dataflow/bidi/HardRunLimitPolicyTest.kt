@@ -17,7 +17,7 @@ class HardRunLimitPolicyTest {
     private fun config(f: DriverFixtures, index: Int) =
         RunConfig(index, IncreasingLimits.fieldLimit(index),
             if (index == 1) null else DemandStore.Builder(f.manager).build(),
-            f.records, SeedIndex.EMPTY, emptyList(), run1MarkMode = MarkMode.FULL)
+            f.records, SeedIndex.EMPTY, emptyList())
 
     @Test
     fun `an intrinsic MAY rule remains provisional at the extended cutoff`() {
@@ -73,7 +73,7 @@ class HardRunLimitPolicyTest {
     fun `persistent native demand stops after completed forward eleven and never starts twelve`() {
         DriverFixtures().use { f ->
             val case = f.persistentDemand()
-            val driver = f.driver(configuredIncreasingLimits(), budget = 15.seconds, run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(configuredIncreasingLimits(), budget = 15.seconds)
             val report = driver.analyze(listOf(case.root))
             assertEquals((1..11).toList(), f.configs.map { it.index })
             assertEquals((1..11).map { maxOf(1, it - 1) }, f.configs.map { it.fieldLimit })
@@ -88,7 +88,7 @@ class HardRunLimitPolicyTest {
     fun `empty demand wins over the cap at its completed forward barrier`() {
         DriverFixtures().use { f ->
             val case = f.settledNormalSink()
-            val driver = f.driver(HardRunLimitPolicy(IncreasingLimits, 1), run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(HardRunLimitPolicy(IncreasingLimits, 1))
             val report = driver.analyze(listOf(case.root))
             assertEquals(listOf(1), f.configs.map { it.index })
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 1, Direction.FORWARD, EndReason.NO_DEMAND_EDGE), report.end)
@@ -101,7 +101,7 @@ class HardRunLimitPolicyTest {
         DriverFixtures().use { f ->
             val case = f.persistentDemand()
             val policy = HardRunLimitPolicy(FixedLimits(listOf(1, 1, 2)), 11)
-            val driver = f.driver(policy, run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(policy)
             val report = driver.analyze(listOf(case.root))
             assertEquals(listOf(1, 2, 3), f.configs.map { it.index })
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 3, Direction.FORWARD, EndReason.POLICY), report.end)
@@ -113,8 +113,7 @@ class HardRunLimitPolicyTest {
         DriverFixtures().use { f ->
             val demand = f.persistentDemand()
             val confirmed = f.settledNormalSink()
-            val driver = f.driver(configuredIncreasingLimits(), budget = 15.seconds,
-                run1MarkMode = MarkMode.FULL, invokeRun = { run, owner, timeout ->
+            val driver = f.driver(configuredIncreasingLimits(), budget = 15.seconds, invokeRun = { run, owner, timeout ->
                     f.run(run, owner, if (run.index == 11) Duration.ZERO else timeout)
                 })
             val report = driver.analyze(listOf(demand.root, confirmed.root))
@@ -131,8 +130,7 @@ class HardRunLimitPolicyTest {
         DriverFixtures().use { f ->
             val case = f.persistentDemand()
             var barriers = 0
-            val driver = f.driver(configuredIncreasingLimits(), budget = 15.seconds,
-                run1MarkMode = MarkMode.FULL, guardBarrier = { _, body ->
+            val driver = f.driver(configuredIncreasingLimits(), budget = 15.seconds, guardBarrier = { _, body ->
                     if (++barriers == 11) throw IllegalStateException("selected final barrier failure")
                     body()
                 })

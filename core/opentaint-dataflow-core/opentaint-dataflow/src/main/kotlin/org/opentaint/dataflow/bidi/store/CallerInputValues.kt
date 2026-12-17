@@ -6,7 +6,7 @@ import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.ir.api.common.cfg.CommonInst
 
 /** Stable native keys with either exact FULL relations or one scalar value as authority. */
-internal class CallerInputValues(private val m: ApManager, private val markMode: MarkMode) {
+internal class CallerInputValues(private val m: ApManager) {
     private data class NativeKey(val ref: CallerRef, val group: GroupKey)
     private data class OriginalGeometry(val manager: ApManager, val base: AccessPathBase,
                                         val path: PathNode?, val tail: Tail, val exclusion: ExclusionSet)
@@ -94,7 +94,7 @@ internal class CallerInputValues(private val m: ApManager, private val markMode:
         OriginalGeometry(initial.manager, initial.base, initial.path, initial.tail, initial.exclusion), key.group)
 
     private fun packable(ref: CallerRef, offered: Facts): Boolean {
-        if (markMode != MarkMode.FULL || offered !is TaintTree) return false
+        if (offered !is TaintTree) return false
         val initial = ref.premise as? InitialAp ?: return false
         val source = (initial.mark as? MarkSlot.Concrete)?.mark ?: return false
         if (initial.manager !== m || initial.isZero || !m.marks.isFull(source)) return false

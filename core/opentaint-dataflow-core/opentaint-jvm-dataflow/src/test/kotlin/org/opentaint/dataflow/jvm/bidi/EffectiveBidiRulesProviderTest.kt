@@ -45,7 +45,7 @@ class EffectiveBidiRulesProviderTest : BasicTestUtils() {
             override fun sinkRulesForMethodEntry(method: CommonMethod, statement: CommonInst, fact: FactAp?, allRelevant: Boolean) = listOf(entry)
             override fun sinkRulesForMethodExit(method: CommonMethod, statement: CommonInst, fact: FactAp?, initialFacts: Set<InitialFactAp>?, allRelevant: Boolean) = listOf(exit)
         }
-        val selected = EffectiveBidiRulesProvider(provider, fixture.manager.marks)
+        val selected = EffectiveBidiRulesProvider(provider)
         val forms = fixture.forms(selected)
         val expr = ExprOrConstant(ContainsMarkLiteral(PositionAccess.Simple(AccessPathBase.Argument(0)),
             TaintMarkAccessor("ACTIVE"), false))
@@ -89,7 +89,7 @@ class EffectiveBidiRulesProviderTest : BasicTestUtils() {
         }
         val marks = MarkTable(jvmTestDeclarations(owners = mapOf("ACTIVE" to MarkGroupKey.Rule("outer"), "END_ONLY" to MarkGroupKey.Rule("outer"))))
         assertSame(provider, provider.forBidirectionalCore(), "A delegated provider retains overridden roles")
-        val selected = EffectiveBidiRulesProvider(provider.forBidirectionalCore(), marks)
+        val selected = EffectiveBidiRulesProvider(provider.forBidirectionalCore())
         val owned = selected.sinkRulesForMethod(method, node, null, false).single()
         assertTrue(owned.trackFactsReachAnalysisEnd.isEmpty())
         assertSame(info, owned.info)
@@ -97,31 +97,5 @@ class EffectiveBidiRulesProviderTest : BasicTestUtils() {
         val active = marks.mark("ACTIVE")
         assertEquals(marks.groupOf(active), marks.groupOf(marks.full("END_ONLY")))
         assertTrue(fixture.forms(selected).valid(owned))
-    }
-
-    @Test fun `provider group view merges aliases and keeps original full leaves separate`(): Unit {
-        val marks = MarkTable(jvmTestDeclarations(owners = mapOf(
-            "T" to MarkGroupKey.Rule("joined"), "U" to MarkGroupKey.Rule("joined"),
-            "V" to MarkGroupKey.Rule("other"),
-        )))
-        val t = marks.mark("T")
-        val u = marks.mark("U")
-        val v = marks.mark("V")
-        val base = AccessPathBase.Argument(0)
-        fun pattern(mark: org.opentaint.dataflow.bidi.ap.TaintMark) =
-            Pattern(PathFact(base, emptyList(), Tail.EXACT, MarkSlot.Concrete(mark)), ExclusionSet.Empty)
-        val builder = RulePredicate.Builder(Cancellation())
-        val predicate = builder.build(builder.and(listOf(builder.leaf(pattern(t)), builder.leaf(pattern(u)),
-            builder.leaf(pattern(v)))))
-        val provider = EffectiveBidiRulesProvider(NoTaintRules, marks)
-        val selected = provider.groupConditions(Cancellation()).select(predicate)
-        val found = arrayListOf<Pattern>()
-        selected.matchingLeaves(base, marks.group(marks.groupOf(t))) { _, leaf -> found += leaf }
-        assertEquals(listOf(pattern(marks.group(marks.groupOf(t)))), found)
-        assertEquals(2, selected.leaves.size)
-        assertEquals(listOf(pattern(t), pattern(u), pattern(v)), predicate.leaves)
-        val exact = arrayListOf<Pattern>()
-        predicate.matchingLeaves(base, u) { _, leaf -> exact += leaf }
-        assertEquals(listOf(pattern(u)), exact)
     }
 }

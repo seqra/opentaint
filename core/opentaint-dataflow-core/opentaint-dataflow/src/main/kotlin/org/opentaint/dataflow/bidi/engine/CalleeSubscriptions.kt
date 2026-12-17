@@ -7,8 +7,8 @@ import org.opentaint.dataflow.bidi.store.PathTrie
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 
 /** The caller runner owns exact added groups, indexed as the transpose of replay. */
-class CalleeSubscriptions(private val ops: ApOps, markMode: MarkMode = MarkMode.FULL) {
-    private val values = CallerInputValues(ops.manager, markMode)
+class CalleeSubscriptions(private val ops: ApOps) {
+    private val values = CallerInputValues(ops.manager)
     private val callees = ArrayList<MethodKey>()
     private var index = PathTrie<Int>(ops.manager.cancellation)
     private val zeroParts = LinkedHashMap<CallerRef, Subscription>()

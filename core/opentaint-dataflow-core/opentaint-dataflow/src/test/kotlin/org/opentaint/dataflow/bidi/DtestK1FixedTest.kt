@@ -180,7 +180,7 @@ class DtestK1FixedTest {
         val sinkC = SinkRule(f.rule("sink c"), listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
         p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkV, sinkC)),
             false, emptySet()))
-        val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)
+        val driver = f.driver(TerminationBaselinePolicy, 60.seconds)
         val report = driver.analyze(listOf(root))
         val entries = report.entries.map { "${it.descriptor.rule.id}:${if (it.provisional) "prov" else "conf"}" }.sorted()
         // The first run with an N leaf of x1 at the exit of root (the run that confirms `sink v`).
@@ -263,7 +263,7 @@ class DtestK1FixedTest {
         val sinkC = SinkRule(f.rule("sink c"), listOf(p.pattern(x2, tail = Tail.ANY, mark = t)))
         p.exit(root, 4, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sinkV, sinkC)),
             false, emptySet()))
-        val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)
+        val driver = f.driver(TerminationBaselinePolicy, 60.seconds)
         val report = driver.analyze(listOf(root))
         val entries = report.entries.map { "${it.descriptor.rule.id}:${if (it.provisional) "prov" else "conf"}" }.sorted()
         fun firstN(base: AccessPathBase) = (1..report.end.run).firstOrNull { run -> f.processed.any { it.run == run &&

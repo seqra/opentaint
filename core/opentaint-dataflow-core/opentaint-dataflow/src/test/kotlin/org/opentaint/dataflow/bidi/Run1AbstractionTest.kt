@@ -25,7 +25,7 @@ class Run1AbstractionTest {
         val slot = Run1Slot.Base(AccessPathBase.Argument(0))
         val ref get() = CallerRef(f.key("caller"), slot.initial(ap), Layer.NORMAL, f.inst(1))
         val zeroRef get() = ref.copy(premise = ap.zero)
-        fun group(name: String): TaintMark = ap.marks.runtimeAtom(f.mark(name), MarkMode.GROUP)
+        fun group(name: String): TaintMark = f.mark(name)
         fun staticPath(): List<Int> = listOf(ap.accessors.index(ClassStaticAccessor("C")), f.field("f"))
     }
 

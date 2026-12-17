@@ -53,8 +53,6 @@ class FlowBackedCoverageTest {
         assertSame(initial(e = ExclusionSet.of(g), mark = MarkSlot.STAR),
             flowInitialForCoverage(m, initial(e = ExclusionSet.of(g))))
         assertNull(flowInitialForCoverage(m, expected))
-        assertSame(initial(mark = MarkSlot.STAR),
-            flowInitialForCoverage(m, initial(mark = MarkSlot.Concrete(m.marks.runtimeAtom(t, MarkMode.GROUP)))))
         assertNull(flowInitialForCoverage(m, m.premiseOf(listOf(marked, initial(mark = MarkSlot.Concrete(u))))))
         val foreign = StoreFixtures().manager
         assertNull(flowInitialForCoverage(foreign, marked))

@@ -53,8 +53,7 @@ class ConductorUniformDriverRecoveryTest {
         program.statement(mapper,3,MicroEdgeBuilder().apply { read(part,p,listOf(f,g)) }.build())
         program.statement(mapper,4,MicroEdgeBuilder().apply { write(out,listOf(e,h),false,listOf(part),emptyList()) }.build())
         program.statement(mapper,5,MicroEdgeBuilder().apply { move(ret,out) }.build())
-        val report=fixture.driver(FixedLimits(listOf(1,1,2,3,4)),budget=20.seconds,
-            run1MarkMode=MarkMode.FULL).analyze(listOf(root))
+        val report=fixture.driver(FixedLimits(listOf(1,1,2,3,4)),budget=20.seconds).analyze(listOf(root))
         assertTrue(fixture.results.all { it.status==RunStatus.COMPLETE })
         assertTrue(report.entries.any { it.descriptor.rule==sink.rule && it.descriptor.key.statement==program.inst(root,2) },
             "E29 NORMAL source-to-sink route must be recovered by run-5; runs=${fixture.configs.map { it.index }}")

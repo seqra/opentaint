@@ -20,7 +20,7 @@ class FlowBackedEngineTest {
     private val z = AccessPathBase.Argument(1)
     private val ret = AccessPathBase.Return
     private fun fullCore(f: MethodAnalysisFixtures, calls: Boolean = false): RunMethodAnalyzer = f.core(
-        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL),
+        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)),
         localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
         callFactory = if (calls) MethodCallServicesFactory(::RunMethodCallServices) else null)
     private fun initial(f: MethodAnalysisFixtures, mark: MarkSlot) =
@@ -112,7 +112,7 @@ class FlowBackedEngineTest {
             ), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
             val sink = SinkRule(f.rule("protected same T sink"), listOf(p.pattern(result, mark = t)))
             p.exit(main, 2, ExitRules(localRules(listOf(sink)), false, emptySet()))
-            val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(main))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2))).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertTrue(f.results.any { it.runIndex == 2 && it.status == RunStatus.COMPLETE })
             val run1 = f.results.first()

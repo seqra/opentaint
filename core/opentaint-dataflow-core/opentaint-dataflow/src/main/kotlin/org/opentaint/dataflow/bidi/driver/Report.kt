@@ -1,7 +1,6 @@
 package org.opentaint.dataflow.bidi.driver
 
 import org.opentaint.dataflow.bidi.ap.Direction
-import org.opentaint.dataflow.bidi.ap.MarkMode
 import org.opentaint.dataflow.bidi.engine.*
 import java.util.Collections
 
@@ -9,7 +8,6 @@ enum class EndReason { NO_DEMAND_EDGE, POLICY, RUN_LIMIT, ABNORMAL }
 
 data class AnalysisEnd(
     val status: RunStatus, val run: Int, val direction: Direction, val reason: EndReason,
-    val run1MarkMode: MarkMode = MarkMode.FULL,
 )
 
 /** Confirmed root terminals, plus latest forward witnesses at the selected run limit. */

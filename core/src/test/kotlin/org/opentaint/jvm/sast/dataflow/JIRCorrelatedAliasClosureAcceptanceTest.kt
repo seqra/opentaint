@@ -35,14 +35,7 @@ class JIRCorrelatedAliasClosureAcceptanceTest : AnalysisTest() {
                 condition = SerializedCondition.ContainsMark(mark, at(PositionBase.Argument(0))),
                 id = sinkId, meta = SinkMetaData(note = sinkId))),
         )
-        val property = "opentaint.bidi.run1MarkMode"
-        val previous = System.getProperty(property)
-        val r = try {
-            System.setProperty(property, "FULL")
-            runBidiAcceptance(config, cls, entry, listOf(1, 1, 2))
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
+        val r = runBidiAcceptance(config, cls, entry, listOf(1, 1, 2))
         assertEquals(RunStatus.COMPLETE, r.report.end.status, entry)
         assertTrue(r.runs.all { it.status == RunStatus.COMPLETE }, entry)
         assertEquals(setOf(sinkId), r.output.map { it.vulnerability.ruleId }.toSet(), entry)

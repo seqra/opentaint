@@ -7,7 +7,6 @@ import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
 import org.opentaint.dataflow.bidi.fixtures.DriverFixtures
-import org.opentaint.dataflow.bidi.fixtures.withRun1MarkMode
 import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.bidi.interp.CallPoint.*
 import org.opentaint.dataflow.bidi.interp.StageKind.*
@@ -68,11 +67,7 @@ class GroupedDirectStaticsEngineTest {
             val builder = RulePredicate.Builder(p.cancellation)
             val condition = builder.build(builder.leaf(p.pattern(arg, listOf(p.field("f")), mark = MarkSlot.Concrete(g))))
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), target)
-            val grouped = RulePredicate.Builder(p.cancellation)
-            val groupedCondition = grouped.build(grouped.leaf(p.pattern(arg, listOf(p.field("f")),
-                mark = MarkSlot.Concrete(p.ap.marks.group(p.ap.marks.groupOf(g))))))
-            val occurrence = SourceRuleOccurrence(id, condition, listOf(action), groupTransfers = true,
-                unaryTransfers = listOf(SourceUnaryTransfer(groupedCondition, condition.leaves.single())))
+            val occurrence = SourceRuleOccurrence(id, condition, listOf(action))
             p.statement(writer, 1, StatementSummary(setOf(arg), listOf(MicroEdge.of(ZERO_KEEP), MicroEdge.of(keepEdge(arg))), emptyMap(), sources = listOf(occurrence),
                 staticOperations = listOf(StaticOperation.Write(OperationId(form, action = action.id),
                     Pattern(target, ExclusionSet.Empty), action = action.id))))
@@ -87,9 +82,7 @@ class GroupedDirectStaticsEngineTest {
                 assertTrue(result.analyzers.flatMap { it.targets }.all { it.target == Target.DemandTarget })
                 return SpatialResult(candidate, false, false)
             }
-            val report = withRun1MarkMode(MarkMode.GROUP) {
-                f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds)
-            }.analyze(listOf(main))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds).analyze(listOf(main))
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
             return SpatialResult(f.results.first().observedSink(sink.rule, f.shared.reportCatalog),
                 report.entries.any { it.descriptor.rule == sink.rule }, f.results.any { it.runIndex > 1 })
@@ -134,9 +127,7 @@ class GroupedDirectStaticsEngineTest {
             val local = AccessPathBase.LocalVar(0)
             val sink = SinkRule(f.rule("wrapped getter"), listOf(p.pattern(local, mark = MarkSlot.Concrete(full))))
             p.exit(deep, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
-            val report = withRun1MarkMode(MarkMode.GROUP) {
-                f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds)
-            }.analyze(listOf(main))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertTrue(f.results.first().observedSink(sink.rule, f.shared.reportCatalog), "F1 conditional static return reaches the sink")
             assertTrue(f.results.any { it.runIndex == 2 && it.analyzers.any { actor -> actor.sourceHits?.occurrences()?.any() == true } },

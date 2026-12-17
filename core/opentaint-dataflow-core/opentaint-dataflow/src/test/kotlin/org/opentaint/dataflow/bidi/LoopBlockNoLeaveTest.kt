@@ -40,7 +40,7 @@ class LoopBlockNoLeaveTest {
     CallStage.Actions(RETURNED,REWRITTEN,emptyList()),
     CallStage.Edges(REWRITTEN,AFTER,BIND_BACK,f.summary(keepEdge(x),ZERO_KEEP))
    ),listOf(sink),BEFORE,AFTER))
-   val report=f.driver(FixedLimits(listOf(1,1,2,3,4,5,6)),15.seconds,run1MarkMode=MarkMode.FULL).analyze(listOf(b))
+   val report=f.driver(FixedLimits(listOf(1,1,2,3,4,5,6)),15.seconds).analyze(listOf(b))
    val demand2=f.configs.single { it.index==2 }.demand!!
    val rawFeedback=p.fact(x,listOf(fld),Tail.EXACT,t)
    val zero=f.manager.zero

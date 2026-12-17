@@ -51,8 +51,7 @@ class CleanerGetterAdmissionSoundnessTest {
                 listOf(p.pattern(r, tail = Tail.ANY, mark = t)))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(observation)), false, emptySet()))
-            val report = f.driver(FixedLimits(List(15) { maxOf(1, it) }), 20.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(main))
+            val report = f.driver(FixedLimits(List(15) { maxOf(1, it) }), 20.seconds).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
             report.end.run to report.entries.count { !it.provisional }

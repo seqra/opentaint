@@ -45,8 +45,7 @@ class LoopBlockStaticExitRulesOnceTest {
                     it.fact.base == AccessPathBase.Return && it.fact.mark == MarkSlot.Concrete(u)
                 }) exitAssignments++
             }
-            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL), localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
+            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)), localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val service = assertNotNull(actor.runnerPort.staticService)
             val region = f.pattern(STATIC, cg, Tail.STAR, MarkSlot.STAR)
             assertTrue(service.commit(StaticBatch().apply {

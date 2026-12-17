@@ -7,7 +7,6 @@ import org.opentaint.dataflow.ap.ifds.access.FactAp
 import org.opentaint.dataflow.ap.ifds.access.InitialFactAp
 import org.opentaint.dataflow.bidi.ap.ApManager
 import org.opentaint.dataflow.bidi.ap.ApOps
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.configuration.CommonCondition
 import org.opentaint.dataflow.configuration.CommonTaintConfigurationSinkMeta
 import org.opentaint.dataflow.configuration.jvm.*
@@ -36,8 +35,7 @@ internal class JIRRuleTestFixtures(val cp: JIRClasspath, owners: Map<String, org
         rules: TaintRulesProvider = NoTaintRules,
         errors: RuleErrors = RuleErrors(),
         resultBase: AccessPathBase = AccessPathBase.Return,
-        view: RuleView = RuleView.FULL,
-    ): JIRRuleForms = JIRRuleForms(rules, manager, errors, typeFilters, resultBase, view = view)
+    ): JIRRuleForms = JIRRuleForms(rules, manager, errors, typeFilters, resultBase)
 
     fun source(actions: List<AssignMark>, condition: Condition = trueCondition,
                method: CommonMethod = method("plain")) = TaintMethodSource(method, condition, actions, null)

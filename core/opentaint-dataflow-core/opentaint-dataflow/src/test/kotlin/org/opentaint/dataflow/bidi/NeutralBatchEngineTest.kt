@@ -20,7 +20,7 @@ class NeutralBatchEngineTest {
             listOf(MicroEdge.of(starEdge(argument, listOf(field), local, emptyList()))), emptyMap()))
         f.statement(1, StatementSummary(setOf(local),
             listOf(MicroEdge.of(starEdge(local, emptyList(), returned, emptyList()))), emptyMap()))
-        val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+        val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
         return f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices), observe = observe)
     }
 

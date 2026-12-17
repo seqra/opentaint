@@ -69,8 +69,7 @@ class LoopBlockCallsAndEntriesTest {
             val loop = layout.blocks.single { it.isLoop && it.headers.toSet() == setOf(3, 5) }
             val inputA = checkNotNull(layout.port(2, 3)).id
             val inputB = checkNotNull(layout.port(2, 5)).id
-            val report = f.driver(FixedLimits(listOf(1)), 10.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(root))
+            val report = f.driver(FixedLimits(listOf(1)), 10.seconds).analyze(listOf(root))
 
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(1, report.end.run)
@@ -138,8 +137,7 @@ class LoopBlockCallsAndEntriesTest {
             val layout = f.shared.contexts.blockLayout(root)
             val loop = layout.ownerOf(3)
             assertTrue(layout[loop].isLoop)
-            val report = f.driver(FixedLimits(listOf(1)), 10.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(root))
+            val report = f.driver(FixedLimits(listOf(1)), 10.seconds).analyze(listOf(root))
 
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(1, report.end.run)

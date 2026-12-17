@@ -89,7 +89,7 @@ class MustCoverApplyPairTest {
                         show(actor.summaries.demandEdges(config.direction)))
                 }
             }
-        }, run1MarkMode = MarkMode.FULL)
+        })
         val report = driver.analyze(listOf(root))
         return Outcome("${report.end.reason}@${report.end.run}",
             report.entries.map { "${it.descriptor.key.ruleId}:${if (it.provisional) "P" else "C"}" }.sorted(),

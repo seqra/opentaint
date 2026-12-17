@@ -81,13 +81,6 @@ class MarkExclusionsFastPathTest {
             assertEquals(canonical(subset), header.ids.toList(), "normalize $subset")
             for (atom in f.atoms) assertEquals(excludes(subset, atom), atom.mark in header)
             assertSame(header, header.projected(f.table, MarkMode.FULL))
-            val projected = header.projected(f.table, MarkMode.GROUP)
-            assertEquals(canonical(subset.map(f::groupOf)), projected.ids.toList(), "project $subset")
-            assertSame(projected, projected.projected(f.table, MarkMode.GROUP))
-            val hasRetainedFull = subset.any { atom ->
-                !atom.group && atom.owner != null && subset.none { it != atom && covers(it, atom) }
-            }
-            if (hasRetainedFull) assertNotSame(header, projected) else assertSame(header, projected)
         }
     }
 
@@ -101,10 +94,6 @@ class MarkExclusionsFastPathTest {
             assertEquals(canonical(left + right), union.ids.toList())
             assertEquals(canonical(intersection(left, right)), common.ids.toList())
             assertEquals(left.all { excludes(right, it) }, a.isSubsetOf(b))
-            assertEquals(canonical((left + right).map(f::groupOf)),
-                union.projected(f.table, MarkMode.GROUP).ids.toList())
-            assertEquals(canonical(intersection(left, right).map(f::groupOf)),
-                common.projected(f.table, MarkMode.GROUP).ids.toList())
             val marks = MarkSet(right.map { it.mark.id }.toIntArray())
             assertEquals(right.filterNot { excludes(left, it) }.map { it.mark.id }.sorted(),
                 a.filterMarks(marks).ids.toList())
@@ -119,56 +108,38 @@ class MarkExclusionsFastPathTest {
         val result = raw.union(f.header(listOf(f.g)))
         assertNotSame(raw, result)
         assertEquals(listOf(f.g.mark.id), result.ids.toList())
-        assertSame(result, result.projected(f.table, MarkMode.GROUP))
         val freeGroup = MarkExclusions.fromMarks(MarkSet(intArrayOf(f.g.mark.id)))
         val attached = freeGroup.union(f.header(listOf(f.g)))
         assertNotSame(freeGroup, attached)
         assertSame(attached, attached.withCatalog(f.table))
-        assertSame(attached, attached.projected(f.table, MarkMode.GROUP))
     }
 
-    @Test fun `different-catalog GROUP fallback reinterprets IDs while other APIs reject conflicts`() {
+    @Test fun `different-catalog APIs reject conflicts`() {
         val f = Inventory()
         val other = MarkTable(testDeclarations(*(0 until 4).map { TestMark("foreign-$it") }.toTypedArray()))
         val foreignFull = (0 until 4).map { other.full("foreign-$it") }.last()
         // The same integer is GROUP in f and FULL in other.
         assertEquals(f.g.mark.id, foreignFull.id)
-        val foreignGroup = other.group(other.groupOf(foreignFull))
         val bound = f.header(listOf(f.g))
-        val free = MarkExclusions.fromMarks(MarkSet(bound.ids))
         val otherBound = MarkExclusions.fromMarks(MarkSet.of(foreignFull), other)
         assertEquals(bound, otherBound)
         assertEquals(bound.hashCode(), otherBound.hashCode())
-        for (header in listOf(bound, free)) {
-            val projected = header.projected(other, MarkMode.GROUP)
-            assertEquals(listOf(foreignGroup.id), projected.ids.toList())
-            assertNotSame(header, projected)
-            assertSame(projected, projected.projected(other, MarkMode.GROUP))
-        }
         assertFailsWith<IllegalArgumentException> { bound.withCatalog(other) }
         assertFailsWith<IllegalArgumentException> { bound.projected(other, MarkMode.FULL) }
         assertFailsWith<IllegalArgumentException> { bound.union(otherBound) }
         assertFailsWith<IllegalArgumentException> { bound.intersect(otherBound) }
         assertFailsWith<IllegalArgumentException> { bound.isSubsetOf(otherBound) }
-        val attachedHere = free.projected(f.table, MarkMode.GROUP)
-        assertNotSame(free, attachedHere)
-        assertEquals(bound, attachedHere)
-        assertSame(attachedHere, attachedHere.projected(f.table, MarkMode.GROUP))
     }
 
     @Test fun `ZERO and inherited GROUP selectors retain their distinct FULL contracts`() {
         val f = Inventory()
-        for (mode in MarkMode.entries) {
-            assertSame(MarkExclusions.EMPTY, MarkExclusions.EMPTY.projected(f.table, mode))
-        }
+        assertSame(MarkExclusions.EMPTY, MarkExclusions.EMPTY.projected(f.table, MarkMode.FULL))
         val zero = MarkExclusions.fromMarks(MarkSet.of(TaintMark.ZERO), f.table)
-        assertSame(zero, zero.projected(f.table, MarkMode.GROUP))
         assertSame(zero, zero.projected(f.table, MarkMode.FULL))
         assertTrue(TaintMark.ZERO in zero)
         assertFalse(f.t.mark in zero)
         val selected = MarkExclusions.fromMarks(MarkSet(listOf(f.g.mark, TaintMark.ZERO).map { it.id }.toIntArray()), f.table)
         assertSame(selected, selected.projected(f.table, MarkMode.FULL))
-        assertSame(selected, selected.projected(f.table, MarkMode.GROUP))
         assertTrue(f.t.mark in selected)
         assertTrue(f.u.mark in selected)
         assertFalse(f.v.mark in selected)
@@ -181,15 +152,10 @@ class MarkExclusionsFastPathTest {
         val full = f.header(listOf(f.t))
         val intersection = group.intersect(full)
         assertEquals(listOf(f.t.mark.id), intersection.ids.toList())
-        assertNotSame(intersection, intersection.projected(f.table, MarkMode.GROUP))
         val shadowed = full + f.g.mark
         assertEquals(listOf(f.g.mark.id), shadowed.ids.toList())
-        assertSame(shadowed, shadowed.projected(f.table, MarkMode.GROUP))
         val mixed = group + f.v.mark
         assertEquals(listOf(f.g.mark.id, f.v.mark.id).sorted(), mixed.ids.toList())
-        val projected = mixed.projected(f.table, MarkMode.GROUP)
-        assertNotSame(mixed, projected)
-        assertEquals(listOf(f.g.mark.id, f.h.mark.id).sorted(), projected.ids.toList())
     }
 
     @Test fun `array ownership catalog growth and manager interning preserve the header certificate`() {
@@ -206,11 +172,9 @@ class MarkExclusionsFastPathTest {
         assertEquals(raw.hashCode(), bound.hashCode())
         assertSame(bound, manager.intern(f.header(listOf(f.g))))
         assertSame(bound, manager.intern(raw))
-        assertSame(bound, bound.projected(f.table, MarkMode.GROUP))
         val lateT = f.table.full("late-T")
         val lateV = f.table.full("late-V")
         assertTrue(lateT in bound)
         assertFalse(lateV in bound)
-        assertSame(bound, bound.projected(f.table, MarkMode.GROUP))
     }
 }

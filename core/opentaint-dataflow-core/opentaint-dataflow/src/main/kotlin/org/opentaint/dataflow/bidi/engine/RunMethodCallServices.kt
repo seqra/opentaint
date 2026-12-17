@@ -185,12 +185,8 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                            pendingDemotion: Boolean = false, emit: (PlanFact) -> Unit) {
         val core = active()
         val steps = actions.steps
-        val schedule = actions.returnGroupSchedule.takeIf {
-            core.config.run1 && core.forward && core.mode.markMode == MarkMode.GROUP
-        }
-        check(schedule == null || schedule.size == steps.size)
         val fullSchedule = actions.returnFullCleanupSchedule.takeIf {
-            core.config.run1 && core.forward && core.mode.markMode == MarkMode.FULL &&
+            core.config.run1 && core.forward &&
                 actions.from == CallPoint.RETURNED && actions.to == CallPoint.REWRITTEN
         }
         val node = ctx.node
@@ -225,7 +221,6 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         var stepIndex = firstStep
         while (stepIndex < steps.size) {
             core.ap.cancellation.checkpoint()
-            if (schedule != null && !schedule.execute(stepIndex, firstStep)) { stepIndex++; continue }
             val block = fullSchedule?.blockContaining(stepIndex)
             if (block != null) {
                 if (current.all { fullCleanupCollectorFixed(it.premise, it.facts) }) {

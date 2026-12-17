@@ -5,8 +5,8 @@ import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.util.Cancellation
 
-/** Selected executable atoms: GROUP handles in GROUP mode, FULL handles in FULL
- * mode. The legacy payload name does not imply owner-only membership. */
+/** Selected executable FULL atoms. The legacy payload name does not imply
+ * owner-only membership. */
 data class RegionGroups(val region: Pattern, val groups: MarkSet)
 
 /** Event payloads contain values and IDs, never actor callbacks or mutable stores. */

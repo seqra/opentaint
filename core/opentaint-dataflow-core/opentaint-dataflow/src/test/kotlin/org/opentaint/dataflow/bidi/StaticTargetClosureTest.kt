@@ -142,7 +142,7 @@ class StaticTargetClosureTest {
 
     @Test fun `handoff adds a lazy ZERO to Target pair without an explicit closure publication`() {
         MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config)
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
             val t = MarkSlot.Concrete(f.mark("T"))
@@ -170,7 +170,7 @@ class StaticTargetClosureTest {
 
     @Test fun `joined frozen terminal seeds remain usable after mutable run1 catalogs are released`() {
         MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
             val static = f.pattern(STATIC, path, Tail.STAR, MarkSlot.Concrete(f.mark("T")))
             val completed = FrozenStaticCompletion.Builder(f.manager, DetachedStaticCallGraph.EMPTY).apply {
@@ -206,7 +206,7 @@ class StaticTargetClosureTest {
     @Test fun `NORMAL Target creates no backward guide and backward actors ignore it`() {
         for (run in listOf(1, 2)) MethodAnalysisFixtures().use { f ->
             val demand = if (run == 1) null else DemandStore.Builder(f.manager).build()
-            val config = RunConfig(run, 1, demand, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(run, 1, demand, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config)
             val rule = object : CommonTaintConfigurationSink {
                 override val id = "normal terminal"

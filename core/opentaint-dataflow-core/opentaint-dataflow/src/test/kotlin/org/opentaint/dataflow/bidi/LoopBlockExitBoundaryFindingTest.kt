@@ -44,8 +44,7 @@ class LoopBlockExitBoundaryFindingTest {
                 listOf(sink)), globalStateDrop = true, entryMarks = setOf(atom)))
 
             var omitted = 0
-            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds,
-                run1MarkMode = MarkMode.FULL, invokeRun = { config, owner, timeout ->
+            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds, invokeRun = { config, owner, timeout ->
                     if (!demandOnly || config.index != 3) f.run(config, owner, timeout)
                     else {
                         val layout = f.shared.contexts.blockLayout(method)
@@ -58,7 +57,7 @@ class LoopBlockExitBoundaryFindingTest {
                             drop
                         }
                         f.run(RunConfig(config.index, config.fieldLimit, demand, config.records,
-                            config.seeds, config.roots, run1MarkMode = config.run1MarkMode,
+                            config.seeds, config.roots,
                             normalTargets = config.normalTargets),
                             owner, timeout)
                     }

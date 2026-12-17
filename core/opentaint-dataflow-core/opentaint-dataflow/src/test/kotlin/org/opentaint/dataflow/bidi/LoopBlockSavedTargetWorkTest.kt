@@ -34,8 +34,7 @@ class LoopBlockSavedTargetWorkTest {
                 ), sinks, BEFORE, AFTER)
             f.call(1, call(sinks = listOf(sink)))
             f.call(2, call(cleanup = listOf(CleanStep.Clean(Cleaner(p, null, CleanReach.AT_AND_BELOW, null)))))
-            val native = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL),
+            val native = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)),
                 localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
                 callFactory = MethodCallServicesFactory(::RunMethodCallServices))
             native.addInitial(f.manager.initial(f.pattern(p, tail = Tail.EXACT, mark = mark)))
@@ -62,8 +61,7 @@ class LoopBlockSavedTargetWorkTest {
                 // or DATA record is added to make the saved-only replay run.
                 add(f.key, DemandPattern(incoming, f.manager.zero.toPattern()))
             }.build()
-            val config = RunConfig(3, 2, demand, f.records, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL, normalTargets = saved)
+            val config = RunConfig(3, 2, demand, f.records, SeedIndex.EMPTY, listOf(f.key), normalTargets = saved)
             val actual = f.manager.factsOf(incoming.fact, ExclusionSet.Empty, Layer.NORMAL)
             val admitted = demand.initials(f.key, actual, config.admissionPolicy).single()
             assertEquals(Layer.NORMAL, admitted.layer)

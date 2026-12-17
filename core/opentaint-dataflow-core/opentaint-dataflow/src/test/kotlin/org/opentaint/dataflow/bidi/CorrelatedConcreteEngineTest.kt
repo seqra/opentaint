@@ -18,7 +18,7 @@ class CorrelatedConcreteEngineTest {
 
     @Test fun `same atom assignment and selected cleaner protection have no phase gate`(): Unit = with(v) {
         for (mode in listOf(ApMode(false, Direction.FORWARD, 2), ApMode(false, Direction.BACKWARD, 1),
-            ApMode(true, Direction.FORWARD, 1, markMode = MarkMode.GROUP))) {
+            ApMode(true, Direction.FORWARD, 1))) {
             val atom = m.marks.runtimeAtom(t, mode.markMode)
             val input = fixture.fact(mark = MarkSlot.Concrete(atom)) as TaintTree
             val initial = m.initial(fixture.pattern(mark = MarkSlot.Concrete(atom)))

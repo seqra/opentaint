@@ -56,8 +56,7 @@ class DescendantCleanerTerminationTest {
     private fun diagnostic(reach: CleanReach = CleanReach.EXACT, depth: Int = 1, allMarks: Boolean = false) {
         DriverFixtures().use { f ->
             val c = program(f, Source.UNIFORM, reach, depth, allMarks)
-            val report = f.driver(TerminationBaselinePolicy, 30.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(c.main))
+            val report = f.driver(TerminationBaselinePolicy, 30.seconds).analyze(listOf(c.main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(EndReason.RUN_LIMIT, report.end.reason)
             assertEquals(TERMINATION_BASELINE_LAST_RUN, report.end.run)
@@ -75,8 +74,7 @@ class DescendantCleanerTerminationTest {
     @Test fun `descendant exact cleaner keeps the must leaf and confirms in run1`() {
         DriverFixtures().use { f ->
             val c = program(f, Source.UNIFORM)
-            val report = f.driver(TerminationBaselinePolicy, 30.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(c.main))
+            val report = f.driver(TerminationBaselinePolicy, 30.seconds).analyze(listOf(c.main))
             // R2: the EXACT cleaner at x.f does not apply to x.MUST/T, so the observation is reached on NORMAL in run 1.
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
@@ -96,7 +94,7 @@ class DescendantCleanerTerminationTest {
     private fun control(source: Source, reach: CleanReach, expected: Int, latest: Int) {
         DriverFixtures().use { f ->
             val c = program(f, source, reach)
-            val report = f.driver(IncreasingLimits, 20.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(c.main))
+            val report = f.driver(IncreasingLimits, 20.seconds).analyze(listOf(c.main))
             println("DESCENDANT_CONTROL source=$source reach=$reach latest=${report.end.run} end=${report.end.reason} normal=${report.entries.count{!it.provisional}}")
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
             assertEquals(latest, report.end.run)

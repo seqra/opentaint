@@ -50,7 +50,7 @@ class FullConditionalSourceDemandTest {
         val badSink = SinkRule(f.rule("missing second input"), listOf(p.pattern(bad, mark = u)))
         p.exit(root, 6, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(goodSink, badSink)), false, emptySet()))
-        val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(root))
+        val report = f.driver(FixedLimits(listOf(1, 1, 2))).analyze(listOf(root))
         assertEquals(RunStatus.COMPLETE, report.end.status)
         val exact = p.pattern(ret, mark = u)
         val coarse = f.manager.factsOf(exact.fact.copy(tail = Tail.ANY), ExclusionSet.Empty, Layer.DEMAND)

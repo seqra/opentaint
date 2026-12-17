@@ -1,6 +1,5 @@
 package org.opentaint.dataflow.jvm.bidi
 
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.ap.ReferenceRequestKind as RequestKind
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -675,14 +674,14 @@ class JIRCallPlanTest : BasicTestUtils() {
         }
         val refs = org.opentaint.dataflow.util.SoftReferenceManager(org.opentaint.dataflow.util.RefManager())
         val cache = FormsCache<CallPlan>(1, refs) { it.reversed() }
-        val first = cache.withForm(0, Direction.FORWARD, RuleView.FULL, ::build) { it }
-        val oldReverse = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, ::build) { it }
+        val first = cache.withForm(0, Direction.FORWARD, ::build) { it }
+        val oldReverse = cache.withForm(0, Direction.BACKWARD, ::build) { it }
         assertEquals(1, builds)
         assertSame(first.sinks.single(), oldReverse.sinks.single())
         assertEquals(1, refs.cleanup())
         refs.enable()
-        val rebuilt = cache.withForm(0, Direction.FORWARD, RuleView.FULL, ::build) { it }
-        val newReverse = cache.withForm(0, Direction.BACKWARD, RuleView.FULL, ::build) { it }
+        val rebuilt = cache.withForm(0, Direction.FORWARD, ::build) { it }
+        val newReverse = cache.withForm(0, Direction.BACKWARD, ::build) { it }
         assertEquals(2, builds)
         assertNotSame(first, rebuilt)
         assertNotSame(first.sinks.single(), rebuilt.sinks.single())

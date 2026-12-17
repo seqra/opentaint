@@ -132,7 +132,7 @@ class PjRecursionFieldEnumerationTest {
         // The probe: the demand pairs of the three methods in the config of each run, and the wall time of each run.
         val pairs = LinkedHashMap<Int, Int>()
         val ms = LinkedHashMap<Int, Long>()
-        val report = f.driver(HardRunLimitPolicy(IncreasingLimits, LAST_RUN), WALL_SECONDS.seconds, run1MarkMode = MarkMode.FULL,
+        val report = f.driver(HardRunLimitPolicy(IncreasingLimits, LAST_RUN), WALL_SECONDS.seconds,
             invokeRun = { config, owner, timeout ->
                 val rows = listOf(main, writer, reader).flatMap { config.demand?.explicitRows(it).orEmpty() }
                 pairs[config.index] = rows.size

@@ -87,11 +87,8 @@ class PlanHooks(
 /** Per-path form execution and the reference walk of a call plan. */
 class FormsReference(
     private val ops: ApOps,
-    // This independent reference default keeps its established GROUP algebra.
-    // The production driver passes its selected run-1 mode explicitly.
     private val algebra: ReferenceAlgebra = ReferenceAlgebra(ApMode(run1 = true, Direction.FORWARD,
-        fieldLimit = Int.MAX_VALUE, markMode = MarkMode.GROUP),
-        manager = ops.manager),
+        fieldLimit = Int.MAX_VALUE), manager = ops.manager),
     private val run1AliasAdmission: Boolean = algebra.run1,
 ) {
     val applier = FormApplier(algebra)

@@ -24,7 +24,7 @@ class ReachedSinkObservationTest {
 
     @Test fun `actual demand witness is observed without adding a normal Target or changing its seed`() {
         MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val pattern = f.pattern(AccessPathBase.Argument(0), tail = Tail.EXACT)
             val initial = f.manager.initial(pattern)
@@ -40,7 +40,7 @@ class ReachedSinkObservationTest {
 
     @Test fun `different physical sink witnesses remain visible when anonymous Targets deduplicate`() {
         MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val pattern = f.pattern(AccessPathBase.Argument(0), tail = Tail.EXACT)
             val initial = f.manager.initial(pattern)
@@ -70,7 +70,7 @@ class ReachedSinkObservationTest {
                 CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, identity),
             ), listOf(sink), BEFORE, AFTER))
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
                 callFactory = MethodCallServicesFactory(::RunMethodCallServices))
             actor.addInitial(f.manager.initial(pattern))

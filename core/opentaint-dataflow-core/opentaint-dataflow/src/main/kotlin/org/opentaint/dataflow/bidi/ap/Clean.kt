@@ -67,7 +67,7 @@ internal fun cleanFacts(m: ApManager, c: Facts, cl: Cleaner, mode: ApMode, out: 
 /** Exact FULL-mask form of the selected nonstatic kernel. Geometry stays in the existing spatial walker. */
 internal fun cleanSelectedFullMask(m: ApManager, c: Facts, cl: Cleaner, selected: MarkSet,
                                    mode: ApMode, request: (MarkSet) -> Unit, out: ApOut) {
-    require(mode.run1 && mode.direction == Direction.FORWARD && mode.markMode == MarkMode.FULL)
+    require(mode.run1 && mode.direction == Direction.FORWARD)
     require(cl.base != STATIC && cl.base != org.opentaint.dataflow.ap.ifds.AccessPathBase.Zero)
     m.cancellation.checkpoint()
     if (c.base != cl.base) { out.result(c); return }
@@ -153,7 +153,6 @@ private class TaintClean(private val m: ApManager, private val c: TaintTree, pri
     private fun gone(marks: MarkSet): MarkSet = when {
         selected != null -> marks intersect selected
         cl.mark == null || marks.isEmpty -> marks
-        mode.markMode == MarkMode.GROUP -> MarkSet.EMPTY // selected full mark cannot kill wildcard group
         else -> marks.intersect(m.markSetOf(cl.mark))
     }
 

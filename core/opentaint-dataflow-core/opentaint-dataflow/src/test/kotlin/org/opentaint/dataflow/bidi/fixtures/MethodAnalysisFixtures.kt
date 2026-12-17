@@ -62,7 +62,7 @@ class MethodAnalysisFixtures(
     private val reversedEntries = IdentityHashMap<RuleStatement, RuleStatement>()
     private val reversedExits = IdentityHashMap<ExitRules, ExitRules>()
     private val reversedCalls = IdentityHashMap<CallPlan, CallPlan>()
-    var baseRelevance: ((Direction, CommonInst, AccessPathBase, RuleView) -> Boolean)? = null
+    var baseRelevance: ((Direction, CommonInst, AccessPathBase) -> Boolean)? = null
     /** Explicit raw instruction metadata; never inferred from configured rules. */
     var instructionLocalAccess: List<org.opentaint.dataflow.graph.LocalAccess>? = null
     val unresolvedCalls = ArrayList<Triple<CommonCallExpr, AccessPathBase, CallPlan>>()
@@ -83,8 +83,8 @@ class MethodAnalysisFixtures(
     }
 
     private val forms = object : MethodForms {
-        override fun isBaseRelevant(direction: Direction, s: CommonInst, base: AccessPathBase, view: RuleView): Boolean =
-            baseRelevance?.invoke(direction, s, base, view) ?: true
+        override fun isBaseRelevant(direction: Direction, s: CommonInst, base: AccessPathBase): Boolean =
+            baseRelevance?.invoke(direction, s, base) ?: true
         override fun statement(direction: Direction, s: CommonInst): StatementSummary {
             val value = statements[s.location.index] ?: StatementSummary.EMPTY
             return if (direction == Direction.FORWARD) value
@@ -242,11 +242,10 @@ class MethodAnalysisFixtures(
     val sinkSeedCalls = ArrayList<CommonInst>()
     val sinkEvaluations = ArrayList<Pair<SinkRule, Layer>>()
 
-    /** The existing reference fixture selects GROUP; production-default controls use RunConfig directly. */
     fun config(index: Int = 1, L: Int = maxOf(1, index - 1),
                demand: DemandStore? = if (index == 1) null else DemandStore.Builder(manager).build(),
                seeds: SeedIndex = SeedIndex.EMPTY): RunConfig =
-        RunConfig(index, L, demand, records, seeds, listOf(key), run1MarkMode = MarkMode.GROUP)
+        RunConfig(index, L, demand, records, seeds, listOf(key))
 
     fun core(index: Int = 1, L: Int = maxOf(1, index - 1),
              demand: DemandStore? = if (index == 1) null else DemandStore.Builder(manager).build(),
@@ -263,7 +262,7 @@ class MethodAnalysisFixtures(
         val port = object : RunnerPort<RunMethodAnalyzer> {
             override val config = config
             override val shared = this@MethodAnalysisFixtures.shared
-            override val forms = contexts.directed(config.direction, if (config.mode.markMode == MarkMode.GROUP) RuleView.RUN1_GROUP else RuleView.FULL)
+            override val forms = contexts.directed(config.direction)
             override val ops = this@MethodAnalysisFixtures.ops
             override val steps = ProtocolSteps.Inline
             override val staticService = if (config.run1)

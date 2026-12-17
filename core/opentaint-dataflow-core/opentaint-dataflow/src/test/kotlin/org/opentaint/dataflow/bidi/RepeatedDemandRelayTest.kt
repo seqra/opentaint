@@ -52,7 +52,7 @@ class RepeatedDemandRelayTest {
             p.pattern(arg, tail = Tail.STAR, mark = MarkSlot.STAR))
         var repeatedHandoffs = 0
         var removedOrigins = 0
-        val driver = f.driver(IncreasingLimits, budget = 20.seconds, run1MarkMode = MarkMode.FULL,
+        val driver = f.driver(IncreasingLimits, budget = 20.seconds,
             guardBarrier = { _, body ->
                 val next = body()
                 if (next !is Next.Run || next.config.index !in listOf(4, 6)) next
@@ -71,7 +71,7 @@ class RepeatedDemandRelayTest {
                         }
                         assertTrue(demand.explicitRows(relay).isEmpty())
                         Next.Run(RunConfig(config.index, config.fieldLimit, demand, config.records, config.seeds,
-                            config.roots, config.run1MarkMode,
+                            config.roots,
                             config.normalTargets))
                     }
                 }

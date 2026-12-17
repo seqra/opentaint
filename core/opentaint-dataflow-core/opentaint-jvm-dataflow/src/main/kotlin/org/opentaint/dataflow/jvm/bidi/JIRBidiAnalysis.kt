@@ -126,7 +126,7 @@ class JIRBidiAnalysis internal constructor(
     private fun prepareShared(copied: PrescanResult): SharedObjects {
         val declarations = finalizeMarkDeclarations(taintConfig.markDeclarations, cancellation)
         val ap = ApManager(cancellation, refManager, MarkTable(declarations))
-        val rules = EffectiveBidiRulesProvider(taintConfig.forBidirectionalCore(), ap.marks)
+        val rules = EffectiveBidiRulesProvider(taintConfig.forBidirectionalCore())
         val language = JIRLanguageManager(cp)
         val callResolver = JIRCallResolver(cp, unitResolver)
         val formReferences = refManager.softRefManager("bidi-method-forms")

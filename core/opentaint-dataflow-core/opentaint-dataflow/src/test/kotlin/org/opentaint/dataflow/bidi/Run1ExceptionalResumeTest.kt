@@ -17,7 +17,7 @@ class Run1ExceptionalResumeTest {
         MethodAnalysisFixtures(successors = listOf(listOf(1), emptyList(), emptyList()),
             normalExit = 2, exceptionalExit = 1).use { f ->
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
-            val atom = f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP)
+            val atom = f.mark("T")
             val rule = object : CommonTaintConfigurationSink {
                 override val id = "late exceptional sink"
                 override val meta = object : CommonTaintConfigurationSinkMeta {

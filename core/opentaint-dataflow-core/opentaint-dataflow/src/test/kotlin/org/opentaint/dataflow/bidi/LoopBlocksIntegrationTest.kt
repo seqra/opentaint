@@ -94,8 +94,7 @@ class LoopBlocksIntegrationTest {
             assertEquals(loop1, layout.ownerOf(3))
             assertEquals(loop2, layout.ownerOf(6))
 
-            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), budget = 20.seconds,
-                run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), budget = 20.seconds)
             val report = driver.analyze(listOf(root))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
@@ -199,7 +198,7 @@ class LoopBlocksIntegrationTest {
             val throwPort = checkNotNull(layout.port(0, 6)).id
             assertEquals(setOf(repeat), layout[loop].repeatPorts.toSet())
 
-            val driver = f.driver(FixedLimits(listOf(1, 1, 2)), budget = 20.seconds, run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(FixedLimits(listOf(1, 1, 2)), budget = 20.seconds)
             val report = driver.analyze(listOf(root))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(listOf(thrownSink.rule.id), report.entries.map { it.descriptor.key.ruleId })

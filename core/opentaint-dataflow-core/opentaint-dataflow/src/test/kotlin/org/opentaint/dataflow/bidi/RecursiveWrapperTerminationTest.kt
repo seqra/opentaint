@@ -57,8 +57,7 @@ class RecursiveWrapperTerminationTest {
                     mark = MarkSlot.Concrete(t))))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
             var adaptedTransitions = 0
-            val report = f.driver(if (repair || negative) IncreasingLimits else TerminationBaselinePolicy, 30.seconds,
-                run1MarkMode = MarkMode.FULL, invokeRun = { config, owner, timeout ->
+            val report = f.driver(if (repair || negative) IncreasingLimits else TerminationBaselinePolicy, 30.seconds, invokeRun = { config, owner, timeout ->
                     // Single-origin fixture adapter only. The general proposal
                     // uses the proved one-bit terminal provenance fixed point.
                     // DATA handoff rows and saved records remain present.
@@ -86,7 +85,7 @@ class RecursiveWrapperTerminationTest {
                             }
                         }
                         RunConfig(config.index,config.fieldLimit,builder.build(),config.records,config.seeds,
-                            config.roots,run1MarkMode=config.run1MarkMode,
+                            config.roots,
                             normalTargets=config.normalTargets)
                     } else config
                     f.run(actual,owner,timeout)

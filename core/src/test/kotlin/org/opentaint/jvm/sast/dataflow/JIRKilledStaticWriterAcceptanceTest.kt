@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.junit.jupiter.api.parallel.Resources
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
-import org.opentaint.dataflow.bidi.ap.MarkMode
 import org.opentaint.dataflow.bidi.engine.RunStatus
 import org.opentaint.dataflow.configuration.jvm.serialized.*
 import kotlin.test.assertEquals
@@ -36,43 +35,33 @@ class JIRKilledStaticWriterAcceptanceTest : AnalysisTest() {
         },
     )
 
-    private fun run(entry: String, mode: MarkMode): BidiAcceptanceResult {
-        val property = "opentaint.bidi.run1MarkMode"
-        val previous = System.getProperty(property)
-        try {
-            System.setProperty(property, mode.name)
-            return runBidiAcceptance(config(), cls, entry, listOf(1, 1, 2))
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
-    }
+    private fun run(entry: String): BidiAcceptanceResult =
+        runBidiAcceptance(config(), cls, entry, listOf(1, 1, 2))
 
     @Test fun `JVM killed ZERO static writer retains source guidance through two returning wrappers`() {
-        for (mode in MarkMode.entries) for (entry in listOf("direct", "nested")) {
-            val result = run(entry, mode)
-            assertEquals(RunStatus.COMPLETE, result.report.end.status, "$entry/$mode")
-            assertEquals(listOf(1, 2, 3), result.runs.map { it.index }, "$entry/$mode")
+        for (entry in listOf("direct", "nested")) {
+            val result = run(entry)
+            assertEquals(RunStatus.COMPLETE, result.report.end.status, "$entry")
+            assertEquals(listOf(1, 2, 3), result.runs.map { it.index }, "$entry")
             assertTrue(result.runs.all { it.status == RunStatus.COMPLETE })
             assertTrue(result.sinkHits.any { it.run == 1 && it.rule.id == sinkId },
-                "The run-1 candidate must exist: $entry/$mode")
+                "The run-1 candidate must exist: $entry")
             assertTrue(result.sinkHits.any { it.run == 3 && it.rule.id == sinkId },
-                "Static demand completion must keep the real returned flow: $entry/$mode")
+                "Static demand completion must keep the real returned flow: $entry")
             assertTrue(result.output.any { it.vulnerability.ruleId == sinkId })
             val writer = result.method("writeRead")
             assertTrue(result.runs.first().rawSummaries.none { it.method == writer &&
                 it.conclusion.value.base == AccessPathBase.ClassStatic },
                 "The exit drop must remain effective; completion adds guidance only")
             assertTrue(result.runs[1].sourceHits.any { it.action != null && it.forwardTo.mark == mark },
-                "Run-2 must reach the full-mark source action: $entry/$mode")
+                "Run-2 must reach the full-mark source action: $entry")
         }
     }
 
     @Test fun `JVM static completion does not create a source for an unmarked static write`() {
-        for (mode in MarkMode.entries) {
-            val result = run("noSource", mode)
-            assertEquals(RunStatus.COMPLETE, result.report.end.status)
-            assertTrue(result.report.entries.isEmpty())
-            assertTrue(result.output.isEmpty())
-        }
+        val result = run("noSource")
+        assertEquals(RunStatus.COMPLETE, result.report.end.status)
+        assertTrue(result.report.entries.isEmpty())
+        assertTrue(result.output.isEmpty())
     }
 }

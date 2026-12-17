@@ -15,7 +15,7 @@ class TargetCallTest {
     private fun core(f: MethodAnalysisFixtures, run: Int = 3): RunMethodAnalyzer {
         val config = RunConfig(run, maxOf(1, run - 1),
             if (run == 1) null else DemandStore.Builder(f.manager).build(), f.records,
-            SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            SeedIndex.EMPTY, listOf(f.key))
         return f.core(config, callFactory = MethodCallServicesFactory(::RunMethodCallServices))
     }
 

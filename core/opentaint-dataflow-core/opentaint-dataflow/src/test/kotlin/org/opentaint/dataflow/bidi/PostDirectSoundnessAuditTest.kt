@@ -50,7 +50,7 @@ class PostDirectSoundnessAuditTest {
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(SinkRule(f.rule("observe assigned point"), listOf(p.pattern(y, mark = u))))),
                 false, emptySet()))
-            val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(main))
+            val report = f.driver(IncreasingLimits, 30.seconds).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
             assertEquals(1, report.entries.count { !it.provisional })
@@ -80,7 +80,7 @@ class PostDirectSoundnessAuditTest {
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(SinkRule(f.rule("observe packed point"), listOf(p.pattern(y, tail = Tail.ANY, mark = t))))),
                 false, emptySet()))
-            val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(main))
+            val report = f.driver(IncreasingLimits, 30.seconds).analyze(listOf(main))
             val first = f.results.first().analyzers.single { it.key == pack }
             assertTrue(first.summaries.all().all { (_, value) -> value.layer == Layer.NORMAL })
             assertTrue(f.results.first().analyzers.single { it.key == main }.outgoingTargets.any {

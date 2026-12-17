@@ -65,8 +65,7 @@ class ConditionalMarkMayCycleTest {
     @Test fun `backward paired C5 advances the conditional producer to its field`() {
         DriverFixtures().use { f ->
             val c = program(f)
-            val report = f.driver(TerminationBaselinePolicy, 30.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(c.main))
+            val report = f.driver(TerminationBaselinePolicy, 30.seconds).analyze(listOf(c.main))
             for (run in f.results) {
                 val make = run.analyzers.singleOrNull { it.key == c.make }
                 val main = run.analyzers.single { it.key == c.main }
@@ -87,8 +86,7 @@ class ConditionalMarkMayCycleTest {
     @Test fun `a field-qualified condition reaches the same-head MUST query`() {
         DriverFixtures().use { f ->
             val c = program(f, conditionAtField = true)
-            val report = f.driver(FixedLimits(List(11) { maxOf(1,it) }), 30.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(c.main))
+            val report = f.driver(FixedLimits(List(11) { maxOf(1,it) }), 30.seconds).analyze(listOf(c.main))
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
             assertEquals(3, report.end.run)
             assertEquals(1, report.entries.size)
@@ -98,8 +96,7 @@ class ConditionalMarkMayCycleTest {
     @Test fun `an exact first-field producer avoids the STAR demand start`() {
         DriverFixtures().use { f ->
             val c = program(f, sourceTail = Tail.EXACT)
-            val report = f.driver(FixedLimits(List(11) { maxOf(1,it) }), 30.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(c.main))
+            val report = f.driver(FixedLimits(List(11) { maxOf(1,it) }), 30.seconds).analyze(listOf(c.main))
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
             assertEquals(3, report.end.run)
             assertEquals(1, report.entries.size)

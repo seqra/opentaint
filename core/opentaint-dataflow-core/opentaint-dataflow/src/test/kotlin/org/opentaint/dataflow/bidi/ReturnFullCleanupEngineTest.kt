@@ -19,7 +19,7 @@ class ReturnFullCleanupEngineTest {
         emptyList(), CallPoint.RETURNED, CallPoint.AFTER)
 
     private fun fullConfig(f: MethodAnalysisFixtures) = RunConfig(1, 1, null, f.records,
-        org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+        org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY, listOf(f.key))
 
     @Test fun `ordinary full mask and every raw middle entry preserve exact requests`() {
         for (start in listOf<Int?>(null, 0, 1, 2, 3)) MethodAnalysisFixtures().use { f ->

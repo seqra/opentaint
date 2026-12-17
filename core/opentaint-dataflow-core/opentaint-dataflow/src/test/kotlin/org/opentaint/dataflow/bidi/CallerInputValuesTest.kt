@@ -52,7 +52,7 @@ class CallerInputValuesTest {
 
     @Test fun `every offer preserves native snapshots and deltas for diagonal and changing packets`() {
         for (reverse in listOf(false, true)) {
-            val packed = CallerInputValues(m, MarkMode.FULL)
+            val packed = CallerInputValues(m)
             val scalar = SnapshotAddedFacts(m)
             val refs = listOf(ref(t), ref(u), ref(v))
             val offers = listOf(
@@ -72,7 +72,7 @@ class CallerInputValuesTest {
     }
 
     @Test fun `packing keeps original admitted headers when a fresh exact delta clears E`() {
-        val packed = CallerInputValues(m, MarkMode.FULL)
+        val packed = CallerInputValues(m)
         val scalar = SnapshotAddedFacts(m)
         val e = ExclusionSet.of(b)
         val r = ref(t)
@@ -87,7 +87,7 @@ class CallerInputValuesTest {
     }
 
     @Test fun `literal protection layers caller geometry and scope never share a family`() {
-        val packed = CallerInputValues(m, MarkMode.FULL)
+        val packed = CallerInputValues(m)
         val scalar = SnapshotAddedFacts(m)
         val variants = listOf(
             ref(t) to fact(t),
@@ -117,16 +117,14 @@ class CallerInputValuesTest {
                 f.fact(q, tail = Tail.STAR, mark = MarkSlot.STAR),
             ref(t).copy(premise = m.zero) to Reach.NORMAL,
         )
-        for (mode in MarkMode.entries) {
-            val packed = CallerInputValues(m, mode)
-            val scalar = SnapshotAddedFacts(m)
-            for ((r, value) in cases) compare(packed, scalar, r, value)
-            assertEquals(cases.size, packed.scalarCount)
-        }
+        val packed = CallerInputValues(m)
+        val scalar = SnapshotAddedFacts(m)
+        for ((r, value) in cases) compare(packed, scalar, r, value)
+        assertEquals(cases.size, packed.scalarCount)
     }
 
     @Test fun `fallback migrates only one source and retains its logical handle and other packed sources`() {
-        val packed = CallerInputValues(m, MarkMode.FULL)
+        val packed = CallerInputValues(m)
         val scalar = SnapshotAddedFacts(m)
         val handleT = assertNotNull(compare(packed, scalar, ref(t), fact(t, listOf(a))))
         val handleU = assertNotNull(compare(packed, scalar, ref(u), fact(u, listOf(a))))
@@ -145,7 +143,7 @@ class CallerInputValuesTest {
     @Test fun `all small changing relations decode without a cartesian product`() {
         val marks = listOf(t, u, v)
         repeat(512) { mask ->
-            val packed = CallerInputValues(m, MarkMode.FULL)
+            val packed = CallerInputValues(m)
             val scalar = SnapshotAddedFacts(m)
             for ((sourceIndex, source) in marks.withIndex()) for ((targetIndex, target) in marks.withIndex()) {
                 if (mask and (1 shl (sourceIndex * 3 + targetIndex)) != 0)
@@ -155,7 +153,7 @@ class CallerInputValuesTest {
     }
 
     @Test fun `snapshot is immutable after later growth and packing walks deep paths without recursion`() {
-        val packed = CallerInputValues(m, MarkMode.FULL)
+        val packed = CallerInputValues(m)
         val scalar = SnapshotAddedFacts(m)
         val deep = List(4096) { a }
         val h = assertNotNull(compare(packed, scalar, ref(t), fact(t, deep)))
@@ -170,7 +168,7 @@ class CallerInputValuesTest {
 
     @Test fun `noncanonical exact-only native headers keep the unchanged scalar representation`() {
         for (tail in listOf(Tail.STAR, Tail.ANY)) for (protected in listOf(false, true)) {
-            val packed = CallerInputValues(m, MarkMode.FULL)
+            val packed = CallerInputValues(m)
             val scalar = SnapshotAddedFacts(m)
             val exact = fact(t, layer = Layer.DEMAND, protected = protected)
             // The internal constructor accepts this shape; the canonical factory rewrites its tail.
@@ -184,7 +182,7 @@ class CallerInputValuesTest {
     }
 
     @Test fun `an unsupported exact-only offer migrates a packed STAR group without changing another source`() {
-        val packed = CallerInputValues(m, MarkMode.FULL)
+        val packed = CallerInputValues(m)
         val scalar = SnapshotAddedFacts(m)
         compare(packed, scalar, ref(t), fact(t, tail = Tail.STAR))
         val other = assertNotNull(compare(packed, scalar, ref(u), fact(u, tail = Tail.STAR)))
@@ -198,7 +196,7 @@ class CallerInputValuesTest {
     }
 
     @Test fun `output coordinates do not enter the shared strong premise path interner`() {
-        val packed = CallerInputValues(m, MarkMode.FULL)
+        val packed = CallerInputValues(m)
         val r = ref(t)
         var root = m.taintAlg.leafNode(m.taintLeaves(m.markSetOf(u), MarkSet.EMPTY))
         repeat(128) { root = m.taintAlg.node(TaintLeaves.EMPTY, intArrayOf(a), arrayOf(root)) }

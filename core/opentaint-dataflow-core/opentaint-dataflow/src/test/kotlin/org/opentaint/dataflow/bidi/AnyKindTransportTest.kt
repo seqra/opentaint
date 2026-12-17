@@ -565,15 +565,6 @@ class AnyKindTransportTest {
     }
 
     @Test
-    fun `K the GROUP projection keeps the kind`() {
-        val group = ApMode(true, Direction.FORWARD, Int.MAX_VALUE, MarkMode.GROUP)
-        assertEquals(RO, kindOf(m.runtimeFact(anyFlow(x, RO, p(f), mx = m.markSetOf(t)), group)))
-        val taint = m.runtimeFact(anyTaint(x, t, WO, p(f)), group)
-        assertEquals(WO, kindOf(taint))
-        assertEquals(Layer.DEMAND, taint.layer)
-    }
-
-    @Test
     fun `K mergeAddDelta keeps the kind and refuses two kinds`() {
         val (merged, delta) = m.mergeAddDelta(anyFlow(x, RO, p(f)), anyFlow(x, RO, p(g)))
         assertEquals(setOf(k(x, p(f), kind = RO), k(x, p(g), kind = RO)), kinded(listOf(merged)))
@@ -677,7 +668,7 @@ class AnyKindTransportTest {
 
     @Test
     fun `K CallerInputValues keeps the kind in the header and its snapshot`() {
-        val values = CallerInputValues(m, MarkMode.FULL)
+        val values = CallerInputValues(m)
         val ref = CallerRef(fx.key("caller"), taintStart(x), Layer.NORMAL, fx.inst(1), 0)
         val ro: AddedFactAccumulator.Update = assertNotNull(values.add(ref, Layer.DEMAND, anyTaint(y, t, RO, p(f))))
         val wo: AddedFactAccumulator.Update = assertNotNull(values.add(ref, Layer.DEMAND, anyTaint(y, t, WO, p(f))))

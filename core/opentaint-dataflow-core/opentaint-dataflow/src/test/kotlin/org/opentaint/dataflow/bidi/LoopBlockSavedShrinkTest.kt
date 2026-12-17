@@ -73,8 +73,7 @@ class LoopBlockSavedShrinkTest {
                 }
                 override fun view(): RecordStore = this
             }
-            val config = RunConfig(5, 4, demand, observedRecords, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(5, 4, demand, observedRecords, SeedIndex.EMPTY, listOf(f.key))
             val core = f.core(config)
             val actual = f.manager.factsOf(incoming.fact, incoming.exclusion, Layer.NORMAL)
             val admitted = demand.initials(f.key, actual, config.admissionPolicy)

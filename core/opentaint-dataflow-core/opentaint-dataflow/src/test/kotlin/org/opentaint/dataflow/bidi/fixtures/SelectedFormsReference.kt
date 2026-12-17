@@ -13,8 +13,8 @@ internal class SelectedReferenceAlgebra(
     private val hit: (CommonInst, MicroEdge) -> Unit,
     private val manager: ApManager,
 ) : EdgeFactAlgebra<Set<Pattern>, Conclusion> {
-    private val sourcePredicates = GroupedSourcePredicates(manager, mode.run1 && mode.markMode == MarkMode.GROUP)
-    private val groups = if (mode.run1 && mode.markMode == MarkMode.GROUP) GroupedScalarMarks(manager.marks) else null
+    private val sourcePredicates = GroupedSourcePredicates(manager, grouped = false)
+    private val groups: GroupedScalarMarks? = null
     private val filters = ReferenceAlgebra(mode, manager = manager)
     override fun base(c: Conclusion) = c.fact.base
     override fun filter(c: Conclusion, filter: TypeFilter) = c.takeIf { filters.passes(filter, c) }

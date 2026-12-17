@@ -103,7 +103,7 @@ internal class MethodBlockRuntime(
                     private val childPoint = point
                 }
                 ScopedEdgeStore(ap, directory, config.fieldLimit,
-                    flowBacked = mode.run1 && mode.markMode == MarkMode.FULL)
+                    flowBacked = mode.run1)
             }
             return store.addAll(point, original, value)
         }
@@ -171,7 +171,7 @@ internal class MethodBlockRuntime(
             val delivery = entries.values.firstOrNull { it.links.hasPending }
             if (delivery != null) { used += delivery.links.drain(1); continue }
             val selected = ready.firstOrNull { entries.getValue(it).state.localHasZeroWork }
-                ?: if (mode.run1 && mode.markMode == MarkMode.FULL)
+                ?: if (mode.run1)
                     ready.firstOrNull { entries.getValue(it).state.localHasFlowWork } ?: ready.firstOrNull()
                 else ready.firstOrNull()
             if (selected == null) return true

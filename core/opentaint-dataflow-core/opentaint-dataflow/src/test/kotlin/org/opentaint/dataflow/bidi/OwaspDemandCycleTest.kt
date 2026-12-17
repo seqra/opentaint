@@ -85,7 +85,7 @@ class OwaspDemandCycleTest {
     fun `named storage routes refine once and retain the sink without a policy cap`(): Unit {
         DriverFixtures().use { f ->
             val case = build(f, withStorageRoutes = true)
-            val driver = f.driver(IncreasingLimits, budget = 15.seconds, run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(IncreasingLimits, budget = 15.seconds)
             val report = driver.analyze(listOf(case.root))
 
             assertEquals(listOf(1, 2, 3), f.configs.map { it.index })
@@ -119,7 +119,7 @@ class OwaspDemandCycleTest {
         DriverFixtures().use { f ->
             val case = build(f, withStorageRoutes = false)
             val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4, 5, 6, 7, 8)),
-                budget = 15.seconds, run1MarkMode = MarkMode.FULL)
+                budget = 15.seconds)
             val report = driver.analyze(listOf(case.root))
             assertEquals(listOf(1), f.configs.map { it.index })
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
@@ -173,7 +173,7 @@ class OwaspDemandCycleTest {
             p.exit(root, 2, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))
 
-            val driver = f.driver(IncreasingLimits, budget = 15.seconds, run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(IncreasingLimits, budget = 15.seconds)
             val report = driver.analyze(listOf(root))
             assertEquals(listOf(1, 2, 3), f.configs.map { it.index })
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })

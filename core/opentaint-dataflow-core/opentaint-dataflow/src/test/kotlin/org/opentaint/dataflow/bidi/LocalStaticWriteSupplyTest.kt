@@ -12,11 +12,11 @@ import kotlin.test.*
 
 /** Concrete entries below are produced by ordinary actual-input/request admission. */
 class LocalStaticWriteSupplyTest {
-    private fun actualWrite(mode: MarkMode, changeMark: Boolean, killAtExit: Boolean) = MethodAnalysisFixtures().use { f ->
+    private fun actualWrite(changeMark: Boolean, killAtExit: Boolean) = MethodAnalysisFixtures().use { f ->
         val arg = AccessPathBase.Argument(0)
         val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
-        val input = f.manager.marks.runtimeAtom(f.mark("input"), mode)
-        val output = if (changeMark) f.manager.marks.runtimeAtom(f.mark("output"), mode) else input
+        val input = f.mark("input")
+        val output = if (changeMark) f.mark("output") else input
         val form = FormKey(FormOwner(), f.key.method, f.key, f.inst(0))
         val operation = OperationId(form)
         if (changeMark) {
@@ -35,7 +35,7 @@ class LocalStaticWriteSupplyTest {
         }
         if (killAtExit) f.exitRules(2, ExitRules(RuleStatement(
             StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
-        val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = mode)
+        val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
         val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
         val flow = f.manager.initial(arg, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)
         actor.addMarkRequest(flow, input)
@@ -58,11 +58,11 @@ class LocalStaticWriteSupplyTest {
             "Pool visibility does not fabricate an outgoing summary after an exit kill")
     }
 
-    @Test fun `actual concrete input supplies local copy in FULL and GROUP before exit survival is known`() {
-        for (mode in MarkMode.entries) for (kill in listOf(false, true)) actualWrite(mode, false, kill)
+    @Test fun `actual concrete input supplies local copy in FULL before exit survival is known`() {
+        for (kill in listOf(false, true)) actualWrite(false, kill)
     }
 
-    @Test fun `a completed color changing local action supplies output in FULL and GROUP despite exit kill`() {
-        for (mode in MarkMode.entries) actualWrite(mode, true, true)
+    @Test fun `a completed color changing local action supplies output in FULL despite exit kill`() {
+        actualWrite(true, true)
     }
 }

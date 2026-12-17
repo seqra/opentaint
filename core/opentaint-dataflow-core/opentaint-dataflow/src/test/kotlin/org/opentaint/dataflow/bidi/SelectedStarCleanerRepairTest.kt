@@ -148,8 +148,7 @@ class SelectedStarCleanerRepairTest {
                 CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, keep),
             ), listOf(sink), BEFORE, AFTER))
-            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(main))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             if (removeAll) {
                 assertTrue(report.entries.isEmpty(), "RemoveAll must not acquire the selected-mark survivor")

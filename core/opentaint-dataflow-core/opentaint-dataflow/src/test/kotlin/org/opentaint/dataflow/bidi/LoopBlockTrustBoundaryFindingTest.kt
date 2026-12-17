@@ -123,7 +123,7 @@ class LoopBlockTrustBoundaryFindingTest {
                     starEdge(receiver, emptyList(), session, emptyList()),
                     starEdge(sinkArg, emptyList(), param, emptyList()))),
             ), listOf(sink), BEFORE, AFTER))
-            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 20.seconds, run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 20.seconds)
             val report = driver.analyze(listOf(method))
             if (report.entries.none { it.descriptor.key.ruleId == sink.rule.id }) println(buildString {
                 fun image(original: PremiseKey, value: Facts) =

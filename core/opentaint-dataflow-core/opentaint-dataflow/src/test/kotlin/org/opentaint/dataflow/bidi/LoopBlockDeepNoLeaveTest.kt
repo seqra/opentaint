@@ -40,8 +40,7 @@ class LoopBlockDeepNoLeaveTest {
             p.statement(b, 4, MicroEdgeBuilder().apply { read(x, x, listOf(field)) }.build())
             val sink = SinkRule(f.rule("deep-loop-root-sink"), listOf(p.pattern(x, mark = t)))
             p.call(b, 5, plan(sourceCall = false, sinks = listOf(sink)))
-            val result = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4, 5, 6)), 15.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(b))
+            val result = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4, 5, 6)), 15.seconds).analyze(listOf(b))
             for (run in listOf(3, 5)) assertTrue(f.configs.single { it.index == run }.seeds
                 .allowsSource(b, p.inst(b, 3), source), "run-$run keeps the same physical source permission")
             val third = f.results.single { it.runIndex == 3 }.analyzers.single { it.key == b }

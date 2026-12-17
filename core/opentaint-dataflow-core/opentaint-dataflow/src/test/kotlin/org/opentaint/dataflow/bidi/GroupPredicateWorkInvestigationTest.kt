@@ -24,7 +24,6 @@ class GroupPredicateWorkInvestigationTest {
             val manager = testApManager(fixture.cancellation, declarations = declarations)
             val first = List(width) { manager.marks.full("T$it") }
             val second = List(width) { manager.marks.full("U$it") }
-            val group = manager.marks.group(manager.marks.groupOf(first.first()))
             fun pattern(position: Int, mark: TaintMark) = Pattern(
                 PathFact(AccessPathBase.Argument(position), emptyList(), Tail.EXACT, MarkSlot.Concrete(mark)),
                 ExclusionSet.Empty)
@@ -32,12 +31,12 @@ class GroupPredicateWorkInvestigationTest {
             fun execute(mode: MarkMode, offerBoth: Boolean): List<RulePredicateStore.Combination> {
                 val builder = RulePredicate.Builder(fixture.cancellation)
                 val branches = List(width) { position ->
-                    val left = if (mode == MarkMode.GROUP) group else first[position]
-                    val right = if (mode == MarkMode.GROUP) group else second[position]
+                    val left = first[position]
+                    val right = second[position]
                     builder.or(listOf(builder.leaf(pattern(position, left)), builder.leaf(pattern(position, right))))
                 }
                 val predicate = builder.build(builder.and(branches))
-                assertEquals(if (mode == MarkMode.GROUP) width else 2 * width, predicate.leaves.size)
+                assertEquals(2 * width, predicate.leaves.size)
                 val occurrence = RuleOccurrenceId(FormKey(FormOwner(), fixture.commonMethod, fixture.method,
                     fixture.inst(1)), RuleKind.CALL_SOURCE, 0)
                 val store = RulePredicateStore(manager)
@@ -71,8 +70,6 @@ class GroupPredicateWorkInvestigationTest {
             }
             assertEquals(1, execute(MarkMode.FULL, offerBoth = false).size)
             assertEquals(1 shl width, execute(MarkMode.FULL, offerBoth = true).size)
-            assertEquals(1, execute(MarkMode.GROUP, offerBoth = false).size)
-            assertEquals(1, execute(MarkMode.GROUP, offerBoth = true).size)
         }
     }
 }

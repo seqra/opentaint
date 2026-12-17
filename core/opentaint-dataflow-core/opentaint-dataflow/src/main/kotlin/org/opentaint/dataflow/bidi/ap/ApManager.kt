@@ -45,47 +45,7 @@ class ApManager(val cancellation: Cancellation, refManager: RefManager = RefMana
     fun intern(exclusion: ExclusionSet): ExclusionSet =
         if (exclusion == ExclusionSet.Empty) exclusion else exclusions.putIfAbsent(exclusion, exclusion) ?: exclusion
     fun markSetOf(mark: TaintMark): MarkSet = intern(MarkSet(intArrayOf(mark.id)))
-    fun runtimeMarks(set: MarkSet, mode: ApMode): MarkSet {
-        if (mode.markMode == MarkMode.FULL) return set
-        var mapped: IntArray? = null
-        for (i in set.data.indices) {
-            val old = set.data[i]
-            val id = marks.runtimeAtom(TaintMark(old), mode.markMode).id
-            if (mapped == null && id != old) mapped = set.data.copyOf()
-            mapped?.let { it[i] = id }
-        }
-        // Public input sets need not yet belong to this manager's interner.
-        return intern(mapped?.let(::MarkSet) ?: set)
-    }
-
-    private fun projectedLeaf(old: TaintLeaves, mode: ApMode): TaintLeaves {
-        val exact = runtimeMarks(old.exact, mode)
-        val any = runtimeMarks(old.any, mode)
-        // Equal mark IDs do not establish ownership of the leaf payload.
-        return if (exact === old.exact && any === old.any) taintAlg.intern(old) else taintLeaves(exact, any)
-    }
-
-    fun runtimeFact(f: Facts, mode: ApMode): Facts = if (mode.markMode == MarkMode.FULL) f else when (f) {
-        is Reach -> f
-        is FlowTree -> {
-            val layer = if (mode.markMode == MarkMode.GROUP && f.base == STATIC) Layer.DEMAND else f.layer
-            val mx = intern(f.markExclusion.projected(marks, mode.markMode))
-            val exclusion = if (f.tail == Tail.ANY) ExclusionSet.Empty else intern(f.exclusion)
-            if (layer == f.layer && mx === f.markExclusion && exclusion === f.exclusion) f
-            else flowTree(f.base, layer, exclusion, mx, f.root, f.tail, f.anyKind)
-        }
-        is TaintTree -> {
-            val root = checkNotNull(taintAlg.mapCanonicalLeaves(f.root, cancellation) { projectedLeaf(it, mode) })
-            val protected = f.nonSubsumable?.let { mask ->
-                taintAlg.mapCanonicalLeaves(mask, cancellation) { projectedLeaf(it, mode) }
-            }
-            val layer = if (mode.markMode == MarkMode.GROUP) Layer.DEMAND else f.layer
-            val tail = if (root.hasAny) f.anyTail else Tail.ANY_TAINT
-            val exclusion = if (tail == Tail.ANY || !root.hasAny) ExclusionSet.Empty else intern(f.exclusion)
-            if (root === f.root && protected === f.nonSubsumable && layer == f.layer && tail == f.anyTail && exclusion === f.exclusion) f
-            else taintTree(f.base, layer, root, exclusion, tail, protected, f.anyKind)
-        }
-    }
+    fun runtimeFact(f: Facts, mode: ApMode): Facts = f
 
     fun path(accessor: AccessorIdx, next: PathNode?): PathNode {
         check(next == null || next.manager === this) { "A path suffix must use this AP manager" }

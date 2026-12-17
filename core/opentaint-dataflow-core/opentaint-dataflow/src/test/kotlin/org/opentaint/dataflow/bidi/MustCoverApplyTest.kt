@@ -88,7 +88,7 @@ class MustCoverApplyTest {
         records.forEach(store::add)
         return c.f.core(RunConfig(index, maxOf(1, index - 1),
             if (index == 1) null else demand ?: DemandStore.Builder(c.f.manager).build(),
-            store, SeedIndex.EMPTY, listOf(c.f.key), run1MarkMode = MarkMode.FULL),
+            store, SeedIndex.EMPTY, listOf(c.f.key)),
             MethodLocalServicesFactory(::RunMethodLocalServices), MethodCallServicesFactory(::RunMethodCallServices))
     }
 
@@ -446,7 +446,7 @@ class MustCoverApplyTest {
             for (from in listOf(input, repeat)) for (to in listOf(repeat, leave))
                 add(f.key, BlockScope(loop, from), to, DemandPattern(may(xv), may(xv)))
         }.build()
-        val actor = f.core(RunConfig(5, 4, demand, records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL))
+        val actor = f.core(RunConfig(5, 4, demand, records, SeedIndex.EMPTY, listOf(f.key)))
         if (variant == Loop.NON_ZERO) f.submitRestricted(actor, c.fact(pv, tail = Tail.ANY_TAINT)) else f.submitRestricted(actor, Reach.NORMAL)
         f.drain(actor)
         val runtime = checkNotNull(actor.blockRuntime)

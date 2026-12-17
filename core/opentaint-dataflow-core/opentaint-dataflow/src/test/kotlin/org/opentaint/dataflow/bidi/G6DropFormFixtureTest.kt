@@ -58,7 +58,7 @@ class G6DropFormFixtureTest {
 
     /** The production driver without a stop policy; its stdout is kept only with G6_FIXTURE_LOG=true. */
     private fun analyze(f: DriverFixtures, roots: List<MethodKey>, cutoff: Int): Outcome {
-        val driver = f.driver(HardRunLimitPolicy(IncreasingLimits, cutoff), budget = 60.seconds, run1MarkMode = MarkMode.FULL)
+        val driver = f.driver(HardRunLimitPolicy(IncreasingLimits, cutoff), budget = 60.seconds)
         val out = System.out
         val captured = java.io.ByteArrayOutputStream()
         System.setOut(java.io.PrintStream(captured, true))

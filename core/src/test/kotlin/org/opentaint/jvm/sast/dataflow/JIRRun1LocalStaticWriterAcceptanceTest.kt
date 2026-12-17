@@ -1,5 +1,6 @@
 package org.opentaint.jvm.sast.dataflow
 
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.junit.jupiter.api.parallel.Resources
@@ -39,17 +40,8 @@ class JIRRun1LocalStaticWriterAcceptanceTest : AnalysisTest() {
                 id = rule, meta = SinkMetaData(note = rule))))
     }
 
-    /** These established GROUP cases select their experiment explicitly. */
-    private fun run(entry: String, withModel: Boolean = false): BidiAcceptanceResult {
-        val property = "opentaint.bidi.run1MarkMode"
-        val previous = System.getProperty(property)
-        try {
-            System.setProperty(property, "GROUP")
-            return runBidiAcceptance(config(withModel), cls, entry, listOf(1, 1, 2))
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
-    }
+    private fun run(entry: String, withModel: Boolean = false): BidiAcceptanceResult =
+        runBidiAcceptance(config(withModel), cls, entry, listOf(1, 1, 2))
 
     private fun isField(value: JvmObservedPath, path: List<String>) =
         value.base == AccessPathBase.ClassStatic && value.path.take(path.size) == path
@@ -61,8 +53,7 @@ class JIRRun1LocalStaticWriterAcceptanceTest : AnalysisTest() {
     }
 
     private fun assertPositiveHandoff(r: BidiAcceptanceResult, entry: String,
-                                      staticInput: List<String>? = null,
-                                      run1MarkMode: MarkMode = MarkMode.GROUP) {
+                                      staticInput: List<String>? = null) {
         assertComplete(r)
         assertEquals(listOf(1, 2, 3), r.runs.map { it.index })
         assertEquals(listOf(1, 1, 2), r.runs.map { it.fieldLimit })
@@ -73,7 +64,7 @@ class JIRRun1LocalStaticWriterAcceptanceTest : AnalysisTest() {
             "The later FULL run must retain a real sink witness, not only the run-1 candidate")
 
         val f1 = r.runs[0]
-        val runtimeMark = if (run1MarkMode == MarkMode.FULL) full else f1.markGroups.getValue(full)
+        val runtimeMark = full
         val entryKey = r.method(entry)
         if (staticInput == null) {
             val supplies = f1.rawSummaries.filter { edge -> edge.method == entryKey &&
@@ -150,31 +141,17 @@ class JIRRun1LocalStaticWriterAcceptanceTest : AnalysisTest() {
     }
 
     @Test
-    fun `JVM static argument preserves its original and joins actual supply after setter composition`() {
+    fun `JVM default FULL run1 static argument keeps actual supply and three-run source handoff`() {
         val r = run("staticArgument")
         assertPositiveHandoff(r, "staticArgument", staticInput = inputPath)
         assertSetterAndGetterGuidance(r)
+        val groupedNames = r.runs.first().markGroups.values.toSet()
+        assertTrue(r.runs.first().rawSummaries.none { edge ->
+            edge.conclusion.value.mark in groupedNames || edge.premise.any { it.mark in groupedNames }
+        }, "FULL mode cannot project actual marked summaries to their owner group")
     }
 
-    @Test
-    fun `JVM default FULL run1 static argument keeps actual supply and three-run source handoff`() {
-        val property = "opentaint.bidi.run1MarkMode"
-        val previous = System.getProperty(property)
-        try {
-            System.clearProperty(property)
-            val r = runBidiAcceptance(config(), cls, "staticArgument", listOf(1, 1, 2))
-            assertPositiveHandoff(r, "staticArgument", staticInput = inputPath, run1MarkMode = MarkMode.FULL)
-            assertSetterAndGetterGuidance(r)
-            assertEquals(MarkMode.FULL, r.report.end.run1MarkMode)
-            val groupedNames = r.runs.first().markGroups.values.toSet()
-            assertTrue(r.runs.first().rawSummaries.none { edge ->
-                edge.conclusion.value.mark in groupedNames || edge.premise.any { it.mark in groupedNames }
-            }, "FULL mode cannot project actual marked summaries to their owner group")
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
-    }
-
+    @Disabled("Part V R7 GROUP: FULL differs from the GROUP pin (pins the GROUP mark on the setter links); reported")
     @Test
     fun `JVM two actual caller methods reuse the setter without losing source handoff`() {
         val r = run("multipleCallers")

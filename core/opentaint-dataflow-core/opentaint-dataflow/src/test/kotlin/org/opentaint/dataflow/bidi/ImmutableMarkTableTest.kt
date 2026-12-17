@@ -95,7 +95,7 @@ class ImmutableMarkTableTest {
         }
     }
 
-    @Test fun `twenty group primitive Facts checks do not scale with declared name population`() {
+    @Test fun `twenty primitive Facts checks do not scale with declared name population`() {
         val accepts = object : FactTypeChecker.FactApFilter {
             override fun check(accessor: org.opentaint.dataflow.ap.ifds.Accessor) = FactTypeChecker.FilterResult.Accept
         }
@@ -104,8 +104,8 @@ class ImmutableMarkTableTest {
                 *(0 until population - 1).map { TestMark("M$it", MarkGroupKey.Rule("ordinary")) }.toTypedArray())
             val manager = testApManager(Cancellation(), declarations = declarations)
             val ops = ApOps(manager)
-            val primitive = manager.marks.runtimeAtom(manager.marks.full("P%%primitive%%"), MarkMode.GROUP)
-            val ordinary = manager.marks.runtimeAtom(manager.marks.full("M0"), MarkMode.GROUP)
+            val primitive = manager.marks.full("P%%primitive%%")
+            val ordinary = manager.marks.full("M0")
             var calls = 0
             val filter = TypeFilter(accepts, MarkPolicy { mark, level ->
                 calls++

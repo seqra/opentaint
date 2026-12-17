@@ -27,12 +27,10 @@ import org.opentaint.dataflow.bidi.interp.FormKey
 import org.opentaint.dataflow.bidi.interp.RuleKind
 import org.opentaint.dataflow.bidi.interp.RuleOccurrenceId
 import org.opentaint.dataflow.bidi.interp.RulePredicate
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.interp.OperationId
 import org.opentaint.dataflow.bidi.interp.StaticOperation
 import org.opentaint.dataflow.bidi.interp.SourceAction
 import org.opentaint.dataflow.bidi.interp.SourceRuleOccurrence
-import org.opentaint.dataflow.bidi.interp.SourceUnaryTransfer
 import org.opentaint.dataflow.bidi.interp.TemporaryKey
 import org.opentaint.dataflow.bidi.interp.MicroEdgeBuilder
 import org.opentaint.dataflow.bidi.interp.SinkRule
@@ -94,10 +92,8 @@ internal class JIRRuleForms(
     val errors: RuleErrors,
     private val typeFilters: JIRTypeFilters,
     private val resultBase: AccessPathBase = AccessPathBase.Return,
-    private val view: RuleView = RuleView.FULL,
 ) {
     private val fallbackFormOwner = FormOwner()
-    internal val isRun1GroupView: Boolean get() = view == RuleView.RUN1_GROUP
 
     /** A final AnyField selects a tail; it is never part of an indexed concrete path. */
     data class RulePos(val base: AccessPathBase, val path: List<AccessorIdx>, val any: Boolean) {
@@ -133,8 +129,7 @@ internal class JIRRuleForms(
     private fun fullMark(name: String): TaintMark = manager.marks.mark(name)
     fun mark(m: RuleMark): TaintMark = selectedMark(fullMark(m))
     fun mark(name: String): TaintMark = selectedMark(manager.marks.mark(name))
-    private fun selectedMark(mark: TaintMark): TaintMark = manager.marks.runtimeAtom(mark,
-        if (view == RuleView.RUN1_GROUP) MarkMode.GROUP else MarkMode.FULL)
+    private fun selectedMark(mark: TaintMark): TaintMark = manager.marks.runtimeAtom(mark, MarkMode.FULL)
 
     fun literal(rule: Any, l: TaintMarkAwareConditionExpr.Literal): PathFact? = when (l) {
         is ContainsMarkLiteral -> pos(rule, l.position)?.fact(fullMark(l.mark.mark))
@@ -278,14 +273,7 @@ internal class JIRRuleForms(
         }
             .compile(normalizedSourceOrSink(cond))
 
-    private fun groupConditions(): GroupRuleConditions = (rules as? EffectiveBidiRulesProvider)?.groupConditions(manager.cancellation)
-        ?: GroupRuleConditions(manager.marks, manager.cancellation)
-
-    private fun selectedPredicate(full: RulePredicate): RulePredicate =
-        if (view == RuleView.FULL) full else groupConditions().select(full)
-
-    fun predicate(rule: Any, cond: ExprOrConstant): RulePredicate =
-        selectedPredicate(fullPredicate(rule, cond))
+    fun predicate(rule: Any, cond: ExprOrConstant): RulePredicate = fullPredicate(rule, cond)
 
     // Providers can return transient bound copies. Validate each input without retaining those rules.
     fun valid(rule: TaintConfigurationItem): Boolean = validate(rule)
@@ -385,8 +373,7 @@ internal class JIRRuleForms(
 
     /** Constant sources retain the original zero edge; conditions and actions are separate vectors. */
     fun source(b: MicroEdgeBuilder, rule: TaintConfigurationSource, id: RuleOccurrenceId, cond: ExprOrConstant): RulePredicate {
-        val full = fullPredicate(rule, cond)
-        val predicate = selectedPredicate(full)
+        val predicate = fullPredicate(rule, cond)
         if (predicate.isFalse || rule.actionsAfter.isEmpty()) return predicate
         rule.actionsAfter.forEachIndexed { ordinal, action ->
             val target = markTarget(rule, action)
@@ -406,24 +393,8 @@ internal class JIRRuleForms(
         val actions = rule.actionsAfter.mapIndexed { ordinal, action ->
             SourceAction(ActionId(id, ActionRole.SOURCE, rule.actionOrdinal(ordinal)), markTarget(rule, action))
         }
-        if (view == RuleView.FULL) {
-            markInputs(predicate, id).forEach(b::staticOperation)
-            b.source(SourceRuleOccurrence(id, predicate, actions))
-        } else {
-            val groups = groupConditions()
-            val anchors = full.leaves.withIndex().filter { full.isUnary(it.index) }
-                .map { groups.project(it.value) }.distinct()
-            val unary = anchors.map { anchor ->
-                val builder = RulePredicate.Builder(manager.cancellation)
-                SourceUnaryTransfer(builder.build(builder.leaf(anchor)), anchor)
-            }
-            val multi = groups.multiAdmission(full)
-            // Absorption of the observation guard must not erase an input of
-            // the existing source AP operation retained for compatibility.
-            markInputs((predicate.leaves + anchors + multi?.leaves.orEmpty()).distinct(), id).forEach(b::staticOperation)
-            b.source(SourceRuleOccurrence(id, predicate, actions, groupTransfers = true,
-                unaryTransfers = unary, multiPredicate = multi))
-        }
+        markInputs(predicate, id).forEach(b::staticOperation)
+        b.source(SourceRuleOccurrence(id, predicate, actions))
         return predicate
     }
 

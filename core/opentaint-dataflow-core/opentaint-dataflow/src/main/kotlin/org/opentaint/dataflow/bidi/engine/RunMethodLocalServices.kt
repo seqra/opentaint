@@ -15,10 +15,6 @@ import org.opentaint.ir.api.common.cfg.CommonInst
 class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
     private var owner: BlockRunState? = core
     private var conjunctionStore: ConjunctionStore? = if (core.forward) ConjunctionStore(core.ap) else null
-    private var predicateStore: RulePredicateStore? =
-        if (core.forward) RulePredicateStore(core.ap) else null
-    private var originPredicateStore: Run1OriginPredicateStore? =
-        if (core.forward && core.config.run1) Run1OriginPredicateStore(core.ap) else null
     // FULL condition evidence belongs to one semantic operation point. E6
     // call-summary joins keep the separate actor-wide conjunctionStore above.
     private val conditionConjunctions = HashMap<NormalRuleSite, ConjunctionStore>()
@@ -31,24 +27,21 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
 
     private fun predicatesAt(rule: NormalRuleDescriptor, at: OperationInput): RulePredicateStore {
         val core = activeCore()
-        return if (core.mode.markMode != MarkMode.FULL) checkNotNull(predicateStore)
-        else conditionPredicates.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
+        return conditionPredicates.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
             RulePredicateStore(core.ap)
         }
     }
 
     private fun conjunctionsAt(rule: NormalRuleDescriptor, at: OperationInput): ConjunctionStore {
         val core = activeCore()
-        return if (core.mode.markMode != MarkMode.FULL) checkNotNull(conjunctionStore)
-        else conditionConjunctions.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
+        return conditionConjunctions.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
             ConjunctionStore(core.ap)
         }
     }
 
     private fun originPredicatesAt(rule: NormalRuleDescriptor, at: OperationInput): Run1OriginPredicateStore {
         val core = activeCore()
-        return if (core.mode.markMode != MarkMode.FULL) checkNotNull(originPredicateStore)
-        else conditionOriginPredicates.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
+        return conditionOriginPredicates.getOrPut(NormalRuleContributors.stableSite(rule, at.site)) {
             Run1OriginPredicateStore(core.ap)
         }
     }
@@ -134,25 +127,25 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         }
         check(core.forward)
         val rule = NormalRuleDescriptor.predicate(source.id)
-        fun multiLeaf(selected: RulePredicate, leaf: Int, pattern: Pattern, allowSingle: Boolean) {
+        fun multiLeaf(leaf: Int, pattern: Pattern) {
             when (val checked = core.ops.checkMark(facts, pattern, core.mode)) {
                 MarkCheck.None -> Unit
                 is MarkCheck.Request -> core.needGroups(at, checked.mark)
                 is MarkCheck.Holds -> if (core.config.run1) {
                     val input = ConjunctionStore.Input(premise, checked.facts.layer, checked.facts)
                     core.normalRuleContributors.keep(rule, at.site, leaf, input)
-                    originPredicatesAt(rule, at).add(source.id, node, selected, leaf, input) { cube ->
-                        if (allowSingle || cube.leaves.size >= 2) core.captures?.let { store ->
+                    originPredicatesAt(rule, at).add(source.id, node, predicate, leaf, input) { cube ->
+                        if (cube.leaves.size >= 2) core.captures?.let { store ->
                             cube.forEachInput { index, cubeInput ->
-                                store.addSource(CaptureKey(core.key, node, source.id, selected.leaves[index]), cubeInput.facts)
+                                store.addSource(CaptureKey(core.key, node, source.id, predicate.leaves[index]), cubeInput.facts)
                             }
                         }
-                        if (allowSingle || cube.leaves.size >= 2) for (action in source.actions) {
+                        if (cube.leaves.size >= 2) for (action in source.actions) {
                             core.ap.cancellation.checkpoint()
                             if (!RuntimeDataDomain.base(action.target.base)) continue
                             if (core.config.seededSources && cube.leaves.none { index ->
                                 core.config.seeds.allowsSource(core.key, node,
-                                    source.transfer(selected.leaves[index], action, multi = true).forward, action.id)
+                                    source.transfer(predicate.leaves[index], action, multi = true).forward, action.id)
                             }) continue
                             val results = HashMap<Layer, Facts>()
                             val assigned = runtimeAtom(core, (action.target.mark as? MarkSlot.Concrete)?.mark)
@@ -164,19 +157,18 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
                     }
                 } else acceptedLeaf<RulePredicateStore.Combination>(rule, at, leaf,
                     ConjunctionStore.Input(premise, checked.facts.layer, checked.facts),
-                    add = { index, input, emit -> predicatesAt(rule, at).add(source.id, node, selected, index, input, emit) }) { combination ->
-                    // GROUP folding can leave one accepted leaf in an original MULTI transfer.
-                    if (allowSingle || combination.leaves.size >= 2) core.captures?.let { store ->
+                    add = { index, input, emit -> predicatesAt(rule, at).add(source.id, node, predicate, index, input, emit) }) { combination ->
+                    if (combination.leaves.size >= 2) core.captures?.let { store ->
                         combination.inputs.forEachIndexed { k, input ->
-                            store.addSource(CaptureKey(core.key, node, source.id, selected.leaves[combination.leaves[k]]), input.facts)
+                            store.addSource(CaptureKey(core.key, node, source.id, predicate.leaves[combination.leaves[k]]), input.facts)
                         }
                     }
-                    if (allowSingle || combination.leaves.size >= 2) for (action in source.actions) {
+                    if (combination.leaves.size >= 2) for (action in source.actions) {
                         core.ap.cancellation.checkpoint()
                         if (!RuntimeDataDomain.base(action.target.base)) continue
                         if (core.config.seededSources && combination.leaves.none { index ->
                             core.config.seeds.allowsSource(core.key, node,
-                                source.transfer(selected.leaves[index], action, multi = true).forward, action.id)
+                                source.transfer(predicate.leaves[index], action, multi = true).forward, action.id)
                         }) continue
                         val result = core.ops.targetTree(action.target, combination.layer, core.mode)
                         val protected = ruleProtection(core, combination.inputs, combination.premise,
@@ -186,23 +178,10 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
                 }
             }
         }
-        if (core.config.run1 && source.groupTransfers) {
-            for (unary in source.unaryTransfers) {
-                core.ap.cancellation.checkpoint()
-                matchingLeaves(core, unary.predicate, facts) { _, _ ->
-                    // Use the declared anchor and original Facts, never the checked AP piece.
-                    transfer(unary.anchor, multi = false)
-                }
-            }
-            source.multiPredicate?.let { multi ->
-                matchingLeaves(core, multi, facts) { leaf, pattern -> multiLeaf(multi, leaf, pattern, allowSingle = true) }
-            }
-            return
-        }
         matchingLeaves(core, predicate, facts) { leaf, pattern ->
             core.ap.cancellation.checkpoint()
             if (predicate.isUnary(leaf)) transfer(pattern, multi = false)
-            if (predicate.isMulti(leaf)) multiLeaf(predicate, leaf, pattern, allowSingle = false)
+            if (predicate.isMulti(leaf)) multiLeaf(leaf, pattern)
         }
     }
 
@@ -343,12 +322,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
                     SinkKey(core.key.method, node, sink.rule.id), sink.rule, core.key))
             } else {
                 if (!demandSeedCaptured) {
-                    val projected = sink.predicate == null && sink.patterns.any {
-                        (it.fact.mark as? MarkSlot.Concrete)?.mark?.let(core.ap.marks::isGroup) == true
-                    }
-                    core.sinkSeeds.addAll(if (projected)
-                        org.opentaint.dataflow.bidi.driver.fullSinkSeedsFor(core.context.shared, sink, core.key, node)
-                    else org.opentaint.dataflow.bidi.driver.sinkSeedsFor(sink, core.key, node))
+                    core.sinkSeeds.addAll(org.opentaint.dataflow.bidi.driver.sinkSeedsFor(sink, core.key, node))
                     demandSeedCaptured = true
                 }
                 Target.DemandTarget
@@ -443,8 +417,6 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         conditionPredicates.clear()
         conditionOriginPredicates.clear()
         conjunctionStore = null
-        predicateStore = null
-        originPredicateStore = null
         owner = null
     }
 }

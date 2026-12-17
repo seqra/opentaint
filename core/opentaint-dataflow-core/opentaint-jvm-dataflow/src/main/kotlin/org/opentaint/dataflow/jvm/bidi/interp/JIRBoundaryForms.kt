@@ -14,7 +14,6 @@ import org.opentaint.dataflow.bidi.interp.RuleKind
 import org.opentaint.dataflow.bidi.interp.RuleOccurrenceId
 import org.opentaint.dataflow.bidi.interp.MicroEdgeBuilder
 import org.opentaint.dataflow.bidi.interp.RuleStatement
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.jvm.ap.ifds.CalleePositionToJIRValueResolver
 import org.opentaint.dataflow.jvm.ap.ifds.JIRArgumentTypeMethodContext
 import org.opentaint.dataflow.jvm.ap.ifds.JIRInstanceTypeMethodContext
@@ -39,12 +38,11 @@ internal object JIRBoundaryForms {
     }
 
     /** Zero is kept. A context-filtered initial base has its identity; source targets are gen only. */
-    fun entryRules(interp: JIRInterpreter, entry: JIRMethodEntry, key: MethodKey,
-                   view: RuleView = RuleView.FULL): RuleStatement {
+    fun entryRules(interp: JIRInterpreter, entry: JIRMethodEntry, key: MethodKey): RuleStatement {
         val method = key.method as JIRMethod
         val node = key.statement as JIRInst
         val rewriter = calleeRewriter(interp, entry.aliasAnalysis, method, node)
-        val forms = interp.ruleForms(view)
+        val forms = interp.ruleForms
         val builder = MicroEdgeBuilder().apply { keepZero() }
         val form = FormKey(interp.entries.formOwner, method, key, node)
         val bases = listOf<AccessPathBase>(AccessPathBase.This) + method.parameters.indices.map { AccessPathBase.Argument(it) }
@@ -76,14 +74,13 @@ internal object JIRBoundaryForms {
 
     /** Both exits evaluate rule sources and sinks. Only the normal exit carries removal metadata. */
     fun exitRules(interp: JIRInterpreter, entry: JIRMethodEntry, key: MethodKey,
-                  exit: CommonInst, entryRules: RuleStatement,
-                  view: RuleView = RuleView.FULL): ExitRules {
+                  exit: CommonInst, entryRules: RuleStatement): ExitRules {
         val normal = when (exit) {
             is JMethodExitNormalInst -> true
             is JMethodExitExceptionalInst -> false
             else -> error("Not a boundary exit: $exit")
         }
-        val forms = interp.ruleForms(view, exceptional = !normal)
+        val forms = interp.ruleForms(exceptional = !normal)
         val method = key.method as JIRMethod
         val rewriter = calleeRewriter(interp, entry.aliasAnalysis, method, exit)
         val builder = MicroEdgeBuilder().apply { keepZero() }

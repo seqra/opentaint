@@ -36,7 +36,7 @@ class LoopMarkOriginServiceTest {
                     }
             }
             var retired = false
-            val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL,
+            val report = f.driver(IncreasingLimits, 30.seconds,
                 guardBarrier = { _, body ->
                     val next = body()
                     val run = f.results.last().runIndex

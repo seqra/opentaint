@@ -23,8 +23,7 @@ class FullCleanupPendingAttemptsTest {
             CallStage.Edges(CallPoint.REWRITTEN, CallPoint.AFTER, StageKind.BIND_BACK,
                 StatementSummary.identities(listOf(x)))), emptyList(), CallPoint.RETURNED, CallPoint.AFTER))
         lateinit var calls: RunMethodCallServices
-        val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-            run1MarkMode = MarkMode.FULL), callFactory = MethodCallServicesFactory {
+        val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)), callFactory = MethodCallServicesFactory {
             RunMethodCallServices(it).also { service -> calls = service }
         })
         val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))

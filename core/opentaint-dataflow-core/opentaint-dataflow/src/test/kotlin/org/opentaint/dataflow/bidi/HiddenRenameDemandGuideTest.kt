@@ -98,7 +98,7 @@ class HiddenRenameDemandGuideTest {
             guide(listOf(bytes, bytes), listOf(bytes, element)))
         var repeatedHandoffs = 0
         var removedOrigins = 0
-        val driver = f.driver(IncreasingLimits, budget = 15.seconds, run1MarkMode = MarkMode.FULL,
+        val driver = f.driver(IncreasingLimits, budget = 15.seconds,
             guardBarrier = { _, body ->
                 val next = body()
                 if (next !is Next.Run || next.config.index !in listOf(4, 6)) next
@@ -117,7 +117,7 @@ class HiddenRenameDemandGuideTest {
                         }
                         assertTrue(demand.explicitRows(helper).isEmpty())
                         Next.Run(RunConfig(config.index, config.fieldLimit, demand, config.records, config.seeds,
-                            config.roots, config.run1MarkMode,
+                            config.roots,
                             config.normalTargets))
                     }
                 }

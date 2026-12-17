@@ -44,7 +44,7 @@ class DistinctMarkOriginServiceTest {
             p.exit(main, exit, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(observer)), false, emptySet()))
             var omitted = false
-            val report = f.driver(IncreasingLimits, 30.seconds, run1MarkMode = MarkMode.FULL,
+            val report = f.driver(IncreasingLimits, 30.seconds,
                 guardBarrier = { _, body ->
                     val next = body()
                     val last = f.results.lastOrNull()

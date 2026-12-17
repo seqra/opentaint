@@ -82,7 +82,7 @@ class UniformCoverageOriginAuditTest {
                 }, MethodCallServicesFactory(::RunMethodCallServices))
                 f.configs += config
                 RunManager(config, owner, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(factory), quantum = 1).run(timeout).also(f.results::add)
-            }, run1MarkMode = MarkMode.FULL)
+            })
             val report = driver.analyze(listOf(root))
             assertEquals(RunStatus.COMPLETE, report.end.status)
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)

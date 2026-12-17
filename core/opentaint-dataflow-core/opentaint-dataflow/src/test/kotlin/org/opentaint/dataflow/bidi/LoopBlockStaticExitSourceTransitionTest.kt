@@ -106,7 +106,7 @@ class LoopBlockStaticExitSourceTransitionTest {
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, identity),
             ), listOf(sink), BEFORE, AFTER))
 
-            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3)), 20.seconds, run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(FixedLimits(listOf(1, 1, 2, 3)), 20.seconds)
             val report = driver.analyze(listOf(root))
             if (report.entries.none { it.descriptor.key.ruleId == sink.rule.id }) println(buildString {
                 fun image(original: PremiseKey, value: Facts): String =

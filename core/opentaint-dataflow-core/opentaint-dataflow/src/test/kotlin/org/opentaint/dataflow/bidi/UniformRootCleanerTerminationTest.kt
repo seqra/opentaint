@@ -52,8 +52,7 @@ class UniformRootCleanerTerminationTest {
     @Test fun `uniform source exact-root selected cleanup keeps the must root and confirms the target in run1`() {
         DriverFixtures().use { f ->
             val main = program(f)
-            val driver = f.driver(TerminationBaselinePolicy, 20.seconds,
-                run1MarkMode = MarkMode.FULL)
+            val driver = f.driver(TerminationBaselinePolicy, 20.seconds)
             val report = driver.analyze(listOf(main))
             for (result in f.results) {
                 val actor = result.analyzers.single { it.key == main }
@@ -81,7 +80,7 @@ class UniformRootCleanerTerminationTest {
 
     @Test fun `without cleaner the uniform finding is normal in run1`() {
         DriverFixtures().use { f ->
-            val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL)
+            val report = f.driver(FixedLimits(listOf(1, 1, 2)))
                 .analyze(listOf(program(f, reach = null)))
             assertEquals(1, report.end.run)
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
@@ -91,7 +90,7 @@ class UniformRootCleanerTerminationTest {
 
     @Test fun `whole-position cleaner kills the candidate in run1`() {
         DriverFixtures().use { f ->
-            val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL)
+            val report = f.driver(FixedLimits(listOf(1, 1, 2)))
                 .analyze(listOf(program(f, reach = CleanReach.AT_AND_BELOW)))
             assertEquals(1, report.end.run)
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
@@ -101,7 +100,7 @@ class UniformRootCleanerTerminationTest {
 
     @Test fun `exact-root sink cannot renew permission through the root cleaner`() {
         DriverFixtures().use { f ->
-            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), run1MarkMode = MarkMode.FULL)
+            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)))
                 .analyze(listOf(program(f, sinkTail = Tail.EXACT)))
             // R2: the EXACT root cleaner does not apply to x.MUST/T, so the exact-root sink is confirmed in run 1.
             assertEquals(1, report.end.run)
@@ -113,7 +112,7 @@ class UniformRootCleanerTerminationTest {
 
     @Test fun `precise child source survives normally without a repetition`() {
         DriverFixtures().use { f ->
-            val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL)
+            val report = f.driver(FixedLimits(listOf(1, 1, 2)))
                 .analyze(listOf(program(f, preciseChildSource = true)))
             assertEquals(1, report.end.run)
             assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)

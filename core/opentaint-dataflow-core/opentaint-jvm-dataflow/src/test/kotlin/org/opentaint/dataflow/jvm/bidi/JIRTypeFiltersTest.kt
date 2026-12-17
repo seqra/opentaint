@@ -296,40 +296,6 @@ class JIRTypeFiltersTest : BasicTestUtils() {
     }
 
     @Test
-    fun `JVM primitive filters and their conjunctions commute with owning GROUP projection`(): Unit {
-        val groupMode = ApMode(true, Direction.FORWARD, 1, MarkMode.GROUP)
-        val names = listOf("int", "boolean", "char", "java.lang.Integer", "java.lang.Character",
-            "java.lang.Object", "java.lang.String", "int[]", "int[][]", "java.lang.Integer[]",
-            "java.lang.Character[][]", "java.lang.Object[][]", "java.lang.String[][]")
-        val cases = names.map { it to filter(it) } + listOf(
-            "byte[][] AND Byte[]" to filter("byte[][]").and(filter("java.lang.Byte[]")),
-            "Object AND Integer" to filter("java.lang.Object").and(filter("java.lang.Integer")),
-            "Object AND String" to filter("java.lang.Object").and(filter("java.lang.String")),
-        )
-        val paths = (0..4).map { depth -> List<Accessor>(depth) { ElementAccessor } } +
-            listOf(listOf(boxedField), listOf(ElementAccessor, boxedField), listOf(cls))
-        for ((name, selected) in cases) for (full in listOf(ordinary, tracked)) {
-            val group = manager.marks.group(manager.marks.groupOf(full))
-            assertEquals(filters.isPrimitiveTracking(full), filters.isPrimitiveTracking(group))
-            for (depth in 0..4) assertEquals(
-                selected.markPolicy?.keeps(full, depth), selected.markPolicy?.keeps(group, depth),
-                "$name policy depth=$depth full=${manager.marks.name(full)}")
-            for (path in paths) for (layer in Layer.entries) {
-                val input = facts(path, mark = MarkSlot.Concrete(full), layer = layer)
-                val groupInput = ops.runtimeFact(input, groupMode)
-                val fullOutput = ops.filter(input, selected)
-                val expected = fullOutput?.let { ops.runtimeFact(it, groupMode) }
-                val actual = ops.filter(groupInput, selected)
-                assertEquals(expected, actual, "$name path=$path layer=$layer mark=${manager.marks.name(full)}")
-                if (actual != null) {
-                    assertEquals(Layer.DEMAND, actual.layer)
-                    assertEquals(ops.leaves(expected!!).toSet(), ops.leaves(actual).toSet())
-                }
-            }
-        }
-    }
-
-    @Test
     fun `the public local filter retains the existing prescan mark and array checks`(): Unit {
         val oldManager = TreeApManager(object : AnyAccessorUnrollStrategy {
             override fun unrollAccessor(accessor: Accessor) = false

@@ -137,10 +137,7 @@ class NeutralRelationBatchTest {
         assertNotNull(NeutralRelationBatch.from(m, staticInitial, pack(leaf(p(), Tail.ANY, mt, Layer.DEMAND))))
     }
 
-    @Test fun `GROUP atoms and nonempty field exclusions keep scalar fallback`(): Unit = with(v) {
-        val grouped = MarkSlot.Concrete(m.marks.runtimeAtom(t, MarkMode.GROUP))
-        assertNull(NeutralRelationBatch.from(m, premise(tail = Tail.STAR, mark = grouped),
-            pack(leaf(p(), Tail.ANY, grouped, Layer.DEMAND))))
+    @Test fun `nonempty field exclusions keep scalar fallback`(): Unit = with(v) {
         val excluded = pack(leaf(p(), Tail.ANY_TAINT, mt, e = ex(g)))
         assertNull(NeutralRelationBatch.from(m, premise(tail = Tail.STAR, mark = mt), excluded))
     }

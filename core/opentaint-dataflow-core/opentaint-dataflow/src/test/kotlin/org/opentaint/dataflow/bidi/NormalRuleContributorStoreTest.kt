@@ -161,8 +161,7 @@ class NormalRuleContributorStoreTest {
         helper(store, method = f.key("other context")).restoreOnce(rule, site(), rows::add)
         helper(store).restoreOnce(rule, ResumeSite.BoundaryInput(site().operation, false), rows::add)
         assertTrue(rows.isEmpty())
-        for (mode in listOf(ApMode(false, Direction.BACKWARD, 2),
-            ApMode(true, Direction.FORWARD, 1, MarkMode.GROUP))) {
+        for (mode in listOf(ApMode(false, Direction.BACKWARD, 2))) {
             val disabled = helper(store, mode = mode)
             assertFalse(disabled.keep(rule, site(), 0, input()))
             assertFalse(disabled.restoreOnce(rule, site(), rows::add))

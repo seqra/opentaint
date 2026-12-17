@@ -42,7 +42,7 @@ class StaticTargetRefinementTraceTest {
             ), emptyList(), BEFORE, AFTER)
             p.call(main, 0, call(setter))
             p.call(main, 1, call(consumer))
-            val report = f.driver(FixedLimits(listOf(1, 1, 2)), 10.seconds, run1MarkMode = MarkMode.FULL).analyze(listOf(main))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2)), 10.seconds).analyze(listOf(main))
             val controlsField = DemandStore::class.java.getDeclaredField("controls").apply { isAccessible = true }
             val trace = buildString {
                 for (config in f.configs) {

@@ -3,7 +3,6 @@ package org.opentaint.dataflow.bidi.engine
 import org.opentaint.dataflow.bidi.ap.ApMode
 import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.ap.MethodKey
-import org.opentaint.dataflow.bidi.ap.MarkMode
 import org.opentaint.dataflow.bidi.ap.RestrictedInitialPolicy
 import org.opentaint.dataflow.bidi.driver.SeedIndex
 import org.opentaint.dataflow.bidi.driver.IncreasingLimits
@@ -19,7 +18,6 @@ class RunConfig(
     records: RecordStore,
     val seeds: SeedIndex,
     roots: List<MethodKey>,
-    val run1MarkMode: MarkMode = readRun1MarkMode(),
     val normalTargets: NormalTargetView = NormalTargetView.EMPTY,
 ) {
     init {
@@ -36,16 +34,7 @@ class RunConfig(
     val direction: Direction get() = if (index % 2 == 1) Direction.FORWARD else Direction.BACKWARD
     val run1: Boolean get() = index == 1
     val restricted: Boolean get() = index > 1
-    val mode: ApMode = ApMode(run1, direction, fieldLimit,
-        markMode = if (run1) run1MarkMode else MarkMode.FULL)
+    val mode: ApMode = ApMode(run1, direction, fieldLimit)
     val admissionPolicy: RestrictedInitialPolicy = demand?.admissionPolicy(index, fieldLimit, direction) ?: RestrictedInitialPolicy()
     val seededSources: Boolean get() = restricted && direction == Direction.FORWARD
 }
-
-/** The driver captures this value once and passes it to every run configuration. */
-internal fun readRun1MarkMode(value: String? = System.getProperty("opentaint.bidi.run1MarkMode")): MarkMode =
-    when (value) {
-        null, "FULL" -> MarkMode.FULL
-        "GROUP" -> MarkMode.GROUP
-        else -> error("Invalid opentaint.bidi.run1MarkMode=$value; use GROUP or FULL")
-    }

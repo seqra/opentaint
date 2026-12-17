@@ -9,12 +9,12 @@ import org.opentaint.dataflow.bidi.fixtures.MethodAnalysisFixtures
 import org.opentaint.dataflow.bidi.interp.*
 import kotlin.test.*
 
-/** FULL keeps exact evidence. GROUP projection, static routing, and AP loss keep their DEMAND rules. */
+/** FULL keeps exact evidence. Static routing and AP loss keep their DEMAND rules. */
 class Run1FullLayerPolicyTest {
     private val x = AccessPathBase.Argument(0)
     private val ret = AccessPathBase.Return
-    private fun actor(f: MethodAnalysisFixtures, selected: MarkMode) = f.core(
-        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = selected))
+    private fun actor(f: MethodAnalysisFixtures) = f.core(
+        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)))
     private fun address(f: MethodAnalysisFixtures, premise: PremiseKey, input: Facts) = OperationInput(
         ResumeSite.StatementInput(OperationId(FormKey(FormOwner(), f.key.method, f.key, f.inst(1)))), premise, input)
 
@@ -22,7 +22,7 @@ class Run1FullLayerPolicyTest {
         for (tail in listOf(Tail.EXACT, Tail.ANY_TAINT, Tail.STAR, Tail.ANY))
             for (layer in Layer.entries) if (tail != Tail.ANY || layer == Layer.DEMAND)
                 MethodAnalysisFixtures().use { f ->
-                    val core = actor(f, MarkMode.FULL)
+                    val core = actor(f)
                     val value = f.fact(ret, tail = tail, layer = layer)
                     assertSame(value, core.forceRun1Layer(f.manager.zero, value))
                     val ordinary = ArrayList<Facts>()
@@ -36,18 +36,18 @@ class Run1FullLayerPolicyTest {
                 }
     }
 
-    @Test fun `ordinary nonzero FULL origins preserve their computed layer and GROUP concretions remain DEMAND`() {
-        for (selected in MarkMode.entries) for (originTail in listOf(Tail.EXACT, Tail.STAR))
+    @Test fun `ordinary nonzero FULL origins preserve their computed layer`() {
+        for (originTail in listOf(Tail.EXACT, Tail.STAR))
             for (tail in listOf(Tail.EXACT, Tail.ANY_TAINT, Tail.STAR, Tail.ANY))
                 for (layer in Layer.entries) if (tail != Tail.ANY || layer == Layer.DEMAND)
                     MethodAnalysisFixtures().use { f ->
-                        val core = actor(f, selected)
+                        val core = actor(f)
                         val origin = f.manager.initial(f.pattern(x, tail = originTail))
                         validateRun1Initial(origin, 1)
                         val raw = f.fact(ret, tail = tail, layer = layer)
-                        val expected = if (selected == MarkMode.GROUP) Layer.DEMAND else layer
+                        val expected = layer
                         assertEquals(expected, core.forceRun1Layer(origin, raw).layer,
-                            "mode=$selected origin=$originTail tail=$tail layer=$layer")
+                            "origin=$originTail tail=$tail layer=$layer")
                         val ordinary = ArrayList<Facts>()
                         core.collect(origin, raw) { _, result -> ordinary += result }.result(raw)
                         assertEquals(listOf(expected), ordinary.map { it.layer })
@@ -59,9 +59,9 @@ class Run1FullLayerPolicyTest {
                     }
     }
 
-    @Test fun `GROUP still projects all concrete results to DEMAND while FULL source geometry decides its layer`() {
-        for (selected in MarkMode.entries) MethodAnalysisFixtures().use { f ->
-            val core = actor(f, selected)
+    @Test fun `FULL source geometry decides its layer`() {
+        MethodAnalysisFixtures().use { f ->
+            val core = actor(f)
             val t = f.mark("T")
             val mode = core.mode
             for (tail in listOf(Tail.EXACT, Tail.ANY_TAINT, Tail.ANY)) {
@@ -70,17 +70,16 @@ class Run1FullLayerPolicyTest {
                 f.ops.applyEdge(Reach.NORMAL, f.manager.zero, raw, false, mode,
                     core.collect(f.manager.zero, Reach.NORMAL) { _, result -> outputs += result })
                 val result = assertIs<TaintTree>(outputs.single())
-                assertEquals(if (selected == MarkMode.GROUP || tail == Tail.ANY) Layer.DEMAND else Layer.NORMAL,
-                    result.layer, "mode=$selected tail=$tail")
-                assertEquals(MarkSlot.Concrete(f.manager.marks.runtimeAtom(t, selected)),
-                    f.ops.leaves(result).single().fact.mark)
+                assertEquals(if (tail == Tail.ANY) Layer.DEMAND else Layer.NORMAL,
+                    result.layer, "tail=$tail")
+                assertEquals(MarkSlot.Concrete(t), f.ops.leaves(result).single().fact.mark)
             }
         }
     }
 
-    @Test fun `static results and static-origin images remain DEMAND in both mark modes`() {
-        for (selected in MarkMode.entries) MethodAnalysisFixtures().use { f ->
-            val core = actor(f, selected)
+    @Test fun `static results and static-origin images remain DEMAND`() {
+        MethodAnalysisFixtures().use { f ->
+            val core = actor(f)
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
             val staticInitial = f.manager.initial(f.pattern(STATIC, path, Tail.STAR, MarkSlot.STAR))
             for (mark in listOf(MarkSlot.STAR, MarkSlot.Concrete(f.mark("T")))) {
@@ -100,7 +99,7 @@ class Run1FullLayerPolicyTest {
 
     @Test fun `FULL run1 cover keeps exact siblings NORMAL and demotes only E dependent tails`() =
         MethodAnalysisFixtures().use { f ->
-            val core = actor(f, MarkMode.FULL)
+            val core = actor(f)
             val t = f.mark("T")
             val u = f.mark("U")
             val root = f.manager.taintAlg.leafNode(f.manager.taintLeaves(MarkSet.of(t), MarkSet.of(u)))
@@ -114,7 +113,7 @@ class Run1FullLayerPolicyTest {
         }
 
     @Test fun `FULL field overflow and exclusion needing overwrite remain DEMAND`() = MethodAnalysisFixtures().use { f ->
-        val core = actor(f, MarkMode.FULL)
+        val core = actor(f)
         val t = MarkSlot.Concrete(f.mark("T"))
         val field = f.field("f")
         val deep = f.fact(x, listOf(field, f.field("g")), Tail.EXACT, t)

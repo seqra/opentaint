@@ -152,14 +152,12 @@ class WordChunkWriteReadTerminationTest {
             val noRoute = certificate == true
             if (certificate != null) assertEquals(!expected, noRoute)
             var rewrites = 0
-            val driver = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds,
-                run1MarkMode=MarkMode.FULL,invokeRun = { config,owner,timeout ->
+            val driver = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds,invokeRun = { config,owner,timeout ->
                     val previous = f.configs.lastOrNull()
                     val known = previous?.normalTargets?.zeroRows()?.any { it.method==main } == true
                     val actual = if (repair && config.direction==Direction.BACKWARD && previous!=null && !previous.run1 && (noRoute || known)) {
                         rewrites++
-                        RunConfig(config.index,config.fieldLimit,withoutCertifiedRootTarget(f,previous,main),config.records,config.seeds,config.roots,
-                            run1MarkMode=config.run1MarkMode,normalTargets=config.normalTargets)
+                        RunConfig(config.index,config.fieldLimit,withoutCertifiedRootTarget(f,previous,main),config.records,config.seeds,config.roots,normalTargets=config.normalTargets)
                     } else config
                     f.run(actual,owner,timeout)
                 })

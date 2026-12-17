@@ -33,7 +33,7 @@ class CorrelatedConcreteApTest {
     @Test fun `STAR seed retains its tail and E in all runs and mark modes`() {
         val e = ExclusionSet.of(g)
         val i = m.initial(x, m.path(listOf(f)), Tail.STAR, e, mark)
-        for (mode in modes + ApMode(true, Direction.FORWARD, 3, markMode = MarkMode.GROUP)) {
+        for (mode in modes) {
             val seed = ops.startFact(i, mode) as TaintTree
             assertEquals(Tail.STAR, seed.anyTail)
             assertEquals(e, seed.exclusion)
@@ -113,13 +113,4 @@ class CorrelatedConcreteApTest {
         }
     }
 
-    @Test fun `GROUP projection keeps the protection mask and STAR geometry`() {
-        val input = fact(listOf(f), e = ExclusionSet.of(g)).let { it.withProtection(it.root) }
-        val result = m.runtimeFact(input, ApMode(true, Direction.FORWARD, 3,
-            markMode = MarkMode.GROUP)) as TaintTree
-        assertEquals(Tail.STAR, result.anyTail)
-        assertEquals(input.exclusion, result.exclusion)
-        assertEquals(result.root, result.nonSubsumable)
-        assertNotEquals(input.root, result.root)
-    }
 }

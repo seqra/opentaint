@@ -140,7 +140,7 @@ class FlowBackedProtectionTest {
         assertTrue(out.results.isEmpty())
     }
 
-    @Test fun `later and GROUP rule paths protect same atom assignments`(): Unit = with(v) {
+    @Test fun `later and run-1 rule paths protect same atom assignments`(): Unit = with(v) {
         val input = pack(leaf(p(), Tail.EXACT, mt))
         val edge = PathEdge(PathFact(x, p(), Tail.EXACT, mt), PathFact(y, p(), Tail.EXACT, mt), ExclusionSet.Empty)
         val out = CollectingOut()
@@ -148,7 +148,7 @@ class FlowBackedProtectionTest {
         assertTrue(out.results.isNotEmpty())
         assertTrue(out.results.all { (it as TaintTree).nonSubsumable != null })
         val grouped = CollectingOut()
-        val groupMode = ApMode(true, Direction.FORWARD, 1, MarkMode.GROUP)
+        val groupMode = ApMode(true, Direction.FORWARD, 1)
         ops.applyEdge(ops.runtimeFact(input, groupMode), premise(mark = mt), edge, false,
             groupMode, grouped, ruleAssignment = true)
         assertTrue(grouped.results.isNotEmpty())

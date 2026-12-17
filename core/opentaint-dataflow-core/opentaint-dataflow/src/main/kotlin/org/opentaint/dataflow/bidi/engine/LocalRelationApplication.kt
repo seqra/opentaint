@@ -171,7 +171,7 @@ internal class LocalRelationApplication(private val ops: ApOps, private val mode
                 val runtime = ops.runtimeFact(f, mode)
                 var staticOrigin = false
                 original.forEachMember { if (it.base == STATIC) staticOrigin = true }
-                val demand = runtime.base == STATIC || staticOrigin || runtime is TaintTree && mode.markMode == MarkMode.GROUP
+                val demand = runtime.base == STATIC || staticOrigin
                 ops.run1Cover(if (demand) runtime.withLayer(Layer.DEMAND) else runtime, ::emit)
             }
         }

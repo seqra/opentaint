@@ -15,9 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import mu.KLogging
 import org.opentaint.dataflow.bidi.interp.DirectedForms
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.ap.MethodKey
-import org.opentaint.dataflow.bidi.ap.MarkMode
 import org.opentaint.dataflow.bidi.store.FrozenCompletion
 import org.opentaint.dataflow.ifds.UnitType
 import org.opentaint.dataflow.ifds.UnknownUnit
@@ -64,8 +62,7 @@ class RunManager<A : RunActor>(
     val inFlight = InFlight {
         if (status.compareAndSet(null, RunStatus.COMPLETE)) completion.complete(RunStatus.COMPLETE)
     }
-    val forms: DirectedForms = shared.contexts.directed(config.direction,
-        if (config.mode.markMode == MarkMode.GROUP) RuleView.RUN1_GROUP else RuleView.FULL)
+    val forms: DirectedForms = shared.contexts.directed(config.direction)
     val staticService: Run1StaticService? = if (config.run1) Run1StaticService(shared.ap, config.mode.markMode) else null
     private val memory = MemoryManager(shared.refManager, OOM_THRESHOLD) { fail(RunStatus.OOM) }
 
@@ -133,7 +130,6 @@ class RunManager<A : RunActor>(
 
     fun run(timeout: Duration): RunResult<A> {
         check(invoked.compareAndSet(false, true)) { "A run manager can run only once" }
-        logger.info { "BIDI_MARK_MODE run=${config.index} mode=${config.mode.markMode} configuredRun1Mode=${config.run1MarkMode}" }
         deadline = Deadline(TimeSource.Monotonic.markNow(), timeout)
         var joinAttempted = false
         var joined = false

@@ -21,8 +21,7 @@ class LoopBlockCurrentOfferWorkTest {
             val ret = AccessPathBase.Return
             f.statement(1, MicroEdgeBuilder().apply { move(x, p) }.build())
             f.statement(4, MicroEdgeBuilder().apply { move(ret, x) }.build())
-            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL),
+            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)),
                 localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
                 callFactory = MethodCallServicesFactory(::RunMethodCallServices))
             actor.addInitial(f.manager.initial(f.pattern(p, tail = Tail.STAR, mark = MarkSlot.STAR)))

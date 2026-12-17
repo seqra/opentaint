@@ -39,8 +39,7 @@ class LoopBlockBreakFindingTest {
                 CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, keep),
             ), listOf(sink), BEFORE, AFTER))
-            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(method))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds).analyze(listOf(method))
             if (report.entries.none { it.descriptor.key.ruleId == sink.rule.id }) println(buildString {
                 appendLine("BREAK_TRACE tail=$sourceTail end=${report.end}")
                 for (result in f.results) for (actor in result.analyzers) {
@@ -107,8 +106,7 @@ class LoopBlockBreakFindingTest {
                 CallStage.Actions(RETURNED, REWRITTEN, emptyList()),
                 CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, keep),
             ), listOf(sink), BEFORE, AFTER))
-            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds,
-                run1MarkMode = MarkMode.FULL).analyze(listOf(method))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2, 3, 4)), 15.seconds).analyze(listOf(method))
             if (report.entries.isEmpty()) println(buildString {
                 appendLine("COOKIE_BREAK_TRACE namedValue=$readValueField loop=$withLoop ordinary=$ordinaryField deep=$deepSource end=${report.end}")
                 for (config in f.configs) appendLine("config=${config.index} sourcePermission=${config.seeds.allowsSource(method, p.inst(method,0),source)}")

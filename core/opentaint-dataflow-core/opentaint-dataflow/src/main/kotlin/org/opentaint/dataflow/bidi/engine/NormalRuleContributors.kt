@@ -13,7 +13,7 @@ class NormalRuleContributors(
     scope: BlockScope,
     mode: ApMode,
 ) {
-    private val enabled = mode.direction == Direction.FORWARD && mode.markMode == MarkMode.FULL
+    private val enabled = mode.direction == Direction.FORWARD
     private val owner = NormalRuleContributorOwner(method, scope, mode.markMode, mode.direction)
     private var previous: NormalRuleContributorView? = if (enabled) previous else null
     private var restored: MutableSet<NormalRuleContributorKey>? = if (enabled) HashSet() else null

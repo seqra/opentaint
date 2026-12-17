@@ -10,40 +10,12 @@ import benchmark_bidi_projects
 
 
 class AnalyzerConfigurationTest(unittest.TestCase):
-    def test_absent_mode_option_selects_full_before_starting_any_measurement(self):
-        class Parsed(Exception):
-            pass
-
-        parse = argparse.ArgumentParser.parse_args
-        selected = []
-
-        def capture(parser):
-            args = parse(parser, ['--main', '/tmp/main', '--current', '/tmp/current',
-                                  '--test', '/tmp/test', '--output', '/tmp/output'])
-            selected.append((args.run1_mark_mode, args.heap_memory))
-            raise Parsed()
-
-        with patch.object(argparse.ArgumentParser, 'parse_args', new=capture):
-            with self.assertRaises(Parsed):
-                benchmark_bidi_projects.main()
-        self.assertEqual([('FULL', None)], selected)
-
-    def options(self, mode):
-        return SimpleNamespace(run1_mark_mode=mode, heap_snapshots=True)
-
-    def test_paired_modes_change_only_the_selected_property(self):
-        path = Path('/tmp/paired-run')
-        group = analyzer_jvm_args(self.options('GROUP'), path, 'bidi', '12g')
-        full = analyzer_jvm_args(self.options('FULL'), path, 'bidi', '12g')
-        self.assertEqual([x for x in group if 'run1MarkMode=' not in x],
-                         [x for x in full if 'run1MarkMode=' not in x])
-        self.assertIn('-Dopentaint.bidi.run1MarkMode=GROUP', group)
-        self.assertIn('-Dopentaint.bidi.run1MarkMode=FULL', full)
-        self.assertIn('-Xmx12g', full)
+    def options(self):
+        return SimpleNamespace(heap_snapshots=True)
 
     def test_main_has_no_candidate_flags_and_keeps_the_same_capture_policy(self):
         path = Path('/tmp/main-run')
-        values = analyzer_jvm_args(self.options('FULL'), path, 'main', '8g')
+        values = analyzer_jvm_args(self.options(), path, 'main', '8g')
         self.assertFalse(any('bidi.' in x for x in values))
         self.assertIn('-Dopentaint.memorySnapshotDir=/tmp/main-run', values)
         self.assertTrue(any(x.startswith('-Xlog:gc*:') for x in values))
@@ -76,8 +48,8 @@ class AnalyzerConfigurationTest(unittest.TestCase):
             self.assertEqual('16g', config['memory'])
             self.assertEqual({key: value for key, value in defaults[name].items() if key != 'memory'},
                              {key: value for key, value in config.items() if key != 'memory'})
-        before = analyzer_jvm_args(self.options('FULL'), Path('/tmp/heap'), 'bidi', '8g')
-        after = analyzer_jvm_args(self.options('FULL'), Path('/tmp/heap'), 'bidi', '16g')
+        before = analyzer_jvm_args(self.options(), Path('/tmp/heap'), 'bidi', '8g')
+        after = analyzer_jvm_args(self.options(), Path('/tmp/heap'), 'bidi', '16g')
         self.assertEqual([x for x in before if not x.startswith('-Xmx')],
                          [x for x in after if not x.startswith('-Xmx')])
         self.assertIn('-Xmx16g', after)

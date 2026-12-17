@@ -117,7 +117,7 @@ class PrDemandRowRecallTest {
 
     private fun runProg(prog: Prog, budgetSeconds: Int = 20): Report = DriverFixtures().use { f ->
         val b = build(f, prog)
-        val driver = f.driver(TerminationBaselinePolicy, budgetSeconds.seconds, run1MarkMode = MarkMode.FULL)
+        val driver = f.driver(TerminationBaselinePolicy, budgetSeconds.seconds)
         val report = driver.analyze(listOf(b.keys.getValue("root")))
         val entries = report.entries.map { "${it.descriptor.rule.id}:${if (it.provisional) "prov" else "conf"}" }.sorted()
         val root = b.keys.getValue("root")

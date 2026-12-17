@@ -25,7 +25,7 @@ class Run1SinkProjectionTest {
 
     @Test fun `weak complete sink arms are DEMAND and retain every physical predicate seed`() {
         for (predicateSink in listOf(false, true)) MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val service = actor.localServices
             val p = f.pattern(AccessPathBase.Argument(0))
@@ -54,7 +54,7 @@ class Run1SinkProjectionTest {
 
     @Test fun `one retained origin and optional ZERO dependencies keep NORMAL while an uncertain input stays DEMAND`() {
         for (zeroSecond in listOf(false, true)) for (layer in Layer.entries) MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val p = f.pattern(AccessPathBase.Argument(0))
             val q = f.pattern(AccessPathBase.Argument(1), mark = MarkSlot.Concrete(f.mark("U")))
@@ -78,7 +78,7 @@ class Run1SinkProjectionTest {
     @Test fun `same origin NORMAL and DEMAND sink results coexist in both arrival orders`() {
         for (layers in listOf(listOf(Layer.NORMAL, Layer.DEMAND), listOf(Layer.DEMAND, Layer.NORMAL)))
             MethodAnalysisFixtures().use { f ->
-                val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+                val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
                 val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
                 val p = f.pattern(AccessPathBase.Argument(0))
                 val q = f.pattern(AccessPathBase.Argument(1), mark = MarkSlot.Concrete(f.mark("U")))
@@ -97,7 +97,7 @@ class Run1SinkProjectionTest {
 
     @Test fun `all ZERO witnesses keep the joined layer and never require a nonzero origin`() {
         for (layer in Layer.entries) MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val p = f.pattern(AccessPathBase.Argument(0))
             val q = f.pattern(AccessPathBase.Argument(1), mark = MarkSlot.Concrete(f.mark("U")))
@@ -113,7 +113,7 @@ class Run1SinkProjectionTest {
 
     @Test fun `two partial FULL callers never report a direct conjunctive sink`() = DriverFixtures().use { f ->
         val c = f.unsupportedJoint()
-        val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(c.root))
+        val report = f.driver(FixedLimits(listOf(1, 1, 2))).analyze(listOf(c.root))
         assertEquals(RunStatus.COMPLETE, report.end.status)
         assertTrue(report.entries.isEmpty(), "Each call lacks one required mark")
         val first = f.results.first().analyzers.single { it.key.method == c.sink.location.method }

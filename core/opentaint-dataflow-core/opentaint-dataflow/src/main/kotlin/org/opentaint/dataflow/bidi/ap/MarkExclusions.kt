@@ -55,12 +55,7 @@ class MarkExclusions private constructor(
         }
     }
     fun filterMarks(marks: MarkSet): MarkSet = MarkSet(marks.data.filter { TaintMark(it) !in this }.toIntArray())
-    fun projected(table: MarkTable, mode: MarkMode): MarkExclusions {
-        if (mode == MarkMode.FULL) return withCatalog(table)
-        if (isEmpty) return EMPTY
-        if (catalog === table && fullAtoms == FullAtoms.ABSENT) return this
-        return normalized(MarkSet(atoms.data.map { table.runtimeAtom(TaintMark(it), mode).id }.toIntArray()), table)
-    }
+    fun projected(table: MarkTable, mode: MarkMode): MarkExclusions = withCatalog(table)
     fun forEach(visit: (TaintMark) -> Unit) = atoms.data.forEach { visit(TaintMark(it)) }
     private fun tableWith(other: MarkExclusions): MarkTable? {
         require(catalog == null || other.catalog == null || catalog === other.catalog) { "Mixed mark catalogs" }

@@ -16,7 +16,6 @@ class RepresentativeRefinementTest {
     @Test fun `B2 recovers both FULL inputs after R1 emits both argument origins`() {
         DriverFixtures().use { f ->
             val p = f.program
-            p.enableGroupRuleViews()
             val main = p.method("representative main", listOf(listOf(1), listOf(2), emptyList()), 2).key()
             val callee = p.method("representative combine", listOf(listOf(1), emptyList()), 1).key()
             val x = AccessPathBase.LocalVar(0)
@@ -47,7 +46,7 @@ class RepresentativeRefinementTest {
             val sink = SinkRule(f.rule("representative result"), listOf(p.pattern(ret, mark = v)))
             p.exit(main, 2, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
 
-            val report = f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds, run1MarkMode = MarkMode.GROUP).analyze(listOf(main))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2)), 20.seconds).analyze(listOf(main))
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
             val run1 = f.results.single { it.runIndex == 1 }
             val outputs = run1.analyzers.single { it.key == callee }.summaries.all().toList()

@@ -5,7 +5,6 @@ import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.ap.ifds.FieldAccessor
 import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.interp.CallStage
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.interp.StageKind
 import org.opentaint.dataflow.bidi.interp.StaticOperation
 import org.opentaint.dataflow.jvm.ap.ifds.JIRCallResolver.MethodResolutionResult
@@ -40,8 +39,8 @@ class JIREnumAliasTargetsTest : BidiJIRTestUtils() {
             alias("A", type = "missing.Type"), alias("payload", "java.lang.Object"),
             alias("A", base = AccessPathBase.Argument(99)))
         val expected = offered.drop(3).map { it.base to it.accessors }.toSet()
-        for (view in RuleView.entries) {
-            val plan = JIRCallPlanBuilder(manager, interp.ruleForms(view), checker, interp.typeFilters,
+        run {
+            val plan = JIRCallPlanBuilder(manager, interp.ruleForms, checker, interp.typeFilters,
                 key(at.location.method), at, fixture.expr(at),
                 { _, _, _ -> listOf(MethodResolutionResult.MethodResolutionFailed) }, epResolver, emptyMap(),
                 persistedAliases = { _, _ -> offered }).build()
@@ -74,8 +73,8 @@ class JIREnumAliasTargetsTest : BidiJIRTestUtils() {
                 rawEnumAliasSeen = true
         }
         assertTrue(rawEnumAliasSeen, "The shared alias engine must retain the enum alias")
-        for (view in RuleView.entries) {
-            val summary = interpreter.forms(key(writeMethod)).statement(Direction.FORWARD, write, view)
+        run {
+            val summary = interpreter.forms(key(writeMethod)).statement(Direction.FORWARD, write)
             assertFalse(summary.edges.any { it.edge.to.base == AccessPathBase.ClassStatic },
                 "The new core must remove the constant-rooted alias edge before writer registration")
             assertTrue(summary.staticOperations.isEmpty())
@@ -83,14 +82,14 @@ class JIREnumAliasTargetsTest : BidiJIRTestUtils() {
             val readMethod = method("directRead", OWNER)
             val read = readMethod.instList.instructions.filterIsInstance<JIRAssignInst>()
                 .first { (it.rhv as? JIRFieldRef)?.field?.name == "A" }
-            val readSummary = interpreter.forms(key(readMethod)).statement(Direction.FORWARD, read, view)
+            val readSummary = interpreter.forms(key(readMethod)).statement(Direction.FORWARD, read)
             assertEquals(1, readSummary.staticOperations.filterIsInstance<StaticOperation.Read>().size,
                 "An explicit enum read stays available")
 
             val directMethod = method("directWrite", OWNER)
             val direct = directMethod.instList.instructions.filterIsInstance<JIRAssignInst>()
                 .single { (it.lhv as? JIRFieldRef)?.field?.name == "selected" }
-            val directSummary = interpreter.forms(key(directMethod)).statement(Direction.FORWARD, direct, view)
+            val directSummary = interpreter.forms(key(directMethod)).statement(Direction.FORWARD, direct)
             assertEquals(1, directSummary.staticOperations.filterIsInstance<StaticOperation.Write>().size,
                 "An explicit static assignment stays available")
 
@@ -98,7 +97,7 @@ class JIREnumAliasTargetsTest : BidiJIRTestUtils() {
             val initializeConstant = initializer.instList.instructions.filterIsInstance<JIRAssignInst>()
                 .single { (it.lhv as? JIRFieldRef)?.field?.name == "A" }
             val initializerSummary = interpreter.forms(key(initializer))
-                .statement(Direction.FORWARD, initializeConstant, view)
+                .statement(Direction.FORWARD, initializeConstant)
             assertEquals(1, initializerSummary.staticOperations.filterIsInstance<StaticOperation.Write>().size,
                 "The real enum-constant initializer assignment stays available")
         }

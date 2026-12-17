@@ -236,7 +236,7 @@ internal class UnoptimizedRun1StaticService(private val ap: ApManager) {
         val out = ArrayList<RegionGroups>()
         for (leaf in ops.leaves(value)) {
             val mark = (leaf.fact.mark as? MarkSlot.Concrete)?.mark ?: continue
-            val atom = ap.marks.runtimeAtom(mark, MarkMode.GROUP)
+            val atom = if (ap.marks.isFull(mark)) ap.marks.group(ap.marks.groupOf(mark)) else mark
             out += RegionGroups(region(leaf), MarkSet.of(atom))
         }
         return out

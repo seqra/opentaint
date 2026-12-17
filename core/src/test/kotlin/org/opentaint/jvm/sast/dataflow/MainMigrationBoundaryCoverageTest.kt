@@ -35,14 +35,7 @@ class MainMigrationBoundaryCoverageTest : AnalysisTest() {
     )
 
     private fun check(entry: String, sourceAt: String = entry, cleanRoot: Boolean = true) {
-        val property = "opentaint.bidi.run1MarkMode"
-        val previous = System.getProperty(property)
-        val result = try {
-            System.setProperty(property, "FULL")
-            runBidiAcceptance(config(sourceAt, cleanRoot), cls, entry, listOf(1) + (1..8).toList())
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
+        val result = runBidiAcceptance(config(sourceAt, cleanRoot), cls, entry, listOf(1) + (1..8).toList())
         val trace = buildString {
             appendLine("entry=$entry end=${result.report.end}")
             for (run in result.runs) {

@@ -82,7 +82,7 @@ internal object TermProgramFixtures {
             listOf(p.pattern(locals.last(), path(case.sinkPath), tail = case.sinkTail, mark = mark)))
         p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observer)), false, emptySet()))
-        val driver = f.driver(HardRunLimitPolicy(IncreasingLimits, case.lastRun), 60.seconds, run1MarkMode = MarkMode.FULL)
+        val driver = f.driver(HardRunLimitPolicy(IncreasingLimits, case.lastRun), 60.seconds)
         val report = driver.analyze(listOf(root))
         println("TERM_END ${case.name} run=${report.end.run} reason=${report.end.reason} status=${report.end.status} " +
             "entries=${entries(report)} pairsPerRun=${driver.frontiers.joinToString(",") { "${it.run}:${it.demandEdges.values.sum()}" }}")
@@ -155,7 +155,7 @@ internal object TermProgramFixtures {
             val hidden=starEdge(arg,names(extraEdge.first),ret,names(extraEdge.second))
             p.statement(helper,1,summary(*(sharedEdges + if(extra) listOf(hidden) else emptyList()).toTypedArray()))
             var removedOrigins = 0
-            val driver = f.driver(IncreasingLimits, budget = 15.seconds, run1MarkMode = MarkMode.FULL,
+            val driver = f.driver(IncreasingLimits, budget = 15.seconds,
                 guardBarrier = { _, body ->
                     val next = body()
                     if (next !is Next.Run || next.config.index != 6 || !cut) next
@@ -164,7 +164,7 @@ internal object TermProgramFixtures {
                         val demand = rebuildHandoff(f, Direction.FORWARD) { origin ->
                             (origin.owner == HandoffOwner(helper)).also { if (it) removedOrigins++ } }
                         Next.Run(RunConfig(config.index, config.fieldLimit, demand, config.records, config.seeds,
-                            config.roots, config.run1MarkMode,
+                            config.roots,
                             config.normalTargets))
                     }
                 })

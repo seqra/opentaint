@@ -46,8 +46,7 @@ class BranchingWriteReadTerminationTest {
             p.exit(main,3,ExitRules(RuleStatement(StatementSummary.EMPTY,listOf(
                 SinkRule(f.rule("exact observer"),listOf(p.pattern(z,if (observerChild) listOf(fieldF) else emptyList(),tail=Tail.EXACT,mark=mark))))),false,emptySet()))
             var rewrites = 0
-            val driver = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds,
-                run1MarkMode=MarkMode.FULL, invokeRun = { config, owner, timeout ->
+            val driver = f.driver(if (repair) IncreasingLimits else TerminationBaselinePolicy,30.seconds, invokeRun = { config, owner, timeout ->
                     val previous = f.configs.lastOrNull()
                     // Both finite grammars cover every ordinary branch above.
                     // Source is exactly x.$/T; observer is exactly z.$/T.
@@ -61,7 +60,6 @@ class BranchingWriteReadTerminationTest {
                     val actual = if (eligible) {
                         rewrites++
                         RunConfig(config.index,config.fieldLimit,withoutCertifiedRootTarget(f,previous!!,main),config.records,config.seeds,config.roots,
-                            run1MarkMode=config.run1MarkMode,
                             normalTargets=config.normalTargets)
                     } else config
                     f.run(actual,owner,timeout)

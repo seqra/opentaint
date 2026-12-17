@@ -70,7 +70,7 @@ class NormalNdContributorReuseTest {
         lateinit var services: RunMethodLocalServices
         val config = RunConfig(run, maxOf(1, run - 1),
             if (run == 1) null else DemandStore.Builder(f.manager).build(),
-            f.records, seeds, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            f.records, seeds, listOf(f.key))
         val core = f.core(config, localFactory = MethodLocalServicesFactory {
             RunMethodLocalServices(it).also { local -> services = local }
         })

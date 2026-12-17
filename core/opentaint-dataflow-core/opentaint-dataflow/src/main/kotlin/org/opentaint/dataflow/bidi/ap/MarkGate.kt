@@ -17,12 +17,10 @@ internal class MarkGate(private val m: ApManager, from: MarkSlot, to: MarkSlot, 
     }
     fun flowMarks(x: MarkExclusions): MarkExclusions? =
         if (premise is MarkSlot.Concrete) null else m.intern(x + (target as MarkSlot.Star).excluded)
-    fun flowRequest(x: MarkExclusions): TaintMark? = (premise as? MarkSlot.Concrete)?.mark?.takeIf {
-        mode.markMode == MarkMode.GROUP || it !in x
-    }
+    fun flowRequest(x: MarkExclusions): TaintMark? = (premise as? MarkSlot.Concrete)?.mark?.takeIf { it !in x }
     fun taintMarks(ms: MarkSet): MarkSet? {
         if (ms.isEmpty) return null
-        val input = if (mode.markMode == MarkMode.GROUP) m.runtimeMarks(ms, mode) else ms
+        val input = ms
         val passed = when (premise) {
             is MarkSlot.Concrete -> m.intern(MarkSet(input.data.filter {
                 m.marks.coversAtom(premise.mark, TaintMark(it))

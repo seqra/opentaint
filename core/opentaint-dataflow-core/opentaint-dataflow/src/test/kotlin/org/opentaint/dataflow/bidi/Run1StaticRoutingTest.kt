@@ -11,7 +11,7 @@ import kotlin.test.*
 /** Compare public effects with the frozen pre-optimization service. */
 class Run1StaticRoutingTest {
     private class PairOfServices(f: FiniteProgramFixtures) {
-        val optimized = Run1StaticService(f.ap, MarkMode.GROUP)
+        val optimized = Run1StaticService(f.ap, MarkMode.FULL)
         private val reference = UnoptimizedRun1StaticService(f.ap)
 
         fun commit(batch: StaticBatch) {

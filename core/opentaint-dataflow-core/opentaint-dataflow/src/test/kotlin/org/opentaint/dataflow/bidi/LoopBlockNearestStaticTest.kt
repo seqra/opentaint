@@ -49,8 +49,7 @@ class LoopBlockNearestStaticTest {
             f.exitRules(7, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap(), sources = listOf(source)), emptyList()),
                 false, emptySet()))
 
-            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL), localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
+            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)), localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val service = assertNotNull(actor.runnerPort.staticService)
             val region = f.pattern(STATIC, from, Tail.STAR, MarkSlot.STAR)
             assertTrue(service.commit(StaticBatch().apply {

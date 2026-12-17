@@ -6,7 +6,6 @@ import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.driver.FixedLimits
 import org.opentaint.dataflow.bidi.engine.*
 import org.opentaint.dataflow.bidi.fixtures.DriverFixtures
-import org.opentaint.dataflow.bidi.fixtures.withRun1MarkMode
 import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.bidi.interp.CallPoint.*
 import org.opentaint.dataflow.bidi.interp.StageKind.*
@@ -18,7 +17,7 @@ class FullWorkBatchingHandoffTest {
     private data class Observation(val run1: Set<String>, val reports: Set<String>, val sourceHit: Boolean,
                                    val runIndices: List<Int>)
 
-    private fun execute(scheduled: Boolean, threads: Int): Observation = withRun1MarkMode(MarkMode.FULL) {
+    private fun execute(scheduled: Boolean, threads: Int): Observation = run {
         DriverFixtures(threads).use { f ->
             val p = f.program
             val main = p.method("full batching main", listOf(listOf(1), listOf(2), listOf(3), emptyList()), 3).key()

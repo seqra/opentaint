@@ -169,7 +169,7 @@ class Run1TemporaryStaticSuppliesTest {
     @Test fun `actor selects FULL profile once and preserves it after queue empty commit`() = Fixture().use { t ->
         for (mode in MarkMode.entries) {
             val actor = t.f.core(RunConfig(1, 1, null, t.f.records,
-                org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY, listOf(t.owner), run1MarkMode = mode))
+                org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY, listOf(t.owner)))
             val expected = if (mode == MarkMode.FULL) SupplyProfile.CANONICAL_RUN1_FULL else SupplyProfile.ORDERED_REFERENCE
             assertEquals(expected, actor.staticBatch.supplyProfile)
             val old = actor.staticBatch
@@ -185,7 +185,7 @@ class Run1TemporaryStaticSuppliesTest {
 
     @Test fun `quantum yield retains canonical supply delta until the ordinary queue empty boundary`() = Fixture().use { t ->
         val actor = t.f.core(RunConfig(1, 1, null, t.f.records,
-            org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY, listOf(t.owner), run1MarkMode = MarkMode.FULL))
+            org.opentaint.dataflow.bidi.driver.SeedIndex.EMPTY, listOf(t.owner)))
         actor.addRootZero()
         val pending = actor.staticBatch
         pending.supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t))

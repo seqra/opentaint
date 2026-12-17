@@ -15,8 +15,8 @@ class SelectedFullReferenceTest {
     private val returned = AccessPathBase.Return
     private fun summary(vararg edges: PathEdge) = StatementSummary(
         edges.map { it.from.base }.toSet(), edges.map(MicroEdge::of), emptyMap())
-    private fun config(f: FiniteProgramFixtures, root: MethodKey, mode: MarkMode = MarkMode.FULL) =
-        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(root), run1MarkMode = mode)
+    private fun config(f: FiniteProgramFixtures, root: MethodKey) =
+        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(root))
     private fun inputs(root: MethodKey) = ProgramRunInputs(listOf(root), emptyList(), emptyList(), emptyList())
 
     @Test fun `selected FULL oracle preserves source layers and full marks while old snapshots stay unchanged`() {
@@ -37,9 +37,6 @@ class SelectedFullReferenceTest {
             assertContains(old.rawSummaries, expected.copy(conclusion = grouped), "PRE_TARGETS keeps its old GROUP projection")
             val historical = NaiveClosure(f, selectedConfig, semantics = NaiveClosure.Semantics.HISTORICAL, rawInputs = inputs(key)).run()
             assertContains(historical.rawSummaries, expected, "The historical scalar source table is unchanged")
-            val selectedGroup = NaiveClosure(f, config(f, key, MarkMode.GROUP),
-                semantics = NaiveClosure.Semantics.SELECTED, rawInputs = inputs(key)).run()
-            assertContains(selectedGroup.rawSummaries, expected.copy(conclusion = grouped), "Explicit GROUP remains DEMAND")
         }
     }
 

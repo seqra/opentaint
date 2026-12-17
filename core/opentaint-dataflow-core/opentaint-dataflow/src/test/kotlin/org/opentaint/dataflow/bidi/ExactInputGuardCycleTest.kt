@@ -57,8 +57,7 @@ class ExactInputGuardCycleTest {
             val observations=listOf(SinkRule(f.rule("alternating observation"),
                 listOf(p.pattern(z,tail=Tail.ANY,mark=u))))
             p.exit(main,4,ExitRules(RuleStatement(StatementSummary.EMPTY,observations),false,emptySet()))
-            val report=f.driver(TerminationBaselinePolicy,30.seconds,
-                run1MarkMode=MarkMode.FULL).analyze(listOf(main))
+            val report=f.driver(TerminationBaselinePolicy,30.seconds).analyze(listOf(main))
             println("EXACT_INPUT_GUARD_OUTPUT latest=${report.end.run} reason=${report.end.reason}")
             for(run in f.results) {
                 val actor=run.analyzers.singleOrNull{it.key==make}

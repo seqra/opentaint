@@ -27,7 +27,6 @@ class GroupNormalizationReferenceTest {
     private val g = table.group(table.groupOf(t))
     private val h = table.group(table.groupOf(v))
     private val atoms = listOf(TaintMark.ZERO, t, u, v, g, h)
-    private val grouped = ApMode(true, Direction.FORWARD, 1, markMode = MarkMode.GROUP)
     private val full = ApMode(false, Direction.BACKWARD, 1)
 
     private fun referenceAtom(table: MarkTable, mark: TaintMark): TaintMark = when (val key = table.key(mark)) {
@@ -55,30 +54,14 @@ class GroupNormalizationReferenceTest {
         atoms.filterIndexed { index, _ -> mask and (1 shl index) != 0 }
     }
 
-    @Test fun `all typed atom and public set projections match scalar reference`() {
+    @Test fun `all typed atoms keep their FULL runtime identity`() {
         for (atom in atoms) {
-            assertEquals(referenceAtom(table, atom), table.runtimeAtom(atom, MarkMode.GROUP))
             if (table.key(atom) is MarkAtomKey.Group) {
                 assertFailsWith<IllegalArgumentException> { table.runtimeAtom(atom, MarkMode.FULL) }
             } else {
                 assertEquals(atom, table.runtimeAtom(atom, MarkMode.FULL))
             }
         }
-        for (members in subsets()) {
-            val input = MarkSet(members.asReversed().flatMap { listOf(it.id, it.id) }.toIntArray())
-            val expected = members.map { referenceAtom(table, it) }.toSet()
-            val result = m.runtimeMarks(input, grouped)
-            assertEquals(expected, result.ids.map(::TaintMark).toSet())
-            assertSame(result, m.runtimeMarks(MarkSet(result.ids), grouped), "Public unchanged sets still intern")
-            assertSame(input, m.runtimeMarks(input, full), "FULL set projection retains its existing identity")
-            assertEquals(result, m.runtimeMarks(result, grouped))
-        }
-        val lateFull = table.full("late")
-        assertTrue(lateFull.id > g.id)
-        val groupBeforeFull = MarkSet(intArrayOf(g.id, lateFull.id))
-        assertEquals(listOf(g.id, lateFull.id), groupBeforeFull.ids.toList())
-        assertEquals(setOf(referenceAtom(table, g), referenceAtom(table, lateFull)),
-            m.runtimeMarks(groupBeforeFull, grouped).ids.map(::TaintMark).toSet())
     }
 
     @Test fun `private exclusion factories and projection match symbolic scalar denotation`() {
@@ -87,25 +70,18 @@ class GroupNormalizationReferenceTest {
             val attached = MarkExclusions.fromMarks(MarkSet(members.map { it.id }.toIntArray()), table)
             assertEquals(selectors, attached.ids.map(::TaintMark).toSet())
             atoms.forEach { assertEquals(referenceContains(table, selectors, it), it in attached) }
-            val expected = referenceNormalized(table, selectors.map { referenceAtom(table, it) })
-            val projected = attached.projected(table, MarkMode.GROUP)
-            assertEquals(expected, projected.ids.map(::TaintMark).toSet())
-            atoms.forEach { assertEquals(referenceContains(table, expected, it), it in projected) }
             assertEquals(attached, attached.withCatalog(table))
             assertEquals(attached, attached.projected(table, MarkMode.FULL))
             val detached = MarkExclusions.fromMarks(MarkSet(members.map { it.id }.toIntArray()))
-            assertEquals(expected, detached.projected(table, MarkMode.GROUP).ids.map(::TaintMark).toSet())
             assertEquals(selectors, detached.withCatalog(table).ids.map(::TaintMark).toSet())
         }
     }
 
-    @Test fun `foreign GROUP projection keeps numeric remap while FULL attachment rejects foreign catalog`() {
+    @Test fun `FULL attachment rejects foreign catalog`() {
         val foreign = MarkTable(declarations)
         val foreignV = foreign.full("V") // atom 1, while atom 1 is T in the target table
         val foreignH = foreign.group(foreign.groupOf(foreignV)) // atom 2, target U
         val attached = MarkExclusions.fromMarks(MarkSet(listOf(foreignV, foreignH).map { it.id }.toIntArray()), foreign)
-        val expected = referenceNormalized(table, attached.ids.map { referenceAtom(table, TaintMark(it)) })
-        assertEquals(expected, attached.projected(table, MarkMode.GROUP).ids.map(::TaintMark).toSet())
         assertFailsWith<IllegalArgumentException> { attached.withCatalog(table) }
         assertFailsWith<IllegalArgumentException> { attached.projected(table, MarkMode.FULL) }
         // Empty exclusions have no catalog even if a caller supplied one.
@@ -113,7 +89,7 @@ class GroupNormalizationReferenceTest {
     }
 
     @Test fun `group exclusion covers a later first use but finite FULL set never covers a group`() {
-        val symbolic = MarkExclusions.fromMarks(MarkSet.of(g), table).projected(table, MarkMode.GROUP)
+        val symbolic = MarkExclusions.fromMarks(MarkSet.of(g), table)
         val finite = MarkExclusions.fromMarks(MarkSet(listOf(t, u).map { it.id }.toIntArray()), table)
         val late = table.full("late")
         assertTrue(late in symbolic)
@@ -123,30 +99,12 @@ class GroupNormalizationReferenceTest {
         assertEquals(setOf(t, u), finite.ids.map(::TaintMark).toSet())
     }
 
-    @Test fun `runtime fact still maps every TAINT leaf and forces existing headers`() {
+    @Test fun `runtime fact keeps a FULL taint fact`() {
         val f = m.accessors.index(FieldAccessor("Box", "f", "Box"))
         val exclusion = ExclusionSet.Concrete(intArrayOf(f))
         val root = m.taintAlg.leafNode(m.taintLeaves(MarkSet(intArrayOf(t.id, h.id)),
             MarkSet(intArrayOf(u.id, v.id))))
         val input = m.taintTree(AccessPathBase.Argument(0), Layer.NORMAL, root, exclusion, Tail.ANY_TAINT)
-        val projected = assertIs<TaintTree>(m.runtimeFact(input, grouped))
-        assertEquals(Layer.DEMAND, projected.layer)
-        assertEquals(input.base, projected.base)
-        assertEquals(input.exclusion, projected.exclusion)
-        assertEquals(input.anyTail, projected.anyTail)
-        val leaves = ApOps(m).leaves(projected).toList()
-        for (tail in listOf(Tail.EXACT, Tail.ANY_TAINT)) {
-            assertEquals(setOf(g, h), leaves.filter { it.fact.tail == tail }
-                .map { (it.fact.mark as MarkSlot.Concrete).mark }.toSet())
-        }
         assertSame(input, m.runtimeFact(input, full))
-        val flow = m.flowTree(STATIC, Layer.NORMAL, exclusion,
-            MarkExclusions.fromMarks(MarkSet(listOf(t, h).map { it.id }.toIntArray()), table), FlowAlgebra.LEAF_NODE, Tail.STAR)
-        val projectedFlow = assertIs<FlowTree>(m.runtimeFact(flow, grouped))
-        assertEquals(Layer.DEMAND, projectedFlow.layer)
-        assertEquals(flow.tail, projectedFlow.tail)
-        assertEquals(flow.exclusion, projectedFlow.exclusion)
-        assertSame(flow.root, projectedFlow.root)
-        assertEquals(setOf(g, h), projectedFlow.markExclusion.ids.map(::TaintMark).toSet())
     }
 }

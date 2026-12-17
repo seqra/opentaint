@@ -6,7 +6,6 @@ import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.access.FactAp
 import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.interp.CallStage
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.interp.StageKind
 import org.opentaint.dataflow.configuration.jvm.AssignMark
 import org.opentaint.dataflow.configuration.jvm.Result
@@ -42,19 +41,19 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
 
     private fun assertStatementInputs(owner: JIRInterpreter, method: JIRMethod, at: JIRInst) {
         val forms = owner.forms(key(method))
-        for (view in RuleView.entries) for (direction in Direction.entries) {
-            val compiled = forms.statement(direction, at, view)
+        for (direction in Direction.entries) {
+            val compiled = forms.statement(direction, at)
             val inputs = compiled.touched + compiled.typeFilters.keys + compiled.resultFilters.keys
-            for (base in inputs) assertTrue(forms.isBaseRelevant(direction, at, base, view),
-                "$direction/$view omitted compiled statement input $base at $at")
-            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Zero, view), "ZERO at $at")
+            for (base in inputs) assertTrue(forms.isBaseRelevant(direction, at, base),
+                "$direction omitted compiled statement input $base at $at")
+            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Zero), "ZERO at $at")
         }
     }
 
     private fun assertCallInputs(owner: JIRInterpreter, method: JIRMethod, at: JIRInst) {
         val forms = owner.forms(key(method))
-        for (view in RuleView.entries) for (direction in Direction.entries) {
-            val plan = forms.call(direction, at, checkNotNull(at.callExpr), view)
+        for (direction in Direction.entries) {
+            val plan = forms.call(direction, at, checkNotNull(at.callExpr))
             // Internal BOUND/REWRITTEN positions are not caller coordinates.
             // Generic reverse forms retain former internal touched bases too.
             // The outer call gate admits only plan.touched before selecting its entry stages.
@@ -63,15 +62,15 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
                 .flatMap { it.summary.touched + it.summary.typeFilters.keys + it.summary.resultFilters.keys }
                 .toSet().intersect(plan.touched)
             assertTrue(inputs.isNotEmpty(), "Expected a compiled external entry binding at $at")
-            for (base in inputs + plan.touched) assertTrue(forms.isBaseRelevant(direction, at, base, view),
-                "$direction/$view omitted compiled call-entry input $base at $at")
-            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.ClassStatic, view))
-            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Zero, view))
-            assertFalse(forms.isBaseRelevant(direction, at, unrelated, view))
+            for (base in inputs + plan.touched) assertTrue(forms.isBaseRelevant(direction, at, base),
+                "$direction omitted compiled call-entry input $base at $at")
+            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.ClassStatic))
+            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Zero))
+            assertFalse(forms.isBaseRelevant(direction, at, unrelated))
         }
     }
 
-    @Test fun `statement footprint includes compiled read write cast return and throw inputs in both views`(): Unit {
+    @Test fun `statement footprint includes compiled read write cast return and throw inputs`(): Unit {
         var statements = 0
         for (name in listOf("copy", "fieldRead", "fieldWrite", "fieldToField", "staticRead", "staticWrite",
             "arrayRead", "arrayWrite", "cast", "binary", "selfRead", "selfWrite", "throwValue")) {
@@ -80,8 +79,8 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
             for (at in method.instList.instructions) {
                 if (at.callExpr != null || at is JMethodBoundaryInst) continue
                 assertStatementInputs(interp, method, at)
-                for (view in RuleView.entries) for (direction in Direction.entries)
-                    assertFalse(forms.isBaseRelevant(direction, at, unrelated, view), "Unrelated base at $at")
+                for (direction in Direction.entries)
+                    assertFalse(forms.isBaseRelevant(direction, at, unrelated), "Unrelated base at $at")
                 statements++
             }
         }
@@ -104,13 +103,13 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
             "The receiver must be distinct from explicit call arguments")
         assertTrue(checkNotNull(at.callExpr).args.none { accessPathBase(it) == result },
             "The result must be absent from call operands")
-        for (view in RuleView.entries) {
-            assertTrue(forms.isBaseRelevant(Direction.FORWARD, at, receiver, view))
-            assertTrue(forms.isBaseRelevant(Direction.BACKWARD, at, result, view))
+        run {
+            assertTrue(forms.isBaseRelevant(Direction.FORWARD, at, receiver))
+            assertTrue(forms.isBaseRelevant(Direction.BACKWARD, at, result))
         }
     }
 
-    @Test fun `static read source observes ZERO and its lhs in both directions and views`(): Unit {
+    @Test fun `static read source observes ZERO and its lhs in both directions`(): Unit {
         val method = method("staticRead")
         val at = method.instList.instructions.filterIsInstance<JIRAssignInst>().first { it.rhv is JIRFieldRef }
         val rules = object : TaintRulesProvider by NoTaintRules {
@@ -120,14 +119,14 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
         val owner = interp(rules)
         val lhs = assertNotNull(accessPathBase(at.lhv))
         val forms = owner.forms(key(method))
-        for (view in RuleView.entries) {
-            val forward = forms.statement(Direction.FORWARD, at, view)
+        run {
+            val forward = forms.statement(Direction.FORWARD, at)
             assertTrue(forward.edges.any { it.isSource && it.edge.from.base == AccessPathBase.Zero && it.edge.to.base == lhs })
-            val backward = forms.statement(Direction.BACKWARD, at, view)
+            val backward = forms.statement(Direction.BACKWARD, at)
             assertTrue(backward.edges.any { it.isSource && it.edge.from.base == lhs })
             for (direction in Direction.entries) {
-                assertTrue(forms.isBaseRelevant(direction, at, lhs, view))
-                assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Zero, view))
+                assertTrue(forms.isBaseRelevant(direction, at, lhs))
+                assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Zero))
             }
         }
         assertStatementInputs(owner, method, at)
@@ -140,14 +139,14 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
         val forms = owner.forms(key(method))
         val alias = AccessPathBase.Argument(0)
         val rhs = assertNotNull(accessPathBase(at.rhv as JIRValue))
-        for (view in RuleView.entries) {
-            val forward = forms.statement(Direction.FORWARD, at, view)
+        run {
+            val forward = forms.statement(Direction.FORWARD, at)
             assertTrue(forward.edges.any { it.edge.from.base == rhs && it.edge.to.base == alias && it.edge.to.path.size == 2 })
             assertFalse(alias in forward.touched, "The alias is a generated target, not an ordinary write input")
-            assertFalse(forms.isBaseRelevant(Direction.FORWARD, at, alias, view))
-            val backward = forms.statement(Direction.BACKWARD, at, view)
+            assertFalse(forms.isBaseRelevant(Direction.FORWARD, at, alias))
+            val backward = forms.statement(Direction.BACKWARD, at)
             assertTrue(backward.edges.any { it.edge.from.base == alias && it.edge.to.base == rhs })
-            assertTrue(forms.isBaseRelevant(Direction.BACKWARD, at, alias, view))
+            assertTrue(forms.isBaseRelevant(Direction.BACKWARD, at, alias))
         }
         assertStatementInputs(owner, method, at)
     }
@@ -160,16 +159,16 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
         val alias = AccessPathBase.Argument(0)
         assertTrue(checkNotNull(at.callExpr).args.none { accessPathBase(it) == alias })
         assertTrue(accessPathBase(assertIs<JIRAssignInst>(at).lhv) != alias)
-        for (view in RuleView.entries) {
-            val forward = forms.call(Direction.FORWARD, at, checkNotNull(at.callExpr), view)
+        run {
+            val forward = forms.call(Direction.FORWARD, at, checkNotNull(at.callExpr))
             val aliases = forward.stages.filterIsInstance<CallStage.Edges>().filter { it.kind == StageKind.ALIASES }
             assertTrue(aliases.flatMap { it.summary.edges }.any { it.edge.to.base == alias })
-            assertFalse(forms.isBaseRelevant(Direction.FORWARD, at, alias, view))
-            val backward = forms.call(Direction.BACKWARD, at, checkNotNull(at.callExpr), view)
+            assertFalse(forms.isBaseRelevant(Direction.FORWARD, at, alias))
+            val backward = forms.call(Direction.BACKWARD, at, checkNotNull(at.callExpr))
             assertTrue(backward.stages.filterIsInstance<CallStage.Edges>().any { stage ->
                 stage.from == backward.entry && stage.summary.edges.any { it.edge.from.base == alias }
             })
-            assertTrue(forms.isBaseRelevant(Direction.BACKWARD, at, alias, view))
+            assertTrue(forms.isBaseRelevant(Direction.BACKWARD, at, alias))
         }
         assertCallInputs(owner, method, at)
     }
@@ -179,22 +178,22 @@ class JIRBaseRelevanceTest : BidiJIRTestUtils() {
         val method = method("instanceCall", callOwner)
         val at = method.instList.instructions.first { it.callExpr?.method?.method?.name == "instance" }
         val forms = interp(rules).forms(key(method))
-        for (view in RuleView.entries) for (direction in Direction.entries) {
-            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Argument(0), view))
-            assertFalse(forms.isBaseRelevant(direction, at, unrelated, view))
+        for (direction in Direction.entries) {
+            assertTrue(forms.isBaseRelevant(direction, at, AccessPathBase.Argument(0)))
+            assertFalse(forms.isBaseRelevant(direction, at, unrelated))
         }
         assertTrue(rules.queries.isEmpty(), "A base footprint must not build the call plan")
         forms.call(Direction.FORWARD, at, checkNotNull(at.callExpr))
         assertTrue(rules.queries.isNotEmpty(), "The provider control must observe actual plan construction")
     }
 
-    @Test fun `all physical method boundaries remain relevant for every base and view`(): Unit {
+    @Test fun `all physical method boundaries remain relevant for every base`(): Unit {
         val method = method("copy")
         val forms = interp.forms(key(method))
         val boundaries = method.instList.instructions.filterIsInstance<JMethodBoundaryInst>()
         assertEquals(3, boundaries.size)
-        for (at in boundaries) for (view in RuleView.entries) for (direction in Direction.entries)
+        for (at in boundaries) for (direction in Direction.entries)
             for (base in listOf(AccessPathBase.Zero, AccessPathBase.Return, AccessPathBase.ClassStatic, unrelated))
-                assertTrue(forms.isBaseRelevant(direction, at, base, view), "$direction/$view $base at $at")
+                assertTrue(forms.isBaseRelevant(direction, at, base), "$direction $base at $at")
     }
 }

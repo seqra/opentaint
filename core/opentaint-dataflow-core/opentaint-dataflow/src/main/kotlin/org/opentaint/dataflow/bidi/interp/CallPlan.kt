@@ -5,7 +5,6 @@ import org.opentaint.dataflow.bidi.ap.Cleaner
 import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.bidi.ap.TaintMark
 import org.opentaint.dataflow.util.Cancellation
-import org.opentaint.dataflow.bidi.ap.GroupId
 import org.opentaint.dataflow.bidi.ap.Layer
 import org.opentaint.dataflow.bidi.ap.MarkTable
 import org.opentaint.dataflow.bidi.ap.MethodKey
@@ -37,43 +36,6 @@ sealed interface Guard {
          * Later FULL/native calls keep their existing classifier and guard. */
         fun admits(run1: Boolean, noEffect: Boolean?, layer: Layer): Boolean =
             if (run1) noEffect != true else admits(checkNotNull(noEffect), layer)
-    }
-}
-
-private data class ReturnGroupKey(val base: AccessPathBase, val group: GroupId)
-
-private fun returnGroupKey(step: CleanStep, marks: MarkTable): ReturnGroupKey? {
-    val cleaner = (step as? CleanStep.Clean)?.cleaner ?: return null
-    when (cleaner.base) {
-        AccessPathBase.Zero, AccessPathBase.ClassStatic -> return null
-        is AccessPathBase.CleanerTemporary -> return null
-        else -> Unit
-    }
-    val atom = cleaner.mark ?: return null
-    val group = marks.groupId(atom) ?: return null
-    return ReturnGroupKey(cleaner.base, group)
-}
-
-/** Raw indices stay stable; each invocation selects the first equal key in its own suffix. */
-internal class ReturnGroupSchedule private constructor(private val previous: IntArray) {
-    val size: Int get() = previous.size
-    fun execute(step: Int, firstStep: Int): Boolean = previous[step] < firstStep
-
-    companion object {
-        fun compile(raw: List<CleanStep>, marks: MarkTable): ReturnGroupSchedule? {
-            val previous = IntArray(raw.size) { -1 }
-            val last = HashMap<ReturnGroupKey, Int>()
-            var hasDuplicate = false
-            raw.forEachIndexed { index, step ->
-                val key = returnGroupKey(step, marks)
-                if (key == null) last.clear()
-                else {
-                    previous[index] = last.put(key, index) ?: -1
-                    hasDuplicate = hasDuplicate || previous[index] >= 0
-                }
-            }
-            return if (hasDuplicate) ReturnGroupSchedule(previous) else null
-        }
     }
 }
 
@@ -163,25 +125,17 @@ sealed interface CallStage {
         override val from: CallPoint,
         override val to: CallPoint,
         val steps: List<CleanStep>,
-        internal val returnGroupSchedule: ReturnGroupSchedule?,
         internal val returnFullCleanupSchedule: ReturnFullCleanupSchedule?,
     ) : CallStage {
         constructor(from: CallPoint, to: CallPoint, steps: List<CleanStep>) :
-            this(from, to, ownedList(steps), null, null)
+            this(from, to, ownedList(steps), null)
 
         companion object {
             /** FULL forms may be shared by later runs; only the run-1 owner executes this metadata. */
             fun run1FullReturnRewriter(steps: List<CleanStep>, marks: MarkTable): Actions {
                 val raw = ownedList(steps)
-                return Actions(CallPoint.RETURNED, CallPoint.REWRITTEN, raw, null,
-                    ReturnFullCleanupSchedule.compile(raw, marks))
-            }
-
-            /** Only forward GROUP return rewriters use this factory, after ordinary lowering. */
-            fun run1GroupReturnRewriter(steps: List<CleanStep>, marks: MarkTable): Actions {
-                val raw = ownedList(steps)
                 return Actions(CallPoint.RETURNED, CallPoint.REWRITTEN, raw,
-                    ReturnGroupSchedule.compile(raw, marks), null)
+                    ReturnFullCleanupSchedule.compile(raw, marks))
             }
         }
 

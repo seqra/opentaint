@@ -8,7 +8,6 @@ import org.opentaint.dataflow.bidi.interp.CallPlan
 import org.opentaint.dataflow.bidi.interp.FormsCache
 import org.opentaint.dataflow.bidi.interp.MethodForms
 import org.opentaint.dataflow.bidi.interp.RuleStatement
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.interp.StatementSummary
 import org.opentaint.dataflow.bidi.interp.ExitRules
 import org.opentaint.dataflow.jvm.ap.ifds.analysis.forEachAliasPathAtStatement
@@ -36,11 +35,11 @@ class JIRMethodForms internal constructor(
 ) : MethodForms {
     private val plans = FormsCache<CallPlan>(entry.size, entry.shared.formReferences) { it.reversed() }
     private val initial = FormsCache<RuleStatement>(1, entry.shared.formReferences) { it.reversed() }
-    // Metadata is independent of mark/view and does not retain compiled rules.
+    // Metadata is independent of marks and does not retain compiled rules.
     private val forwardBases = ConcurrentHashMap<Int, Set<AccessPathBase>>()
     private val backwardBases = ConcurrentHashMap<Int, Set<AccessPathBase>>()
 
-    override fun isBaseRelevant(direction: Direction, s: CommonInst, base: AccessPathBase, view: RuleView): Boolean {
+    override fun isBaseRelevant(direction: Direction, s: CommonInst, base: AccessPathBase): Boolean {
         if (base == AccessPathBase.Zero || s is JMethodBoundaryInst) return true
         val cache = if (direction == Direction.FORWARD) forwardBases else backwardBases
         return base in cache.computeIfAbsent(entry.index(s)) { footprint(s as JIRInst, direction) }
@@ -74,12 +73,7 @@ class JIRMethodForms internal constructor(
     override fun statement(direction: Direction, s: CommonInst) = withStatement(direction, s) { it }
 
     override fun <R> withStatement(direction: Direction, s: CommonInst, use: (StatementSummary) -> R): R =
-        withStatement(direction, s, RuleView.FULL, use)
-
-    override fun statement(direction: Direction, s: CommonInst, view: RuleView) = withStatement(direction, s, view) { it }
-
-    override fun <R> withStatement(direction: Direction, s: CommonInst, view: RuleView, use: (StatementSummary) -> R): R =
-        entry.statements.withForm(entry.index(s), direction, view, {
+        entry.statements.withForm(entry.index(s), direction, {
             JIRStatementForms(interp.manager, interp.typeFilters,
                 aliasPaths = { at, base -> buildList {
                     entry.aliasAnalysis?.forEachAliasPathAtStatement(at, base) { alias, path ->
@@ -88,7 +82,7 @@ class JIRMethodForms internal constructor(
                         }
                     }
                 } },
-                readSources = { builder, at -> interp.ruleForms(view).readSources(builder, at,
+                readSources = { builder, at -> interp.ruleForms.readSources(builder, at,
                     FormKey(entry.shared.formOwner, key.method, null, at)) },
                 formOwner = entry.shared.formOwner).build(s as JIRInst)
         }, use)
@@ -96,13 +90,8 @@ class JIRMethodForms internal constructor(
     override fun call(direction: Direction, s: CommonInst, call: CommonCallExpr) = withCall(direction, s, call) { it }
 
     override fun <R> withCall(direction: Direction, s: CommonInst, call: CommonCallExpr, use: (CallPlan) -> R): R =
-        withCall(direction, s, call, RuleView.FULL, use)
-
-    override fun call(direction: Direction, s: CommonInst, call: CommonCallExpr, view: RuleView) = withCall(direction, s, call, view) { it }
-
-    override fun <R> withCall(direction: Direction, s: CommonInst, call: CommonCallExpr, view: RuleView, use: (CallPlan) -> R): R =
-        plans.withForm(entry.index(s), direction, view, {
-            JIRCallPlanBuilder(interp.manager, interp.ruleForms(view), interp.checker, interp.typeFilters,
+        plans.withForm(entry.index(s), direction, {
+            JIRCallPlanBuilder(interp.manager, interp.ruleForms, interp.checker, interp.typeFilters,
                 key, s as JIRInst, call as JIRCallExpr, interp.callResolver::resolve, interp.epResolver,
                 entry.lambdas, aliasAnalysis = entry.aliasAnalysis,
                 defaultGetModel = interp.defaultGetModel, formOwner = entry.shared.formOwner,
@@ -112,22 +101,13 @@ class JIRMethodForms internal constructor(
 
     override fun entryRules(direction: Direction) = withEntryRules(direction) { it }
 
-    override fun <R> withEntryRules(direction: Direction, use: (RuleStatement) -> R): R = withEntryRules(direction, RuleView.FULL, use)
-
-    override fun entryRules(direction: Direction, view: RuleView) = withEntryRules(direction, view) { it }
-
-    override fun <R> withEntryRules(direction: Direction, view: RuleView, use: (RuleStatement) -> R): R =
-        initial.withForm(0, direction, view, { JIRBoundaryForms.entryRules(interp, entry, key, view = view) }, use)
+    override fun <R> withEntryRules(direction: Direction, use: (RuleStatement) -> R): R =
+        initial.withForm(0, direction, { JIRBoundaryForms.entryRules(interp, entry, key) }, use)
 
     override fun exitRules(direction: Direction, exit: CommonInst) = withExitRules(direction, exit) { it }
 
     override fun <R> withExitRules(direction: Direction, exit: CommonInst, use: (ExitRules) -> R): R =
-        withExitRules(direction, exit, RuleView.FULL, use)
-
-    override fun exitRules(direction: Direction, exit: CommonInst, view: RuleView) = withExitRules(direction, exit, view) { it }
-
-    override fun <R> withExitRules(direction: Direction, exit: CommonInst, view: RuleView, use: (ExitRules) -> R): R =
-        entry.exits.withForm(entry.index(exit), direction, view, {
-            JIRBoundaryForms.exitRules(interp, entry, key, exit, entryRules(Direction.FORWARD, view), view = view)
+        entry.exits.withForm(entry.index(exit), direction, {
+            JIRBoundaryForms.exitRules(interp, entry, key, exit, entryRules(Direction.FORWARD))
         }, use)
 }

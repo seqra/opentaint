@@ -12,7 +12,7 @@ class KilledStaticExitCaptureTest {
     @Test fun `normal exit input is retained as guidance after its executable image is killed`() {
         MethodAnalysisFixtures().use { f ->
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
-            val mark = MarkSlot.Concrete(f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP))
+            val mark = MarkSlot.Concrete(f.mark("T"))
             val original = f.manager.initial(f.pattern(AccessPathBase.Argument(0), tail = Tail.STAR, mark = mark))
             val value = f.fact(STATIC, path, Tail.EXACT, mark, layer = Layer.DEMAND)
             f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))
@@ -31,7 +31,7 @@ class KilledStaticExitCaptureTest {
         MethodAnalysisFixtures().use { f ->
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
             val original = f.manager.zero
-            val value = f.fact(STATIC, path, Tail.EXACT, MarkSlot.Concrete(f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP)), layer = Layer.DEMAND)
+            val value = f.fact(STATIC, path, Tail.EXACT, MarkSlot.Concrete(f.mark("T")), layer = Layer.DEMAND)
             val operation = OperationId(FormKey(FormOwner(), f.key.method, f.key, f.inst(2)))
             val at = OperationInput(ResumeSite.BoundaryInput(operation, false), original, Reach.NORMAL)
             val actor = f.core()
@@ -53,7 +53,7 @@ class KilledStaticExitCaptureTest {
         MethodAnalysisFixtures().use { f ->
             val cls = f.manager.accessors.index(ClassStaticAccessor("C"))
             val from = listOf(cls, f.field("f")); val to = listOf(cls, f.field("g"))
-            val mark = MarkSlot.Concrete(f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP))
+            val mark = MarkSlot.Concrete(f.mark("T"))
             val original = f.manager.initial(f.pattern(AccessPathBase.Argument(0), tail = Tail.STAR, mark = mark))
             val value = f.fact(STATIC, from, Tail.STAR, mark, layer = Layer.DEMAND)
             val transfer = starEdge(STATIC, from, STATIC, to)
@@ -72,7 +72,7 @@ class KilledStaticExitCaptureTest {
     @Test fun `exceptional boundary does not create normal guidance candidates`() {
         MethodAnalysisFixtures(listOf(listOf(1, 2), emptyList(), emptyList()), normalExit = 1, exceptionalExit = 2).use { f ->
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
-            val value = f.fact(STATIC, path, Tail.EXACT, MarkSlot.Concrete(f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP)), layer = Layer.DEMAND)
+            val value = f.fact(STATIC, path, Tail.EXACT, MarkSlot.Concrete(f.mark("T")), layer = Layer.DEMAND)
             val operation = OperationId(FormKey(FormOwner(), f.key.method, f.key, f.inst(2)))
             val actor = f.core()
             actor.emitOperationResult(OperationInput(ResumeSite.BoundaryInput(operation, false), f.manager.zero, Reach.NORMAL),
@@ -84,7 +84,7 @@ class KilledStaticExitCaptureTest {
     @Test fun `late boundary resume is captured without normal exit rescheduling`() {
         MethodAnalysisFixtures().use { f ->
             val path = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("f"))
-            val mark = MarkSlot.Concrete(f.manager.marks.runtimeAtom(f.mark("T"), MarkMode.GROUP))
+            val mark = MarkSlot.Concrete(f.mark("T"))
             val initial = f.manager.initial(f.pattern(STATIC, path, Tail.STAR, mark))
             val value = f.fact(STATIC, path, Tail.STAR, mark, layer = Layer.DEMAND)
             f.exitRules(2, ExitRules(RuleStatement(StatementSummary(setOf(STATIC), emptyList(), emptyMap()), emptyList()), false, emptySet()))

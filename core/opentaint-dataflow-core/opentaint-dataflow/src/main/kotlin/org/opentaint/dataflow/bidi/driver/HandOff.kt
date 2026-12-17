@@ -29,7 +29,7 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
             check(result.status == RunStatus.COMPLETE) { "A hand-off needs a complete run" }
             shared.cancellation.checkpoint()
             val counts = LinkedHashMap<MethodKey, Int>()
-            val (demand, seeds) = if (!config.run1 && config.mode.markMode == MarkMode.FULL)
+            val (demand, seeds) = if (!config.run1)
                 toCompacted(config, result, shared, counts)
             else if (config.direction == Direction.FORWARD)
                 toBackward(result, shared, counts, config.run1) else toForward(result, shared, counts)
@@ -222,29 +222,4 @@ internal fun sinkSeedsFor(sink: SinkRule, method: MethodKey, at: CommonInst): Li
         listOf(Seed.PredicateSink(checkNotNull(sink.occurrenceId), method, at))
     sink.predicate != null -> emptyList()
     else -> sink.seedPatterns().map { Seed.Sink(sink.rule, method, at, it) }
-}
-
-/** GROUP evaluation must retain the original FULL seed patterns, as before.
- * Read the existing full form; do not keep a second seed or rule cache. */
-internal fun fullSinkSeedsFor(shared: SharedObjects, sink: SinkRule,
-                              method: MethodKey, at: CommonInst): List<Seed> {
-    val seeds = LinkedHashSet<Seed>()
-    withSinksAt(shared, method, at) { sinks ->
-        for (full in sinks) {
-            shared.cancellation.checkpoint()
-            if (full.rule == sink.rule) seeds += sinkSeedsFor(full, method, at)
-        }
-    }
-    return seeds.toList()
-}
-
-/** Existing full-form lookup used by sink handoff before terminal reporting. */
-private fun withSinksAt(shared: SharedObjects, key: MethodKey, statement: CommonInst,
-                       use: (List<SinkRule>) -> Unit) {
-    val forms = shared.contexts.forms(key)
-    val call = shared.language.getCallExpr(statement)
-    if (call != null) forms.withCall(Direction.FORWARD, statement, call) { use(it.sinks) }
-    else if (shared.interpreter.exitNodes(key).any {
-        shared.cancellation.checkpoint(); it.node == statement
-    }) forms.withExitRules(Direction.FORWARD, statement) { use(it.rules.sinks) }
 }

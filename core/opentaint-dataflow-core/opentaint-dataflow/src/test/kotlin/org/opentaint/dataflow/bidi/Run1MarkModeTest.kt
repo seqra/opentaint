@@ -18,31 +18,6 @@ class Run1MarkModeTest {
         TestMark("U", MarkGroupKey.Rule("one rule")),
     )
 
-    @Test fun `flag accepts exactly GROUP and FULL and each run keeps the selected immutable value`() {
-        assertEquals(MarkMode.FULL, readRun1MarkMode(null))
-        assertEquals(MarkMode.GROUP, readRun1MarkMode("GROUP"))
-        assertEquals(MarkMode.FULL, readRun1MarkMode("FULL"))
-        assertEquals(readRun1MarkMode("FULL"), readRun1MarkMode(null))
-        assertEquals(MarkMode.FULL, ApMode(true, Direction.FORWARD, 1).markMode)
-        assertEquals(MarkMode.FULL, org.opentaint.dataflow.bidi.driver.AnalysisEnd(
-            RunStatus.COMPLETE, 1, Direction.FORWARD,
-            org.opentaint.dataflow.bidi.driver.EndReason.POLICY).run1MarkMode)
-        for (invalid in listOf("", "full", "GROUP ", "false")) {
-            assertTrue(assertFailsWith<IllegalStateException> { readRun1MarkMode(invalid) }
-                .message.orEmpty().contains("use GROUP or FULL"))
-        }
-        FiniteProgramFixtures().use { f ->
-            for (selected in MarkMode.entries) for (index in 1..5) {
-                val config = RunConfig(index, maxOf(1, index - 1),
-                    if (index == 1) null else DemandStore.Builder(f.ap).build(),
-                    f.records, SeedIndex.EMPTY, emptyList(), run1MarkMode = selected)
-                assertEquals(if (index == 1) selected else MarkMode.FULL, config.mode.markMode)
-                assertEquals(selected, config.run1MarkMode)
-                assertEquals(index == 1, config.mode.run1)
-            }
-        }
-    }
-
     @Test fun `default static service preserves same owner FULL identities`() {
         FiniteProgramFixtures(markDeclarations = declarations).use { f ->
             val t = f.mark("T"); val u = f.mark("U")
@@ -55,7 +30,6 @@ class Run1MarkModeTest {
             fun atoms(service: Run1StaticService) = listOf(fact, other)
                 .flatMap { service.slices(it) }.fold(MarkSet.EMPTY) { acc, slice -> acc + slice.groups }
             assertEquals(MarkSet.of(t) + u, atoms(Run1StaticService(f.ap)))
-            assertEquals(1, atoms(Run1StaticService(f.ap, MarkMode.GROUP)).size)
         }
     }
 
@@ -118,37 +92,24 @@ class Run1MarkModeTest {
             val t = f.mark("T"); val u = f.mark("U")
             fun pattern(mark: TaintMark) = Pattern(PathFact(x, emptyList(), Tail.EXACT, MarkSlot.Concrete(mark)),
                 ExclusionSet.Empty)
-            for (selected in MarkMode.entries) {
-                val mode = ApMode(true, Direction.FORWARD, 1, selected)
-                val input = f.ops.runtimeFact(f.ap.factsOf(pattern(t).fact, ExclusionSet.Empty, Layer.DEMAND), mode)
-                val initial = f.ap.initial(f.ops.leaves(input).single())
-                val match = f.ops.checkMark(input, pattern(u), mode)
-                if (selected == MarkMode.GROUP) assertIs<MarkCheck.Holds>(match)
-                else assertSame(MarkCheck.None, match)
-                val cleanT = CollectingOut(); val cleanU = CollectingOut()
-                f.ops.clean(input, Cleaner(x, null, CleanReach.EXACT, t), mode, cleanT)
-                f.ops.clean(input, Cleaner(x, null, CleanReach.EXACT, u), mode, cleanU)
-                if (selected == MarkMode.FULL) {
-                    assertEquals(listOf(input), cleanU.results)
-                    assertTrue(cleanT.results.isEmpty())
-                } else {
-                    val group = input as TaintTree
-                    val protected = group.withProtection(group.root)
-                    assertEquals(listOf<Facts>(protected), cleanU.results)
-                    assertEquals(listOf<Facts>(protected), cleanT.results)
-                }
-                val generated = CollectingOut()
-                f.ops.applyEdge(Reach.NORMAL, f.ap.zero,
-                    PathEdge(ZERO_FACT, pattern(t).fact,
-                        ExclusionSet.Empty), false, mode, generated)
-                assertTrue(generated.results.isNotEmpty())
-                // FULL keeps its ordinary computed layer. GROUP projection
-                // changes concrete results to DEMAND.
-                assertTrue(generated.results.all { it.layer == if (selected == MarkMode.GROUP) Layer.DEMAND else Layer.NORMAL })
-                val atom = f.ap.marks.runtimeAtom(t, selected)
-                assertEquals(setOf(atom), generated.results.flatMap { f.ops.leaves(it).toList() }
-                    .map { (it.fact.mark as MarkSlot.Concrete).mark }.toSet())
-            }
+            val mode = ApMode(true, Direction.FORWARD, 1)
+            val input = f.ops.runtimeFact(f.ap.factsOf(pattern(t).fact, ExclusionSet.Empty, Layer.DEMAND), mode)
+            val match = f.ops.checkMark(input, pattern(u), mode)
+            assertSame(MarkCheck.None, match)
+            val cleanT = CollectingOut(); val cleanU = CollectingOut()
+            f.ops.clean(input, Cleaner(x, null, CleanReach.EXACT, t), mode, cleanT)
+            f.ops.clean(input, Cleaner(x, null, CleanReach.EXACT, u), mode, cleanU)
+            assertEquals(listOf(input), cleanU.results)
+            assertTrue(cleanT.results.isEmpty())
+            val generated = CollectingOut()
+            f.ops.applyEdge(Reach.NORMAL, f.ap.zero,
+                PathEdge(ZERO_FACT, pattern(t).fact,
+                    ExclusionSet.Empty), false, mode, generated)
+            assertTrue(generated.results.isNotEmpty())
+            // FULL keeps its ordinary computed layer.
+            assertTrue(generated.results.all { it.layer == Layer.NORMAL })
+            assertEquals(setOf(t), generated.results.flatMap { f.ops.leaves(it).toList() }
+                .map { (it.fact.mark as MarkSlot.Concrete).mark }.toSet())
         }
     }
 
@@ -185,7 +146,7 @@ class Run1MarkModeTest {
                     f.pattern(ret, tail = Tail.ANY_TAINT, mark = MarkSlot.Concrete(mark)).fact)
             }
             f.entry(callee, RuleStatement(StatementSummary(setOf(a, b), listOf(MicroEdge.of(ZERO_KEEP)), emptyMap(), sources = listOf(SourceRuleOccurrence(occurrence, predicate, actions))), emptyList()))
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(main), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(main))
             val result = RunManager(config, f.shared, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(RunMethodHandlers(
                 MethodLocalServicesFactory(::RunMethodLocalServices), MethodCallServicesFactory(::RunMethodCallServices))))
                 .run(5.seconds)
@@ -206,7 +167,7 @@ class Run1MarkModeTest {
 
     @Test fun `FULL engine demotes static FLOW results without demoting ordinary nonstatic FLOW`() {
         MethodAnalysisFixtures().use { f ->
-            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+            val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
             val actor = f.core(config)
             val argument = AccessPathBase.Argument(0)
             val initial = f.manager.initial(f.pattern(argument, tail = Tail.STAR, mark = MarkSlot.STAR))

@@ -53,9 +53,8 @@ class GeneralFlowCoverageTest {
         assertNull(store.addAll(i, child.withProtection(child.root)).singleOrNull())
     }
 
-    @Test fun `full and group atoms keep complete initial geometry in both arrival orders`() {
-        val group = m.marks.runtimeAtom(t, MarkMode.GROUP)
-        for (atom in listOf(t, group)) for (tail in listOf(Tail.STAR)) for (flowFirst in listOf(false, true)) {
+    @Test fun `full atoms keep complete initial geometry in both arrival orders`() {
+        for (atom in listOf(t)) for (tail in listOf(Tail.STAR)) for (flowFirst in listOf(false, true)) {
             val inputE = if (tail == Tail.STAR) ExclusionSet.of(g) else ExclusionSet.Empty
             val i = initial(atom, tail, inputE)
             val counterpart = checkNotNull(flowInitialForCoverage(m, i))
@@ -97,9 +96,9 @@ class GeneralFlowCoverageTest {
         } finally { fixture.cancellation.activate() }
     }
 
-    @Test fun `typed diagonal decode keeps group and full atoms on their own premise`() {
+    @Test fun `typed diagonal decode keeps full atoms on their own premise`() {
         val u = fixture.mark("U")
-        val atoms = listOf(t, u, m.marks.runtimeAtom(t, MarkMode.GROUP))
+        val atoms = listOf(t, u)
         val e = ExclusionSet.of(g)
         val store = DiagonalRelations(m)
         val shape = checkNotNull(flowInitialForCoverage(m, initial(e = e)))

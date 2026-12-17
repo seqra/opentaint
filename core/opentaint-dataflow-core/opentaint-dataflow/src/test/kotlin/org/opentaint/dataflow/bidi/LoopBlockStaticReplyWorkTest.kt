@@ -33,8 +33,7 @@ class LoopBlockStaticReplyWorkTest {
                 staticOperation(StaticOperation.Read(operation, read))
             }.buildStage())
             f.statement(3, MicroEdgeBuilder().apply { move(x, p) }.build())
-            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL), localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
+            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)), localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
             val service = assertNotNull(actor.runnerPort.staticService)
             assertTrue(service.commit(StaticBatch().apply { writes += region }).isEmpty())
             actor.addRootZero()

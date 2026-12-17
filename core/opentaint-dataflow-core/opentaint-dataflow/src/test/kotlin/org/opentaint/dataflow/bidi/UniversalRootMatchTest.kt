@@ -53,21 +53,6 @@ class UniversalRootMatchTest {
     }
 
     @Test
-    fun `GROUP taint may change layer and marks so the generic prototype retains its fallback`() {
-        MethodAnalysisFixtures().use { f ->
-            val p = AccessPathBase.Argument(0)
-            val actual = f.fact(p, tail = Tail.EXACT, mark = MarkSlot.Concrete(f.mark("T")))
-            val j = f.pattern(p, tail = Tail.STAR, mark = MarkSlot.STAR)
-            val mode = ApMode(true, Direction.FORWARD, 1, MarkMode.GROUP)
-            val legacy = assertNotNull(f.ops.satisfying(actual, j, mode))
-            assertEquals(Layer.DEMAND, legacy.layer)
-            assertNotEquals(actual, legacy)
-            assertFalse(universal(actual, j, mode))
-            assertEquals(legacy, proposed(f.ops, actual, j, mode, false))
-        }
-    }
-
-    @Test
     fun `excluded fields concrete marks nonroot paths exact and must premises cannot use the shortcut`() {
         MethodAnalysisFixtures().use { f ->
             val p = AccessPathBase.Argument(0)

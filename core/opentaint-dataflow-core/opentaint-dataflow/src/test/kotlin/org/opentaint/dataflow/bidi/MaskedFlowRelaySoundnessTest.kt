@@ -71,7 +71,7 @@ class MaskedFlowRelaySoundnessTest {
                     val handlers=RunMethodHandlers(MethodLocalServicesFactory(::RunMethodLocalServices),
                         MethodCallServicesFactory(::RunMethodCallServices))
                     RunManager(config,owner, org.opentaint.dataflow.bidi.fixtures.StartAudit.factory(handlers),quantum=1).run(timeout).also(f.results::add)
-                },run1MarkMode=MarkMode.FULL).analyze(listOf(main))
+                }).analyze(listOf(main))
             assertEquals(RunStatus.COMPLETE,report.end.status)
             assertEquals(EndReason.NO_DEMAND_EDGE,report.end.reason)
             return Result(report.end.run,report.entries.count{!it.provisional},report.entries.size)

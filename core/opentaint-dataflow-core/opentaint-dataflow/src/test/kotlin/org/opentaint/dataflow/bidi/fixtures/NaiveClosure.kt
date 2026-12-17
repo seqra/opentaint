@@ -47,10 +47,9 @@ class NaiveClosure(
     }
 
     private val inputs = rawInputs ?: program.inputs(config)
-    // PRE_TARGETS is a labelled frozen snapshot. Only the current SELECTED
-    // oracle follows the configured mark mode instead of assuming GROUP.
-    private val groups = if (selected && config.run1 &&
-        (!targetControls || config.mode.markMode == MarkMode.GROUP)) GroupedScalarMarks(program.manager.marks) else null
+    // PRE_TARGETS is a labelled frozen snapshot that keeps the GROUP projection.
+    // The current SELECTED oracle uses FULL marks.
+    private val groups = if (selected && config.run1 && !targetControls) GroupedScalarMarks(program.manager.marks) else null
     private val reached = LinkedHashSet<MethodKey>()
     private val admittedRequests = LinkedHashMap<MethodKey, MutableMap<Pattern, MutableSet<TaintMark>>>()
     private val forward = config.direction == Direction.FORWARD
@@ -170,7 +169,7 @@ class NaiveClosure(
         check(initial.fact.tail != Tail.ANY_TAINT || (config.restricted && forward))
         work += {
             val rawStart = startFact(initial).copy(demand=initialLayer==Layer.DEMAND)
-            val value = if (targetControls && config.run1 && config.mode.markMode == MarkMode.FULL)
+            val value = if (targetControls && config.run1)
                 cover(rawStart, setOf(initial)) else rawStart
             val model = program.programMethod(method)
             val nodes = if (forward) listOf(method.statement) else buildList {
@@ -622,7 +621,7 @@ class NaiveClosure(
 
     private fun cover(value: Conclusion, premise: Set<Pattern>): Conclusion {
         var current = groups?.conclusion(value) ?: value
-        if (targetControls && config.run1 && config.mode.markMode == MarkMode.FULL) {
+        if (targetControls && config.run1) {
             if (current.fact.base == STATIC || premise.any { it.fact.base == STATIC })
                 current = current.copy(demand = true)
         }

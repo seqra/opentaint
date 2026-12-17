@@ -52,7 +52,7 @@ sealed interface MarkAtomKey {
     data class Group(val id: GroupId) : MarkAtomKey
     data class Full(val mark: ExactMark) : MarkAtomKey
 }
-enum class MarkMode { GROUP, FULL }
+enum class MarkMode { FULL }
 
 
 /** All access is under the enclosing MarkTable monitor. */
@@ -99,16 +99,8 @@ class MarkTable(private val declarations: MarkDeclarations) {
     }
     fun runtimeAtom(atom: TaintMark, mode: MarkMode): TaintMark {
         if (atom == TaintMark.ZERO) return atom
-        val key = key(atom)
-        if (mode == MarkMode.FULL) {
-            require(key !is MarkAtomKey.Group) { "An executable full fact cannot contain a group selector" }
-            return atom
-        }
-        return when (key) {
-            is MarkAtomKey.Group -> atom
-            is MarkAtomKey.Full -> group(key.mark.group)
-            MarkAtomKey.ControlZero -> atom
-        }
+        require(key(atom) !is MarkAtomKey.Group) { "An executable full fact cannot contain a group selector" }
+        return atom
     }
     fun coversAtom(guide: TaintMark, actual: TaintMark): Boolean {
         if (guide == actual) return true

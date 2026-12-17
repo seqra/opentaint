@@ -55,7 +55,7 @@ internal fun satisfyingPart(m: ApManager, a: Facts, j: Pattern, mode: ApMode, re
                 ?.let { m.flowTree(a.base, a.layer, a.exclusion, a.markExclusion, it, a.tail, a.anyKind) }
         is TaintTree -> summaryPart(m, a.root, m.taintAlg, taintTails(m, a), j, below, inside)
             ?.let { markSubPart(m, it, j, mode) }
-            ?.let { m.taintTree(a.base, if (mode.markMode == MarkMode.GROUP) Layer.DEMAND else a.layer, it, a.exclusion, a.anyTail, anyKind = a.anyKind) }
+            ?.let { m.taintTree(a.base, a.layer, it, a.exclusion, a.anyTail, anyKind = a.anyKind) }
     }
 }
 

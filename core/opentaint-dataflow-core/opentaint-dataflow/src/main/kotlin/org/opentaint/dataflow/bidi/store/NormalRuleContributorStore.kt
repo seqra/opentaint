@@ -117,7 +117,7 @@ class NormalRuleContributorStore(private val manager: ApManager) {
             manager.cancellation.checkpoint()
             val input = row.input
             val facts = input.facts ?: continue
-            if (row.key.owner.direction != Direction.FORWARD || row.key.owner.markMode != MarkMode.FULL ||
+            if (row.key.owner.direction != Direction.FORWARD ||
                 input.layer != Layer.NORMAL || facts.layer != Layer.NORMAL ||
                 !RuntimeDataDomain.packet(input.premise, facts)) continue
             check((facts is FlowTree) == input.premise.isFlow) { "A saved condition keeps the original conclusion kind" }

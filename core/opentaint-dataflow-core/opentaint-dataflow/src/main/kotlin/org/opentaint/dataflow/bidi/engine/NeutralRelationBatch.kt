@@ -73,7 +73,7 @@ class NeutralRelationBatch private constructor(
                     emit: (InitialAp, TaintTree, MarkSet) -> Unit,
                     untouched: (InitialAp, TaintTree, MarkSet) -> Unit = emit): Boolean {
         if (!RuntimeDataDomain.initial(initialShape) || !RuntimeDataDomain.base(template.base)) return true
-        if (ops.manager !== m || !mode.run1 || mode.markMode != MarkMode.FULL ||
+        if (ops.manager !== m || !mode.run1 ||
             isEmpty || !certifies(summary)) return false
         if (template.base !in summary.touched) {
             untouched(initialShape, packed(), marks)

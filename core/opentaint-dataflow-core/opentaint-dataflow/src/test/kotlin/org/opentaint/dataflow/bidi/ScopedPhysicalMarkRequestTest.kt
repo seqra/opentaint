@@ -23,7 +23,7 @@ class ScopedPhysicalMarkRequestTest {
         val sent = ArrayList<RunEvent>()
         private val notifications = ArrayDeque<RunEvent.ChangedRequests>()
         private val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY,
-            listOf(f.caller), run1MarkMode = MarkMode.FULL)
+            listOf(f.caller))
         val manager = SubscriptionManager(object : SubscriptionPort by f.port {
             override val config get() = this@Harness.config
             override fun send(event: RunEvent): Boolean { sent += event; return true }

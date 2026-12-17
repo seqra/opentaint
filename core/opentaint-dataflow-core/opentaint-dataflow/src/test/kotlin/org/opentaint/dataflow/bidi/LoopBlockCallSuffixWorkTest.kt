@@ -33,8 +33,7 @@ class LoopBlockCallSuffixWorkTest {
             ), emptyList(), BEFORE, AFTER))
             f.onSubscribe = {}
             f.onLink = {}
-            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-                run1MarkMode = MarkMode.FULL),
+            val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)),
                 localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
                 callFactory = MethodCallServicesFactory(::RunMethodCallServices))
             actor.addRootZero()

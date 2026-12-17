@@ -1,6 +1,5 @@
 package org.opentaint.dataflow.bidi.fixtures
 
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.ap.ifds.*
 import org.opentaint.dataflow.ap.ifds.serialization.MethodContextSerializer
 import org.opentaint.dataflow.bidi.ap.*
@@ -89,12 +88,6 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
     val exitInputs: List<ExitInput> = Collections.unmodifiableList(exits)
     val callInputs: List<CallInput> = Collections.unmodifiableList(calls)
     private val formCache = ConcurrentHashMap<MethodKey, MethodForms>()
-    private var groupRuleViews: GroupRuleFixtureViews? = null
-    /** Opt in before reading any forms; original construction rows remain FULL oracle inputs. */
-    fun enableGroupRuleViews() {
-        check(formCache.isEmpty())
-        groupRuleViews = groupRuleViews ?: GroupRuleFixtureViews(ap.marks, cancellation)
-    }
     private val graphCache = ConcurrentHashMap<Pair<MethodKey, Direction>, MethodInstGraph>()
     private val operationOwner = FormOwner()
     private val callExpressions = ConcurrentHashMap<CommonInst, CommonCallExpr>()
@@ -211,14 +204,14 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
         val entryCache = FormsCache(1, reverse = RuleStatement::reversed)
         val full = object : MethodForms {
             override fun statement(direction: Direction, s: CommonInst): StatementSummary =
-                statementCache.withForm(s.location.index, direction, RuleView.FULL, { statementRows[s.location.index] ?: StatementSummary.EMPTY }) { it }
-            override fun entryRules(direction: Direction): RuleStatement = entryCache.withForm(0, direction, RuleView.FULL, { entryRules }) { it }
+                statementCache.withForm(s.location.index, direction, { statementRows[s.location.index] ?: StatementSummary.EMPTY }) { it }
+            override fun entryRules(direction: Direction): RuleStatement = entryCache.withForm(0, direction, { entryRules }) { it }
             override fun exitRules(direction: Direction, exit: CommonInst): ExitRules =
-                exitCache.withForm(exit.location.index, direction, RuleView.FULL, { exitRows[exit.location.index] ?: ExitRules.EMPTY }) { it }
+                exitCache.withForm(exit.location.index, direction, { exitRows[exit.location.index] ?: ExitRules.EMPTY }) { it }
             override fun call(direction: Direction, s: CommonInst, call: CommonCallExpr): CallPlan =
-                callCache.withForm(s.location.index, direction, RuleView.FULL, { checkNotNull(callRows[s.location.index]) { "A known call needs a full-key plan" } }) { it }
+                callCache.withForm(s.location.index, direction, { checkNotNull(callRows[s.location.index]) { "A known call needs a full-key plan" } }) { it }
         }
-        groupRuleViews?.forms(full) ?: full
+        full
     }
     fun graph(key: MethodKey, direction: Direction): MethodInstGraph = graphCache.computeIfAbsent(key to direction) {
         val method = programMethod(key)
@@ -342,9 +335,7 @@ class FiniteProgramFixtures(val cancellation: Cancellation = Cancellation(), thr
             is Seed.PredicateSink -> seed.copy()
         } })
         val builder = if (index == 1) null else DemandStore.Builder(ap).also { b -> rawDemand.forEach { b.add(it.first, it.second) } }
-        // This reference fixture deliberately exercises the established GROUP contract.
-        val config = RunConfig(index, L, builder?.build(), recordStore, SeedIndex.of(ownedSeeds), roots,
-            run1MarkMode = MarkMode.GROUP)
+        val config = RunConfig(index, L, builder?.build(), recordStore, SeedIndex.of(ownedSeeds), roots)
         runInputs[config] = ProgramRunInputs(ownedList(roots), rawDemand, ownedList(rawRecords), ownedSeeds)
         return config
     }

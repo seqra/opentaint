@@ -32,8 +32,7 @@ fun admissionLayer(emitted: Pattern, actual: Pattern, supplied: Layer): Layer {
 /** Canonicalize before seen-bit admission, including intrinsic STAR and run-1 policies. */
 fun canonicalAdmission(initial: InitialAp, supplied: Layer, mode: ApMode? = null): AdmittedInitial {
     val ordinary = intrinsicInitialLayer(initial) or (supplied == Layer.DEMAND)
-    val run1Demand = mode?.run1 == true && (initial.base == STATIC ||
-        !initial.isZero && initial.mark is MarkSlot.Concrete && mode.markMode == MarkMode.GROUP)
+    val run1Demand = mode?.run1 == true && initial.base == STATIC
     return AdmittedInitial(initial, ordinary or run1Demand)
 }
 

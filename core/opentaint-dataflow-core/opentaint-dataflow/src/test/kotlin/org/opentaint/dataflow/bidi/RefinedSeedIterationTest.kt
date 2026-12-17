@@ -64,7 +64,7 @@ class RefinedSeedIterationTest {
             val sink = SinkRule(f.rule("contains T"), listOf(literal))
             p.exit(use, 1, ExitRules(RuleStatement(StatementSummary.EMPTY, listOf(sink)), false, emptySet()))
 
-            val report = f.driver(HardRunLimitPolicy(IncreasingLimits, 11), 60.seconds, run1MarkMode = MarkMode.FULL)
+            val report = f.driver(HardRunLimitPolicy(IncreasingLimits, 11), 60.seconds)
                 .analyze(listOf(main))
 
             assertEquals(RunStatus.COMPLETE, report.end.status, "depth=$depth")
@@ -180,7 +180,7 @@ class RefinedSeedIterationTest {
     }
 
     private fun run1Full(f: MethodAnalysisFixtures) =
-        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+        RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
 
     /** The source input of the [any] leaf: x.h.$(U); of the exact leaf: y.$(V). */
     private fun inputs(f: MethodAnalysisFixtures) = listOf(

@@ -18,8 +18,7 @@ import kotlin.time.Duration.Companion.seconds
 class Run1StaticSummaryErasureTest {
     private class Fixture(val markMode: MarkMode) : AutoCloseable {
         val f = MethodAnalysisFixtures()
-        val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key),
-            run1MarkMode = markMode),
+        val actor = f.core(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key)),
             localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
             callFactory = MethodCallServicesFactory(::RunMethodCallServices))
         val cls = f.manager.accessors.index(ClassStaticAccessor("C"))
@@ -197,8 +196,8 @@ class Run1StaticSummaryErasureTest {
             p.exit(reader, 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
                 listOf(sink)), false, emptySet()))
             val roots = listOf(reader, writer, source)
-            val result = f.run(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, roots,
-                run1MarkMode = mode), timeout = 20.seconds)
+            val result = f.run(RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, roots),
+                timeout = 20.seconds)
             assertEquals(RunStatus.COMPLETE, result.status)
             assertTrue(result.analyzers.any { a -> a.sinkSeeds.any { it is Seed.Sink && it.rule == sink.rule } },
                 "Counted static replies must reach the local sink before COMPLETE")

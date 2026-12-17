@@ -73,7 +73,7 @@ class ExactDemandMaySourcePermissionTest {
     @Test fun `normal exact FULL source is saved and replays across a cut caller without source permission`() {
         for (depth in listOf(1, 2)) DriverFixtures().use { f ->
             val c = program(f, depth)
-            val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(c.root))
+            val report = f.driver(FixedLimits(listOf(1, 1, 2))).analyze(listOf(c.root))
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
             assertEquals(if (depth == 1) listOf(1) else listOf(1, 2, 3), f.configs.map { it.index })
             val exact = f.program.pattern(AccessPathBase.Return, mark = c.u)
@@ -119,7 +119,7 @@ class ExactDemandMaySourcePermissionTest {
 
     @Test fun `genuine DEMAND exact conditional result admits a cut caller provisionally without native bypass`() = DriverFixtures().use { f ->
         val c = program(f, 2, uncertainCondition = true)
-        val report = f.driver(FixedLimits(listOf(1, 1, 2)), run1MarkMode = MarkMode.FULL).analyze(listOf(c.root))
+        val report = f.driver(FixedLimits(listOf(1, 1, 2))).analyze(listOf(c.root))
         assertEquals(listOf(1, 2, 3), f.configs.map { it.index })
         val exact = f.program.pattern(AccessPathBase.Return, mark = c.u)
         val run1 = f.results.first().analyzers.single { it.key == c.factory }

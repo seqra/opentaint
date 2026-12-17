@@ -20,7 +20,7 @@ class JoinedStaticWriterBindingTest {
     private class Fixture : AutoCloseable {
         val f = MethodAnalysisFixtures()
         val ap = f.manager
-        val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key), run1MarkMode = MarkMode.FULL)
+        val config = RunConfig(1, 1, null, f.records, SeedIndex.EMPTY, listOf(f.key))
         val stores = HashMap<MethodKey, SummaryStorage>()
         val keys = f.shared.staticWriteKeyInterner
         val path = listOf(ap.accessors.index(ClassStaticAccessor("C")), f.field("f"))

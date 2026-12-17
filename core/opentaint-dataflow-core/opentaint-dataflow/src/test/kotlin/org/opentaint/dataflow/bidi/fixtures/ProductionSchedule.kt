@@ -4,7 +4,6 @@ import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.ap.ReferenceRequestKind as RequestKind
 import org.opentaint.dataflow.bidi.engine.*
 import org.opentaint.dataflow.bidi.engine.Target
-import org.opentaint.dataflow.bidi.interp.RuleView
 import org.opentaint.dataflow.bidi.engine.historical.Run1Slot as HistoricalRun1Slot
 import org.opentaint.dataflow.bidi.engine.historical.Run1StaticProfiles
 import org.opentaint.dataflow.bidi.engine.historical.Run1StaticProfile
@@ -95,7 +94,7 @@ class ProductionSchedule(
     private inner class UnitPort : RunnerPort<RunMethodAnalyzer> {
         override val config get() = this@ProductionSchedule.config
         override val shared get() = this@ProductionSchedule.shared
-        override val forms = shared.contexts.directed(config.direction, if (config.mode.markMode == MarkMode.GROUP) RuleView.RUN1_GROUP else RuleView.FULL)
+        override val forms = shared.contexts.directed(config.direction)
         override val ops get() = shared.ops
         override val steps get() = deferred
         override val staticService get() = this@ProductionSchedule.staticService

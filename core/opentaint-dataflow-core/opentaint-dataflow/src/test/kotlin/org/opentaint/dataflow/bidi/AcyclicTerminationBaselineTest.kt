@@ -86,7 +86,7 @@ class AcyclicTerminationBaselineTest {
             listOf(p.pattern(locals.last(), tail = Tail.ANY, mark = mark)))
         p.exit(root, case.calls + 1, ExitRules(RuleStatement(StatementSummary.EMPTY,
             listOf(observer)), false, emptySet()))
-        val driver = f.driver(TerminationBaselinePolicy, 60.seconds, run1MarkMode = MarkMode.FULL)
+        val driver = f.driver(TerminationBaselinePolicy, 60.seconds)
         val report = driver.analyze(listOf(root))
         val saved = driver.frontiers.last()
         println("TERMINATION_BASELINE ${case.name} run=${report.end.run} reason=${report.end.reason} " +
