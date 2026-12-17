@@ -336,4 +336,25 @@ Consequences:
 2. ON (the 11 Dec decision, PJ and PR off from run 4) loses 1,620 of 3,916 programs.
 3. So the R1 growth that comes from this read is a cost of the current demand representation, not a removable extra.
 
-Running: KDX on the 3,916 programs and CEX1-3.
+
+## 18. KDX on the S1 corpus: not transitive enough
+
+Data: `r1/reset/s1/kdx.md`; branch `proto/s1-kdx-20261217` (`2a7817f7b`). OFF and ON re-run on that tree: equal to S1.
+
+| KDX vs OFF (3,916 programs) | lost an entry | gained | end earlier | end later | run limit |
+| --- | --- | --- | --- | --- | --- |
+| count | 725 (D 660, R 62, gen 3) | 0 | 221 | 35 (+2 runs, equal report) | 0 |
+
+* CEX1-CEX3 and families M, T, MT, Z: equal to OFF. Every KDX loss is also an ON loss.
+* First difference of all 725 losses: the B4 hand-off. Class P (605): the late OFF body at the PJ key starts methods
+  below the callee and gives them hand-off pairs; KD keeps only the callee's own pair (smallest case
+  `D0_f_k_gqh_fh_o0`: w loses `(a0.k.[any] <- ret.g.q.*)`; in F5 only k and m start). Class N (120): the late OFF body
+  writes an N record of the callee that F5 reads as a view; KDX has none, and w never starts.
+* R1: KDX starts = OFF starts in every run (deep 2,948 over runs 4-15); every kept row is dropped by KD-T (all KD keys
+  are start keys).
+* Side observation (all arms, run 1, not a late-run effect): `m(x) { ret = x }`, `root { x1 = m(v); x2 = v }`, source
+  v, sink x2: no report in OFF, ON or KDX. Not investigated.
+
+The user's direction says "keep demand edges, transitively for all callees". Class P is that gap. Next: an ablation
+(keep the input pairs of every method below the callee, over-approximate) and a paper check of the precise form (a
+hand-off pair carries the pairs of the callee rows that made its D row; the keep follows them).
