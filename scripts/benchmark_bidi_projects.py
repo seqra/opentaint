@@ -101,10 +101,6 @@ def analyzer_jvm_args(args, directory, side, memory):
         values += [f'-Dopentaint.bidi.run1MarkMode={args.run1_mark_mode}',
                    '-Dopentaint.bidi.fieldLimitSchedule=' + getattr(args, 'field_limit_schedule', 'REPEAT_RUN1'),
                    '-Dopentaint.bidi.disableRun1Statics=false']
-        if args.form_statistics:
-            values.append('-Dorg.opentaint.bidi.formStatistics=true')
-        if args.optimization_statistics:
-            values.append('-Dorg.opentaint.bidi.optimizationStatistics=true')
     return values
 
 
@@ -213,8 +209,6 @@ def run(args, project, side, config):
     if side == 'bidi':
         runner_args.append('--ifds-bidirectional')
     init = directory / 'benchmark.init.gradle'
-    form_statistics = args.form_statistics and side == 'bidi'
-    optimization_statistics = args.optimization_statistics and side == 'bidi'
     jvm_args = analyzer_jvm_args(args, directory, side, memory)
     # Configure only the selected JavaExec; Gradle/compiler heaps stay separate.
     init.write_text('gradle.projectsEvaluated {\n'
@@ -231,8 +225,6 @@ def run(args, project, side, config):
                 'config': config, 'model_sha256': sha(model), 'command': command,
                 'runner_args': runner_args, 'test_revision': git(args.test, 'rev-parse', 'HEAD'),
                 'guard_heap_snapshot': args.heap_snapshots,
-                'form_statistics': form_statistics,
-                'optimization_statistics': optimization_statistics,
                 'run1_mark_mode': args.run1_mark_mode if side == 'bidi' else None,
                 'field_limit_schedule': getattr(args, 'field_limit_schedule', 'REPEAT_RUN1') if side == 'bidi' else None,
                 'profile_runs': getattr(args, 'profile_runs', []) if side == 'bidi' else [],
@@ -414,10 +406,6 @@ def main():
     parser.add_argument('--sides', nargs='+', choices=['main', 'bidi'], default=['main', 'bidi'])
     parser.add_argument('--heap-snapshots', action='store_true',
                         help='Dump a live heap before the memory guard cancels analysis (diagnostic runs only)')
-    parser.add_argument('--form-statistics', action='store_true',
-                        help='Record aggregate bidi form/cache counters without per-event logging')
-    parser.add_argument('--optimization-statistics', action='store_true',
-                        help='Record bounded N1/N2 counters with run, direction and limit attribution')
     parser.add_argument('--profile-runs', type=positive_iteration, nargs='+', default=[],
                         help='Capture after60 engine seconds and dump JFR at observed completion for these runs')
     parser.add_argument('--run1-mark-mode', choices=['GROUP', 'FULL'], default='FULL',

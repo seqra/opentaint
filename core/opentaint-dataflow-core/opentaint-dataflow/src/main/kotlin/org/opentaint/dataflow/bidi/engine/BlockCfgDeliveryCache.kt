@@ -80,13 +80,6 @@ internal class BlockCfgDeliveryCache(
         }
     }
 
-    val hits: Long get() = cache.hits
-    val searches: Long get() = cache.searches
-    /** Includes private boundary points; physical instruction diagnostics stay separate. */
-    val visitedNodes: Long get() = cache.visitedNodes
-    val destinations: Long get() = cache.destinations
-    val maxWidth: Int get() = cache.maxWidth
-
     /** Include the given original statement when it is relevant. Empty is a cached answer. */
     fun targets(start: Int, base: AccessPathBase): List<BlockDeliveryTarget> {
         cancellation.checkpoint()

@@ -64,7 +64,6 @@ class CallSourceHitTest {
             f.drain(actor, quantum = 1)
             assertEquals(expectedHits, actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().toSet())
             assertEquals(summaries, methodEntries(f.ops, actor.edges.edgesAt(f.inst(0))))
-            assertEquals(0L, actor.recordCrossings)
             assertTrue(actor.summaries.all().none(), "No current demand admits these post-statement results")
         }
     }
@@ -127,11 +126,9 @@ class CallSourceHitTest {
                 assertTrue(actor.targets.isEmpty(), "An ordinary nonzero data result remains an AP result")
             }
             assertTrue(actor.summaries.all().none(), "Saved replay does not bypass caller summary admission")
-            assertEquals(1L, actor.recordCrossings)
             assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none(), "Neither persisted callee edge nor caller source is executed by a record reader")
             replayPersistedSummaries(actor.config, f.ops, part, actor)
             f.drain(actor)
-            assertEquals(2L, actor.recordCrossings, "Saved replay runs for each offer; outputs still deduplicate")
             assertTrue(actor.sourceHits!!.occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
             manager.freeze()
         }

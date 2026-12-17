@@ -75,7 +75,6 @@ class DriverIntegrationTest {
             assertEquals(listOf(1, 2, 3), driver.frontiers.map { it.run })
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 3, Direction.FORWARD, EndReason.POLICY), report.end)
             assertTrue(report.entries.isEmpty(), "An intrinsic DEMAND result is not a settled report")
-            assertTrue(f.results.filter { it.direction == Direction.FORWARD }.all { it.demandLayerEdges > 0L })
             assertTrue(f.configs[2].seeds.allowsSource(program.root, program.root.statement, program.source))
             assertEquals(listOf(1, 1, 1), driver.frontiers.map { it.targetDemand })
         }

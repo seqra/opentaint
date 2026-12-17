@@ -7,18 +7,9 @@ import org.opentaint.dataflow.bidi.store.BlockScope
 import org.opentaint.dataflow.bidi.store.OwnedScope
 import org.opentaint.dataflow.bidi.store.ScopedSummaryKey
 import org.opentaint.dataflow.graph.PortId
-import kotlin.time.Duration
-import kotlin.time.TimeSource
 
 internal data class JoinedStaticGuidance(
     val completion: FrozenCompletion,
-    val binding: JoinedStaticWriterBinding.Statistics,
-    val observedCandidates: Long,
-    val lostCandidates: Long,
-    val peakCandidates: Long,
-    val pruneTime: Duration,
-    val writerTime: Duration,
-    val closureFreezeTime: Duration,
 )
 
 internal fun completeJoinedStaticGuidance(
@@ -56,22 +47,13 @@ private fun completeFromSources(
         borrow = borrow,
         onBound = { owner, original, output -> seed(owner, original.toPattern(), output) },
         checkpoint = checkpoint)
-    var observed = 0L
-    var lost = 0L
-    var peak = 0L
-    var pruneTime = Duration.ZERO
     for (source in sources) {
         checkpoint()
         val owner = source.owner
         val scope = owner.local
         val shortcut = ScopedSummaryKey(owner.method, scope, PortId.STATIC_SHORTCUT)
         if (scope != BlockScope.ROOT) builder.addScopedBoundary(shortcut)
-        val pruneStarted = TimeSource.Monotonic.markNow()
         val writes = source.freezeWrites()
-        pruneTime += pruneStarted.elapsedNow()
-        observed += writes.observedCount
-        lost += writes.lostCount
-        peak += writes.peakCount
         writes.forEachLostId { id ->
             checkpoint()
             val row = keys.row(id)
@@ -109,13 +91,9 @@ private fun completeFromSources(
             }
         }
     }
-    val writerStarted = TimeSource.Monotonic.markNow()
-    val counters = binding.complete()
-    val writerTime = writerStarted.elapsedNow()
+    binding.complete()
     checkpoint()
-    val freezeStarted = TimeSource.Monotonic.markNow()
     val frozen = builder.build()
-    val freezeTime = freezeStarted.elapsedNow()
     checkpoint()
-    return JoinedStaticGuidance(frozen, counters, observed, lost, peak, pruneTime, writerTime, freezeTime)
+    return JoinedStaticGuidance(frozen)
 }

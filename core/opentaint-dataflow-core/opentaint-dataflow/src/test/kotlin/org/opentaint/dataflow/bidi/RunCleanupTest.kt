@@ -232,10 +232,9 @@ class RunCleanupTest {
             val source = PathEdge(ZERO_FACT, f.pattern().fact, ExclusionSet.Empty)
             if (index == 2) core.sourceHits!!.add(f.key, f.inst(1), source)
             f.drain(core)
-            core.countRecordCrossing()
             val raw = core.summaries.all().toList()
             val demand = core.summaries.demandEdges(core.mode.direction).toList()
-            val stats = listOf(core.steps, core.edgeDeltas, core.demandLayerEdges, core.recordCrossings)
+            val steps = core.steps
             assertTrue(raw.isNotEmpty())
             assertTrue(core.nonZeroInitial)
 
@@ -253,7 +252,7 @@ class RunCleanupTest {
             assertFailsWith<IllegalStateException> { core.initials }
             assertEquals(raw, core.summaries.all().toList())
             assertEquals(demand, core.summaries.demandEdges(core.mode.direction).toList())
-            assertEquals(stats, listOf(core.steps, core.edgeDeltas, core.demandLayerEdges, core.recordCrossings))
+            assertEquals(steps, core.steps)
             assertTrue(core.nonZeroInitial)
             assertTrue(core.javaClass.declaredFields.none { it.name == "linkStore" },
                 "Method actors never own an incoming supplier store, including before release")
@@ -360,8 +359,6 @@ class RunCleanupTest {
         val freezes = AtomicInteger()
         override val steps: Long = 0
         override val hasZeroWork: Boolean = false
-        override val demandLayerEdges: Long = 0
-        override val recordCrossings: Long = 0
         override fun work(quantum: Int): Boolean = error("These cleanup rows do not schedule Work")
         override fun freeze() {
             freezes.incrementAndGet()

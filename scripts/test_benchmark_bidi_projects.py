@@ -29,8 +29,7 @@ class AnalyzerConfigurationTest(unittest.TestCase):
         self.assertEqual([('FULL', 'REPEAT_RUN1', None)], selected)
 
     def options(self, mode):
-        return SimpleNamespace(run1_mark_mode=mode, heap_snapshots=True,
-                               form_statistics=True, optimization_statistics=True)
+        return SimpleNamespace(run1_mark_mode=mode, heap_snapshots=True)
 
     def test_paired_modes_change_only_the_selected_property(self):
         path = Path('/tmp/paired-run')

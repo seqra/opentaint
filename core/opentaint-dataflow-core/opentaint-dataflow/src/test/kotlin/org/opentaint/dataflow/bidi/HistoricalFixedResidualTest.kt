@@ -113,7 +113,6 @@ class HistoricalFixedResidualTest {
                 leaf.fact == PathFact(ret, listOf(k), Tail.EXACT, u) && leaf.exclusion == ExclusionSet.Empty
             }
         }, "The selected FULL run-1 persists the exact ZERO -> ret.k/U source effect")
-        assertTrue(f.results[2].recordCrossings > 0, "Saved source effects are applied before the current demand gate")
         assertTrue(f.processed.any { processed ->
             processed.run == 3 && processed.method == root && processed.delta.facts.layer == Layer.NORMAL &&
                 f.ops.leaves(processed.delta.facts).any { it.fact == PathFact(returned, listOf(k), Tail.EXACT, u) }

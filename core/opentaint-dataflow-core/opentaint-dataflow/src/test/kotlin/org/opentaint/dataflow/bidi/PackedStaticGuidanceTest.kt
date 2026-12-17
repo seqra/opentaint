@@ -139,8 +139,6 @@ class PackedStaticGuidanceTest {
         assertEquals(expectedFirst.local(f.f.a).targets(f.c()).toList(),first.local(f.f.a).targets(f.c()).toList())
         assertEquals(expectedFirst.local(f.f.a).targetInputs().toList(),first.local(f.f.a).targetInputs().toList())
         assertEquals(expectedSecond.local(f.f.a).targets(f.y).toList(),second.local(f.f.a).targets(f.y).toList())
-        assertEquals(1L,second.writerAttachments)
-        assertEquals(1L,second.readerAttachments)
         assertEquals(expectedSecond.local(f.f.a).targetInputs().toList(),second.local(f.f.a).targetInputs().toList())
     }
 
@@ -331,8 +329,5 @@ class PackedStaticGuidanceTest {
             for(port in listOf(PortId(10),PortId(11),PortId(99)))
                 compare(a[i].second.selectExit(port),e[i].second.selectExit(port),a[i].first.method)
         }
-        assertEquals(reference.writerAttachments,packed.writerAttachments)
-        assertEquals(reference.readerAttachments,packed.readerAttachments)
-        assertEquals(reference.seedMemberships,packed.seedMemberships)
     }
 }

@@ -1,6 +1,5 @@
 package org.opentaint.dataflow.bidi.driver
 
-import mu.KLogging
 import org.opentaint.dataflow.bidi.ap.Direction
 import org.opentaint.dataflow.bidi.ap.MethodKey
 import org.opentaint.dataflow.bidi.engine.RunConfig
@@ -15,12 +14,10 @@ class Frontier(
     val direction: Direction,
     analysed: Set<MethodKey>,
     demandEdges: Map<MethodKey, Int>,
-    val recordCrossings: Long,
     val targetDemand: Int,
     val reportedSinks: Int,
     val seeds: Int,
     zeroOnly: Set<MethodKey>,
-    val zeroOnlyEdges: Long,
 ) {
     val analysed: Set<MethodKey> = Collections.unmodifiableSet(LinkedHashSet(analysed))
     val demandEdges: Map<MethodKey, Int> = Collections.unmodifiableMap(LinkedHashMap(demandEdges))
@@ -33,16 +30,10 @@ fun frontierOf(config: RunConfig, result: RunResult<RunMethodAnalyzer>, handOff:
     check(result.status == RunStatus.COMPLETE) { "A frontier needs a complete run" }
     val analysed = LinkedHashSet<MethodKey>()
     val zeroOnly = LinkedHashSet<MethodKey>()
-    var zeroOnlyEdges = 0L
-    var recordCrossings = 0L
     for (actor in result.analyzers) {
         actor.ap.cancellation.checkpoint()
         if (actor.nonZeroInitial) analysed += actor.key
-        else {
-            zeroOnly += actor.key
-            zeroOnlyEdges += actor.edgeDeltas
-        }
-        recordCrossings += actor.recordCrossings
+        else zeroOnly += actor.key
     }
     val cancellation = result.analyzers.firstOrNull()?.ap?.cancellation
     val counts = LinkedHashMap<MethodKey, Int>()
@@ -52,20 +43,8 @@ fun frontierOf(config: RunConfig, result: RunResult<RunMethodAnalyzer>, handOff:
     }
     cancellation?.checkpoint()
     val forward = config.direction == Direction.FORWARD
-    return Frontier(config.index, config.direction, analysed, counts, recordCrossings,
+    return Frontier(config.index, config.direction, analysed, counts,
         result.analyzers.sumOf { it.outgoingTargets.size } +
             result.analyzers.asSequence().flatMap { it.blockOutgoingTargets() }.sumOf { it.rows.size },
-        reportedSinks, handOff.seeds.size, zeroOnly, zeroOnlyEdges)
-}
-
-private val frontierLogger = object : KLogging() {}.logger
-
-fun Frontier.log() {
-    frontierLogger.info {
-        "Run $run ($direction) frontier: analysed ${analysed.size}, demand edges ${demandEdges.values.sum()} " +
-            "in ${demandEdges.size} method keys, left ${(analysed - demandEdges.keys).size}, " +
-            "record crossings $recordCrossings, target demand $targetDemand, reports " +
-            "$reportedSinks, seeds $seeds, zero only ${zeroOnly.size} ($zeroOnlyEdges edges)"
-    }
-    frontierLogger.debug { "Run $run frontier: analysed $analysed; demand edges $demandEdges" }
+        reportedSinks, handOff.seeds.size, zeroOnly)
 }

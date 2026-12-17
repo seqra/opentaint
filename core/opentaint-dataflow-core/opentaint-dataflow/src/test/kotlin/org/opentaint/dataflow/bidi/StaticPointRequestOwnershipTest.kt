@@ -47,7 +47,6 @@ class StaticPointRequestOwnershipTest {
             actor.needGroups(at, t)
             val fresh = actor.staticBatch.interests.single()
             assertTrue(fresh.id > first.id, "A fully answered row is released and its ID is never reused")
-            assertEquals(0, service.statistics().pointSubscriptions)
             val last = service.commit(StaticBatch().apply { interests += fresh })
                 .filterIsInstance<StaticOwnerEffect.PointReady>().single()
             actor.staticBatch.interests.clear()

@@ -102,9 +102,6 @@ class Run1TemporaryStaticSuppliesTest {
             val outputs = listOf(t.fieldRegion, t.pattern(listOf(t.cls, t.other), Tail.EXACT), t.classRegion)
             fun commit(oldBatch: StaticBatch, newBatch: StaticBatch) {
                 assertEquals(atoms(ordered.commit(oldBatch)), atoms(merged.commit(newBatch)))
-                val a = ordered.statistics(); val b = merged.statistics()
-                assertEquals(a.copy(candidateVisits = 0, ownerReplies = 0), b.copy(candidateVisits = 0, ownerReplies = 0))
-                assertEquals(ordered.requestStatistics(), merged.requestStatistics())
             }
             fun registrations(): StaticBatch = StaticBatch().apply {
                 outputs.forEachIndexed { index, region ->
@@ -129,7 +126,6 @@ class Run1TemporaryStaticSuppliesTest {
                 }
             }
             commit(late, late)
-            assertEquals(0L, merged.requestStatistics().pendingMemberships)
         }
     }
 
@@ -140,14 +136,11 @@ class Run1TemporaryStaticSuppliesTest {
             supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t))
             supplies += RegionGroups(t.fieldRegion, MarkSet.of(t.t))
         }).isEmpty())
-        assertEquals(1L, service.requestStatistics().reached)
         val requested = service.commit(StaticBatch().apply {
             interests += StaticInterest(t.owner, 2, t.fieldRegion, MarkSet.of(t.t))
         })
         assertEquals(1, requested.filterIsInstance<StaticOwnerEffect.PointReady>().size)
         assertEquals(1, requested.filterIsInstance<StaticOwnerEffect.WriterInterest>().size)
-        assertEquals(0L, service.requestStatistics().pendingMemberships)
-        assertEquals(1L, service.requestStatistics().processed)
         val late = service.commit(StaticBatch().apply { flowWriters += StaticFlowWriter(t.owner, 3, t.fieldRegion) })
         assertEquals(listOf(StaticOwnerEffect.WriterInterest(t.owner, 3, MarkSet.of(t.t))), late)
     }
@@ -199,11 +192,9 @@ class Run1TemporaryStaticSuppliesTest {
         assertFalse(actor.work(1), "The remaining ordinary queue has not reached its barrier")
         assertSame(pending, actor.staticBatch)
         assertEquals(1, actor.staticBatch.supplies.size)
-        assertEquals(0, checkNotNull(actor.runnerPort.staticService).statistics().writeRegions)
         t.f.drain(actor, quantum = 1)
         assertNotSame(pending, actor.staticBatch)
         assertTrue(actor.staticBatch.isEmpty)
-        assertEquals(1, checkNotNull(actor.runnerPort.staticService).statistics().writeRegions)
     }
 
     @Test fun `canonical offers and iteration remain cancellable`() = Fixture().use { t ->

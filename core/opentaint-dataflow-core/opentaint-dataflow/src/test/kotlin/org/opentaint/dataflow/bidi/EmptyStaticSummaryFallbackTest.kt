@@ -84,7 +84,6 @@ class EmptyStaticSummaryFallbackTest {
             assertEquals(listOf(path), actor.staticBatch.reads.map { it.region.fact.path })
             f.drain(actor)
             val service = checkNotNull(actor.runnerPort.staticService)
-            assertEquals(1, service.statistics().readDescriptors)
             val region = f.pattern(STATIC, path, Tail.STAR, MarkSlot.STAR)
             val supply = StaticBatch().also {
                 it.writes += region
@@ -99,7 +98,6 @@ class EmptyStaticSummaryFallbackTest {
                     f.ops.leaves(value).all { it.fact.mark == f.groupMark() }
             })
             assertTrue(read.staticOperations.isEmpty(), "Fallback compilation must not mutate the owned cached form")
-            assertEquals(1, service.statistics().readDescriptors)
         }
     }
 

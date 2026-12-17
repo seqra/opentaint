@@ -76,10 +76,7 @@ class ScopedStaticCompletionTest {
             builder.addScopedSeed(producer, c(f), c(g))
         }
         val frozen = builder.build()
-        assertEquals(1, frozen.seedKeys)
-        assertEquals(1L, frozen.seedMemberships)
         assertEquals(30, frozen.scopedViews().count())
-        assertEquals(1L, frozen.writerAttachments, "The root attachment is stored once")
         for ((_, view) in frozen.scopedViews()) {
             assertTrue(view.local(method).incoming(c(g)).any { it.from == c(f) })
             assertTrue(view.local(method).incoming(c(f)).none { it.from.fact.base == AccessPathBase.Argument(0) })

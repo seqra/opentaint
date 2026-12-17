@@ -80,7 +80,6 @@ class FrozenStaticWrites internal constructor(
     val interner: StaticWriteKeyInterner,
     private val observed: IntArray,
     private val lost: IntArray,
-    val peakCount: Int,
 ) {
     val observedCount: Int get() = observed.size
     val lostCount: Int get() = lost.size
@@ -99,7 +98,6 @@ class KilledStaticWriteStore(
 ) {
     private var candidates: IntLinkedOpenHashSet? = IntLinkedOpenHashSet()
     private var frozen: FrozenStaticWrites? = null
-    var peakCount: Int = 0; private set
 
     fun observe(original: PremiseKey, result: Facts) {
         check(frozen == null) { "A completed static-write inventory cannot accept new observations" }
@@ -112,7 +110,6 @@ class KilledStaticWriteStore(
             ap.cancellation.checkpoint()
             pending.add(interner.intern(original, leaf))
         }
-        peakCount = maxOf(peakCount, pending.size)
     }
 
     /** Read current survivor views only at joined quiescence. Guidance normalization is
@@ -146,7 +143,7 @@ class KilledStaticWriteStore(
             ap.cancellation.checkpoint()
             if (interner.row(id).guidance() !in survivors) lost.add(id)
         }
-        return FrozenStaticWrites(owner, interner, observed, lost.toIntArray(), peakCount).also {
+        return FrozenStaticWrites(owner, interner, observed, lost.toIntArray()).also {
             frozen = it
             candidates = null // Release the mutable hash table, including its backing arrays.
         }

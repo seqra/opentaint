@@ -39,10 +39,7 @@ data class JvmObservedSourceHit(val method: MethodKey, val statement: CommonInst
 /** These scalars are copied from the actual frozen actor, never counted from decoded leaves. */
 data class JvmObservedMethodCounters(
     val steps: Long,
-    val edgeDeltas: Long,
     val nonZeroInitial: Boolean,
-    val demandLayerEdges: Long,
-    val recordCrossings: Long,
 )
 
 /** Owned snapshots only. Report entries retain physical sink identities. */
@@ -65,9 +62,6 @@ data class CompleteJvmRun(
     val outgoingSeeds: Set<Seed>?,
     val methodCounters: Map<MethodKey, JvmObservedMethodCounters>,
     val steps: Long,
-    val edgeDeltas: Long,
-    val demandLayerEdges: Long,
-    val recordCrossings: Long,
     val nonZeroInitials: Set<MethodKey>,
     /** Frozen test declaration snapshot: full name to encoded owning group. */
     val markGroups: Map<String, String> = emptyMap(),

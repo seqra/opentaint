@@ -58,8 +58,6 @@ class RunSchedulingTest {
     ) : RunActor {
         override var steps: Long = 0
         override val hasZeroWork: Boolean get() = zero
-        override val demandLayerEdges: Long = 0
-        override val recordCrossings: Long = 0
         var workCalls = 0
         var freezeCalls = 0
         override fun work(quantum: Int): Boolean {

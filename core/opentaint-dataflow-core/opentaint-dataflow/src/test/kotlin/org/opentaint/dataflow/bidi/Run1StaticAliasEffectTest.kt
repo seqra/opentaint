@@ -62,8 +62,6 @@ class Run1StaticAliasEffectTest {
             assertEquals(setOf(target), raw.flatMap { f.ops.leaves(it.second).map { leaf -> leaf.fact.path }.toList() }.toSet())
             assertTrue(pool(f, actor, target).isNotEmpty(),
                 "Each executed concrete alias write supplies its actual output mark")
-            assertEquals(0, checkNotNull(actor.runnerPort.staticService).statistics().readDescriptors,
-                "An alias value publication does not register a static read")
             assertTrue(f.processed.filter { it.facts.base == STATIC }.all { it.node === f.inst(f.normalExit) }, "The effect leaves ordinary successor propagation")
         }
     }
@@ -112,7 +110,6 @@ class Run1StaticAliasEffectTest {
             assertTrue(raw.all { it.first === initial && it.second.layer == Layer.DEMAND })
             assertEquals(setOf(target), raw.flatMap { f.ops.leaves(it.second).map { leaf -> leaf.fact.path }.toList() }.toSet())
             assertTrue(pool(f, actor, target).isNotEmpty())
-            assertEquals(0, checkNotNull(actor.runnerPort.staticService).statistics().readDescriptors)
             assertTrue(f.processed.filter { it.facts.base == STATIC }.all { it.node === f.inst(f.normalExit) })
         }
     }
@@ -142,7 +139,6 @@ class Run1StaticAliasEffectTest {
             f.drain(actor)
             assertTrue(f.requestRow(actor, Run1Slot.Base(argument)).containsId(f.groupMark().mark.id))
             assertTrue(actor.summaries.all().none { it.first.isZero && it.second is TaintTree && it.second.base == STATIC })
-            assertEquals(0, checkNotNull(actor.runnerPort.staticService).statistics().readDescriptors)
         }
     }
 }

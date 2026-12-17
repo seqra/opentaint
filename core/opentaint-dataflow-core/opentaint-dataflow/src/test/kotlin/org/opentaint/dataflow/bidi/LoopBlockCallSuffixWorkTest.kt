@@ -47,8 +47,7 @@ class LoopBlockCallSuffixWorkTest {
             val child = runtime.state(subscription.ref.scope)
             assertTrue(child.edges.edgesAt(f.inst(2)).any { (original, facts) -> original.isZero && facts is Reach },
                 "The ordinary zero pass has already stored the call's output")
-            val service = assertNotNull(actor.runnerPort.staticService)
-            assertEquals(0, service.statistics().readDescriptors)
+            assertNotNull(actor.runnerPort.staticService)
             f.enqueued.clear()
 
             // This is the first delayed ZERO summary, not a repeated publication.
@@ -60,8 +59,6 @@ class LoopBlockCallSuffixWorkTest {
                 "A static suffix effect needs counted method Work even when post-S output is a duplicate")
             f.drain(actor, quantum = 1)
             runtime.requireIdle()
-            assertEquals(1, service.statistics().readDescriptors,
-                "The queued work must commit the actual static registration")
             actor.freeze()
             assertNull(actor.blockRuntime)
         }

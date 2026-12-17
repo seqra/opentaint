@@ -9,7 +9,7 @@ import kotlin.test.*
 class LoopBlockLifecycleTest {
     private val graph = listOf(listOf(1), listOf(2), listOf(2, 3), emptyList())
 
-    @Test fun `frozen method gauges include all scoped caches and scalar stores without retaining child state`() {
+    @Test fun `frozen method keeps its steps without retaining child state`() {
         MethodAnalysisFixtures(graph, normalExit = 3).use { f ->
             val actor = f.core()
             actor.addRootZero()
@@ -17,21 +17,8 @@ class LoopBlockLifecycleTest {
             f.drain(actor)
             val children = actor.joinedBlockStates().filter { it.first != BlockScope.ROOT }.map { it.second }
             assertTrue(children.isNotEmpty())
-            val caches = children.mapNotNull { it.binding?.deliveryStatistics() }
-            assertTrue(caches.sumOf { it.searches } > 0, "This control must use actual local CFG delivery")
-            val rootCache = actor.context.delivery
-            val expectedHits = rootCache.hits + caches.sumOf { it.hits }
-            val expectedSearches = rootCache.searches + caches.sumOf { it.searches }
-            val expectedVisited = rootCache.visitedNodes + caches.sumOf { it.visited }
-            val expectedDestinations = rootCache.destinations + caches.sumOf { it.destinations }
-            val expectedWidth = maxOf(rootCache.maxWidth, caches.maxOf { it.maxWidth })
             val steps = actor.steps
             actor.freeze()
-            assertEquals(expectedHits, actor.cfgDeliveryHits)
-            assertEquals(expectedSearches, actor.cfgDeliverySearches)
-            assertEquals(expectedVisited, actor.cfgDeliveryVisitedNodes)
-            assertEquals(expectedDestinations, actor.cfgDeliveryDestinations)
-            assertEquals(expectedWidth, actor.cfgDeliveryMaxWidth)
             assertEquals(steps, actor.steps)
             assertNull(actor.blockRuntime)
             assertNull(actor.rootRouting)

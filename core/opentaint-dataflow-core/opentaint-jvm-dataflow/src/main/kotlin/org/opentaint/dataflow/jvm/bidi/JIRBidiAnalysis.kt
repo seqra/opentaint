@@ -124,11 +124,9 @@ class JIRBidiAnalysis internal constructor(
 
     /** The preparation frame exits before the driver, so temporary metadata cannot pin run-1 profiles. */
     private fun prepareShared(copied: PrescanResult): SharedObjects {
-        val declarationStarted = TimeSource.Monotonic.markNow()
         val declarations = finalizeMarkDeclarations(taintConfig.markDeclarations, cancellation)
         val ap = ApManager(cancellation, refManager, MarkTable(declarations))
         val rules = EffectiveBidiRulesProvider(taintConfig.forBidirectionalCore(), ap.marks)
-        logger.info { "BIDI_MARK_DECLARATIONS elapsed=${declarationStarted.elapsedNow()}" }
         val language = JIRLanguageManager(cp)
         val callResolver = JIRCallResolver(cp, unitResolver)
         val formReferences = refManager.softRefManager("bidi-method-forms")

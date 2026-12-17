@@ -64,7 +64,6 @@ class BackwardSourceSummaryTargetTest {
                 val expected = setOf(TargetSummary(original, Target.DemandTarget))
                 assertEquals(expected, actor.targets, "$route/$tail/$originKind")
                 assertEquals(expected, actor.outgoingTargets, "Ordinary paired C5 admits the terminal")
-                assertEquals(if (route == Route.CURRENT) 0L else 1L, actor.recordCrossings)
                 assertTrue(actor.summaries.all().none(), "A source discharge does not return an AP result")
                 assertTrue(f.processed.isEmpty(), "No CFG edge is enqueued by the terminal")
                 assertTrue(f.cuts.isEmpty(), "No call return or cleanup suffix executes")
@@ -93,7 +92,6 @@ class BackwardSourceSummaryTargetTest {
             if (route == Route.CURRENT) actor.applySummary(part, Publication(initial, Reach.NORMAL), 0)
             else replayPersistedSummaries(config, f.ops, part, actor)
             assertTrue(actor.targets.isEmpty())
-            assertEquals(0L, actor.recordCrossings)
             assertTrue(f.processed.isEmpty() && f.cuts.isEmpty())
             assertTrue(checkNotNull(actor.sourceHits).occurrences().map { Triple(it.method, it.statement, it.forward) }.distinct().none())
         }
@@ -132,7 +130,6 @@ class BackwardSourceSummaryTargetTest {
             assertTrue(actor.targets.isEmpty())
             assertTrue(actor.edges.edgesAt(f.inst(2)).any { (p, facts) -> p.isZero && facts == result }, "$direction")
             assertTrue(actor.summaries.all().none(), "Replay executes, but empty current demand admits no new summary")
-            assertEquals(1L, actor.recordCrossings)
             assertTrue(f.cuts.any { it.first == Cut.CALL })
             assertNull(actor.sourceHits)
             assertEquals(0, config.seeds.size)

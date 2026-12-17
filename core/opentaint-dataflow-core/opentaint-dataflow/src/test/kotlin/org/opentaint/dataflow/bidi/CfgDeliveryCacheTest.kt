@@ -40,8 +40,6 @@ class CfgDeliveryCacheTest {
                     assertSame(answer, cache.targets(start, x))
                     assertEquals(before, evaluations, "An empty frontier is also cached")
                 }
-                assertEquals(3L, cache.searches)
-                assertEquals(3L, cache.hits)
             }
         }
     }
@@ -64,10 +62,7 @@ class CfgDeliveryCacheTest {
             n != 0
         }
         assertFailsWith<Cancellation.Cancelled> { cache.targets(0, x) }
-        assertEquals(0L, cache.searches)
         cancellation.activate(); cancel = false
         assertEquals(setOf(1, 2), cache.targets(0, x).toSet())
-        assertEquals(1L, cache.searches)
-        assertEquals(0L, cache.hits)
     }
 }

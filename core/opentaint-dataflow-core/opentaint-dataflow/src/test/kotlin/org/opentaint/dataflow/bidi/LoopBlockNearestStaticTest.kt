@@ -65,8 +65,6 @@ class LoopBlockNearestStaticTest {
             assertTrue(layout[nearest].isLoop)
             val ancestor = checkNotNull(layout[nearest].parent)
             assertNotEquals(layout.root, ancestor, "The fixture must exercise an internal ancestor")
-            val writerRows = service.statistics().writerRows
-            assertTrue(writerRows > 0, "The test must execute the real physical write")
             val hasExitDependency = actor.summaries.all().any { (original, facts) ->
                 original.members.any {
                     it.base == STATIC && it.pathData.toList() == from && it.mark == MarkSlot.Concrete(t)
@@ -77,7 +75,6 @@ class LoopBlockNearestStaticTest {
             if (!hasExitDependency) println(buildString {
                 fun image(original: PremiseKey, facts: Facts): String =
                     "${original.members.map { it.toPattern() }} -> ${f.ops.leaves(facts).toList()} layer=${facts.layer}"
-                appendLine("NEAREST_STATIC_EXIT_TRACE service=${service.statistics()}")
                 for ((original, facts) in actor.summaries.all()) appendLine("ROOT ${image(original, facts)}")
                 for ((scope, state) in runtime.states()) {
                     appendLine("SCOPE=$scope initials=${state.initials.all().map { it.toPattern() }}")
@@ -96,8 +93,6 @@ class LoopBlockNearestStaticTest {
             val result = f.fact(STATIC, to, Tail.STAR, MarkSlot.STAR, layer = Layer.DEMAND)
             actor.routeStaticResultToExit(f.inst(4), initial, result)
             f.drain(actor, quantum = 1)
-            assertEquals(writerRows, service.statistics().writerRows,
-                "Summary application must not register local writer points")
             actor.freeze()
 
             fun staticCopy(original: PremiseKey, facts: Facts): Boolean =

@@ -15,8 +15,6 @@ import org.opentaint.dataflow.bidi.store.DemandExit
 import org.opentaint.dataflow.bidi.store.PairedDemand
 import org.opentaint.ir.api.common.cfg.CommonInst
 import java.util.Collections
-import mu.KotlinLogging
-import kotlin.time.TimeSource
 
 /** Immutable outgoing demand, seeds and accepted explicit-pattern counts.
  * [of] counts only successful normalized builder insertions. Its method-key support is
@@ -27,7 +25,6 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
     val demandEdges: Map<MethodKey, Int> = Collections.unmodifiableMap(LinkedHashMap(demandEdges))
 
     companion object {
-        private val logger = KotlinLogging.logger {}
         fun of(config: RunConfig, result: RunResult<RunMethodAnalyzer>, shared: SharedObjects): HandOff {
             check(result.status == RunStatus.COMPLETE) { "A hand-off needs a complete run" }
             shared.cancellation.checkpoint()
@@ -43,7 +40,6 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
          * its shared-static completion and every old fallback callback unchanged. */
         private fun toCompacted(config: RunConfig, result: RunResult<RunMethodAnalyzer>,
                                 shared: SharedObjects, counts: MutableMap<MethodKey, Int>): Pair<DemandStore, SeedIndex> {
-            val start = TimeSource.Monotonic.markNow()
             val compactor = HandoffCompactor(shared.ap)
             val origins = ArrayList<HandoffOrigin>()
             // Rule H1S: each store read is lane-normalized; rule HZ is inside demandEdges (forward restricted stores).
@@ -91,9 +87,6 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
                     else demand.add(owner.method,owner.scope,checkNotNull(owner.exit),row)
                 if (added) counts.merge(owner.method,1,Int::plus)
             }
-            logger.info { "BIDI_HANDOFF_COMPACTION run=${config.index} origins=${origins.size} kept=${selection.kept.size} " +
-                "projected=${origins.sumOf { it.rows.size }} retainedProjected=${selection.kept.sumOf { it.rows.size }} " +
-                "certificates=${selection.certificates.size} rows=${counts.values.sum()} time=${start.elapsedNow()} residualMay=false" }
             val seeds = if (config.direction == Direction.FORWARD) SeedIndex.of(result.analyzers.flatMap { it.sinkSeeds },
                 result.analyzers.mapNotNull { it.captures }, shared.ap)
                 else sourceSeeds(result,shared)
@@ -127,7 +120,6 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
         private fun toBackward(result: RunResult<RunMethodAnalyzer>, shared: SharedObjects,
                                counts: MutableMap<MethodKey, Int>, run1: Boolean): Pair<DemandStore, SeedIndex> {
             val demand = DemandStore.Builder(shared.ap)
-            val completionStart = TimeSource.Monotonic.markNow()
             val joinedCompletion = if (run1) result.staticCompletion else null
             val completion = if (run1 && joinedCompletion == null)
                 FrozenStaticCompletion.Builder(shared.ap, shared.staticCallGraph) else null
@@ -136,7 +128,6 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
                 demand.withCompletion(joinedCompletion)
                 for ((owner, view) in joinedCompletion.scopedViews())
                     demand.withCompletion(owner.method, owner.local, view)
-                logger.info { "BIDI_STATIC_CLOSURE_HANDOFF run=1 source=JOINED ${joinedCompletion.statistics()}" }
             }
             // Synthetic frozen RunResults in small tests have no runner-owned
             // pre-release phase. Their fallback uses local seeds only; real
@@ -159,8 +150,6 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
                     }
                 }
             }
-            val seedCaptureTime = completionStart.elapsedNow()
-            val projectionStart = TimeSource.Monotonic.markNow()
             forEachDemandPiece(result, shared, Direction.FORWARD) { method, entry, from, info ->
                 completion?.addBoundary(method, from, entry)
                 if (demand.add(method,DemandPattern(entry,from),info)) counts.merge(method,1,Int::plus)
@@ -168,12 +157,9 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
             projectTargets(result, shared, demand, counts)
             projectBlocks(result, shared, Direction.FORWARD, run1, demand, counts, completion)
             if (completion != null) {
-                val projectionTime = projectionStart.elapsedNow()
-                val indexStart = TimeSource.Monotonic.markNow()
                 val frozen = completion.build()
                 demand.withCompletion(frozen)
                 for ((owner, view) in frozen.scopedViews()) demand.withCompletion(owner.method, owner.local, view)
-                logger.info { "BIDI_STATIC_CLOSURE_FREEZE run=1 source=LOCAL_FROZEN_INPUT freezeTime=${completionStart.elapsedNow()} seedTime=$seedCaptureTime projectionTime=$projectionTime indexTime=${indexStart.elapsedNow()} ${frozen.statistics()}" }
             }
             val seeds = result.analyzers.flatMap { it.sinkSeeds }
             return demand.build() to SeedIndex.of(seeds, result.analyzers.mapNotNull { it.captures }, shared.ap)

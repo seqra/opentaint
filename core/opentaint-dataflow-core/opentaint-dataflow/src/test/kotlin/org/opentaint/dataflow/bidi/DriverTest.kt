@@ -129,7 +129,6 @@ class DriverTest {
                 policyCalls += run.index
                 assertEquals(RunStatus.COMPLETE, result.status)
                 assertEquals(Direction.FORWARD, result.direction)
-                assertTrue(result.demandLayerEdges > 0)
                 assertEquals(listOf(run.index), frontiers.map { it.run })
                 assertEquals(1, frontiers.last().targetDemand)
                 assertTrue(frontiers.last().seeds > 0)
@@ -167,8 +166,6 @@ class DriverTest {
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 1, Direction.FORWARD, EndReason.POLICY,
                 run1MarkMode = MarkMode.GROUP), report.end)
             assertTrue(report.entries.isEmpty(), "DEMAND terminal is guidance, not a final report")
-            assertTrue(f.results.single().demandLayerEdges > 0,
-                "Grouped run-1 taint is DEMAND even before joint-support confirmation")
             assertEquals(3, driver.frontiers.single().targetDemand)
             assertTrue(driver.frontiers.single().seeds >= 2)
             assertEquals(listOf(1), f.configs.map { it.index })

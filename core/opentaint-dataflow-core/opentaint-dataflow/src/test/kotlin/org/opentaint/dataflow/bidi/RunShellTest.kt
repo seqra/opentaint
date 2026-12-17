@@ -158,8 +158,6 @@ class RunShellTest {
             assertEquals(0, actor.remaining)
             assertEquals(3L, run.inFlight.handled, "Partial requeues keep the original Work reservation")
             assertEquals(0L, run.inFlight.pending)
-            assertEquals(actor.demandLayerEdges, result.demandLayerEdges)
-            assertEquals(actor.recordCrossings, result.recordCrossings)
         }
     }
 
@@ -247,8 +245,6 @@ class RunShellTest {
             assertSame(factory.portsByKey[f.a], deliveries.single(), "Delivery's callee is metadata, not its routing target")
             assertEquals(6, events.size)
             assertEquals(0L, run.inFlight.pending)
-            assertEquals(result.analyzers.sumOf { it.demandLayerEdges }, result.demandLayerEdges)
-            assertEquals(result.analyzers.sumOf { it.recordCrossings }, result.recordCrossings)
             assertTrue(result.analyzers.all { it.freezeCount.get() == 1 && it.remaining == 0 })
         }
     }
@@ -372,8 +368,6 @@ internal class ShellActor(
     val quanta = CopyOnWriteArrayList<Int>()
     val freezeCount = AtomicInteger()
     override val hasZeroWork: Boolean get() = remaining > 0 && steps == 0L
-    override val demandLayerEdges: Long get() = steps * 2
-    override val recordCrossings: Long get() = steps * 3
     fun add(count: Int) { check(freezeCount.get() == 0); remaining += count }
     override fun work(quantum: Int): Boolean {
         check(freezeCount.get() == 0)

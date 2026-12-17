@@ -54,11 +54,8 @@ class LocalStaticWriteSupplyTest {
         assertEquals(listOf(MarkSet.of(output)), replies.map { it.supply.groups },
             "A local write supplies its computed output mark, before and independently of the exit")
         if (changeMark) assertNotEquals(input, output)
-        else assertEquals(1, service.statistics().flowWriterRows,
-            "The original p/FLOW -> C.f/FLOW writer remains after concrete supply")
         if (killAtExit) assertTrue(actor.summaries.all().none { it.second.base == STATIC },
             "Pool visibility does not fabricate an outgoing summary after an exit kill")
-        assertEquals(1, service.statistics().suppliedGroups)
     }
 
     @Test fun `actual concrete input supplies local copy in FULL and GROUP before exit survival is known`() {

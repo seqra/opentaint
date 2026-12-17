@@ -14,17 +14,14 @@ class ThreeSetStaticRequestsTest {
         listOf(f.ap.accessors.index(ClassStaticAccessor("C")), f.field("f")), Tail.STAR, MarkSlot.STAR),
         ExclusionSet.Empty)
 
-    @Test fun `answered field request has no service subscription`() {
+    @Test fun `answered field request gets one ready reply`() {
         FiniteProgramFixtures().use { f ->
             val owner = f.method("reader", listOf(emptyList()), 0).key()
             val g = f.ap.marks.groupOf(f.mark("T")); val position = field(f)
             val service = Run1StaticService(f.ap, MarkMode.GROUP)
             service.commit(StaticBatch().apply { interests += StaticInterest(owner, 1, position, f.ap.marks.atomsFor(GroupSet.of(g))) })
-            assertEquals(1, service.statistics().pointSubscriptions)
             val ready = service.commit(StaticBatch().apply { supplies += RegionGroups(position, f.ap.marks.atomsFor(GroupSet.of(g))) })
             assertEquals(1, ready.filterIsInstance<StaticOwnerEffect.PointReady>().size)
-            assertEquals(0, service.statistics().pointSubscriptions,
-                "The service must release an answered request instead of keeping delivered history")
         }
     }
 

@@ -50,12 +50,6 @@ internal class OwnedJoinedStaticWriterBinding(
     private data class InputKey(val key: OwnedWriterInputKey, val group: GroupKey)
     private val admitted = HashMap<OwnedScope, IntOpenHashSet>()
     private val pending = ArrayDeque<Writer>()
-    private var offers = 0L
-    private var processed = 0L
-    private var candidates = 0L
-    private var matchedInputs = 0L
-    private var duplicateInputs = 0L
-    private var outputs = 0L
 
     init { check(mode.run1) }
 
@@ -65,11 +59,10 @@ internal class OwnedJoinedStaticWriterBinding(
         if (!RuntimeDataDomain.initial(row.original) || !RuntimeDataDomain.base(row.result.fact.base)) return
         check(row.result.fact.base == STATIC)
         check(row.original.base != STATIC) { "Static originals enter the frozen bridge graph, never writer binding" }
-        offers++
         if (admitted.getOrPut(owner, ::IntOpenHashSet).add(id)) pending += Writer(owner, id)
     }
 
-    fun complete(): JoinedStaticWriterBinding.Statistics {
+    fun complete() {
         val ap = ops.manager
         while (pending.isNotEmpty()) {
             checkpoint()
@@ -78,22 +71,16 @@ internal class OwnedJoinedStaticWriterBinding(
             val conclusion = ap.factsOf(row.result.fact, row.result.exclusion, Layer.DEMAND)
             val publication = Publication(row.original, conclusion)
             val visited = HashSet<InputKey>()
-            processed++
             borrow(writer.owner, publication) { input ->
                 checkpoint()
                 if (!RuntimeDataDomain.packet(input.original, input.actual)) return@borrow
                 check((input.actual is FlowTree) == input.original.isFlow)
-                candidates++
-                if (!visited.add(InputKey(input.key, input.actual.groupKey))) {
-                    duplicateInputs++
-                    return@borrow
-                }
+                if (!visited.add(InputKey(input.key, input.actual.groupKey))) return@borrow
                 // Do not turn an arbitrary reached ZERO packet into a new source authority.
                 if (row.original.isZero && (!input.original.isZero || input.actual !is Reach)) return@borrow
                 val actual = if (input.zeroOnly) input.actual.takeIf { row.original.isZero }
                     else ops.satisfying(input.actual, row.original, mode)
                 if (actual == null) return@borrow
-                matchedInputs++
                 val out = object : ApOut {
                     override fun result(f: Facts) {
                         checkpoint()
@@ -106,7 +93,6 @@ internal class OwnedJoinedStaticWriterBinding(
                                     ops.run1Cover(f.withLayer(Layer.DEMAND)) { bounded ->
                                         for (piece in ops.leaves(bounded)) {
                                             checkpoint()
-                                            outputs++
                                             onBound(input.parent, input.original, piece)
                                             if (input.original.base != STATIC)
                                                 offer(input.parent, keys.intern(input.original, piece))
@@ -126,7 +112,5 @@ internal class OwnedJoinedStaticWriterBinding(
             }
         }
         checkpoint()
-        return JoinedStaticWriterBinding.Statistics(offers, admitted.values.sumOf { it.size.toLong() }, processed,
-            candidates, duplicateInputs, matchedInputs, outputs)
     }
 }

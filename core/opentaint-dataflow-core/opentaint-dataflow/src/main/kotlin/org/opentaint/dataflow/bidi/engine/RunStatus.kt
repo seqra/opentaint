@@ -17,7 +17,6 @@ class RunResult<A : RunActor>(
     val markMode: MarkMode? = null,
     val joinedStaticBindingTime: Duration = Duration.ZERO,
     val staticCompletion: FrozenCompletion? = null,
-    val joinedSealReleaseTime: Duration = Duration.ZERO,
 ) {
     val analyzers: List<A> = Collections.unmodifiableList(ArrayList(analyzers))
 
@@ -25,7 +24,4 @@ class RunResult<A : RunActor>(
         check(status == RunStatus.COMPLETE || this.analyzers.isEmpty())
         check(status == RunStatus.COMPLETE || staticCompletion == null) { "Incomplete guidance is not exported" }
     }
-
-    val demandLayerEdges: Long get() = analyzers.sumOf { it.demandLayerEdges }
-    val recordCrossings: Long get() = analyzers.sumOf { it.recordCrossings }
 }

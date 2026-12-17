@@ -93,7 +93,6 @@ class OwaspDemandCycleTest {
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 3, Direction.FORWARD,
                 EndReason.NO_DEMAND_EDGE), report.end)
-            assertEquals(0L, f.results.last().demandLayerEdges)
             assertTrue(selected(f, f.results.last()).isEmpty())
             assertEquals("OWASP model sink", report.entries.single().descriptor.key.ruleId,
                 "The real source-to-sink path settles a root NORMAL terminal after refinement")
@@ -125,7 +124,6 @@ class OwaspDemandCycleTest {
             assertEquals(listOf(1), f.configs.map { it.index })
             assertTrue(f.results.all { it.status == RunStatus.COMPLETE })
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 1, Direction.FORWARD, EndReason.NO_DEMAND_EDGE), report.end)
-            assertEquals(0L, f.results.last().demandLayerEdges)
             assertTrue(selected(f, f.results.last()).isEmpty())
             assertEquals("OWASP model sink", report.entries.single().descriptor.key.ruleId,
                 "A settled NORMAL terminal does not force another run")
@@ -207,7 +205,6 @@ class OwaspDemandCycleTest {
             }, "The normal backward record retains the sibling exclusion and suffix correlation")
             assertTrue(f.configs[2].seeds.allowsSource(root, p.inst(root, 0), source),
                 "The backward run reaches the real source and enables it in run-3")
-            assertEquals(0L, f.results.last().demandLayerEdges)
         }
     }
 

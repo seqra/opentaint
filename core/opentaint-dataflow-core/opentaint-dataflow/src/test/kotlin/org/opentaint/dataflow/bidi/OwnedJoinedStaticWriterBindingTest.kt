@@ -55,9 +55,7 @@ class OwnedJoinedStaticWriterBindingTest {
         t.local(callerLoop, callerRoot.local, t.ap.zero, Reach.NORMAL, 12)
         val binder = t.binder()
         binder.offer(child, t.keys.intern(t.flow(v), t.f.pattern(STATIC, t.c, Tail.STAR, MarkSlot.STAR)))
-        val statistics = binder.complete()
-        assertEquals(5L, statistics.admittedWriters)
-        assertEquals(statistics.admittedWriters, statistics.processedWriters)
+        binder.complete()
         assertEquals(setOf(middle, root, callerLoop, callerRoot), t.outputs.map { it.first }.toSet())
         assertTrue(t.outputs.any { it.first == callerRoot && it.second.isZero && it.third.fact.mark == atom })
         assertFalse(t.outputs.any { it.first.method != method && it.first.method != caller })
@@ -75,8 +73,7 @@ class OwnedJoinedStaticWriterBindingTest {
         val row = t.keys.intern(t.flow(v), t.f.pattern(STATIC, t.c, Tail.STAR, MarkSlot.STAR))
         val binder = t.binder()
         binder.offer(first, row); binder.offer(second, row)
-        val statistics = binder.complete()
-        assertEquals(4L, statistics.admittedWriters)
+        binder.complete()
         assertEquals(setOf(a, b), t.outputs.map { it.second }.toSet())
     }
 
@@ -88,9 +85,7 @@ class OwnedJoinedStaticWriterBindingTest {
         t.local(owner, owner.local, initial, t.f.fact(v, tail = Tail.STAR, mark = MarkSlot.STAR), 10)
         val binder = t.binder()
         binder.offer(owner, t.keys.intern(initial, t.f.pattern(STATIC, t.c, Tail.STAR, MarkSlot.STAR)))
-        val statistics = binder.complete()
-        assertEquals(1L, statistics.admittedWriters)
-        assertEquals(1L, statistics.processedWriters)
+        binder.complete()
         assertEquals(1, t.outputs.size)
     }
 
@@ -115,8 +110,7 @@ class OwnedJoinedStaticWriterBindingTest {
         t.local(owner, BlockScope.ROOT, static, t.f.fact(v, tail = Tail.STAR, mark = MarkSlot.STAR), 10)
         val binder = t.binder()
         binder.offer(owner, t.keys.intern(t.flow(v), t.f.pattern(STATIC, t.c, Tail.STAR, MarkSlot.STAR)))
-        val statistics = binder.complete()
-        assertEquals(1L, statistics.admittedWriters)
+        binder.complete()
         assertSame(static, t.outputs.single().second)
     }
 }

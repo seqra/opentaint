@@ -81,7 +81,6 @@ internal class MethodBlockRuntime(
                 }
         }
         val cache: BlockCfgDeliveryCache? get() = cacheValue.value
-        fun existingCache(): BlockCfgDeliveryCache? = if (cacheValue.isInitialized()) cacheValue.value else null
         fun ensureState(): BlockRunState {
             stateOrNull?.let { return it }
             return BlockRunState(key, port,
@@ -279,9 +278,6 @@ internal class MethodBlockRuntime(
         }
         override fun methodBoundary(state: BlockRunState, node: CommonInst, original: PremiseKey, value: Facts, summary: Boolean) {
             state.endAt(original, node, value, summary)
-        }
-        override fun deliveryStatistics(): BlockDeliveryStatistics? = e.existingCache()?.let {
-            BlockDeliveryStatistics(it.hits, it.searches, it.visitedNodes, it.destinations, it.maxWidth)
         }
     }
 

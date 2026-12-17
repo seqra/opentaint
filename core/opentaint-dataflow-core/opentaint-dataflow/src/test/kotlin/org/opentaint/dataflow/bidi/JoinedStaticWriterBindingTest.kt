@@ -70,9 +70,7 @@ class JoinedStaticWriterBindingTest {
         val output = t.f.pattern(STATIC, t.path, Tail.STAR, MarkSlot.STAR)
         val id = t.keys.intern(formal, output)
         binder.offer(OwnedScope(leaf, BlockScope.ROOT), id); binder.offer(OwnedScope(leaf, BlockScope.ROOT), id)
-        val stats = binder.complete()
-        assertEquals(3L, stats.admittedWriters)
-        assertEquals(stats.admittedWriters, stats.processedWriters)
+        binder.complete()
         assertTrue(t.outputs.any { it.first == wrapper && it.second === wrapperOriginal && it.third == output })
         assertTrue(t.outputs.any { it.first == root && it.second.isZero && it.third.fact.mark == MarkSlot.Concrete(mark) })
         assertTrue(t.stores.values.all { it.staticCandidates().isEmpty() }, "Guide binding publishes no summary")
@@ -141,8 +139,7 @@ class JoinedStaticWriterBindingTest {
         t.bind(callee, caller, staticOriginal, t.f.fact(arg, tail = Tail.STAR, mark = MarkSlot.STAR))
         val binder = t.binder()
         binder.offer(OwnedScope(callee, BlockScope.ROOT), t.keys.intern(t.flow(arg), t.f.pattern(STATIC, t.path, Tail.STAR, MarkSlot.STAR)))
-        val stats = binder.complete()
-        assertEquals(1L, stats.admittedWriters)
+        binder.complete()
         assertTrue(t.outputs.single().second === staticOriginal)
     }
 

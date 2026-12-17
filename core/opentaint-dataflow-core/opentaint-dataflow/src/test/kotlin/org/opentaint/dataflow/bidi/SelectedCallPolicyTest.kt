@@ -47,7 +47,6 @@ class SelectedCallPolicyTest {
             f.onSubscribe = { error("An empty demand cannot subscribe") }
             f.onInitials = { error("An empty demand cannot start initials") }
             repeat(2) { offer(f, actor, actual) }
-            assertEquals(2L, actor.recordCrossings)
             val outputs = actor.edges.edgesAt(f.inst(1), f.manager.zero).flatMap {
                 f.ops.leaves(it.second).toList()
             }.toList()

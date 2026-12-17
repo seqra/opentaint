@@ -97,7 +97,6 @@ class ExactDemandMaySourcePermissionTest {
                 assertTrue(f.configs[1].records.byExit(c.factory, may).any { record ->
                     record.reversedAt(may).any { view -> view.premise == exact && view.result.fact == ZERO_FACT }
                 })
-                assertTrue(f.results[1].recordCrossings > 0, "The backward native read is applied before current admission")
                 assertTrue(f.results[1].analyzers.single { it.key == c.root }.outgoingTargets.any {
                     it.premise.isZero && it.target == Target.DemandTarget
                 }, "The accepted reversed source result discharges to Target without a source hit")
@@ -108,7 +107,6 @@ class ExactDemandMaySourcePermissionTest {
                 assertTrue(f.results[1].analyzers.flatMap { it.sourceHits?.occurrences()?.map { Triple(it.method, it.statement, it.forward) }?.distinct()?.toList().orEmpty() }
                     .none { it.first == c.factory && it.third == source })
                 assertFalse(f.configs[2].seeds.allowsSource(c.factory, c.factory.statement, source))
-                assertTrue(f.results[2].recordCrossings > 0, "The forward saved source supplies U without a Source seed")
                 val exactGuide = DemandStore.Builder(f.manager).apply {
                     add(c.factory, DemandPattern(exact, ZERO_PATTERN))
                 }.build()

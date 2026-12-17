@@ -220,7 +220,6 @@ class SinkEndFactTest {
                 methodEntries(f.ops, f.completedBoundary(core)))
             assertIs<Target.NormalTarget>(core.targets.single().target)
             assertTrue(core.sinkSeeds.isEmpty())
-            assertEquals(0L, core.demandLayerEdges)
         }
     }
 
@@ -283,7 +282,6 @@ class SinkEndFactTest {
                 "TAINT replay answers locally; restricted mode raises no mark requests")
             if (index == 1) assertTrue(f.events.any { it is RunEvent.InitialAnswersIn },
                 "The late request queues its answer from the retained caller input")
-            assertEquals(index == 1, core.demandLayerEdges > 0)
         }
     }
 }

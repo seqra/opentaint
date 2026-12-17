@@ -87,29 +87,20 @@ class StaticSelectorIndexTest {
         assertEquals(listOf(1, 6), index.ordinals(StaticLabelSelection.OutputCovers(StaticMarkSelector.Zero)).asSequence().toList())
     }
 
-    @Test fun `C2 avoids unrelated bridge owner questions and local attachments stay in their full method context`() {
+    @Test fun `C2 local attachments stay in their full method context`() {
         val f = Fixture()
         val graph = DetachedStaticCallGraph.copyOf(mapOf(f.f.methodA to setOf(f.f.methodB)), f.f.cancellation)
-        val property = "org.opentaint.bidi.optimizationStatistics"
-        val old = System.getProperty(property)
-        val snapshot = try {
-            System.setProperty(property, "true")
-            FrozenStaticCompletion.Builder(f.ap, graph).apply {
-                addSeed(f.f.b, f.static(f.a), f.static(f.b))
-                addSeed(f.f.b, f.static(f.a, f.mark(f.t)), f.static(f.b, f.mark(f.t)))
-                addSeed(f.f.b, f.static(f.a, f.mark(f.u)), f.static(f.b, f.mark(f.u)))
-                val retT = Pattern(PathFact(AccessPathBase.Return, emptyList(), Tail.STAR, f.mark(f.t)), ExclusionSet.Empty)
-                addSeed(f.f.a, f.static(f.a, f.mark(f.t)), retT)
-            }.build()
-        } finally {
-            if (old == null) System.clearProperty(property) else System.setProperty(property, old)
-        }
+        val snapshot = FrozenStaticCompletion.Builder(f.ap, graph).apply {
+            addSeed(f.f.b, f.static(f.a), f.static(f.b))
+            addSeed(f.f.b, f.static(f.a, f.mark(f.t)), f.static(f.b, f.mark(f.t)))
+            addSeed(f.f.b, f.static(f.a, f.mark(f.u)), f.static(f.b, f.mark(f.u)))
+            val retT = Pattern(PathFact(AccessPathBase.Return, emptyList(), Tail.STAR, f.mark(f.t)), ExclusionSet.Empty)
+            addSeed(f.f.a, f.static(f.a, f.mark(f.t)), retT)
+        }.build()
         val view = snapshot.visible(f.f.a)
         assertEquals(setOf(f.static(f.b), f.static(f.b, f.mark(f.t))), view.entries(f.static(f.b, f.mark(f.t))).toSet())
-        assertTrue("ownerBitQueries=2 " in snapshot.statistics(), snapshot.statistics())
         val ret = Pattern(PathFact(AccessPathBase.Return, emptyList(), Tail.STAR, f.mark(f.t)), ExclusionSet.Empty)
         assertEquals(listOf(ret), view.entries(ret).toList())
-        assertTrue("ownerBitQueries=2 " in snapshot.statistics(), "Local R must not ask a graph owner")
         assertTrue(snapshot.visible(f.f.b).entries(ret).none(), "R from a different MethodKey is not visible")
     }
 

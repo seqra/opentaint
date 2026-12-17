@@ -83,7 +83,6 @@ class Run1ExactGlobalMarkerTest {
             assertTrue(staticInitials.isNotEmpty())
             assertTrue(staticInitials.all { it.pathData.contentEquals(path.toIntArray()) &&
                 it.tail == Tail.EXACT && it.mark is MarkSlot.Concrete })
-            assertEquals(0, checkNotNull(actor.runnerPort.staticService).statistics().flowWriterRows)
         }
     }
     @Test fun `class ANY query metadata selects exact global markers and fields in both orders`() {
@@ -146,8 +145,6 @@ class Run1ExactGlobalMarkerTest {
                 .filter { it.supply.region.fact.path == listOf(cls) }
             assertEquals(reach != CleanReach.BELOW, replies.isNotEmpty())
             assertTrue(replies.all { it.supply.region.fact.tail == Tail.EXACT })
-            val reads = checkNotNull(actor.runnerPort.staticService).statistics().readDescriptors
-            assertEquals(if (reach == CleanReach.EXACT) 0 else 1, reads)
         }
     }
 

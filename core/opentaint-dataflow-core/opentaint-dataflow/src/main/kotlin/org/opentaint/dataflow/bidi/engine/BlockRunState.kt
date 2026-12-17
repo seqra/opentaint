@@ -134,28 +134,7 @@ open class BlockRunState internal constructor(
     private var localSteps: Long = 0
     open val steps: Long get() = localSteps
     open val hasZeroWork: Boolean get() = worklist.hasZeroWork
-    private var localEdgeDeltas: Long = 0
-    open val edgeDeltas: Long get() = localEdgeDeltas
-    private var localDemandLayerEdges: Long = 0
-    open val demandLayerEdges: Long get() = localDemandLayerEdges
     var nonZeroInitial: Boolean = false; private set
-    private var localRecordCrossings: Long = 0
-    open val recordCrossings: Long get() = localRecordCrossings
-    private var localNeutralBatchApplications: Long = 0
-    open val neutralBatchApplications: Long get() = localNeutralBatchApplications
-    private var localNeutralBatchMemberships: Long = 0
-    open val neutralBatchMemberships: Long get() = localNeutralBatchMemberships
-    private var localNeutralBulkStorePackets: Long = 0
-    open val neutralBulkStorePackets: Long get() = localNeutralBulkStorePackets
-    private var localNeutralBulkStoreMemberships: Long = 0
-    open val neutralBulkStoreMemberships: Long get() = localNeutralBulkStoreMemberships
-    private var localNeutralScalarFallbackMemberships: Long = 0
-    open val neutralScalarFallbackMemberships: Long get() = localNeutralScalarFallbackMemberships
-    var cfgDeliveryHits: Long = 0; private set
-    var cfgDeliverySearches: Long = 0; private set
-    var cfgDeliveryVisitedNodes: Long = 0; private set
-    var cfgDeliveryDestinations: Long = 0; private set
-    var cfgDeliveryMaxWidth: Int = 0; private set
 
     fun addLink(ref: CallerRef, linkLayer: Layer, added: Facts) {
         if (!RuntimeDataDomain.packet(ref.premise, added)) return
@@ -164,12 +143,8 @@ open class BlockRunState internal constructor(
         ap.cancellation.checkpoint()
         check(added.base !is AccessPathBase.CleanerTemporary) { "A field-action temporary cannot enter an added link" }
         check(linkLayer == added.layer) { "The link layer must be the added fact's layer" }
-        // Diagnostic input presence; this is not selected outgoing demand or a retained-group count.
-        if (added.layer == Layer.DEMAND && !sawDemandInput) { sawDemandInput = true; localDemandLayerEdges++ }
         checkNotNull(abstraction).emit(ref, added)
     }
-
-    private var sawDemandInput = false
 
     fun addMarkRequest(premise: InitialAp, mark: TaintMark) {
         check(config.run1) { "Requests exist only in run 1" }
@@ -539,8 +514,6 @@ open class BlockRunState internal constructor(
             used = chunk.size
             worklist.addBatch(node, work.batch)
             localSteps += used
-            localNeutralBatchApplications++
-            localNeutralBatchMemberships += used
             check(chunk.applyPacked(ops, summary, mode,
                 emit = { shape, facts, marks -> emitPackedAfter(node, shape, facts, marks) },
                 untouched = { shape, facts, marks ->
@@ -562,7 +535,6 @@ open class BlockRunState internal constructor(
         if (offered == null) {
             // Classify once, then use the exact decoder for an unsupported
             // tail or partial-protection cell. No scalar tree is built first.
-            localNeutralScalarFallbackMemberships += marks.size
             NeutralRelationBatch.decodePacked(ap, shape, facts, marks) { premise, value -> emitAfter(premise, node, value) }
             return
         }
@@ -570,16 +542,11 @@ open class BlockRunState internal constructor(
         val fresh = edges.addDiagonal(node, offered)
         if (fresh == null) {
             // Decode once at the producer, before successor fan-out.
-            localNeutralScalarFallbackMemberships += marks.size
             NeutralRelationBatch.decodePacked(ap, shape, facts, marks) { premise, value ->
                 completeOutput(premise, node, value)
             }
         } else for (delta in fresh) {
             ap.cancellation.checkpoint()
-            localNeutralBulkStorePackets++
-            localNeutralBulkStoreMemberships += delta.marks.size
-            localEdgeDeltas += delta.marks.size
-            if (delta.layer == Layer.DEMAND) localDemandLayerEdges += delta.marks.size
             context.forEachSuccessor(node) { successor ->
                 context.forEachDeliveryTarget(successor, delta.base) { target ->
                     // Each queued destination owns its mutable remaining-mark wrapper.
@@ -641,10 +608,7 @@ open class BlockRunState internal constructor(
     private fun admitOutputs(node: CommonInst, premise: PremiseKey, facts: Facts): List<Facts> {
         if (!RuntimeDataDomain.packet(premise, facts)) return emptyList()
         checkKinds(premise, facts)
-        return edges.addAll(node, premise, facts).onEach { fresh ->
-            localEdgeDeltas++
-            if (fresh.layer == Layer.DEMAND) localDemandLayerEdges++
-        }
+        return edges.addAll(node, premise, facts)
     }
 
     private fun deliverAt(start: CommonInst, premise: PremiseKey, facts: Facts) {
@@ -879,8 +843,6 @@ open class BlockRunState internal constructor(
             checkKinds(premise, piece)
             val store = if (isRootScope) summaries else portSummaries.at(exit)
             for (delta in store.addAdmittedAll(premise, piece)) {
-                localEdgeDeltas++
-                if (delta.layer == Layer.DEMAND) localDemandLayerEdges++
                 if (isRootScope) pending += Publication(premise, delta)
                 else localPublications.getOrPut(exit, ::ArrayList).add(Publication(premise, delta))
             }
@@ -944,16 +906,6 @@ open class BlockRunState internal constructor(
     override open fun applyRecord(part: Subscription, record: Record): Unit = callServices.applyRecord(part, record)
     override open fun applyRecordView(part: Subscription, view: RecordLeafView, nonSubsumable: Boolean): Unit =
         callServices.applyRecordView(part, view, nonSubsumable)
-    internal fun countRecordCrossing() { localRecordCrossings++ }
-
-    /** Copy closed local-store gauges only. No child state remains in the method result. */
-    internal fun includeClosedBlockMeasurements(blocks: Collection<BlockRunState>) {
-        cfgDeliveryHits += blocks.sumOf { it.cfgDeliveryHits }
-        cfgDeliverySearches += blocks.sumOf { it.cfgDeliverySearches }
-        cfgDeliveryVisitedNodes += blocks.sumOf { it.cfgDeliveryVisitedNodes }
-        cfgDeliveryDestinations += blocks.sumOf { it.cfgDeliveryDestinations }
-        cfgDeliveryMaxWidth = maxOf(cfgDeliveryMaxWidth, blocks.maxOfOrNull { it.cfgDeliveryMaxWidth } ?: 0)
-    }
 
     private var joinedCaptured = false
     internal var executionReleased = false; private set
@@ -966,15 +918,6 @@ open class BlockRunState internal constructor(
         }
         joinedCaptured = true // A failed capture must still be releasable without a second freezeRows call.
         frozenNormalContributorRows = normalRuleContributors.freezeRows()
-        if (binding == null) context.delivery.let {
-            cfgDeliveryHits = it.hits; cfgDeliverySearches = it.searches
-            cfgDeliveryVisitedNodes = it.visitedNodes; cfgDeliveryDestinations = it.destinations
-            cfgDeliveryMaxWidth = it.maxWidth
-        } else binding.deliveryStatistics()?.let {
-            cfgDeliveryHits = it.hits; cfgDeliverySearches = it.searches
-            cfgDeliveryVisitedNodes = it.visited; cfgDeliveryDestinations = it.destinations
-            cfgDeliveryMaxWidth = it.maxWidth
-        }
     }
 
     open fun freeze() {

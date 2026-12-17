@@ -109,8 +109,7 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
     }
     private class ReadRow(val registration: StaticReadRegistration) { val delivered = HashSet<Pattern>() }
     private class InterestRow(val registration: StaticInterest) { var wanted = registration.wanted }
-    private class FlowWriterRow(val owner: MethodKey, val id: Long, val region: Pattern,
-                                val staticOrigin: Boolean) { var admitted = MarkSet.EMPTY }
+    private class FlowWriterRow(val owner: MethodKey, val id: Long, val region: Pattern) { var admitted = MarkSet.EMPTY }
     private data class FieldKey(val klass: AccessorIdx, val field: AccessorIdx)
     private class FieldState(val region: Pattern) {
         var req = MarkSet.EMPTY
@@ -131,8 +130,6 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
     private val classRequested = LinkedHashMap<Pattern, MarkSet>()
     private val flowWriters = LinkedHashMap<Key, FlowWriterRow>()
     private val flowWriterIndex = Regions<Key>()
-    private var candidateVisits = 0L
-    private var replies = 0L
 
     private fun isExactClassPoint(p: Pattern): Boolean =
         p.fact.base == STATIC && p.fact.path.size == 1 && p.fact.tail == Tail.EXACT
@@ -180,11 +177,11 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
             if (!RuntimeDataDomain.premise(writer.premise) || !RuntimeDataDomain.base(writer.region.fact.base)) continue
             check(writer.premise is InitialAp && writer.premise.mark is MarkSlot.Star)
             check(writer.premise.base == STATIC) { "Only all-static summaries subscribe to pool values" }
-            registerWriter(FlowWriterRow(writer.owner, writer.id, writer.region, true), out)
+            registerWriter(FlowWriterRow(writer.owner, writer.id, writer.region), out)
         }
         for (writer in batch.flowWriters) {
             if (!RuntimeDataDomain.base(writer.region.fact.base)) continue
-            registerWriter(FlowWriterRow(writer.owner, writer.id, writer.region, false), out)
+            registerWriter(FlowWriterRow(writer.owner, writer.id, writer.region), out)
         }
         for (write in batch.writes) if (RuntimeDataDomain.base(write.fact.base)) admitWrite(region(write), out)
         for (supply in batch.supplies) {
@@ -217,7 +214,6 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
                 }
             }
         }
-        replies += out.size
         out
     }
 
@@ -293,7 +289,6 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
 
     private fun requestMatches(a: Pattern, b: Pattern): Boolean {
         ap.cancellation.checkpoint()
-        candidateVisits++
         return intersect(a.copy(exclusion = ExclusionSet.Empty), b.copy(exclusion = ExclusionSet.Empty)) != null
     }
 
@@ -326,7 +321,6 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
 
     private fun admitRead(row: ReadRow, write: Pattern, out: MutableList<StaticOwnerEffect>) {
         ap.cancellation.checkpoint()
-        candidateVisits++
         val overlap = intersect(row.registration.region, write) ?: return
         if (row.delivered.add(overlap)) out += StaticOwnerEffect.ReadReady(row.registration.owner, row.registration.id, overlap)
     }
@@ -335,44 +329,6 @@ class Run1StaticService(private val ap: ApManager, private val markMode: MarkMod
         if (!writes.add(position)) return
         writeIndex.add(position, position)
         for (key in readIndex.around(position)) admitRead(reads.getValue(key), position, out)
-    }
-
-    data class Statistics(val writeRegions: Int, val suppliedRegions: Int, val suppliedGroups: Long,
-                          val readDescriptors: Int, val pointSubscriptions: Int, val writerRows: Int,
-                          val flowWriterRows: Int, val candidateVisits: Long, val ownerReplies: Long,
-                          val distinctRequestedAtoms: Int, val distinctSuppliedAtoms: Int,
-                          val suppliedOwnerGroups: Int, val suppliedFullAtoms: Int)
-    fun statistics(): Statistics = synchronized(lock) {
-        val supplied = fields.values.filter { !(it.reach + it.processed).isEmpty }
-        // Snapshot only: union existing membership, with no hot-path observer,
-        // member enumeration, or retained cardinality index. GROUP mode cannot
-        // recover the number of underlying FULL marks from these memberships.
-        val requestedAtoms = HashSet<TaintMark>()
-        val suppliedAtoms = HashSet<TaintMark>()
-        for (state in fields.values) {
-            state.req.forEach { requestedAtoms += it }
-            state.processed.forEach { requestedAtoms += it; suppliedAtoms += it }
-            state.reach.forEach { suppliedAtoms += it }
-        }
-        classRequested.values.forEach { marks -> marks.forEach { requestedAtoms += it } }
-        broadGroups.values.forEach { marks -> marks.forEach { suppliedAtoms += it } }
-        Statistics(writes.size, supplied.size + broadGroups.size,
-            supplied.sumOf { (it.reach + it.processed).size.toLong() } + broadGroups.values.sumOf { it.size.toLong() },
-            reads.size, fields.values.sumOf { it.pending.size } + classInterests.size,
-            flowWriters.values.count { it.staticOrigin }, flowWriters.values.count { !it.staticOrigin },
-            candidateVisits, replies, requestedAtoms.size, suppliedAtoms.size,
-            suppliedAtoms.mapTo(HashSet(), ap.marks::groupOf).size,
-            suppliedAtoms.count(ap.marks::isFull))
-    }
-
-    data class RequestStatistics(val requested: Long, val reached: Long, val processed: Long,
-                                 val pendingMemberships: Long, val writerAdmissions: Long)
-    fun requestStatistics(): RequestStatistics = synchronized(lock) {
-        RequestStatistics(fields.values.sumOf { it.req.size.toLong() },
-            fields.values.sumOf { it.reach.size.toLong() }, fields.values.sumOf { it.processed.size.toLong() },
-            fields.values.sumOf { f -> f.pending.values.sumOf { it.wanted.size.toLong() } } +
-                classInterests.values.sumOf { it.wanted.size.toLong() },
-            flowWriters.values.sumOf { it.admitted.size.toLong() })
     }
 
     fun slices(value: Facts): List<RegionGroups> {

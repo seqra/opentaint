@@ -190,7 +190,6 @@ class RunManager<A : RunActor>(
         val joinedActors = if (joined) snapshot.flatMap { it.analyzers() } else emptyList()
         var staticCompletion: FrozenCompletion? = null
         var joinedStaticBindingTime = Duration.ZERO
-        var joinedSealReleaseTime = Duration.ZERO
         val methods = joinedActors.filterIsInstance<RunMethodAnalyzer>()
         var preparationStarted = false
         val lease = JoinedBindingLease()
@@ -211,27 +210,24 @@ class RunManager<A : RunActor>(
             var primary: Throwable? = null
             try {
                 preparationStarted = true
-                val sealStarted = TimeSource.Monotonic.markNow()
-                try {
-                    check(inFlight.pending == 0L && !admitting) { "Joined preparation needs complete callback quiescence" }
-                    for (method in methods) { checkpoint(); method.captureJoinedExports() }
-                    joinedPreparationObserver?.invoke(JoinedPreparationPhase.CAPTURED)
-                    if (config.run1) {
-                        sources = methods.flatMap { checkpoint(); it.detachJoinedStaticSources() }
-                        for (method in methods) { checkpoint(); lease.addLocal(method.key, method.detachJoinedLocalInputs()) }
-                        for (storage in storages.values) { checkpoint(); lease.addCallers(storage) }
-                    }
-                    joinedPreparationObserver?.invoke(JoinedPreparationPhase.SEALED)
-                    for (method in methods) {
-                        checkpoint()
-                        release { method.freeze() }
-                    }
-                    failure?.let { throw it }
-                    for (runner in snapshot) release { releaseRunner(runner) }
-                    failure?.let { throw it }
-                    synchronized(admission) { runners.clear(); runnerJobs.clear(); storages.clear() }
-                    joinedPreparationObserver?.invoke(JoinedPreparationPhase.RELEASED)
-                } finally { joinedSealReleaseTime += sealStarted.elapsedNow() }
+                check(inFlight.pending == 0L && !admitting) { "Joined preparation needs complete callback quiescence" }
+                for (method in methods) { checkpoint(); method.captureJoinedExports() }
+                joinedPreparationObserver?.invoke(JoinedPreparationPhase.CAPTURED)
+                if (config.run1) {
+                    sources = methods.flatMap { checkpoint(); it.detachJoinedStaticSources() }
+                    for (method in methods) { checkpoint(); lease.addLocal(method.key, method.detachJoinedLocalInputs()) }
+                    for (storage in storages.values) { checkpoint(); lease.addCallers(storage) }
+                }
+                joinedPreparationObserver?.invoke(JoinedPreparationPhase.SEALED)
+                for (method in methods) {
+                    checkpoint()
+                    release { method.freeze() }
+                }
+                failure?.let { throw it }
+                for (runner in snapshot) release { releaseRunner(runner) }
+                failure?.let { throw it }
+                synchronized(admission) { runners.clear(); runnerJobs.clear(); storages.clear() }
+                joinedPreparationObserver?.invoke(JoinedPreparationPhase.RELEASED)
                 if (!config.run1) return null
                 checkpoint()
                 joinedPreparationObserver?.invoke(JoinedPreparationPhase.BEFORE_BIND)
@@ -246,7 +242,6 @@ class RunManager<A : RunActor>(
                 primary = error
                 throw error
             } finally {
-                val closeStarted = TimeSource.Monotonic.markNow()
                 var cleanup: Throwable? = null
                 fun close(action: () -> Unit) {
                     try { action() } catch (error: Throwable) {
@@ -256,7 +251,6 @@ class RunManager<A : RunActor>(
                 }
                 close { lease.close() }
                 sources = emptyList() // Drop reader references, never shared native stores or keys.
-                joinedSealReleaseTime += closeStarted.elapsedNow()
                 close { joinedPreparationObserver?.invoke(JoinedPreparationPhase.CLOSED) }
                 if (primary == null) cleanup?.let { throw it }
             }
@@ -291,17 +285,9 @@ class RunManager<A : RunActor>(
                 logger.error(error) { "Run ${config.index}: joined preparation failed" }
             } finally { synchronized(resourceGate) { resourceActive = false } }
             if (status.get() == RunStatus.COMPLETE) staticCompletion = guidance?.completion
-            if (config.run1) logger.info {
-                "BIDI_STATIC_WRITER_BIND run=${config.index} bindingTime=$joinedStaticBindingTime status=${status.get()} " +
-                    "observedCandidates=${guidance?.observedCandidates ?: 0} lostCandidates=${guidance?.lostCandidates ?: 0} " +
-                    "peakCandidateMemberships=${guidance?.peakCandidates ?: 0} " +
-                    "pruneTime=${guidance?.pruneTime ?: Duration.ZERO} writerTime=${guidance?.writerTime ?: Duration.ZERO} " +
-                    "closureFreezeTime=${guidance?.closureFreezeTime ?: Duration.ZERO} ${guidance?.binding ?: "no-completed-binding"}"
-            }
         }
         val end = checkNotNull(status.get())
         val analyzers = if (end == RunStatus.COMPLETE) joinedActors else emptyList()
-        staticService?.let { logger.info { "BIDI_STATIC_STATISTICS run=${config.index} status=$end totals=${it.statistics()} requests=${it.requestStatistics()}" } }
         try {
             for (analyzer in analyzers) release { analyzer.freeze() }
             if (preparationStarted && end != RunStatus.COMPLETE)
@@ -320,7 +306,7 @@ class RunManager<A : RunActor>(
         }
         failure?.let { throw it }
         return RunResult(end, analyzers, config.index, config.direction, config.mode.markMode,
-            joinedStaticBindingTime, staticCompletion, joinedSealReleaseTime)
+            joinedStaticBindingTime, staticCompletion)
     }
 
     private fun startRoots() {

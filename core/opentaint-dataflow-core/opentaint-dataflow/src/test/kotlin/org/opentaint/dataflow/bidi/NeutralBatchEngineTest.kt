@@ -36,8 +36,6 @@ class NeutralBatchEngineTest {
             input.forEach(actor::addInitial)
             assertFalse(actor.work(2))
             assertEquals(2, actor.steps)
-            assertEquals(1, actor.neutralBatchApplications)
-            assertEquals(2, actor.neutralBatchMemberships)
             assertFailsWith<IllegalStateException> { actor.freeze() }
             f.drain(actor, quantum = 2)
             val summaries = actor.summaries.all().filter { it.second.base == returned }.toList()
@@ -47,9 +45,6 @@ class NeutralBatchEngineTest {
                 assertEquals(setOf(mark), f.ops.leaves(facts).map { (it.fact.mark as MarkSlot.Concrete).mark }.toSet())
                 assertEquals(ExclusionSet.Empty, (facts as TaintTree).exclusion)
             }
-            assertTrue(actor.neutralBatchMemberships >= 6, "Two plain statement stages retain all three marks")
-            assertTrue(actor.neutralBulkStorePackets > 0, "The packed result reaches storage before scalar decoding")
-            assertTrue(actor.neutralBulkStoreMemberships >= actor.neutralBulkStorePackets)
             assertEquals(9, actor.steps, "The exit is processed by the scalar boundary")
             actor.freeze()
         }
@@ -57,7 +52,7 @@ class NeutralBatchEngineTest {
 
     @Test
     fun `scalar observer fallback preserves the same final ordinary and protected relations`() {
-        fun run(observe: Boolean): Pair<Set<String>, Long> = MethodAnalysisFixtures().use { f ->
+        fun run(observe: Boolean): Set<String> = MethodAnalysisFixtures().use { f ->
             val actor = actor(f, observe)
             initials(f).forEach(actor::addInitial)
             f.drain(actor, quantum = 100)
@@ -69,11 +64,10 @@ class NeutralBatchEngineTest {
             if (observe) {
                 assertTrue(f.processed.isNotEmpty())
                 assertTrue(f.cuts.isNotEmpty())
-                assertEquals(0, actor.neutralBatchApplications)
-            } else assertTrue(actor.neutralBatchApplications > 0)
-            outputs to actor.neutralBatchApplications
+            }
+            outputs
         }
-        assertEquals(run(true).first, run(false).first)
+        assertEquals(run(true), run(false))
     }
 
     @Test
@@ -89,8 +83,6 @@ class NeutralBatchEngineTest {
             f.statement(1, StatementSummary(setOf(local), emptyList(), emptyMap(), sources = listOf(source)))
             initials(f).forEach(actor::addInitial)
             f.drain(actor, quantum = 2)
-            assertTrue(actor.neutralBatchApplications > 0)
-            assertEquals(3, actor.neutralBatchMemberships, "Only the first plain statement can batch")
             assertTrue(actor.summaries.all().any { (_, facts) -> facts.base == returned &&
                 f.ops.leaves(facts).any { it.fact.mark == t } })
             assertTrue(actor.summaries.all().filter { it.second.base == returned }

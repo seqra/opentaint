@@ -51,8 +51,6 @@ class RunJoinOverrideTest {
                 assertEquals(index, result.runIndex)
                 assertTrue(result.analyzers.isEmpty())
                 assertTrue(result.analyzers.isEmpty())
-                assertEquals(0L, result.demandLayerEdges)
-                assertEquals(0L, result.recordCrossings)
                 assertEquals(0, factory.created.single().freezeCount.get())
                 assertEquals(1L, exited.count, "The failed join has not stopped this worker")
                 assertFalse(f.cancellation.isActive())

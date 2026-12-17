@@ -7,17 +7,7 @@ import org.opentaint.dataflow.util.Cancellation
 internal class FrozenOwnerVisibility private constructor(
     private val componentOfMethod: IntArray,
     private val wordsByComponent: Array<LongArray>,
-    val familyCount: Int,
-    val statistics: BuildStatistics,
 ) {
-    data class BuildStatistics(
-        val components: Int,
-        val dagEdges: Long,
-        val seedMemberships: Long,
-        val allocatedWords: Long,
-        val buildNanos: Long,
-    )
-
     fun contains(methodId: Int?, familyId: Int): Boolean {
         if (methodId == null) return false
         val row = wordsByComponent[componentOfMethod[methodId]]
@@ -29,12 +19,10 @@ internal class FrozenOwnerVisibility private constructor(
         private val familyCount: Int,
         private val cancellation: Cancellation,
     ) {
-        private val started = System.nanoTime()
         private val component: IntArray
         private val dag: Array<IntArray>
         private val callerFirst: IntArray
         private val words: Array<LongArray>
-        private var seedMemberships = 0L
         private var finished = false
 
         init {
@@ -61,7 +49,6 @@ internal class FrozenOwnerVisibility private constructor(
             check(!finished)
             val row = words[component[ownerId]]
             row[familyId ushr 6] = row[familyId ushr 6] or (1L shl (familyId and 63))
-            seedMemberships++
         }
 
         fun finish(): FrozenOwnerVisibility {
@@ -82,9 +69,7 @@ internal class FrozenOwnerVisibility private constructor(
                 }
             }
             finished = true
-            val stats = BuildStatistics(dag.size, dag.sumOf { it.size.toLong() }, seedMemberships,
-                words.sumOf { it.size.toLong() }, System.nanoTime() - started)
-            return FrozenOwnerVisibility(component, words, familyCount, stats)
+            return FrozenOwnerVisibility(component, words)
         }
 
         companion object {

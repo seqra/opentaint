@@ -128,8 +128,6 @@ class NdJoinAdapterTest {
             assertSame(localJoin, (actor.localServices as RunMethodLocalServices).conjunctions)
             assertEquals(setOf(Conclusion(PathFact(result, emptyList(), Tail.EXACT, v), ExclusionSet.Empty, false)),
                 methodLeaves(f.ops, f.cuts.filter { it.first == Cut.CALL }.map { it.second }))
-            assertEquals(0L, actor.recordCrossings)
-            assertEquals(0L, actor.demandLayerEdges)
             assertTrue(f.events.isEmpty())
         }
     }
@@ -226,7 +224,6 @@ class NdJoinAdapterTest {
             }
             assertEquals(expected, methodEntries(f.ops, f.completedBoundary(actor)))
             assertEquals(4, f.cuts.count { it.first == Cut.CALL })
-            assertEquals(0L, actor.recordCrossings)
         }
     }
 

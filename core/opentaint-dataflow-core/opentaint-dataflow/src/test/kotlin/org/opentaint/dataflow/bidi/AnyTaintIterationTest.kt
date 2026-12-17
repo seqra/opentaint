@@ -213,7 +213,6 @@ class AnyTaintIterationTest {
                 assertEquals(barrier.config.direction, frontier.direction)
                 assertEquals(barrier.counts, frontier.demandEdges)
                 assertEquals(barrier.seeds.size, frontier.seeds)
-                assertEquals(f.results[frontier.run - 1].recordCrossings, frontier.recordCrossings)
                 assertEquals(barrier.observation.initials.filter { it.initial.fact.base != AccessPathBase.Zero }
                     .map { it.method }.toSet(), frontier.analysed)
                 assertEquals(f.results[frontier.run - 1].analyzers.map { it.key }.toSet() - frontier.analysed,
@@ -535,8 +534,6 @@ class AnyTaintIterationTest {
                 conclusions(runs.barriers[0].observation.rawSummaries, root, outBlocked))
             assertTrue(runs.barriers.drop(1).all { conclusions(it.observation.rawSummaries, root, outBlocked).isEmpty() })
             assertTrue(runs.barriers.all { it.observation.requests.isEmpty() })
-            assertEquals(0L, frontiers[1].recordCrossings, "B2 cannot execute an F1 source record")
-            assertTrue(frontiers[2].recordCrossings > 0L)
             assertEquals(setOf(finding(f, admittedT, root, 8), finding(f, admittedU, root, 8)), report.entries.map { VulnerabilityKey(it.descriptor.rule, it.descriptor.key.method, it.descriptor.key.statement) }.toSet())
             assertEquals(2, frontiers.last().reportedSinks)
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 3, Direction.FORWARD, EndReason.NO_DEMAND_EDGE,
@@ -642,7 +639,6 @@ class AnyTaintIterationTest {
             assertEquals(setOf(Seed.Source(root, root.statement, src)), runs.barriers[1].seeds)
             assertEquals(setOf(Conclusion(exact.fact, ExclusionSet.Empty, false)),
                 exitConclusions(f, runs.barriers[2], root, result))
-            assertTrue(frontiers[2].recordCrossings > 0L)
             assertEquals(rule, report.entries.single().descriptor.rule)
             assertEquals(AnalysisEnd(RunStatus.COMPLETE, 3, Direction.FORWARD, EndReason.NO_DEMAND_EDGE,
                 run1MarkMode = MarkMode.GROUP), report.end)

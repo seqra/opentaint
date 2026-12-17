@@ -12,16 +12,11 @@ internal class CfgDeliveryCache(
     private val relevant: (Int, AccessPathBase) -> Boolean,
 ) {
     private val rows = arrayOfNulls<MutableMap<AccessPathBase, IntArray>>(graph.size)
-    var hits = 0L; private set
-    var searches = 0L; private set
-    var visitedNodes = 0L; private set
-    var destinations = 0L; private set
-    var maxWidth = 0; private set
 
     /** Borrowed immutable first-relevant frontier. Empty is a completed hit. */
     fun targets(start: Int, base: AccessPathBase): IntArray {
         cancellation.checkpoint()
-        rows[start]?.get(base)?.let { hits++; return it }
+        rows[start]?.get(base)?.let { return it }
         val visited = BitSet(graph.size)
         val todo = IntArray(graph.size)
         var read = 0
@@ -42,10 +37,6 @@ internal class CfgDeliveryCache(
         val result = found.toIntArray()
         val row = rows[start] ?: HashMap<AccessPathBase, IntArray>().also { rows[start] = it }
         row[base] = result
-        searches++
-        visitedNodes += read
-        destinations += result.size
-        maxWidth = maxOf(maxWidth, result.size)
         return result
     }
 }

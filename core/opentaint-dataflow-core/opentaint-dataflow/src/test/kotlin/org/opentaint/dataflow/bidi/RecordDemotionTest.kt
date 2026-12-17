@@ -93,7 +93,6 @@ class RecordDemotionTest {
             val expected = setOf(Conclusion(PathFact(x, emptyList(), Tail.ANY_TAINT, u), e, true))
             assertEquals(expected, leaves(f, actor.edges.edgesAt(f.inst(1), f.manager.zero).map { it.second }.toList()))
             assertEquals(expected, leaves(f, f.cuts.filter { it.first == Cut.CALL }.map { it.second }))
-            assertEquals(1L, actor.recordCrossings)
             assertEquals(Layer.NORMAL, record.conclusion.layer)
             assertEquals(e, (record.conclusion as TaintTree).exclusion)
         }
@@ -127,7 +126,6 @@ class RecordDemotionTest {
             actor.applyRecord(sub, record)
             assertEquals(wanted, actual(f, actor))
             assertEquals(wanted, leaves(f, f.cuts.filter { it.first == Cut.CALL }.map { it.second }))
-            assertEquals(1L, actor.recordCrossings, "Two nonempty batches are one native record crossing")
             assertTrue(f.cuts.filter { it.first == Cut.CALL }.all { (_, value) ->
                 (value as TaintTree).exclusion == e
             })
@@ -157,7 +155,6 @@ class RecordDemotionTest {
             assertEquals(wanted, expected(f, actor, callPlan, record, sub))
             actor.applyRecord(sub, record)
             assertEquals(wanted, actual(f, actor))
-            assertEquals(1L, actor.recordCrossings)
             assertEquals(if (blocked) 0 else 1, f.cuts.count { it.first == Cut.CALL })
         }
     }
@@ -182,7 +179,6 @@ class RecordDemotionTest {
             assertEquals(wanted, expected(f, actor, callPlan, record, sub))
             actor.applyRecord(sub, record)
             assertEquals(wanted, actual(f, actor))
-            assertEquals(1L, actor.recordCrossings)
         }
     }
 
@@ -216,7 +212,6 @@ class RecordDemotionTest {
             assertTrue(statements.all { it.layer == Layer.NORMAL && (it as TaintTree).root.hasAny })
             if (!blocked) assertSame(temporary, statements.first().base)
             assertTrue(actual(f, actor).none { it.fact.base is AccessPathBase.CleanerTemporary })
-            assertEquals(1L, actor.recordCrossings)
         }
     }
 
@@ -249,7 +244,6 @@ class RecordDemotionTest {
             assertEquals(if (kind == "must") setOf(ExclusionSet.of(b)) else setOf(ExclusionSet.Empty),
                 beforeCallCut.map { it.exclusion }.toSet())
             assertEquals(setOf(listOf(a, b, c)), beforeCallCut.map { it.fact.path }.toSet())
-            assertEquals(1L, actor.recordCrossings)
         }
     }
 
@@ -278,7 +272,6 @@ class RecordDemotionTest {
             assertEquals(pendingExpected + nativeExpected, actual(f, actor))
             assertEquals(setOf(Conclusion(PathFact(x, emptyList(), Tail.EXACT, u), ExclusionSet.Empty, false)), nativeExpected)
             assertEquals(nativeExpected, leaves(f, f.cuts.drop(count).filter { it.first == Cut.CALL }.map { it.second }))
-            assertEquals(2L, actor.recordCrossings)
         }
     }
 
@@ -305,7 +298,6 @@ class RecordDemotionTest {
             actor.applyRecord(sub, record)
             assertTrue(actual(f, actor).isEmpty())
             assertTrue(f.cuts.none { it.first == Cut.CALL })
-            assertEquals(1L, actor.recordCrossings)
         }
     }
 }

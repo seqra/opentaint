@@ -74,12 +74,8 @@ class DirectStaticServiceTest {
             }
             service.commit(readBatch)
             service.commit(StaticBatch().apply { repeat(200) { writes += field(f, "unrelated$it") } })
-            assertEquals(0L, service.statistics().candidateVisits)
             service.commit(StaticBatch().apply { writes += field(f, "read17") })
-            assertEquals(1L, service.statistics().candidateVisits)
-            val before = service.statistics()
             repeat(20) { assertTrue(service.commit(StaticBatch()).isEmpty()) }
-            assertEquals(before, service.statistics())
         }
     }
 
@@ -95,16 +91,11 @@ class DirectStaticServiceTest {
             val service = Run1StaticService(f.ap, MarkMode.GROUP)
             assertTrue(service.commit(if (writeFirst) writer else supply).isEmpty())
             assertTrue(service.commit(if (writeFirst) supply else writer).isEmpty())
-            assertEquals(1L, service.requestStatistics().reached)
             val ready = service.commit(StaticBatch().apply {
                 interests += StaticInterest(owner, 2, output, f.ap.marks.atomsFor(GroupSet.of(g)))
             })
             assertEquals(1, ready.filterIsInstance<StaticOwnerEffect.WriterInterest>().size)
             assertEquals(1, ready.filterIsInstance<StaticOwnerEffect.PointReady>().size)
-            assertEquals(0, service.statistics().pointSubscriptions)
-            assertEquals(0L, service.requestStatistics().reached)
-            assertEquals(1L, service.requestStatistics().processed)
-            assertEquals(1L, service.requestStatistics().writerAdmissions)
         }
     }
 
@@ -118,17 +109,11 @@ class DirectStaticServiceTest {
             service.commit(StaticBatch().apply {
                 interests += StaticInterest(owner, 2, position, f.ap.marks.atomsFor(GroupSet.of(listOf(g, h))))
             })
-            assertEquals(2L, service.requestStatistics().pendingMemberships)
             val first = service.commit(StaticBatch().apply {
                 supplies += RegionGroups(position.copy(fact = position.fact.copy(tail = Tail.EXACT)), f.ap.marks.atomsFor(GroupSet.of(g)))
             }).filterIsInstance<StaticOwnerEffect.PointReady>().single()
             assertEquals(position, first.supply.region)
-            assertEquals(1L, service.requestStatistics().pendingMemberships)
-            assertEquals(1, service.statistics().pointSubscriptions)
             service.commit(StaticBatch().apply { supplies += RegionGroups(position, f.ap.marks.atomsFor(GroupSet.of(h))) })
-            assertEquals(0L, service.requestStatistics().pendingMemberships)
-            assertEquals(0, service.statistics().pointSubscriptions)
-            assertEquals(2L, service.requestStatistics().processed)
             assertTrue(service.commit(StaticBatch()).isEmpty())
         }
     }
@@ -172,7 +157,6 @@ class DirectStaticServiceTest {
                 flowWriters += StaticFlowWriter(owner, 1, position)
                 supplies += RegionGroups(position, f.ap.marks.atomsFor(GroupSet.of(listOf(g, h))))
             })
-            assertEquals(0L, service.requestStatistics().writerAdmissions)
             val first = service.commit(StaticBatch().apply {
                 interests += StaticInterest(owner, 2, position, f.ap.marks.atomsFor(GroupSet.of(g)))
             })
@@ -181,9 +165,6 @@ class DirectStaticServiceTest {
                 flowWriters += StaticFlowWriter(owner, 3, position)
             })
             assertEquals(listOf(f.ap.marks.atomsFor(GroupSet.of(g))), later.filterIsInstance<StaticOwnerEffect.WriterInterest>().map { it.groups })
-            assertEquals(1L, service.requestStatistics().reached)
-            assertEquals(1L, service.requestStatistics().processed)
-            assertEquals(2L, service.requestStatistics().writerAdmissions)
         }
     }
 
@@ -197,11 +178,9 @@ class DirectStaticServiceTest {
                 .filterIsInstance<StaticOwnerEffect.PointReady>().single()
             assertEquals(f.ap.marks.atomsFor(GroupSet.of(g)), queued.supply.groups)
             service.commit(StaticBatch().apply { interests += StaticInterest(owner, 1, position, f.ap.marks.atomsFor(GroupSet.of(h))) })
-            assertEquals(1L, service.requestStatistics().pendingMemberships)
             val later = service.commit(StaticBatch().apply { supplies += RegionGroups(position, f.ap.marks.atomsFor(GroupSet.of(h))) })
                 .filterIsInstance<StaticOwnerEffect.PointReady>().single()
             assertEquals(f.ap.marks.atomsFor(GroupSet.of(h)), later.supply.groups)
-            assertEquals(0, service.statistics().pointSubscriptions)
         }
     }
 
@@ -233,7 +212,6 @@ class DirectStaticServiceTest {
             val interest = StaticBatch().apply { interests += StaticInterest(owner, 1, position, f.ap.marks.atomsFor(GroupSet.of(g))) }
             assertTrue(service.commit(if (supplyFirst) supply else interest).isEmpty())
             assertTrue(service.commit(if (supplyFirst) interest else supply).isEmpty())
-            assertEquals(1L, service.requestStatistics().pendingMemberships)
         }
     }
 
@@ -267,8 +245,6 @@ class DirectStaticServiceTest {
                         f.ap.marks.atomsFor(GroupSet.of(g)))
                 })
             }
-            assertEquals(0, service.statistics().writeRegions)
-            assertEquals(0L, service.statistics().suppliedGroups)
         }
     }
 
@@ -284,7 +260,6 @@ class DirectStaticServiceTest {
                     writers += StaticWriterRegistration(owner, 1, ordinary, position)
                 })
             }
-            assertEquals(0, service.statistics().writerRows)
         }
     }
 
@@ -299,8 +274,6 @@ class DirectStaticServiceTest {
             val interest = StaticBatch().apply { interests += StaticInterest(owner, 1, nonstatic, f.ap.marks.atomsFor(GroupSet.of(g))) }
             assertTrue(service.commit(if (supplyFirst) supply else interest).isEmpty())
             assertTrue(service.commit(if (supplyFirst) interest else supply).isEmpty())
-            assertEquals(0L, service.requestStatistics().requested)
-            assertEquals(0L, service.requestStatistics().processed)
         }
     }
 

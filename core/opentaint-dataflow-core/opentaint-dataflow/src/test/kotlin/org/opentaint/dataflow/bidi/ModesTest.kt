@@ -34,15 +34,12 @@ class ModesTest {
             assertSame(f.manager.initial(f.pattern(x, tail = Tail.STAR, mark = MarkSlot.STAR)), initial)
             assertTrue(core.edges.edgesAt(f.inst(0), initial).none(), "Initial admission queues input, not a post-statement result")
             assertTrue(core.nonZeroInitial)
-            assertEquals(0L, core.edgeDeltas, "No statement has executed and the static default is shared metadata")
             f.drain(core)
             assertEquals(setOf(Conclusion(PathFact(x, emptyList(), Tail.STAR, MarkSlot.STAR), ExclusionSet.Empty, false)),
                 methodLeaves(f.ops, core.edges.edgesAt(f.inst(0), initial).map { it.second }.toList()))
-            val completedDeltas = core.edgeDeltas
             val completedSteps = core.steps
             for (input in inputs) core.addLink(caller(input), input.layer, input)
             f.drain(core)
-            assertEquals(completedDeltas, core.edgeDeltas, "Duplicate links do not produce new completed results")
             assertEquals(completedSteps, core.steps, "Duplicate initial admission creates no new statement work")
             assertEquals(listOf(initial), core.initials.all().toList())
             assertTrue((0..2).all { index -> core.edges.edgesAt(f.inst(index)).all { it.second.base == x } },
@@ -176,8 +173,6 @@ class ModesTest {
             assertTrue(core.summaries.all().none())
             assertTrue(f.publications.flatten().isEmpty())
             assertTrue(f.requests.isEmpty())
-            assertEquals(0L, core.edgeDeltas, "No matching demand means no nonzero work")
-            assertEquals(0L, core.demandLayerEdges)
         }
     }
 
@@ -203,8 +198,6 @@ class ModesTest {
             assertTrue(f.publications.isEmpty())
             assertTrue(f.requests.isEmpty())
             assertTrue(f.cuts.none { it.first == Cut.STATEMENT || it.first == Cut.EXIT_RULES })
-            assertEquals(0L, core.edgeDeltas, "The physical entry now belongs to the unadmitted before-region span")
-            assertEquals(0L, core.demandLayerEdges)
             assertTrue(core.work(1))
         }
     }

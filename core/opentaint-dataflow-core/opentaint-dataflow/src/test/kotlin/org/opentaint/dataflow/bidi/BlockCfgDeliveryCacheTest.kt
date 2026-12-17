@@ -40,8 +40,6 @@ class BlockCfgDeliveryCacheTest {
         val before = evaluations
         assertEquals(first, cache.targets(1, x))
         assertEquals(before, evaluations)
-        assertEquals(1L, cache.hits)
-        assertEquals(1L, cache.searches)
         assertFailsWith<IllegalArgumentException> { cache.targets(3, x) }
     }
 
@@ -70,7 +68,6 @@ class BlockCfgDeliveryCacheTest {
         val after = cache.after(1, AccessPathBase.Zero).map { assertIs<BlockDeliveryTarget.Boundary>(it).route }
         assertEquals(setOf(1 to 1, 1 to 2), after.map { it.from to it.to }.toSet())
         assertTrue(after.single { it.to == 1 }.feedbackLoop != null)
-        assertEquals(0L, cache.searches)
     }
 
     @Test fun `backward view stops on reversed feedback and preserves exceptional discovery`() {
@@ -102,14 +99,11 @@ class BlockCfgDeliveryCacheTest {
             false
         }
         assertFailsWith<Cancellation.Cancelled> { cache.targets(0, x) }
-        assertEquals(0L, cache.searches)
         cancellation.activate(); cancel = false
         assertTrue(cache.targets(0, x).isEmpty())
         val before = checks
         assertTrue(cache.targets(0, x).isEmpty())
         assertEquals(before, checks)
-        assertEquals(1L, cache.hits)
-        assertEquals(1L, cache.searches)
     }
 
     @Disabled("Part V R3.14: tested a non-production path (it gave a boundaryTarget hook; production gives none); reported")
@@ -122,6 +116,5 @@ class BlockCfgDeliveryCacheTest {
         assertFalse(target.route.crossesBoundary, "The original method boundary is an explicit stop")
         assertEquals(listOf(target), cache.after(1, AccessPathBase.Zero))
         assertEquals(listOf(target), cache.targets(0, x))
-        assertEquals(1L, cache.hits)
     }
 }

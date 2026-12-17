@@ -86,8 +86,6 @@ class StaticSummaryBoundTest {
             val raw = core.summaries.all().filter { it.second.base == STATIC }.toList()
             assertTrue(raw.isNotEmpty())
             assertTrue(raw.all { it.first.isZero }, "Local static/static FLOW rows are erased, not handed off")
-            assertTrue(checkNotNull(core.runnerPort.staticService).statistics().writerRows > 0,
-                "The reached bounded writer remains independently of the erased summary")
             for ((_, facts) in raw) {
                 val depth = when (facts) { is FlowTree -> facts.root.boundedDepth; is TaintTree -> facts.root.boundedDepth; is Reach -> 0 }
                 assertTrue(depth <= 1)
@@ -96,7 +94,6 @@ class StaticSummaryBoundTest {
             val supplied = pool(f, core, target)
             assertTrue(supplied.isNotEmpty())
             assertTrue(supplied.all { it.fact.path == target })
-            assertTrue(checkNotNull(core.runnerPort.staticService).statistics().ownerReplies < 32)
         }
     }
 }

@@ -24,9 +24,6 @@ class CurrentModeIterationTest {
         for (result in f.actual.results) {
             assertEquals(result.analyzers.sumOf { it.steps },
                 f.processed.count { it.run == result.runIndex }.toLong())
-            assertEquals(result.analyzers.sumOf { it.demandLayerEdges }, result.demandLayerEdges)
-            assertEquals(result.analyzers.sumOf { it.recordCrossings }, result.recordCrossings)
-            assertTrue(result.analyzers.all { it.edgeDeltas > 0 })
             assertTrue(f.processed.filter { it.run == result.runIndex }.none {
                 it.delta.facts.base is AccessPathBase.CleanerTemporary
             }, "F74 temporaries are projected before method work is scheduled")
@@ -76,7 +73,6 @@ class CurrentModeIterationTest {
                 "With no current demand the callee has no actor")
             assertContains(driver.frontiers[1].analysed, c.callee)
             assertTrue(c.callee !in driver.frontiers[2].analysed)
-            assertTrue(f.actual.results[2].recordCrossings >= 2)
             for (mark in listOf(c.t, c.u)) {
                 assertTrue(f.links.any { it.run == 1 && it.callee == c.callee && it.layer == Layer.DEMAND &&
                     it.added == f.p(arg, tail = Tail.ANY_TAINT,
@@ -134,7 +130,6 @@ class CurrentModeIterationTest {
             normalBackwardRecord(f, c, sharedReturn, f.p(arg, c.fields, Tail.STAR, excludedFullT))
             assertTrue(f.premises(3, c.callee).isEmpty(),
                 "The retained FLOW record passes U and excludes T without a new actual-input query")
-            assertTrue(f.actual.results[2].recordCrossings > 0)
             assertEquals(setOf(CurrentRequest(1, c.callee, input, RequestKind.Mark(groupT.mark))), f.requests)
             val blocked = c.rules[0]
             assertTrue(f.actual.results[0].analyzers.flatMap { it.sinkSeeds }

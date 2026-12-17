@@ -24,8 +24,6 @@ class EventQueueTest {
         var freezeCalls = 0
         override val hasZeroWork: Boolean get() { zeroReads++; return zero }
         override val steps: Long get() { stepReads++; return completed }
-        override val demandLayerEdges: Long = 0
-        override val recordCrossings: Long = 0
         override fun work(quantum: Int): Boolean { workCalls++; return true }
         override fun freeze() { freezeCalls++ }
     }

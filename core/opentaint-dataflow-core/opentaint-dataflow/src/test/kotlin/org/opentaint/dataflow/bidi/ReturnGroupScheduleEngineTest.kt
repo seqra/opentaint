@@ -63,13 +63,11 @@ class ReturnGroupScheduleEngineTest {
                 CallResumeState(Layer.NORMAL, identity))
             f.drain(actor)
             val service = checkNotNull(actor.runnerPort.staticService)
-            val pending = service.statistics().pointSubscriptions
-            assertEquals(if (scheduled) 2 else 5, pending)
             val replies = service.commit(StaticBatch().apply {
                 supplies += RegionGroups(original.toPattern(),
                     f.manager.marks.atomsFor(GroupSet.of(listOf(f.manager.marks.groupOf(g), f.manager.marks.groupOf(h)))))
             }).filterIsInstance<StaticOwnerEffect.PointReady>()
-            assertEquals(pending, replies.size)
+            assertEquals(if (scheduled) 2 else 5, replies.size)
             replies.forEach(actor::onStaticEffect)
             f.drain(actor)
             for (atom in listOf(g, h)) {
@@ -92,8 +90,7 @@ class ReturnGroupScheduleEngineTest {
                 val initial = premise.members.map { encode(it.toPattern()) }.sorted()
                 f.ops.leaves(facts).map { "$initial -> ${encode(it)} / ${facts.layer}" }
             }.toSet()
-            assertEquals(0, service.statistics().pointSubscriptions)
-            result to pending
+            result to replies.size
         }
         for (identity in listOf(null, false, true)) {
             val reference = run(scheduled = false, identity)

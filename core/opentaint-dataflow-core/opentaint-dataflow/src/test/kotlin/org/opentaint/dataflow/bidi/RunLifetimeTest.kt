@@ -51,8 +51,6 @@ class RunLifetimeTest {
             assertEquals(Direction.BACKWARD, result.direction)
             assertEquals(setOf(f.a, f.b), result.analyzers.map { it.key }.toSet())
             assertTrue(result.analyzers.all { it.freezeCount.get() == 1 && it.steps == 3L })
-            assertEquals(12L, result.demandLayerEdges)
-            assertEquals(18L, result.recordCrossings)
             assertFails { (result.analyzers as MutableList<ShellActor>).clear() }
             assertEquals(2, result.analyzers.size)
             assertEquals(0L, run.inFlight.pending)

@@ -17,7 +17,7 @@ class DemandStore private constructor(
     private val scopedCompletions: Map<OwnedScope, FrozenCompletion>,
 ) {
     private class MethodDemandIndex(val entries: FrozenDemandTrie<C2Entry>, val rows: List<DemandPattern>,
-                                   val byEntry: PathTrie<Int>, val byExit: PathTrie<Int>, val entryCount: Int)
+                                   val byEntry: PathTrie<Int>, val byExit: PathTrie<Int>)
     private class ScopedDemandIndex(
         val data: MethodDemandIndex,
         val rowPorts: List<PortId>,
@@ -107,12 +107,6 @@ class DemandStore private constructor(
                 }
         }
     }
-    fun staticCompletionStatistics(): String? = (completion?.statistics() ?: "localOnly=${!hasStaticCompletion}") +
-        " scopedCompletions=${scopedCompletions.size}" +
-        " entryRows=${byMethod.values.sumOf { it.entryCount.toLong() } + scoped.values.sumOf { it.data.entryCount.toLong() }}" +
-        " pairRows=${byMethod.values.sumOf { it.rows.size.toLong() } + controls.values.sumOf { it.size.toLong() } +
-            scoped.values.sumOf { it.data.rows.size.toLong() + it.controls.size.toLong() }}"
-
     /** C2 uses an entry-only index and never materializes origin products. */
     fun admissionPolicy(run: Int, fieldLimit: Int, direction: Direction): RestrictedInitialPolicy =
         RestrictedInitialPolicy(run, fieldLimit, direction, ap.marks)
@@ -551,21 +545,20 @@ class DemandStore private constructor(
             val entries = FrozenDemandTrie.Builder<C2Entry>(m.cancellation)
             val byEntry = PathTrie<Int>(m.cancellation)
             val byExit = PathTrie<Int>(m.cancellation)
-            var entryCount = 0
             for ((id, row) in rows.withIndex()) {
                 m.cancellation.checkpoint()
                 val demand = row.first
-                if (entries.add(demand.entry, C2Entry(demand.entry, infos.getValue(demand.entry)))) entryCount++
+                entries.add(demand.entry, C2Entry(demand.entry, infos.getValue(demand.entry)))
                 byEntry.add(demand.entry.fact.base, demand.entry.fact.path.toIntArray(), id)
                 demand.exit?.let { byExit.add(it.fact.base, it.fact.path.toIntArray(), id) }
             }
             for (row in controls) {
                 m.cancellation.checkpoint()
                 val entry = (row.entry as? DemandEntry.Data)?.pattern ?: continue
-                if (entries.add(entry, C2Entry(entry, infos.getValue(entry)))) entryCount++
+                entries.add(entry, C2Entry(entry, infos.getValue(entry)))
             }
             return MethodDemandIndex(entries.build(), Collections.unmodifiableList(rows.map { it.first }),
-                byEntry, byExit, entryCount)
+                byEntry, byExit)
         }
     }
 }

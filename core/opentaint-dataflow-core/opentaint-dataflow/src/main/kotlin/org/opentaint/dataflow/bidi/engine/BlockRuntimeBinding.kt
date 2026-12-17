@@ -35,11 +35,7 @@ internal interface BlockRuntimeBinding {
     /** Query-only normalized C5. Null delegates to the native demand view. */
     fun intersectSummary(exit: PortId, original: PremiseKey, raw: Facts): List<Facts>? = null
     fun prepareExit(exit: PortId, base: AccessPathBase): PreparedExit
-    fun deliveryStatistics(): BlockDeliveryStatistics? = null
 }
-
-internal data class BlockDeliveryStatistics(val hits: Long, val searches: Long, val visited: Long,
-                                          val destinations: Long, val maxWidth: Int)
 
 /** The method actor routes the original boundary stages into their genuine local spans. */
 internal interface MethodRootRouting {

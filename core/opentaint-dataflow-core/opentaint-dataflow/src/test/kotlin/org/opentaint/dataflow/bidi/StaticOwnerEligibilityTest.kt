@@ -21,17 +21,6 @@ class StaticOwnerEligibilityTest {
         override fun hashCode(): Int { hashCalls++; onHash?.invoke(); return hash }
     }
 
-    private fun counted(build: () -> FrozenStaticCompletion): FrozenStaticCompletion {
-        val property = "org.opentaint.bidi.optimizationStatistics"
-        val previous = System.getProperty(property)
-        return try {
-            System.setProperty(property, "true")
-            build()
-        } finally {
-            if (previous == null) System.clearProperty(property) else System.setProperty(property, previous)
-        }
-    }
-
     @Test fun `visible views share one frozen exact graph relation across interleaved APIs`() {
         val f = EngineShellFixtures()
         val root = Method("root", 1)
@@ -44,12 +33,12 @@ class StaticOwnerEligibilityTest {
         val cls = f.manager.accessors.index(ClassStaticAccessor("C"))
         val fields = (0..2).map { f.field("s$it") }
         fun c(i: Int) = Pattern(PathFact(STATIC, listOf(cls, fields[i]), Tail.STAR, MarkSlot.STAR), ExclusionSet.Empty)
-        val snapshot = counted { FrozenStaticCompletion.Builder(f.manager, graph).apply {
+        val snapshot = FrozenStaticCompletion.Builder(f.manager, graph).apply {
             addSeed(f.key(yes), c(0), c(1))
             addSeed(f.key(outsideYes), c(0), c(1))
             addSeed(f.key(no), c(0), c(2))
             addSeed(f.key(outsideNo), c(0), c(2))
-        }.build() }
+        }.build()
         val method = f.key(root)
         val view = snapshot.visible(method)
         var referenceEvaluations = 0
@@ -73,14 +62,11 @@ class StaticOwnerEligibilityTest {
         assertEquals(expected, actual)
         assertEquals(4, referenceEvaluations, "The unoptimized owner test repeats all four questions")
         assertEquals(4, root.hashCalls, "Each query keeps its exact outside-owner check; none starts another graph search")
-        assertTrue("ownerFamilies=4" in snapshot.statistics())
-        assertTrue("ownerBitQueries=4 ownerBitHits=2 ownerOutsideQueries=4 ownerOutsideHits=0" in snapshot.statistics())
 
         val otherView = snapshot.visible(method)
         root.hashCalls = 0
         assertEquals(1, otherView.targets(c(1)).count())
         assertEquals(1, root.hashCalls, "A new view reads the same graph relation and its exact outside set")
-        assertTrue("ownerBitQueries=5 ownerBitHits=3 ownerOutsideQueries=5 ownerOutsideHits=0" in snapshot.statistics())
         f.cancellation.cancel()
         assertFailsWith<Cancellation.Cancelled> { view.incoming(c(1)).toList() }
     }
@@ -174,15 +160,12 @@ class StaticOwnerEligibilityTest {
         val cls = f.manager.accessors.index(ClassStaticAccessor("C"))
         fun c(name: String) = Pattern(PathFact(STATIC,
             listOf(cls, f.field(name)), Tail.STAR, MarkSlot.STAR), ExclusionSet.Empty)
-        val snapshot = counted { FrozenStaticCompletion.Builder(f.manager, DetachedStaticCallGraph.EMPTY).apply {
+        val snapshot = FrozenStaticCompletion.Builder(f.manager, DetachedStaticCallGraph.EMPTY).apply {
             addSeed(f.a, c("a"), c("b"))
-        }.build() }
+        }.build()
         assertTrue(snapshot.visible(f.a).targets(c("b")).any())
         assertTrue(snapshot.visible(f.a).entries(c("b")).any())
         assertTrue(snapshot.visible(f.b).targets(c("b")).none())
-        assertTrue("ownerComponents=0" in snapshot.statistics())
-        assertTrue("ownerIndexBytes=0" in snapshot.statistics())
-        assertTrue("ownerBitQueries=1 ownerBitHits=0 ownerOutsideQueries=3 ownerOutsideHits=2" in snapshot.statistics(), snapshot.statistics())
     }
 
 }

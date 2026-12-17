@@ -36,8 +36,6 @@ class DemandLinkTest {
             val demandLinks = f.links(3, mThree.key).asSequence().filter { it.linkLayer == Layer.DEMAND }.toList()
             assertTrue(demandLinks.isNotEmpty(), "The AT_AND_BELOW cleaner at h.g demotes the root layer while retaining the must payload")
             assertTrue(demandLinks.any { it.addedFact == coarseLink })
-            assertTrue(runThree.demandLayerEdges > 0,
-                "Real DEMAND starts are counted; raw incoming presence is still not stored")
             assertTrue(mThree.summaries.all().none(), "The throwing method has no reached normal exit summary")
             val terminal = mThree.targets.single()
             assertSame(Target.DemandTarget, terminal.target)

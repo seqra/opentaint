@@ -141,23 +141,19 @@ class Run1StaticGroupProtocolRemovalTest {
             // Different tail headers are separate publications, as in the actual summary store.
             val publications = listOf(Publication(t.initial, exact), Publication(t.initial, may))
             val part = t.subscription()
-            val before = t.service.statistics().ownerReplies
             publications.forEach { t.actor.staticCallInterest(part, StaticCallResult.Ap(it), 0) }
             assertEquals(2, t.actor.staticBatch.interests.size, "Exercise the retained reference protocol")
             t.f.drain(t.actor, quantum = 1)
             val referenceRaw = t.decoded(t.actor.summaries.all())
             val referenceSelected = t.decoded(t.actor.summaries.demandEdges(t.actor.mode.direction))
-            assertEquals(2, t.service.statistics().ownerReplies - before)
 
             // A fresh caller actor has no old suffix results to mask an omitted result.
             val candidate = t.f.core(t.config, localFactory = MethodLocalServicesFactory(::RunMethodLocalServices),
                 callFactory = MethodCallServicesFactory(::RunMethodCallServices), key = t.f.store.key("new caller"))
             val candidatePart = part.copy(ref = part.ref.copy(caller = candidate.key))
-            val priorReplies = t.service.statistics().ownerReplies
             publications.forEach { candidate.applyStaticSummary(candidatePart, it, 0) }
             assertTrue(candidate.staticBatch.interests.isEmpty())
             t.f.drain(candidate, quantum = 1)
-            assertEquals(priorReplies, t.service.statistics().ownerReplies)
             assertEquals(referenceRaw, t.decoded(candidate.summaries.all()))
             assertEquals(referenceSelected, t.decoded(candidate.summaries.demandEdges(candidate.mode.direction)))
             val expected = setOf(argument, alias).flatMap { base -> listOf(
@@ -206,9 +202,7 @@ class Run1StaticGroupProtocolRemovalTest {
             assertTrue(t.actor.staticBatch.supplies.isNotEmpty())
             val expected = emptySet<Pair<PremiseKey, Conclusion>>()
             assertEquals(expected, t.decoded(t.actor.summaries.demandEdges(t.actor.mode.direction)))
-            val before = t.service.statistics().ownerReplies
             t.f.drain(t.actor, quantum = 1)
-            assertEquals(before, t.service.statistics().ownerReplies)
             val target = t.f.pattern(STATIC, t.target, Tail.STAR, MarkSlot.STAR)
             val writer = StaticFlowWriter(t.observer, 20, target)
             assertTrue(t.service.commit(StaticBatch().apply { flowWriters += writer }).isEmpty(),

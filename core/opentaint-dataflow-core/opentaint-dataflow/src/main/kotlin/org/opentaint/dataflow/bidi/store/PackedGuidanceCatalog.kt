@@ -34,7 +34,6 @@ internal class PackedGuidanceCatalog private constructor(
     private val endpoints: Array<Pattern>,
     private val geometries: Array<GuidanceGeometry>,
 ) {
-    val endpointCount: Int get() = endpoints.size
     val geometryCount: Int get() = geometries.size
     fun endpoint(id: Int): Pattern = endpoints[id]
     fun geometry(id: Int): GuidanceGeometry = geometries[id]

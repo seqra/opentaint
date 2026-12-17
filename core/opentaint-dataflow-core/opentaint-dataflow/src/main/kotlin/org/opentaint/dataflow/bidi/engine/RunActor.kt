@@ -7,8 +7,6 @@ interface RunActor {
     val key: MethodKey
     val steps: Long
     val hasZeroWork: Boolean
-    val demandLayerEdges: Long
-    val recordCrossings: Long
 
     /** True only after fact work, publications and deferred request owners are complete. */
     fun work(quantum: Int): Boolean

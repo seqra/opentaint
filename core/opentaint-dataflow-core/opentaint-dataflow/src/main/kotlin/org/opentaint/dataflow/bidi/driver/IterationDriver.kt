@@ -80,23 +80,14 @@ class IterationDriver internal constructor(
             logger.info { "BIDI_RUN_END run=${config.index} status=FAILED engineTime=${start.elapsedNow()}" }
             throw error
         }
-        logger.info { "BIDI_JOINED_RELEASE run=${config.index} sealReleaseTime=${result.joinedSealReleaseTime} status=${result.status}" }
         val engineTime = (start.elapsedNow() - result.joinedStaticBindingTime).coerceAtLeast(Duration.ZERO)
         logger.info { "BIDI_RUN_END run=${config.index} status=${result.status} engineTime=$engineTime" }
-        if (config.run1 && config.mode.markMode == MarkMode.FULL && result.status == RunStatus.COMPLETE) {
-            logger.info { "BIDI_FLOW_BACKED_STATISTICS run=${config.index} neutralBatches=${result.analyzers.sumOf { it.neutralBatchApplications }} neutralMemberships=${result.analyzers.sumOf { it.neutralBatchMemberships }} bulkStorePackets=${result.analyzers.sumOf { it.neutralBulkStorePackets }} bulkStoreMemberships=${result.analyzers.sumOf { it.neutralBulkStoreMemberships }} scalarStoreFallbackMemberships=${result.analyzers.sumOf { it.neutralScalarFallbackMemberships }}" }
-        }
-        config.demand?.staticCompletionStatistics()?.let {
-            logger.info { "BIDI_STATIC_CLOSURE_LOOKUP run=${config.index} $it" }
-        }
         if (result.status != RunStatus.COMPLETE) return Next.End(result.status)
-        val barrierStart = TimeSource.Monotonic.markNow()
         val next = try {
             guardBarrier(shared) { barrier(config, result, report) }
         } catch (error: Cancellation.Cancelled) {
             Next.End(RunStatus.OOM)
         } finally {
-            logger.info { "BIDI_BARRIER_END run=${config.index} barrierTime=${barrierStart.elapsedNow()} iterationTime=${start.elapsedNow()}" }
             if (config.run1) shared.releaseRun1CatalogCoverage()
         }
         if (shared.cancellation.isActive()) return next
@@ -112,13 +103,11 @@ class IterationDriver internal constructor(
         val handOff = HandOff.of(config, result, shared)
         val frontier = frontierOf(config, result, handOff, terminals.entries.size)
         frontierLog += frontier
-        frontier.log()
         val next = when {
             forward && handOff.demandEdges.isEmpty() -> Next.End(RunStatus.COMPLETE, EndReason.NO_DEMAND_EDGE)
             forward && !policy.continueAfter(config, result, frontiers) -> Next.End(RunStatus.COMPLETE, policy.stopReason(config))
             else -> Next.Run(nextConfig(config, handOff, terminals.normal))
         }
-        logger.info { "BIDI_TARGET_STATISTICS run=${config.index} raw=${result.analyzers.sumOf { it.targets.size }} outgoing=${result.analyzers.sumOf { it.outgoingTargets.size }} reports=${terminals.entries.size} blockRaw=${result.analyzers.asSequence().flatMap { it.blockTargets() }.sumOf { it.rows.size }} blockOutgoing=${result.analyzers.asSequence().flatMap { it.blockOutgoingTargets() }.sumOf { it.rows.size }}" }
         // All fallible preparation precedes this single terminal/report commit.
         shared.cancellation.checkpoint()
         if (forward && config.mode.markMode == MarkMode.FULL) {

@@ -181,7 +181,6 @@ class ExitRulesTest {
         assertTrue(raw(core).isEmpty())
         assertTrue(selected(core).isEmpty())
         assertTrue(f.publications.isEmpty())
-        assertEquals(1L, core.demandLayerEdges)
     }
 
     @Test
@@ -226,7 +225,6 @@ class ExitRulesTest {
         assertEquals(expected, raw(core))
         assertEquals(expected, f.publications.flatten().flatMap { pub -> decode(pub.conclusion).map { pub.premise to it } }.toSet())
         assertTrue(selected(core).isEmpty())
-        assertEquals(0L, core.demandLayerEdges)
     }
 
     @Test

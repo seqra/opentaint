@@ -75,7 +75,6 @@ class RecordReplayTest {
             val expected = setOf(Conclusion(PathFact(x, emptyList(), Tail.EXACT, u), ExclusionSet.Empty, false))
             assertEquals(expected, leaves(f, atCallResult(f, actor, sub.ref.premise)))
             assertEquals(expected, leaves(f, f.cuts.filter { it.first == Cut.CALL }.map { it.second }))
-            assertEquals(1L, actor.recordCrossings)
             assertTrue(f.requests.isEmpty())
             assertTrue(f.subscriptions.isEmpty())
             assertTrue(f.sentLinks.isEmpty())
@@ -100,7 +99,6 @@ class RecordReplayTest {
             else actor.applySummary(sub, Publication(j, g), 0)
             assertEquals(setOf(Conclusion(PathFact(x, listOf(b, a), Tail.EXACT, u), ExclusionSet.Empty, layer == Layer.DEMAND)), expected)
             assertEquals(expected, leaves(f, atCallResult(f, actor, sub.ref.premise)))
-            assertEquals(if (recordPath) 1L else 0L, actor.recordCrossings)
             assertTrue(f.subscriptions.isEmpty())
             assertTrue(f.sentLinks.isEmpty())
         }
@@ -127,7 +125,6 @@ class RecordReplayTest {
             }
             assertEquals(wanted, expected)
             assertEquals(expected, leaves(f, atCallResult(f, actor, sub.ref.premise)))
-            assertEquals(1L, actor.recordCrossings)
         }
     }
 
@@ -156,7 +153,6 @@ class RecordReplayTest {
             assertEquals(wanted, reference(f, actor, callPlan, transferred(f, actor, sub, j, g)))
             actor.applyRecord(sub, Record(sub.callee, Direction.FORWARD, j, g))
             assertEquals(wanted, leaves(f, atCallResult(f, actor, sub.ref.premise)))
-            assertEquals(1L, actor.recordCrossings)
         }
     }
 
@@ -186,7 +182,6 @@ class RecordReplayTest {
             assertEquals(wanted, reference(f, actor, callPlan, transferred(f, actor, sub, j, g)))
             actor.applyRecord(sub, Record(sub.callee, Direction.FORWARD, j, g))
             assertEquals(wanted, leaves(f, atCallResult(f, actor, sub.ref.premise)))
-            assertEquals(1L, actor.recordCrossings)
             assertTrue(f.requests.isEmpty())
         }
     }
@@ -206,7 +201,6 @@ class RecordReplayTest {
             assertEquals(setOf(Conclusion(PathFact(x, emptyList(), Tail.EXACT, MarkSlot.Concrete(f.mark("T"))), ExclusionSet.Empty, true),
                 Conclusion(PathFact(alias, emptyList(), Tail.EXACT, MarkSlot.Concrete(f.mark("T"))), ExclusionSet.Empty, true)), expected)
             assertEquals(expected, leaves(f, atCallResult(f, actor, sub.ref.premise)))
-            assertEquals(0L, actor.recordCrossings)
         }
     }
 
@@ -231,10 +225,8 @@ class RecordReplayTest {
             actor.applyRecord(sub, Record(sub.callee, Direction.FORWARD, j, g))
             assertTrue(atCallResult(f, actor, sub.ref.premise).isEmpty())
             assertTrue(f.cuts.none { it.first == Cut.CALL })
-            assertEquals(1L, actor.recordCrossings)
             val wrong = sub.copy(added = f.fact(mark = MarkSlot.Concrete(f.mark("wrong"))))
             actor.applyRecord(wrong, Record(sub.callee, Direction.FORWARD, j, g))
-            assertEquals(1L, actor.recordCrossings, "An empty initial transfer is not a crossing")
         }
     }
 
@@ -268,7 +260,6 @@ class RecordReplayTest {
                     ExclusionSet.Empty, oldMust || layer == Layer.DEMAND))
                 assertEquals(wanted, expected)
                 assertEquals(expected, leaves(f, actor.edges.edgesAt(f.inst(1), sub.ref.premise).map { it.second }.toList()))
-                assertEquals(if (blocked) 0L else 1L, actor.recordCrossings)
                 assertTrue(f.requests.isEmpty())
                 assertTrue(f.subscriptions.isEmpty())
                 assertTrue(f.sentLinks.isEmpty())
@@ -292,7 +283,6 @@ class RecordReplayTest {
                 actor.applyRecord(sub, Record(sub.callee, Direction.FORWARD, j, g))
                 assertEquals(setOf(callerPremise), actor.edges.edgesAt(f.inst(1)).map { it.first }.toSet())
                 assertEquals(leaves(f, listOf(f.fact(layer = addedLayer))), leaves(f, atCallResult(f, actor, callerPremise)))
-                assertEquals(1L, actor.recordCrossings)
             }
         }
     }

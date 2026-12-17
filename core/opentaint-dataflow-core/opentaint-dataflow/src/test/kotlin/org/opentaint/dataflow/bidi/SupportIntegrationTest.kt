@@ -167,7 +167,6 @@ class SupportIntegrationTest {
             assertTrue(links(result.analyzers.single().key).isEmpty())
             val demand = Conclusion(grouped(f, target), ExclusionSet.Empty, true)
             val terminal = checkTerminal(f, result, key, listOf(f.ap.zero), listOf(demand))
-            assertTrue(result.demandLayerEdges > 0L)
 
             val support = historical(result, config, f)
             assertTrue(support.isSupported(key, listOf(f.ap.zero)))

@@ -26,8 +26,6 @@ class CurrentModeActionsTest {
             val processed = f.processed.filter { it.run == result.runIndex }
             assertTrue(processed.isNotEmpty())
             assertEquals(result.analyzers.sumOf { it.steps }, processed.size.toLong())
-            assertEquals(result.analyzers.sumOf { it.demandLayerEdges }, result.demandLayerEdges)
-            assertEquals(result.analyzers.sumOf { it.recordCrossings }, result.recordCrossings)
             assertTrue(processed.none { it.delta.facts.base is AccessPathBase.CleanerTemporary })
             for (actor in result.analyzers) {
                 assertFailsWith<IllegalStateException> { actor.initials }
@@ -84,7 +82,6 @@ class CurrentModeActionsTest {
             assertTrue(f.premises(3, c.callee).isEmpty(),
                 "No demanded body entry remains; the native record answers the actual T input")
             assertTrue(c.callee !in driver.frontiers[2].analysed)
-            assertTrue(f.actual.results[2].recordCrossings > 0)
             assertTrue(f.links.any { it.run == 1 && it.callee == c.callee && it.layer == Layer.DEMAND &&
                 it.added == grouped.pattern(atArgument) })
             assertTrue(f.actual.results[0].analyzers.single { it.key == c.root }.outgoingTargets.any {
@@ -162,8 +159,6 @@ class CurrentModeActionsTest {
                 assertTrue(f.links.any { it.run == 3 && it.callee == c.callee && it.layer == Layer.NORMAL &&
                     it.added == expected })
             }
-            assertEquals(0L, f.actual.results[2].demandLayerEdges,
-                "Known child fields remove the former coarse partial-cleaner demand")
             val killed = key(c, 0)
             val finalTargets = f.actual.results[2].analyzers.flatMap { it.targets }
                 .mapNotNull { (it.target as? Target.NormalTarget)?.id }

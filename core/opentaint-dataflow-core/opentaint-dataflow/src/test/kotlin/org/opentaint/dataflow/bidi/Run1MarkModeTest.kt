@@ -78,18 +78,12 @@ class Run1MarkModeTest {
             val replies = service.commit(if (supplyFirst) requests else write)
                 .filterIsInstance<StaticOwnerEffect.PointReady>()
             assertEquals(listOf(MarkSet.of(t)), replies.map { it.supply.groups })
-            assertEquals(1L, service.requestStatistics().pendingMemberships)
-            assertEquals(1L, service.requestStatistics().processed)
-            assertEquals(2L, service.requestStatistics().writerAdmissions)
             val actual = service.facts(replies.single().supply.region, replies.single().supply.groups)
             assertEquals(setOf(t), f.ops.leaves(actual).map { (it.fact.mark as MarkSlot.Concrete).mark }.toSet())
             assertEquals(MarkSet.of(t), service.slices(actual).single().groups)
             val second = service.commit(StaticBatch().apply { supplies += RegionGroups(position, MarkSet.of(u)) })
                 .filterIsInstance<StaticOwnerEffect.PointReady>().single()
             assertEquals(MarkSet.of(u), second.supply.groups)
-            assertEquals(0L, service.requestStatistics().pendingMemberships)
-            assertEquals(0, service.statistics().pointSubscriptions)
-            assertEquals(2L, service.requestStatistics().processed)
             assertTrue(service.commit(write).isEmpty())
         }
     }
@@ -112,7 +106,6 @@ class Run1MarkModeTest {
             assertEquals(marker, replies.single().supply.region)
             val actual = service.facts(marker, MarkSet.of(t))
             assertEquals(setOf(t), f.ops.leaves(actual).map { (it.fact.mark as MarkSlot.Concrete).mark }.toSet())
-            assertEquals(2L, service.requestStatistics().pendingMemberships)
             assertFailsWith<IllegalArgumentException> {
                 service.facts(marker, MarkSet.of(f.ap.marks.group(f.ap.marks.groupOf(t))))
             }
@@ -222,31 +215,6 @@ class Run1MarkModeTest {
             val statics = f.fact(STATIC, path, Tail.STAR, MarkSlot.STAR, layer = Layer.NORMAL)
             assertEquals(Layer.NORMAL, actor.forceRun1Layer(initial, normal).layer)
             assertEquals(Layer.DEMAND, actor.forceRun1Layer(initial, statics).layer)
-        }
-    }
-
-    @Test fun `static snapshot counts selected atoms and owners without decoding GROUP members`() {
-        for (selected in MarkMode.entries) FiniteProgramFixtures(markDeclarations = declarations).use { f ->
-            val owner = f.method("snapshot", listOf(emptyList()), 0).key()
-            val t = f.ap.marks.runtimeAtom(f.mark("T"), selected)
-            val u = f.ap.marks.runtimeAtom(f.mark("U"), selected)
-            val marker = Pattern(PathFact(STATIC, listOf(f.ap.accessors.index(ClassStaticAccessor("C"))),
-                Tail.EXACT, MarkSlot.STAR), ExclusionSet.Empty)
-            val field = marker.copy(fact = marker.fact.copy(path = marker.fact.path + f.field("f"), tail = Tail.STAR))
-            val service = Run1StaticService(f.ap, selected)
-            service.commit(StaticBatch().apply {
-                interests += StaticInterest(owner, 1, field, MarkSet.of(t) + u)
-                interests += StaticInterest(owner, 2, marker, MarkSet.of(u))
-                supplies += RegionGroups(field, MarkSet.of(t))
-                supplies += RegionGroups(marker, MarkSet.of(u))
-            })
-            val snapshot = service.statistics()
-            val expected = if (selected == MarkMode.GROUP) 1 else 2
-            assertEquals(expected, snapshot.distinctRequestedAtoms)
-            assertEquals(expected, snapshot.distinctSuppliedAtoms)
-            assertEquals(1, snapshot.suppliedOwnerGroups)
-            assertEquals(if (selected == MarkMode.GROUP) 0 else 2, snapshot.suppliedFullAtoms)
-            assertEquals(snapshot, service.statistics(), "A snapshot does not mutate service state")
         }
     }
 }

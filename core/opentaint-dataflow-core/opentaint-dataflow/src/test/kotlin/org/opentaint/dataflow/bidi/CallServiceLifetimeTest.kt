@@ -81,7 +81,6 @@ class CallServiceLifetimeTest {
             assertFailsWith<Cancellation.Cancelled> { core.applySummary(part, pub, 0) }
             assertTrue(f.cuts.isEmpty())
             assertTrue(f.enqueued.isEmpty())
-            assertEquals(0L, core.recordCrossings)
             f.cancellation.activate()
             assertTrue(core.edges.edgesAt(f.inst(1), f.manager.zero).none())
             assertTrue(core.summaries.all().none())
@@ -90,7 +89,6 @@ class CallServiceLifetimeTest {
             assertEquals(setOf(f.manager.zero to Conclusion(f.run1Pattern(AccessPathBase.Return).fact, ExclusionSet.Empty, true)),
                 methodEntries(f.ops, core.summaries.all()))
             assertTrue(f.cuts.any { it.first == Cut.CALL })
-            assertEquals(0L, core.recordCrossings)
         }
     }
 
@@ -156,13 +154,11 @@ class CallServiceLifetimeTest {
             }
             f.cancellation.cancel()
             assertFailsWith<Cancellation.Cancelled> { apply() }
-            assertEquals(0L, core.recordCrossings)
             assertTrue(f.cuts.isEmpty())
             assertTrue(f.enqueued.isEmpty())
             f.cancellation.activate()
             assertTrue(core.edges.edgesAt(f.inst(1), f.manager.zero).none())
             apply()
-            assertEquals(1L, core.recordCrossings)
             assertEquals(setOf(f.manager.zero to Conclusion(f.pattern(AccessPathBase.Return).fact,
                 ExclusionSet.Empty, false)), methodEntries(f.ops,
                 core.edges.edgesAt(f.inst(1), f.manager.zero)))
@@ -186,7 +182,6 @@ class CallServiceLifetimeTest {
             assertTrue(f.sentLinks.isEmpty())
             assertTrue(f.cuts.isEmpty())
             assertTrue(f.enqueued.isEmpty())
-            assertEquals(0L, core.recordCrossings)
             f.cancellation.activate()
             f.onSubscribe = {}
             f.onLink = {}

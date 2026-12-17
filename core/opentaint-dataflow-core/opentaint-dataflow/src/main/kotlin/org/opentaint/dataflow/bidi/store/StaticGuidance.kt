@@ -12,11 +12,9 @@ import org.opentaint.dataflow.graph.PortId
 import org.opentaint.dataflow.util.Cancellation
 import org.opentaint.ir.api.common.CommonMethod
 import java.util.Collections
-import java.util.concurrent.atomic.AtomicLongArray
 
 /** Virtual demand only. A lookup neither starts a query nor changes publication permission. */
 interface FrozenCompletion {
-    fun statistics(): String = "unavailable"
     /** Scope adapters share this snapshot's bridge graph. C2 unions exits; C5 selects one. */
     fun scopedViews(): Sequence<Pair<OwnedScope, FrozenCompletion>> = emptySequence()
     fun selectExit(exit: PortId?): FrozenCompletion = this
@@ -183,7 +181,6 @@ class DetachedStaticCallGraph private constructor(
     private val adjacency: Array<IntArray>,
 ) {
     val methodCount: Int get() = adjacency.size
-    val edgeCount: Long get() = adjacency.sumOf { it.size.toLong() }
 
     internal fun id(method: CommonMethod): Int? = ids[method]
     internal fun outDegree(methodId: Int): Int = adjacency[methodId].size
@@ -229,28 +226,7 @@ class FrozenStaticCompletion private constructor(
     private val scopedTerminals: Map<ScopedSummaryKey, PackedEndpointRows>,
     private val scopedPorts: Set<ScopedSummaryKey>,
     private val ownerVisibility: FrozenOwnerVisibility,
-    val seedMemberships: Long,
-    val writerAttachments: Long,
-    val readerAttachments: Long,
 ) : FrozenCompletion {
-    // Opt-in query totals only. The immutable graph relation is shared by all views.
-    private val ownerStatistics = if (java.lang.Boolean.getBoolean("org.opentaint.bidi.optimizationStatistics"))
-        AtomicLongArray(4) else null
-    val seedKeys: Int get() = bridges.sumOf { it.labels.size }
-    val seedGeometries: Int get() = bridges.size
-    override fun statistics(): String = "seedKeys=$seedKeys seedEntryKeys=${bridgeEntryRows.size} seedGeometries=$seedGeometries ownerMemberships=$seedMemberships " +
-        "writerAttachments=$writerAttachments readerAttachments=$readerAttachments " +
-        "boundaryGeometries=${packedCatalog.geometryCount} endpointGeometries=${packedCatalog.endpointCount} " +
-        "terminalAttachments=${terminalReaders.values.sumOf { it.size.toLong() } + scopedTerminals.values.sumOf { it.size.toLong() }} " +
-        "scopedAttachmentPairs=${scopedLocals.size} scopedControlPairs=${scopedPorts.size} " +
-        "callMethods=${graph.methodCount} callEdges=${graph.edgeCount} " +
-        "ownBridgeMemberships=${ownBridges.values.sumOf { it.size.toLong() }} ownerFamilies=${ownerVisibility.familyCount} " +
-        ownerVisibility.statistics.let {
-            "ownerComponents=${it.components} ownerDagEdges=${it.dagEdges} ownerIndexSeedMemberships=${it.seedMemberships} " +
-                "ownerIndexWords=${it.allocatedWords} ownerIndexBytes=${it.allocatedWords * Long.SIZE_BYTES} ownerIndexBuildNanos=${it.buildNanos}"
-        } + (ownerStatistics?.let {
-            " ownerBitQueries=${it[0]} ownerBitHits=${it[1]} ownerOutsideQueries=${it[2]} ownerOutsideHits=${it[3]}"
-        } ?: "")
     private class Owners(val familyId: Int, val graphIds: IntArray, val outsideGraph: Set<CommonMethod>)
     private class BridgeRows(val geometry: GuidanceGeometry, val labels: LongArray, val owners: List<Owners>,
                              val outputs: StaticOutputOrdinals)
@@ -421,8 +397,6 @@ class FrozenStaticCompletion private constructor(
 
     private inner class ScopedView(private val owner: OwnedScope,
                                    private val keys: List<ScopedSummaryKey>) : FrozenCompletion {
-        override fun statistics(): String = "scopedRows=${keys.size} shared=true ${this@FrozenStaticCompletion.statistics()}"
-
         override fun selectExit(exit: PortId?): FrozenCompletion = if (exit == null) this
             else ScopedView(owner, keys.filter { it.scope.entry == exit })
 
@@ -463,16 +437,9 @@ class FrozenStaticCompletion private constructor(
             ap.cancellation.checkpoint()
             if (!inherited) return method.method in owners.outsideGraph ||
                 (ownId != null && owners.graphIds.binarySearch(ownId) >= 0)
-            ownerStatistics?.incrementAndGet(2)
-            if (method.method in owners.outsideGraph) {
-                ownerStatistics?.incrementAndGet(3)
-                return true
-            }
+            if (method.method in owners.outsideGraph) return true
             ap.cancellation.checkpoint()
-            ownerStatistics?.incrementAndGet(0)
-            val answer = ownerVisibility.contains(ownId, owners.familyId)
-            if (answer) ownerStatistics?.incrementAndGet(1)
-            return answer
+            return ownerVisibility.contains(ownId, owners.familyId)
         }
 
         private fun rows(id: Int, flowOnly: Boolean = false,
@@ -763,7 +730,6 @@ class FrozenStaticCompletion private constructor(
             val bridgeOwners = LinkedHashSet<CommonMethod>()
             val own = LinkedHashMap<CommonMethod, LongArrayList>()
             val projectedEntries = LinkedHashMap<Pattern, MutableSet<CommonMethod>>()
-            var memberships = 0L
             val ownerFamilies = ArrayList<Owners>()
             fun freezeOwners(methods: Set<CommonMethod>): Owners {
                 val owners = Owners(ownerFamilies.size,
@@ -787,7 +753,6 @@ class FrozenStaticCompletion private constructor(
                     bridgeOwners += methods
                     for (method in methods) own.getOrPut(method) { LongArrayList() }
                         .add((frozenBridges.size.toLong() shl 32) or index.toLong())
-                    memberships += methods.size
                     owners += freezeOwners(methods)
                     if (row.longKey == 0L) {
                         flowStarts.add(STATIC, geometry.from.fact.path.toIntArray(), frozenBridges.size)
@@ -848,9 +813,7 @@ class FrozenStaticCompletion private constructor(
                 Collections.unmodifiableMap(terminalReaders.mapValues { it.value.freeze(frozenCatalog) }),
                 Collections.unmodifiableMap(scoped),
                 Collections.unmodifiableMap(scopedTerminals.mapValues { it.value.freeze(frozenCatalog) }),
-                Collections.unmodifiableSet(LinkedHashSet(scopedPorts)), visibility,
-                memberships, localRows.values.sumOf { it.first.size.toLong() } + scopedLocalRows.values.sumOf { it.first.size.toLong() },
-                localRows.values.sumOf { it.second.size.toLong() } + scopedLocalRows.values.sumOf { it.second.size.toLong() })
+                Collections.unmodifiableSet(LinkedHashSet(scopedPorts)), visibility)
         }
     }
 }

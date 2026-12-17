@@ -29,8 +29,6 @@ class FactKindsTest {
                 assertFails { core.emitAfter(premise, f.inst(0), input) }
                 assertTrue(core.edges.edgesAt(f.inst(1), premise).none())
             }
-            assertEquals(0L, core.edgeDeltas)
-            assertEquals(0L, core.demandLayerEdges)
         }
     }
 
@@ -45,8 +43,6 @@ class FactKindsTest {
                 assertSame(Reach.of(layer), core.edges.edgesAt(f.inst(2), premise)
                     .single { it.second.layer == layer }.second)
             }
-            assertEquals(4L, core.edgeDeltas)
-            assertEquals(2L, core.demandLayerEdges)
         }
     }
 
@@ -82,7 +78,6 @@ class FactKindsTest {
             flowValues.forEach { core.emitAfter(flowPremise, f.inst(0), it) }
             assertEquals(methodLeaves(f.ops, flowValues),
                 methodLeaves(f.ops, core.edges.edgesAt(f.inst(0), flowPremise).map { it.second }.toList()))
-            assertEquals(3L, core.demandLayerEdges)
         }
     }
 
@@ -105,8 +100,6 @@ class FactKindsTest {
             assertEquals(listOf(AdmittedInitial(initial, Layer.DEMAND)), core.initials.admissions())
             assertEquals(Layer.DEMAND, core.edges.edgesAt(f.inst(0), initial).single().second.layer,
                 "The exact DEMAND offer keeps its own layer at entry")
-            assertEquals(4L, core.demandLayerEdges, "The DEMAND start, two later producer results, and one summary delta")
-            assertEquals(4L, core.edgeDeltas, "Three producer results and the raw summary")
             val expected = Conclusion(PathFact(y, emptyList(), Tail.ANY, mt), ExclusionSet.Empty, true)
             assertEquals(setOf(initial to expected), methodEntries(f.ops, core.summaries.all()))
             assertEquals(setOf(initial to expected), methodEntries(f.ops, core.summaries.demandEdges(core.mode.direction)))
@@ -114,8 +107,6 @@ class FactKindsTest {
                 .map { it.premise to it.conclusion }))
             f.admit(core, ref, Layer.DEMAND, added)
             f.drain(core)
-            assertEquals(4L, core.demandLayerEdges)
-            assertEquals(4L, core.edgeDeltas)
             assertEquals(2, f.addedLinks.size, "Both deliveries are observed; only emission is deduplicated")
         }
     }
@@ -129,13 +120,9 @@ class FactKindsTest {
             val added = f.fact(x, layer = Layer.DEMAND)
             f.admit(core, ref, Layer.DEMAND, added)
             f.drain(core, quantum = 1)
-            assertEquals(1L, core.demandLayerEdges)
-            assertEquals(1L, core.edgeDeltas, "Only the killed ordinary start is counted")
             assertTrue(core.summaries.all().none(), "Shared static defaults do not fabricate method summaries")
             assertTrue(f.publications.isEmpty())
             f.admit(core, ref, Layer.DEMAND, added)
-            assertEquals(1L, core.demandLayerEdges)
-            assertEquals(1L, core.edgeDeltas, "Only the killed ordinary start is counted")
         }
     }
 
@@ -160,7 +147,6 @@ class FactKindsTest {
             assertEquals(setOf(initial to piece), methodEntries(f.ops, core.summaries.demandEdges(core.mode.direction)))
             assertEquals(setOf(initial to piece), methodEntries(f.ops, f.publications.flatten().asSequence()
                 .map { it.premise to it.conclusion }))
-            assertEquals(3L, core.demandLayerEdges)
         }
     }
 
@@ -185,7 +171,6 @@ class FactKindsTest {
                 assertTrue(core.summaries.all().none())
                 assertTrue(core.summaries.demandEdges(core.mode.direction).none())
                 assertTrue(f.publications.isEmpty())
-                assertEquals(2L, core.demandLayerEdges)
             }
         }
     }
@@ -211,7 +196,6 @@ class FactKindsTest {
             assertEquals(setOf(premise to expected), methodEntries(f.ops, core.summaries.all()))
             assertEquals(setOf(premise to expected), methodEntries(f.ops, core.summaries.demandEdges(core.mode.direction)))
             assertTrue(f.publications.flatten().all { it.premise === premise && it.layer == Layer.NORMAL })
-            assertEquals(0L, core.demandLayerEdges)
 
             f.published.clear()
             val backDemand = DemandStore.Builder(f.manager).apply {
@@ -227,7 +211,6 @@ class FactKindsTest {
             assertEquals(setOf(f.manager.zero to backwards), methodEntries(f.ops, back.summaries.demandEdges(back.mode.direction)))
             assertEquals(setOf(f.manager.zero to backwards), methodEntries(f.ops, f.publications.flatten().asSequence()
                 .map { it.premise to it.conclusion }))
-            assertEquals(0L, back.demandLayerEdges)
         }
     }
 
@@ -251,12 +234,8 @@ class FactKindsTest {
             val selected = methodEntries(f.ops, core.summaries.demandEdges(core.mode.direction))
             val publications = f.publications.toList()
             val previousSteps = core.steps
-            val previousEdges = core.edgeDeltas
-            val previousDemand = core.demandLayerEdges
             f.admit(core, second, Layer.DEMAND, added)
             f.drain(core, quantum = 1)
-            assertEquals(previousDemand, core.demandLayerEdges, "Demand input presence is one scalar per actor, not a retained caller-group count")
-            assertEquals(previousEdges, core.edgeDeltas)
             assertEquals(previousSteps, core.steps)
             assertEquals(initials, core.initials.all().toSet())
             assertEquals(processed, f.processed)
@@ -267,7 +246,6 @@ class FactKindsTest {
             assertEquals(setOf(first, second), f.links(core).asSequence().map { it.caller }.toSet())
             f.admit(core, second, Layer.DEMAND, added)
             f.drain(core)
-            assertEquals(previousDemand, core.demandLayerEdges, "Demand input presence is one scalar per actor, not a retained caller-group count")
             assertEquals(3, f.addedLinks.size)
         }
     }

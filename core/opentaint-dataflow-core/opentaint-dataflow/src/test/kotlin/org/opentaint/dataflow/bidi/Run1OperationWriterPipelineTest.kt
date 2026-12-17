@@ -62,9 +62,6 @@ class Run1OperationWriterPipelineTest {
                     quantum = 1, duplicateDeliveries = true)
                 val result = schedule.run()
                 assertTrue(result.targets.any { !it.normal })
-                assertEquals(1, schedule.completedStaticStatistics!!.writerRows,
-                    "The leaf owns one writer; its callers retain no static/static relays")
-                assertEquals(0, schedule.completedStaticStatistics!!.flowWriterRows)
                 for (owner in listOf(main, middle, leaf)) {
                     val raw = result.rawSummaries.filter { row -> row.method == owner && row.conclusion.fact.path == to }
                     assertTrue(raw.none { row -> row.premise.singleOrNull()?.fact?.path == from },
@@ -131,10 +128,6 @@ class Run1OperationWriterPipelineTest {
                         it.premise.fact.base == arg && it.kind == ReferenceRequestKind.Mark(group) })
                     assertTrue(result.links.any { it.callee == setter &&
                         (it.added.fact.mark as? MarkSlot.Concrete)?.mark == group })
-                    assertEquals(0, schedule.completedStaticStatistics!!.writerRows,
-                        "Call composition does not turn static-origin inputs into another FLOW writer")
-                    assertEquals(1, schedule.completedStaticStatistics!!.flowWriterRows,
-                        "The setter's local Base/FLOW relation is the only FLOW writer")
                     assertDirectStaticProtocol(result, f)
                 }
     }

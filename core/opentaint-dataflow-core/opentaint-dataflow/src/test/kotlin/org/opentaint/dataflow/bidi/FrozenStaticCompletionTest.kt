@@ -75,8 +75,6 @@ class FrozenStaticCompletionTest {
         val view = FrozenStaticCompletion.Builder(f.ap, f.graph()).apply {
             for (row in rows) addBridge(f.f.a, row)
         }.build()
-        assertEquals(1, view.seedGeometries)
-        assertEquals(10, view.seedKeys)
         assertEquals(rows.map { DemandPattern(it.to, it.from) }.toSet(), view.near(f.f.a, f.c(1)).toSet())
     }
 
@@ -135,8 +133,6 @@ class FrozenStaticCompletionTest {
             addBoundary(f.f.a, f.x, f.c(0))
             addBoundary(f.f.a, f.c(1), f.y)
         }.build()
-        assertEquals(1, view.seedKeys)
-        assertEquals(2L, view.seedMemberships)
         assertTrue(DemandPattern(f.c(1), f.c(0)) in view.near(f.f.unknown, f.c(1)).toSet(),
             "An actor absent in run-1 still sees the detached transitive call graph")
         assertTrue(DemandPattern(f.c(1), f.c(0)) in view.near(otherContext, f.c(1)).toSet())

@@ -152,7 +152,6 @@ class StaticPointImagePackingTest {
         assertTrue(t.actor.staticBatch.interests.single().id > firstId, "A drained row gets a fresh monotone ID")
         t.answer(t.requests())
         assertFailsWith<IllegalStateException> { t.directory.onEffect(queued.single()) }
-        assertEquals(0, t.service.statistics().pointSubscriptions)
     }
 
     @Test fun `all complete header partitions keep independent subscriptions`() = Fixture().use { t ->

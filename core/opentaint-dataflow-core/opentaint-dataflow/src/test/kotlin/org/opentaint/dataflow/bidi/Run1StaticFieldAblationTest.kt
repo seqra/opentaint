@@ -56,13 +56,6 @@ class Run1StaticFieldAblationTest {
             val summaries = core.summaries.all().toList()
             if (disabled) {
                 assertTrue(summaries.all { (_, facts) -> facts is Reach })
-                val stats = checkNotNull(core.runnerPort.staticService).statistics()
-                assertEquals(0, stats.writeRegions)
-                assertEquals(0, stats.suppliedRegions)
-                assertEquals(0, stats.readDescriptors)
-                assertEquals(0, stats.pointSubscriptions)
-                assertEquals(0, stats.writerRows)
-                assertEquals(0, stats.flowWriterRows)
                 assertTrue(f.processed.none { it.premise.members.any { member -> member.base == STATIC } })
             } else {
                 assertTrue(summaries.any { (_, facts) -> facts.base == STATIC })
@@ -86,8 +79,6 @@ class Run1StaticFieldAblationTest {
             val core = actor(f, disabled)
             core.addRootZero(); f.drain(core)
             assertEquals(!disabled, core.summaries.all().any { (_, facts) -> facts.base == AccessPathBase.Return })
-            assertEquals(if (disabled) 0 else 1,
-                checkNotNull(core.runnerPort.staticService).statistics().readDescriptors)
         }
     }
 
@@ -106,11 +97,6 @@ class Run1StaticFieldAblationTest {
             assertEquals(Tail.EXACT, retained.single().fact.tail)
             val published = f.published.flatten().flatMap { f.ops.leaves(it.conclusion) }
             assertEquals(retained, published)
-            val stats = checkNotNull(core.runnerPort.staticService).statistics()
-            assertEquals(1, stats.suppliedRegions)
-            assertEquals(0, stats.writerRows)
-            assertEquals(0, stats.flowWriterRows)
-            assertEquals(0L, checkNotNull(core.runnerPort.staticService).requestStatistics().requested)
         }
     }
 
@@ -125,7 +111,6 @@ class Run1StaticFieldAblationTest {
             val core = actor(f, true)
             core.addRootZero(); f.drain(core)
             assertTrue(core.summaries.all().none { (_, facts) -> facts.base == STATIC })
-            assertEquals(0, checkNotNull(core.runnerPort.staticService).statistics().writeRegions)
         }
         MethodAnalysisFixtures().use { f ->
             val inputBase = AccessPathBase.Argument(0)
@@ -185,7 +170,6 @@ class Run1StaticFieldAblationTest {
                 Place(f.inst(0), statementEdge = true, sources = true), sink = { _, _ -> })
             f.drain(core)
             assertTrue(core.summaries.all().none { (_, facts) -> facts.base == STATIC })
-            assertEquals(0, checkNotNull(core.runnerPort.staticService).statistics().writeRegions)
         }
     }
 
@@ -223,7 +207,6 @@ class Run1StaticFieldAblationTest {
             core.applySummary(part, Publication(f.manager.zero, f.run1Fact(STATIC, field(f))), 0)
             f.drain(core)
             assertTrue(core.summaries.all().none { (_, facts) -> facts.base == STATIC })
-            assertEquals(0, checkNotNull(core.runnerPort.staticService).statistics().writeRegions)
         }
     }
 
@@ -245,7 +228,6 @@ class Run1StaticFieldAblationTest {
                     .filterIsInstance<StaticOwnerEffect.PointReady>()
                 assertEquals(includeBase, replies.isNotEmpty())
                 assertTrue(replies.all { it.supply.region.fact.path == path && it.supply.region.fact.tail == Tail.EXACT })
-                assertEquals(0, checkNotNull(core.runnerPort.staticService).statistics().readDescriptors)
             }
     }
 
@@ -272,7 +254,6 @@ class Run1StaticFieldAblationTest {
             })
             assertTrue(core.summaries.all().flatMap { it.first.members.asSequence() }.filter { it.base == STATIC }
                 .all { it.pathData.contentEquals(path.toIntArray()) && it.tail == Tail.EXACT })
-            assertEquals(0, checkNotNull(core.runnerPort.staticService).statistics().pointSubscriptions)
         }
     }
 

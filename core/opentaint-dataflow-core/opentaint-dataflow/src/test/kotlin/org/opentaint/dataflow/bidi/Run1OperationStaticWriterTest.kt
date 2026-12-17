@@ -3,8 +3,6 @@ package org.opentaint.dataflow.bidi
 import org.opentaint.dataflow.bidi.ap.MarkSet
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
-import org.opentaint.dataflow.ap.ifds.Accessor
-import org.opentaint.dataflow.ap.ifds.FactTypeChecker
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
 import org.opentaint.dataflow.bidi.fixtures.MethodAnalysisFixtures
@@ -63,8 +61,6 @@ class Run1OperationStaticWriterTest {
         assertTrue(t.actor.summaries.all().none())
         assertTrue(t.actor.summaries.demandEdges(t.actor.mode.direction).none())
         t.f.drain(t.actor)
-        assertEquals(0, t.service.statistics().writerRows)
-        assertEquals(0, t.service.statistics().flowWriterRows)
         assertTrue(t.f.publications.flatten().none { it.premise === t.initial })
     }
 
@@ -75,7 +71,6 @@ class Run1OperationStaticWriterTest {
         t.local(value)
         assertEquals(1, t.actor.staticBatch.writers.size, "Local directory deduplicates independently of summary delta")
         t.f.drain(t.actor)
-        assertEquals(1, t.service.statistics().writerRows)
     }
 
     @Test fun `local writer owns its bounded mx relation after a promoted merge removes the exact selector`() {
@@ -95,7 +90,6 @@ class Run1OperationStaticWriterTest {
                 t.supply()
             }
             assertEquals(listOf(t.f.manager.marks.atomsFor(GroupSet.of(t.group))), t.answers().map { it.supply.groups })
-            assertEquals(1, t.service.statistics().writerRows)
         }
     }
 
@@ -110,7 +104,6 @@ class Run1OperationStaticWriterTest {
         t.local()
         t.f.drain(t.actor)
         assertEquals(listOf(t.f.manager.marks.atomsFor(GroupSet.of(t.group))), t.answers().map { it.supply.groups })
-        assertEquals(2, t.service.statistics().writerRows)
     }
 
     @Test fun `promoted ZERO group results keep computed supply without a write point`() = Fixture().use { t ->
@@ -144,8 +137,6 @@ class Run1OperationStaticWriterTest {
                 t.supply()
             }
             assertEquals(listOf(t.f.manager.marks.atomsFor(GroupSet.of(outGroup))), t.answers().map { it.supply.groups })
-            assertEquals(0, t.service.statistics().writerRows)
-            assertEquals(0, t.service.statistics().flowWriterRows)
         }
     }
 
@@ -155,8 +146,6 @@ class Run1OperationStaticWriterTest {
         t.f.drain(t.actor)
         t.request()
         assertTrue(t.answers().isEmpty())
-        assertEquals(0, t.service.statistics().writerRows)
-        assertEquals(0, t.service.statistics().flowWriterRows)
     }
 
     @Test fun `unseeded local FLOW copy cycle closes without supplying a group`() = Fixture().use { t ->
@@ -168,48 +157,6 @@ class Run1OperationStaticWriterTest {
         t.f.drain(t.actor, quantum = 1)
         t.request()
         assertTrue(t.answers().isEmpty())
-        assertEquals(2, t.service.statistics().writerRows)
-        assertEquals(0L, t.service.statistics().suppliedGroups)
         assertTrue(t.actor.work(1), "Missing group answers remain dormant")
-    }
-
-    @Test fun `completed source action identity and result filter gate local write admission`() {
-        for (matchingAction in listOf(false, true)) for (filtered in listOf(false, true))
-            MethodAnalysisFixtures().use { f ->
-                val a = AccessPathBase.Argument(0); val b = AccessPathBase.Argument(1)
-                val t = f.mark("T"); val u = f.mark("U"); val v = f.mark("V")
-                val target = listOf(f.manager.accessors.index(ClassStaticAccessor("C")), f.field("out"))
-                val form = FormKey(FormOwner(), f.key.method, f.key, f.inst(1))
-                val occurrence = RuleOccurrenceId(form, RuleKind.CALL_SOURCE, 0)
-                val actionId = ActionId(occurrence, ActionRole.SOURCE, 0)
-                val targetFact = f.run1Pattern(STATIC, target, full = v).fact
-                val builder = RulePredicate.Builder(f.cancellation)
-                val predicate = builder.build(builder.and(listOf(
-                    builder.leaf(f.run1Pattern(a, full = t)), builder.leaf(f.run1Pattern(b, full = u)))))
-                val source = SourceRuleOccurrence(occurrence, predicate, listOf(SourceAction(actionId, targetFact)))
-                val reject = TypeFilter(object : FactTypeChecker.FactApFilter {
-                    override fun check(accessor: Accessor): FactTypeChecker.FilterResult = FactTypeChecker.FilterResult.Reject
-                })
-                f.statement(1, StatementSummary(setOf(a, b), emptyList(), emptyMap(),
-                    resultFilters = if (filtered) mapOf(STATIC to reject) else emptyMap(), sources = listOf(source),
-                    staticOperations = listOf(StaticOperation.Write(OperationId(form), Pattern(targetFact, ExclusionSet.Empty),
-                        action = if (matchingAction) actionId else actionId.copy(ordinal = 1)))))
-                val actor = f.core(localFactory = MethodLocalServicesFactory(::RunMethodLocalServices))
-                val service = checkNotNull(actor.runnerPort.staticService)
-                actor.addInitial(f.manager.initial(f.run1Pattern(a, full = t)))
-                f.drain(actor)
-                assertEquals(0, service.statistics().writeRegions, "One literal cannot execute the action")
-                actor.addInitial(f.manager.initial(f.run1Pattern(b, full = t)))
-                f.drain(actor)
-                assertEquals(0, service.statistics().writeRegions, "A wrong group cannot complete the action")
-                actor.addInitial(f.manager.initial(f.run1Pattern(b, full = u)))
-                f.drain(actor)
-                assertEquals(if (matchingAction && !filtered) 1 else 0, service.statistics().writeRegions,
-                    "Only the completed action's matching descriptor, after its result filter, admits the write")
-                assertEquals(0, service.statistics().writerRows)
-                assertEquals(0, service.statistics().flowWriterRows)
-                assertEquals(if (matchingAction && !filtered) 1L else 0L, service.statistics().suppliedGroups,
-                    "A completed permitted local action supplies its output mark without another caller join")
-            }
     }
 }

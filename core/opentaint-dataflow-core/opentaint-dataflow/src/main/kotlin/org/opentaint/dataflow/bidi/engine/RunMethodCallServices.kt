@@ -605,13 +605,10 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         val premise = record.premise
         val native = ArrayList<PlanFact>()
         val pending = ArrayList<PlanFact>()
-        var applied = false
         for (lane in nativeRecordLanes(core.ops, core.mode, part.added, premise)) {
             val results = if (lane.pendingDemotion) pending else native
-            applied = applyParts(part.copy(added = lane.actual), premise, record.conclusion, results,
-                run1Summary = false) || applied
+            applyParts(part.copy(added = lane.actual), premise, record.conclusion, results, run1Summary = false)
         }
-        if (applied) core.countRecordCrossing()
         resumeCallees(part.ref, native)
         val tagged = ArrayList<PlanFact>(pending.size)
         for (fact in pending) { core.ap.cancellation.checkpoint(); tagged += planFact(fact.premise, fact.facts, false) }
@@ -623,14 +620,11 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         if (!RuntimeDataDomain.packet(part.ref.premise, part.added) ||
             !RuntimeDataDomain.base(view.premise.fact.base) || !RuntimeDataDomain.base(view.result.fact.base)) return
         val results = ArrayList<PlanFact>()
-        var applied = false
         val identity = recordLeafIdentity(view)
         core.ops.applyRecordLeaf(part.added, view, nonSubsumable, core.mode, core.collect(part.ref.premise, part.added) { premise, result ->
-            applied = true
             if (!completeBackwardSource(view.premise.fact.base == AccessPathBase.Zero, premise, result))
                 results += planFact(premise, result, identity)
         }, original = part.ref.premise)
-        if (applied) core.countRecordCrossing()
         resumeCallees(part.ref, results)
     }
 

@@ -47,11 +47,9 @@ class FullCleanupPendingAttemptsTest {
         // Deliver after every pending registration has committed. A reply must detach before resumption.
         replies.reversed().forEach(actor::onStaticEffect)
         f.drain(actor)
-        assertEquals(0, service.statistics().pointSubscriptions)
         // The old rows are detached. A fresh image must register again and receive the known supply.
         offer(1, "afterReply")
         f.drain(actor)
-        assertEquals(0, service.statistics().pointSubscriptions)
         val result = actor.summaries.all().flatMap { (premise, facts) ->
             f.ops.leaves(facts).map { leaf ->
                 val atom = (leaf.fact.mark as? MarkSlot.Concrete)?.mark

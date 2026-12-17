@@ -52,7 +52,6 @@ class MethodWorkTest {
             assertTrue(f.cuts.none { it.first == Cut.STATEMENT })
             if (f.processed.isNotEmpty()) {
                 val previousSteps = core.steps
-                val previousDeltas = core.edgeDeltas
                 val first = f.processed.first()
                 val owner = f.shared.contexts.blockLayout(f.key).ownerOf(first.node.location.index)
                 val producer = core.joinedBlockStates().map { it.second }.single { state ->
@@ -63,7 +62,6 @@ class MethodWorkTest {
                 producer.emitUnchanged(first)
                 f.drain(core, quantum = 1)
                 assertEquals(previousSteps, core.steps)
-                assertEquals(previousDeltas, core.edgeDeltas)
             }
             assertTrue(core.work(1))
         }
@@ -107,7 +105,6 @@ class MethodWorkTest {
             assertEquals(2, f.publications.size)
             assertEquals(facts, f.publications[0].single().conclusion)
             assertSame(f.publications[0].single(), f.publications[1].single())
-            assertEquals(2L, core.edgeDeltas)
         }
     }
 

@@ -104,7 +104,6 @@ class OutgoingDemandStopTest {
             assertEquals(listOf(1, 2, 3), c.configs.map { it.index })
             assertEquals(listOf(1), c.policyCalls,
                 "Run-1 can carry virtual static demand; backward runs do not ask the policy")
-            assertTrue(c.results.last().demandLayerEdges > 0L)
             assertTrue(driver.frontiers.last().demandEdges.isEmpty())
             assertTrue(driver.frontiers.last().seeds > 0,
                 "A sink seed does not override the empty outgoing-demand stop")
@@ -145,7 +144,6 @@ class OutgoingDemandStopTest {
             })
             val report = driver.analyze(listOf(c.key))
 
-            assertEquals(0L, c.results.last().demandLayerEdges)
             assertEquals(mapOf(c.key to 2), driver.frontiers.last().demandEdges,
                 "Each full ND member contributes selected NORMAL support")
             assertEquals(listOf(1, 3), c.policyCalls)

@@ -48,7 +48,7 @@ class ReturnFullCleanupEngineTest {
     }
 
     @Test fun `late concrete static replies preserve raw suffix results and drop answered images`() {
-        fun run(bulk: Boolean, start: Int, identity: Boolean?): Pair<Set<String>, Int> = MethodAnalysisFixtures().use { f ->
+        fun run(bulk: Boolean, start: Int, identity: Boolean?): Set<String> = MethodAnalysisFixtures().use { f ->
             val t = f.mark("T")
             val u = f.mark("U")
             val atoms = listOf(t, u, t, u, t)
@@ -66,17 +66,12 @@ class ReturnFullCleanupEngineTest {
                 CallResumeState(Layer.NORMAL, identity))
             f.drain(actor)
             val service = checkNotNull(actor.runnerPort.staticService)
-            val pending = service.statistics().pointSubscriptions
             val expectedAtoms = atoms.drop(start).toSet()
-            assertEquals(if (bulk) 1 else atoms.size - start, pending)
-            assertEquals(if (bulk) expectedAtoms.size.toLong() else (atoms.size - start).toLong(),
-                service.requestStatistics().pendingMemberships)
             val reply = service.commit(StaticBatch().apply {
                 supplies += RegionGroups(original.toPattern(), MarkSet(expectedAtoms.map { it.id }.toIntArray()))
             })
             reply.filterIsInstance<StaticOwnerEffect.PointReady>().forEach(actor::onStaticEffect)
             f.drain(actor)
-            assertEquals(0, service.statistics().pointSubscriptions)
             for (atom in expectedAtoms) {
                 val initial = f.manager.initial(f.pattern(STATIC, path, Tail.STAR, MarkSlot.Concrete(atom)))
                 assertTrue(actor.edges.edgesAt(f.inst(1), initial).any { (_, value) ->
@@ -93,13 +88,12 @@ class ReturnFullCleanupEngineTest {
                 val initial = premise.members.map { encode(it.toPattern()) }.sorted()
                 f.ops.leaves(facts).map { "$initial -> ${encode(it)} / ${facts.layer}" }
             }.toSet()
-            summaries to pending
+            summaries
         }
         for (start in listOf(0, 1, 3, 4)) for (identity in listOf(null, false, true)) {
             val reference = run(false, start, identity)
             val selected = run(true, start, identity)
-            assertEquals(reference.first, selected.first, "start=$start identity=$identity")
-            assertTrue(selected.second <= reference.second)
+            assertEquals(reference, selected, "start=$start identity=$identity")
         }
     }
 

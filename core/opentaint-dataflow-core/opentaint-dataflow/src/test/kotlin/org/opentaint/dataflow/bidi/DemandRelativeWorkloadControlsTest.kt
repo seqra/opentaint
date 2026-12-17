@@ -227,7 +227,7 @@ class DemandRelativeWorkloadControlsTest {
                 "A one-field scoped obligation needs at most the admitted prefix and one inverse read")
             if(limit==7) assertTrue(physical.size<flat.size,
                 "The high-limit scoped body must remove work from the independent binary witness")
-            println("FIELD_LOOP_BACKWARD limit=$limit processed=${core.steps} edgeDeltas=${core.edgeDeltas} admittedLeaves=${raw.size} selectedLeaves=${selected.size} pointLeaves=${physical.size} flatReferenceLeaves=${flat.size} bodyMaxDepth=${physical.maxOf { it.fact.path.size }}")
+            println("FIELD_LOOP_BACKWARD limit=$limit processed=${core.steps} admittedLeaves=${raw.size} selectedLeaves=${selected.size} pointLeaves=${physical.size} flatReferenceLeaves=${flat.size} bodyMaxDepth=${physical.maxOf { it.fact.path.size }}")
         }
     }
 
@@ -324,7 +324,7 @@ class DemandRelativeWorkloadControlsTest {
             admitted.forEach(core::addInitial);f.drain(core)
             requireInverseReadBody(f,core)
             val raw=core.summaries.all().flatMap { (_,facts)->f.ops.leaves(facts) }.toList()
-            println("FIELD_LOOP_FORWARD limit=$limit processed=${core.steps} edgeDeltas=${core.edgeDeltas} rawLeaves=${raw.size}")
+            println("FIELD_LOOP_FORWARD limit=$limit processed=${core.steps} rawLeaves=${raw.size}")
             assertEquals(setOf(f.pattern(ret,tail=Tail.ANY_TAINT,mark=t)),raw.toSet(),
                 "The admitted uniform taint must actually reach the public return")
             assertTrue(core.summaries.all().all { it.second.layer==Layer.NORMAL })
