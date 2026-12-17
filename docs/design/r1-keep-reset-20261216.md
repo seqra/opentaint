@@ -272,3 +272,34 @@ again only to keep the demand edges for the next runs.
 | S1 | Is NPRN sound against OFF? The run index 4 is not a semantic boundary: the needed D-row PR read of runs 2-3 (§12) can occur later | counterexamples first (design guide rule 2): delayed variants of the §12 programs; a twin-key variant (another caller makes the real start); a generator; then a proof only if no counterexample |
 | S2 | Does family S need the late analysis, or only a correctly kept demand edge? | trace family S under KD KEEPREAD from F5; inject the needed pairs by hand (ablation) |
 | S3 | Real volume: how much late work do PJ starts do, and how much of it is progress (a new N row, a pair nothing else keeps)? Which late start leads to the KI1 stall? | census launches of the landing arm with counters (Stirling-PDF, Conductor, OWASP) |
+
+## 16. S2 result: family S needs no late analysis (rule KDX)
+
+Data: `r1/reset/s2/README.md`; branch `proto/s2-family-s-20261217` (`bdf010538`).
+
+1. Where KD lost family S: in F5, not in B4. KD kept the reversed pair with the constant kind RO. Below an RO entry,
+   C2 cell ES1f gives only the start `a0.h.k.$`, which drops the field `q`. The reversal of an RO pair
+   `(ret.g.q <- a0.k.*)` does not claim that all of `a0.k` flows to `ret.g.q`; its true kind is WO.
+2. Ablation by hand, no late analysis: coarse pairs with a non-RO kind (k RW, m RW, w WO) give the sink in F5; `w`
+   starts at `x.k.q.*` and its forward body finds `x.k.q.* -> ret.g.q.* N` itself. With RO on any one of k, m, w, the
+   sink is lost.
+3. Rule KDX (no late PJ start; switches `OPENTAINT_R1_LATE_NO_PJ=true OPENTAINT_R1_KD=keepread
+   OPENTAINT_S2_KD_KIND=dual OPENTAINT_S2_KDT=1`), at a late visit where the PJ condition holds:
+   * keep: the callee keeps each input pair `(E <- X)` below the leaf as the D row `E.* -> X.[dual(K)-any]`, with
+     dual(RO) = WO, dual(WO) = RO, dual(RW) = RW;
+   * read: the caller reads the kept row once in the MAY form (its own D row and pair);
+   * KD-T: the hand-off drops a kept row whose premise is a start key of the callee in the run (order free).
+
+| Quantity | OFF | ON | NPRN | KDX |
+| --- | --- | --- | --- | --- |
+| late analysis at PJ visits | PJ start | none | PJ start | none |
+| reports vs OFF (g1-g11, ES-S5 1,746, family S) | - | 8 lost | 0 lost | 0 lost |
+| acyclic ends (14 programs) vs OFF | - | earlier | earlier or equal | earlier or equal |
+| R1 deep pairs at run 14 | 1,184 | 49 | 174 | 1,184 |
+
+4. Without KD-T, a non-RO kept kind does not converge in 7 of 14 acyclic programs (the next run gets STAR starts, the
+   PJ condition occurs again, the pair is kept again). KD-T drains it.
+5. Open: the R1 deep growth of KDX is the caller read at twin keys. Family S `_T` also needs a caller read at a twin key
+   (its real start comes later in the same run). Measured: no order-free rule separates them.
+
+Running: KDX project launches and its full suite (`r1/reset/projects/kdx/`).
