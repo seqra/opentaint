@@ -11,8 +11,6 @@ internal class Run1Abstraction(
     private val borrowRequests: (Facts) -> List<RequestedRow>,
     private val collectRequests: (Run1Slot, RequestMarkSelection) -> Unit,
     private val statistics: RequestBatchStatistics? = null,
-    private val policyStatistics: Run1AbstractionStatistics? = null,
-    private val owner: MethodKey? = null,
 ) {
     private var released = false
 

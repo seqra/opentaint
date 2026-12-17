@@ -60,8 +60,7 @@ internal fun <P : TrieLeaf> LeafAlgebra<P>.cleanSpine(
 }
 
 /** Requests are attached to the incoming premise by the caller's output. */
-@Suppress("UNUSED_PARAMETER")
-internal fun cleanFacts(m: ApManager, c: Facts, premise: PremiseKey, cl: Cleaner, mode: ApMode, out: ApOut) {
+internal fun cleanFacts(m: ApManager, c: Facts, cl: Cleaner, mode: ApMode, out: ApOut) {
     m.cancellation.checkpoint()
     if (c.base != cl.base) { out.result(c); return }
     when (c) {

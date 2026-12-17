@@ -30,7 +30,7 @@ class GroupPredicateWorkInvestigationTest {
                 ExclusionSet.Empty)
             val ops = ApOps(manager)
             fun execute(mode: MarkMode, offerBoth: Boolean): List<RulePredicateStore.Combination> {
-                val builder = RulePredicate.Builder(fixture.cancellation, manager.marks)
+                val builder = RulePredicate.Builder(fixture.cancellation)
                 val branches = List(width) { position ->
                     val left = if (mode == MarkMode.GROUP) group else first[position]
                     val right = if (mode == MarkMode.GROUP) group else second[position]

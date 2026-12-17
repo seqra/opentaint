@@ -36,7 +36,7 @@ class SelectedStarCleanerRepairTest {
                     assertEquals(expected, Pattern(scalar.fact, scalar.exclusion))
                     assertTrue(scalar.demand)
                     val out = CollectingOut()
-                    f.ops.clean(input, original, cleaner, mode, out)
+                    f.ops.clean(input, cleaner, mode, out)
                     assertEquals(listOf(expected), out.results.flatMap { f.ops.leaves(it).toList() })
                     assertEquals(Layer.DEMAND, out.results.single().layer)
                     assertNotNull((out.results.single() as TaintTree).nonSubsumable)
@@ -56,7 +56,7 @@ class SelectedStarCleanerRepairTest {
             val original = m.initial(f.pattern(x, tail = Tail.STAR, mark = mark))
             val mode = ApMode(false, Direction.FORWARD, 3)
             fun clean(input: Facts, cl: Cleaner): List<Facts> = CollectingOut().also {
-                f.ops.clean(input, original, cl, mode, it)
+                f.ops.clean(input, cl, mode, it)
             }.results
             val star = f.fact(x, tail = Tail.STAR, mark = mark)
             val excluded = f.fact(x, tail = Tail.STAR, mark = mark, exclusion = ExclusionSet.of(field))
@@ -89,9 +89,9 @@ class SelectedStarCleanerRepairTest {
             val original = m.initial(f.pattern(x, tail = Tail.STAR, mark = mark))
             val cleaner = Cleaner(x, null, CleanReach.EXACT, t)
             val mode = ApMode(true, Direction.FORWARD, 1, MarkMode.FULL)
-            val scalar = CollectingOut().also { f.ops.clean(input, original, cleaner, mode, it) }
+            val scalar = CollectingOut().also { f.ops.clean(input, cleaner, mode, it) }
             val bulk = CollectingOut().also {
-                f.ops.cleanSelectedFullMask(input, original, cleaner, m.markSetOf(t) + u, mode,
+                f.ops.cleanSelectedFullMask(input, cleaner, m.markSetOf(t) + u, mode,
                     { fail("A concrete input does not produce mark requests") }, it)
             }
             fun decoded(out: CollectingOut) = out.results.flatMap { value ->

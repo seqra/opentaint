@@ -494,7 +494,7 @@ internal class JIRRuleForms(
             val anchors = full.leaves.withIndex().filter { full.isUnary(it.index) }
                 .map { groups.project(it.value) }.distinct()
             val unary = anchors.map { anchor ->
-                val builder = RulePredicate.Builder(manager.cancellation, manager.marks)
+                val builder = RulePredicate.Builder(manager.cancellation)
                 SourceUnaryTransfer(builder.build(builder.leaf(anchor)), anchor)
             }
             val multi = groups.multiAdmission(full)

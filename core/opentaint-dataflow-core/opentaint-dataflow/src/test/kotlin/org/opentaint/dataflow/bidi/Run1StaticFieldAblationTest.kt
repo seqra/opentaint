@@ -167,7 +167,7 @@ class Run1StaticFieldAblationTest {
             val query = f.run1Pattern(x)
             val form = operation(f).form
             val id = RuleOccurrenceId(form, RuleKind.CALL_SOURCE, 0)
-            val b = RulePredicate.Builder(f.cancellation, f.manager.marks)
+            val b = RulePredicate.Builder(f.cancellation)
             val predicate = b.build(b.leaf(query))
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), f.run1Pattern(STATIC, field(f)).fact)
             val source = SourceRuleOccurrence(id, predicate, listOf(action), groupTransfers = true,

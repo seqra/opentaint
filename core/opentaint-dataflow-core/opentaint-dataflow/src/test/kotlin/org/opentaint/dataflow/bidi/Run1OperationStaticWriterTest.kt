@@ -182,7 +182,7 @@ class Run1OperationStaticWriterTest {
                 val occurrence = RuleOccurrenceId(form, RuleKind.CALL_SOURCE, 0)
                 val actionId = ActionId(occurrence, ActionRole.SOURCE, 0)
                 val targetFact = f.run1Pattern(STATIC, target, full = v).fact
-                val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+                val builder = RulePredicate.Builder(f.cancellation)
                 val predicate = builder.build(builder.and(listOf(
                     builder.leaf(f.run1Pattern(a, full = t)), builder.leaf(f.run1Pattern(b, full = u)))))
                 val source = SourceRuleOccurrence(occurrence, predicate, listOf(SourceAction(actionId, targetFact)))

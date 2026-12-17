@@ -117,7 +117,7 @@ class CorrelatedFlowDemandHandOffTest {
             val builder=DemandStore.Builder(ap)
             val counts=LinkedHashMap<MethodKey,Int>()
             val projected=ArrayList<Pair<Pattern,Pattern>>()
-            projectBlockHandOff(ap,direction,false,sequenceOf(ScopedRunSummary(owner,store)),
+            projectBlockHandOff(ap,direction,sequenceOf(ScopedRunSummary(owner,store)),
                 emptySequence(),builder,counts) { key,from,to ->
                 assertEquals(owner,key)
                 projected += from to to

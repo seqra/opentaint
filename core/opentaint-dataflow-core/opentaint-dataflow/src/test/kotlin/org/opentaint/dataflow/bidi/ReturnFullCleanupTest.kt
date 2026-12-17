@@ -102,10 +102,10 @@ class ReturnFullCleanupTest {
                     var old = listOf(input)
                     val geometry = cleaner(t, m.path(at), reach)
                     for (mark in listOf(t, u, t)) old = old.flatMap { value ->
-                        CollectingOut().also { f.ops.clean(value, m.zero, cleaner(mark, m.path(at), reach), mode, it) }.results
+                        CollectingOut().also { f.ops.clean(value, cleaner(mark, m.path(at), reach), mode, it) }.results
                     }
                     val out = CollectingOut()
-                    f.ops.cleanSelectedFullMask(input, m.zero, geometry, MarkSet(intArrayOf(t.id, u.id)), mode,
+                    f.ops.cleanSelectedFullMask(input, geometry, MarkSet(intArrayOf(t.id, u.id)), mode,
                         request = { error("concrete values must not request") }, out = out)
                     assertEquals(decode(old), decode(out.results), "tail=$tail reach=$reach at=$at")
                 }
@@ -131,10 +131,10 @@ class ReturnFullCleanupTest {
             for (reach in CleanReach.entries) for (path in paths) {
             var scalar: List<Facts> = listOf(input)
             for (mark in listOf(t, u, t)) scalar = scalar.flatMap { value ->
-                CollectingOut().also { f.ops.clean(value, m.zero, cleaner(mark, m.path(path), reach), mode, it) }.results
+                CollectingOut().also { f.ops.clean(value, cleaner(mark, m.path(path), reach), mode, it) }.results
             }
             val packed = CollectingOut()
-            f.ops.cleanSelectedFullMask(input, m.zero, cleaner(t, m.path(path), reach), MarkSet.of(t) + u, mode,
+            f.ops.cleanSelectedFullMask(input, cleaner(t, m.path(path), reach), MarkSet.of(t) + u, mode,
                 request = { error("An exact source does not request its mark") }, out = packed)
             assertEquals(decode(scalar), decode(packed.results), "NORMAL exact reach=$reach path=$path")
             assertEquals(protection(scalar), protection(packed.results), "NORMAL exact protection reach=$reach path=$path")
@@ -147,7 +147,7 @@ class ReturnFullCleanupTest {
         val out = CollectingOut()
         val requests = mutableListOf<MarkSet>()
         val mask = MarkSet(intArrayOf(t.id, u.id))
-        f.ops.cleanSelectedFullMask(input, m.zero, cleaner(reach = CleanReach.EXACT), mask, mode,
+        f.ops.cleanSelectedFullMask(input, cleaner(reach = CleanReach.EXACT), mask, mode,
             request = requests::add, out = out)
         assertEquals(listOf(mask), requests)
         val result = assertIs<FlowTree>(out.results.single())

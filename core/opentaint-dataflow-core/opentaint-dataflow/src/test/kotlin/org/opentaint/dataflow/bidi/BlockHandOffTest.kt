@@ -37,7 +37,7 @@ class BlockHandOffTest {
         val builder = DemandStore.Builder(ap)
         val counts = LinkedHashMap<MethodKey, Int>()
         val boundaries = ArrayList<Pair<Pattern, Pattern>>()
-        projectBlockHandOff(ap, Direction.FORWARD, false,
+        projectBlockHandOff(ap, Direction.FORWARD,
             sequenceOf(ScopedRunSummary(key, rows)), emptySequence(), builder, counts) { producer, from, to ->
             assertEquals(key, producer)
             boundaries += Pair(from, to)
@@ -59,7 +59,7 @@ class BlockHandOffTest {
         val rows = RunSummaryStore(ap).apply { addAdmitted(ap.zero, raw(arg, Layer.NORMAL)) }
         val builder = DemandStore.Builder(ap)
         val counts = LinkedHashMap<MethodKey, Int>()
-        projectBlockHandOff(ap, Direction.BACKWARD, false,
+        projectBlockHandOff(ap, Direction.BACKWARD,
             sequenceOf(ScopedRunSummary(key, rows)), emptySequence(), builder, counts)
         val view = builder.build().scope(method, key.reversed().scope)
         val seed = view.initials(raw(arg, Layer.NORMAL), policy(Direction.FORWARD)).single()
@@ -75,7 +75,7 @@ class BlockHandOffTest {
         val builder = DemandStore.Builder(ap)
         val counts = LinkedHashMap<MethodKey, Int>()
         // The second offer is a duplicate, not another unit of guidance.
-        projectBlockHandOff(ap, Direction.FORWARD, false,
+        projectBlockHandOff(ap, Direction.FORWARD,
             sequenceOf(ScopedRunSummary(key, rows), ScopedRunSummary(key, rows)), emptySequence(), builder, counts)
         val view = builder.build().scope(method, key.reversed().scope)
         val seed = view.initials(raw(p(AccessPathBase.Return), Layer.NORMAL), policy(Direction.BACKWARD)).single()
@@ -83,7 +83,7 @@ class BlockHandOffTest {
         assertTrue(view.intersect(scope.entry, seed.initial, raw(i2.toPattern(), Layer.NORMAL), policy(Direction.BACKWARD)).isNotEmpty())
         assertEquals(2, counts[method])
         assertFails {
-            projectBlockHandOff(ap, Direction.BACKWARD, false,
+            projectBlockHandOff(ap, Direction.BACKWARD,
                 sequenceOf(ScopedRunSummary(key, rows)), emptySequence(), DemandStore.Builder(ap), LinkedHashMap())
         }
     }
@@ -91,7 +91,7 @@ class BlockHandOffTest {
     @Test fun `typed terminal keeps logical exit separate from physical data ports`() {
         val builder = DemandStore.Builder(ap)
         val counts = LinkedHashMap<MethodKey, Int>()
-        projectBlockHandOff(ap, Direction.FORWARD, false, emptySequence(),
+        projectBlockHandOff(ap, Direction.FORWARD, emptySequence(),
             sequenceOf(ScopedTargetRows(method, scope, listOf(TargetSummary(ap.zero, Target.DemandTarget)))),
             builder, counts)
         val demand = builder.build()

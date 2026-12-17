@@ -102,7 +102,7 @@ class CleanerTest {
     private fun check(input: Input, cl: Cleaner, mode: ApMode = forward, name: String = ""): CollectingOut {
         val expected = expected(input, cl, mode)
         val out = CollectingOut()
-        ops.clean(input.facts, premise(input), cl, mode, out)
+        ops.clean(input.facts, cl, mode, out)
         assertEquals(expected.facts, decoded(out.results), "$name facts")
         assertEquals(expected.requests, out.markRequests.toSet(), "$name mark requests")
         assertEquals(out.markRequests.toSet().size, out.markRequests.size, "$name duplicate requests")
@@ -278,7 +278,7 @@ class CleanerTest {
             val facts = manager.flowTree(x, layer, if (layer == Layer.NORMAL) ex(h) else ExclusionSet.Empty, marks(u.id), root)
             val initial = manager.initial(x, null, Tail.STAR, ExclusionSet.Empty, star)
             val out = CollectingOut()
-            ops.clean(facts, initial, cleaner(p(k, h), CleanReach.EXACT), mode, out)
+            ops.clean(facts, cleaner(p(k, h), CleanReach.EXACT), mode, out)
             val result = assertIs<FlowTree>(out.results.single())
             assertSame(root, result.root)
             assertEquals(if (mode.run1 && facts.exclusion != ExclusionSet.Empty) Layer.DEMAND else facts.layer, result.layer)
@@ -337,7 +337,7 @@ class CleanerTest {
         try {
             for (input in inputs) {
                 val out = CollectingOut()
-                assertFailsWith<Cancellation.Cancelled> { ops.clean(input.facts, premise(input), cl, run1, out) }
+                assertFailsWith<Cancellation.Cancelled> { ops.clean(input.facts, cl, run1, out) }
                 assertTrue(out.results.isEmpty())
                 assertTrue(out.markRequests.isEmpty())
             }

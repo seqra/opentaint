@@ -136,8 +136,8 @@ class ApOps(val manager: ApManager) {
         applyRecordLeafPart(this, a, view, nonSubsumable, mode, sink, original as? InitialAp)
     }
 
-    fun applyCombination(parts: List<Pair<Facts, InitialAp>>, g: TaintTree, mode: ApMode, out: ApOut) =
-        applyCombinationPart(manager, parts, g, mode, out.run1Policy(manager, mode))
+    fun applyCombination(parts: List<Facts>, g: TaintTree, mode: ApMode, out: ApOut) =
+        applyCombinationPart(manager, parts, g, out.run1Policy(manager, mode))
 
     /** Used only after E6's full matching and TAINT guards. Caller layers remain in the resume context. */
     internal fun applyMatchedCombination(linkLayers: List<Layer>, g: TaintTree, out: ApOut) =
@@ -148,19 +148,19 @@ class ApOps(val manager: ApManager) {
     fun leaves(f: Facts): Sequence<Pattern> = leafViews(manager, f)
     fun leavesNear(f: Facts, p: IntArray): Sequence<Pattern> = nearLeafViews(manager, f, p)
 
-    fun clean(c: Facts, premise: PremiseKey, cl: Cleaner, mode: ApMode, out: ApOut) {
+    fun clean(c: Facts, cl: Cleaner, mode: ApMode, out: ApOut) {
         val protect = c.base == cl.base
         val sink = if (!protect) out else object : ApOut {
             override fun result(f: Facts) = out.result(manager.selectedProtection(f, cl.mark?.let { manager.markSetOf(manager.marks.runtimeAtom(it, mode.markMode)) }))
             override fun markRequest(mark: TaintMark) = out.markRequest(mark)
         }
         manager.transportProtection(c, sink) { part, target ->
-            cleanFacts(manager, part, premise, cl, mode, target.run1Policy(manager, mode))
+            cleanFacts(manager, part, cl, mode, target.run1Policy(manager, mode))
         }
     }
 
     /** Selected FULL mask; null Cleaner.mark retains its all-mark meaning on the scalar API. */
-    fun cleanSelectedFullMask(c: Facts, premise: PremiseKey, geometry: Cleaner, selected: MarkSet,
+    fun cleanSelectedFullMask(c: Facts, geometry: Cleaner, selected: MarkSet,
                               mode: ApMode, request: (MarkSet) -> Unit, out: ApOut) {
         check(geometry.mark != null) { "A FULL cleanup block must have selected-mark geometry" }
         val sink = if (c.base != geometry.base) out else object : ApOut {

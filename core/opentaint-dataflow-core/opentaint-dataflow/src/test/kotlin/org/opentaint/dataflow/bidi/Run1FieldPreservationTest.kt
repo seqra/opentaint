@@ -103,7 +103,7 @@ class Run1FieldPreservationTest {
         val input = fact(emptyList(),Tail.ANY_TAINT,MarkSlot.Concrete(t))
         val cleaner = Cleaner(x,m.path(listOf(f)),CleanReach.AT_AND_BELOW,t)
         val out = CollectingOut()
-        ops.clean(input,origin,cleaner,run1,out)
+        ops.clean(input,cleaner,run1,out)
         assertEquals(setOf(leaf(emptyList(),Tail.ANY_TAINT,MarkSlot.Concrete(t),Layer.DEMAND)),decoded(out.results))
         assertEquals(Tail.ANY_TAINT,(out.results.single() as TaintTree).anyTail)
         assertEquals(empty,(out.results.single() as TaintTree).exclusion)
@@ -111,7 +111,7 @@ class Run1FieldPreservationTest {
 
     @Test fun `direct complete selected mark cleaning still removes the selected mark`() {
         val out = CollectingOut()
-        ops.clean(fact(listOf(f),Tail.EXACT,MarkSlot.Concrete(t)),origin,
+        ops.clean(fact(listOf(f),Tail.EXACT,MarkSlot.Concrete(t)),
             Cleaner(x,m.path(listOf(f)),CleanReach.AT_AND_BELOW,t),run1,out)
         assertTrue(out.results.isEmpty())
     }
@@ -119,7 +119,7 @@ class Run1FieldPreservationTest {
     @Test fun `static selected cleaner neither requests nor excludes on a disjoint field`() {
         val input = fact(listOf(c,g),base = STATIC)
         val out = CollectingOut()
-        ops.clean(input,origin,Cleaner(STATIC,m.path(listOf(c,f)),CleanReach.AT_AND_BELOW,t),run1,out)
+        ops.clean(input,Cleaner(STATIC,m.path(listOf(c,f)),CleanReach.AT_AND_BELOW,t),run1,out)
         assertTrue(out.markRequests.isEmpty())
         assertEquals(setOf(leaf(listOf(c,g),base = STATIC)),decoded(out.results))
     }
@@ -129,7 +129,7 @@ class Run1FieldPreservationTest {
             intArrayOf(f,g),arrayOf(FlowAlgebra.LEAF_NODE,FlowAlgebra.LEAF_NODE)))
         val input = m.flowTree(STATIC,Layer.NORMAL,empty,MarkSet.EMPTY,root)
         val out = CollectingOut()
-        ops.clean(input,origin,Cleaner(STATIC,m.path(listOf(c,f)),CleanReach.AT_AND_BELOW,t),run1,out)
+        ops.clean(input,Cleaner(STATIC,m.path(listOf(c,f)),CleanReach.AT_AND_BELOW,t),run1,out)
         assertEquals(listOf(t),out.markRequests)
         assertEquals(setOf(leaf(listOf(c,f),mark = MarkSlot.Star(m.markSetOf(t)),base = STATIC),
             leaf(listOf(c,g),base = STATIC)),decoded(out.results))

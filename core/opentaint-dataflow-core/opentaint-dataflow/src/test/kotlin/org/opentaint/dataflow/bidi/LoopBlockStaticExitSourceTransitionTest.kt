@@ -78,7 +78,7 @@ class LoopBlockStaticExitSourceTransitionTest {
             val action = SourceAction(ActionId(occurrence, ActionRole.SOURCE, 0),
                 p.pattern(returned, mark = um).fact)
             val condition = p.pattern(STATIC, cg, Tail.EXACT, tm)
-            val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+            val builder = RulePredicate.Builder(f.cancellation)
             val exitSource = SourceRuleOccurrence(occurrence, builder.build(builder.leaf(condition)), listOf(action))
             val sourceU = exitSource.transfer(condition, action).forward
             // JIRRuleForms.source registers markInputs(predicate, occurrence).

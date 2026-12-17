@@ -325,7 +325,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
                                 val edges = combination.inputs.map {
                                     SinkEdge(it.premise, it.layer, checkNotNull(it.facts))
                                 }
-                                witness(core, sink, node, edges, combination.proof)
+                                witness(core, sink, node, edges)
                                 fired += sink to combination.layer
                             }
                         }
@@ -387,7 +387,7 @@ class RunMethodLocalServices(core: BlockRunState) : MethodLocalServices {
         }
     }
 
-    private fun witness(core: BlockRunState, sink: SinkRule, node: CommonInst, edges: List<SinkEdge>, proof: ProofKey? = null) {
+    private fun witness(core: BlockRunState, sink: SinkRule, node: CommonInst, edges: List<SinkEdge>) {
         core.ap.cancellation.checkpoint()
         if (edges.any { !RuntimeDataDomain.packet(it.premise, it.facts) }) return
         val origins = edges.map { it.premise }.distinct()

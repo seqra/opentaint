@@ -118,10 +118,10 @@ class GroupedDirectStaticsEngineTest {
             val target = p.pattern(STATIC, field, mark = MarkSlot.Concrete(h)).fact
             val form = FormKey(FormOwner(), writer.method, writer, p.inst(writer, 1))
             val id = RuleOccurrenceId(form, RuleKind.CALL_SOURCE, 0)
-            val builder = RulePredicate.Builder(p.cancellation, p.ap.marks)
+            val builder = RulePredicate.Builder(p.cancellation)
             val condition = builder.build(builder.leaf(p.pattern(arg, listOf(p.field("f")), mark = MarkSlot.Concrete(g))))
             val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), target)
-            val grouped = RulePredicate.Builder(p.cancellation, p.ap.marks)
+            val grouped = RulePredicate.Builder(p.cancellation)
             val groupedCondition = grouped.build(grouped.leaf(p.pattern(arg, listOf(p.field("f")),
                 mark = MarkSlot.Concrete(p.ap.marks.group(p.ap.marks.groupOf(g))))))
             val occurrence = SourceRuleOccurrence(id, condition, listOf(action), groupTransfers = true,

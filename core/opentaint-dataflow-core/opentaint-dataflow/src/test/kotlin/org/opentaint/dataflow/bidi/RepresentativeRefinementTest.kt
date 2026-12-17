@@ -37,7 +37,7 @@ class RepresentativeRefinementTest {
                 CallStage.Callees(ADDED, RETURNED, listOf(callee)),
                 CallStage.Edges(RETURNED, AFTER, BIND_BACK, f.summary(ZERO_KEEP, keepEdge(ret))),
             ), emptyList(), BEFORE, AFTER))
-            val builder = RulePredicate.Builder(p.cancellation, p.ap.marks)
+            val builder = RulePredicate.Builder(p.cancellation)
             val predicate = builder.build(builder.and(listOf(
                 builder.leaf(p.pattern(a, mark = t)), builder.leaf(p.pattern(b, mark = u)))))
             val id = RuleOccurrenceId(FormKey(FormOwner(), callee.method, callee, p.inst(callee, 0)), RuleKind.ENTRY_SOURCE, 0)

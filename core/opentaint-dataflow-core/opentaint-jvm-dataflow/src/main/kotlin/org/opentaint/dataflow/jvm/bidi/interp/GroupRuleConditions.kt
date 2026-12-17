@@ -75,7 +75,7 @@ internal class GroupRuleConditions(private val catalog: MarkTable, private val c
     }
 
     private fun build(root: Int): RulePredicate {
-        val builder = RulePredicate.Builder(cancellation, catalog)
+        val builder = RulePredicate.Builder(cancellation)
         val built = IntArray(nodes.size)
         for ((index, node) in nodes.withIndex()) built[index] = when (node.kind) {
             RulePredicate.Kind.FALSE -> builder.falseNode

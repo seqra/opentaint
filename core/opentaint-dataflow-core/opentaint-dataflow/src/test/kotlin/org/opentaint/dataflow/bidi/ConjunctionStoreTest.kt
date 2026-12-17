@@ -236,7 +236,7 @@ class ConjunctionStoreTest {
             assertEquals(inputs, combo)
             assertEquals(decoded(target), decoded(stored))
             val out = CollectingOut()
-            fixture.ops.applyCombination(combo.mapIndexed { index, input -> input.facts!! to initial[index] }, stored, mode, out)
+            fixture.ops.applyCombination(combo.map { input -> input.facts!! }, stored, mode, out)
             val effective = if (publicationLayer == Layer.DEMAND || leftLayer == Layer.DEMAND || rightLayer == Layer.DEMAND)
                 Layer.DEMAND else Layer.NORMAL
             val expected = leaf(p(g), if (publicationLayer == Layer.NORMAL) Tail.ANY_TAINT else Tail.ANY,

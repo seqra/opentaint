@@ -112,7 +112,7 @@ class EffectiveBidiRulesProviderTest : BasicTestUtils() {
         val base = AccessPathBase.Argument(0)
         fun pattern(mark: org.opentaint.dataflow.bidi.ap.TaintMark) =
             Pattern(PathFact(base, emptyList(), Tail.EXACT, MarkSlot.Concrete(mark)), ExclusionSet.Empty)
-        val builder = RulePredicate.Builder(Cancellation(), marks)
+        val builder = RulePredicate.Builder(Cancellation())
         val predicate = builder.build(builder.and(listOf(builder.leaf(pattern(t)), builder.leaf(pattern(u)),
             builder.leaf(pattern(v)))))
         val provider = EffectiveBidiRulesProvider(NoTaintRules, marks)

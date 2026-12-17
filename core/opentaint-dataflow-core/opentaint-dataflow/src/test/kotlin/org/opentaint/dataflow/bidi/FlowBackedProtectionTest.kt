@@ -54,7 +54,7 @@ class FlowBackedProtectionTest {
     @Test fun `selected cleaner protects a surviving selected mark but no unrelated mark`(): Unit = with(v) {
         val input = pack(leaf(p(), Tail.EXACT, mt), leaf(p(), Tail.EXACT, mu))
         val out = CollectingOut()
-        ops.clean(input, premise(tail = Tail.STAR), Cleaner(x, m.path(p(f)), CleanReach.AT_AND_BELOW, t), mode, out)
+        ops.clean(input, Cleaner(x, m.path(p(f)), CleanReach.AT_AND_BELOW, t), mode, out)
         val result = out.results.single() as TaintTree
         assertEquals(setOf(t), m.taintAlg.foldAll(checkNotNull(result.nonSubsumable)).exact.ids.map(::TaintMark).toSet())
     }
@@ -135,7 +135,7 @@ class FlowBackedProtectionTest {
     @Test fun `complete cleaner kill has no protected result`(): Unit = with(v) {
         val input = pack(leaf(p(f), Tail.EXACT, mt)) as TaintTree
         val out = CollectingOut()
-        ops.clean(input.withProtection(input.root), premise(tail = Tail.STAR),
+        ops.clean(input.withProtection(input.root),
             Cleaner(x, m.path(p(f)), CleanReach.AT_AND_BELOW, t), mode, out)
         assertTrue(out.results.isEmpty())
     }
@@ -159,7 +159,7 @@ class FlowBackedProtectionTest {
         val input = pack(leaf(p(), Tail.EXACT, mt), leaf(p(), Tail.EXACT, mu)) as TaintTree
         val flag = pack(leaf(p(), Tail.EXACT, mu)) as TaintTree
         val out = CollectingOut()
-        ops.cleanSelectedFullMask(input.withProtection(flag.root), premise(tail = Tail.STAR),
+        ops.cleanSelectedFullMask(input.withProtection(flag.root),
             Cleaner(x, m.path(p(f)), CleanReach.AT_AND_BELOW, t), m.markSetOf(t), mode,
             { fail("A concrete cleaner cannot request another mark") }, out)
         val result = out.results.single() as TaintTree

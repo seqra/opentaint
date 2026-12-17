@@ -21,7 +21,6 @@ data class ScopedTargetRows(
 fun projectBlockHandOff(
     ap: ApManager,
     direction: Direction,
-    run1: Boolean,
     summaries: Sequence<ScopedRunSummary>,
     targets: Sequence<ScopedTargetRows>,
     demand: DemandStore.Builder,

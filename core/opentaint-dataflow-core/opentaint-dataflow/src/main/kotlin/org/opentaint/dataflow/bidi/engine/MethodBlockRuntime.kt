@@ -240,7 +240,7 @@ internal class MethodBlockRuntime(
         override fun intersectSummary(exit: PortId, original: PremiseKey, raw: Facts): List<Facts>? =
             if (quantumQueries == null) null else intersect(e, exit, original, raw)
         override fun keepLocalConclusion(exit: PortId, value: Facts): Boolean =
-            this@MethodBlockRuntime.keepLocalConclusion(e.scope.block, exit, value)
+            this@MethodBlockRuntime.keepLocalConclusion(exit, value)
         override fun prepareExit(exit: PortId, base: org.opentaint.dataflow.ap.ifds.AccessPathBase): PreparedExit {
             val prepared = preparedExits.getOrPrepare(e.scope, exit, base)
             if (base is org.opentaint.dataflow.ap.ifds.AccessPathBase.LocalVar) {
@@ -440,7 +440,7 @@ internal class MethodBlockRuntime(
                 val lanes = application.matchRecordFromAbove(actual, link.original, record) ?: continue
                 for (scalar in annotatedLoopScalars(ops, record.conclusion)) {
                     val row = Record(key, record.direction, record.premise, scalar)
-                    applySaved(child, link, actual, exit, record.premise, ops.leaves(scalar).single()) {
+                    applySaved(link, actual, exit, record.premise, ops.leaves(scalar).single()) {
                         out -> application.applyMatchedRecord(lanes, link.original, row, out)
                     }
                 }
@@ -455,7 +455,7 @@ internal class MethodBlockRuntime(
         if (child.links.hasPending) port.enqueue(root)
     }
 
-    private fun applySaved(child: Entry, link: LocalLink, actual: Facts, exit: PortId,
+    private fun applySaved(link: LocalLink, actual: Facts, exit: PortId,
                            row: PremiseKey, geometry: Pattern, apply: (LocalRelationOut) -> Unit) {
         apply(object : LocalRelationOut {
             override fun data(original: PremiseKey, value: Facts) = onData(link, exit, row, geometry, original, value, null)
@@ -572,12 +572,12 @@ internal class MethodBlockRuntime(
             override fun result(bounded: Facts) {
                 val values = if (!child.isLoop || exit.ordinal < 0) listOf(bounded) else
                     restriction.restrict(config.run1, needsGate, bounded, LoopRestrictionSession(
-                        { candidate -> observe(parent, child, link, exit, original, candidate) },
+                        { candidate -> observe(parent, child, exit, original, candidate) },
                         probe = { candidate, expected ->
                             observers.getValue(parent.scope to child.id).probe(candidate, expected)
                         },
                         observeCompleted = { candidate, bundle ->
-                            observe(parent, child, link, exit, original, candidate, bundle)
+                            observe(parent, child, exit, original, candidate, bundle)
                         }))
                 for (kept in values) {
                     if (LoopPipelineTrace.enabled(config.index, key)) LoopPipelineTrace.record(config.index, key, "local-kept") {
@@ -776,7 +776,7 @@ internal class MethodBlockRuntime(
         return keep
     }
 
-    private fun keepLocalConclusion(block: BlockId, exit: PortId, value: Facts, count: Boolean = true): Boolean {
+    private fun keepLocalConclusion(exit: PortId, value: Facts, count: Boolean = true): Boolean {
         if (value.base !is org.opentaint.dataflow.ap.ifds.AccessPathBase.LocalVar) return true
         if (count) localBoundaryOffers++
         // Synthetic/unknown interfaces retain the native path until a real
@@ -827,7 +827,7 @@ internal class MethodBlockRuntime(
         return true
     }
 
-    private fun observe(parent: Entry, loop: MethodBlock, link: LocalLink, exit: PortId,
+    private fun observe(parent: Entry, loop: MethodBlock, exit: PortId,
                         original: PremiseKey, value: Facts,
                         completedBundle: LoopAdmissionBundle? = null): LoopObservation<LoopEnclosingResult> {
         val observer = observers.getOrPut(parent.scope to loop.id) {
@@ -842,7 +842,7 @@ internal class MethodBlockRuntime(
         val adjacentDemands = adjacentScopes.associateWith { checkNotNull(config.demand).scope(key, it) }
         val repeatDemands = repeatScopes.associateWith { checkNotNull(config.demand).scope(key, it) }
         fun initials(scope: BlockScope, demand: ScopeDemandView, actual: Facts): Set<AdmittedInitial> {
-            if (!keepLocalConclusion(scope.block, scope.entry, actual, count = false)) return emptySet()
+            if (!keepLocalConclusion(scope.entry, actual, count = false)) return emptySet()
             quantumQueries?.let { return it.initials(demand, actual, config.admissionPolicy) }
             ap.cancellation.checkpoint(); queryCounts.c2Queries++; queryCounts.c2Native++
             return demand.initials(actual, config.admissionPolicy).also { queryCounts.c2Rows += it.size }
@@ -857,7 +857,7 @@ internal class MethodBlockRuntime(
             for ((family, demands) in listOf(LoopAdmissionFamily.ADJACENT to adjacentDemands,
                                              LoopAdmissionFamily.REPEAT to repeatDemands))
                 for ((scope, demand) in demands) add(LoopAdmissionConsumer(scope, family, demand) { actual ->
-                    keepLocalConclusion(scope.block, scope.entry, actual, count = false)
+                    keepLocalConclusion(scope.entry, actual, count = false)
                 })
         }
         val enclosingDemand = parent.demand
@@ -881,7 +881,7 @@ internal class MethodBlockRuntime(
                     LoopLabelledAdmission(scope, LoopAdmissionFamily.ADJACENT, it) } } },
                 { repeatDemands.flatMap { (scope, demand) -> initials(scope, demand, actual).map {
                     LoopLabelledAdmission(scope, LoopAdmissionFamily.REPEAT, it) } } }) },
-            keepEnclosingData = { output, actual -> keepLocalConclusion(parent.scope.block, output, actual, count = false) },
+            keepEnclosingData = { output, actual -> keepLocalConclusion(output, actual, count = false) },
             skipEmptyDataReplay = { pr, actual, saved -> skipEmptyDataReplay(parent, pr, actual, saved) },
             probeAdmissions = { actual, expected ->
                 probeLoopAdmissions(ap, config.admissionPolicy, actual, expected, admissionConsumers, quantumQueries, queryCounts)

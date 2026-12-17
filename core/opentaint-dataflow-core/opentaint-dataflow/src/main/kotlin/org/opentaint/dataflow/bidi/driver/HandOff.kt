@@ -193,7 +193,7 @@ class HandOff(val demand: DemandStore, val seeds: SeedIndex, demandEdges: Map<Me
                                   direction: Direction, run1: Boolean,
                                   demand: DemandStore.Builder, counts: MutableMap<MethodKey, Int>,
                                   completion: FrozenStaticCompletion.Builder? = null) {
-            projectBlockHandOff(shared.ap, direction, run1,
+            projectBlockHandOff(shared.ap, direction,
                 result.analyzers.asSequence().flatMap { it.blockSummaries() },
                 result.analyzers.asSequence().flatMap { it.blockOutgoingTargets() }, demand, counts,
                 onBoundary = { key, from, to -> completion?.addScopedSeed(key, from, to) })

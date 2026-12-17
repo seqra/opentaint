@@ -25,7 +25,7 @@ class LoopBlockStaticExitRulesOnceTest {
             val occurrence = RuleOccurrenceId(form, RuleKind.EXIT_SOURCE, 0)
             val condition = f.pattern(STATIC, cg, Tail.EXACT, MarkSlot.Concrete(t))
             val target = f.pattern(AccessPathBase.Return, mark = MarkSlot.Concrete(u))
-            val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+            val builder = RulePredicate.Builder(f.cancellation)
             val source = SourceRuleOccurrence(occurrence, builder.build(builder.leaf(condition)),
                 listOf(SourceAction(ActionId(occurrence, ActionRole.SOURCE, 0), target.fact)))
             // Match JIRBoundaryForms.exitRules + JIRRuleForms.markInputs: retain

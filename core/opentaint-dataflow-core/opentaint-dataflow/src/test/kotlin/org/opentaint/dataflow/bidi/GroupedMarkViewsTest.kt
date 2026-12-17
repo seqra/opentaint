@@ -111,12 +111,12 @@ class GroupedMarkViewsTest {
         val input = taint(t)
         val initial = m.initial(Pattern(p(x, g), ExclusionSet.Empty))
         val selected = CollectingOut()
-        ops.clean(input, initial, Cleaner(x, null, CleanReach.EXACT, u), group, selected)
+        ops.clean(input, Cleaner(x, null, CleanReach.EXACT, u), group, selected)
         assertEquals(listOf(input), selected.results.map { it.withoutProtection() })
         assertTrue(selected.results.all { it is TaintTree && it.nonSubsumable == it.root },
             "The selected cleaner still protects its surviving group")
         val all = CollectingOut()
-        ops.clean(input, initial, Cleaner(x, null, CleanReach.AT_AND_BELOW, null), group, all)
+        ops.clean(input, Cleaner(x, null, CleanReach.AT_AND_BELOW, null), group, all)
         assertTrue(all.results.isEmpty())
     }
 
@@ -127,7 +127,7 @@ class GroupedMarkViewsTest {
         assertEquals(g, assertIs<MarkCheck.Request>(checked).mark)
         val out = CollectingOut()
         val initial = m.initial(x, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR)
-        ops.clean(flow, initial, Cleaner(x, null, CleanReach.EXACT, t), group, out)
+        ops.clean(flow, Cleaner(x, null, CleanReach.EXACT, t), group, out)
         assertEquals(listOf(g), out.markRequests)
         assertEquals<List<Facts>>(listOf(flow), out.results)
     }

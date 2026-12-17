@@ -99,8 +99,6 @@ open class BlockRunState internal constructor(
         borrowRequests = { input -> binding?.borrowRequests(input) ?: runnerPort.summaryStorage(key).borrowMatchingRequests(input) },
         collectRequests = ::collectRequests,
         statistics = context.shared.requestBatchStatistics,
-        policyStatistics = context.shared.abstractionStatistics,
-        owner = key,
     ) else null
         private set
     internal open fun releaseAbstraction() {
@@ -461,8 +459,7 @@ open class BlockRunState internal constructor(
                 val parts = inputs.mapIndexed { i, slice ->
                     ap.cancellation.checkpoint()
                     val initial = premise.member(i)
-                    val matched = ops.satisfying(staticFacts(slice), initial, mode) ?: return
-                    matched to initial
+                    ops.satisfying(staticFacts(slice), initial, mode) ?: return
                 }
                 ops.applyCombination(parts, value, mode, boundedStaticSummaryOut(premise, emit))
             }

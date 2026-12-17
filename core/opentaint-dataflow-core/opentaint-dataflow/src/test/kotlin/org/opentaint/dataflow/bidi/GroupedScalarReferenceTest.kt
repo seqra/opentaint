@@ -79,7 +79,7 @@ class GroupedScalarReferenceTest {
                 val expected = scalar.clean(cleaner, input)
                 val premise = if (flow) m.initial(x, null, Tail.STAR, ExclusionSet.Empty, MarkSlot.STAR) else m.zero
                 val actual = CollectingOut()
-                ops.clean(m.factsOf(input.fact, input.exclusion, if (input.demand) Layer.DEMAND else Layer.NORMAL), premise, cleaner, mode, actual)
+                ops.clean(m.factsOf(input.fact, input.exclusion, if (input.demand) Layer.DEMAND else Layer.NORMAL), cleaner, mode, actual)
                 assertEquals(expected.facts.toSet(), output(actual.results), "input=$input cleaner=$cleaner")
                 assertEquals(setOfNotNull(expected.request), actual.markRequests.toSet(), "input=$input cleaner=$cleaner")
                 checked++

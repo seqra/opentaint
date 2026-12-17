@@ -234,7 +234,7 @@ class SummaryKindsTest {
             assertEquals(expected, member, "Every matched member produces the same uncorrelated target")
         }
         val out = CollectingOut()
-        ops.applyCombination(parts, target, mode, out)
+        ops.applyCombination(parts.map { it.first }, target, mode, out)
         assertEquals(expected, out.results.flatMap { decode(it) }.toSet())
         if (mode.run1 && target.exclusion != empty) {
             assertTrue(out.results.all { (it as TaintTree).exclusion == empty })
@@ -278,13 +278,12 @@ class SummaryKindsTest {
 
     @Test
     fun `combination guards require at least two concrete taint parts`() {
-        val initial = m.initial(p(listOf(f), Tail.EXACT, MarkSlot.Concrete(t)))
-        val part: Pair<Facts, InitialAp> = taint(c(listOf(f), Tail.EXACT)) to initial
+        val part: Facts = taint(c(listOf(f), Tail.EXACT))
         val target = taint(c(emptyList(), Tail.EXACT, u), base = y)
         assertFails { ops.applyCombination(emptyList(), target, forward, CollectingOut()) }
         assertFails { ops.applyCombination(listOf(part), target, forward, CollectingOut()) }
-        val reach: Pair<Facts, InitialAp> = Reach.NORMAL to m.zero
-        val flags: Pair<Facts, InitialAp> = flow(emptyList()) to m.initial(p(emptyList(), Tail.STAR))
+        val reach: Facts = Reach.NORMAL
+        val flags: Facts = flow(emptyList())
         assertFails { ops.applyCombination(listOf(part, reach), target, forward, CollectingOut()) }
         assertFails { ops.applyCombination(listOf(flags, part), target, forward, CollectingOut()) }
     }

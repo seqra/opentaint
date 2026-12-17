@@ -51,7 +51,7 @@ class LayerRulesTest {
     private fun initial(mark: MarkSlot = mt): InitialAp = manager.initial(x, null,
         if (mark is MarkSlot.Star) Tail.STAR else Tail.EXACT, ExclusionSet.Empty, mark)
     private fun cleaned(input: Facts, cl: Cleaner, mode: ApMode = run1): CollectingOut = CollectingOut().also {
-        ops.clean(input, initial(if (input is FlowTree) MarkSlot.STAR else mt), cl, mode, it)
+        ops.clean(input, cl, mode, it)
     }
 
     @Test

@@ -717,7 +717,7 @@ class JIRCallTransferTest : BasicTestUtils() {
                 untouched = { pr, f -> add(TreeItem(pr, f, i.candidate)) })
         }
         fun clean(cl: Cleaner, i: TreeItem): List<TreeItem> = buildList {
-            ops.clean(i.facts, key(i.premise), cl, mode, apOut { add(i.copy(facts = it)) })
+            ops.clean(i.facts, cl, mode, apOut { add(i.copy(facts = it)) })
         }
         fun actions(steps: List<CleanStep>, items: List<TreeItem>): List<TreeItem> = steps.fold(items) { batch, step ->
             batch.flatMap { i -> when (step) {

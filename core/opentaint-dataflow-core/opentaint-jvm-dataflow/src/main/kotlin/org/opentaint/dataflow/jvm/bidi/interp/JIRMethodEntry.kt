@@ -77,7 +77,6 @@ class JIRMethodEntry internal constructor(val method: JIRMethod, internal val sh
         ExitRules(it.reversed(), globalStateDrop = false, entryMarks = emptySet())
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun exitNodes(key: MethodKey): List<ExitNode> = shared.graph.methodGraph(method).exitPoints()
+    fun exitNodes(): List<ExitNode> = shared.graph.methodGraph(method).exitPoints()
         .map { ExitNode(it, it is JMethodExitExceptionalInst) }.toList()
 }

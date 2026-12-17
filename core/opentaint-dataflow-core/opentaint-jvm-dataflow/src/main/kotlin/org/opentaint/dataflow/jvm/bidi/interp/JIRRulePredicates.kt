@@ -15,7 +15,7 @@ internal class JIRRulePredicates(private val manager: ApManager,
                                  private val statistics: FormCacheStatistics? = null,
                                  private val literal: (TaintMarkAwareConditionExpr.Literal) -> PathFact) {
     fun compile(condition: ExprOrConstant): RulePredicate {
-        val builder = RulePredicate.Builder(manager.cancellation, manager.marks)
+        val builder = RulePredicate.Builder(manager.cancellation)
         fun built(root: Int): RulePredicate = builder.build(root).also {
             statistics?.compiledPredicate(it.nodeCount, it.leaves.size)
         }

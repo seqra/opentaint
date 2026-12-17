@@ -55,7 +55,7 @@ class JIRInterpreter(
     fun forms(key: MethodKey): MethodForms = entries.forms(this, key)
 
     override fun entryNode(method: MethodKey): CommonInst = method.statement
-    override fun exitNodes(method: MethodKey): List<ExitNode> = entries[method].exitNodes(method)
+    override fun exitNodes(method: MethodKey): List<ExitNode> = entries[method].exitNodes()
     override fun entryRules(method: MethodKey) = forms(method).entryRules(Direction.FORWARD)
     override fun exitRules(method: MethodKey, exit: CommonInst) = forms(method).exitRules(Direction.FORWARD, exit)
     override fun statementSummary(method: MethodKey, statement: CommonInst) =

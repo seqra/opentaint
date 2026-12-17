@@ -17,7 +17,7 @@ class StaticProducerGrammarTest {
     /** The backward source result is created inside this method, without an
      * added-link query or a static sink seed which could validate it first. */
     private fun backwardSource(f: MethodAnalysisFixtures, condition: Pattern): RunMethodAnalyzer {
-        val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+        val builder = RulePredicate.Builder(f.cancellation)
         val predicate = builder.build(builder.leaf(condition))
         val occurrence = RuleOccurrenceId(FormKey(FormOwner(), f.key.method, f.key, f.inst(0)),
             RuleKind.ENTRY_SOURCE, 0)

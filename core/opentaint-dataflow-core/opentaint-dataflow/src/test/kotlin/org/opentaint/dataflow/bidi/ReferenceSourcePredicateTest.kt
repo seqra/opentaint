@@ -26,7 +26,7 @@ class ReferenceSourcePredicateTest {
     private fun source(f: MethodAnalysisFixtures, leaves: List<Pattern>,
                        targets: List<PathFact> = listOf(f.pattern(ret).fact),
                        root: (RulePredicate.Builder, List<Int>) -> Int): SourceRuleOccurrence {
-        val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+        val builder = RulePredicate.Builder(f.cancellation)
         val predicate = builder.build(root(builder, leaves.map(builder::leaf)))
         val id = RuleOccurrenceId(FormKey(owner, f.key.method, f.key, f.inst(2)), RuleKind.CALL_SOURCE, 0)
         return SourceRuleOccurrence(id, predicate, targets.mapIndexed { ordinal, target ->

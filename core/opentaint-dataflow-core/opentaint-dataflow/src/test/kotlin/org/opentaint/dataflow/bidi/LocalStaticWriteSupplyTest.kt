@@ -23,7 +23,7 @@ class LocalStaticWriteSupplyTest {
             val occurrence = RuleOccurrenceId(form, RuleKind.CALL_SOURCE, 0)
             val action = ActionId(occurrence, ActionRole.SOURCE, 0)
             val target = f.pattern(STATIC, path, Tail.EXACT, MarkSlot.Concrete(output))
-            val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+            val builder = RulePredicate.Builder(f.cancellation)
             val predicate = builder.build(builder.leaf(f.pattern(arg, mark = MarkSlot.Concrete(input))))
             f.statement(0, StatementSummary(setOf(arg), listOf(MicroEdge.of(keepEdge(arg))), emptyList(), emptyMap(),
                 sources = listOf(SourceRuleOccurrence(occurrence, predicate, listOf(SourceAction(action, target.fact)))),

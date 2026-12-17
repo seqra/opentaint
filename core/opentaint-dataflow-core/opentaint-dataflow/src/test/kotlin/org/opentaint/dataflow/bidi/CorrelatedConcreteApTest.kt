@@ -105,7 +105,7 @@ class CorrelatedConcreteApTest {
     @Test fun `selected below-root cleaner retains only the exact protected root`() {
         for (mode in modes) {
             val out = CollectingOut()
-            ops.clean(fact(), initial, Cleaner(x, null, CleanReach.BELOW, t), mode, out)
+            ops.clean(fact(), Cleaner(x, null, CleanReach.BELOW, t), mode, out)
             val result = out.results.single() as TaintTree
             assertEquals(listOf(Pattern(PathFact(x, emptyList(), Tail.EXACT, mark), empty)),
                 ops.leaves(result).toList())

@@ -92,7 +92,7 @@ class RequestJoinTest {
             val input = f.fact(path = listOf(a), tail = Tail.STAR, mark = excluded)
             val cleaner = Cleaner(x, f.manager.path(listOf(b)), CleanReach.EXACT, t)
             val cleaned = ArrayList<Facts>()
-            f.ops.clean(input, i, cleaner, actor.mode, actor.collect(i, input) { premise, facts ->
+            f.ops.clean(input, cleaner, actor.mode, actor.collect(i, input) { premise, facts ->
                 assertSame(i, premise)
                 cleaned += facts
             })

@@ -15,7 +15,7 @@ class GroupedSourceTransferTest {
             val p = AccessPathBase.Argument(0)
             val q = AccessPathBase.Return
             val anchor = f.run1Pattern(p, listOf(f.field("f")))
-            val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+            val builder = RulePredicate.Builder(f.cancellation)
             val guard = builder.build(builder.leaf(anchor))
             val owner = FormOwner()
             val id = RuleOccurrenceId(FormKey(owner, f.key.method, f.key, f.inst(1)), RuleKind.CALL_SOURCE, 0)

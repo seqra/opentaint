@@ -49,7 +49,7 @@ class Run1GroundingTest {
             val full = f.mark("T")
             val input = f.run1Fact(AccessPathBase.Argument(0))
             val out = CollectingOut()
-            f.ops.clean(input, f.manager.zero,
+            f.ops.clean(input,
                 Cleaner(input.base, null, CleanReach.AT_AND_BELOW, full),
                 ApMode(true, Direction.FORWARD, 1, markMode = MarkMode.GROUP), out)
             val selectedSurvivor = input as TaintTree

@@ -153,7 +153,7 @@ class ApCancellationTest {
             val expected = leaf(p(h), Tail.ANY_TAINT,
                 layer = if (demand) Layer.DEMAND else Layer.NORMAL,
                 e = ex(f), base = y)
-            cancelledOutput(setOf(expected)) { out -> ops.applyCombination(parts, target, mode, out) }
+            cancelledOutput(setOf(expected)) { out -> ops.applyCombination(parts.map { it.first }, target, mode, out) }
         }
     }
 

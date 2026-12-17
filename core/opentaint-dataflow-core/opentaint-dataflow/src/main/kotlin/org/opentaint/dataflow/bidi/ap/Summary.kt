@@ -243,12 +243,12 @@ private fun <G : TrieLeaf> graftSummary(m: ApManager, g: TrieNode<G>, occurs: (G
 
 /** Matching is supplied by the caller. W7 makes each complete concrete member return the same target. */
 internal fun applyCombinationPart(
-    manager: ApManager, parts: List<Pair<Facts, InitialAp>>, g: TaintTree, mode: ApMode, out: ApOut,
+    manager: ApManager, parts: List<Facts>, g: TaintTree, out: ApOut,
 ) {
     manager.cancellation.checkpoint()
     check(parts.size >= 2)
     val layers = ArrayList<Layer>(parts.size)
-    for ((part, _) in parts) {
+    for (part in parts) {
         manager.cancellation.checkpoint()
         check(part is TaintTree)
         layers += part.layer

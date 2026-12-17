@@ -58,13 +58,13 @@ class StaticCatalogIterationTest {
         val node = p.inst(callee, 1)
         val form = FormKey(FormOwner(), callee.method, callee, node)
         val sourceId = RuleOccurrenceId(form, RuleKind.EXIT_SOURCE, 0)
-        val sourceBuilder = RulePredicate.Builder(p.cancellation, p.ap.marks)
+        val sourceBuilder = RulePredicate.Builder(p.cancellation)
         val one = sourceBuilder.leaf(first); val two = sourceBuilder.leaf(second)
         val sourceCondition = sourceBuilder.build(sourceBuilder.and(listOf(one, sourceBuilder.or(listOf(two, two)))))
         val output = p.pattern(returned, listOf(a, b), mark = v).fact
         val source = SourceRuleOccurrence(sourceId, sourceCondition,
             listOf(SourceAction(ActionId(sourceId, ActionRole.SOURCE, 0), output)))
-        val sinkBuilder = RulePredicate.Builder(p.cancellation, p.ap.marks)
+        val sinkBuilder = RulePredicate.Builder(p.cancellation)
         val value = sinkBuilder.leaf(Pattern(output, ExclusionSet.Empty))
         val state = sinkBuilder.leaf(second)
         val condition = sinkBuilder.build(sinkBuilder.or(listOf(value, sinkBuilder.and(listOf(value, state)))))

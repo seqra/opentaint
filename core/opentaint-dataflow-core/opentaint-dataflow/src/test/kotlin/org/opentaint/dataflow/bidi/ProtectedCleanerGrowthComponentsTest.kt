@@ -27,7 +27,7 @@ class ProtectedCleanerGrowthComponentsTest {
             val value = f.fact(p, List(depth) { field }, tail, mark, layer = layer)
             val initial = f.manager.initial(f.ops.leaves(value).single())
             val out = CollectingOut()
-            f.ops.clean(value, initial, Cleaner(p, null, CleanReach.EXACT, t),
+            f.ops.clean(value, Cleaner(p, null, CleanReach.EXACT, t),
                 ApMode(false, Direction.FORWARD, depth + 1), out)
             val result = out.results.single() as TaintTree
             assertEquals(layer, result.layer)

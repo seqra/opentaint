@@ -408,7 +408,7 @@ class AnyKindTransportTest {
     private fun clean(c: Facts, cl: Cleaner, mode: ApMode = forward): Set<K> {
         val premise = if (c is TaintTree) taintStart(c.base) else flowStart(c.base)
         val out = CollectingOut()
-        ops.clean(c, premise, cl, mode, out)
+        ops.clean(c, cl, mode, out)
         return kinded(out.results)
     }
 
@@ -466,7 +466,7 @@ class AnyKindTransportTest {
         val cl = removeAll(y, f, element)
         for (mode in listOf(forward, backward)) {
             val out = CollectingOut()
-            ops.clean(exactFlow(y, none, Layer.NORMAL, p()), flowStart(y, Tail.EXACT), cl, mode, out)
+            ops.clean(exactFlow(y, none, Layer.NORMAL, p()), cl, mode, out)
             val result = kinded(out.results)
             assertTrue(k(y, p(f), kind = RW) in result, "CL8 ${mode.direction}: the residual y.f.[rw-any] D, got $result")
             val rest = result - k(y, p(f), kind = RW)
@@ -527,7 +527,7 @@ class AnyKindTransportTest {
     @Test
     fun `selected-mark FLOW cleaner keeps the kind of the other marks`() {
         val out = CollectingOut()
-        ops.clean(anyFlow(y, RO, p()), flowStart(y), removeMark(y, u), forward, out)
+        ops.clean(anyFlow(y, RO, p()), removeMark(y, u), forward, out)
         val tree = assertIs<FlowTree>(out.results.single())
         assertTrue(u in tree.markExclusion)
         assertEquals(RO, tree.anyKind)

@@ -94,8 +94,7 @@ class RulePredicate private constructor(
     }
 
     /** Compiler scratch is discarded after build. No branch or action product is built. */
-    @Suppress("UNUSED_PARAMETER")
-    class Builder(private val cancellation: Cancellation, catalog: MarkTable? = null) {
+    class Builder(private val cancellation: Cancellation) {
         private data class Node(val kind: Kind, val children: List<Int>, val leaf: Pattern? = null)
         private val nodes = ArrayList<Node>()
         private val canonical = HashMap<Node, Int>()

@@ -15,9 +15,9 @@ class Run1LoopTerminationInvestigationTest {
     private fun source(f: MethodAnalysisFixtures, owner: FormOwner, statement: Int,
                        from: AccessPathBase, to: AccessPathBase): SourceRuleOccurrence {
         val id = RuleOccurrenceId(FormKey(owner, f.key.method, f.key, f.inst(statement)), RuleKind.CALL_SOURCE, 0)
-        val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+        val builder = RulePredicate.Builder(f.cancellation)
         val predicate = builder.build(builder.leaf(f.pattern(from)))
-        val grouped = RulePredicate.Builder(f.cancellation, f.manager.marks)
+        val grouped = RulePredicate.Builder(f.cancellation)
         val groupedPredicate = grouped.build(grouped.leaf(f.run1Pattern(from)))
         return SourceRuleOccurrence(id, predicate,
             listOf(SourceAction(ActionId(id, ActionRole.SOURCE, 0), f.pattern(to).fact)),

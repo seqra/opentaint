@@ -256,7 +256,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                     for (input in current) {
                         core.ap.cancellation.checkpoint()
                         val address = at(input, stepIndex, CleanerPhase.CLEAN)
-                        core.ops.cleanSelectedFullMask(input.facts, input.premise, block.geometry, mask, core.mode,
+                        core.ops.cleanSelectedFullMask(input.facts, block.geometry, mask, core.mode,
                             request = { requested ->
                                 statistics?.fullCleanupRequested(requested.size)
                                 core.needGroups(address, requested)
@@ -292,7 +292,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                             core.reachedOperations(StatementSummary.EMPTY.withStaticOperations(listOf(StaticOperation.MarkInput(id, pattern, includeBase = step.cleaner.reach != CleanReach.BELOW))),
                                 at(input, stepIndex, CleanerPhase.CLEAN))
                         }
-                        core.ops.clean(input.facts, input.premise, step.cleaner, core.mode,
+                        core.ops.clean(input.facts, step.cleaner, core.mode,
                         core.collect(at(input, stepIndex, CleanerPhase.CLEAN)) { premise, result ->
                             if (core.config.run1 && result.base == STATIC) {
                                 core.routeStaticResultToExit(node, premise, result)
@@ -314,7 +314,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                                 }
                             }
                         if (phase == CleanerPhase.WRITE) cleaned(read.premise, read.facts)
-                        else core.ops.clean(read.facts, read.premise, step.cleaner, core.mode,
+                        else core.ops.clean(read.facts, step.cleaner, core.mode,
                             core.collect(at(read, stepIndex, CleanerPhase.CLEAN), cleaned))
                     }
                 }

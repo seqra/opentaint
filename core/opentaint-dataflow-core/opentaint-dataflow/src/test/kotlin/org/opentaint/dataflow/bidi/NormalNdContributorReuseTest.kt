@@ -41,7 +41,7 @@ class NormalNdContributorReuseTest {
     private fun premise(f: MethodAnalysisFixtures, base: AccessPathBase) = f.manager.initial(pattern(f, base))
 
     private fun predicate(f: MethodAnalysisFixtures): RulePredicate {
-        val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+        val builder = RulePredicate.Builder(f.cancellation)
         return builder.build(builder.and(listOf(builder.leaf(pattern(f, left)), builder.leaf(pattern(f, right)))))
     }
 

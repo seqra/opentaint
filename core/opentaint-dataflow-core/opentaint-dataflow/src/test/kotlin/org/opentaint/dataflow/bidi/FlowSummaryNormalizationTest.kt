@@ -68,7 +68,7 @@ class FlowSummaryNormalizationTest {
     @Test fun `whole field RemoveAll shares write residuals and rejects below-only all-mark primitive`() {
         val input = fact(pattern())
         val out = CollectingOut()
-        ops.clean(input, m.initial(pattern()), Cleaner(p, m.path(listOf(f, g)), CleanReach.AT_AND_BELOW, null), mode, out)
+        ops.clean(input, Cleaner(p, m.path(listOf(f, g)), CleanReach.AT_AND_BELOW, null), mode, out)
         assertEquals(setOf(pattern(e = ExclusionSet.of(f)), pattern(path = listOf(f), tail = Tail.ANY)), leaves(out.results))
         assertFails { Cleaner(p, null, CleanReach.BELOW, null) }
         assertFails { Cleaner(p, null, CleanReach.EXACT, null) }

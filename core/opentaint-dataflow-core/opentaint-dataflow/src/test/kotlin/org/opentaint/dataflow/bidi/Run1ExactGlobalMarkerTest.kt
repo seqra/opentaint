@@ -17,7 +17,7 @@ class Run1ExactGlobalMarkerTest {
                              local: AccessPathBase, full: TaintMark): StatementSummary {
         val form = FormKey(FormOwner(), f.key.method, f.key, f.inst(at))
         val id = RuleOccurrenceId(form, RuleKind.CALL_SOURCE, 0)
-        val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+        val builder = RulePredicate.Builder(f.cancellation)
         val condition = builder.build(builder.leaf(query))
         val action = SourceAction(ActionId(id, ActionRole.SOURCE, 0), f.run1Pattern(local, full = full).fact)
         return MicroEdgeBuilder().apply {

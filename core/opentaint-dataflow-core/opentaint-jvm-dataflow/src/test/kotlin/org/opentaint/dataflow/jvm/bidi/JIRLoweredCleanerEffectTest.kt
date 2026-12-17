@@ -378,7 +378,7 @@ class JIRLoweredCleanerEffectTest : BasicTestUtils() {
                 },
                 untouched = { pr, result -> assertSame(callerPremise, pr); add(result) })
         }
-        fun clean(cleaner: Cleaner, input: Facts): List<Facts> = buildList { ops.clean(input, key, cleaner, mode, collecting(this)) }
+        fun clean(cleaner: Cleaner, input: Facts): List<Facts> = buildList { ops.clean(input, cleaner, mode, collecting(this)) }
         var trees = inputs.map { m.factsOf(it.fact, it.exclusion, if (it.demand) Layer.DEMAND else Layer.NORMAL) }
         for (step in steps) trees = trees.flatMap { input -> when (step) {
             is CleanStep.Clean -> clean(step.cleaner, input)

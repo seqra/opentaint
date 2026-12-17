@@ -142,7 +142,7 @@ class OrdinaryStaticRequestGateTest {
         val origin = initial()
         for (input in listOf(ops.startFact(origin), flow(gp, mx = m.markSetOf(t)))) {
             val out = CollectingOut()
-            ops.clean(input, origin, Cleaner(STATIC, m.path(fp), CleanReach.EXACT, t), run1, out)
+            ops.clean(input, Cleaner(STATIC, m.path(fp), CleanReach.EXACT, t), run1, out)
             assertTrue(out.markRequests.isEmpty())
             val result = out.results.single() as FlowTree
             assertEquals((input as FlowTree).markExclusion, result.markExclusion)

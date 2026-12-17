@@ -30,7 +30,7 @@ class CorrelatedConcreteEngineTest {
             assertTrue(out.results.isNotEmpty(), "$mode")
             assertTrue(out.results.all { it is TaintTree && it.nonSubsumable != null }, "$mode")
             val cleaned = CollectingOut()
-            ops.clean(input, initial, Cleaner(x, m.path(p(f)), CleanReach.AT_AND_BELOW, t), mode, cleaned)
+            ops.clean(input, Cleaner(x, m.path(p(f)), CleanReach.AT_AND_BELOW, t), mode, cleaned)
             assertNotNull((cleaned.results.single() as TaintTree).nonSubsumable, "$mode")
         }
     }

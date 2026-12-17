@@ -51,7 +51,7 @@ class LoopBlockTrustBoundaryFindingTest {
             fun sourceCall(at: Int, output: AccessPathBase, targets: List<PathFact>,
                            conditional: Boolean = true): List<Pair<PathEdge, ActionId>> {
                 val condition = p.pattern(receiver, mark = req)
-                val builder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+                val builder = RulePredicate.Builder(f.cancellation)
                 val id = occurrence(at, RuleKind.CALL_SOURCE)
                 val actions = targets.mapIndexed { index, target -> SourceAction(ActionId(id, ActionRole.SOURCE, index), target) }
                 val source = if (conditional) SourceRuleOccurrence(id, builder.build(builder.leaf(condition)), actions) else null
@@ -105,7 +105,7 @@ class LoopBlockTrustBoundaryFindingTest {
             // typed ZERO source; it need not check the SOURCE automaton's REQ.
             val sessionSources = sourceCall(6, session,
                 listOf(p.pattern(returned, mark = boundSession).fact), conditionalSession)
-            val sinkBuilder = RulePredicate.Builder(f.cancellation, f.manager.marks)
+            val sinkBuilder = RulePredicate.Builder(f.cancellation)
             val predicate = sinkBuilder.build(sinkBuilder.and(listOf(
                 sinkBuilder.leaf(p.pattern(receiver, mark = boundSession)),
                 sinkBuilder.leaf(p.pattern(sinkArg, mark = data)),

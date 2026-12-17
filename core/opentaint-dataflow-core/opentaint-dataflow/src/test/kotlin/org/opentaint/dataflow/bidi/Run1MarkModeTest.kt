@@ -133,8 +133,8 @@ class Run1MarkModeTest {
                 if (selected == MarkMode.GROUP) assertIs<MarkCheck.Holds>(match)
                 else assertSame(MarkCheck.None, match)
                 val cleanT = CollectingOut(); val cleanU = CollectingOut()
-                f.ops.clean(input, initial, Cleaner(x, null, CleanReach.EXACT, t), mode, cleanT)
-                f.ops.clean(input, initial, Cleaner(x, null, CleanReach.EXACT, u), mode, cleanU)
+                f.ops.clean(input, Cleaner(x, null, CleanReach.EXACT, t), mode, cleanT)
+                f.ops.clean(input, Cleaner(x, null, CleanReach.EXACT, u), mode, cleanU)
                 if (selected == MarkMode.FULL) {
                     assertEquals(listOf(input), cleanU.results)
                     assertTrue(cleanT.results.isEmpty())
@@ -183,7 +183,7 @@ class Run1MarkModeTest {
                 CallStage.Edges(CallPoint.RETURNED, CallPoint.AFTER, StageKind.BIND_BACK,
                     summary(ZERO_KEEP, keepEdge(ret))),
             ), emptyList(), CallPoint.BEFORE, CallPoint.AFTER))
-            val builder = RulePredicate.Builder(f.cancellation, f.ap.marks)
+            val builder = RulePredicate.Builder(f.cancellation)
             val predicate = builder.build(builder.and(listOf(builder.leaf(pattern(a, t)), builder.leaf(pattern(b, u)))))
             val occurrence = RuleOccurrenceId(FormKey(FormOwner(), callee.method, callee, f.inst(callee, 0)),
                 RuleKind.ENTRY_SOURCE, 0)
