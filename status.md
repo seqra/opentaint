@@ -1,6 +1,14 @@
 # Status, 17 Dec 2026
 
-## R1: reset to a trusted base (WAITING FOR THE USER, round of 17 Dec)
+## Landing spec: PJ + PR + K8 in every run (SPEC rev 2, 17 Dec)
+
+User decision of 17 Dec: option B. Keep PJ and PR in every run (the landing arm); KI1 is a separate core issue; R1
+needs a separate design round on the demand representation. The complete landing spec is
+[spec/summary-application.md](spec/summary-application.md) rev 2: the semantic scope (§1.3), the run rule and its
+evidence (§5), the cost (§6), the landing list L1-L7, the code to remove D1-D8, the tests, the pre-landing checks C1-C6
+and the withdrawal condition (§9). Next: the landing commit (engine work, on the user's go).
+
+## R1: reset to a trusted base (DONE: decision B, 17 Dec)
 
 The KEEP prototype of 11-16 Dec (`docs/reports/r1-keep-handoff-20261216.md`, snapshot `d98a2d7dd`; the earlier status
 of that work is in `git show d98a2d7dd:status.md`) was made with a model whose implementation we cannot trust. It is
@@ -19,7 +27,7 @@ Current note: [r1-keep-reset-20261216.md](docs/design/r1-keep-reset-20261216.md)
 | S2 family S | DONE | needs no late analysis: keep the reversed pair with the dual kind + caller read + KD-T (KDX) |
 | S3 census | DONE | late PJ-only work 0.08-7.4 % of late steps; most late PJ keys are twins; KI1 associated (7/8 vs 0/4) |
 | KDX, KDX-TC, KDL | DONE | KDX loses 725/3,916 (not transitive); KDX-TC 0 lost but keeps 20,019 rows on Conductor B4; KDL (start-level lineage) loses 12 |
-| Next | WAITING | user decision: note §24 |
+| Decision | DONE | user, 17 Dec: option B (keep late PJ and PR; land the spec; KI1 and R1 separate) |
 
 ## Branches (none pushed)
 
