@@ -15,11 +15,14 @@ import org.opentaint.dataflow.bidi.store.*
 import kotlin.test.*
 import kotlin.time.Duration.Companion.seconds
 
-/** Two programs have the same repeated FLOW guide and different uses of it. Since the [any] kinds the guide is three
- * pairs (DV-K, ES1), and the U route no longer needs the run-6 guide: the cut keeps the delayed U sink. */
-class RepeatedDemandHiddenRenameTest {
+/** Two programs have the same FLOW guide and different uses of it. Since the [any] kinds the U route no longer needs
+ * the run-6 guide: the cut keeps the delayed U sink. With PJ (spec summary-application §2.3, no IA1/IA3) the guide is
+ * no longer repeated: the run-3 row `arg.* -> ret.bytes.[wo-any] D` (an IA1 row: the start `arg.*` under the pair of the
+ * deeper entry `arg.bytes`, cut at the NZ5c budget 1 of the exit `ret.*`) goes, so the run-4 guide has two pairs, and
+ * the demand moves one field deeper per B/F pair (run 6: below `ret.bytes`). The reports do not change. */
+class HiddenRenameDemandGuideTest {
     @Test
-    fun `the same repeated guide is necessary only with the latent rename`() {
+    fun `the reports do not need the run-6 guide with or without the latent rename`() {
         val common = setOf("common T sink")
         assertEquals(common, run(extra = false, cut = false))
         assertEquals(common, run(extra = false, cut = true))
@@ -86,10 +89,13 @@ class RepeatedDemandHiddenRenameTest {
         p.statement(helper,1,summary(*(sharedEdges + if(extra) listOf(hidden) else emptyList()).toTypedArray()))
         fun guide(entry: List<Int>, exit: List<Int>) = DemandPattern(p.pattern(ret,entry,tail=Tail.ANY,mark=MarkSlot.STAR),
             p.pattern(arg,exit,tail=Tail.STAR,mark=MarkSlot.STAR))
-        // DV-K (spec any-kinds §6): the ro row arg.*/∅ -> ret.[ro-any] D covers no other position, so ret.bytes.[wo-any] D
-        // keeps its pair (PD3). ES1 (§4.1): the `$` start at arg.[ro-any] replaces the old single pair (ret.[any], arg.*).
-        val selected = setOf(guide(listOf(bytes), emptyList()), guide(emptyList(), listOf(bytes)),
-            guide(listOf(bytes), listOf(bytes)))
+        // PJ: the run-4 guide is (ret.[any], arg.bytes.*) and (ret.bytes.[any], arg.bytes.*); the head also had
+        // (ret.bytes.[any], arg.*) from the IA1 row. The latent rename adds (ret.f.[any], arg.bytes.*).
+        val run4 = setOf(guide(emptyList(), listOf(bytes)), guide(listOf(bytes), listOf(bytes))) +
+            if (extra) setOf(guide(listOf(outF), listOf(bytes))) else emptySet()
+        // Run 6: the guide one field deeper, the same in both programs.
+        val run6 = setOf(guide(listOf(bytes, element), listOf(bytes)), guide(listOf(bytes, element), listOf(bytes, element)),
+            guide(listOf(bytes, bytes), listOf(bytes, element)))
         var repeatedHandoffs = 0
         var removedOrigins = 0
         val driver = f.driver(IncreasingLimits, budget = 15.seconds, run1MarkMode = MarkMode.FULL,
@@ -99,7 +105,7 @@ class RepeatedDemandHiddenRenameTest {
                 else {
                     val config = next.config
                     val rows = checkNotNull(config.demand).explicitRows(helper).toSet()
-                    if (extra) assertTrue(rows.containsAll(selected)) else assertEquals(selected, rows)
+                    assertEquals(if (config.index == 4) run4 else run6, rows)
                     repeatedHandoffs++
                     if (!cut || config.index == 4) next
                     else {
@@ -117,14 +123,16 @@ class RepeatedDemandHiddenRenameTest {
                 }
             })
         val report = driver.analyze(listOf(main))
-        for ((run, rename) in listOf(3 to 4, 5 to 7)) {
+        // PJ: helper D edges 2 (3 with the rename) at run 3, 3 at run 5 (head: 3 and 3; 4 and 7 with the rename).
+        for ((run, edges) in listOf(3 to if (extra) 3 else 2, 5 to 3)) {
             val frontier = driver.frontiers.single { it.run == run }
-            assertEquals(mapOf(main to 1, helper to if (extra) rename else 3), frontier.demandEdges)
+            assertEquals(mapOf(main to 1, helper to edges), frontier.demandEdges)
         }
         assertEquals(2, repeatedHandoffs)
-        assertEquals(if (!cut) 0 else if (extra) 4 else 3, removedOrigins)
+        assertEquals(if (!cut) 0 else 2, removedOrigins)
         assertEquals(RunStatus.COMPLETE, report.end.status)
         assertEquals(EndReason.NO_DEMAND_EDGE, report.end.reason)
+        assertEquals(11, report.end.run)
         return report.entries.map { entry ->
             assertFalse(entry.provisional)
             entry.descriptor.key.ruleId

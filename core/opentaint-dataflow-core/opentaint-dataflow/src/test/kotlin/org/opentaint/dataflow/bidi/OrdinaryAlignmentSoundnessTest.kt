@@ -87,10 +87,11 @@ class OrdinaryAlignmentSoundnessTest {
         assertEquals(1,r.normal)
         assertEquals(0,r.provisional)
     }
-    @Test fun `old 165 broad observation exposes the current missed witness`() {
+    @Test fun `old 165 broad observation reaches its witness through the record below`() {
         val r=run(165,exact=false)
-        // Diagnostic for the confirmed broad-observation loss.
-        assertEquals(0,r.normal)
+        // K8 (spec/summary-application.md §3.1): a STAR leaf reads a same-direction saved record below it through its
+        // MAY form, so the broad observation keeps the witness of the named observation.
+        assertEquals(1,r.normal)
         assertEquals(0,r.provisional)
     }
     @Test fun `old 884 broad observation retains its concrete witness`() {
@@ -99,16 +100,19 @@ class OrdinaryAlignmentSoundnessTest {
         assertEquals(0,r.provisional)
     }
 
-    @Test fun `one straight-line call without overwrites still loses the broad witness`() {
+    @Test fun `one straight-line call without overwrites keeps the broad witness`() {
         val r=run(165,exact=false,minimal=true)
-        assertEquals(Result(5,0,0),r)
+        // K8: the STAR leaf reads the same-direction saved record below it through its MAY form (the T1 shape).
+        assertEquals(Result(5,1,0),r)
     }
     @Test fun `a named observation keeps the one-call witness`() {
         val r=run(165,exact=true,minimal=true)
         assertEquals(Result(5,1,0),r)
     }
 
-    @Test fun `same-direction STAR replay cannot use the deeper saved premise`() {
+    // K8 in the role form: the read of the STAR leaf strictly above the saved premise selects it only in the role
+    // SAVED_OPPOSITE; its MAY form selects it in the role SAVED_DIRECT.
+    @Test fun `a STAR leaf reads a deeper saved premise only in the role SAVED_OPPOSITE`() {
         val f=StoreFixtures();val ff=f.field("f");val ret=AccessPathBase.Return
         val pattern=f.pattern(ret,listOf(ff),Tail.STAR,MarkSlot.STAR)
         val star=f.fact(ret,tail=Tail.STAR,mark=MarkSlot.STAR)

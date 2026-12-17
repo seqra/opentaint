@@ -36,8 +36,13 @@ class NestedSavedReplayCycleComponentsTest {
             val nativeInitial = f.manager.initial(read)
             assertFalse(app.applyCurrent(actual, initial, nativeInitial,
                 f.fact(to, tail = Tail.STAR, mark = MarkSlot.STAR), Out()))
-            assertFalse(app.applyRecord(actual, initial, Record(f.method, direction, nativeInitial,
-                f.fact(to, tail = Tail.STAR, mark = MarkSlot.STAR)), Out()))
+            // K8 (spec/summary-application.md §3.1) at the loop observation: the same-direction record below the STAR
+            // leaf is read from above, and its result is D.
+            val recordOut = Out()
+            assertTrue(app.applyRecord(actual, initial, Record(f.method, direction, nativeInitial,
+                f.fact(to, tail = Tail.STAR, mark = MarkSlot.STAR)), recordOut))
+            assertTrue(recordOut.data.isNotEmpty())
+            assertTrue(recordOut.data.all { it.layer == Layer.DEMAND })
         }
     }
 

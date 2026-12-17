@@ -165,8 +165,8 @@ class WordChunkWriteReadTerminationTest {
                 })
             val report = driver.analyze(listOf(main))
             println("WORD_CHUNK w=$wbase r=$rbase repeat=$repeat mutual=$mutual before=$writerBefore readerAround=$readerAround repair=$repair end=${report.end} normal=${report.entries.count { !it.provisional }} rewrites=$rewrites")
-            // EA1 (EAE1) with IA4 (spec any-kinds B29): the demand store of this fixture repeats with period 6 from
-            // run 5 under the increasing limits, so only the wall limit ends it. Diagnostic as the baseline branch.
+            // The wall limit ends the baselines whose demand grows with the run (PJ: one start for each entry word,
+            // risk R1, spec/summary-application.md §8.2; growth, not a repeating store). Diagnostic branch.
             if ((!repair || eaCycle) && report.end.status in setOf(RunStatus.TIMEOUT, RunStatus.OOM)) {
                 val completed = driver.frontiers.last()
                 println("TERMINATION_BASELINE lastCompleted=${completed.run} targets=${completed.targetDemand}")
@@ -178,8 +178,9 @@ class WordChunkWriteReadTerminationTest {
             assertEquals(if (nativeExpected) 1 else 0,report.entries.count { !it.provisional })
             if (expected && !nativeExpected) { assertFalse(noRoute); assertEquals(0,rewrites) }
             if (!repair && writerBefore.isNotEmpty()) {
-                // EA1 (EAE1) with IA4 (spec any-kinds B29): the demand store repeats with period 4 from run 6. The
-                // earlier run-5 end rested on the EAE1 gap.
+                // PJ: the writer entry grows by one field per B/F pair (risk R1, spec/summary-application.md §8.2):
+                // growth, not a repeating store, and no natural end. The 30 s wall (the branch above) or the run
+                // limit ends it. The earlier run-5 end rested on the EAE1 gap.
                 assertEquals(TERMINATION_BASELINE_LAST_RUN, report.end.run)
                 assertEquals(EndReason.RUN_LIMIT, report.end.reason)
                 for (result in f.results) {
@@ -227,8 +228,10 @@ class WordChunkWriteReadTerminationTest {
     @Test fun `regular parity proof stops without suffix enumeration`() = run(listOf(1),listOf(2,1),listOf(listOf(2,2)),false)
     @Test fun `mutual recursive alternatives preserve complete no-route service`() = run(listOf(1),listOf(2),listOf(listOf(2),listOf(3)),false,mutual=true)
     @Test fun `mutual positive recursive alternatives retain the NORMAL relation`() = run(listOf(1),listOf(1),listOf(listOf(2),listOf(3)),true,mutual=true)
-    @Test fun `long shared-word baseline diagnostic is unaffected by the certificate`() = run(listOf(1),listOf(2,2,2,2,2,2,1),listOf(listOf(2,2)),true,nativeExpected=false,eaCycle=true)
-    @Test fun `long shared-word baseline has the same pre-existing diagnostic`() = run(listOf(1),listOf(2,2,2,2,2,2,1),listOf(listOf(2,2)),true,repair=false,nativeExpected=false)
+    // PJ (spec/summary-application.md §9.3): the true route (writer depth 6) is confirmed in forward run 11; the head
+    // lost it in its IA4 cycle. The first test ends NO_DEMAND_EDGE at run 15 (the adapter), the second RUN_LIMIT 101.
+    @Test fun `long shared-word baseline diagnostic is unaffected by the certificate`() = run(listOf(1),listOf(2,2,2,2,2,2,1),listOf(listOf(2,2)),true,nativeExpected=true,eaCycle=true)
+    @Test fun `long shared-word baseline has the same pre-existing diagnostic`() = run(listOf(1),listOf(2,2,2,2,2,2,1),listOf(listOf(2,2)),true,repair=false,nativeExpected=true)
     @Test fun `unfused ordinary direct writer-reader diagnostic`() = run(listOf(1),listOf(2),listOf(listOf(2),listOf(3)),false,repair=false)
     @Test fun `unfused ordinary direct writer-reader certificate`() = run(listOf(1),listOf(2),listOf(listOf(2),listOf(3)),false)
 }

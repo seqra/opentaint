@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 
 /**
  * Gap search of dtests/termination (proto/dtest-term-20261210): small variants of the programs of
- * `AcyclicTerminationBaselineTest.nestedSavedReplay` and `RepeatedDemandHiddenRenameTest`, pinned on PJ + PR (the
+ * `AcyclicTerminationBaselineTest.nestedSavedReplay` and `HiddenRenameDemandGuideTest`, pinned on PJ + PR (the
  * values are the same with K8). The programs are built by [TermProgramFixtures]. Each acyclic variant ends by empty
  * demand, and its confirmed entries are the confirmed entries of the head (74d6b63a0). The head value is in the
  * comment of each case.

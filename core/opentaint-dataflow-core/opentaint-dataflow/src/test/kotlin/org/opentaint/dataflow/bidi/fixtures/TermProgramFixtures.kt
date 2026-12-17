@@ -15,7 +15,7 @@ import kotlin.time.Duration.Companion.seconds
 internal data class ProbeOutcome(val reason: EndReason, val run: Int, val entries: List<String>)
 
 /**
- * The programs of `AcyclicTerminationBaselineTest.nestedSavedReplay` and `RepeatedDemandHiddenRenameTest`, with
+ * The programs of `AcyclicTerminationBaselineTest.nestedSavedReplay` and `HiddenRenameDemandGuideTest`, with
  * parameters for the variants of `PjAcyclicEndVariantsTest` (from the program builders of the termination gap search,
  * proto/dtest-term-20261210). Each analysis prints one `TERM_END` line.
  */
@@ -90,7 +90,7 @@ internal object TermProgramFixtures {
         ProbeOutcome(report.end.reason, report.end.run, entries(report))
     }
 
-    /** The program of `RepeatedDemandHiddenRenameTest.run` without its barrier asserts.
+    /** The program of `HiddenRenameDemandGuideTest.run` without its barrier asserts.
      * [extra]: the latent rename. [cut]: remove the helper origins from the run-6 hand-off. [uSource], [uSink]: the paths
      * below the depth prefix of the U source and the U sink (the test: bytes.g, f). [extraEdge]: the hidden edge as
      * (from path, to path) at arg/ret (the test: bytes.g -> f). */

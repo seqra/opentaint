@@ -113,8 +113,13 @@ class AcyclicTerminationBaselineTest {
     @Test fun globalCutGrowth() = run(Case("global cut", emptyList(), listOf("f", "f"), listOf("f", "f"), 2, endsAt = 7))
     @Test fun protectedGlobalCutGrowth() = run(Case("protected global cut", emptyList(), listOf("f", "f"),
         listOf("f", "f"), 2, protect = true))
+    // PJ (spec summary-application §2.3), run 101 -> 19: the head cycled with 16 D edges per forward run. IA1 (the C5
+    // image above the entry) kept a row of a STAR start under the pair of a deeper entry, whose shallow exit gave the
+    // NZ5c budget 1; the cut gave the same shallow D leaves again (EA1 alone, without IA, also cycles). Without IA and
+    // with the start at the entry path, the demand moves one field deeper per B/F pair and ends after the deepest path
+    // (8 fields). The report is the same: 1 confirmed entry (dtests/termination/README.md).
     @Test fun nestedSavedReplay() = run(Case("nested saved replay", listOf("f", "g"), listOf("f", "f"),
-        listOf("f", "f"), 3, wrapper = true))
+        listOf("f", "f"), 3, wrapper = true, endsAt = 19))
     @Test fun overwriteSavedReplay() = run(Case("overwrite saved replay", listOf("f", "g"), listOf("f", "f"),
         listOf("f", "f"), 3, wrapper = true, overwriteInput = listOf("g"), overwriteOutput = listOf("g")))
     @Test fun exactOriginNestedWrite() = run(Case("exact-origin nested write", listOf("g"), listOf("f"),
