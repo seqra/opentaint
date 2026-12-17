@@ -69,31 +69,39 @@ class RestrictedInitialPolicy(
         return InitialEmission(emitted, admissionLayer(emitted, actual, actualLayer))
     }
 
-    /** EA1 (spec any-kinds §4.4): a STAR added fact strictly above the entry, whose exclusion admits the first accessor
-     * of the rest of the entry path, gets the start `x.q.*(boundMark)/∅` at its own path. The guards of [emit] before the
-     * position test apply (EX1, EX3); [legalInitial] applies to the start (EX2, EX4). Lean `Policy.ea1`. */
-    fun ea1(demand: Pattern, actual: Pattern): Pattern? {
-        if (!validDemand(demand)) return null
+    /** PJ (spec/summary-application.md §2.1, Lean `PjPrOps.pjApplies`): the guards of [emit] before the position test,
+     * and a STAR added fact strictly above the entry whose exclusion admits the first field below it, at an entry that is
+     * not must. [legalInitial] applies to the PJ start in [emit]. */
+    fun pjApplies(demand: Pattern, actual: Pattern): Boolean {
+        if (!validDemand(demand)) return false
         val d = normalizeDemandFieldExclusion(demand)
-        if (d.fact.base != actual.fact.base || !markSub(d.fact.mark, actual.fact.mark, catalog)) return null
-        if (d.fact.base == AccessPathBase.Zero && !canonicalZero(actual)) return null
-        if (!fitsBudget(d) || !fitsBudget(actual)) return null
+        if (d.fact.base != actual.fact.base || !markSub(d.fact.mark, actual.fact.mark, catalog)) return false
+        if (d.fact.base == AccessPathBase.Zero && !canonicalZero(actual)) return false
+        if (!fitsBudget(d) || !fitsBudget(actual)) return false
         val p = d.fact.path
         val q = actual.fact.path
-        if (actual.fact.tail != Tail.STAR || q.size >= p.size || !p.startsWith(q) ||
-            !actual.tailAdmits(p.drop(q.size)) || d.fact.tail == Tail.ANY_TAINT) return null
-        val start = Pattern(PathFact(d.fact.base, q, Tail.STAR, boundMark(d.fact.mark, actual.fact.mark)),
-            ExclusionSet.Empty)
-        return start.takeIf(::legalInitial)
+        return actual.fact.tail == Tail.STAR && q.size < p.size && p.startsWith(q) &&
+            actual.tailAdmits(p.drop(q.size)) && d.fact.tail != Tail.ANY_TAINT
     }
 
-    /** The C2 starts of one entry and one added fact (spec any-kinds §4, `emitNEW`; Lean `Policy.emitNew`). The first
-     * case that applies: EA1; EE1 (below a STAR entry the added fact passes the entry exclusion of the pairs,
-     * [EntryInfo.excl]); the primary and, at a FLOW entry, the companion (CP1). No FLOW form (NF1).
-     * Every admitted start is an identity. Companions require a successful primary. */
+    /** The projection `x.p.*(addedMark)/∅` (spec/summary-application.md §2.1, Lean `PjPrOps.projectPat`): the part of
+     * the added fact inside the entry. */
+    fun project(demand: Pattern, actual: Pattern): Pattern =
+        Pattern(PathFact(actual.fact.base, normalizeDemandFieldExclusion(demand).fact.path, Tail.STAR,
+            actual.fact.mark), ExclusionSet.Empty)
+
+    /** The C2 starts of one entry and one added fact (spec/summary-application.md §2.1, Lean `PjPrOps.emitPj`): where
+     * [pjApplies] holds, the starts of the projection; otherwise [emitBase]. */
     fun emitAdmissions(demand: Pattern, actual: Pattern, actualLayer: Layer,
-                       info: EntryInfo = EntryInfo.RW): List<InitialEmission> {
-        ea1(demand, actual)?.let { return listOf(InitialEmission(it, admissionLayer(it, actual, actualLayer))) }
+                       info: EntryInfo = EntryInfo.RW): List<InitialEmission> =
+        emitBase(demand, if (pjApplies(demand, actual)) project(demand, actual) else actual, actualLayer, info)
+
+    /** The C2 starts of one entry and one added fact without PJ (Lean `PjPrOps.emitBase`). The first case that applies:
+     * EE1 (below a STAR entry the added fact passes the entry exclusion of the pairs, [EntryInfo.excl]); the primary
+     * and, at a FLOW entry, the companion (CP1). No FLOW form (NF1). Every admitted start is an identity. Companions
+     * require a successful primary. */
+    internal fun emitBase(demand: Pattern, actual: Pattern, actualLayer: Layer,
+                          info: EntryInfo = EntryInfo.RW): List<InitialEmission> {
         val p = demand.fact.path
         val q = actual.fact.path
         val below = p.size < q.size && q.startsWith(p)
@@ -117,17 +125,6 @@ class RestrictedInitialPolicy(
         if (demand.fact.tail == Tail.ANY && demand.fact.mark is MarkSlot.Star && below) result += companion   // CP1
         check(result.none { it.pattern.fact.tail == Tail.ANY })
         return result.toList()
-    }
-
-    /** IA1 (spec any-kinds §5.2; Lean `Policy.aboveImage`): the EA1 image, a STAR `/∅` start of the same base at a
-     * strict prefix of the entry path, with a rendered mark; the guards of [canEmitInitial] apply, `insideDemand` is
-     * not asked. */
-    fun aboveImage(entry: Pattern, raw: Pattern): Boolean {
-        val d = normalizeDemandFieldExclusion(entry)
-        return validDemand(entry) && legalInitial(raw) && fitsBudget(d) && d.fact.base == raw.fact.base &&
-            renderedMark(d.fact.mark, raw.fact.mark) && raw.fact.tail == Tail.STAR &&
-            raw.exclusion == ExclusionSet.Empty && raw.fact.path.size < d.fact.path.size &&
-            d.fact.path.startsWith(raw.fact.path) && d.fact.tail != Tail.ANY_TAINT
     }
 
     /** Complete structural output image, including the non-idempotent run-2 requested STAR. */
@@ -154,11 +151,10 @@ class RestrictedInitialPolicy(
     }
 
     /** Public C5 keys use the complete normalized C2 image, without interning query witnesses (Lean
-     * `Policy.canStoreInitialNew`): no FLOW-form clause (NF1), a FLOW start is admitted only under a FLOW entry; and the
-     * EA1 image (IA1). */
+     * `PjPrOps.canStoreInitialPj`): no FLOW-form clause (NF1), a FLOW start is admitted only under a FLOW entry. No
+     * image above the entry: every PJ start lies inside its entry (spec/summary-application.md §2.3). */
     fun canStoreInitial(entry: Pattern, stored: Pattern): Boolean {
-        fun fits(raw: Pattern): Boolean =
-            canEmitInitial(entry, raw) && insideDemand(raw, entry, catalog) || aboveImage(entry, raw)
+        fun fits(raw: Pattern): Boolean = canEmitInitial(entry, raw) && insideDemand(raw, entry, catalog)
         fun primaryImage(candidate: Pattern): Boolean {
             if (fits(candidate)) return true
             return candidate.fact.mark is MarkSlot.Star && candidate.fact.tail == Tail.STAR &&

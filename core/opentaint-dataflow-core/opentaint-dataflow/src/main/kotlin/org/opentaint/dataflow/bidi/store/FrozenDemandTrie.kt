@@ -126,8 +126,8 @@ internal class FrozenDemandTrie<P : Any> private constructor(
                 if (values(node) == DemandVisit.STOP) return DemandScan.STOPPED
                 node = node.child(accessor) ?: return DemandScan.COMPLETED
             }
-            // A strict descendant cannot produce a C2 primary from EXACT. A STAR added fact gets the EA1 start at
-            // its own path from an entry below it (spec any-kinds §4.4). MAY/MUST, STAR and C5 keep DFS.
+            // A strict descendant cannot produce a C2 primary from EXACT. A STAR added fact gets a PJ start at each
+            // entry below it (spec/summary-application.md §2). MAY/MUST, STAR and C5 keep DFS.
             if (kind == DemandQueryKind.INITIAL_C2 && actual.fact.tail == Tail.EXACT) {
                 return if (values(node) == DemandVisit.STOP) DemandScan.STOPPED else DemandScan.COMPLETED
             }

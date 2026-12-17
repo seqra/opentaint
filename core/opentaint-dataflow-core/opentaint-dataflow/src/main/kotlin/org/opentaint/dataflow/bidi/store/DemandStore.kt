@@ -76,8 +76,8 @@ class DemandStore private constructor(
         var occurrences = 0
         for (member in templates) {
             ap.cancellation.checkpoint()
-            // IA3: the pairs of a start are among the entries at, above and below its path; IA1 decides.
-            if (local != null) for (id in local.byEntry.around(member.fact.base, member.fact.path.toIntArray())) {
+            // The pairs of a start are among the entries at and above its path (spec/summary-application.md §2.3).
+            if (local != null) for (id in local.byEntry.lookupPrefixes(member.fact.base, member.fact.path.toIntArray())) {
                 if (query.scope != null && query.exit != null &&
                     scoped.getValue(OwnedScope(query.method, query.scope)).rowPorts[id] != query.exit) continue
                 if (occurrences + templates.size == 2048) return fallback(PreparedPlanFallback.OCCURRENCE_BUDGET)
@@ -247,8 +247,8 @@ class DemandStore private constructor(
             local.byExit.visitAround(leaf.fact.base, leaf.fact.path.toIntArray()) { outputIds += it }
         original.forEachMember { member ->
             ap.cancellation.checkpoint()
-            // IA3: the pairs of a start are among the entries at, above and below its path; IA1 decides.
-            if (local != null) for (id in local.byEntry.around(member.base,
+            // The pairs of a start are among the entries at and above its path (spec/summary-application.md §2.3).
+            if (local != null) for (id in local.byEntry.lookupPrefixes(member.base,
                     member.path?.toIntArray() ?: EMPTY_PATH)) {
                 if (id in outputIds && (query.scope == null || query.exit == null ||
                         scoped[OwnedScope(method, query.scope)]!!.rowPorts[id] == query.exit))
