@@ -104,7 +104,8 @@ Hidden-change check (proof guide, "Semantic scope"):
 | the PR input | a transient `Subscription` (layer D, the MAY form with the protection of the offer). It is not registered and not stored. VERIFIED |
 | the PJ link store | a private per-run cache with the key (callee, caller reference, leaf), cleared at the end of the run. It is a function of the leaf and the frozen entries of the run, not a field of a fact. VERIFIED |
 | `InitialLinkSink` | an observer of C2: it gets each start after `emitAdmissions` and does not change the start set. VERIFIED (`store/DemandResultCoverage.kt`) |
-| the order of reads | at each match of a row (index replay and notice) the CURRENT read comes first, then the PR read. This adds events after the CURRENT results; it does not change a result set. Order-dependent behavior exists (KI1, §8.1) |
+| the order of reads | for each row that reaches a subscription (index replay and notice) the CURRENT read comes first, then the PR read; the PR read also runs when the CURRENT match is null (the head returned there). This adds events after the CURRENT results; it does not change a CURRENT result. Order-dependent behavior exists (KI1, §8.1) |
+| target joins | a PR binding of a member of a multi-premise target row joins the CURRENT bindings of the other members (the CURRENT join). The join gives at most a D binding: a `DemandTarget` binds D, a sink never binds. VERIFIED (`bindTarget`, `emitTargetBinding`) |
 | `lookupPrefixes` | it differs from `around` only for a start strictly above an entry. No C2 cell gives such a start after S1 (`pj_lookup`) |
 
 ## 2. Start emission at a call (C2)
@@ -212,17 +213,22 @@ links: (callee m, caller reference ref, leaf c) -> set of start keys      -- per
 A4:   for each start s that the PJ case of C2 gave for the leaf c:  links[(m, ref, c)] += { s, nz1Key(s) }
       the links are written before the subscription, so the index replay of A5/A6 sees them
       the links are cleared at the end of the run (freeze)
-A5/A6 at each match of a row r of m (premise member j) on the subscription of ref:
-      first the CURRENT read of A5;
-      then, for each leaf c of the offer near the path of j:
+A5/A6 for each row r of m (premise member j) that reaches the subscription of ref (the index replay and each notice):
+      first the CURRENT read of A5 (it can select nothing);
+      then, also when the CURRENT read selects nothing, in a restricted run and for a non-ZERO subscription,
+      for each leaf c of the offer near the path of j:
         c is STAR, has the base of j, its path is strictly above the path of j, and j ∈ links[(m, ref, c)]
         => input := mayForm(c) with the protection of the offer, layer D
            apply(input, r, CURRENT)  with the CURRENT matcher and the CURRENT caller application
 A6t   for a target row t of this run (not a saved target) with a premise member j, the same selection:
         bind(mayForm(c), t, CURRENT)   -- a DemandTarget binds D; a sink does not bind (the leaf is D); B: no NormalTarget
+      a target row with several premise members (a PremiseSet) collects its bindings in one join per (callee, premise,
+      target, call, stage, scope): a PR binding joins the CURRENT bindings of the other members; a complete join with
+      a D binding binds a DemandTarget D and never a sink (CURRENT join rule)
 ```
 
-`nz1Key(s)`: a FLOW `$` start `x.f.$` has the key `x.f.*/∅`; every other start is its own key.
+`nz1Key(s)`: a FLOW `$` start `x.f.$` has the key `x.f.*/∅`; every other start is its own key. C2 reports every start of
+the query to the link sink with a flag `pj`; the sink keeps only the starts with `pj` = true.
 
 The same K8 read acts at the other two sites that read same-direction records: the replay of block records at a loop
 boundary (`MethodBlockRuntime.replaySaved`) and the loop observation (`LocalRelationApplication.applyRecord`). The SA
@@ -271,14 +277,14 @@ pinned in `spec/lean/ApSpec/SappExamples.lean` (`sapp_<id>_cur`, `sapp_<id>_new`
 | R5 | `r.[ro-any]` D | `ret.f.*/∅ → y.h.*/∅` N | record | below an `[any]` leaf | `a.h.[ro-any]` D | `a.h.[ro-any]` D |
 | R6 | F `x.[any-taint]` N | `a.f.*/∅ → ret.h.*/∅` N | record | below a must leaf | `y.h.[any-taint]` N | `y.h.[any-taint]` N |
 | R7 | F `x.g.[any-taint](T)` N | `a.[any-taint](T) → ret.f.[any-taint](T)` N | record, must premise | above | `y.f.[any-taint](T)` D (pending lane) | the same |
-| R10 | F `x.*(T)/∅` N | `a.f.[any-taint](T) → ret.[any-taint](T)` N | record, must premise | below a STAR leaf | none | **`y.[rw-any](T)` D** (K8; the engine agrees, MEASURED `SappY1rMustRecordTest`) |
+| R10 | F `x.*(T)/∅` N (engine: D, see below) | `a.f.[any-taint](T) → ret.[any-taint](T)` N | record, must premise | below a STAR leaf | none | **`y.[rw-any](T)` D** (K8; the engine agrees, MEASURED `SappY1rMustRecordTest`) |
 | V1 | `r.*/∅` N | `ret.f.*/∅ → y.h.*/∅` N | view | below a STAR leaf | `a.h.[ro-any]` D | `a.h.[ro-any]` D |
 | V3 | `r.[wo-any]` D | `ret.f.*/∅ → y.h.*/∅` N | view | below | `a.h.[rw-any]` D | `a.h.[rw-any]` D |
 | C1 | F `x.*/∅` N (own start `a.*/∅`) | `a.*/∅ → ret.*/∅` N | run row, own start | at | `y.*/∅` N | `y.*/∅` N |
 | C2 | F `x.*/∅` N | `a.g.*/∅ → ret.g.*/∅` N | run row, another start, no PJ link | below a STAR leaf | none | none |
 | C3 | `r.*/∅` N; `m` has the entry `ret.f.[ro-any]` | `ret.f.*/∅ → y.h.*/∅` N (PJ start `ret.f.$`) | run row on a PJ link | below a STAR leaf | none | **`a.h.[ro-any]` D** (PR) |
 | C4 | the same | `ret.*/∅ → y.h.[ro-any]` D (EA1 start) | run row of the EA1 start | at | `a.h.[ro-any]` D | no such row (DROPPED); C3 gives the same fact |
-| C5 | `r.*/∅` N; `m` has the entry `ret.f.[ro-any]` | `ret.f.*/∅ → y.[ro-any]` D (PJ start `ret.f.$`) | D run row on a PJ link | below a STAR leaf | none | **`a.[ro-any]` D** (PR on a D row, §5) |
+| C11 | `r.*/∅` N; `m` has the entry `ret.f.[ro-any]` | `ret.f.*/∅ → y.[ro-any]` D (PJ start `ret.f.$`) | D run row on a PJ link | below a STAR leaf | none | **`a.[ro-any]` D** (PR on a D row, §5) |
 | C6 | F `x.[any-taint]` N | `a.f.*/∅ → ret.f.*/∅` N (another start) | run row | below a must leaf | `y.f.[any-taint]` N | `y.f.[any-taint]` N |
 | C7 | F `x.[any-taint]` N | `a.f.*/∅ → ret.[ro-any]` D (FLOW) | run row | below a must leaf | `y.[any-taint]` N (key rule) | the same |
 | C8 | `r.*(T)/∅` D | `ret.*(T)/∅ → ZERO` | run row | at | none (B source discharge) | none |
@@ -288,7 +294,9 @@ pinned in `spec/lean/ApSpec/SappExamples.lean` (`sapp_<id>_cur`, `sapp_<id>_new`
 | T4a | F `a.*(T)/∅` N; `s` has the entry `a.f.$(T)` | `a.f.$(T) → sink` of the PJ start `a.f.$(T)` | run target on a PJ link | below | none | none (D dropped) |
 | T4b | the same | `a.f.$(T) → DemandTarget` of the PJ start | run target on a PJ link | below | none | **D** (PR) |
 
-C5 is the shape of CEX1 (§5.2). It is not yet a row of `SappExamples.lean` (§10).
+C11 is the shape of CEX1 (§5.2). It is not yet a row of `SappExamples.lean` (§10). R10: the model reads the leaf as N;
+in the engine this leaf is D (a TAINT STAR fact comes only from a C2 start), and the engine result is `y.[rw-any](T)`
+D (`SappY1rMustRecordTest`). The C5 of `SappExamples.lean` is the C5 of `spec/pj-pr.md` §3.7.
 
 One route, M1 (`m1(y) { ret = new Obj(); ret.f = y.h; return ret; }`, `k1(a) { r = m1(a); ... }`, a source in `a.h.k`
 and a sink on `k1`'s result in `.f.f.k`):
@@ -323,7 +331,7 @@ root  { x1 = k(v) }          source v (EXACT or MUST), sink x1
 
 With this spec the forward run 7 confirms `sink x1`. Runs 1-3 do not reach the deep write. In B4, `k` starts at
 `ret.f.h.*`; its leaf at the call is `ret.h.*` (at the callee base), strictly above the entry of `m`, so C2 makes the
-PJ-only start `m: ret.h.g.*`, with the D row `ret.h.g.* → a0.[ro-any]`. PR reads it (row C5 of §4): `k` gets the D
+PJ-only start `m: ret.h.g.*`, with the D row `ret.h.g.* → a0.[ro-any]`. PR reads it (row C11 of §4): `k` gets the D
 row `ret.f.h.* → a0.[ro-any]`. This read is the only demand of `k` at `m` in B4. Without it, `k` has no row and no
 pair, the root loses its demand target, and the analysis ends at F5 with no report. No view can give the same fact in
 B4: F3 cut the write of `m` at its field limit (`ret.h.g.[wo-any]`), so `m` has no N record before F5.
@@ -340,9 +348,11 @@ PR read is needed.
 
 ### 5.3 The measured alternatives
 
-Corpus: 3,916 generated programs (`S1NprnCexTest` families D, R, M, T, MT, gen, Z;
-`sapp-20261208/r1/reset/s1/README.md`). "Lost" counts the programs where the arm reports fewer entries than this spec.
-No arm gains an entry or ends later than this spec in any program.
+Corpus: 3,916 generated programs (`S1NprnCexTest` families D, R, M, T, MT, gen, Z). Data:
+`sapp-20261208/r1/reset/s1/README.md` (ON, NOPR, NPRN, NPRN-ALL), `kdx.md`, `kdx-tc.md`, `kdl.md` (KD arms). "Lost"
+counts the programs where the arm reports fewer entries than this spec. No arm gains an entry. ON, NOPR, NPRN and
+NPRN-ALL never end later than this spec; KDX ends 2 runs later in 35 programs, KDX-TC, KDL and KDL-C in 53 (the same
+report).
 
 | Arm | Rule from run 4 | Corpus: programs that lose an entry | Other evidence | Verdict |
 | --- | --- | --- | --- | --- |
@@ -357,7 +367,8 @@ No arm gains an entry or ends later than this spec in any program.
 
 Census of the late PJ starts (OFF, `r1/reset/s3/README.md`): OWASP has no PJ visit after run 3. On Stirling-PDF and
 Conductor most late PJ start keys are twins (885 of 927; 701-716 of 949-964). The PJ-only starts and the work that
-they cause are 1.8-7.4 % of the late steps (one run 12.8 %). So the possible saving of an analysis-free late rule on
+they cause are 1.8-7.4 % of the late steps per launch; per run at most 12.8 % (Stirling-PDF B10; B8 10.4 %, Conductor
+B4 9.3-9.5 %). So the possible saving of an analysis-free late rule on
 the reference projects is small; its recall needs exact derivation links (KDL-C) that this spec does not add.
 
 ## 6. Cost
@@ -391,8 +402,9 @@ Time and memory: §7.2.
 
 ### 7.2 Projects (one launch each, same inputs, heap 8 GiB)
 
-Driver seconds / launch peak RSS GiB. Data: `sapp-20261208/r1/reset/projects/README.md` (re-measured from the raw
-files of 11 Dec and 16 Dec).
+Driver seconds / launch peak RSS GiB. Data: `sapp-20261208/r1/reset/projects/README.md` and `nprn/README.md` §5
+(re-measured from the raw files; the head controls are of 9 Dec, the landing arm of 11 Dec, the paired launches of
+16 Dec). The project launches ran with `OPENTAINT_PJ_DIAG=false`.
 
 | Project | Head `74d6b63a0` | Landing arm `b9b525623` (11 Dec) | Landing arm, paired (16 Dec) | Findings |
 | --- | --- | --- | --- | --- |
@@ -416,8 +428,8 @@ files of 11 Dec and 16 Dec).
 | Frequency | order-dependent. Launches of the landing engine code: 4 of 6 stall (11 Dec: complete; 16 Dec: 2 of 2 stall; 17 Dec, with census counters: 2 of 3 stall). Arms without a late PJ start: ON 0 of 3 (one on another commit), KDX 0 of 1, but KDX-TC 1 of 2 |
 | Effect | a launch that stalls ends at F7 TIMEOUT with the 33 confirmed findings of the head and loses the 3 provisional findings (they are reported only at a RUN_LIMIT end) |
 | Input | the run-7 N starts `arg(0).$(T91)`, `arg(0).input.$(T91)`, `arg(0).group.$(T91)`: CURRENT C2 gives them because the run-6 D rows give EXACT entries. The stalling start keys are real; no PJ start is on their path (it goes back to the ZERO start of `EmlToPdf#convertEmlToHtml`). 83 % of the record reads of the stalled replay (98 % of its read time) come from records that do not depend on a late PJ start |
-| Correlation | the F7 start keys `AuthController#buildUserResponse(User)` and `TeamController#addUserToTeam(Long, Long)` are in all 6 stalled launches of all arms and in none of the 3 ON or KDX launches; 2 launches with them complete. Not a mechanism |
-| Class | a gap of the core. The head has it without PJ: test `StallRegexLoopTest.jAnyReal` (`proto/head-stall-20261209`) grows the N EXACT loop starts 12, 31, 116, 445, 1,471 over the forward runs |
+| Correlation | the F7 start keys `AuthController#buildUserResponse(User)` and `TeamController#addUserToTeam(Long, Long)` are in all 6 stalled launches of the 16-17 Dec project rounds (OFF x2, NPRN x2, NOPR, KDX-TC; the census launches were not checked) and in none of the 3 ON or KDX launches; 2 launches with them complete. Not a mechanism |
+| Class | a gap of the core. The head has it without PJ: test `StallRegexLoopTest.jAnyReal` (`proto/head-stall-20261209`) grows the concrete EXACT loop starts 13, 32, 118, 312 over the forward runs 3-9 (distinct leaves 507 to 12,572) and hits its 60 s time limit in run 10 (`sapp-20261208/stall2/README.md`) |
 | Not the fix | LB1 (a D EXACT start at a loop boundary becomes STAR) ends the stall with equal results, but it changes only the D input chain; it does not bound the loop and does not change `jAnyReal`. Stopping late PJ only hides the trigger (KDX-TC stalls without it) |
 | Plan | a separate core issue after this spec lands (user, 17 Dec), from the trace above and `jAnyReal` |
 | Gate | the Stirling-PDF gate of this spec accepts KI1: 33 confirmed findings at least; 36 findings when the launch completes |
@@ -430,8 +442,8 @@ Data: `sapp-20261208/{stall2,lb1,lb1-review}/README.md`, `sapp-20261208/r1/reset
 | --- | --- |
 | Shape | a recursive method whose sink side reads k branch fields (`f`, `g`): its demand entries are the words over `{f, g}` (`ret.f.g.f`, `ret.g.g.f`, ...) |
 | Mechanism | PJ8 gives one start and one PR read for each entry below an added fact, and the PR reads of D rows give D rows of the caller starts that hand off more word pairs. A CURRENT mechanism adds to it: a transparent start gives one D row for each exit and child field, and the NZ5c budget is the exit depth plus 1. The head's IA4 cycle cut the depth back and lost the deep routes |
-| Measured | `PjRecursionFieldEnumerationTest` (k = 2), pairs at run 14: no route 1,828; deep route 1,184. Bound of the test: 30 + 6r (114 at run 14). The head: at most 28, and it loses the deep route. Every arm of §5.3 that keeps all reports has the 1,184 pairs of the deep route; ON has 49, but it loses reports |
-| Real trace | Stirling-PDF `AdminSettingsController#getNestedProperty`: self-call fan 7 in F3, 52 distinct entry paths in F5; B4 hands off 468 pairs, one complete relation of 52 entry paths and 9 exit paths. Conductor: self-call fan 6. OWASP: fan at most 1. These show the local trigger, not sustained exponential growth |
+| Measured | `PjRecursionFieldEnumerationTest` (k = 2), pairs at run 14: no route 1,828; deep route 1,184. Bound of the test: 30 + 6r (114 at run 14). The head: at most 21 (no route) and 19 (deep route), and it loses the deep route. OFF, KDX, KDX-TC and KDL have the 1,184 pairs of the deep route; ON has 49, but it loses reports |
+| Real trace | Stirling-PDF `AdminSettingsController#getNestedProperty`: self-call fan 7 in F3, 52 distinct entry paths in F5; B4 hands off 468 pairs (416 with PJ premise keys); F5 has 468 rows for 52 entries, which is consistent with one complete relation of 52 entry paths and 9 exit paths (not shown). Conductor: self-call fan 6. OWASP: fan at most 1. These show the local trigger, not sustained exponential growth |
 | Status | OPEN. The growth comes from the PR read of D rows, which §5 shows is needed. A fix needs another demand representation (an exact compact relation with bounded materialized rows, starts and visits: user decision of 10 Dec). Separate design round |
 | Rejected | a one-PJ-start cap (24 of 72 programs lose reports); a prefix merge (loses the deep route or grows); the direct demand carrier (acyclic cycle, no reduction); the arms of §5.3 |
 
@@ -451,8 +463,8 @@ counter, no census.
 | L1 | PJ in C2 | `RestrictedInitialPolicy.emitAdmissions`, the EA1 case (`ea1`) | `pjApplies(entry, added)` (the guards of `ea1`, a boolean), `project(entry, added)`, `emitAdmissions = emitBase(entry, if pjApplies then project else added, ...)`; `emitBase` is the head `emitAdmissions` without the EA1 case |
 | L2 | C5 image | `RestrictedInitialPolicy.canStoreInitial` with `aboveImage` | `aboveImage` removed; `fits = canEmitInitial ∧ insideDemand` |
 | L3 | pair lookup | `DemandStore`, two sites, `byEntry.around` | `byEntry.lookupPrefixes` |
-| L4 | PJ links | none | `InitialLinkSink` (`store/DemandResultCoverage.kt`), called by `InitialEmissionResults` for each start with `pjApplies`; `DemandStore.initials(..., links)`, `emitRestrictedInitials(..., links)`; in `RunMethodCallServices.enterCallees` a `C2Links` sink fills `pjLinks` before `subscribe`; `pjLinks.clear()` in `freeze`; `nz1Key` |
-| L5 | PR on rows | `SubscriptionManager.applyMatch`: the CURRENT read only | after the CURRENT read, `applyProjected(part, pub, member)` in a restricted run for a non-ZERO subscription; `SummaryApplier.applyProjected` (default: nothing), routed by `BlockRunState` and `RunMethodAnalyzer`; `RunMethodCallServices.applyProjected` and `projectedParts` (§3.1) |
+| L4 | PJ links | none | `InitialLinkSink` (`store/DemandResultCoverage.kt`), called by `InitialEmissionResults` for each emitted start with the flag `pj = pjApplies(entry, added)`; `DemandStore.initials(..., links)`, `emitRestrictedInitials(..., links)`; in `RunMethodCallServices.enterCallees` a `C2Links` sink fills `pjLinks` before `subscribe`; `pjLinks.clear()` in `freeze`; `nz1Key` |
+| L5 | PR on rows | `SubscriptionManager.applyMatch`: the CURRENT read only; it returns when the CURRENT match is null | the CURRENT read when its match is not null, then `applyProjected(part, pub, member)` in a restricted run for a non-ZERO subscription, also when the CURRENT match is null (a cancellation checkpoint after each); `SummaryApplier.applyProjected` (default: nothing), routed by `BlockRunState` and `RunMethodAnalyzer`; `RunMethodCallServices.applyProjected` and `projectedParts` (§3.1) |
 | L6 | PR on target rows | `RunMethodCallServices.applyTarget` | `applyTarget = bindTarget(part) + (if not saved) bindTarget(mayForm part)` for each part of `projectedParts`; `bindTarget` is the head `applyTarget` |
 | L7 | K8 | the record reads with `SAVED_DIRECT` | `ApOps.applySummary(..., role)` and `applySummaryPart(..., role)` put the role into `KindRule.Row`; the role `SAVED_OPPOSITE` at `replayPersistedSummaries` (records by entry), `RunMethodCallServices.applyRecord` (definite lane), `MethodBlockRuntime.replaySaved`, `LocalRelationApplication.applyRecord`; the pending-demotion lane: `CURRENT`; the SA3 cover replay (`savedCoverSet`) passes `SAVED_DIRECT`; the loop SA4 cover keeps its defaults |
 
@@ -464,7 +476,7 @@ that it is the rule of §3.1 A1). `FrozenDemandTrie` changes one comment only (E
 | # | Code | Action |
 | --- | --- | --- |
 | D1 | `store/PjDiag.kt` and every `PjDiag.*` call (`OPENTAINT_PJ_DIAG`, on by default in the landing arm; it reads records and runs `C2Links.census` at every call) | remove |
-| D2 | `engine/RepeatCensus.kt` and every use: `MethodBlockRuntime` (`replaySaved` wrapper → `replaySavedCounted`, `censusFromCompletion`, `routeCompleted` wrapper, the census lines in `offerChild`, `offerStaticAnswer`, `applySaved`, the view read), `LocalRelationApplication.applyRecordView(onMatched)`, `RunManager.logProgress`, `RunMethodAnalyzer.work` (thread name), `RunMethodCallServices` (A1, A2, A3, CALL_OFFER, call trace), `DemandStore` (`ScopeTraceSink`, scope trace), `IterationDriver.barrier` | remove; restore the head form of each method |
+| D2 | `engine/RepeatCensus.kt` and every use: `MethodBlockRuntime` (`replaySaved` wrapper → `replaySavedCounted`, `censusFromCompletion`, `routeCompleted` wrapper, the census lines in `offerChild`, `offerStaticAnswer`, `onApplied`, the view read), `LocalRelationApplication.applyRecordView(onMatched)`, `RunManager.logProgress`, `RunMethodAnalyzer.work` (thread name), `RunMethodCallServices` (A1, A2, A3 with its loop restructure `if (row.premise.isZero) continue`, CALL_OFFER, call trace), `ScopeTraceSink` (`store/DemandResultCoverage.kt`) and the test `links !is ScopeTraceSink` in `InitialEmissionResults`, the scope trace in `DemandStore.initials`, `IterationDriver.barrier` and its `PjDiag` import; the system properties `org.opentaint.bidi.repeatCensus`, `threadOwnerName`, `pjStartTrace`, `pjScopeTrace`, `callTrace` | remove; restore the head form of each method |
 | D3 | `driver/Ea1AltDiag.kt` (`opentaint.diagRows`, `pjDiagLine`) and its call in `IterationDriver.barrier` | remove |
 | D4 | the `PJ_ARMS` log line in `IterationDriver.runOnce` | remove |
 | D5 | `PJ_K8` (`OPENTAINT_PJ_K8`, the old K8 form, off) and its block in `replayPersistedSummaries` (`seenBelow`, the MAY-form record read), the parameter `k8` | remove |
@@ -474,53 +486,59 @@ that it is the rule of §3.1 A1). `FrozenDemandTrie` changes one comment only (E
 
 ### 9.3 Tests
 
-New tests (they pass on the landing arm):
+Blurb: the landed tests come from four sources: the landing arm, the dtest branches of 10 Dec, the R1 test, and the
+CEX tests of 17 Dec. Some re-pins exist on no branch and must be written at landing (marked NEW EDIT).
 
-| Test | Suite | Source branch | Content |
+New tests (they pass on the landing arm, with the edits named):
+
+| Test | Suite | Source | Edit at landing |
 | --- | --- | --- | --- |
-| `PjCellTest`, `PrLawTest` | dataflow | landing arm | the PJ cells PJ1-PJ11; the PR law |
-| `SappY1rMustRecordTest` | dataflow | landing arm | R10 (K8 on a must-premise record); remove its read of `PJ_Y1R` |
-| `SummaryApplicationSoundnessTest` (T1 battery), `SappGenTest` + `SappGenSample`, `SummaryApplicationSample` | root | landing arm | the T1 battery and the 386 recall entries of the gate |
-| `AltEa1ExamplesTest` + `AltEa1Sample`, `Ea1RecallE2V1Test` + `E2V1Sample` | root | landing arm | the recall tests M1-M7s, E2V1 plain and wrapped |
-| `PjAcyclicEndVariantsTest`, `WordChunkGapSearchTest`, `DtestEss5Test`, `DtestK1FixedTest` | dataflow | `proto/dtest-{term,word,ess5,k1}-20261210` | acyclic end runs; g1-g11; ES-S5 and family S; K1 families G and H |
-| `PjRecursionFieldEnumerationTest` | dataflow | `28b2661b0` | R1: assert (b) recall and (c) completion; print (a) the bound 30 + 6r, do not assert it while R1 is open (§8.2); fix the spec section in the comment |
-| `PrDemandRowRecallTest` (NEW name) | dataflow | `proto/s1-nprn-cex-20261217` (`ea19dddd2`) | CEX1-CEX3 of §5.2 with their program builder; not the batch families and not the `DTEST_ARM` label |
+| `PjCellTest`, `PrLawTest` | dataflow | landing arm | none: the PJ cells PJ1-PJ11; the PR law |
+| `SappY1rMustRecordTest` | dataflow | landing arm | R10 (K8 on a must-premise record): keep only the K8 branch; remove the read of `PJ_Y1R` |
+| `SummaryApplicationSoundnessTest` (T1 battery), `SappGenTest` + `SappGenSample`, `SummaryApplicationSample` | root | landing arm | remove the arm labels (`OPENTAINT_PJ_Y1R`, `OPENTAINT_PJ_K8`, `OPENTAINT_SAPP_ARM`) |
+| `AltEa1ExamplesTest` + `AltEa1Sample`, `Ea1RecallE2V1Test` + `E2V1Sample` | root | landing arm | the recall tests M1-M7s, E2V1 plain and wrapped: remove the arm labels and the `opentaint.diagRows` property (D3 removes its reader) |
+| `PjAcyclicEndVariantsTest` | dataflow | `proto/dtest-term-20261210` (`ddc6f55f0`) | it uses the program builders of `TermProbeTest` (`Nested`, `nested`, `rename`, `ProbeOutcome`): move them to a test fixture without the `TermProbe` dump calls; `TermProbe` and `TermProbeTest` do not land |
+| `WordChunkGapSearchTest` | dataflow | `proto/dtest-word-20261210` (`0cb1c5d12`) | g1-g11; remove `RecursionDemandProbe` (and `RDP_DETAIL_RUNS`); print the end and the confirmed count only; the assert stays |
+| `DtestEss5Test`, `DtestK1FixedTest` | dataflow | `proto/dtest-ess5-20261210` (`c7ea20af3`) | ES-S5 and family S; K1 families G and H: remove the arm label (`DTEST_ARM`, the reflection on `pjApplies`, `OPENTAINT_PJ_K8`) |
+| `PjRecursionFieldEnumerationTest` | dataflow | `28b2661b0` | R1: assert (b) recall and (c) completion; print (a) the bound 30 + 6r, do not assert it while R1 is open (§8.2); the comment cites §8.2 |
+| `PrDemandRowRecallTest` (NEW name) | dataflow | `S1NprnCexTest` (`ea19dddd2`) | CEX1-CEX3 of §5.2 with their program builder; not the batch families, not the `picked` test (`S1_PICK`), not the `DTEST_ARM` label |
 
 Re-pins with PJ (each explained in `docs/design/dataflow-test-changes-20261210.md`):
 
+| Test | Source | Change | Why |
+| --- | --- | --- | --- |
+| EA1 emission tests: `AnyKindEmissionTest`, `EmissionTest`, `RedesignedInitialEmissionTest`, `RestrictedDemandBoundaryTest`, `AbstractDemandExclusionTest`, `RestrictionTest`, fixture `SelectedDemandReference`, `AnyKindOracleData` (from Lean `emitPj`) | landing arm | the EA1 start becomes the PJ start | §2 |
+| `AcyclicTerminationBaselineTest.nestedSavedReplay` | dtest-term (`ddc6f55f0`) | RUN_LIMIT run 101 → NO_DEMAND_EDGE run 19, the same report | the head cycles in acyclic code (EA1 + IA keep a shallow start under a deeper entry); PJ ends |
+| `RepeatedDemandHiddenRenameTest` | dtest-term (`ddc6f55f0`) | helper D edges: run 3: 3 → 2 (4 → 3 with the rename); run 5: 3 (7 → 3 with the rename); the cut removes 2 helper origins (head: 3 and 4); the run-4 and run-6 guide pairs as listed in the test; end NO_DEMAND_EDGE run 11; the report is equal | one IA1 row goes (`helper: arg.* → ret.bytes.[wo-any]` D in F3). OPEN (user): the name says the guide repeats; with PJ it does not |
+| `AnyKindKeyRuleProgramTest` K1 | dtest-k1 (`3ba2bf2d8`) | a new program: `w(a) { b.f = a; r = m(b); }`, `m(x) { ret = x.f.g; }`, entry `x.[any]` | the old program seeded an entry `x.f` while `m` reads `x.g`; a whole run never makes it |
+| WordChunk "long shared-word baseline diagnostic is unaffected by the certificate", "long shared-word baseline has the same pre-existing diagnostic" | NEW EDIT | `nativeExpected = false` → `true` (0 → 1 confirmed); the first ends NO_DEMAND_EDGE at run 15 (test adapter), the second RUN_LIMIT at run 101 | a true route that the head loses in its IA4 cycle |
+| WordChunk "two sided recursive writer", 2 `RecursiveWrapperTerminationTest` tests | NEW EDIT | the values stay; the comments say growth, not a repeating store | R1 (§8.2) |
+
+Re-pins with K8 (NEW EDIT, from the failure values of `sapp-20261208/r1/reset/battery/suite-dataflow-OFF.json`):
+
 | Test | Change | Why |
 | --- | --- | --- |
-| EA1 emission tests: `AnyKindEmissionTest`, `EmissionTest`, `RedesignedInitialEmissionTest`, `RestrictedDemandBoundaryTest`, `AbstractDemandExclusionTest`, `RestrictionTest`, fixture `SelectedDemandReference`, `AnyKindOracleData` (from Lean `emitPj`) | the EA1 start becomes the PJ start | §2 |
-| `AcyclicTerminationBaselineTest.nestedSavedReplay` | RUN_LIMIT run 101 → NO_DEMAND_EDGE run 19, the same report | the head cycles in acyclic code (EA1 + IA keep a shallow start under a deeper entry); PJ ends |
-| `RepeatedDemandHiddenRenameTest` | helper D edges at run 3: 3 → 2 (4 → 3 with the rename) | one IA1 row goes; the report is equal |
-| `AnyKindKeyRuleProgramTest` K1 | a new program: `w(a) { b.f = a; r = m(b); }`, `m(x) { ret = x.f.g; }`, entry `x.[any]` | the old program seeded an entry `x.f` while `m` reads `x.g`; a whole run never makes it |
-| WordChunk "long shared-word baseline diagnostic is unaffected by the certificate", "long shared-word baseline has the same pre-existing diagnostic" | 0 → 1 confirmed | a true route that the head loses in its IA4 cycle |
-| WordChunk "two sided recursive writer", 2 `RecursiveWrapperTerminationTest` tests | the values stay; the comments say growth, not a repeating store | R1 (§8.2) |
+| `OrdinaryAlignmentSoundnessTest` "one straight-line call without overwrites still loses the broad witness" | `Result(5, 0, 0)` → `Result(5, 1, 0)` | the old missed witness is found (T1 shape) |
+| `OrdinaryAlignmentSoundnessTest` "old 165 broad observation exposes the current missed witness" | `normal` 0 → 1 | the same |
+| `NestedSavedReplayCycleComponentsTest` "opposite saved reader introduces MAY from wrapper STAR in both directions" | the last assert, `applyRecord` of the same-direction record below the STAR leaf: `assertFalse` → `assertTrue`, and its result is D | K8 at the loop observation |
 
-Re-pins with K8: `OrdinaryAlignmentSoundnessTest` "one straight-line call without overwrites still loses the broad
-witness" and "old 165 broad observation exposes the current missed witness" (the old missed witness is found);
-`NestedSavedReplayCycleComponentsTest` "opposite saved reader introduces MAY from wrapper STAR in both directions" (a
-record is read from above; the result is D).
+OPEN (user): the names of the two `OrdinaryAlignmentSoundnessTest` tests say "loses" and "missed"; with K8 the witness
+is found.
 
-Clean-up in every landed test: remove the reads of `OPENTAINT_PJ_K8`, `OPENTAINT_PJ_Y1R` and `OPENTAINT_SAPP_ARM`
-(arm labels in `DtestEss5Test`, `DtestK1FixedTest`, `AltEa1ExamplesTest`, `Ea1RecallE2V1Test`, `SappGenTest`,
-`SummaryApplicationSoundnessTest`; the `PJ_Y1R` branch of `SappY1rMustRecordTest` becomes its K8 branch only) and the
-`opentaint.diagRows` property (`AltEa1ExamplesTest`, `Ea1RecallE2V1Test`; D3 removes its reader).
-
-Not landed: `DtestK1Test`, `TermProbe`, `TermProbeTest`, `RecursionDemandProbe` and its calls in
-`WordChunkWriteReadTerminationTest` and `RecursiveWrapperTerminationTest` (probes); the `S1NprnCexTest` batch families;
-`SappGateBreakTest`, `SappX1cBreakTest` (they need the gate arm toggles).
+Not landed: `DtestK1Test`, `TermProbe`, `TermProbeTest` (its builders move to a fixture, above), `RecursionDemandProbe`
+and its calls in `WordChunkWriteReadTerminationTest` and `RecursiveWrapperTerminationTest` (probes); the
+`S1NprnCexTest` batch families; `SappGateBreakTest`, `SappX1cBreakTest` (they need the gate arm toggles).
 
 ### 9.4 Pre-landing checks (on the clean landing commit)
 
-The clean commit differs from the measured arm only by D1-D7 and the test edits. These checks confirm that.
+The clean commit differs from the measured arm only by D1-D7 and the test edits of §9.3. These checks confirm that.
 
 | # | Check | Pass condition |
 | --- | --- | --- |
-| C1 | build; search the main and the test code | no `PjDiag`, `RepeatCensus`, `Ea1AltDiag`, `OPENTAINT_PJ_`, `OPENTAINT_R1_`, `OPENTAINT_SAPP_ARM`, `PJ_ARMS`, `diagRows` |
+| C1 | build; search the main and the test code | no `PjDiag`, `RepeatCensus`, `Ea1AltDiag`, `TermProbe`, `RecursionDemandProbe`, `OPENTAINT_PJ_`, `OPENTAINT_R1_`, `OPENTAINT_SAPP_ARM`, `DTEST_ARM`, `RDP_`, `S1_PICK`, `PJ_ARMS`, `diagRows`, `repeatCensus`, `threadOwnerName`, `pjStartTrace`, `pjScopeTrace`, `callTrace` |
 | C2 | dataflow suite (alone under the projects lock) | 0 failures. In particular the 5 WordChunk tests that end `FAILED/ABNORMAL` with the probe ("two sided recursive reader diagnostic", "unfused ordinary direct writer-reader diagnostic", "only the nested arm supplies the shared path in the baseline", "nested reader positive baseline", "same final field terminal chunks retain their earlier natural completion") end `TIMEOUT` or complete, as on the landing arm without the probe. If one fails, trace it before landing |
 | C3 | jvm, root, rule suites | jvm 474 / 0; root: the 20 failures of the clean head, no other; rule suite OK 786, FP 0, FN 0 |
-| C4 | the recall tests and `PrDemandRowRecallTest` | every case equal to the landing arm |
+| C4 | the recall tests and `PrDemandRowRecallTest` | every case equal to the landing arm. `PrDemandRowRecallTest` ran only on `proto/nprn-all-20261216` with every switch unset (the landing engine); this is its first run on the landing code |
 | C5 | OWASP, Conductor, Stirling-PDF, one launch each, alone under the lock | OWASP: F7, 2,633 confirmed. Conductor: 7 confirmed, B6 starts earlier than at the head. Stirling-PDF: at least 33 confirmed (KI1); 36 findings if F11 completes |
 | C6 | `lake build` in `spec/lean` | passes; `#print axioms` shows `propext` and `Quot.sound` only |
 
@@ -542,7 +560,7 @@ The clean commit differs from the measured arm only by D1-D7 and the test edits.
 | --- | --- |
 | `ApSpec/PjPr.lean` | the set model: the PJ cell, C2K, the locations, the C5 image, the PR kinds, the hand-off |
 | `ApSpec/PjPrOps.lean` | the executable model: `emitPj`, `c2Pj`; the PR law `pr_eq_may_form`, `pr_current_none`, `target_pr_demand_only`; the application at a call `applyAtCall`, `applyAtCallR` (K8), `readRecordR_below`, `readRecordR_excluded`, `applyAtCallR_mem`, `applyAtCallR_not_star` |
-| `ApSpec/SappExamples.lean` | the 33 example rows of §4 (except C5) and `spec/pj-pr.md` §3.7, CURRENT and NEW, by `decide` |
+| `ApSpec/SappExamples.lean` | 33 example rows: the rows of §4 except C11, and the rows of `spec/pj-pr.md` §3.7 (its C5 is another example), CURRENT and NEW, by `decide` |
 
 Differences between the model and the production code:
 
@@ -551,12 +569,12 @@ Differences between the model and the production code:
   call in one run; the need of PR in late runs, §5, is MEASURED, not PROVED).
 * The PJ link key is the leaf after the field cut of C2; the PR selection looks up the leaf of the offer. They are
   equal when the offer is inside the field limit of the run.
-* Row C5 of §4 is not yet a `decide` example.
+* Row C11 of §4 is not yet a `decide` example.
 
 ## 11. Not measured, and weak verdicts
 
-* The clean landing commit is not built or measured yet (§9.4). Every number of §7 is of the landing arm with
-  `OPENTAINT_PJ_DIAG=false` and the census off.
+* The clean landing commit is not built or measured yet (§9.4). The project launches of §7.2 ran with
+  `OPENTAINT_PJ_DIAG=false`; the suites of §7.1 ran with `PjDiag` on (its default), the census off.
 * One launch per project and arm; the host load was 11-17. The Stirling-PDF stall frequency comes from 6 launches of
   the landing engine code (3 of them with census counters).
 * The volumes of §6 are of the PJ + PR arm of 10 Dec (no K8). K8 reads have no counter in the role form.
