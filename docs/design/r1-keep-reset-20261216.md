@@ -403,3 +403,20 @@ Design guide rule 7 check: the KD line now has KD keep, the dual kind, KD-T, the
 step restored measured recall; none repaired an earlier repair's defect except KDL-C. Before more lineage machinery,
 rule 10 asks for the trivial alternative: KDX-TC (call-graph closure, no lineage) on the projects. If its cost is
 acceptable there, no lineage is needed.
+
+## 21. KDX on the projects and the full dataflow suite
+
+Data: `r1/reset/projects/kdx/README.md` (tree `proto/kdx-proj-20261217`, `cff8435e8`; the four KDX switches checked in
+each JVM). One launch per project.
+
+| Project | KDX | ON | OFF / PJ/PR/K8 |
+| --- | --- | --- | --- |
+| OWASP | F7 no demand, 2,633 C, 189.05 s; B4 8.37 s | 175.99 s; B4 2.44 s | 173.66-202.47 s; B4 2.31-2.72 s |
+| Stirling-PDF | F11, 33 C + 3 P, 779.25 s (mean load 15.0); B6 542 s | F11, 665-681 s (load 11.6-12.6); B6 466 s | OFF F7 TIMEOUT (16 Dec); PJ/PR/K8 F11 748.12 s (11 Dec) |
+| Conductor | B6 TIMEOUT, 7 C, B4 242.08 s | B4 217.77 s | OFF B4 327.61 s |
+
+* Findings equal on all three projects. No KI1 stall. Memory: no difference above launch noise.
+* OWASP B4: the frontier is equal in all arms, but KDX B4 takes 3x longer (the keep and read cost; no frontier change).
+* Late demand edges on Stirling-PDF: F11 3,616 (ON 2,975, PJ/PR/K8 6,743).
+* Full dataflow suite (3,182 tests): 21 failures, none only in KDX; the 5 ON recall losses pass; R1 deep as OFF;
+  PjAcyclicEndVariants: 8 end pins fail, every one an earlier end with an equal report.
