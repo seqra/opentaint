@@ -1,6 +1,6 @@
-# Status, 16 Dec 2026
+# Status, 17 Dec 2026
 
-## R1: reset to a trusted base (WAITING FOR THE USER DECISION)
+## R1: reset to a trusted base (WAITING FOR THE USER, round of 17 Dec)
 
 The KEEP prototype of 11-16 Dec (`docs/reports/r1-keep-handoff-20261216.md`, snapshot `d98a2d7dd`; the earlier status
 of that work is in `git show d98a2d7dd:status.md`) was made with a model whose implementation we cannot trust. It is
@@ -15,7 +15,11 @@ Current note: [r1-keep-reset-20261216.md](docs/design/r1-keep-reset-20261216.md)
 | R1 trace g4, g10 | DONE | the late PJ-only start keeps the callee's input pair for one more run |
 | R2 arms | DONE | KD (keep, no analysis): family S lost; NOPR: family S lost; NPRN (PJ starts + PR of N rows only from run 4): 0 reports lost, R1 deep 1,184 -> 174; NPRN-ALL: 144 programs lost |
 | R3 gates (NPRN) | DONE | full dataflow suite: no NPRN-only failure; projects = landing arm; Stirling-PDF KI1 F7 stall needs the late PJ start (5/5 with, 0/3 without) |
-| R4-R5 | WAITING | the user chooses: 1 land NPRN; 2 land ON (accept 8 test losses); 3 more design (bound a late start) |
+| S1 NPRN soundness | DONE | NOT sound: CEX1 `m(x){ret.h.g.k=x}`, `k(x){r=m(x); c.f=r; ret=c}`; 3,916-program corpus: NPRN loses 1,434, ON 1,620, NOPR 1,548 |
+| S2 family S | DONE | needs no late analysis: keep the reversed pair with the dual kind + caller read + KD-T (KDX) |
+| S3 census | DONE | late PJ-only work 0.08-7.4 % of late steps; most late PJ keys are twins; KI1 associated (7/8 vs 0/4) |
+| KDX, KDX-TC, KDL | DONE | KDX loses 725/3,916 (not transitive); KDX-TC 0 lost but keeps 20,019 rows on Conductor B4; KDL (start-level lineage) loses 12 |
+| Next | WAITING | user decision: note §24 |
 
 ## Branches (none pushed)
 
@@ -28,3 +32,7 @@ Current note: [r1-keep-reset-20261216.md](docs/design/r1-keep-reset-20261216.md)
 | `proto/nprn-20261216` | `OPENTAINT_R1_LATE_PR_N_ONLY` (3 code lines on top of NOPR) |
 | `proto/nprn-all-20261216` | `OPENTAINT_R1_PR_N_ONLY_ALL` |
 | `proto/keep-reset-{battery,proj}-20261216` | test and launch scripts, no engine change |
+| `proto/s1-nprn-cex-20261217` | counterexample tests `S1NprnCexTest` (CEX1-3, corpus families) |
+| `proto/s2-family-s-20261217` | KD dual kind, KD-T, injection (`OPENTAINT_S2_*`) |
+| `proto/s1-kdx-20261217`, `proto/s1-kdx-tc-20261217`, `proto/s1-kdl-20261217`, `proto/s1-kdl-carry-20261217` | KDX, call-graph closure, start-level lineage, carry |
+| `proto/s3-pj-census-20261217` | census counters |
