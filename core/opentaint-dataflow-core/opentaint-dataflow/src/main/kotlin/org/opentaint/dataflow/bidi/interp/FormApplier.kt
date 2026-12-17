@@ -22,21 +22,13 @@ interface FactAlgebra<P, F> {
     fun base(c: F): AccessPathBase
     fun filter(c: F, filter: TypeFilter): F?
     fun operationResult(me: MicroEdge?, premise: P, input: F, result: F, at: Place, out: (P, F) -> Unit) = out(premise, result)
-    fun applyEdge(me: MicroEdge, c: F, premise: P, statementEdge: Boolean, out: (P, F) -> Unit)
     fun reached(s: StatementSummary, premise: P, c: F, at: Place) = Unit
-    fun applyEdgeAt(me: MicroEdge, c: F, premise: P, at: Place, out: (P, F) -> Unit) =
-        applyEdge(me, c, premise, at.statementEdge, out)
-    fun sourcePredicate(source: SourceRuleOccurrence, premise: P, c: F, node: CommonInst,
-                        statementEdge: Boolean, out: (P, F) -> Unit) {
+    fun applyEdgeAt(me: MicroEdge, c: F, premise: P, at: Place, out: (P, F) -> Unit)
+    /** Invocation-only action identity survives the result filter. */
+    fun sourcePredicateActionsAt(source: SourceRuleOccurrence, premise: P, c: F, at: Place,
+                                 out: (P, F, ActionId?) -> Unit) {
         error("This fact algebra does not implement rule predicates")
     }
-    fun sourcePredicateAt(source: SourceRuleOccurrence, premise: P, c: F, at: Place, out: (P, F) -> Unit) =
-        sourcePredicate(source, premise, c, at.node, at.statementEdge, out)
-    /** Invocation-only action identity survives the result filter. Legacy
-     * algebras keep their existing source callback and operation behavior. */
-    fun sourcePredicateActionsAt(source: SourceRuleOccurrence, premise: P, c: F, at: Place,
-                                 out: (P, F, ActionId?) -> Unit) =
-        sourcePredicateAt(source, premise, c, at) { pr, result -> out(pr, result, null) }
     fun allowsSource(node: CommonInst, me: MicroEdge): Boolean
     fun acceptedSource(application: AcceptedSource<P, F>)
 }
@@ -67,12 +59,6 @@ class FormApplier<P, F>(private val alg: FactAlgebra<P, F>) {
             }
         }
         for (source in s.sources) source(s, source, premise, input, place) { pr, result -> emit(pr, result, null) }
-    }
-
-    /** GEN adds results. Its caller retains the input and handles end-fact triggers. */
-    fun gen(edges: List<MicroEdge>, premise: P, c: F, sink: (P, F) -> Unit) {
-        for (me in edges) if (me.edge.from.base == alg.base(c))
-            alg.applyEdge(me, c, premise, statementEdge = false, sink)
     }
 
     private fun source(s: StatementSummary, source: SourceRuleOccurrence, premise: P, c: F,

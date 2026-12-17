@@ -1,5 +1,8 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.engine.apply
+import org.opentaint.dataflow.bidi.engine.decode
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.FactTypeChecker
 import org.opentaint.dataflow.bidi.ap.*
@@ -202,7 +205,7 @@ class NeutralRelationBatchTest {
     /** Use the existing complete FormApplier for the scalar differential control. */
     private fun scalar(values: List<Pair<InitialAp, TaintTree>>, summary: StatementSummary): List<Pair<PremiseKey, Facts>> {
         val results = ArrayList<Pair<PremiseKey, Facts>>()
-        val algebra = object : FactAlgebra<PremiseKey, Facts> {
+        val algebra = object : EdgeFactAlgebra<PremiseKey, Facts> {
             override fun base(c: Facts) = c.base
             override fun filter(c: Facts, filter: TypeFilter) = ops.filter(c, filter)
             override fun applyEdge(me: MicroEdge, c: Facts, premise: PremiseKey, statementEdge: Boolean, out: (PremiseKey, Facts) -> Unit) {

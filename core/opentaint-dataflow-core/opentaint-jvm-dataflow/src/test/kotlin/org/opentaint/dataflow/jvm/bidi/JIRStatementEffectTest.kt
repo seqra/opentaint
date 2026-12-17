@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.jvm.bidi
 
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.FieldAccessor
 import org.opentaint.dataflow.bidi.ap.*
@@ -432,7 +433,7 @@ class JIRStatementEffectTest : BasicTestUtils() {
 
         val treeRequests = ArrayList<RequestKind>()
         val output = ArrayList<Facts>()
-        val applier = FormApplier(object : FactAlgebra<Set<Pattern>, Facts> {
+        val applier = FormApplier(object : EdgeFactAlgebra<Set<Pattern>, Facts> {
             override fun base(c: Facts) = c.base
             override fun filter(c: Facts, filter: TypeFilter) = ops.filter(c, filter)
             override fun applyEdge(me: MicroEdge, c: Facts, premise: Set<Pattern>, statementEdge: Boolean,

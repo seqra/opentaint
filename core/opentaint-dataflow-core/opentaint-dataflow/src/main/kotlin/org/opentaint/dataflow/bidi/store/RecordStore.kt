@@ -16,15 +16,11 @@ class Record(
 ) {
     init { require((scope == null) == (exit == null)) { "A scoped native record keeps both control ports" } }
 
-    /** AP reversal is below; reverse the control ports independently. */
-    fun scopeIn(direction: Direction): BlockScope? = scope?.let {
-        if (direction == this.direction) it else BlockScope(it.block, checkNotNull(exit))
-    }
     fun exitIn(direction: Direction): PortId? = scope?.let {
         if (direction == this.direction) exit else it.entry
     }
     /** Transient opposite-direction reads retain their actual premise and result layer. */
-    private fun reversedLeavesAt(a: Pattern): Sequence<Pair<RecordLeafView, Boolean>> = sequence {
+    internal fun reversedLeavesAt(a: Pattern): Sequence<Pair<RecordLeafView, Boolean>> = sequence {
         val m = premise.manager
         m.cancellation.checkpoint()
         if (!RuntimeDataDomain.packet(premise, conclusion) || !RuntimeDataDomain.base(a.fact.base)) return@sequence
@@ -42,9 +38,6 @@ class Record(
     fun forEachReversedAt(a: Pattern, emit: (RecordLeafView, Boolean) -> Unit) {
         for ((view, nonSubsumable) in reversedLeavesAt(a)) emit(view, nonSubsumable)
     }
-
-    /** Read-only geometry view for diagnostic and reference clients. */
-    fun reversedAt(a: Pattern): Sequence<RecordLeafView> = reversedLeavesAt(a).map { it.first }
 
     internal fun reverseOne(leaf: Pattern, nativePremise: Pattern): Pair<RecordLeafView, Boolean>? {
         val m = premise.manager

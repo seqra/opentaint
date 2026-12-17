@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.engine.decode
 import org.opentaint.dataflow.bidi.store.RelationCensus
 import org.opentaint.dataflow.bidi.store.RelationCensusCounter
 import org.opentaint.dataflow.ap.ifds.AccessPathBase

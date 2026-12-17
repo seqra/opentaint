@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.engine.gen
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
@@ -179,7 +180,7 @@ internal fun applyMethodForm(core: RunMethodAnalyzer, mode: MethodFormMode, summ
     when (mode) {
         MethodFormMode.STATEMENT -> core.applier.statement(summary, premise, input, at, emit)
         MethodFormMode.STAGE -> core.applier.stage(summary, premise, input, at) { pr, facts, _ -> emit(pr, facts) }
-        MethodFormMode.GEN -> core.applier.gen(summary.edges, premise, input, emit)
+        MethodFormMode.GEN -> core.gen(summary.edges, premise, input, emit)
     }
 }
 

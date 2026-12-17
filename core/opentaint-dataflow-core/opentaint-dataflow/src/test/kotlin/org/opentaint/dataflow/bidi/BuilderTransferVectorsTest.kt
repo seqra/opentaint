@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.ap.ifds.access.util.AccessorInterner.Companion.ELEMENT_ACCESSOR_IDX
@@ -317,7 +318,7 @@ class BuilderTransferVectorsTest {
         val mode = ApMode(run1, Direction.FORWARD, fieldLimit, markMode = MarkMode.FULL)
         val treeRequests = ArrayList<RequestKind>()
         val output = ArrayList<Facts>()
-        val adapter = FormApplier(object : FactAlgebra<Set<Pattern>, Facts> {
+        val adapter = FormApplier(object : EdgeFactAlgebra<Set<Pattern>, Facts> {
             override fun base(c: Facts) = c.base
             override fun filter(c: Facts, filter: TypeFilter) = fixture.ops.filter(c, filter)
             override fun applyEdge(me: MicroEdge, c: Facts, premise: Set<Pattern>, statementEdge: Boolean,

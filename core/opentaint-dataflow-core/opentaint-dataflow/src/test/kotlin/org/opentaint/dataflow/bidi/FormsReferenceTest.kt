@@ -1,5 +1,7 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.interp.gen
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.ap.ifds.*
 import org.opentaint.dataflow.ap.ifds.access.util.AccessorInterner.Companion.ELEMENT_ACCESSOR_IDX
 import org.opentaint.dataflow.bidi.ap.*
@@ -56,7 +58,7 @@ class FormsReferenceTest {
             val algebra = ReferenceAlgebra(mode, request = { _, r -> requests += r }, manager = m)
             val oracle = FormsReference(fixture.ops, algebra)
             val coreRequests = ArrayList<RequestKind>()
-            val tree = FormApplier(object : FactAlgebra<Set<Pattern>, Facts> {
+            val treeAlgebra = object : EdgeFactAlgebra<Set<Pattern>, Facts> {
                 override fun base(c: Facts) = c.base
                 override fun filter(c: Facts, filter: TypeFilter) = fixture.ops.filter(c, filter)
                 override fun applyEdge(me: MicroEdge, c: Facts, premise: Set<Pattern>, statementEdge: Boolean,
@@ -69,7 +71,8 @@ class FormsReferenceTest {
                 }
                 override fun allowsSource(node: CommonInst, me: MicroEdge) = true
                 override fun acceptedSource(application: AcceptedSource<Set<Pattern>, Facts>) = Unit
-            })
+            }
+            val tree = FormApplier(treeAlgebra)
             val inputs = buildList<Facts> {
                 add(Reach.NORMAL); add(Reach.DEMAND)
                 for (mark in marks) for (path in paths) for (tail in Tail.entries) for (layer in Layer.entries) {
@@ -92,7 +95,7 @@ class FormsReferenceTest {
                     when (formMode) {
                         FormsReference.Mode.STATEMENT -> tree.statement(s, pr, input, at, { _, c -> output += c })
                         FormsReference.Mode.STAGE -> tree.stage(s, pr, input, at) { _, c, _ -> output += c }
-                        FormsReference.Mode.GEN -> tree.gen(s.edges, pr, input) { _, c -> output += c }
+                        FormsReference.Mode.GEN -> treeAlgebra.gen(s.edges, pr, input) { _, c -> output += c }
                     }
                     assertTrue(oracle.agrees(formMode, s, at, pr, input, output),
                         "mode=${mode.direction}/${mode.run1} form=$formMode input=${oracle.conclusions(input)} edge=$edge touched=$touched")

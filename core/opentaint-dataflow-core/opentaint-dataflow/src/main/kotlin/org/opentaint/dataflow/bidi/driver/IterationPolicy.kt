@@ -4,7 +4,6 @@ import org.opentaint.dataflow.bidi.engine.RunConfig
 import org.opentaint.dataflow.bidi.engine.RunMethodAnalyzer
 import org.opentaint.dataflow.bidi.engine.RunResult
 import org.opentaint.dataflow.bidi.engine.RunStatus
-import java.util.Collections
 import kotlin.time.Duration
 
 interface IterationPolicy {
@@ -73,15 +72,6 @@ fun configuredIncreasingLimits(
     "RUN_INDEX" -> RunIndexLimits
     else -> error("Invalid opentaint.bidi.fieldLimitSchedule=$value; use REPEAT_RUN1 or RUN_INDEX")
 })
-
-class FixedLimits(limits: List<Int>) : IterationPolicy {
-    private val limits: List<Int> = Collections.unmodifiableList(ArrayList(limits))
-
-    override fun fieldLimit(runIndex: Int): Int = limits[runIndex - 1]
-
-    override fun continueAfter(run: RunConfig, result: RunResult<RunMethodAnalyzer>, frontiers: List<Frontier>): Boolean =
-        run.index + 2 <= limits.size
-}
 
 sealed interface Next {
     class Run(val config: RunConfig) : Next

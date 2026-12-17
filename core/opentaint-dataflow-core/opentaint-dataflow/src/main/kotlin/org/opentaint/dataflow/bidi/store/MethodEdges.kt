@@ -198,7 +198,7 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
     }
 
     /** Test view of all complete stored values at a statement. */
-    fun edgesAt(node: P, premise: PremiseKey? = null): Sequence<Pair<PremiseKey, Facts>> = sequence {
+    internal fun edgesAt(node: P, premise: PremiseKey? = null): Sequence<Pair<PremiseKey, Facts>> = sequence {
         m.cancellation.checkpoint()
         val index = pointIndex(node)
         packed?.get(index)?.let { owner ->
@@ -232,7 +232,7 @@ open class ScopedEdgeStore<P>(private val m: ApManager, private val points: Poin
     }
 
     /** Full leaf matching returns the whole stored value, including its off-query leaves. */
-    fun edgesAt(node: P, pattern: Pattern): Sequence<Pair<PremiseKey, Facts>> = sequence {
+    internal fun edgesAt(node: P, pattern: Pattern): Sequence<Pair<PremiseKey, Facts>> = sequence {
         m.cancellation.checkpoint()
         val path = pattern.fact.path.toIntArray()
         val ops = ApOps(m)

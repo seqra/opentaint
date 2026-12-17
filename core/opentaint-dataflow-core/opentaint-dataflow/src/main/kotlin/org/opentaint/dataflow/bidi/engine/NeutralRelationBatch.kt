@@ -28,25 +28,17 @@ class NeutralRelationBatch private constructor(
         return true
     }
 
-    private fun initial(mark: TaintMark): InitialAp = m.initial(initialShape.base, initialShape.path,
+    internal fun initial(mark: TaintMark): InitialAp = m.initial(initialShape.base, initialShape.path,
         initialShape.tail, initialShape.exclusion, MarkSlot.Concrete(mark))
 
     /** Decode only at an existing scalar boundary. Marks stay correlated with their own initials. */
-    private fun decode(mark: TaintMark): TaintTree {
+    internal fun decode(mark: TaintMark): TaintTree {
         val one = m.markSetOf(mark)
         fun root(n: TaintNode): TaintNode = checkNotNull(m.taintAlg.mapLeaves(n, m.cancellation) {
             m.taintLeaves(if (it.exact.isEmpty) MarkSet.EMPTY else one, if (it.any.isEmpty) MarkSet.EMPTY else one)
         })
         return m.taintTree(template.base, template.layer, root(template.root), template.exclusion, template.anyTail,
             template.nonSubsumable?.let(::root), template.anyKind)
-    }
-
-    fun decode(): Sequence<Pair<InitialAp, TaintTree>> = sequence {
-        for (id in marks.ids) {
-            m.cancellation.checkpoint()
-            val mark = TaintMark(id)
-            yield(initial(mark) to decode(mark))
-        }
     }
 
     /** A queue can retain the remaining exact mask when it takes the scalar fallback. */
@@ -117,19 +109,6 @@ class NeutralRelationBatch private constructor(
                 kindRule = if (edge.isSource || edge.actionId != null) KindRule.Rule else KindRule.Statement)
         }
         return true
-    }
-
-    /** Existing scalar boundaries decode only after the form has been classified. */
-    fun apply(ops: ApOps, summary: StatementSummary, mode: ApMode,
-              emit: (PremiseKey, Facts) -> Unit,
-              untouched: (PremiseKey, Facts) -> Unit = emit): Boolean =
-        applyPacked(ops, summary, mode,
-            { _, facts, mask -> emitDecoded(facts, emit, mask) },
-            { _, facts, mask -> emitDecoded(facts, untouched, mask) })
-
-    private fun emitDecoded(packed: Facts, emit: (PremiseKey, Facts) -> Unit, selected: MarkSet = marks) {
-        check(packed is TaintTree) { "A nonstatic STAR-to-STAR transfer preserves TAINT" }
-        decodePacked(m, initialShape, packed, selected, emit)
     }
 
     private data class GeometryKey(val initial: InitialAp, val header: GroupKey,

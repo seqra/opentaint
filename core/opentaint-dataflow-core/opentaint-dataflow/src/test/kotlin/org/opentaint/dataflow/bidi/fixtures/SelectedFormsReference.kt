@@ -12,7 +12,7 @@ internal class SelectedReferenceAlgebra(
     private val allows: (CommonInst, MicroEdge) -> Boolean,
     private val hit: (CommonInst, MicroEdge) -> Unit,
     private val manager: ApManager,
-) : FactAlgebra<Set<Pattern>, Conclusion> {
+) : EdgeFactAlgebra<Set<Pattern>, Conclusion> {
     private val sourcePredicates = GroupedSourcePredicates(manager, mode.run1 && mode.markMode == MarkMode.GROUP)
     private val groups = if (mode.run1 && mode.markMode == MarkMode.GROUP) GroupedScalarMarks(manager.marks) else null
     private val filters = ReferenceAlgebra(mode, manager = manager)
@@ -41,7 +41,7 @@ internal class SelectedReferenceAlgebra(
 /** Per-path form execution and the reference walk of a call plan. */
 internal class SelectedFormsReference(
     private val ops: ApOps,
-    algebra: FactAlgebra<Set<Pattern>, Conclusion>,
+    private val algebra: EdgeFactAlgebra<Set<Pattern>, Conclusion>,
     private val run1AliasAdmission: Boolean = true,
 ) {
     val applier = FormApplier(algebra)
@@ -59,7 +59,7 @@ internal class SelectedFormsReference(
         when (mode) {
             Mode.STATEMENT -> applier.statement(s, premise, c, at, { _, x -> add(x) })
             Mode.STAGE -> applier.stage(s, premise, c, at) { _, x, _ -> add(x) }
-            Mode.GEN -> applier.gen(s.edges, premise, c) { _, x -> add(x) }
+            Mode.GEN -> algebra.gen(s.edges, premise, c) { _, x -> add(x) }
         }
     }
 

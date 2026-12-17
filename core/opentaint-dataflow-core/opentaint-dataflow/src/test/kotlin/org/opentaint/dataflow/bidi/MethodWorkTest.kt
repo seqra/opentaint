@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.engine.gen
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.engine.*
 import org.opentaint.dataflow.bidi.fixtures.MethodAnalysisFixtures
@@ -30,7 +31,7 @@ class MethodWorkTest {
             val skipped = MicroEdge.of(keepEdge(AccessPathBase.Argument(0)))
             var outputs = 0
             assertFailsWith<Cancellation.Cancelled> {
-                core.applier.gen(listOf(source, skipped), f.manager.zero, Reach.NORMAL) { _, _ ->
+                core.gen(listOf(source, skipped), f.manager.zero, Reach.NORMAL) { _, _ ->
                     outputs++
                     f.cancellation.cancel()
                 }

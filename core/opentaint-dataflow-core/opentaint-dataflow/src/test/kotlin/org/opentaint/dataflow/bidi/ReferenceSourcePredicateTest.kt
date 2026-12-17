@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.bidi.ap.*
@@ -66,7 +67,7 @@ class ReferenceSourcePredicateTest {
             }
         })
         private val groups = if (core.config.run1) GroupedScalarMarks(f.manager.marks) else null
-        val algebra: FactAlgebra<Set<Pattern>, Conclusion> = if (core.config.run1)
+        val algebra: EdgeFactAlgebra<Set<Pattern>, Conclusion> = if (core.config.run1)
             SelectedReferenceAlgebra(core.mode, request = { pr, kind -> rawRequests += pr to kind },
                 allows = { _, _ -> true }, hit = { _, _ -> }, manager = f.manager)
         else ReferenceAlgebra(core.mode, request = { pr, kind -> rawRequests += pr to kind }, manager = f.manager)

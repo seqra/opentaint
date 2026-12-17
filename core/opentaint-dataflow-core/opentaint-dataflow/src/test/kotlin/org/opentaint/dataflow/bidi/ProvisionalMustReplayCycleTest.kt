@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.store.reversedAt
 import org.opentaint.dataflow.bidi.fixtures.applyCurrent
 import org.opentaint.dataflow.bidi.fixtures.TERMINATION_BASELINE_LAST_RUN
 import org.opentaint.dataflow.bidi.fixtures.TerminationBaselinePolicy

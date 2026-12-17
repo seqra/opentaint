@@ -1,5 +1,7 @@
 package org.opentaint.dataflow.bidi
 
+import org.opentaint.dataflow.bidi.interp.gen
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.FactTypeChecker
 import org.opentaint.dataflow.bidi.ap.*
@@ -17,7 +19,7 @@ class FormApplierTest {
     private val mark = MarkSlot.Concrete(t)
     private val at = Place(fixture.inst(1), statementEdge = true, sources = true)
     private data class Value(val base: AccessPathBase, val events: List<String> = emptyList())
-    private class Algebra : FactAlgebra<String, Value> {
+    private class Algebra : EdgeFactAlgebra<String, Value> {
         val calls = ArrayList<String>()
         val filters = HashMap<TypeFilter, Pair<String, Boolean>>()
         var allow = true
@@ -110,7 +112,7 @@ class FormApplierTest {
         val alg = Algebra()
         val source = MicroEdge.of(PathEdge(ZERO_FACT, PathFact(y, emptyList(), Tail.EXACT, mark), ExclusionSet.Empty))
         val out = ArrayList<Value>()
-        FormApplier(alg).gen(listOf(source, edge()), "p", Value(AccessPathBase.Zero)) { _, f -> out += f }
+        alg.gen(listOf(source, edge()), "p", Value(AccessPathBase.Zero)) { _, f -> out += f }
         assertEquals(listOf(Value(y, listOf("edge"))), out)
         assertEquals(listOf("apply:false"), alg.calls)
     }

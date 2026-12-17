@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.jvm.bidi
 
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.bidi.ap.ReferenceRequestKind as RequestKind
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
@@ -278,7 +279,7 @@ class JIRBoundaryFormsTest : BidiJIRTestUtils() {
             val treePremise = manager.initial(original)
             val treeRequests = arrayListOf<Pair<PremiseKey, RequestKind>>()
             val output = arrayListOf<Facts>()
-            val applier = FormApplier(object : FactAlgebra<PremiseKey, Facts> {
+            val applier = FormApplier(object : EdgeFactAlgebra<PremiseKey, Facts> {
                 override fun base(c: Facts) = c.base
                 override fun filter(c: Facts, filter: TypeFilter) = ops.filter(c, filter)
                 override fun applyEdge(me: MicroEdge, c: Facts, premise: PremiseKey, statementEdge: Boolean,

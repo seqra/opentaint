@@ -17,7 +17,7 @@ class ReferenceAlgebra(
     sourceHit: (CommonInst, MicroEdge) -> Unit = { _, _ -> },
     private val manager: ApManager,
     private val historicalRun1: Boolean = false,
-) : FactAlgebra<Set<Pattern>, Conclusion> {
+) : EdgeFactAlgebra<Set<Pattern>, Conclusion> {
     private val onRequest = request
     private val seedAllows = allowsSource
     private val onHit = sourceHit
@@ -89,7 +89,7 @@ class FormsReference(
     private val ops: ApOps,
     // This independent reference default keeps its established GROUP algebra.
     // The production driver passes its selected run-1 mode explicitly.
-    algebra: ReferenceAlgebra = ReferenceAlgebra(ApMode(run1 = true, Direction.FORWARD,
+    private val algebra: ReferenceAlgebra = ReferenceAlgebra(ApMode(run1 = true, Direction.FORWARD,
         fieldLimit = Int.MAX_VALUE, markMode = MarkMode.GROUP),
         manager = ops.manager),
     private val run1AliasAdmission: Boolean = algebra.run1,
@@ -109,7 +109,7 @@ class FormsReference(
         when (mode) {
             Mode.STATEMENT -> applier.statement(s, premise, c, at, { _, x -> add(x) })
             Mode.STAGE -> applier.stage(s, premise, c, at) { _, x, _ -> add(x) }
-            Mode.GEN -> applier.gen(s.edges, premise, c) { _, x -> add(x) }
+            Mode.GEN -> algebra.gen(s.edges, premise, c) { _, x -> add(x) }
         }
     }
 

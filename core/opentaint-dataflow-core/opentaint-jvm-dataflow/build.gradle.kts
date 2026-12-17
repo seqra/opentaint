@@ -28,6 +28,8 @@ dependencies {
     implementation(Libs.fastutil)
 
     implementation(Libs.sarif4k)
+
+    testImplementation(testFixtures(project(":opentaint-dataflow")))
 }
 
 

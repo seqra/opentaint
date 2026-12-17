@@ -61,6 +61,10 @@ dependencies {
     implementation(Libs.antlr_runtime)
 
     testImplementation(Libs.mockk)
+    // The included build publishes its fixtures under the project coordinates (group org.opentaint).
+    testImplementation("org.opentaint.opentaint-dataflow-core:opentaint-dataflow") {
+        capabilities { requireCapability("org.opentaint:opentaint-dataflow-test-fixtures") }
+    }
     testImplementation(JunitDependencies.Libs.junit_jupiter_params)
     implementation(Libs.logback)
     implementation(Libs.jdot)

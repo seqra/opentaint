@@ -1,5 +1,6 @@
 package org.opentaint.dataflow.jvm.bidi
 
+import org.opentaint.dataflow.bidi.interp.EdgeFactAlgebra
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.ClassStaticAccessor
 import org.opentaint.dataflow.ap.ifds.ElementAccessor
@@ -356,7 +357,7 @@ class JIRLoweredCleanerEffectTest : BasicTestUtils() {
             override fun result(f: Facts) { results += f }
             override fun markRequest(mark: TaintMark) { treeRequests += mark }
         }
-        val applier = FormApplier(object : FactAlgebra<Set<Pattern>, Facts> {
+        val applier = FormApplier(object : EdgeFactAlgebra<Set<Pattern>, Facts> {
             override fun base(c: Facts) = c.base
             override fun filter(c: Facts, filter: TypeFilter) = ops.filter(c, filter)
             override fun applyEdge(me: MicroEdge, c: Facts, premise: Set<Pattern>, statementEdge: Boolean,

@@ -26,8 +26,9 @@ internal class EngineAlgebra(private val core: BlockRunState) : FactAlgebra<Prem
         return c.base
     }
     override fun filter(c: Facts, filter: TypeFilter): Facts? = core.ops.filter(c, filter)
-    override fun applyEdge(me: MicroEdge, c: Facts, premise: PremiseKey, statementEdge: Boolean,
-                           out: ResultSink) {
+    /** GEN applies one edge outside a statement (the test driver of GEN calls it). */
+    fun applyEdge(me: MicroEdge, c: Facts, premise: PremiseKey, statementEdge: Boolean,
+                  out: ResultSink) {
         if (!RuntimeDataDomain.packet(premise, c) || !RuntimeDataDomain.producer(me) || disabledStaticEdge(me)) return
         core.ops.applyEdge(c, premise, me.edge, statementEdge, core.mode,
             core.collect(premise, c, out), may = me.may, ruleAssignment = me.isSource || me.actionId != null,
@@ -59,14 +60,6 @@ internal class EngineAlgebra(private val core: BlockRunState) : FactAlgebra<Prem
         }
         core.emitOperationResult(operationInput, write, result, out)
     }
-
-    override fun sourcePredicate(source: SourceRuleOccurrence, premise: PremiseKey, c: Facts, node: CommonInst,
-                                 statementEdge: Boolean, out: ResultSink) {
-        core.localServices.sourcePredicate(source, premise, c, node, statementEdge, out)
-    }
-
-    override fun sourcePredicateAt(source: SourceRuleOccurrence, premise: PremiseKey, c: Facts, at: Place, out: ResultSink) =
-        core.localServices.sourcePredicateAt(source, premise, c, at.node, at.statementEdge, input(at, premise, c), out)
 
     override fun sourcePredicateActionsAt(source: SourceRuleOccurrence, premise: PremiseKey, c: Facts, at: Place,
                                           out: (PremiseKey, Facts, org.opentaint.dataflow.bidi.interp.ActionId?) -> Unit) =

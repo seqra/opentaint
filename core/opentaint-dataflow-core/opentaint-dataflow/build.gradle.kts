@@ -5,6 +5,7 @@ import org.opentaint.common.KotlinDependency
 plugins {
     id("kotlin-conventions")
     kotlinSerialization()
+    `java-test-fixtures`
 }
 
 dependencies {
@@ -22,3 +23,8 @@ dependencies {
     implementation(Libs.fastutil)
     implementation(Libs.jdot)
 }
+
+// The test oracles and fixtures (Part V R5 (b)) are used only by the tests; they are not published.
+val javaComponent = components["java"] as AdhocComponentWithVariants
+javaComponent.withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
+javaComponent.withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }
