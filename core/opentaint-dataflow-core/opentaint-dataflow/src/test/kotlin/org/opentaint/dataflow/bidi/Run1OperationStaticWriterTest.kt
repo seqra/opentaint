@@ -65,7 +65,7 @@ class Run1OperationStaticWriterTest {
         assertTrue(t.f.publications.flatten().none { it.premise === t.initial })
     }
 
-    @Test fun `a promoted summary cannot suppress the first equal local writer`() = Fixture().use { t ->
+    @Test fun `a promoted summary cannot suppress the first equal local writer`(): Unit = Fixture().use { t ->
         val value = t.flow()
         t.actor.routeStaticResultToExit(t.f.inst(1), t.initial, value)
         t.local(value)

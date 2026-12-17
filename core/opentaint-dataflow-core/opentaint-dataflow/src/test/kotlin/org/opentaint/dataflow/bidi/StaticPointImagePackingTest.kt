@@ -131,7 +131,7 @@ class StaticPointImagePackingTest {
     }
 
     @Disabled("Part V R7 GROUP: FULL differs from the GROUP pin (builds GROUP selector facts; FULL rejects them); reported")
-    @Test fun `late images join queued answers and partial answers retain only their own groups`() = Fixture().use { t ->
+    @Test fun `late images join queued answers and partial answers retain only their own groups`(): Unit = Fixture().use { t ->
         val a = t.input(t.flow(listOf(listOf(t.f.field("a")))))
         val b = t.input(t.flow(listOf(listOf(t.f.field("b")))))
         t.directory.request(a, t.f.manager.marks.atomsFor(GroupSet(intArrayOf(t.group.value, t.otherGroup.value))))
