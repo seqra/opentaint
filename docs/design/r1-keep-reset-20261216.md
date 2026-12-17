@@ -358,3 +358,27 @@ Data: `r1/reset/s1/kdx.md`; branch `proto/s1-kdx-20261217` (`2a7817f7b`). OFF an
 The user's direction says "keep demand edges, transitively for all callees". Class P is that gap. Next: an ablation
 (keep the input pairs of every method below the callee, over-approximate) and a paper check of the precise form (a
 hand-off pair carries the pairs of the callee rows that made its D row; the keep follows them).
+
+## 19. Transitive keep: KDX-TC restores every loss; the lineage form fits
+
+Data: `r1/reset/s1/kdx-tc.md`; branch `proto/s1-kdx-tc-20261217` (`1ac0135c3`; ablation switch `OPENTAINT_S1_KD_TC=1`:
+at each KD keep, also keep every input pair of each method reachable from the callee in the call graph).
+
+| Arm vs OFF (3,916 programs) | lost | gained | end later (+2 runs, equal report) | run limit |
+| --- | --- | --- | --- | --- |
+| KDX | 725 | 0 | 35 | 50 |
+| KDX-TC | 0 | 0 | 53 | 51 (= OFF) |
+
+* CEX1-3, ES-S5 (1,759 programs, 0 differences from OFF), WordChunkGapSearchTest: as OFF. Acyclic: 2-4 runs earlier
+  than OFF. R1: the start sets equal OFF in every run (KD-T drops every kept row there).
+* Class N comes back by another path: the kept pair of the method below lets its F5 forward body run again (OFF reads
+  the B4 record as a view instead).
+* Later ends (53): the kept row takes its exit from the F3 pair (2 fields); OFF's PJ row has the B4 exit (3 fields).
+* Lineage (paper check with the read prints, all 725 programs): each of the 967 needed pairs of a method below the
+  callee has a chain `callee pair <- callee F3 D row <- ROW or PR read of the method's D row at a call <- method pair`
+  to a pair that KD kept (up to 2 reads deep; no VIEW link). All 1,311 KD-TC rows that survive KD-T have such a chain.
+  So the precise form is: a hand-off pair carries the pairs of the rows that contributed to its D row; KD keep follows
+  them transitively. The engine does not record contributors today; this check is necessary evidence, not a proof.
+
+The call-graph closure of KDX-TC is an ablation only (on a project it keeps far too much). The candidate rule is
+KDL = KDX + contributor lineage (not built).
