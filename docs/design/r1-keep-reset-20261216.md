@@ -420,3 +420,25 @@ each JVM). One launch per project.
 * Late demand edges on Stirling-PDF: F11 3,616 (ON 2,975, PJ/PR/K8 6,743).
 * Full dataflow suite (3,182 tests): 21 failures, none only in KDX; the 5 ON recall losses pass; R1 deep as OFF;
   PjAcyclicEndVariants: 8 end pins fail, every one an earlier end with an equal report.
+
+## 22. S3 result: the real volume of late PJ starts
+
+Data: `r1/reset/s3/README.md`; census branch `proto/s3-pj-census-20261217`. Six census launches of OFF (OWASP 1,
+Stirling-PDF 3, Conductor 2); ends and SARIF equal to the OFF control, except one Stirling-PDF launch that did not stall.
+
+* OWASP: no PJ visit in runs 4-7.
+* Most late PJ keys are twins (a non-PJ cell makes the same start; PJ adds no work): Stirling-PDF 885 of 927,
+  Conductor 701-716 of 949-964.
+* PJ-only starts at method level, runs >= 4: Stirling-PDF 17 and 42 (with an N row 7 and 10), Conductor 248 (with an
+  N row 33, only D rows 90, no row 125).
+* Their share of late work: 0.08-1.0 % of the steps at method level; with PJ-only loop starts 6.3 % (Stirling-PDF) and
+  1.6 % (Conductor); with the work they cause 1.8-7.4 % (one run 12.8 %). Hand-off pairs only from PJ-only origins:
+  2.2-2.5 % (Stirling-PDF), 5.1 % (Conductor). Conductor B6 at the deadline: 27.6-36.7 % of the nodes exist only
+  because of late PJ (21.7-27.0 % of the loop replay time).
+* KI1: the stalling starts are real (no PJ start on their path; `decodeMimeHeader` loop 2:80 from the ZERO start of
+  `EmlToPdf#convertEmlToHtml`); 83 % of the stalled replay's record reads (98 % of its read time) come from records
+  that do not depend on late PJ. One launch with late PJ did not stall. Count so far: with late PJ 7 of 8 launches
+  stall; without late PJ (ON 2, KDX 1, 15 Dec 1) 0 of 4. The association is strong; the mechanism is not shown.
+
+So on the reference projects, late PJ-only analysis is a small part of the late work (except Conductor B6), but it is
+associated with KI1.
