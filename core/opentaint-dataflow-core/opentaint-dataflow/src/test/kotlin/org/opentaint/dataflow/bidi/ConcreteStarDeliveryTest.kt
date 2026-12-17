@@ -21,7 +21,7 @@ class ConcreteStarDeliveryTest {
         val pub = Publication(j, result)
         val sub = Subscription(f.b, CallerRef(f.a, m.zero, Layer.NORMAL, f.inst(f.methodA, 2)), Layer.NORMAL, deep)
         val mode = ApMode(false, Direction.BACKWARD, 1)
-        val existingPublications = PublicationIndex(m, f.ops)
+        val existingPublications = PublicationIndex(m, f.ops, flowBacked = true)
         existingPublications.addAll(listOf(pub))
         assertTrue(existingPublications.candidates(sub, mode).any { it.first.premise === j && it.second == 0 })
         val existingInputs = CalleeSubscriptions(f.ops)

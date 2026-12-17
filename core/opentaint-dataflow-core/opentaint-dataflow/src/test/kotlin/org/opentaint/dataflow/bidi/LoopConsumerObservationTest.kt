@@ -34,8 +34,11 @@ class LoopConsumerObservationTest {
         targetSaved: Boolean = false,
         root: Boolean = false,
         publicBase: (AccessPathBase) -> Boolean = { true },
-    ) = LoopConsumerViews(scope, root, adjacent, repeat, { records.asSequence() }, { _, _ -> targets.asSequence() },
-        intersect, { _, _ -> acceptTarget }, { _, _ -> targetSaved }, publicBase)
+    ) = LoopConsumerViews(scope, root, { records.asSequence() }, { _, _ -> targets.asSequence() },
+        intersect, { _, _ -> acceptTarget }, { _, _ -> targetSaved }, publicBase,
+        admissionBundle = { actual -> LoopAdmissionBundle(
+            { adjacent(actual).map { LoopLabelledAdmission(scope, LoopAdmissionFamily.ADJACENT, it) } },
+            { repeat(actual).map { LoopLabelledAdmission(scope, LoopAdmissionFamily.REPEAT, it) } }) })
 
     @Test
     fun `observer exhausts all three consumers and preserves original scope and actual exit`() {
@@ -45,7 +48,7 @@ class LoopConsumerObservationTest {
         var repeatCalls = 0
         val expected = AdmittedInitial(original, Layer.NORMAL)
         val observer = LoopConsumerObservation(ops, mode, views(
-            records = listOf(LoopObservedRecord(row, PortId(10)), LoopObservedRecord(row, PortId(11))),
+            records = listOf(LoopObservedRecord(row, PortId(10), SavedRecordSelection(row)), LoopObservedRecord(row, PortId(11), SavedRecordSelection(row))),
             adjacent = { nextCalls++; setOf(expected) }, repeat = { repeatCalls++; setOf(expected) }))
         val observed = observer.observe(original, fixture.fact(x, mark = t))
         assertEquals(setOf(expected), observed.adjacentInitials)
@@ -64,7 +67,7 @@ class LoopConsumerObservationTest {
         val row = Record(fixture.method, Direction.FORWARD, savedInitial,
             fixture.fact(ret, tail = Tail.STAR, mark = MarkSlot.STAR))
         var called = false
-        val observer = LoopConsumerObservation(ops, mode, views(records = listOf(LoopObservedRecord(row, PortId(9))),
+        val observer = LoopConsumerObservation(ops, mode, views(records = listOf(LoopObservedRecord(row, PortId(9), SavedRecordSelection(row))),
             intersect = { exit, initial, result ->
                 called = true
                 assertEquals(PortId(9), exit)
@@ -84,7 +87,7 @@ class LoopConsumerObservationTest {
         val initial = ap.initial(fixture.pattern(x, mark = t))
         val local = AccessPathBase.LocalVar.create(12)
         val row = Record(fixture.method, Direction.FORWARD, initial, fixture.fact(local, mark = t))
-        val records = listOf(LoopObservedRecord(row, PortId(9)))
+        val records = listOf(LoopObservedRecord(row, PortId(9), SavedRecordSelection(row)))
         val publicOnly: (AccessPathBase) -> Boolean = { it !is AccessPathBase.LocalVar }
         val input = fixture.fact(x, mark = t)
         val internal = LoopConsumerObservation(ops, mode, views(records, publicBase = publicOnly)).observe(initial, input)
@@ -98,12 +101,12 @@ class LoopConsumerObservationTest {
         val initial = ap.initial(fixture.pattern(x, tail = Tail.ANY_TAINT, mark = t,
             exclusion = ExclusionSet.of(f)))
         val record = Record(fixture.method, Direction.FORWARD, initial, fixture.fact(ret, mark = t))
-        val observer = LoopConsumerObservation(ops, mode, views(records = listOf(LoopObservedRecord(record, PortId(9)))))
+        val observer = LoopConsumerObservation(ops, mode, views(records = listOf(LoopObservedRecord(record, PortId(9), SavedRecordSelection(record)))))
         assertTrue(observer.observe(ap.zero, fixture.fact(x, mark = u)).isEmpty)
         assertTrue(observer.observe(ap.zero, fixture.fact(x, listOf(f), Tail.ANY_TAINT, t)).isEmpty)
         val wrongBase = Record(fixture.method, Direction.FORWARD,
             ap.initial(fixture.pattern(ret, mark = t)), fixture.fact(ret, mark = t))
-        assertTrue(LoopConsumerObservation(ops, mode, views(records = listOf(LoopObservedRecord(wrongBase, PortId(9)))))
+        assertTrue(LoopConsumerObservation(ops, mode, views(records = listOf(LoopObservedRecord(wrongBase, PortId(9), SavedRecordSelection(wrongBase)))))
             .observe(ap.zero, fixture.fact(x, mark = t)).isEmpty)
     }
 
@@ -113,7 +116,7 @@ class LoopConsumerObservationTest {
         val original = ap.initial(fixture.pattern(ret, mark = t))
         val input = fixture.fact(ret, mark = t)
         val backward = ApMode(false, Direction.BACKWARD, 5)
-        val records = listOf(LoopObservedRecord(source, PortId(9)))
+        val records = listOf(LoopObservedRecord(source, PortId(9), SavedRecordSelection(source)))
         assertTrue(LoopConsumerObservation(ops, backward, views(records, acceptTarget = false)).observe(original, input).isEmpty)
         val accepted = LoopConsumerObservation(ops, backward, views(records, acceptTarget = true)).observe(original, input)
         assertEquals(setOf<LoopEnclosingResult>(LoopEnclosingResult.Terminal(scope, PortId(9), original,
@@ -142,7 +145,7 @@ class LoopConsumerObservationTest {
         val result = fixture.fact(ret, listOf(g), mark = t) as TaintTree
         val plain = Record(fixture.method, Direction.FORWARD, initial, result)
         val protected = Record(fixture.method, Direction.FORWARD, initial, result.withProtection(result.root))
-        val records = listOf(LoopObservedRecord(plain, PortId(9)), LoopObservedRecord(protected, PortId(9)))
+        val records = listOf(LoopObservedRecord(plain, PortId(9), SavedRecordSelection(plain)), LoopObservedRecord(protected, PortId(9), SavedRecordSelection(protected)))
         val signature = LoopConsumerObservation(ops, mode, views(records)).observe(initial, fixture.fact(x, mark = t))
         val members = signature.enclosingResults.map { (it as LoopEnclosingResult.Data).member }
         assertEquals(2, members.size)

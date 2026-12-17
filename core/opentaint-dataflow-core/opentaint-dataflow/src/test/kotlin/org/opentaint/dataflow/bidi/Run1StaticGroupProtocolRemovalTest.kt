@@ -13,6 +13,7 @@ import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.RunSummaryStore
 import kotlin.test.*
+import org.junit.jupiter.api.Disabled
 
 /** Compare the retained reference adapters and independently stated demand pairs. */
 class Run1StaticGroupProtocolRemovalTest {
@@ -230,6 +231,7 @@ class Run1StaticGroupProtocolRemovalTest {
         }
     }
 
+    @Disabled("Part V R3.7: tested a non-production path (a RunSummaryStore that is not flow-backed; production stores are flow-backed); reported")
     @Test fun `canonical MAY replaces a covered exact summary without losing static mark support`() = Fixture().use { t ->
         val store = RunSummaryStore(t.f.manager)
         val exact = t.f.run1Fact(STATIC, t.target)

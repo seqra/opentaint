@@ -100,7 +100,7 @@ class KilledStaticWriteStoreTest {
         val flowOrigin = original(MarkSlot.STAR)
         val marked = value()
         val flow = value(MarkSlot.STAR)
-        val common = RunSummaryStore(ap, flowBacked = true)
+        val common = RunSummaryStore(ap)
         store.observe(markedOrigin, marked)
         common.addAdmitted(markedOrigin, marked)
         assertTrue(common.all().any { it.first === markedOrigin })

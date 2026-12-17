@@ -267,7 +267,7 @@ class ProductionSchedule(
         }
         val publications = LinkedHashSet<ObservedEdge>()
         for ((method, storage) in storages) {
-            for ((premise, group) in publicationGroups(storage)) for (facts in group.all())
+            for ((premise, facts) in publicationRows(storage))
                 publications += observedEdges(shared.ops, method, premise, facts)
         }
         val witnesses = vulnerabilities.witnessesOf(config.index).map { (key, witness) ->
@@ -281,11 +281,10 @@ class ProductionSchedule(
     /** Read the settled native union after all callbacks drain, before run()'s
      * finally closes these custom schedule owners. Never read a sealed index or
      * replace this oracle with an append history of published deltas. */
-    @Suppress("UNCHECKED_CAST")
-    private fun publicationGroups(storage: SummaryStorage): Map<PremiseKey, ConclusionGroup> {
+    private fun publicationRows(storage: SummaryStorage): Sequence<Pair<PremiseKey, Facts>> {
         val indexField = SummaryStorage::class.java.getDeclaredField("publishedIndex").apply { isAccessible = true }
         val index = indexField.get(storage) as PublicationIndex
-        val valuesField = PublicationIndex::class.java.getDeclaredField("merged").apply { isAccessible = true }
-        return valuesField.get(index) as Map<PremiseKey, ConclusionGroup>
+        val valuesField = PublicationIndex::class.java.getDeclaredField("backed").apply { isAccessible = true }
+        return (valuesField.get(index) as FlowBackedSummaries).all()
     }
 }

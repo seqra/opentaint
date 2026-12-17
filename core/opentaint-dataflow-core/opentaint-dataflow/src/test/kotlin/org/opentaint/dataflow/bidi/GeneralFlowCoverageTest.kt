@@ -60,7 +60,7 @@ class GeneralFlowCoverageTest {
             val counterpart = checkNotNull(flowInitialForCoverage(m, i))
             assertEquals(tail, counterpart.tail)
             assertEquals(inputE, counterpart.exclusion)
-            val store = RunSummaryStore(m, flowBacked = true)
+            val store = RunSummaryStore(m)
             if (flowFirst) store.addAdmitted(counterpart, flow())
             store.addAdmitted(i, marked(atom = atom))
             if (!flowFirst) store.addAdmitted(counterpart, flow())

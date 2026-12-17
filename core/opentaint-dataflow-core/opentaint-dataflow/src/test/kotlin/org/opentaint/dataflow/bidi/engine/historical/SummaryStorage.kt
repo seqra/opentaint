@@ -23,7 +23,7 @@ class SummaryStorage(
         this(method, ap, ops, steps, MapFrozenRequestBase(precomputedRequests), statistics)
 
     private val lock = Any()
-    private val published = PublicationIndex(ap, ops)
+    private val published = PublicationIndex(ap, ops, flowBacked = true)
     private val subscribers = LinkedHashSet<SubscriptionManager>()
     private val requests = RequestStorage(precomputedRequests)
 

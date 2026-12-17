@@ -59,7 +59,7 @@ class RuntimeDataDomainTest {
         assertFalse(initials.add(invalid))
         assertTrue(initials.all().isEmpty())
         val edges = MethodEdgeStore(m, fixture.method, fixture.lm, 1)
-        val summaries = RunSummaryStore(m, flowBacked = true)
+        val summaries = RunSummaryStore(m)
         for ((premise, value) in listOf(invalid to normal, initial() to constant,
             m.premiseOf(listOf(initial(), invalid)) to normal)) {
             assertNull(edges.add(fixture.inst(1), premise, value))

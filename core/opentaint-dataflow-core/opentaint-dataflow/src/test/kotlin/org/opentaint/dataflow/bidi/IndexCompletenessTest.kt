@@ -145,7 +145,7 @@ class IndexCompletenessTest {
         for (reverse in listOf(false, true)) {
             val orderedPubs = if (reverse) pubs.reversed() else pubs
             val orderedRequests = if (reverse) requests.reversed() else requests
-            val published = PublicationIndex(f.manager, f.ops)
+            val published = PublicationIndex(f.manager, f.ops, flowBacked = true)
             assertEquals(orderedPubs, published.addAll(orderedPubs))
             val subscriptions = CalleeSubscriptions(f.ops)
             val parts = orderedRequests.mapNotNull(subscriptions::add)
@@ -175,7 +175,7 @@ class IndexCompletenessTest {
         val pubs = premises.mapIndexed { i, pr -> Publication(pr,
             f.fact(base = y, path = listOf(f.field("out-$i")), mark = if (pr.isFlow) MarkSlot.STAR else t,
                 tail = if (pr.isFlow) Tail.STAR else Tail.EXACT)) }
-        val index = PublicationIndex(f.manager, f.ops)
+        val index = PublicationIndex(f.manager, f.ops, flowBacked = true)
         assertEquals(pubs, index.addAll(pubs))
         val parts = listOf(f.fact(), f.fact(path = listOf(a)), f.fact(path = listOf(a, b)),
             f.fact(path = listOf(b)), f.fact(path = listOf(a), mark = u),
@@ -361,7 +361,7 @@ class IndexCompletenessTest {
         val a = f.field("a")
         val b = f.field("b")
         val c = f.field("c")
-        val index = PublicationIndex(f.manager, f.ops)
+        val index = PublicationIndex(f.manager, f.ops, flowBacked = true)
         val j = initial(f)
         val first = Publication(j, f.fact(base = y, path = listOf(a)))
         val second = Publication(j, f.fact(base = y, path = listOf(b)))
@@ -492,7 +492,7 @@ class IndexCompletenessTest {
             branches.mapIndexed { i, branch -> sub(f, f.fact(path = listOf(branch)), i + 2) } +
             sub(f, f.fact(path = listOf(f.field("fresh-unindexed"))), 40)
         verifyBoth(f, pubs, parts)
-        val index = PublicationIndex(f.manager, f.ops)
+        val index = PublicationIndex(f.manager, f.ops, flowBacked = true)
         index.addAll(pubs)
         for (mode in modes) assertEquals(branches.size,
             index.candidates(wide, mode).count { it.first.premise === multi }, "Each member keeps the complete ND key")
@@ -511,7 +511,7 @@ class IndexCompletenessTest {
             concrete to f.fact(base = AccessPathBase.CleanerTemporary(), layer = layer),
             flow to f.fact(base = AccessPathBase.CleanerTemporary(), tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
                 mark = MarkSlot.STAR, layer = layer))) {
-            val index = PublicationIndex(f.manager, f.ops)
+            val index = PublicationIndex(f.manager, f.ops, flowBacked = true)
             assertFailsWith<IllegalStateException> { index.addAll(listOf(Publication(pr, bad))) }
             val good = Publication(pr, if (pr.isFlow) f.fact(base = y, tail = if (layer == Layer.NORMAL) Tail.STAR else Tail.ANY,
                 mark = MarkSlot.STAR, layer = layer) else f.fact(base = y, layer = layer))
@@ -556,7 +556,7 @@ class IndexCompletenessTest {
         val f = StoreFixtures()
         val pub = Publication(initial(f), f.fact(base = y))
         val part = sub(f, f.fact())
-        val publications = PublicationIndex(f.manager, f.ops)
+        val publications = PublicationIndex(f.manager, f.ops, flowBacked = true)
         val subscriptions = CalleeSubscriptions(f.ops)
         f.cancellation.cancel()
         assertFailsWith<Cancellation.Cancelled> { publications.addAll(listOf(pub)) }
@@ -610,7 +610,7 @@ class IndexCompletenessTest {
         val path = List(32768) { a }
         val pub = Publication(initial(f, path, Tail.EXACT), f.fact(base = y))
         val part = sub(f, f.fact(path = path))
-        val publications = PublicationIndex(f.manager, f.ops)
+        val publications = PublicationIndex(f.manager, f.ops, flowBacked = true)
         val subscriptions = CalleeSubscriptions(f.ops)
         assertEquals(listOf(pub), publications.addAll(listOf(pub)))
         assertEquals(part, subscriptions.add(part))

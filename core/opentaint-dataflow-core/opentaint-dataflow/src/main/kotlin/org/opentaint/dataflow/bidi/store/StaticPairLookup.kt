@@ -10,7 +10,7 @@ internal class StaticPairLookup(private val ap: ApManager, private val completio
     /** The terminal has no AP output. Each visited input is one complete path's origin. */
     fun walkTargetOrigins(method: MethodKey, visible: Boolean, offer: (Pattern) -> Boolean): Boolean {
         if (visible) stats?.add(11)
-        val view = if (visible) completion.visible(method) else completion.local(method)
+        val view = (if (visible) completion.visible(method) else completion.local(method)) as C5StaticDemandView
         val pending = ArrayDeque<Pattern>()
         val seen = HashSet<Pattern>()
         fun admit(input: Pattern) {
@@ -44,7 +44,7 @@ internal class StaticPairLookup(private val ap: ApManager, private val completio
     fun walk(method: MethodKey, original: PremiseKey, outputs: List<Pattern>, visible: Boolean,
              offer: (InitialAp, DemandPattern) -> Unit, covered: () -> Boolean) {
         if (visible) stats?.add(11)
-        val view = if (visible) completion.visible(method) else completion.local(method)
+        val view = (if (visible) completion.visible(method) else completion.local(method)) as C5StaticDemandView
         original.forEachMember { member ->
             val targetLabels = outputCovering(member.toPattern(), ap.marks)
             val fullOriginal = (targetLabels as? StaticLabelSelection.OutputCovers)?.actual is StaticMarkSelector.Full

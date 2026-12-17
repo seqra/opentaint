@@ -124,7 +124,7 @@ class StaticSelectorIndexTest {
         val all = view.targets(f.static(f.b)).toList()
         var tested = 0
         val selection = StaticRowQuery(StaticLabelSelection.OutputCovers(checkNotNull(f.ap.marks.staticSelector(f.t))))
-        val actual = view.selectedTargets(f.static(f.b), false, selection, StaticCandidateFilter { _, _, _ ->
+        val actual = (view as C5StaticDemandView).selectedTargets(f.static(f.b), false, selection, StaticCandidateFilter { _, _, _ ->
             tested++; true
         }).toList()
         assertEquals(all.filter { it.marks == GuidanceMarks.Flow || (it.marks as GuidanceMarks.Mapped).output == f.t }, actual)
@@ -144,7 +144,7 @@ class StaticSelectorIndexTest {
         val view = snapshot.local(f.f.a)
         var tested = 0
         val query = StaticRowQuery(StaticLabelSelection.OutputCovers(checkNotNull(f.ap.marks.staticSelector(marks[7]))))
-        val selected = view.selectedTargets(f.static(f.b), false, query,
+        val selected = (view as C5StaticDemandView).selectedTargets(f.static(f.b), false, query,
             StaticCandidateFilter { _, _, _ -> tested++; true }).toList()
         assertEquals(401, view.targets(f.static(f.b)).count())
         assertEquals(21, tested)
@@ -159,7 +159,7 @@ class StaticSelectorIndexTest {
             addSeed(f.f.a, f.static(f.a, f.mark(f.t)), f.static(f.b, f.mark(f.t)))
         }.build()
         var tested = 0
-        val rows = snapshot.local(f.f.a).selectedTargets(f.static(f.b), false,
+        val rows = (snapshot.local(f.f.a) as C5StaticDemandView).selectedTargets(f.static(f.b), false,
             StaticRowQuery(StaticLabelSelection.All, mappedGeometryAllowed = { false }),
             StaticCandidateFilter { _, _, _ -> tested++; true }).toList()
         assertEquals(1, tested)

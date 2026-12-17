@@ -20,7 +20,7 @@ class FlowBackedOwnersTest {
         val other = pack(leaf(p(g), Tail.ANY, mu, Layer.DEMAND, base = y)) as TaintTree
         val root = m.taintAlg.mergeAdd(m.taintAlg.mergeAdd(any.root, exact.root), other.root)
         val mixed = m.taintTree(y, Layer.DEMAND, root, anyTail = Tail.ANY, nonSubsumable = exact.root)
-        val store = RunSummaryStore(m, flowBacked = true)
+        val store = RunSummaryStore(m)
         assertTrue(store.addAdmittedAll(key, mixed).isNotEmpty())
         assertEquals(setOf(leaf(p(f), Tail.ANY, mt, Layer.DEMAND, base = y),
             leaf(p(f, h), Tail.EXACT, mt, Layer.DEMAND, base = y),
@@ -68,7 +68,7 @@ class FlowBackedOwnersTest {
         val markedNormal = m.taintTree(y, Layer.NORMAL,
             (pack(leaf(p(f), Tail.STAR, mt, Layer.DEMAND, base = y)) as TaintTree).root, anyTail = Tail.STAR)
         val markedDemand = markedNormal.withLayer(Layer.DEMAND)
-        val store = RunSummaryStore(m, flowBacked = true)
+        val store = RunSummaryStore(m)
         store.addAdmitted(key, markedNormal)
         store.addAdmitted(key, markedDemand)
         store.addAdmitted(otherKey, markedDemand)

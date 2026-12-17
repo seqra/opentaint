@@ -37,7 +37,7 @@ class CorrelatedConcreteEngineTest {
     @Test fun `normal FLOW record retains input and output exclusions and reverses both`(): Unit = with(v) {
         val initial = premise(tail = Tail.STAR, mark = MarkSlot.STAR, e = ex(f))
         val output = fixture.fact(base = y, tail = Tail.STAR, mark = MarkSlot.STAR, exclusion = ex(g))
-        val summaries = RunSummaryStore(m, flowBacked = true)
+        val summaries = RunSummaryStore(m)
         assertNotNull(summaries.addAdmitted(initial, output))
         val records = PersistentRecordStore(m)
         records.persist(Direction.FORWARD, sequenceOf(fixture.method to summaries))

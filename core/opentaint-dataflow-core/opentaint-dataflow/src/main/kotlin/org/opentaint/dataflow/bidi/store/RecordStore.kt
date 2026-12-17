@@ -104,14 +104,11 @@ interface RecordStore {
     fun add(record: Record)
     fun byEntry(method: MethodKey, addedFact: Pattern): Sequence<Record>
     fun byExit(method: MethodKey, fact: Pattern): Sequence<Record>
-    fun byEntry(method: MethodKey, scope: BlockScope, addedFact: Pattern): Sequence<Record> = emptySequence()
-    fun byExit(method: MethodKey, scope: BlockScope, fact: Pattern): Sequence<Record> = emptySequence()
-    fun byExitPositions(method: MethodKey, scope: BlockScope, fact: Pattern): List<RecordOutputPosition>? = null
+    fun byEntry(method: MethodKey, scope: BlockScope, addedFact: Pattern): Sequence<Record>
+    fun byExitPositions(method: MethodKey, scope: BlockScope, fact: Pattern): List<RecordOutputPosition>
     fun view(): RecordStore
     fun persist(direction: Direction, summaries: Sequence<Pair<MethodKey, RunSummaryStore>>)
-    fun persistScoped(direction: Direction, summaries: Sequence<ScopedRunSummary>) {
-        check(!summaries.iterator().hasNext()) { "This record store does not support scoped persistence" }
-    }
+    fun persistScoped(direction: Direction, summaries: Sequence<ScopedRunSummary>)
 }
 
 data class ScopedRunSummary(val key: ScopedSummaryKey, val summaries: RunSummaryStore)
@@ -202,12 +199,6 @@ class PersistentRecordStore(private val m: ApManager) : RecordStore {
 
     override fun byEntry(method: MethodKey, scope: BlockScope, addedFact: Pattern): Sequence<Record> =
         scopedCandidates(scopedEntry[ScopedIndexKey(method, scope.block, scope.entry)], addedFact)
-
-    override fun byExit(method: MethodKey, scope: BlockScope, fact: Pattern): Sequence<Record> =
-        sequence {
-            val seen = HashSet<Record>()
-            for (position in byExitPositions(method, scope, fact)) if (seen.add(position.record)) yield(position.record)
-        }
 
     override fun byExitPositions(method: MethodKey, scope: BlockScope, fact: Pattern): List<RecordOutputPosition> {
         m.cancellation.checkpoint()

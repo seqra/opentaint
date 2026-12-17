@@ -13,10 +13,9 @@ class SummaryStorage(
     ops: ApOps,
     private val steps: ProtocolSteps,
     private val statistics: Run1AbstractionStatistics? = null,
-    flowBacked: Boolean = false,
 ) {
     private val lock = Any()
-    private var publishedIndex: PublicationIndex? = PublicationIndex(ap, ops, flowBacked)
+    private var publishedIndex: PublicationIndex? = PublicationIndex(ap, ops, flowBacked = true)
     private val published get() = checkNotNull(publishedIndex) { "Summary storage is sealed" }
     private val subscribers = LinkedHashSet<SubscriptionManager>()
     private var requestRows: RequestStorage? = RequestStorage()
@@ -111,16 +110,5 @@ class SummaryStorage(
         publishedIndex = null
         requestRows = null
         subscribers.clear()
-    }
-
-    /** Borrow the existing subscriber index only after all runners join. The
-     * storage lock is released before inspecting caller-owned immutable inputs. */
-    internal fun visitJoinedInputs(writer: Publication, mode: ApMode, visit: (Subscription) -> Unit) {
-        check(mode.run1 && writer.premise is org.opentaint.dataflow.bidi.ap.InitialAp)
-        val recipients = synchronized(lock) { checkNotNull(publishedIndex) { "Summary storage is sealed" }; subscribers.toList() }
-        for (subscriber in recipients) {
-            ap.cancellation.checkpoint()
-            subscriber.visitJoinedInputs(method, writer, mode, visit)
-        }
     }
 }

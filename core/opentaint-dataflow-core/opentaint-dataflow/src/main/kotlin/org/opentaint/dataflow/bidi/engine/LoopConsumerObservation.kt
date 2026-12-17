@@ -8,9 +8,9 @@ import org.opentaint.dataflow.graph.PortId
 
 /** The router identifies the enclosing region's exit, preserving the saved row's actual port. */
 internal class LoopObservedRecord(val record: Record, val enclosingExit: PortId,
-                                  private val selection: SavedRecordSelection? = null) {
+                                  private val selection: SavedRecordSelection) {
     fun forEachReversedAt(actual: Facts, ops: ApOps, emit: (RecordLeafView, Boolean) -> Unit) =
-        (selection ?: SavedRecordSelection(record)).forEachReversedAt(actual, ops, emit)
+        selection.forEachReversedAt(actual, ops, emit)
 
     // Selected positions are an invocation annotation. Preserve the existing observation key.
     override fun equals(other: Any?): Boolean = other is LoopObservedRecord &&
@@ -31,17 +31,14 @@ internal sealed interface LoopEnclosingResult {
 internal class LoopConsumerViews(
     val enclosingScope: BlockScope,
     val enclosingIsRoot: Boolean,
-    val adjacentInitials: (Facts) -> Set<AdmittedInitial>,
-    val repeatInitials: (Facts) -> Set<AdmittedInitial>,
     val savedRecords: (Facts) -> Sequence<LoopObservedRecord>,
     val savedTargets: (PremiseKey, Facts) -> Sequence<LoopObservedTarget>,
     val intersectEnclosing: (PortId, PremiseKey, Facts) -> List<Facts>,
     val acceptsEnclosingTarget: (PortId, PremiseKey) -> Boolean,
     val hasSavedEnclosingTarget: (PremiseKey, ReportId) -> Boolean,
     val isPublicSummaryBase: (AccessPathBase) -> Boolean,
-    val labelledAdmissions: (Facts) -> Collection<LoopLabelledAdmission> = { emptyList() },
     val adjustEnclosingData: (PremiseKey, Facts) -> Facts? = { _, value -> value },
-    val admissionBundle: ((Facts) -> LoopAdmissionBundle)? = null,
+    val admissionBundle: (Facts) -> LoopAdmissionBundle,
     val keepEnclosingData: (PortId, Facts) -> Boolean = { _, _ -> true },
     val skipEmptyDataReplay: (PremiseKey, Facts, LoopObservedRecord) -> Boolean = { _, _, _ -> false },
     val probeAdmissions: ((Facts, Set<LoopAdmissionDescriptor>) -> LoopAdmissionProbe)? = null,
@@ -62,8 +59,8 @@ internal class LoopConsumerObservation(
                 completedBundle: LoopAdmissionBundle? = null): LoopObservation<LoopEnclosingResult> {
         val ap = ops.manager
         ap.cancellation.checkpoint()
-        val bundle = completedBundle ?: views.admissionBundle?.invoke(value)
-        val adjacent = bundle?.adjacent() ?: views.adjacentInitials(value)
+        val bundle = completedBundle ?: views.admissionBundle(value)
+        val adjacent = bundle.adjacent()
         val full = EnclosingResults(ops)
         fun sink(exit: PortId): LocalRelationOut = object : LocalRelationOut {
             override fun data(original: PremiseKey, value: Facts) {
@@ -114,8 +111,8 @@ internal class LoopConsumerObservation(
             if (saved.row.target is Target.NormalTarget && layer != Layer.NORMAL) continue
             sink(saved.enclosingExit).target(original, saved.row.target)
         }
-        val repeat = bundle?.repeat() ?: views.repeatInitials(value)
-        return LoopObservation(adjacent, full.freeze(), repeat, bundle?.labelled() ?: views.labelledAdmissions(value))
+        val repeat = bundle.repeat()
+        return LoopObservation(adjacent, full.freeze(), repeat, bundle.labelled())
     }
 }
 

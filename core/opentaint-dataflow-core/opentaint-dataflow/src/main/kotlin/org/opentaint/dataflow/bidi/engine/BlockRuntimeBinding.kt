@@ -33,10 +33,9 @@ internal interface BlockRuntimeBinding {
     fun routeStaticToExit(state: BlockRunState, node: CommonInst, original: PremiseKey, value: Facts)
     fun methodBoundary(state: BlockRunState, node: CommonInst, original: PremiseKey, value: Facts,
                        summary: Boolean)
-    fun keepLocalConclusion(exit: PortId, value: Facts): Boolean = true
     /** Query-only normalized C5. Null delegates to the native demand view. */
     fun intersectSummary(exit: PortId, original: PremiseKey, raw: Facts): List<Facts>? = null
-    fun prepareExit(exit: PortId, base: AccessPathBase): PreparedExit? = null
+    fun prepareExit(exit: PortId, base: AccessPathBase): PreparedExit
     fun deliveryStatistics(): BlockDeliveryStatistics? = null
 }
 

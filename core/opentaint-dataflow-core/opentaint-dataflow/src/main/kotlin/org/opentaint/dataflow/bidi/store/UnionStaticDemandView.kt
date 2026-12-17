@@ -23,12 +23,6 @@ private class UnionStaticDemandView(private val views: List<C5StaticDemandView>)
     override fun hasMarkedOutput(input: Pattern, mark: TaintMark) = views.any { it.hasMarkedOutput(input, mark) }
     override fun hasComposedEndpoints(initial: InitialAp, outputs: List<Pattern>) =
         views.any { it.hasComposedEndpoints(initial, outputs) }
-    override fun c5Targets(actual: Pattern, prefixesOnly: Boolean, keep: StaticCandidateFilter) =
-        union { it.c5Targets(actual, prefixesOnly, keep) }
-    override fun c5Incoming(input: Pattern, flowOnly: Boolean, keep: StaticCandidateFilter) =
-        union { it.c5Incoming(input, flowOnly, keep) }
-    override fun c5HasComposedEndpoints(initial: InitialAp, outputs: List<Pattern>, keepTarget: StaticCandidateFilter) =
-        views.any { it.c5HasComposedEndpoints(initial, outputs, keepTarget) }
     override fun selectedTargets(actual: Pattern, prefixesOnly: Boolean, query: StaticRowQuery, keep: StaticCandidateFilter) =
         union { it.selectedTargets(actual, prefixesOnly, query, keep) }
     override fun selectedIncoming(input: Pattern, query: StaticRowQuery, keep: StaticCandidateFilter) =

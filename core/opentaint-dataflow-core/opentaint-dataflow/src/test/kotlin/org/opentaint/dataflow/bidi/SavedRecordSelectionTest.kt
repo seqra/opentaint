@@ -28,7 +28,8 @@ class SavedRecordSelectionTest {
         val seen = LinkedHashSet<Record>()
         for (leaf in ops.leaves(actual)) {
             for (record in store.byEntry(f.method, reverseScope, leaf)) if (record.direction == direction) seen += record
-            for (record in store.byExit(f.method, reverseScope, leaf)) if (record.direction != direction) seen += record
+            for (position in store.byExitPositions(f.method, reverseScope, leaf))
+                if (position.record.direction != direction) seen += position.record
         }
         return seen.toList()
     }
@@ -61,27 +62,9 @@ class SavedRecordSelectionTest {
             assertEquals(reversed(selection.record,actual),views)
         }
         assertEquals(1L,stats.queries)
-        assertEquals(0L,stats.fallbackQueries)
         assertTrue(stats.reversedViews > 0)
         // Query metadata cannot change the observer's native record/exit identity.
-        assertEquals(LoopObservedRecord(first,exit),LoopObservedRecord(first,exit,selected.first { it.record === first }))
-    }
-
-    @Test fun `unknown position capability falls back as a complete reader without changing order`() {
-        val store=PersistentRecordStore(ap)
-        val record=Record(f.method,Direction.FORWARD,ap.initial(f.pattern(x,mark=t)),
-            ap.mergeAddDelta(f.fact(y,listOf(a),mark=t),f.fact(y,listOf(a,b),mark=u)).first,entry,exit)
-        store.add(record)
-        val unsupported=object:RecordStore by store.view() {
-            override fun byExitPositions(method:MethodKey,scope:BlockScope,fact:Pattern):List<RecordOutputPosition>?=null
-        }
-        val actual=f.fact(y,listOf(a),Tail.ANY,t)
-        val stats=SavedRecordSelectionStatistics()
-        val selected=selectSavedRecords(unsupported,f.method,reverseScope,actual,ops,Direction.BACKWARD,stats)
-        assertEquals(oracle(unsupported,actual,Direction.BACKWARD),selected.map { it.record })
-        val views=buildList { selected.single().forEachReversedAt(actual,ops) { view,protected -> add(view to protected) } }
-        assertEquals(reversed(record,actual),views)
-        assertEquals(1L,stats.fallbackQueries)
+        assertEquals(LoopObservedRecord(first,exit,SavedRecordSelection(first)),LoopObservedRecord(first,exit,selected.first { it.record === first }))
     }
 
     @Test fun `positional reverse selection preserves native FLOW exclusions and MUST views`() {

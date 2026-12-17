@@ -103,7 +103,7 @@ class StaticOwnerEligibilityTest {
         val view = snapshot.visible(f.key(root))
         root.hashCalls = 0
         val reject = StaticCandidateFilter { _, _, _ -> false }
-        assertTrue(view.filteredTargets(c("b", "T"), true, reject).none())
+        assertTrue((view as C5StaticDemandView).selectedTargets(c("b", "T"), true, StaticRowQuery.ALL, reject).none())
         assertEquals(0, root.hashCalls, "Rejected packed labels must not touch their owner sets")
         assertEquals(3, view.targets(c("b", "T")).count(), "Unfiltered C2 enumeration is unchanged")
         assertEquals(3, root.hashCalls, "Three exact outside-owner checks; graph membership uses immutable words")

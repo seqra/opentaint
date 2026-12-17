@@ -16,7 +16,7 @@ class ConditionalPublicationTest {
             val mark = MarkSlot.Concrete(f.ap.marks.group(f.ap.marks.groupOf(full)))
             val fact = f.fact(AccessPathBase.Return, mark = mark, layer = Layer.DEMAND)
             val publication = Publication(f.ap.zero, fact)
-            val index = PublicationIndex(f.ap, f.ops)
+            val index = PublicationIndex(f.ap, f.ops, flowBacked = true)
             assertEquals(listOf(publication), index.addAll(listOf(publication)))
             repeat(8) { assertTrue(index.addAll(listOf(publication)).isEmpty()) }
             val query = Subscription(method, CallerRef(method, f.ap.zero, Layer.NORMAL, f.inst(method, 0)),
@@ -35,7 +35,7 @@ class ConditionalPublicationTest {
             val mark = MarkSlot.Concrete(f.ap.marks.group(f.ap.marks.groupOf(full)))
             val left = f.fact(AccessPathBase.Return, listOf(f.field("left")), mark = mark, layer = Layer.DEMAND)
             val right = f.fact(AccessPathBase.Return, listOf(f.field("right")), mark = mark, layer = Layer.DEMAND)
-            val index = PublicationIndex(f.ap, f.ops)
+            val index = PublicationIndex(f.ap, f.ops, flowBacked = true)
             assertTrue(index.addAll(listOf(Publication(f.ap.zero, left))).isNotEmpty())
             assertTrue(index.addAll(listOf(Publication(f.ap.zero, right))).isNotEmpty())
             assertTrue(index.addAll(listOf(Publication(f.ap.zero, left), Publication(f.ap.zero, right))).isEmpty())

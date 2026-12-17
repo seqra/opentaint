@@ -309,14 +309,6 @@ class SubscriptionManager(port: SubscriptionPort) {
         }
     }
 
-    /** Joined, read-only view of the exact callee's existing current inputs.
-     * This path neither asks its port for a storage nor applies a live effect. */
-    internal fun visitJoinedInputs(callee: MethodKey, writer: Publication, mode: ApMode,
-                                   visit: (Subscription) -> Unit) {
-        checkNotNull(port) { "The caller subscriptions were already released" }
-        byCallee[callee]?.visitJoinedCandidates(writer, mode, visit)
-    }
-
     internal fun detachJoinedInputs(): JoinedCallerInputs {
         checkNotNull(port) { "Caller subscriptions were already released" }
         val owned = checkNotNull(inputDirectory) { "Caller inputs were already detached" }

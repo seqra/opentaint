@@ -44,7 +44,7 @@ class FlowBackedSameBaseTest {
         val taint = marked(listOf(emptyList(), listOf(f)))
         val cover = flow()
         for (flowFirst in listOf(false, true)) {
-            val store = RunSummaryStore(m, flowBacked = true)
+            val store = RunSummaryStore(m)
             val offers = if (flowFirst) listOf(abstract to cover, concrete to taint)
                 else listOf(concrete to taint, abstract to cover)
             for ((key, value) in offers) {
@@ -62,7 +62,7 @@ class FlowBackedSameBaseTest {
         val abstract = initial(listOf(f), MarkSlot.STAR)
         val taint = marked(listOf(listOf(f, g), listOf(h)))
         for (flowFirst in listOf(false, true)) {
-            val store = RunSummaryStore(m, flowBacked = true)
+            val store = RunSummaryStore(m)
             if (flowFirst) store.addAdmitted(abstract, flow())
             store.addAdmitted(concrete, taint)
             if (!flowFirst) store.addAdmitted(abstract, flow())
@@ -89,7 +89,7 @@ class FlowBackedSameBaseTest {
         val abstract = initial(mark = MarkSlot.STAR)
         val taint = marked(listOf(emptyList(), listOf(f, h), listOf(g)))
         for (flowFirst in listOf(false, true)) {
-            val store = RunSummaryStore(m, flowBacked = true)
+            val store = RunSummaryStore(m)
             if (flowFirst) store.addAdmitted(abstract, flow(listOf(listOf(f))))
             store.addAdmitted(concrete, taint)
             if (!flowFirst) store.addAdmitted(abstract, flow(listOf(listOf(f))))
@@ -102,7 +102,7 @@ class FlowBackedSameBaseTest {
     fun `same base exact and protected nonidentity outputs keep marked guidance`() {
         val concrete = initial()
         val abstract = initial(mark = MarkSlot.STAR)
-        val store = RunSummaryStore(m, flowBacked = true)
+        val store = RunSummaryStore(m)
         store.addAdmitted(abstract, flow())
         val exact = m.factsOf(PathFact(base, listOf(f), Tail.EXACT, MarkSlot.Concrete(t)),
             ExclusionSet.Empty, Layer.DEMAND)

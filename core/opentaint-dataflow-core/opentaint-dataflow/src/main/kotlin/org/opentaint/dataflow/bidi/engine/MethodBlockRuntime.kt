@@ -239,8 +239,6 @@ internal class MethodBlockRuntime(
         override val demand get() = e.demand
         override fun intersectSummary(exit: PortId, original: PremiseKey, raw: Facts): List<Facts>? =
             if (quantumQueries == null) null else intersect(e, exit, original, raw)
-        override fun keepLocalConclusion(exit: PortId, value: Facts): Boolean =
-            this@MethodBlockRuntime.keepLocalConclusion(exit, value)
         override fun prepareExit(exit: PortId, base: org.opentaint.dataflow.ap.ifds.AccessPathBase): PreparedExit {
             val prepared = preparedExits.getOrPrepare(e.scope, exit, base)
             if (base is org.opentaint.dataflow.ap.ifds.AccessPathBase.LocalVar) {
@@ -847,12 +845,6 @@ internal class MethodBlockRuntime(
             ap.cancellation.checkpoint(); queryCounts.c2Queries++; queryCounts.c2Native++
             return demand.initials(actual, config.admissionPolicy).also { queryCounts.c2Rows += it.size }
         }
-        fun labelled(actual: Facts): Set<LoopLabelledAdmission> = buildSet {
-            for ((scope, demand) in adjacentDemands) for (initial in initials(scope, demand, actual))
-                add(LoopLabelledAdmission(scope, LoopAdmissionFamily.ADJACENT, initial))
-            for ((scope, demand) in repeatDemands) for (initial in initials(scope, demand, actual))
-                add(LoopLabelledAdmission(scope, LoopAdmissionFamily.REPEAT, initial))
-        }
         val admissionConsumers = buildList {
             for ((family, demands) in listOf(LoopAdmissionFamily.ADJACENT to adjacentDemands,
                                              LoopAdmissionFamily.REPEAT to repeatDemands))
@@ -862,8 +854,6 @@ internal class MethodBlockRuntime(
         }
         val enclosingDemand = parent.demand
         val views = LoopConsumerViews(parent.scope, parent.rootEntry,
-            { actual -> adjacentDemands.flatMap { (scope, demand) -> initials(scope, demand, actual) }.toSet() },
-            { actual -> repeatDemands.flatMap { (scope, demand) -> initials(scope, demand, actual) }.toSet() },
             { actual -> adjacentScopes.asSequence().flatMap { scope -> savedRows(scope, actual) }
                 .flatMap { selected -> enclosingPorts(checkNotNull(selected.record.exitIn(config.direction)), parent.scope.block)
                     .asSequence().map { LoopObservedRecord(selected.record, it, selected) } } },
@@ -874,7 +864,7 @@ internal class MethodBlockRuntime(
             { portId, pr -> if (parent.rootEntry) checkNotNull(config.demand).acceptsTarget(key, pr, config.admissionPolicy)
                 else checkNotNull(enclosingDemand).acceptsTarget(portId, pr, config.admissionPolicy) },
             { pr, id -> config.normalTargets.contains(key, if (parent.rootEntry) null else parent.scope, pr, id) },
-            port.shared.interpreter::isSummaryBase, ::labelled,
+            port.shared.interpreter::isSummaryBase,
             { pr, actual -> if (parent.rootEntry) root.adjustObservedMethodExit(pr, actual) else actual },
             admissionBundle = { actual -> LoopAdmissionBundle(
                 { adjacentDemands.flatMap { (scope, demand) -> initials(scope, demand, actual).map {

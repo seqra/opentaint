@@ -6,7 +6,6 @@ import org.opentaint.dataflow.bidi.store.*
 /** Both real replay and pure observations use the same selection reader; these are whole-reader totals. */
 internal class SavedRecordSelectionStatistics {
     var queries = 0L
-    var fallbackQueries = 0L
     var submittedLeaves = 0L
     var entryCandidates = 0L
     var outputPositions = 0L
@@ -14,7 +13,7 @@ internal class SavedRecordSelectionStatistics {
     var reversedViews = 0L
     var replayDirectMatches = 0L
     fun diagnosticStatistics(): String =
-        "savedSelectionQueries=$queries savedSelectionFallbacks=$fallbackQueries savedSubmittedLeaves=$submittedLeaves " +
+        "savedSelectionQueries=$queries savedSubmittedLeaves=$submittedLeaves " +
         "savedEntryCandidates=$entryCandidates savedOutputPositions=$outputPositions savedSelectedRecords=$selectedRecords " +
         "savedReversedViews=$reversedViews savedReplayDirectMatches=$replayDirectMatches"
 }
@@ -45,8 +44,7 @@ internal class SavedRecordSelection(
     }
 }
 
-/** Preserve record-first discovery, then submitted-leaf and native output-position order.
- * Unknown read views use the complete old reader; no partial positional result is committed. */
+/** Preserve record-first discovery, then submitted-leaf and native output-position order. */
 internal fun selectSavedRecords(records: RecordStore, method: MethodKey, scope: BlockScope,
                                 actual: Facts, ops: ApOps, direction: Direction,
                                 statistics: SavedRecordSelectionStatistics? = null): List<SavedRecordSelection> {
@@ -54,20 +52,6 @@ internal fun selectSavedRecords(records: RecordStore, method: MethodKey, scope: 
     val leaves = ops.leaves(actual).toList()
     statistics?.let { it.submittedLeaves += leaves.size }
     val positions = leaves.map { leaf -> records.byExitPositions(method, scope, leaf) }
-    if (positions.any { it == null }) {
-        statistics?.let { it.fallbackQueries++ }
-        val seen = LinkedHashSet<Record>()
-        for (leaf in leaves) {
-            ops.manager.cancellation.checkpoint()
-            for (record in records.byEntry(method, scope, leaf)) {
-                statistics?.let { it.entryCandidates++ }
-                if (record.direction == direction) seen += record
-            }
-            for (record in records.byExit(method, scope, leaf)) if (record.direction != direction) seen += record
-        }
-        statistics?.let { it.selectedRecords += seen.size }
-        return seen.map { SavedRecordSelection(it, statistics = statistics) }
-    }
     val ordered = LinkedHashSet<Record>()
     val reverse = LinkedHashMap<Record, MutableList<Pair<Pattern, List<RecordOutputPosition>>>>()
     for ((index, leaf) in leaves.withIndex()) {
@@ -77,7 +61,7 @@ internal fun selectSavedRecords(records: RecordStore, method: MethodKey, scope: 
             if (record.direction == direction) ordered += record
         }
         val groups = LinkedHashMap<Record, MutableList<RecordOutputPosition>>()
-        for (position in checkNotNull(positions[index])) {
+        for (position in positions[index]) {
             statistics?.let { it.outputPositions++ }
             val record = position.record
             if (record.direction == direction) continue

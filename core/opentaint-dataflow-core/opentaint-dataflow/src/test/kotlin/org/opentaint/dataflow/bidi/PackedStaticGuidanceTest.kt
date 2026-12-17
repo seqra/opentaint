@@ -289,7 +289,7 @@ class PackedStaticGuidanceTest {
                         val query=StaticRowQuery(selection,mappedGeometryAllowed={it.fact.path.size<=2})
                         fun trace(view:StaticDemandView):Pair<List<StaticGuidanceEdge>,List<StaticGuidanceEdge>> {
                             val calls=ArrayList<StaticGuidanceEdge>()
-                            val rows=view.selectedTargets(sample,false,query,StaticCandidateFilter { from,to,marks ->
+                            val rows=(view as C5StaticDemandView).selectedTargets(sample,false,query,StaticCandidateFilter { from,to,marks ->
                                 calls+=StaticGuidanceEdge(from,to,marks); calls.size%2==1
                             }).toList()
                             return rows to calls
@@ -297,7 +297,7 @@ class PackedStaticGuidanceTest {
                         assertEquals(trace(e),trace(a))
                         fun incoming(view:StaticDemandView):Pair<List<StaticGuidanceEdge>,List<StaticGuidanceEdge>> {
                             val calls=ArrayList<StaticGuidanceEdge>()
-                            val rows=view.selectedIncoming(sample,query,StaticCandidateFilter { from,to,marks ->
+                            val rows=(view as C5StaticDemandView).selectedIncoming(sample,query,StaticCandidateFilter { from,to,marks ->
                                 calls+=StaticGuidanceEdge(from,to,marks); calls.size%2==0
                             }).toList()
                             return rows to calls
@@ -305,7 +305,7 @@ class PackedStaticGuidanceTest {
                         assertEquals(incoming(e),incoming(a))
                         fun composed(view:StaticDemandView):Pair<Boolean,List<StaticGuidanceEdge>> {
                             val calls=ArrayList<StaticGuidanceEdge>()
-                            val answer=view.selectedHasComposedEndpoints(initial,f.samples,query,StaticCandidateFilter { from,to,marks ->
+                            val answer=(view as C5StaticDemandView).selectedHasComposedEndpoints(initial,f.samples,query,StaticCandidateFilter { from,to,marks ->
                                 calls+=StaticGuidanceEdge(from,to,marks); calls.size%2==1
                             }); return answer to calls
                         }

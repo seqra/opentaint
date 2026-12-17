@@ -15,7 +15,7 @@ import kotlin.test.*
 class TargetProtocolTest {
     @Test fun `AP and Target share a premise index without becoming each others result`() {
         val f = StoreFixtures()
-        val index = PublicationIndex(f.manager, f.ops)
+        val index = PublicationIndex(f.manager, f.ops, flowBacked = true)
         val p = f.manager.initial(f.pattern())
         val target = TargetSummary(p, Target.NormalTarget(ReportId(4)))
         assertEquals(listOf(target), index.addTargets(listOf(target, target)))

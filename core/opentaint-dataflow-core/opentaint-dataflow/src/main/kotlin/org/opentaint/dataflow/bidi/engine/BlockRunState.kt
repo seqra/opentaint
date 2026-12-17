@@ -52,12 +52,12 @@ open class BlockRunState internal constructor(
     /** Rule HZ (spec/must-cover-apply-implementation.md C4): the forward restricted hand-off reads cover the DEMAND
      * rows by the NORMAL rows of the same store and premise. */
     private val handoffCover = forward && port.config.restricted
-    val summaries = RunSummaryStore(ap, flowBacked = true, handoffCover = handoffCover)
+    val summaries = RunSummaryStore(ap, handoffCover = handoffCover)
     internal val normalRuleContributors = NormalRuleContributors(ap,
         port.shared.normalRuleContributors.snapshot(), key, scope, mode)
     internal var frozenNormalContributorRows: List<NormalRuleContributorRow> = emptyList()
         private set
-    internal val portSummaries = PortSummaryStores(ap, flowBacked = true, handoffCover = handoffCover)
+    internal val portSummaries = PortSummaryStores(ap, handoffCover = handoffCover)
     private var localPublications = LinkedHashMap<PortId, MutableList<Publication>>()
     val sourceHits: SourceHitStore? = if (binding != null) binding.sourceHits else if (forward) null else SourceHitStore()
     /** Forward-run capture trees of the `[any]` literals (spec backward-condition-progress §I.3). */
@@ -898,8 +898,7 @@ open class BlockRunState internal constructor(
     private fun retainSummary(rawPremise: PremiseKey, rawFacts: Facts, exit: PortId = PortId.ROOT_EXIT) {
         if (!RuntimeDataDomain.packet(rawPremise, rawFacts)) return
         val preparedExit = binding?.prepareExit(exit, rawFacts.base)
-        if (preparedExit === PreparedExit.DeadData ||
-            preparedExit == null && binding?.keepLocalConclusion(exit, rawFacts) == false) return
+        if (preparedExit === PreparedExit.DeadData) return
         val normalized = normalizeFlowSummary(ap, rawPremise, rawFacts)
         val premise = normalized.premise
         val facts = normalized.facts

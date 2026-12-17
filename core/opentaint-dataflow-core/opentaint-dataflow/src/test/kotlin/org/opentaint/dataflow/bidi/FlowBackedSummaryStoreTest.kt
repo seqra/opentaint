@@ -16,7 +16,7 @@ class FlowBackedSummaryStoreTest {
         val marked = pack(leaf(p(f), Tail.ANY, layer = Layer.DEMAND, base = y))
         val flow = pack(leaf(p(), Tail.ANY, MarkSlot.STAR, Layer.DEMAND, base = y))
         for (flowFirst in listOf(false, true)) {
-            val store = RunSummaryStore(m, flowBacked = true)
+            val store = RunSummaryStore(m)
             for ((initial, facts) in if (flowFirst) listOf(flowInitial to flow, markedInitial to marked)
                 else listOf(markedInitial to marked, flowInitial to flow)) {
                 store.addAdmitted(initial, facts)
@@ -32,7 +32,7 @@ class FlowBackedSummaryStoreTest {
         val flowInitial = premise(tail = Tail.STAR, mark = MarkSlot.STAR)
         val marked = pack(leaf(p(f), Tail.ANY, layer = Layer.DEMAND, base = y)) as TaintTree
         val flow = pack(leaf(p(), Tail.ANY, MarkSlot.STAR, Layer.DEMAND, base = y))
-        val store = RunSummaryStore(m, flowBacked = true)
+        val store = RunSummaryStore(m)
         store.addAdmitted(flowInitial, flow)
         assertNull(store.addAdmitted(markedInitial, marked))
         val restored = assertNotNull(store.addAdmitted(markedInitial, marked.withProtection(marked.root))) as TaintTree
@@ -48,7 +48,7 @@ class FlowBackedSummaryStoreTest {
             leaf(p(g), Tail.ANY, mt, Layer.DEMAND, base = y),
             leaf(p(f), Tail.ANY, mu, Layer.DEMAND, base = y))
         val flow = pack(leaf(p(f), Tail.ANY, MarkSlot.STAR, Layer.DEMAND, base = y))
-        val store = RunSummaryStore(m, flowBacked = true)
+        val store = RunSummaryStore(m)
         store.addAdmitted(flowInitial, flow)
         val delta = store.addAdmittedAll(markedInitial, marked)
         assertTrue(delta.isNotEmpty())
@@ -59,7 +59,7 @@ class FlowBackedSummaryStoreTest {
     @Test fun `same base identity is subsumed while unsupported tails keep exact fallback`(): Unit = with(v) {
         val initial = premise(tail = Tail.STAR)
         val flowInitial = premise(tail = Tail.STAR, mark = MarkSlot.STAR)
-        val store = RunSummaryStore(m, flowBacked = true)
+        val store = RunSummaryStore(m)
         store.addAdmitted(flowInitial, pack(leaf(p(), Tail.ANY, MarkSlot.STAR, Layer.DEMAND)))
         val sameBase = pack(leaf(p(), Tail.ANY, layer = Layer.DEMAND))
         assertNull(store.addAdmitted(initial, sameBase))

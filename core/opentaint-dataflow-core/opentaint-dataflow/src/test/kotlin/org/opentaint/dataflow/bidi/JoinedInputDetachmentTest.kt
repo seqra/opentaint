@@ -48,8 +48,6 @@ class JoinedInputDetachmentTest {
         f.subscriptions.subscribe(Subscription(f.callee, ref, Layer.NORMAL, actual))
         f.subscriptions.subscribe(Subscription(second, ref, Layer.NORMAL, actual))
         val writer = Publication(f.ap.initial(f.store.pattern(AccessPathBase.Argument(0))), actual)
-        val before = ArrayList<Subscription>()
-        f.subscriptions.visitJoinedInputs(f.callee, writer, f.config.mode, before::add)
         val lease = JoinedBindingLease()
         lease.addCallers(f.storage(f.callee))
         lease.addCallers(f.storage(second)) // Same SubscriptionManager, already detached.
@@ -57,8 +55,6 @@ class JoinedInputDetachmentTest {
         val first = ArrayList<Subscription>(); val other = ArrayList<Subscription>()
         lease.visitCallerInputs(f.callee, writer, f.config.mode, first::add)
         lease.visitCallerInputs(second, writer, f.config.mode, other::add)
-        assertEquals(before, first)
-        assertSame(before.single().added, first.single().added)
         assertEquals(f.callee, first.single().callee)
         assertEquals(second, other.single().callee)
         assertSame(ref, first.single().ref)

@@ -11,7 +11,7 @@ import org.opentaint.ir.api.common.cfg.CommonInst
 import kotlin.test.*
 
 class PreparedSummaryFallbackTest {
-    private fun checkBoundary(token: PreparedExit?, keep: () -> Boolean, expectedRows: Int) {
+    private fun checkBoundary(token: PreparedExit, expectedRows: Int) {
         MethodAnalysisFixtures(listOf(listOf(1),emptyList()),1).use { f ->
             val scope = BlockScope(BlockId(7),PortId(2))
             val exit = PortId(3)
@@ -24,7 +24,7 @@ class PreparedSummaryFallbackTest {
                 add(f.key,scope,exit,DemandPattern(f.pattern(x,mark=t),f.pattern(local,mark=t)))
             }.build()
             val root = f.core(index=3,L=2,demand=demand)
-            val binding = SummaryBinding(scope,root.context,demand.scope(f.key,scope),token,keep)
+            val binding = SummaryBinding(scope,root.context,demand.scope(f.key,scope),token)
             val state = BlockRunState(f.key,root.runnerPort,PublicationSink { _, _ -> },
                 MethodLocalServicesFactory(::RunMethodLocalServices),
                 MethodCallServicesFactory(::RunMethodCallServices),TargetPublicationSink { _, _ -> },binding)
@@ -44,32 +44,19 @@ class PreparedSummaryFallbackTest {
         }
     }
 
-    @Test fun `unknown prepared adapter retains custom native dead local filtering`() {
-        var checks=0
-        checkBoundary(null,{ checks++; false },expectedRows=0)
-        assertEquals(1,checks)
+    @Test fun `prepared live routes retain the summary row`() {
+        checkBoundary(PreparedExit.Terminal(PortId(3)),expectedRows=1)
     }
 
-    @Test fun `unknown prepared adapter keeps live data using its native guard`() {
-        var checks=0
-        checkBoundary(null,{ checks++; true },expectedRows=1)
-        assertEquals(1,checks)
-    }
-
-    @Test fun `prepared live routes do not repeat the native local predicate`() {
-        checkBoundary(PreparedExit.Terminal(PortId(3)),{ error("A prepared route already checked liveness") },expectedRows=1)
-    }
-
-    @Test fun `prepared dead routes never invoke native C5 or its local predicate`() {
-        checkBoundary(PreparedExit.DeadData,{ error("A prepared dead route is final") },expectedRows=0)
+    @Test fun `prepared dead routes never invoke native C5`() {
+        checkBoundary(PreparedExit.DeadData,expectedRows=0)
     }
 
     private class SummaryBinding(
         override val scope: BlockScope,
         override val context: RunMethodContext,
         override val demand: ScopeDemandView,
-        private val token: PreparedExit?,
-        private val keep: () -> Boolean,
+        private val token: PreparedExit,
     ) : BlockRuntimeBinding {
         override val points = object : PointDirectory<CommonInst> {
             override val size=0
@@ -80,7 +67,6 @@ class PreparedSummaryFallbackTest {
         override val captures: CaptureTreeStore? = null
         override val sinkSeeds = LinkedHashSet<org.opentaint.dataflow.bidi.driver.Seed>()
         override val reachedSinkReportIds = LinkedHashSet<ReportId>()
-        override fun keepLocalConclusion(exit: PortId,value: Facts)=keep()
         override fun prepareExit(exit: PortId,base: AccessPathBase)=token
         override fun schedule()=Unit
         override fun publish(state: BlockRunState,exit: PortId,publications: List<Publication>)=Unit

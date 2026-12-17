@@ -67,9 +67,6 @@ class RunMethodAnalyzer(
         frozenNormalContributorRows.asSequence() + childNormalContributorRows.asSequence()
     internal fun joinedBlockStates(): List<Pair<BlockScope, BlockRunState>> =
         blockRuntime?.states() ?: listOf(BlockScope.ROOT to this)
-    internal fun forEachJoinedLocalInput(scope: BlockScope, visit: (LocalLink, Facts) -> Unit) {
-        blockRuntime?.forEachLocalInput(scope, visit)
-    }
 
     internal fun detachJoinedLocalInputs(): Map<BlockScope, JoinedLocalInputs> =
         blockRuntime?.detachJoinedLocalInputs().orEmpty()

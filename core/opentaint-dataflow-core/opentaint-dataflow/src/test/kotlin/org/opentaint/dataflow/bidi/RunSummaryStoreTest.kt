@@ -33,19 +33,18 @@ class RunSummaryStoreTest {
 
     @Test fun `final headers select outgoing view without a second collection`(): Unit = with(v) {
         val keys = listOf(premise(), premise(tail = Tail.ANY_TAINT, e = ex(g)), nd(), m.zero)
-        for (key in keys) for (layer in Layer.entries) for (direction in Direction.entries)
-            for (backed in listOf(false, true)) {
-                val store = RunSummaryStore(m, flowBacked = backed)
-                val leaves = setOf(leaf(p(f), layer = layer), leaf(p(g), mark = mu, layer = layer))
-                store.addAdmitted(key, pack(*leaves.toTypedArray()))
-                val rows = leaves.map { key to it }.toSet()
-                val selected = layer == Layer.DEMAND || key is PremiseSet ||
-                    (direction == Direction.BACKWARD && key.isZero)
-                assertEquals(rows, observed(store.all()))
-                assertEquals(if (selected) rows else emptySet(), observed(store.demandEdges(direction)))
-                assertEquals(if (selected) store.census() else org.opentaint.dataflow.bidi.store.RelationCensus.ZERO,
-                    store.demandCensus(direction))
-            }
+        for (key in keys) for (layer in Layer.entries) for (direction in Direction.entries) {
+            val store = RunSummaryStore(m)
+            val leaves = setOf(leaf(p(f), layer = layer), leaf(p(g), mark = mu, layer = layer))
+            store.addAdmitted(key, pack(*leaves.toTypedArray()))
+            val rows = leaves.map { key to it }.toSet()
+            val selected = layer == Layer.DEMAND || key is PremiseSet ||
+                (direction == Direction.BACKWARD && key.isZero)
+            assertEquals(rows, observed(store.all()))
+            assertEquals(if (selected) rows else emptySet(), observed(store.demandEdges(direction)))
+            assertEquals(if (selected) store.census() else org.opentaint.dataflow.bidi.store.RelationCensus.ZERO,
+                store.demandCensus(direction))
+        }
     }
 
     @Test fun `REACH and premise tail exclusion keys remain independent`(): Unit = with(v) {

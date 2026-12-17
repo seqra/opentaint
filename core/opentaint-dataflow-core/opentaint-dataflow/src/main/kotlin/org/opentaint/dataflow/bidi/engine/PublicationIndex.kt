@@ -4,14 +4,11 @@ import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
 import org.opentaint.dataflow.bidi.store.PathTrie
 import org.opentaint.dataflow.bidi.store.FlowBackedSummaries
-import org.opentaint.dataflow.bidi.store.finalMembershipPart
 import java.util.Collections
 
 /** Candidate lookup preserves the full premise and the member that matched its position. */
 class PublicationIndex(private val ap: ApManager, private val ops: ApOps, flowBacked: Boolean = false) {
     private data class Member(val premise: PremiseKey, val index: Int)
-    private val interners = ap.newInterners()
-    private val merged = LinkedHashMap<PremiseKey, ConclusionGroup>()
     private val backed = if (flowBacked) FlowBackedSummaries(ap,onPremiseRemoved=::unindexPremise) else null
     private val targets = LinkedHashMap<PremiseKey, LinkedHashSet<Target>>()
     private val indexed = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<PremiseKey, Boolean>())
@@ -32,8 +29,7 @@ class PublicationIndex(private val ap: ApManager, private val ops: ApOps, flowBa
             check(pub.premise !is PremiseSet || pub.conclusion is TaintTree) {
                 "A multi-premise publication must be TAINT"
             }
-            val fresh = if (backed != null) backed.addAll(pub.premise, pub.conclusion)
-                else merged.getOrPut(pub.premise) { ConclusionGroup(ap, interners) }.addAll(pub.conclusion)
+            val fresh = checkNotNull(backed) { "A target index has no summary rows" }.addAll(pub.premise, pub.conclusion)
             if (fresh.isEmpty()) continue
             indexPremise(pub.premise)
             for (packet in fresh) out += Publication(pub.premise, packet)
@@ -41,8 +37,7 @@ class PublicationIndex(private val ap: ApManager, private val ops: ApOps, flowBa
         // FLOW can arrive after a marked delta in this same detached batch.
         // Normalize before notifying callers, as well as before later replay.
         val current = out.mapNotNull { pub ->
-            val retained = if (backed != null) backed.retainedPart(pub.premise,pub.conclusion)
-                else finalMembershipPart(ap,pub.conclusion,merged[pub.premise]?.all() ?: emptySequence())
+            val retained = checkNotNull(backed).retainedPart(pub.premise,pub.conclusion)
             retained?.let { Publication(pub.premise,it) }
         }
         return Collections.unmodifiableList(current)
@@ -161,7 +156,7 @@ class PublicationIndex(private val ap: ApManager, private val ops: ApOps, flowBa
     }
 
     private fun publications(premise: PremiseKey): List<Publication> {
-        val values = backed?.borrow(premise) ?: merged[premise]?.all() ?: emptySequence()
+        val values = backed?.borrow(premise) ?: emptySequence()
         return values.map { Publication(premise, it) }.toList()
     }
 }

@@ -85,7 +85,7 @@ class HandoffLaneNormalizationTest {
             for (exactFirst in listOf(true, false)) {
                 // The root summary store keeps the lane in two parts: the MAY row in the diagonal relations and the
                 // exact row in the scalar groups. Neither arrival order removes the exact row (§4.2).
-                val store = RunSummaryStore(m, flowBacked = true)
+                val store = RunSummaryStore(m)
                 val arrivals = if (exactFirst) listOf(exactRow, stirlingMay) else listOf(stirlingMay, exactRow)
                 for (row in arrivals) assertTrue(store.addAdmittedAll(stirlingPremise, row).isNotEmpty())
                 val stored = store.demandEdges(Direction.BACKWARD).toList()

@@ -21,28 +21,6 @@ internal data class JoinedStaticGuidance(
     val closureFreezeTime: Duration,
 )
 
-/** Runs after successful runner join and before actor/subscription release.
- * Its only exports are immutable guidance and aggregate counters. */
-internal fun completeJoinedStaticGuidance(
-    config: RunConfig,
-    shared: SharedObjects,
-    actors: List<RunMethodAnalyzer>,
-    storage: (MethodKey) -> SummaryStorage?,
-    checkpoint: () -> Unit,
-): JoinedStaticGuidance {
-    val byMethod = actors.associateBy { it.key }
-    return completeFromSources(config, shared, actors.flatMap { it.detachJoinedStaticSources() },
-        borrow = { owner, writer, visit ->
-            if (owner.local == BlockScope.ROOT) storage(owner.method)?.visitJoinedInputs(writer, config.mode) {
-                check(it.callee == owner.method)
-                visit(OwnedWriterInput.call(it))
-            } else byMethod[owner.method]?.forEachJoinedLocalInput(owner.local) { link, actual ->
-                checkpoint(); check(link.child == owner.local)
-                visit(OwnedWriterInput.local(owner.method, link, actual))
-            }
-        }, checkpoint = checkpoint)
-}
-
 internal fun completeJoinedStaticGuidance(
     config: RunConfig,
     shared: SharedObjects,

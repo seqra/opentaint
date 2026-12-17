@@ -21,7 +21,7 @@ class AlignedRelationCoverageTest {
         for (rows in listOf(listOf(a to short,b to long,c to marked),
                             listOf(c to marked,b to long,a to short),
                             listOf(c to marked,a to short))) {
-            val store = RunSummaryStore(m,flowBacked=true)
+            val store = RunSummaryStore(m)
             rows.forEach { (p,f) -> store.addAdmittedAll(p,f) }
             assertEquals(setOf(a to short),store.all().toSet())
             assertTrue(store.borrow(c).none())
@@ -36,7 +36,7 @@ class AlignedRelationCoverageTest {
         val short = pack(leaf(p(),Tail.STAR,MarkSlot.STAR,e=ex(h),base=y))
         val covered = pack(leaf(p(f),Tail.STAR,MarkSlot.STAR,base=y))
         val mismatch = pack(leaf(p(h),Tail.STAR,MarkSlot.STAR,base=y))
-        val store = RunSummaryStore(m,true)
+        val store = RunSummaryStore(m)
         store.addAdmittedAll(a,short)
         assertTrue(store.addAdmittedAll(b,covered).isEmpty())
         assertTrue(store.addAdmittedAll(wrongShift,pack(leaf(p(g),Tail.STAR,MarkSlot.STAR,base=y))).isNotEmpty())
@@ -47,7 +47,7 @@ class AlignedRelationCoverageTest {
         val a = premise(tail=Tail.STAR,mark=MarkSlot.STAR)
         val c = premise(p(f),Tail.STAR,mt)
         val marked = pack(leaf(p(f),Tail.STAR,mt,Layer.DEMAND,base=y)) as TaintTree
-        val store = RunSummaryStore(m,true)
+        val store = RunSummaryStore(m)
         store.addAdmittedAll(c,marked)
         store.addAdmittedAll(c,marked.withProtection(marked.root))
         store.addAdmittedAll(a,pack(leaf(p(),Tail.STAR,MarkSlot.STAR,base=y)))
@@ -62,9 +62,9 @@ class AlignedRelationCoverageTest {
         val b = premise(p(f),Tail.STAR,MarkSlot.STAR)
         val short = pack(leaf(p(),Tail.STAR,MarkSlot.STAR,base=y))
         val long = pack(leaf(p(f),Tail.STAR,MarkSlot.STAR,base=y))
-        val one = RunSummaryStore(m,true).also { it.addAdmittedAll(b,long) }
+        val one = RunSummaryStore(m).also { it.addAdmittedAll(b,long) }
         records.persist(Direction.FORWARD,sequenceOf(fixture.method to one))
-        val two = RunSummaryStore(m,true).also { it.addAdmittedAll(a,short) }
+        val two = RunSummaryStore(m).also { it.addAdmittedAll(a,short) }
         records.persist(Direction.FORWARD,sequenceOf(fixture.method to two))
         val input = Pattern(PathFact(x,p(f),Tail.STAR,MarkSlot.STAR),ExclusionSet.Empty)
         val output = Pattern(PathFact(y,p(f),Tail.STAR,MarkSlot.STAR),ExclusionSet.Empty)

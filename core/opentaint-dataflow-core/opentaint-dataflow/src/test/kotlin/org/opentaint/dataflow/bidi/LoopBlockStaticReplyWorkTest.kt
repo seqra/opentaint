@@ -54,7 +54,7 @@ class LoopBlockStaticReplyWorkTest {
             assertTrue(child.initials.all().any { it.base == x && it.mark == MarkSlot.Concrete(t) })
             assertTrue(runtime.states().any { (scope, _) ->
                 var suppliedFlow = false
-                actor.forEachJoinedLocalInput(scope) { link, input ->
+                runtime.forEachLocalInput(scope) { link, input ->
                     if (link.original is InitialAp && link.original.member(0).base == STATIC && input is FlowTree)
                         suppliedFlow = true
                 }

@@ -522,8 +522,6 @@ class FrozenStaticCompletion private constructor(
 
         override fun targets(actual: Pattern, prefixesOnly: Boolean): Sequence<StaticGuidanceEdge> =
             targetsImpl(actual, prefixesOnly, null)
-        override fun c5Targets(actual: Pattern, prefixesOnly: Boolean, keep: StaticCandidateFilter) =
-            targetsImpl(actual, prefixesOnly, keep)
         override fun selectedTargets(actual: Pattern, prefixesOnly: Boolean, query: StaticRowQuery,
                                      keep: StaticCandidateFilter) = targetsImpl(actual, prefixesOnly, keep, query)
         private fun targetsImpl(actual: Pattern, prefixesOnly: Boolean,
@@ -578,8 +576,6 @@ class FrozenStaticCompletion private constructor(
 
         override fun incoming(input: Pattern, flowOnly: Boolean): Sequence<StaticGuidanceEdge> =
             incomingImpl(input, flowOnly, null)
-        override fun c5Incoming(input: Pattern, flowOnly: Boolean, keep: StaticCandidateFilter) =
-            incomingImpl(input, flowOnly, keep)
         override fun selectedIncoming(input: Pattern, query: StaticRowQuery,
                                       keep: StaticCandidateFilter) = incomingImpl(input, false, keep, query)
         private fun incomingImpl(input: Pattern, flowOnly: Boolean,
@@ -619,9 +615,6 @@ class FrozenStaticCompletion private constructor(
 
         override fun hasComposedEndpoints(initial: InitialAp, outputs: List<Pattern>): Boolean =
             hasComposedEndpointsImpl(initial, outputs, null)
-        override fun c5HasComposedEndpoints(initial: InitialAp, outputs: List<Pattern>,
-                                            keepTarget: StaticCandidateFilter): Boolean =
-            hasComposedEndpointsImpl(initial, outputs, keepTarget)
         override fun selectedHasComposedEndpoints(initial: InitialAp, outputs: List<Pattern>, query: StaticRowQuery,
                                                   keep: StaticCandidateFilter): Boolean =
             hasComposedEndpointsImpl(initial, outputs, keep, query)
