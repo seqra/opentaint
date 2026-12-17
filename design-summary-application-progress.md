@@ -10,7 +10,7 @@ Design guide rule 14. This file tracks the ideas, measurements, prototypes and d
 | Spec | [spec/summary-application.md](spec/summary-application.md) rev 3: PJ + PR + K8 in every restricted run, in the RR1 form (no read role) |
 | Implementation proposal | [spec/summary-application-implementation.md](spec/summary-application-implementation.md) rev 3: L1-L8 (L8 = RR1), D1-D8 removal, tests T1-T17, steps 1-7, gate C1-C7; Part V: the removal plan R1-R7 of the code that the analysis never runs (a separate series after the landing) |
 | Lean | `spec/lean/ApSpec/{PjPr,PjPrOps,SappExamples,SappImpl}.lean` (SappImpl IP1-IP6); `lake build` passes, `propext`/`Quot.sound` only |
-| Open for the user | D-4 (diagnostics), D-5 (switch-only modes), D-6 (test oracles in main) of Part V |
+| Open for the user | none |
 | Next | the landing commit, on the user's go (steps 1-7 of the proposal); then the removal series R1-R8 |
 | Separate issues | KI1 (Stirling-PDF regex loop stall, a core gap); R1 (demand growth in recursion, needs a demand-representation round) |
 
@@ -27,6 +27,7 @@ Design guide rule 14. This file tracks the ideas, measurements, prototypes and d
 | 17 Dec | D-2, D-3: rename `RepeatedDemandHiddenRenameTest` and three `OrdinaryAlignmentSoundnessTest` tests | user |
 | 17 Dec | include RR1 in the landing (L8): one form of the read from above, `SummaryReadRole` removed | user |
 | 17 Dec | plan the removal of the code that is never used, in the implementation proposal (Part V) | user |
+| 17 Dec | D-4 (a): remove the diagnostics except `BIDI_RUN_START`, `BIDI_RUN_END`, the progress line (and the rule warnings); D-5 (a): remove GROUP, RUN_INDEX, `disableRun1Statics` (GROUP after a test triage); D-6 (a): move the test oracles and fixtures to `testFixtures` | user |
 
 ## Measurements (key results)
 
@@ -53,7 +54,7 @@ Design guide rule 14. This file tracks the ideas, measurements, prototypes and d
 | --- | --- |
 | RR1: remove `SummaryReadRole`; every read from above is the read of the MAY form (`ApOps.mayInputs`): records (K8) at 3 sites, views at every site, PR on PJ links; SA3/SA4 cover records and saved targets do not read from above | INCLUDED (user, 17 Dec) as L8: spec rev 3, proposal rev 3 Part IV/C7, Lean IP6 (`readRecord_rr1`, `readView_rr1_code`). Per leaf PROVED; on a tree ASSUMED, check C7 (differential test on the role-form commit, S1 corpus step 4 vs 5, suites) |
 | FT1: remove the dead `[any]` witness and cursor part of `FrozenDemandTrie` | in Part V as R2 (T1-T12) |
-| Dead-code audit (17 Dec): ~5,000 of ~29,600 bidi main lines never run in production: ~3,000 diagnostics (520 always on: the Go CLI logs at INFO), ~1,100 test oracles/wrappers in main, ~400 production-constant paths (end facts, conjunctive edges, unchanged static initial, non-flow-backed stores, ...), ~110 unused, ~370 switch-only (GROUP, RUN_INDEX, disableRun1Statics) | proposal Part V, R1-R7; D-4/D-5/D-6 open; raw tables in `sapp-20261208/dead-code-20261217/` |
+| Dead-code audit (17 Dec): ~5,000 of ~29,600 bidi main lines never run in production: ~3,000 diagnostics (520 always on: the Go CLI logs at INFO), ~1,100 test oracles/wrappers in main, ~400 production-constant paths (end facts, conjunctive edges, unchanged static initial, non-flow-backed stores, ...), ~110 unused, ~370 switch-only (GROUP, RUN_INDEX, disableRun1Statics) | proposal Part V, R1-R8 after the landing; D-4, D-5, D-6 decided (a); raw tables in `sapp-20261208/dead-code-20261217/` |
 
 ## Ideas not taken
 
@@ -66,6 +67,7 @@ Design guide rule 14. This file tracks the ideas, measurements, prototypes and d
 
 ## Log
 
+* 17 Dec: the user decided D-4, D-5, D-6 (a) as recommended.
 * 17 Dec: the user included RR1 and asked for a dead-code removal plan: spec rev 3, proposal rev 3 (Part IV RR1, Part
   V R1-R7, D-4..D-6), Lean IP6.
 * 17 Dec: user questions on the read roles, `FrozenDemandTrie` and new stores: ideas RR1, FT1; the only new store of

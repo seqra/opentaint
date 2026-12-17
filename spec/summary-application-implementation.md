@@ -4,7 +4,7 @@ Status: **PROPOSAL, rev 3, 17 Dec 2026.** Not landed. The engine work starts on 
 "include this refactoring", "check our implementation for the code which is never used and plan the removal") adds
 two parts: RR1, one form of the read from above without read roles (L7 in the MAY form, NEW L8; Part IV, IP6), and
 Part V, the code that the analysis never runs and its removal plan (R1-R7, a separate commit series after the
-landing). Open for the user: D-4, D-5, D-6 (Part V). Earlier: the user decided D-1 (keep the code of the arm), D-2
+landing). No item is open: the user decided D-4, D-5 and D-6 (Part V) as recommended, 17 Dec. Earlier: the user decided D-1 (keep the code of the arm), D-2
 and D-3 (rename the tests) on 17 Dec. Rev 1: a review against the code found 3 defects (the default arguments of
 `replayPersistedSummaries`, the D-1 example, the test order) and 6 nits; rev 1 fixed them.
 
@@ -269,8 +269,9 @@ its MAY form is in the definite lane (the CURRENT read selects an `[any]` leaf s
 > The user asked (17 Dec) for a check of the implementation for code that is never used, and for a removal plan. Six
 > audits (ap, store, engine in two parts, driver with interp and jvm, diagnostics) found about 5,000 main lines of
 > about 29,600 in the bidi packages that no production analysis runs. The removal is a separate commit series after
-> the landing (§V.10). R1-R5 change no result and need no decision. R6 (diagnostics) and R7 (switch-only modes) wait
-> for D-4 and D-5; the place of the test oracles in R5 waits for D-6.
+> the landing (§V.10). R1-R5 change no result. The user decided (17 Dec) D-4 (a): R6 removes the diagnostics except
+> three log lines; D-5 (a): R7 removes the three switch-only modes; D-6 (a): R5 moves the test oracles and fixtures to
+> a shared test source set.
 
 ### V.1 Method and categories
 
@@ -515,9 +516,9 @@ reports the list to the user and does not re-pin it.
 | R0 | the landing (Steps 1-7) | the landing gate C1-C7 |
 | R1, R2, R4 | one commit each | build; the dataflow, jvm and root suites pass the same tests, except the deleted tests |
 | R3 | one commit per row group (R3.1-R3.5, R3.6-R3.11, R3.12-R3.17) | as R1; and the R3 test failures of §V.9, reported |
-| R5 | (a) one commit; (b) on D-6 | as R1 |
-| R6 | on D-4 | as R1; the scripts and `core/build.gradle.kts` stop passing the removed properties |
-| R7 | on D-5; GROUP in its own commit after the triage | as R3 |
+| R5 | (a) and (c) one commit; (b) one commit: `java-test-fixtures` in `opentaint-dataflow`, the oracles and fixtures of §V.6 (b) move to `testFixtures` (D-6 (a)) | as R1; the jvm and root suites compile against the test fixtures |
+| R6 | units 1-22; keep `BIDI_RUN_START`, `BIDI_RUN_END`, the 10 s progress line and unit 23 (D-4 (a)) | as R1; the scripts and `core/build.gradle.kts` stop passing the removed properties |
+| R7 | RUN_INDEX and the run-1 statics ablation in one commit; GROUP in its own commit after the triage of §V.8 (D-5 (a)) | as R3 |
 | R8 | one launch of OWASP, Conductor and Stirling-PDF on the last commit (under the project lock) | the same findings as the landing commit (Stirling-PDF: KI1 accepted) |
 
 The series comes after the landing because: the landing gate compares the landing with the measured arm, so the
@@ -1211,10 +1212,10 @@ stall).
 | — | land PJ, PR and K8 together, in every run | DECIDED (user, 10 and 17 Dec) |
 | — | K8 as the constant role `SAVED_OPPOSITE` (spec rev 2) | superseded by RR1: K8 in the MAY form, no role (PROVED IP1, IP6) |
 | — | RR1: one form of the read from above, no read role (L7, L8) | DECIDED (user, 17 Dec: "include this refactoring") |
-| — | the removal of the code that the analysis never runs, as a separate series after the landing (Part V) | proposed (user request, 17 Dec); R1-R5 (a), (c) need no decision |
-| D-4 | the diagnostics (Part V, R6; below) | **OPEN**: recommended (a) |
-| D-5 | the switch-only modes (Part V, R7; below) | **OPEN**: recommended (a) |
-| D-6 | the test oracles and fixtures in the main sources (Part V, R5 (b); below) | **OPEN**: recommended (a) |
+| — | the removal of the code that the analysis never runs, as a separate series after the landing (Part V) | planned (user request, 17 Dec); the engine work starts after the landing, on the user's go |
+| D-4 | the diagnostics (Part V, R6; below) | **DECIDED** (user, 17 Dec): (a) remove all units except three log lines |
+| D-5 | the switch-only modes (Part V, R7; below) | **DECIDED** (user, 17 Dec): (a) remove all three; GROUP in its own commit after the test triage |
+| D-6 | the test oracles and fixtures in the main sources (Part V, R5 (b); below) | **DECIDED** (user, 17 Dec): (a) move to a shared test source set (`java-test-fixtures`) |
 
 ### D-1. The run-2 static completion gives incomplete PJ links
 
@@ -1268,7 +1269,7 @@ two hash sets of every mark of every static field only to print one INFO line.
 
 | Option | Removal | Effect |
 | --- | --- | --- |
-| (a) remove all units, except three log lines (recommended) | units 1-22; keep `BIDI_RUN_START`, `BIDI_RUN_END` and the 10 s progress line (the user sees the progress of a long analysis), and unit 23 (rule warnings, not a diagnostic) | about 2,950 lines go; the campaign tools (`--optimization-statistics`, loop trace, census) are gone from main: a new investigation adds its counters on a proto branch |
+| (a) remove all units, except three log lines (recommended; **selected by the user, 17 Dec**) | units 1-22; keep `BIDI_RUN_START`, `BIDI_RUN_END` and the 10 s progress line (the user sees the progress of a long analysis), and unit 23 (rule warnings, not a diagnostic) | about 2,950 lines go; the campaign tools (`--optimization-statistics`, loop trace, census) are gone from main: a new investigation adds its counters on a proto branch |
 | (b) remove the gated units only | units 1-5, 7-10, 13, 14 and the gated part of 12 | about 2,450 lines go; the always-on INFO work stays |
 | (c) keep all | none | no change |
 
@@ -1276,7 +1277,7 @@ two hash sets of every mark of every static field only to print one INFO line.
 
 | Option | Removal | Effect |
 | --- | --- | --- |
-| (a) remove all three (recommended) | RUN_INDEX and the run-1 statics ablation in one commit; GROUP in its own commit after the test triage of §V.8 | about 370 lines; the benchmark script loses `--run1-mark-mode`, `--field-limit-schedule`; the triage can find FULL behavior that only a GROUP test pinned |
+| (a) remove all three (recommended; **selected by the user, 17 Dec**) | RUN_INDEX and the run-1 statics ablation in one commit; GROUP in its own commit after the test triage of §V.8 | about 370 lines; the benchmark script loses `--run1-mark-mode`, `--field-limit-schedule`; the triage can find FULL behavior that only a GROUP test pinned |
 | (b) remove RUN_INDEX and the ablation | GROUP stays | about 70 lines |
 | (c) keep all | none | no change |
 
@@ -1291,7 +1292,7 @@ tests run. Three of them have users in more than one module, so a move needs a s
 
 | Option | Removal | Effect |
 | --- | --- | --- |
-| (a) move to test sources (recommended) | add `java-test-fixtures` to `opentaint-dataflow`; move the oracles of §V.6 (b) to `testFixtures`; the tests of `opentaint-jvm-dataflow` and `core` depend on them | the main sources hold only production code; one build change |
+| (a) move to test sources (recommended; **selected by the user, 17 Dec**) | add `java-test-fixtures` to `opentaint-dataflow`; move the oracles of §V.6 (b) to `testFixtures`; the tests of `opentaint-jvm-dataflow` and `core` depend on them | the main sources hold only production code; one build change |
 | (b) keep in main, mark them | a file comment "test oracle" | no build change; the production jar keeps about 780 lines that it never runs |
 
 ## Code map
