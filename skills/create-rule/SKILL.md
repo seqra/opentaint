@@ -11,7 +11,7 @@ metadata:
 
 OpenTaint is a whole-program, interprocedural, field-sensitive alias analysis engine. It already propagates through visible application code, calls, aliases, and individual fields; custom rules and models cover only the assigned source, sink, or opaque-method boundary. Compile-time constants and literals carry no taint, so a source or carrier whose output is only a constant introduces nothing.
 
-A unit names the source or sink members to detect. Identify an existing built-in or project library rule when it already implements the boundary, otherwise author a custom rule, then verify the unit against its test project. Every selected or created source rule must carry the unit's `untrusted-data-source` tag, and every selected or created sink rule must carry its unit group's `*-sink` tag. Production joins use those tags and are assembled later only when a new sink tag needs one.
+A unit names the source or sink members to detect. Identify an existing built-in or project library rule when it already implements the boundary, otherwise author a custom rule, then verify the unit against its test project. Every selected or created source rule must carry the unit's reusable source tag, and every selected or created sink rule must carry its unit group's `*-sink` tag. Production joins use those tags and are assembled later only when a new sink tag needs one.
 
 ## Inputs
 
@@ -33,13 +33,21 @@ Browse the built-in library rules and `.opentaint/rules` to determine whether on
 opentaint health --rules
 ```
 
-Read `.opentaint/tracking/rules/tags.yaml`. A source unit must carry `tag: untrusted-data-source`, each sink unit group carries the one existing or newly registered `*-sink` tag its rules must extend.
+Read `.opentaint/tracking/rules/tags.yaml`. A source unit carries the reusable source tag (`reusable_source` there), each sink unit group carries the one existing or newly registered `*-sink` tag its rules must extend.
 
 In fix mode, don't author from the unit: go straight to that one flagged rule, adjust it by the false-positive/negative guidance per step 4, re-run this side's tests, and stop — leave the unit's other entries untouched. Otherwise, when entries already carry `rule_id`, continue from those recorded implementations and author only entries still lacking coverage. When the unit is partway (some stages `done`, some not), continue from the first unfinished stage on the artifacts already on disk rather than restarting.
 
 ### 2. Author the library rules
 
 Derive each rule's pattern from the unit's exact member identifiers, recorded signatures, and relevant declaration metadata. Bind the tainted value to `$UNTRUSTED` and put the unit/group tag on the lib rule. A sink tag belongs to the whole semantic group, not to an individual method. One rule can cover several group methods and several rules can carry the same tag. The rule forms and locations are in the language reference.
+
+Choose the scope of each `$UNTRUSTED` occurrence. Taint on an object is not taint on its fields:
+
+- a plain source marks only the value itself. The object stays tainted wherever it goes (passed, stored in another object, converted by a modeled call), but a getter or a field read on it returns clean data
+- `$*UNTRUSTED` on a source marks the value and every nested field and element, so every read from it is tainted
+- a plain sink fires only when the argument itself is tainted; `$*UNTRUSTED` on a sink also fires when any of its fields or elements is, and takes effect only with `focus-metavariable`
+
+So when a source's data is read out of it through getters or fields (a request, a bound or decoded body), either star the source or write the source on the accessors that return the data (`getParameter`), plain. Star a sink that consumes the contents of its argument (a collection, an object, a variadic argument). A value that is the data itself, such as a string, stays plain. Star a source only when its data really sits in fields: every starred source makes the engine track all of the object's fields, which slows the analysis and occasionally flags a harmless field.
 
 For `side: sinks`, iterate `groups`: ensure every method under `groups[].sinks` has an implementing `rule_id`, and put the enclosing `groups[].tag` on every custom rule you create. For `side: sources`, use the unit's top-level tag.
 
@@ -66,9 +74,9 @@ uv run <skill-dir>/scripts/check-test-result.py <unit>/<side>
 
 Fix by the verdict it reports:
 
-- `falseNegative` → the match is too narrow, broaden it and confirm the metavariable names line up across branches and between `refs` and `on`
+- `falseNegative` → the match is too narrow, broaden it and confirm the metavariable names line up across branches and between `refs` and `on`. A sample that reads a field of a plain-tainted source object, or passes a sink an object with a tainted field, needs the occurrence starred (or, for the source, a source on the accessor)
 - `falsePositive` → the match is too broad, add an exclusion or a sanitizer
-- `skipped` / `disabled` → the rule wasn't exercised; fix the sample's `rule-test.yaml` entrypoint or `rule-id`, or enable the rule
+- `skipped` / `disabled` → the rule wasn't exercised; fix the sample's `rule-test.yaml` entrypoint or `rule-id`, or enable the rule. The run reads `rule-test.yaml` from the compiled model, so recompile the sub-project after fixing it
 
 The concrete pattern operators for each fix are in the language reference.
 
@@ -94,12 +102,12 @@ A positive that won't pass after ~3 rule fixes may have a cause no rule edit can
 
 This skill writes each unit entry's implementing `rule_id` and the unit's `stages.tests_passing`. `rule_id` is a `<relative-yaml-path>#<id>` locator for either the custom lib rule created for that entry or an existing built-in lib rule proven to cover it. Preserve the source unit's top-level `tag` and every sink `groups[].tag`, those tags are the authoring contract. A blocked unit stays `tests_passing: pending`.
 
-`.opentaint/tracking/rules/sources/<package-kebab>.yaml` — one source unit per package (a dependency can span several packages), the file named for that package with `.` → `-`. `tag` is always the reusable `untrusted-data-source` group. `dependencies` names the dependency the package comes from, `sources` each an entry point `{ method, signature, note, rule_id }` (`method` and `signature` use the exact language-specific identifiers from the plan), `stages` tracks the unit through rule authoring, and a `blocker` string is added under it when the unit can't be made to pass. Keep it clear from comments
+`.opentaint/tracking/rules/sources/<package-kebab>.yaml` — one source unit per package (a dependency can span several packages), the file named for that package with `.` and `/` → `-`. `tag` is always the reusable source group, `reusable_source` in `.opentaint/tracking/rules/tags.yaml`. `dependencies` names the dependency the package comes from, `sources` each an entry point `{ method, signature, note, rule_id }` (`method` and `signature` use the exact language-specific identifiers from the plan), `stages` tracks the unit through rule authoring, and a `blocker` string is added under it when the unit can't be made to pass. Keep it clear from comments
 
 ```yaml
 dependencies:
   - <dependency-id>
-tag: untrusted-data-source
+tag: <reusable-source-tag>
 sources:
   - { method: "<qualified-member>", signature: "<language-signature>", note: untrusted message payload, rule_id: null }
 stages:
@@ -107,7 +115,7 @@ stages:
   tests_passing: pending
 ```
 
-`.opentaint/tracking/rules/sinks/<package-kebab>.yaml` — one sink unit per package (a dependency can span several packages, each its own unit), the file named for that package with `.` → `-`. `dependencies` names the dependency the package comes from. `groups` partitions the package's dangerous operations by reusable sink tag; each group is `{ tag, sinks }`, and each sink is `{ method, signature, note, rule_id }`. The tag belongs to the group, never to an individual method: one rule may cover several methods and several rules may extend the same vulnerability family. `method` and `signature` use the exact language-specific identifiers from the plan. `stages` tracks the unit through rule authoring. Keep it clear from comments
+`.opentaint/tracking/rules/sinks/<package-kebab>.yaml` — one sink unit per package (a dependency can span several packages, each its own unit), the file named for that package with `.` and `/` → `-`. `dependencies` names the dependency the package comes from. `groups` partitions the package's dangerous operations by reusable sink tag; each group is `{ tag, sinks }`, and each sink is `{ method, signature, note, rule_id }`. The tag belongs to the group, never to an individual method: one rule may cover several methods and several rules may extend the same vulnerability family. `method` and `signature` use the exact language-specific identifiers from the plan. `stages` tracks the unit through rule authoring. Keep it clear from comments
 
 ```yaml
 dependencies:
@@ -124,14 +132,15 @@ stages:
 ## Constraints
 
 - Library rules MUST have `options.lib: true` and `severity: NOTE`
-- Created source rules MUST carry the `untrusted-data-source` tag, created sink rules MUST carry their enclosing sink group's registered `*-sink` tag
+- Created source rules MUST carry the reusable source tag (`reusable_source` in `.opentaint/tracking/rules/tags.yaml`), created sink rules MUST carry their enclosing sink group's registered `*-sink` tag
 - The test joins MUST have `metadata.cwe` and `metadata.short-description`
 - In test joins, metavariable names must match across `refs` and `on` clauses or the join won't connect. Bind the tainted value to `$UNTRUSTED` in every lib source/sink rule
 - Test-join `rule` paths are relative to a ruleset root: marker rules resolve under the test project's rules, lib rules under the built-in or custom scanned rules tree
+- Write `$*` only on a value in pattern text (an argument, a receiver, an assignment target, a returned value, a Java parameter), never on a method name or a type. In `focus-metavariable` and the `metavariable` of `metavariable-regex` / `metavariable-pattern` a star loads silently and breaks the rule; in join `on` it has no effect. A `pattern-not` at the position of a starred occurrence is starred too
 - Rule IDs must be globally unique
 - The custom lib rules go in the scanned rules tree; the test joins go only in the test project's marker rules
 - Never scan the main project model
-- Never try to edit the test project
+- Never edit the test project's samples: its `test-rules/` joins and `rule-test.yaml` entries are the only parts you write
 
 ## Gotchas
 

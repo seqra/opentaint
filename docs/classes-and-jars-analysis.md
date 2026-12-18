@@ -1,56 +1,52 @@
 # Precompiled Classes and JARs Analysis
 
 
-OpenTaint supports analyzing pre-compiled Java classes and JARs through a `project.yaml` configuration file. This enables security analysis when you cannot compile the project due to unavailable build environment, or when working with compiled bytecode only.
+Use `opentaint project` to create a project model when you already have compiled Java classes or JARs. The model includes a `project.yaml` file that tells the analyzer where to find the sources, bytecode, and dependencies.
 
 ## File Structure
 
 A project model groups one or more per-language projects under a top-level wrapper:
 
 ```yaml
-projectRoot: /path/to/project  # optional
 javaProjects:
-  - sourceRoot: /path/to/source/root
-    javaToolchain: /path/to/java/toolchain  # optional
+  - sourceRoot: java_0/sources
+    relativePath: backend
+    javaToolchain: java_0/toolchain/21
     modules:
-      - moduleSourceRoot: /path/to/module1/src
+      - moduleSourceRoot: java_0/sources
         packages:
-          - com.example.module1
-          - com.example.shared
+          - com.example.app
         moduleClasses:
-          - /path/to/module1/classes
-          - /path/to/module1/target/classes
-      - moduleSourceRoot: /path/to/module2/src
-        packages:
-          - com.example.module2
-        moduleClasses:
-          - /path/to/module2.jar
-    dependencies:  # optional
-      - /path/to/dependency1.jar
-      - /path/to/dependency2.jar
-goProjects:  # optional
-  - projectDir: /path/to/go/module
-    goToolchain: /path/to/go/root
+          - java_0/classes/c0_classes_0
+    dependencies:
+      - java_0/dependencies/example.jar
+goProjects:
+  - projectDir: go_0
+    relativePath: services/api
+    goToolchain: /usr/local/go
 ```
 
 Empty lists and unset optional fields are omitted from the generated file (so a Java-only model has no `goProjects`, and vice versa).
 
 ## Field Descriptions
 
-### projectRoot (optional)
-Root directory of the analyzed project. When the model is generated in portable mode, the paths inside it are stored relative to this directory so the whole model directory can be moved.
+### Paths
+
+The analyzer resolves relative file and directory paths from the directory containing `project.yaml`. The `projectRoot` field is optional. The portable models created by the CLI omit it.
+
+The `relativePath` field on a Java or Go project records its original location under the scan root. A project at the root has `relativePath: .`. For example, the Go file `go_0/main.go` in the model above corresponds to `services/api/main.go` in the source tree. See [Project and project model reports](usage.md#project-and-project-model-reports).
 
 ### javaProjects
-List of Java projects. Each entry describes one Java project (a multi-module build is a single entry with several `modules`; independent builds are separate entries).
+A multi-module Java build has one entry with several `modules`. Independent builds have separate entries.
 
 #### Java project fields
 
-- **sourceRoot** (required): The root directory containing the project's source code (absolute or relative).
+- **sourceRoot** — Root directory for the project's sources. Supply it when the sources are available so SARIF can point to them.
 - **javaToolchain** (optional): Path to the Java toolchain directory. If omitted, the system's default Java installation is used.
-- **modules** (required): Array of module configurations. Each module represents a logical unit of the project; at least one is required.
-  - **moduleSourceRoot** (required): Path to the module's source code directory
-  - **packages** (required): List of Java packages contained in this module
-  - **moduleClasses** (required): List of paths to compiled classes or JAR files for this module
+- **modules**: List of modules to analyze. The analyzer skips entries without modules.
+  - **moduleSourceRoot** — Directory of the module's sources, when available.
+  - **packages**: List of Java packages contained in this module
+  - **moduleClasses** — Paths to the compiled classes or JAR files to analyze for this module.
 - **dependencies** (optional): Array of paths to JAR files the project depends on (typically third-party libraries).
 
 ### goProjects (optional)
@@ -63,7 +59,7 @@ List of Go projects. Each entry describes one Go module.
 
 ### Legacy format
 
-For backward compatibility, a flat single-Java-project layout is still accepted as input — the top-level `sourceRoot`, `javaToolchain`, `modules`, and `dependencies` fields written directly (without the `javaProjects` wrapper). It is loaded as a project model containing one Java project. New models are generated in the wrapped format shown above.
+The analyzer also reads older Java models with `sourceRoot`, `javaToolchain`, `modules`, and `dependencies` at the top level, including models with nested `subProjects`. It accepts models without `relativePath`. If a cached model has lost the original subproject paths, run `opentaint scan --recompile` on the source tree to rebuild it.
 
 ## Creating project.yaml
 
@@ -82,7 +78,7 @@ This generates a complete project model in an output directory with the correct 
 If you already have compiled classes or JARs, use the `project` command to create `project.yaml`:
 
 ```bash
-opentaint project --output ./path/to/project --source-root /path/to/sources \
+opentaint project --output ./project-model --source-root /path/to/sources \
   --classpath /path/to/app.jar \
   --package com.example.app \
   --dependency /path/to/lib/commons-lang3.jar
@@ -90,7 +86,7 @@ opentaint project --output ./path/to/project --source-root /path/to/sources \
 
 #### Command Flags
 
-- **--output**: Output directory for project.yaml (required)
+- **--output**: New directory for the project model (required, must not exist)
 - **--source-root**: Source root directory (required)
 - **--classpath**: Classpath entries (classes or JAR files, required, can be specified multiple times)
 - **--package**: Java packages (required, can be specified multiple times)
@@ -98,17 +94,14 @@ opentaint project --output ./path/to/project --source-root /path/to/sources \
 
 #### Path Resolution
 
-The project command intelligently handles path resolution:
-- All input paths are converted to absolute paths for validation
-- When generating `project.yaml`, paths are converted to relative paths if they are within the output directory
-- This ensures the `project.yaml` file is portable when the entire project model directory is moved
+`opentaint project` copies the sources, compiled classes or JARs, and dependencies into the output directory. You can move this directory as a unit. Each example below assumes that `./project-model` does not yet exist.
 
 ### Examples
 
 #### Single Module Project
 
 ```bash
-opentaint project --output . --source-root . \
+opentaint project --output ./project-model --source-root . \
   --classpath target/classes \
   --package com.example.myapp
 ```
@@ -116,7 +109,7 @@ opentaint project --output . --source-root . \
 #### Multi-Module Project with Dependencies
 
 ```bash
-opentaint project --output . --source-root . \
+opentaint project --output ./project-model --source-root . \
   --dependency lib/spring-boot-starter-web-3.2.0.jar \
   --dependency lib/jackson-core-2.15.2.jar \
   --classpath module-core/target/classes \
@@ -129,7 +122,7 @@ opentaint project --output . --source-root . \
 #### Using Pre-built JARs
 
 ```bash
-opentaint project --output . --source-root src \
+opentaint project --output ./project-model --source-root src \
   --classpath dist/myapp.jar \
   --classpath dist/mylib.jar \
   --package com.example.service
@@ -140,14 +133,14 @@ opentaint project --output . --source-root src \
 Once you have a `project.yaml` file, you can scan your project model directly:
 
 ```bash
-opentaint scan --project-model /path/to/project
+opentaint scan --project-model ./project-model
 ```
 
-The `--project-model` flag tells the scan command to use the provided project model as-is, skipping compilation.
+This writes `./project-model/opentaint.sarif` with paths to the model's source copies. To get paths to the original source files, [scan the source project](usage.md#project-and-project-model-reports) when it can be built directly.
 
 ## Best Practices
 
-1. **Use relative paths when possible** - the project command automatically converts absolute paths to relative paths when they are within the output directory
+1. **Keep the model directory intact** so the paths in `project.yaml` stay valid
 2. **Include all relevant packages** in each module to ensure complete analysis
 3. **Specify all dependencies** that your code references to avoid missing symbols
 
@@ -155,7 +148,7 @@ The `--project-model` flag tells the scan command to use the provided project mo
 
 ### Maven Project
 ```bash
-opentaint project --output . --source-root . \
+opentaint project --output ./project-model --source-root . \
   --classpath target/classes \
   --package com.example.app \
   --dependency ~/.m2/repository/org/springframework/spring-core/6.0.0/spring-core-6.0.0.jar
@@ -163,7 +156,7 @@ opentaint project --output . --source-root . \
 
 ### Gradle Project
 ```bash
-opentaint project --output . --source-root . \
+opentaint project --output ./project-model --source-root . \
   --classpath build/classes/java/main \
   --package com.example.app \
   --dependency build/libs/dependencies/guava-32.1.2-jre.jar
@@ -171,7 +164,7 @@ opentaint project --output . --source-root . \
 
 ### Legacy Project with Multiple JARs
 ```bash
-opentaint project --output . --source-root src \
+opentaint project --output ./project-model --source-root src \
   --classpath dist/app.jar \
   --classpath dist/utils.jar \
   --package com.legacy.app \

@@ -16,17 +16,19 @@ Re-enable every module the project disables so their code lands in the model, th
 opentaint compile <project-root> -o .opentaint/project
 ```
 
-`opentaint compile` runs the project's real build, so it resolves the full dependency graph and the actual module reactor automatically — no hand-listing of dependencies or scope. Set the build toolchain the project needs first. Use this path almost always.
+For JVM projects, the autobuilder runs the project's build and resolves the dependencies. For Go, it records the toolchain and copies the modules. The analyzer loads the Go packages during the scan. Configure the toolchain for each language first.
 
-Feedback loop: a failure here is almost always a fixable build problem, not grounds to leave this path — and the autobuilder's wrapper message is terse, so don't judge fixability from it. Reproduce the project's own build directly to surface the real error, fix it, then re-run `opentaint compile`.
+If a build fails, check `.opentaint/project/status.json` and the compile log. Reproduce the failing build, fix it, and retry with a fresh output directory.
 
-### 5. Manual build + `opentaint project` — last resort
+### 5. Manual JVM build with `opentaint project`
 
-Only when the project's own build cannot be made to pass at all, build the artifacts by hand, then create the model from them with `opentaint project`, restricting analysis to project code. It's required to show the analyzer which code belongs to the project and which to third-party packages. Take the scope roots from what the code actually declares, not the build config or the folder layout. Verify final list of methods carefully, it's very important to list ALL third-party packages.
+For a JVM project that the autobuilder cannot build, compile the artifacts by hand and use `opentaint project` with the package roots declared in the sources. Go requires a module with a `go.mod` file.
 
 ### 6. Verify
 
-`.opentaint/project/project.yaml` exists, non-empty, and its module/scope entries cover every root the project's own code declares. For a multi-module project, confirm the expected module count is present. Make sure, that dependencies at `.opentaint/project/dependencies` resolved and downloaded correctly.
+Check `.opentaint/project/project.yaml` for the expected Go projects and Java modules. A successful build can skip individual projects. Check `status.json` for failures and report any gaps in coverage.
+
+Resolve the model's `projectDir`, `sourceRoot`, and dependency paths relative to `.opentaint/project`. Each project's `relativePath` gives its original directory under the scan root. A root project uses `.`. Older models can omit this field and use a top-level Java `sourceRoot` and `modules`.
 
 ### 7. Escalate
 

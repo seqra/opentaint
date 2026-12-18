@@ -36,6 +36,7 @@ For a unit or batch, each entry records its `signature`; shape a faithful sample
 For a sink unit, the methods are nested under `groups[].sinks`, exercise every method while preserving the group boundaries for the later rule author.
 
 - the counterpart is always the generic marker, never a real source/sink, so the sample exercises only the unit under test
+- when the boundary takes or returns a collection or an object, route the marker through the element or field the project fills or reads, not the whole value: the sample then shows whether the rule needs whole-object scope
 - register each sample under the single verdict it must produce — a positive that must flag, and, where the type calls for it, a negative that must not — in the test's `rule-test.yaml`
 
 The sample code, the `rule-test.yaml` form, and which verdicts a type needs are in that reference.
@@ -51,7 +52,7 @@ opentaint compile .opentaint/test-projects/<name>/sources -o .opentaint/test-com
 opentaint compile .opentaint/test-projects/<name> -o .opentaint/test-compiled/<name>
 ```
 
-A clean compile is the deliverable. Feedback loop: a build failure is a fixable samples-or-dependencies problem — surface the real error, fix it, and recompile. On a clean compile set the test-project stage done (per Tracking).
+`compile` refuses an existing output, so when extending a project remove its old compiled model first. A clean compile is the deliverable. Feedback loop: a build failure is a fixable samples-or-dependencies problem — surface the real error, fix it, and recompile. On a clean compile set the test-project stage done (per Tracking).
 
 ### 4. Escalate
 
@@ -79,12 +80,12 @@ This skill writes only the test-project stage back:
 - a rule side → `stages.test_project: done` in the source or sink unit
 - a dataflow model → one `build.test_project` entry per method in the batch file, `status: done` for a method whose sample made it into the project, `status: failed` for one no sample could be written for (excluded)
 
-`.opentaint/tracking/rules/sources/<package-kebab>.yaml` — one source unit per package (a dependency can span several packages), the file named for that package with `.` → `-`. `tag` is always the reusable `untrusted-data-source` group. `dependencies` names the dependency the package comes from, `sources` each an entry point `{ method, signature, note, rule_id }` (`method` and `signature` use the exact language-specific identifiers from the plan), `stages` tracks the unit through rule authoring, and a `blocker` string is added under it when the unit can't be made to pass. Keep it clear from comments
+`.opentaint/tracking/rules/sources/<package-kebab>.yaml` — one source unit per package (a dependency can span several packages), the file named for that package with `.` and `/` → `-`. `tag` is always the reusable source group, `reusable_source` in `.opentaint/tracking/rules/tags.yaml`. `dependencies` names the dependency the package comes from, `sources` each an entry point `{ method, signature, note, rule_id }` (`method` and `signature` use the exact language-specific identifiers from the plan), `stages` tracks the unit through rule authoring, and a `blocker` string is added under it when the unit can't be made to pass. Keep it clear from comments
 
 ```yaml
 dependencies:
   - <dependency-id>
-tag: untrusted-data-source
+tag: <reusable-source-tag>
 sources:
   - { method: "<qualified-member>", signature: "<language-signature>", note: untrusted message payload, rule_id: null }
 stages:
@@ -92,7 +93,7 @@ stages:
   tests_passing: pending
 ```
 
-`.opentaint/tracking/rules/sinks/<package-kebab>.yaml` — one sink unit per package (a dependency can span several packages, each its own unit), the file named for that package with `.` → `-`. `dependencies` names the dependency the package comes from. `groups` partitions the package's dangerous operations by reusable sink tag; each group is `{ tag, sinks }`, and each sink is `{ method, signature, note, rule_id }`. The tag belongs to the group, never to an individual method: one rule may cover several methods and several rules may extend the same vulnerability family. `method` and `signature` use the exact language-specific identifiers from the plan. `stages` tracks the unit through rule authoring. Keep it clear from comments
+`.opentaint/tracking/rules/sinks/<package-kebab>.yaml` — one sink unit per package (a dependency can span several packages, each its own unit), the file named for that package with `.` and `/` → `-`. `dependencies` names the dependency the package comes from. `groups` partitions the package's dangerous operations by reusable sink tag; each group is `{ tag, sinks }`, and each sink is `{ method, signature, note, rule_id }`. The tag belongs to the group, never to an individual method: one rule may cover several methods and several rules may extend the same vulnerability family. `method` and `signature` use the exact language-specific identifiers from the plan. `stages` tracks the unit through rule authoring. Keep it clear from comments
 
 ```yaml
 dependencies:

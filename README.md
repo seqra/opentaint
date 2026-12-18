@@ -37,6 +37,7 @@
 <p align="center">
   <img src="logos/java-logo.svg" alt="Java" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="logos/kotlin-logo.svg" alt="Kotlin" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="logos/go-logo.svg" alt="Go" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="logos/spring-boot-logo.svg" alt="Spring" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="logos/github-logo-dark.svg">
@@ -51,7 +52,6 @@
 <p align="center"><b>Roadmap</b></p>
 <p align="center">
   <img src="logos/python-logo.svg" alt="Python" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="logos/go-logo.svg" alt="Go" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="logos/csharp-logo.svg" alt="C#" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="logos/javascript-logo.svg" alt="JavaScript" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="logos/typescript-logo.svg" alt="TypeScript" height="60">
@@ -142,9 +142,13 @@ npm install -g @seqra/opentaint
 npx @seqra/opentaint scan
 ```
 
-**Scan your project:**
+**Scan your project**
+
+Run these commands from the root of a Java, Kotlin, or Go project. For Go, make sure `go` is on `PATH` and the project has a `go.mod` file.
+
 ```bash
 opentaint scan
+opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **Or use Docker:**

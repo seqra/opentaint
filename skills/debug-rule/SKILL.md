@@ -16,7 +16,7 @@ Diagnose why a rule or model behaves unexpectedly on a model by tracing where ta
 Provided by the caller, fall back to the default value when omitted. Ask back only when a required input is missing and has no sensible default
 
 - `project-root` (optional) — root of the target project. Opentaint keeps all analysis artifacts under the fixed `<project-root>/.opentaint/` directory, so every `.opentaint/...` path below resolves there. Default: current directory
-- `rule` (required) — the one rule whose sample or flow routes taint through the code under test, as `<ruleSetRelativePath>.yaml:<shortId>`. For a model, the rule whose sample routes taint through the modeled method
+- `rule` (required) — the one rule whose sample or flow routes taint through the code under test, as `<ruleSetRelativePath>.yaml:<shortId>` or the dotted ID of the SARIF report. For a model, the rule whose sample routes taint through the modeled method
 - `model` (required) — the project model where the behavior shows up
 
 ## Workflow
@@ -46,8 +46,8 @@ Trace the exact run that misbehaved — a different `model` or ruleset traces so
 The killing instruction decides who owns the fix. An engine bug is by far the least likely — assume it last, only once the other two are ruled out; nearly every kill is a missing or wrong library model or a rule defect, both tedious to exclude but far more probable, and the tedium is no reason to jump to "engine". Three outcomes:
 
 - the kill is at an external library method → a model issue. Cross-check `dropped-external-methods.yaml` from that run (a `--track-external-methods` scan regenerates it if absent): listed there means the method is unmodeled — the missing model is the cause, for the model stage to model. Not listed but a built-in claims to model it, yet taint dies here → that model is wrong for this case: a passThrough override applies at the rule level, so prefer one for the method; a dataflow override conflicts with built-ins at load, so fall back to a passThrough, or call it an engine issue when only a dataflow shape can express the propagation
-- the kill is where the rule should have matched — a sanitizer misfires, a sink or source variant went unmatched → a rule defect, for rule authoring to fix
-- the kill is a plain instruction the engine must propagate through (assignment, cast, field read, an already-modeled call), with the rule correct and the model complete → an engine issue
+- the kill is where the rule should have matched — a sanitizer misfires, a sink or source variant went unmatched, or a plain occurrence misses a field: a getter or a field read of a source object tainted without `$*` returns clean data, and a plain sink ignores a tainted field or element (it needs `$*X`, or a source on the accessor) → a rule defect, for rule authoring to fix
+- the kill is a plain instruction the engine must propagate through (assignment, cast, a read of a tainted field, an already-modeled call), with the rule correct and the model complete → an engine issue
 
 ### 3. Report the diagnosis
 

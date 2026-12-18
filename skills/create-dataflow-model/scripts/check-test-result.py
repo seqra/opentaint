@@ -15,10 +15,10 @@ BUCKETS = ["success", "falseNegative", "falsePositive", "skipped", "disabled"]
 
 
 def one(x):
-    # a sample entry is usually {className, methodName, rule:{ruleId}, ...}; the method name alone
-    # identifies it — the class and rule are already clear from the batch/unit being tested
+    # a Java sample entry is {className, methodName, ...}, a Go one {function, ...}; the method or
+    # function name identifies it — the rule is already clear from the batch/unit being tested
     if isinstance(x, dict):
-        return x.get("methodName") or x.get("className") or str(x)
+        return x.get("methodName") or x.get("function") or x.get("className") or str(x)
     return str(x)
 
 

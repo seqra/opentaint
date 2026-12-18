@@ -70,6 +70,19 @@ def builtin_rules_root():
     raise SystemExit("`opentaint health --rules` did not report an existing rules directory")
 
 
+# the source tag that the built-in joins of a language connect to every sink tag; created source
+# rules carry it, so the built-in joins pick them up
+REUSABLE_SOURCE = {"java": "untrusted-data-source", "kotlin": "untrusted-data-source",
+                   "go": "http-untrusted-data-source"}
+
+
+def reusable_source(language):
+    try:
+        return REUSABLE_SOURCE[str(language).lower()]
+    except KeyError:
+        raise SystemExit(f"no reusable source tag is defined for language: {language}")
+
+
 def rule_tags(rule):
     raw = rule.get("tags") or []
     if isinstance(raw, str):
@@ -125,6 +138,10 @@ def strip_quotes(s):
 def fqn_base(s):
     """The method fqn without its signature/params — `a.b.C#m`."""
     s = strip_quotes(s)
+    # A Go name (no `#`) carries no appended signature: its parentheses belong to the name, as
+    # in a method `(*example.com/lib.Type).Method` or an instance `lib.Map[func(int) string]`.
+    if "#" not in s:
+        return s.strip()
     i = s.find("(")
     return (s[:i] if i != -1 else s).strip()
 
@@ -145,11 +162,46 @@ def member_key(item):
     return strip_quotes(item)
 
 
+def is_go_name(fqn):
+    # a JVM member is always `owner#member`; a Go function or method never has a `#`
+    return "#" not in strip_quotes(fqn)
+
+
+def _strip_type_args(name):
+    """`pkg.Box[string]` -> `pkg.Box`: drop each bracketed type-argument list of a Go name."""
+    out, depth = [], 0
+    for ch in name:
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+        elif depth == 0:
+            out.append(ch)
+    return "".join(out)
+
+
+def _go_owner(base):
+    """(owner, package) of a Go name: a method `(*import/path.Type).M` is owned by its
+    `import/path.Type`, a function `import/path.F` by its package. Type arguments are dropped."""
+    base = _strip_type_args(base)
+    if base.startswith("("):
+        end = base.find(").")
+        owner = base[1:end].lstrip("*").strip() if end != -1 else base
+        return owner, owner.rsplit(".", 1)[0] if "." in owner else owner
+    package = base.rsplit(".", 1)[0] if "." in base else base
+    return package, package
+
+
 def class_of(fqn):
-    return fqn_base(fqn).split("#", 1)[0].strip()
+    base = fqn_base(fqn)
+    if is_go_name(fqn):
+        return _go_owner(base)[0]
+    return base.split("#", 1)[0].strip()
 
 
 def package_of(fqn):
+    if is_go_name(fqn):
+        return _go_owner(fqn_base(fqn))[1]
     cls = class_of(fqn)
     return cls.rsplit(".", 1)[0] if "." in cls else ""
 
