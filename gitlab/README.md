@@ -6,15 +6,10 @@ Generates a SARIF report for code scanning integration or further processing.
 
 ### Quick Start
 
-### Scan
+The template uses `ubuntu:24.04` by default. Choose a Linux image with Bash, GNU coreutils, Git, curl, jq 1.6 or later, tar, and valid CA certificates.
+On Debian and Ubuntu the template uses `apt-get` to install missing tools.
 
-> **Note:** This template runs on **Linux x86\_64** environments.
-
-The template does not pin a Docker image. Your job must run in an environment that provides:
-`bash`, `git`, `curl`, `python3`, `tar`, and valid CA certificates.
-
-On Debian/Ubuntu-based images, any missing tools are installed automatically via `apt-get`.
-On other images, the job fails with an error listing the missing tools.
+For Go, choose an image with Go 1.25 or later on `PATH`. The scanner needs access to the project's Go modules and the dependencies of its built-in models.
 
 ### Example: Run OpenTaint
 
@@ -32,6 +27,22 @@ opentaint-job:
     PROJECT_ROOT: "."
 ```
 
+
+### Scan a Go project in a subdirectory
+
+```yaml
+include:
+  - remote: https://raw.githubusercontent.com/seqra/opentaint/gitlab/v0/gitlab/opentaint.gitlab-ci.yml
+
+stages:
+  - analysis
+
+opentaint-job:
+  extends: .opentaint-template
+  image: golang:1.27
+  variables:
+    PROJECT_ROOT: "services/api"
+```
 
 ### All Inputs
 
@@ -86,11 +97,8 @@ opentaint-job:
 
 ## Artifacts
 
-After the job completes, you’ll find:
-
-* `opentaint-job:archive` in the job artifacts.
-* These can be consumed by other CI jobs or uploaded to a code scanning service.
-
+The job scans the checked-out sources and publishes `analysis_results/opentaint.sarif` as a job artifact.
+Paths in the report are relative to the repository root. For example, scanning `services/api` reports `services/api/main.go` for its `main.go`.
 
 ## Version Selection
 
