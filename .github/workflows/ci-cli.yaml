@@ -315,6 +315,54 @@ jobs:
         run: |
           ./opentaint scan ${{ steps.github-token.outputs.arg }} --output stirling-pdf-report.sarif --project-model stirling-pdf-model
 
+  scan-kratos:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup OpenTaint
+        uses: ./.github/actions/cli/setup-opentaint
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Set GitHub token arg
+        id: github-token
+        uses: ./.github/actions/cli/github-token-arg
+        with:
+          github-token: ${{ secrets.SEQRA_GITHUB_TOKEN }}
+          owner: ${{ github.repository_owner }}
+          repo: ${{ github.event.repository.name }}
+
+      - uses: actions/checkout@v4
+        with:
+          repository: go-kratos/kratos
+          path: project-root
+          ref: 1393e857d98dc346bffa449d8ca1e96c0b1f355c
+          persist-credentials: false
+
+      - name: Run opentaint separate compile and scan
+        working-directory: cli
+        run: |
+          ./opentaint compile --quiet --debug ${{ steps.github-token.outputs.arg }} --output portable-project ../project-root
+          ./opentaint scan --quiet --debug ${{ steps.github-token.outputs.arg }} --output model-report.sarif --project-model portable-project
+
+      - name: Run opentaint scan
+        working-directory: cli
+        run: |
+          ./opentaint scan --quiet ${{ steps.github-token.outputs.arg }} --output report.sarif ../project-root
+
+      - name: Verify SARIF reports
+        working-directory: cli
+        shell: bash
+        run: |
+          for report in model-report.sarif report.sarif; do
+            jq -e 'any(.runs[]; .results | length > 0)' "$report"
+          done
+
   test-install-sh-linux:
     runs-on: ubuntu-latest
     steps:
