@@ -1,5 +1,5 @@
 name: "OpenTaint security code analysis"
-description: "Security-focused static analyzer for Java and Kotlin"
+description: "Security-focused static analyzer for Java, Kotlin, and Go"
 
 branding:
   icon: "target"
@@ -44,135 +44,97 @@ inputs:
 runs:
   using: 'composite'
   steps:
-    - name: Set globals
-      id: globals
-      shell: bash
-      run: |
-        set -euo pipefail
-
-        UUID=$(printf '%s' "${{ inputs.artifact-name }}" | sha1sum | awk '{print $1}')
-        OPENTAINT_ARTIFACTS=opentaint-artifacts/$UUID
-        OPENTAINT_REPOSITORY="seqra/opentaint"
-        echo "OPENTAINT_ARTIFACTS=$OPENTAINT_ARTIFACTS" >> "${GITHUB_OUTPUT}"
-        echo "OPENTAINT_REPOSITORY=$OPENTAINT_REPOSITORY" >> "${GITHUB_OUTPUT}"
-        echo "OPENTAINT_INSTALL_DIR=$GITHUB_WORKSPACE/$OPENTAINT_ARTIFACTS" >> "${GITHUB_OUTPUT}"
-        echo "OPENTAINT_BIN=$GITHUB_WORKSPACE/$OPENTAINT_ARTIFACTS/opentaint" >> "${GITHUB_OUTPUT}"
-        echo "OPENTAINT_PROJECT=$RUNNER_TEMP/$OPENTAINT_ARTIFACTS/project" >> "${GITHUB_OUTPUT}"
-        echo "OPENTAINT_SARIF=$RUNNER_TEMP/$OPENTAINT_ARTIFACTS/opentaint.sarif" >> "${GITHUB_OUTPUT}"
-
-    - name: Resolve OpenTaint version
-      id: resolve-version
-      shell: bash
-      run: |
-        set -euo pipefail
-
-        ACTION_PATH=${{ github.action_path }}
-        if [[ ! -d "$ACTION_PATH" ]]; then
-          ACTION_PATH="$GITHUB_WORKSPACE"
-        fi
-
-        RESOLVER_PATH="$ACTION_PATH/../scripts/resolve_opentaint_version.py"
-        if [[ ! -f "$RESOLVER_PATH" ]]; then
-          RESOLVER_PATH="$GITHUB_WORKSPACE/scripts/resolve_opentaint_version.py"
-        fi
-
-        OPENTAINT_VERSION=$(python3 "$RESOLVER_PATH" \
-          --selector "${{ inputs.opentaint-version }}" \
-          --repository "${{ steps.globals.outputs.OPENTAINT_REPOSITORY }}" \
-          --token "${{ inputs.token || github.token }}")
-
-        echo "OPENTAINT_VERSION=$OPENTAINT_VERSION" >> "${GITHUB_OUTPUT}"
-
     - name: Install OpenTaint
+      id: install
       shell: bash
+      env:
+        OPENTAINT_VERSION: ${{ inputs.opentaint-version }}
+        OPENTAINT_GITHUB_TOKEN: ${{ inputs.token || github.token }}
+        OPENTAINT_REPOSITORY: seqra/opentaint
       run: |
         set -euo pipefail
 
-        curl -fsSL "https://raw.githubusercontent.com/${{ steps.globals.outputs.OPENTAINT_REPOSITORY }}/main/scripts/install/install.sh" | \
-          OPENTAINT_INSTALL_DIR="${{ steps.globals.outputs.OPENTAINT_INSTALL_DIR }}" \
-          OPENTAINT_REPOSITORY="${{ steps.globals.outputs.OPENTAINT_REPOSITORY }}" \
-          OPENTAINT_DOWNLOAD_BASE_URL="https://github.com/${{ steps.globals.outputs.OPENTAINT_REPOSITORY }}/releases/download/${{ steps.resolve-version.outputs.OPENTAINT_VERSION }}" \
-          bash
-
-    - name: Compile project
-      shell: bash
-      run: |
-           set -euo pipefail
-
-           TOKEN_ARGS=(--github-token "${{ inputs.token || github.token }}")
-
-            COMPILE_ARGS=()
-           if [ -n "${{ inputs.java-version }}" ]; then
-             COMPILE_ARGS+=(--java-version "${{ inputs.java-version }}")
-           fi
-
-           DEBUG_ARGS=()
-           if [ "${{ inputs.debug }}" = "true" ]; then
-             DEBUG_ARGS+=(--debug)
-           fi
-
-            "${{ steps.globals.outputs.OPENTAINT_BIN }}" --quiet "${TOKEN_ARGS[@]}" compile \
-              "${DEBUG_ARGS[@]}" \
-              "${COMPILE_ARGS[@]}" \
-              --output "${{ steps.globals.outputs.OPENTAINT_PROJECT }}" "${{ inputs.project-root }}"
+        install_dir=$(mktemp -d "$RUNNER_TEMP/opentaint.XXXXXXXX")
+        OPENTAINT_INSTALL_DIR="$install_dir" bash "$GITHUB_ACTION_PATH/../scripts/install/install.sh" "$OPENTAINT_VERSION"
+        {
+          echo "OPENTAINT_BIN=$install_dir/opentaint"
+          echo "OPENTAINT_SARIF=$install_dir/opentaint.sarif"
+        } >> "$GITHUB_OUTPUT"
 
     - name: Run analysis
       shell: bash
+      env:
+        OPENTAINT_BIN: ${{ steps.install.outputs.OPENTAINT_BIN }}
+        SARIF: ${{ steps.install.outputs.OPENTAINT_SARIF }}
+        INPUT_PROJECT_ROOT: ${{ inputs.project-root }}
+        TOKEN: ${{ inputs.token || github.token }}
+        INPUT_JAVA_VERSION: ${{ inputs.java-version }}
+        INPUT_RULES_PATH: ${{ inputs.rules-path }}
+        INPUT_SEVERITY: ${{ inputs.severity }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_DEBUG: ${{ inputs.debug }}
       run: |
-           set -euo pipefail
+        set -euo pipefail
 
-           trim() {
-             local value="$1"
-             value="${value#"${value%%[![:space:]]*}"}"
-             value="${value%"${value##*[![:space:]]}"}"
-             printf '%s' "$value"
-           }
+        append_csv_args() {
+          local flag="$1" value
+          local -a values
+          IFS=',' read -r -a values <<< "$2"
+          for value in "${values[@]}"; do
+            value="${value#"${value%%[![:space:]]*}"}"
+            value="${value%"${value##*[![:space:]]}"}"
+            if [[ -n "$value" ]]; then
+              args+=("--$flag" "$value")
+            fi
+          done
+        }
 
-           append_csv_args() {
-             local flag="$1"
-             local csv_value="$2"
+        # A self-hosted runner can reuse the checkout path for a different commit.
+        args=(--quiet --github-token "$TOKEN" scan --recompile --timeout "$INPUT_TIMEOUT" --output "$SARIF")
+        unset TOKEN
+        if [[ -n "$INPUT_JAVA_VERSION" ]]; then
+          args+=(--java-version "$INPUT_JAVA_VERSION")
+        fi
+        if [[ "$INPUT_DEBUG" == true ]]; then
+          args+=(--debug)
+        fi
+        append_csv_args ruleset "$INPUT_RULES_PATH"
+        append_csv_args severity "$INPUT_SEVERITY"
 
-             local values
-             IFS=',' read -r -a values <<< "$csv_value"
-             for value in "${values[@]}"; do
-               local value_trimmed
-               value_trimmed="$(trim "$value")"
-               if [ -n "$value_trimmed" ]; then
-                 CMD+=("--$flag" "$value_trimmed")
-               fi
-             done
-           }
+        "$OPENTAINT_BIN" "${args[@]}" -- "$INPUT_PROJECT_ROOT"
 
-           TOKEN_ARGS=(--github-token "${{ inputs.token || github.token }}")
+        prefix=$(realpath --relative-to="$GITHUB_WORKSPACE" -- "$INPUT_PROJECT_ROOT")
+        if [[ "$prefix" == .. || "$prefix" == ../* ]]; then
+          echo "Project root must be inside the repository" >&2
+          exit 1
+        fi
 
-            CMD=("${{ steps.globals.outputs.OPENTAINT_BIN }}" --quiet "${TOKEN_ARGS[@]}" scan)
+        jq -ce --arg root "$GITHUB_WORKSPACE/" --arg prefix "$prefix" '
+          # GitHub requires one run per tool and category. Findings reference rules by ID.
+          if (.runs | length) > 1 then
+            ([.runs[].tool.driver.rules[]] | unique_by(.id)) as $rules
+            | [.runs[].results[]] as $results
+            | .runs = [.runs[0] | .tool.driver.rules = $rules | .results = $results]
+          else . end
 
-           if [ -n "${{ inputs.java-version }}" ]; then
-             CMD+=(--java-version "${{ inputs.java-version }}")
-           fi
-
-           append_csv_args "ruleset" "${{ inputs.rules-path }}"
-
-           CMD+=(--timeout "${{ inputs.timeout }}")
-           if [ "${{ inputs.debug }}" = "true" ]; then
-             CMD+=(--debug)
-           fi
-
-           append_csv_args "severity" "${{ inputs.severity }}"
-
-            CMD+=(--output "${{ steps.globals.outputs.OPENTAINT_SARIF }}" --project-model "${{ steps.globals.outputs.OPENTAINT_PROJECT }}")
-
-           "${CMD[@]}"
+          # Rebase source locations, including code flows, to the checkout.
+          | if $prefix != "." then
+              (.runs[].originalUriBaseIds["%SRCROOT%"] | select(.) | .uri) = $root
+              | (.. | objects | select(.uriBaseId == "%SRCROOT%") | .uri | strings
+                 | select(test("^($|/|[A-Za-z][A-Za-z0-9+.-]*:)") | not)) |= ($prefix + "/" + .)
+            else . end
+        ' "$SARIF" > "$SARIF.tmp"
+        mv "$SARIF.tmp" "$SARIF"
 
     - name: Upload sarif artifact
       if: ${{ inputs.upload-artifact == 'true' }}
       uses: actions/upload-artifact@v4
       with:
         name: ${{ inputs.artifact-name }}
-        path: ${{ steps.globals.outputs.OPENTAINT_SARIF }}
+        path: ${{ steps.install.outputs.OPENTAINT_SARIF }}
 
     - name: Upload sarif to github code security
       if: ${{ inputs.upload-sarif == 'true' }}
       uses: github/codeql-action/upload-sarif@v4
       with:
-        sarif_file: ${{ steps.globals.outputs.OPENTAINT_SARIF }}
+        sarif_file: ${{ steps.install.outputs.OPENTAINT_SARIF }}

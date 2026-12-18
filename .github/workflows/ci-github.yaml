@@ -6,11 +6,13 @@ on:
   push:
     paths:
       - 'github/**'
+      - 'scripts/install/install.sh'
       - '.github/workflows/ci-github.yaml'
     branches: [ "main" ]
   pull_request:
     paths:
       - 'github/**'
+      - 'scripts/install/install.sh'
       - '.github/workflows/ci-github.yaml'
     branches: [ "main" ]
 
@@ -50,7 +52,7 @@ jobs:
         id: sanitize
         run: |
           SANITIZED_NAME=$(echo "${{ matrix.repo }}" | tr '/' '_')
-          echo "SANITIZED_NAME=${SANITIZED_NAME}" >> $GITHUB_OUTPUT
+          echo "SANITIZED_NAME=${SANITIZED_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK
         uses: actions/setup-java@v4
