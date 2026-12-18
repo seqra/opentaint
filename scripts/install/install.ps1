@@ -15,7 +15,7 @@ $Repo = if ($env:OPENTAINT_REPOSITORY) { $env:OPENTAINT_REPOSITORY } else { "seq
 
 # Resolves a floating major/minor selector (e.g. v0 or v0.2) to the newest
 # matching exact vX.Y.Z release tag via the GitHub releases API. Only exact
-# vX.Y.Z tags are considered, mirroring scripts/resolve_opentaint_version.py.
+# vX.Y.Z tags are considered.
 function Resolve-FloatingSelector {
     param(
         [string]$Selector   # e.g. v0 or v0.2

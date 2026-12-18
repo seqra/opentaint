@@ -95,8 +95,8 @@ fetch_stdout() {
 
 # Resolves a floating major/minor selector (e.g. v0 or v0.1) to the newest
 # matching exact vX.Y.Z release tag by querying the GitHub releases API. Only
-# exact vX.Y.Z tags are considered (floating and prefixed tags are ignored),
-# mirroring scripts/resolve_opentaint_version.py. Prints the resolved tag.
+# exact vX.Y.Z tags are considered (floating and prefixed tags are ignored).
+# Prints the resolved tag.
 resolve_floating_selector() {
     local selector="$1"
     local page=1

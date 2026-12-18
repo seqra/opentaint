@@ -3,7 +3,6 @@
   image: ubuntu:24.04
   timeout: 20m
   variables:
-    ARTIFACT_NAME: "opentaint.sarif"
     # Relative path to the root of the analyzed project
     PROJECT_ROOT: "."
     # OpenTaint version selector: latest, v<major>, v<major>.<minor>, or exact v<major>.<minor>.<patch>
@@ -19,7 +18,7 @@
   script:
     - |
       missing=()
-      for cmd in git curl python3 tar; do
+      for cmd in git curl jq tar; do
         command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
       done
       if [ ${#missing[@]} -gt 0 ]; then
@@ -31,57 +30,56 @@
         fi
       fi
 
-    - SANITIZED_NAME=$(printf '%s' "$ARTIFACT_NAME" | tr '/' '_')
-
-    - UUID=$(printf '%s' "$SANITIZED_NAME" | sha1sum | awk '{print $1}')
-    - export OPENTAINT_ARTIFACTS="opentaint-artifacts/$UUID"
-    - mkdir -p "$OPENTAINT_ARTIFACTS"
-
     - |
       set -euo pipefail
 
-      curl -fsSL \
-        "https://raw.githubusercontent.com/seqra/opentaint/main/scripts/resolve_opentaint_version.py" \
-        -o "$OPENTAINT_ARTIFACTS/resolve_opentaint_version.py"
-
-      RESOLVED_OPENTAINT_VERSION=$(python3 "$OPENTAINT_ARTIFACTS/resolve_opentaint_version.py" \
-        --selector "$OPENTAINT_VERSION" \
-        --repository "seqra/opentaint")
-
-      echo "Resolved OpenTaint version: $RESOLVED_OPENTAINT_VERSION"
-
-    - |
-      set -euo pipefail
+      OPENTAINT_ARTIFACTS=$(mktemp -d)
+      trap 'rm -rf -- "$OPENTAINT_ARTIFACTS"' EXIT
 
       curl -fsSL "https://raw.githubusercontent.com/seqra/opentaint/main/scripts/install/install.sh" | \
         OPENTAINT_INSTALL_DIR="$OPENTAINT_ARTIFACTS" \
         OPENTAINT_REPOSITORY="seqra/opentaint" \
-        OPENTAINT_DOWNLOAD_BASE_URL="https://github.com/seqra/opentaint/releases/download/$RESOLVED_OPENTAINT_VERSION" \
-        bash
-
-    - '$OPENTAINT_ARTIFACTS/opentaint compile --quiet ${JAVA_VERSION:+--java-version $JAVA_VERSION} --output "$OPENTAINT_ARTIFACTS/project" $PROJECT_ROOT'
+        bash -s -- "$OPENTAINT_VERSION"
 
     - |
-      cmd="$OPENTAINT_ARTIFACTS/opentaint scan --quiet"
+      report=analysis_results/opentaint.sarif
+      cmd=("$OPENTAINT_ARTIFACTS/opentaint" scan --quiet --recompile)
 
       if [ -n "$JAVA_VERSION" ]; then
-        cmd="$cmd --java-version $JAVA_VERSION"
+        cmd+=(--java-version "$JAVA_VERSION")
       fi
 
-      IFS=',' read -ra rulesets <<< "$RULES_PATH"
-      for ruleset in "${rulesets[@]}"; do
-        cmd="$cmd --ruleset $ruleset"
-      done
+      append_csv_args() {
+        local flag="$1" value
+        local -a values
+        IFS=',' read -r -a values <<< "$2"
+        for value in "${values[@]}"; do
+          value="${value#"${value%%[![:space:]]*}"}"
+          value="${value%"${value##*[![:space:]]}"}"
+          if [[ -n "$value" ]]; then
+            cmd+=("--$flag" "$value")
+          fi
+        done
+      }
+      append_csv_args ruleset "$RULES_PATH"
+      append_csv_args severity "$SEVERITY"
 
-      IFS=',' read -ra severities <<< "$SEVERITY"
-      for severity in "${severities[@]}"; do
-        cmd="$cmd --severity $severity"
-      done
+      "${cmd[@]}" --timeout "$TIMEOUT" --output "$report" -- "$PROJECT_ROOT"
 
-      cmd="$cmd --timeout $TIMEOUT"
-      cmd="$cmd --output analysis_results/opentaint.sarif $OPENTAINT_ARTIFACTS/project"
-
-      eval "$cmd"
+      prefix=$(realpath --relative-to="$CI_PROJECT_DIR" -- "$PROJECT_ROOT")
+      if [[ "$prefix" == .. || "$prefix" == ../* ]]; then
+        echo "Project root must be inside the repository" >&2
+        exit 1
+      fi
+      if [[ "$prefix" != . ]]; then
+        # Rebase source locations, including code flows, to the checkout.
+        jq -ce --arg root "$CI_PROJECT_DIR/" --arg prefix "$prefix" '
+          (.runs[].originalUriBaseIds["%SRCROOT%"] | select(.) | .uri) = $root
+          | (.. | objects | select(.uriBaseId == "%SRCROOT%") | .uri | strings
+             | select(test("^($|/|[A-Za-z][A-Za-z0-9+.-]*:)") | not)) |= ($prefix + "/" + .)
+        ' "$report" > "$OPENTAINT_ARTIFACTS/report.sarif"
+        mv "$OPENTAINT_ARTIFACTS/report.sarif" "$report"
+      fi
 
   artifacts:
     name: "OpenTaint Sarif"
