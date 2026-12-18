@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  OPENTAINT_DEPENDENCIES_VERSION: 2026.03.19.adeb616
+  OPENTAINT_DEPENDENCIES_VERSION: 2026.11.19.b088f07
 
 jobs:
   release:
