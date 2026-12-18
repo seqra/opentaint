@@ -408,18 +408,6 @@ func mapDockerInputPaths(
 	command.arrayFlags[flag] = mapped
 }
 
-// BuildScanCommandFromCompile builds a scan command string for use after compile,
-// suggesting the next step with the compiled project model.
-func BuildScanCommandFromCompile(projectPath, projectModelPath string) string {
-	// Write the report where a scan of the sources would write it
-	outputPath := DefaultSarifReportPath(projectPath)
-
-	return NewScanCommand("").
-		WithProjectModel(projectModelPath).
-		WithOutput(outputPath).
-		Build()
-}
-
 // ShortDuration formats d the way a user writes it: 4m, not 4m0s.
 func ShortDuration(d time.Duration) string {
 	text := d.String()

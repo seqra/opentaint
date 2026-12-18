@@ -83,30 +83,3 @@ func (c *Config) AllDependencies() []string {
 	}
 	return deps
 }
-
-func (c *Config) PrimarySourceRoot() string {
-	if c.ProjectRoot != "" {
-		return c.ProjectRoot
-	}
-	if len(c.JavaProjects) > 0 {
-		return c.JavaProjects[0].SourceRoot
-	}
-	if len(c.GoProjects) > 0 {
-		return c.GoProjects[0].ProjectDir
-	}
-	return ""
-}
-
-func GetSourceRoot(projectModelPath string) (string, error) {
-	config, err := LoadConfig(projectModelPath)
-	if err != nil {
-		return "", err
-	}
-
-	sourceRoot := config.PrimarySourceRoot()
-	if filepath.IsAbs(sourceRoot) {
-		return sourceRoot, nil
-	}
-
-	return filepath.Join(projectModelPath, sourceRoot), nil
-}

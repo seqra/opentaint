@@ -161,22 +161,32 @@ func TestGoServerBinaryPointsAtTheGoServer(t *testing.T) {
 	}
 }
 
-// A rescan of sources reports the paths that the first scan did, though the model comes from the
-// cache; a scan of a project model uses the source root of the model.
-func TestSarifSourceRoot(t *testing.T) {
-	userRoot := t.TempDir()
-	model := t.TempDir()
-	if err := os.WriteFile(filepath.Join(model, "project.yaml"), []byte("goProjects:\n- projectDir: go_0\n"), 0o644); err != nil {
-		t.Fatal(err)
+func TestScanSarifPaths(t *testing.T) {
+	root := t.TempDir()
+	model := prepareScanConfig(ScanConfig{ProjectModelPath: root}, nil)
+	if model.UserProjectPath != root {
+		t.Fatalf("scan root = %q, want model directory %q", model.UserProjectPath, root)
 	}
 
-	got, err := sarifSourceRoot(false, userRoot, model)
-	if err != nil || got != userRoot {
-		t.Errorf("source scan: sarifSourceRoot() = %q, %v, want %q", got, err, userRoot)
-	}
-	got, err = sarifSourceRoot(true, userRoot, model)
-	if err != nil || got != filepath.Join(model, "go_0") {
-		t.Errorf("model scan: sarifSourceRoot() = %q, %v, want %q", got, err, filepath.Join(model, "go_0"))
+	for _, tc := range []struct {
+		name     string
+		builder  *AnalyzerBuilder
+		original bool
+	}{
+		{"model", NewAnalyzerBuilder(), false},
+		{"sources", NewAnalyzerBuilder().UseOriginalSarifPaths(root), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := tc.builder.BuildNativeCommand()
+			t.Cleanup(func() { _ = os.RemoveAll(filepath.Dir(tc.builder.LogsFile())) })
+			if slices.Contains(cmd, "--sarif-use-original-paths") != tc.original ||
+				slices.Contains(cmd, "--sarif-uri-base") != tc.original {
+				t.Fatalf("unexpected SARIF path options: %v", cmd)
+			}
+			if tc.original && !containsFlagPair(cmd, "--sarif-uri-base", root+string(filepath.Separator)) {
+				t.Fatalf("wrong SARIF base: %v", cmd)
+			}
+		})
 	}
 }
 

@@ -216,7 +216,7 @@ func compileProjectWithLogs(absOutputProjectModelPath, absProjectRoot, autobuild
 // tested, not scanned. projectRoot and projectModelPath are as the user wrote them.
 func compileNextStep(absProjectRoot, projectRoot, projectModelPath string) (string, string) {
 	if !utils.PathExists(filepath.Join(absProjectRoot, testproject.RuleTestFileName)) {
-		return "To scan the compiled project model, run:", utils.BuildScanCommandFromCompile(projectRoot, projectModelPath)
+		return "To scan the compiled project model, run:", utils.NewScanCommand("").WithProjectModel(projectModelPath).Build()
 	}
 	projectModel := utils.ShellQuote(projectModelPath)
 	if testmodel.IsTestProject(absProjectRoot) {

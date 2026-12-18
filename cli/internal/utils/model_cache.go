@@ -106,9 +106,9 @@ func DefaultSarifReportPath(projectRoot string) string {
 }
 
 // ProjectModelSarifReportPath returns the default SARIF report location of a scan of a project
-// model: <projectModelPath>/sources/opentaint.sarif
+// model: <projectModelPath>/opentaint.sarif
 func ProjectModelSarifReportPath(projectModelPath string) string {
-	return filepath.Join(projectModelPath, "sources", "opentaint.sarif")
+	return filepath.Join(projectModelPath, "opentaint.sarif")
 }
 
 // CachedProjectModelPath returns the path to the cached project model

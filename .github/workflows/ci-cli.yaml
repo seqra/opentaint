@@ -200,8 +200,8 @@ jobs:
       - name: Verify SARIF placed inside provided project-model
         working-directory: cli
         run: |
-          if [ ! -f "portable-project/sources/opentaint.sarif" ]; then
-            echo "Expected SARIF at portable-project/sources/opentaint.sarif"
+          if [ ! -f "portable-project/opentaint.sarif" ]; then
+            echo "Expected SARIF at portable-project/opentaint.sarif"
             find portable-project -name "*.sarif" || true
             exit 1
           fi

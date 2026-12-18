@@ -3,7 +3,6 @@ package cmd
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/seqra/opentaint/internal/testmodel"
@@ -28,19 +27,13 @@ func TestCompileNextStep(t *testing.T) {
 	ruleTestFile := writeRuleTest(t)
 
 	for name, tc := range map[string]struct{ dir, want string }{
-		"project":             {plain, "opentaint scan "},
+		"project":             {plain, "opentaint scan --project-model /out"},
 		"rule tests":          {ruleTest, "opentaint test rule run /out --ruleset " + filepath.Join(ruleTest, testrule.MarkersDir)},
 		"model tests":         {modelTest, "opentaint test model run /out --dataflow-models <model-project>"},
 		"rule-test.yaml only": {ruleTestFile, "opentaint test rule run /out"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, command := compileNextStep(tc.dir, tc.dir, "/out")
-			if name == "project" {
-				if !strings.HasPrefix(command, tc.want) {
-					t.Errorf("command = %q, want the prefix %q", command, tc.want)
-				}
-				return
-			}
 			if command != tc.want {
 				t.Errorf("command = %q, want %q", command, tc.want)
 			}
