@@ -63,8 +63,9 @@ func createModelWorkspace(
 
 	var workspace strings.Builder
 	fmt.Fprintf(&workspace, "go %s\n\nuse (\n", strings.TrimPrefix(goVersion, "go"))
+	// Go compares absolute workspace roots with native paths when expanding ./... on Windows.
 	for _, dir := range dirs {
-		fmt.Fprintf(&workspace, "\t%s\n", strconv.Quote(filepath.ToSlash(dir)))
+		fmt.Fprintf(&workspace, "\t%s\n", strconv.Quote(dir))
 	}
 	workspace.WriteString(")\n")
 
