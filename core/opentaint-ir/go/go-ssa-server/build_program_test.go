@@ -174,6 +174,35 @@ func TestBuildProgram_ProjectMode_NoStdlibBodies(t *testing.T) {
 	}
 }
 
+func TestBuildProgram_ProjectMode_PromotedMethodBodies(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "go.mod"), "module example.com/m\ngo 1.22\n")
+	writeFile(t, filepath.Join(dir, "log.go"), `package log
+type Logger interface { Log() }
+type proxy struct { Logger }
+var global = &proxy{}
+func LogMessage() { global.Log() }
+`)
+
+	result := runBuildResult(t, &pb.BuildProgramRequest{
+		WorkingDir: dir, Patterns: []string{"./..."}, Mode: pb.LoadMode_LOAD_MODE_PROJECT,
+		InstantiateGenerics: true, SanityCheck: true,
+	})
+	bodies := make(map[int32]bool)
+	for _, body := range result.program.FunctionBodies {
+		bodies[body.FunctionId] = true
+	}
+	hasBody := make(map[string]bool)
+	for _, fn := range findPkg(result.program.Packages, "example.com/m").GetFunctions() {
+		hasBody[fn.FullName] = fn.HasBody && bodies[fn.Id]
+	}
+	for _, name := range []string{"(example.com/m.proxy).Log", "(*example.com/m.proxy).Log"} {
+		if !hasBody[name] {
+			t.Errorf("missing body for promoted method %s", name)
+		}
+	}
+}
+
 func TestBuildProgram_FullMode_StreamsStdlibBodies(t *testing.T) {
 	result := runBuildResult(t, &pb.BuildProgramRequest{
 		WorkingDir: writeTinyModule(t), Patterns: []string{"./..."}, Mode: pb.LoadMode_LOAD_MODE_FULL,

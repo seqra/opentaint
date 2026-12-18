@@ -112,7 +112,9 @@ func (s *serializer) collectAll() {
 	for _, pkg := range s.pkgs {
 		s.ids.packageID(pkg)
 	}
+	var extraMethods []*ssa.Function
 	for _, pkg := range s.pkgs {
+		isStdlib, isDep := classifyPackage(s.loadInfo[pkg.Pkg.Path()], s.projectModulePaths, s.onlyListedModules)
 		for _, mem := range sortedMembers(pkg) {
 			switch m := mem.(type) {
 			case *ssa.Function:
@@ -131,22 +133,25 @@ func (s *serializer) collectAll() {
 				s.ids.namedID(named)
 				s.collectType(named.Type())
 				s.collectType(named.Type().Underlying())
-				mset := s.prog.MethodSets.MethodSet(named.Type())
-				for i := 0; i < mset.Len(); i++ {
-					if fn := s.prog.MethodValue(mset.At(i)); fn != nil {
+				for _, recv := range []types.Type{named.Type(), types.NewPointer(named.Type())} {
+					for sel := range s.prog.MethodSets.MethodSet(recv).Methods() {
+						fn := s.prog.MethodValue(sel)
+						if fn == nil {
+							continue
+						}
 						s.collectFunctionSignature(fn)
-					}
-				}
-				pmset := s.prog.MethodSets.MethodSet(types.NewPointer(named.Type()))
-				for i := 0; i < pmset.Len(); i++ {
-					if fn := s.prog.MethodValue(pmset.At(i)); fn != nil {
-						s.collectFunctionSignature(fn)
+						// AllFunctions can miss promoted methods on unexported types
+						// that the analyzer still considers for interface calls.
+						if !isStdlib && !isDep && len(sel.Index()) > 1 {
+							extraMethods = append(extraMethods, fn)
+						}
 					}
 				}
 			}
 		}
+		extraMethods = append(extraMethods, genericMethods(s.prog, pkg)...)
 	}
-	all := allFunctionsWithGenericMethods(s.prog, s.pkgs)
+	all := allFunctionsWithMethods(s.prog, extraMethods)
 	for fn := range all {
 		s.collectFunctionSignature(fn)
 	}
@@ -157,12 +162,9 @@ func (s *serializer) collectAll() {
 	}
 }
 
-// allFunctionsWithGenericMethods returns ssautil.AllFunctions plus the generic
-// methods of the packages and the functions their bodies reference (closures,
-// callees). AllFunctions skips the methods of generic types and the methods
-// with their own type parameters, so without them such a method is reached
-// only as the origin of an instance, and has no body.
-func allFunctionsWithGenericMethods(prog *ssa.Program, pkgs []*ssa.Package) map[*ssa.Function]bool {
+// allFunctionsWithMethods adds the extra methods and the functions their
+// bodies reference (closures, callees) to ssautil.AllFunctions.
+func allFunctionsWithMethods(prog *ssa.Program, extraMethods []*ssa.Function) map[*ssa.Function]bool {
 	all := ssautil.AllFunctions(prog)
 	var visit func(fn *ssa.Function)
 	visit = func(fn *ssa.Function) {
@@ -181,17 +183,16 @@ func allFunctionsWithGenericMethods(prog *ssa.Program, pkgs []*ssa.Package) map[
 			}
 		}
 	}
-	for _, pkg := range pkgs {
-		for _, fn := range genericMethods(prog, pkg) {
-			visit(fn)
-		}
+	for _, fn := range extraMethods {
+		visit(fn)
 	}
 	return all
 }
 
 // genericMethods returns the methods of the generic types of pkg and the
 // methods with their own type parameters, as the generic functions built from
-// the syntax.
+// the syntax. AllFunctions skips these methods, so otherwise only their
+// instances would have bodies.
 func genericMethods(prog *ssa.Program, pkg *ssa.Package) []*ssa.Function {
 	var methods []*ssa.Function
 	for _, mem := range sortedMembers(pkg) {
