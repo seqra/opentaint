@@ -35,7 +35,7 @@ Classify behavior rather than package or class names. For an individual member, 
 
 ### 3. Record verdicts and source units
 
-Complete the plan's source list in the form required by the language reference. Record every discovered source in its plan and write its source unit with `tag: untrusted-data-source`; resolving that unit to an existing or new rule happens later in `create-rule`. Non-sources create no unit. Mark an empty result explicitly so the reconcile join can distinguish it from a plan whose agent never returned. Where an owned unit already exists, merge new entries without rewriting its existing entries or stages.
+Complete the plan's source list in the form required by the language reference. Record every discovered source in its plan and write its source unit with the reusable source `tag`; resolving that unit to an existing or new rule happens later in `create-rule`. Non-sources create no unit. Mark an empty result explicitly so the reconcile join can distinguish it from a plan whose agent never returned. Where an owned unit already exists, merge new entries without rewriting its existing entries or stages.
 
 ### 4. Verify before returning
 
@@ -57,12 +57,12 @@ Short and concise report of what was done
 
 ## Tracking
 
-`.opentaint/tracking/rules/sources/<package-kebab>.yaml` — one source unit per package (a dependency can span several packages), the file named for that package with `.` → `-`. `tag` is always the reusable `untrusted-data-source` group. `dependencies` names the dependency the package comes from, `sources` each an entry point `{ method, signature, note, rule_id }` (`method` and `signature` use the exact language-specific identifiers from the plan), `stages` tracks the unit through rule authoring, and a `blocker` string is added under it when the unit can't be made to pass. Keep it clear from comments
+`.opentaint/tracking/rules/sources/<package-kebab>.yaml` — one source unit per package (a dependency can span several packages), the file named for that package with `.` and `/` → `-`. `tag` is always the reusable source group, `reusable_source` in `.opentaint/tracking/rules/tags.yaml`. `dependencies` names the dependency the package comes from, `sources` each an entry point `{ method, signature, note, rule_id }` (`method` and `signature` use the exact language-specific identifiers from the plan), `stages` tracks the unit through rule authoring, and a `blocker` string is added under it when the unit can't be made to pass. Keep it clear from comments
 
 ```yaml
 dependencies:
   - <dependency-id>
-tag: untrusted-data-source
+tag: <reusable-source-tag>
 sources:
   - { method: "<qualified-member>", signature: "<language-signature>", note: untrusted message payload, rule_id: null }
 stages:
@@ -70,7 +70,7 @@ stages:
   tests_passing: pending
 ```
 
-This skill sets `tag: untrusted-data-source`, fills `dependencies`, and adds one `{ method, signature, note, rule_id }` entry per source. Copy `method` + `signature` from the plan, explain why the data is untrusted in `note`, and leave `rule_id: null` and the stages for rule authoring.
+This skill sets `tag` to the reusable source tag (`reusable_source` in `.opentaint/tracking/rules/tags.yaml`), fills `dependencies`, and adds one `{ method, signature, note, rule_id }` entry per source. Copy `method` + `signature` from the plan, explain why the data is untrusted in `note`, and leave `rule_id: null` and the stages for rule authoring.
 
 The plan `.opentaint/tracking/rules/plans/<id>.yaml` — read your members from its `scopes` map, record the sources you find under a top-level `source` list; the join then ledgers `source` + `safe` (members − source), keyed by the exact method and signature so distinct callable variants stay separate. It is regenerable and disposable, not durable state:
 
