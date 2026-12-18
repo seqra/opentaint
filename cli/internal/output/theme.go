@@ -8,7 +8,6 @@ import (
 	"os"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/colorprofile"
 )
 
 // Theme holds all the visual styles used throughout the CLI.
@@ -53,8 +52,10 @@ type Theme struct {
 
 // DefaultTheme returns the default opentaint theme adapted for light/dark terminals.
 // Colors are specified with ANSI 16 indexes so output follows the active terminal theme.
-func DefaultTheme(_ colorprofile.Profile) *Theme {
-	ld := lipgloss.LightDark(lipgloss.HasDarkBackground(os.Stdin, os.Stdout))
+func DefaultTheme(isTTY bool) *Theme {
+	// On Windows, querying the console can block even when output is redirected.
+	dark := !isTTY || lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
+	ld := lipgloss.LightDark(dark)
 	col := func(light, dark string) color.Color {
 		return ld(lipgloss.Color(light), lipgloss.Color(dark))
 	}
