@@ -4,7 +4,13 @@ import java.io.File
 
 object SemgrepRuleUtils {
     fun getRuleId(ruleSetName: String, id: String): String {
-        return "$ruleSetName$SEPARATOR$id"
+        val rulePath = ruleSetName.replace(File.separatorChar, '/')
+        return "$rulePath$SEPARATOR$id"
+    }
+
+    fun normalizeRuleId(ruleId: String): String {
+        val (rulePath, id) = extractRuleSetNameAndId(ruleId) ?: return ruleId
+        return getRuleId(rulePath, id)
     }
 
     fun extractRuleSetNameAndId(ruleId: String): Pair<String, String>? {
@@ -20,7 +26,7 @@ object SemgrepRuleUtils {
         val (rulePath, rawRuleId) = extractRuleSetNameAndId(ruleId)
             ?: return ruleId
 
-        val idParts = rulePath.split(File.separatorChar)
+        val idParts = rulePath.split('/')
             .dropLast(1) + listOf(rawRuleId)
 
         return idParts.joinToString(separator = ".") { it.trim() }

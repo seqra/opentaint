@@ -142,7 +142,12 @@ class SemgrepRuleLoader(
         useSemgrepStyleRuleId: Boolean = false,
         trace: SemgrepLoadTrace = SemgrepLoadTrace(),
     ): RuleLoadResult {
-        val ruleIdFilters = RuleIdFilters(ruleIdFilter, ruleIdExclude, semgrepStyleRuleIdFilter, semgrepStyleRuleIdExclude)
+        val ruleIdFilters = RuleIdFilters(
+            ruleIdFilter.map(SemgrepRuleUtils::normalizeRuleId),
+            ruleIdExclude.map(SemgrepRuleUtils::normalizeRuleId),
+            semgrepStyleRuleIdFilter,
+            semgrepStyleRuleIdExclude,
+        )
 
         fun Rule<*>.skip(): Boolean =
             info.isDisabled || info.isLibraryRule
