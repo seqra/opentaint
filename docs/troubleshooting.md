@@ -2,15 +2,28 @@
 
 ## Build Issues
 
-> **Note:** Only Maven and Gradle projects are supported for automatic compilation.
+### Go Module Doesn't Load
 
-### Project Doesn't Compile
+Run these checks in the directory containing `go.mod`.
+
+```bash
+go version
+go env GOROOT
+go list ./...
+opentaint health --go-server
+```
+
+The first three commands check the Go toolchain and the project packages. The last checks whether OpenTaint can find the Go server. If the server is missing, run `opentaint pull`. For dependency errors, check access to the Go module proxy. Built-in dataflow models also have Go dependencies.
+
+A saved Go project model records the toolchain path. After changing the installation path, run `opentaint scan --recompile` on the source project, or use `opentaint compile` to create a new model.
+
+### Java or Kotlin Project Doesn't Compile
 
 - Check that all project dependencies are available in your local environment
 - Ensure your `JAVA_HOME` is set to a compatible Java version for your project
 - Verify your project builds successfully with `mvn compile` or `gradle build`
 
-### Missing Dependencies or Complex Build
+### Missing Java Dependencies or Complex Build
 
 For projects with complex build configurations, use precompiled JARs instead:
 
@@ -25,12 +38,11 @@ opentaint scan --project-model ./project-model
 
 ## Dependency Download Issues
 
-### Re-downloading Dependencies
+### Downloading Missing Components
 
-To force re-download of dependencies while keeping your configuration:
+To download missing OpenTaint components, run the following command.
 
 ```bash
-opentaint prune --yes
 opentaint pull
 ```
 
@@ -40,6 +52,7 @@ Downloaded dependencies are stored in `~/.opentaint/install/`:
 - `~/.opentaint/install/lib/opentaint-project-analyzer.jar` — Security analyzer
 - `~/.opentaint/install/lib/opentaint-project-auto-builder.jar` — Project compilation tools
 - `~/.opentaint/install/lib/rules/` — Security rules
+- `~/.opentaint/install/lib/go-ssa-server_<os>_<arch>` — Go server (with `.exe` on Windows)
 - `~/.opentaint/install/jre/` — Java runtime
 
 For bundled installations (Homebrew, `opentaint-full` archives), artifacts are stored next to the binary. The `~/.opentaint/` root directory is used as a fallback cache with versioned filenames (e.g. `~/.opentaint/analyzer_<version>.jar`).
@@ -75,7 +88,7 @@ opentaint scan --timeout 20m /path/to/project
 
 ### Persistent Memory Settings
 
-Add to your configuration file (`~/.opentaint/config.yaml`):
+Save these settings in a [configuration file](configuration.md) and pass its path with `--config`.
 
 ```yaml
 scan:
@@ -106,7 +119,7 @@ opentaint scan --project-model /path/to/model
 To remove all cached project models (stored in `~/.opentaint/cache/`):
 
 ```bash
-opentaint prune
+opentaint prune --models
 ```
 
 ## Logs and Debugging
@@ -119,4 +132,4 @@ opentaint scan --debug /path/to/project
 
 ### Common Log Locations
 
-Temporary directory is shown in output during scan execution.
+The scan summary shows the log path. By default, logs are grouped by project or model directory under `~/.opentaint/logs/`. Use `--log-file` to choose another path.

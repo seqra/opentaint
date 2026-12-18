@@ -29,8 +29,13 @@ A finding whose `notes` open with a `reconcile` line is a rescan result under a 
 
 For each hash in the bundle, before any verdict, read its raw result from `.opentaint/results/report.sarif`:
 
-- find its SARIF result via `sarif_hashes` — each entry is the leading 16 chars of that result's `vulnerabilitySourceSinkHash`/`vulnerabilityWithTraceHash` fingerprint, so match it against the result's `fingerprints`/`partialFingerprints` — then read the raw `codeFlows[]`
-- walk every step, source → hops → sink, confirming it's the same tainted value end to end; confirm the flow against the application source (the built project's own sources under `.opentaint/project/sources/`) and dependency code, not the trace text alone
+- show its result — each `sarif_hashes` entry is the leading 16 characters of the result's `vulnerabilitySourceSinkHash/v1` partial fingerprint:
+
+  ```bash
+  opentaint summary .opentaint/results/report.sarif --show-findings --verbose-flow --show-code-snippets \
+    --partial-fingerprint-key vulnerabilitySourceSinkHash/v1 --partial-fingerprint <hash>
+  ```
+- walk every step, source → hops → sink, confirming it's the same tainted value end to end (a result without a code flow, from a pattern rule, is judged at its location); confirm the flow against the application source (the project's own sources, copied into `.opentaint/project`) and dependency code, not the trace text alone
 - judge each result on its own trace — no verdict shared across results just because they share the rule
 
 ### 3. Split the bundle into logical findings
@@ -42,7 +47,7 @@ The results in the file all fired one rule, but may be several different vulnera
 Verdict each logical finding from its flow:
 
 - TP — the source is attacker-controlled, the sink is genuinely dangerous with that input, and nothing sanitizes it in between
-- FP — a sanitizer/validator neutralizes it, the source isn't actually attacker-controlled (config, constant, server-set), the sink is safe for this input (parameterized, escaped), or the path is infeasible. Record which one
+- FP — a sanitizer/validator neutralizes it, the source isn't actually attacker-controlled (config, constant, server-set), the sink is safe for this input (parameterized, escaped), the path is infeasible, or the flagged use serves no security purpose. Record which one
 
 Set `verdict` and append the reasoning to `notes`, below the analyzer report already seeded there (per Tracking).
 
@@ -63,10 +68,10 @@ This skill writes only each finding's `verdict` and the reasoning appended to `n
 `.opentaint/tracking/findings/<name>.yaml` — one finding, bundling one rule's SARIF results and carrying it through triage and PoC. A script seeds each file from the scan — its `sarif_hashes`, `rule_id`, and the analyzer report in `notes`. Triage sets `verdict` and appends its reasoning. The PoC stage sets `poc` and appends its outcome. Keep it clear from comments
 
 ```yaml
-sarif_hashes: [a1b2c3d4, e5f6a7b8]
-rule_id: <language>/security/sql-injection.yaml:sql-injection
+sarif_hashes: [aNU1msXpp8fqmyiS, ENslnE8T+kLIXGRN]
+rule_id: <language>.security.sql-injection
 verdict: TP
-notes: >
+notes: |
   <analyzer report for these results — seeded from the scan>
   triage: the request's order field is attacker-controlled and reaches raw query construction → TP
   poc: a crafted order value produced the expected database delay → confirmed

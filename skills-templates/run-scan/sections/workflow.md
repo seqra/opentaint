@@ -1,6 +1,6 @@
 ### 1. Run the scan
 
-Scan the pre-built model at `.opentaint/project`. Write the report to `.opentaint/results/report.sarif` and load both the built-in ruleset and the project's own rules under `.opentaint/rules`:
+For the model built by `build-project`, run the following command from the project root. It saves the report alongside the coverage files.
 
 ```bash
 opentaint scan --project-model .opentaint/project \
@@ -9,7 +9,11 @@ opentaint scan --project-model .opentaint/project \
   --track-external-methods
 ```
 
-- `--rule-id <full-id>` — restrict to specific executable rules (repeatable, one per input rule ID); referenced library rules remain available without listing their IDs separately. Omit to run all loaded rules
+The report uses paths inside the model, such as `go_0/main.go` and `java_0/sources/src/App.java`. Resolve each against the run's `%SRCROOT%`. Changing `-o` only moves the report.
+
+If the caller needs paths in the source checkout, use `opentaint scan .` with the same output and rule options in place of `opentaint scan --project-model .opentaint/project`. This uses a separate cached model. Pass `--recompile` when the sources have changed or an older cache lacks `relativePath`.
+
+- `--rule-id <id>` — use a full ID (`<path>.yaml:<id>`) or an exact dotted ID. Repeat the flag for multiple rules. Referenced library rules remain available. Omit the flag to run all loaded rules
 - `--passthrough-models .opentaint/pass-through` — add when that directory exists: passThrough configs override built-ins at the rule level, a provided rule overriding a built-in only when it matches one
 - `--dataflow-models .opentaint/dataflow` — add when that directory exists: code-based models, one project per batch
 

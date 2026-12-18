@@ -9,7 +9,7 @@ metadata:
 
 # Skill: Assemble Lib Rules
 
-Reusable source rules share the single `untrusted-data-source` tag. Write only the security joins that connect it to sink tags reported as uncovered by `get_status.py`. An existing join automatically includes every new library rule carrying either tag. The main scan verifies the joins.
+Reusable source rules share one tag, `reusable_source` in `.opentaint/tracking/rules/tags.yaml`. Write only the security joins that connect it to sink tags reported as uncovered by `get_status.py`. An existing join automatically includes every new library rule carrying either tag. The main scan verifies the joins.
 
 ## Inputs
 
@@ -22,7 +22,7 @@ Provided by the caller, fall back to the default value when omitted. Ask back on
 
 ### 1. Get the missing sink tags
 
-The orchestrator dispatches this skill only when `get_status.py` reports uncovered joins. Use that output as the complete worklist: each `untrusted-data-source -> sink-tag` line under `reusable tag groups are not fully joined` names one sink tag to connect. The script has already accounted for active built-in and custom library rules and for existing joins. Do not read those rules or recompute the matrix yourself.
+The orchestrator dispatches this skill only when `get_status.py` reports uncovered joins. Use that output as the complete worklist: each `<source-tag> -> <sink-tag>` line under `reusable tag groups are not fully joined` names one sink tag to connect. The script has already accounted for active built-in and custom library rules and for existing joins. Do not read those rules or recompute the matrix yourself.
 
 ### 2. Write one security join per missing sink tag
 
@@ -42,7 +42,7 @@ rules:
     mode: join
     join:
       refs:
-        - tag: untrusted-data-source
+        - tag: <reusable-source-tag>
           as: source
         - tag: regex-dos-sink
           as: sink
@@ -54,7 +54,7 @@ Both endpoints use `$UNTRUSTED`. Sink tags and join ids name vulnerability class
 
 ### 3. Verify the matrix, then stop
 
-Run `get_status.py` again. If it still reports an assigned sink tag, fix that join and repeat. Finish when every reusable sink tag is connected to `untrusted-data-source`.
+Run `get_status.py` again. If it still reports an assigned sink tag, fix that join and repeat. Finish when every reusable sink tag is connected to the reusable source tag.
 
 ## Output
 

@@ -27,7 +27,7 @@ rules:
       - pattern-either:
           - patterns:
               - pattern: |
-                  $RETURNTYPE $METHOD(HttpServletRequest $UNTRUSTED, ...) { ... }
+                  $RETURNTYPE $METHOD(HttpServletRequest $*UNTRUSTED, ...) { ... }
               - metavariable-pattern:
                   metavariable: $METHOD
                   pattern-either:
@@ -54,6 +54,15 @@ rules:
           - pattern-either:
               - pattern: (java.sql.Statement $S).executeQuery($UNTRUSTED)
               - pattern: (java.sql.Statement $S).execute($UNTRUSTED)
+          - focus-metavariable: $UNTRUSTED
+```
+
+The request is starred because its data is read through getters (`getParameter`, `getHeader`) that return its fields; the SQL string is the data itself and stays plain. A sink whose argument is a collection or an object is starred:
+
+```yaml
+    pattern-sinks:
+      - patterns:
+          - pattern: new ProcessBuilder($*UNTRUSTED)
           - focus-metavariable: $UNTRUSTED
 ```
 
@@ -107,5 +116,6 @@ The concrete operators per verdict:
 ## Gotchas
 
 - A wrong argument position in `(..., $UNTRUSTED, ...)` focuses the wrong parameter — point `focus-metavariable` at the tainted one
+- A return-value sink (`return $UNTRUSTED;`) needs `focus-metavariable: $UNTRUSTED`: without it the rule doesn't load
 - An implicit-receiver pattern `this.method(...)` is unsupported — match the unqualified call as a bare `method($X)` pattern instead
 - A structural (no-source) sink and a taint-flow sink can't share one join id; if a class needs both, split them into separate rules/joins

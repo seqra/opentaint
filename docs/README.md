@@ -37,7 +37,7 @@ The more AI writes code, the more you need formal methods underneath.
 
 The engine runs IFDS-with-abduction — formal inter-procedural dataflow analysis. It tracks untrusted data from HTTP inputs to dangerous APIs across endpoints, persistence layers, object fields, aliased references, and async code. That includes multi-hop attack paths — cross-endpoint flows, stored injections, data through object fields and aliases — at monorepo scale. 100+ rules across 20+ vulnerability classes.
 
-Models Spring data flow and the full Boot ecosystem, analyzing Java and Kotlin at bytecode level. More languages and frameworks ahead.
+OpenTaint analyzes Java and Kotlin bytecode and models data flow in Spring Boot applications. For Go, the Go server loads packages from modules and builds the intermediate representation used by the analyzer.
 
 ### One finding becomes total coverage
 
@@ -94,7 +94,7 @@ public String fetchUrl(@RequestParam String url) {
 
 OpenTaint reports: `ssrf-in-spring-app` at `GET /fetch` — user-controlled URL passed to HTTP client.
 
-Each finding includes the HTTP endpoint, making it easy to map your application's attack surface.
+For Spring Boot applications, OpenTaint can also [associate findings with HTTP endpoints](spring-boot-endpoints.md).
 
 ---
 
@@ -110,7 +110,9 @@ Each finding includes the HTTP endpoint, making it easy to map your application'
 | **Docker** | See [Docker docs](docker.md) |
 | **Binary** | [Download from releases](https://github.com/seqra/opentaint/releases/latest) |
 
-Release archives come in three variants: **`opentaint-full`** (binary + JARs + rules + JRE), **`opentaint`** (binary + JARs + rules), and **`opentaint-cli`** (binary only). Homebrew and install scripts default to `full`.
+The `opentaint-full` archive includes the CLI, analyzer, autobuilder, Go server, rules, and Java runtime. Homebrew and the install scripts use this archive. The `opentaint` archive omits the Java runtime. The `opentaint-cli` archive contains just the CLI.
+
+For Go projects, install the Go toolchain and put `go` on `PATH`. The [Docker image](docker.md) already includes Go.
 
 For detailed instructions, see [Installation Guide](installation.md).
 
@@ -128,16 +130,18 @@ opentaint summary --show-findings --verbose-flow --show-code-snippets results.sa
 
 | Command | Description |
 |---------|-------------|
-| `opentaint scan` | Analyze projects (auto-detects Maven/Gradle) |
-| `opentaint compile` | Build project model separately |
+| `opentaint scan` | Scan a Java, Kotlin, or Go project, or a compiled project model |
+| `opentaint compile` | Save a project model for later scans |
 | `opentaint project` | Create model from precompiled JARs |
 | `opentaint summary` | View SARIF results |
-| `opentaint health` | Show resolved analyzer, autobuilder, rules, and runtime paths |
+| `opentaint health` | Show the paths of installed components, including the Go server |
 | `opentaint test rule` | Scaffold, test, and debug detection rules |
 | `opentaint test model` | Scaffold and test dataflow models |
 | `opentaint pull` | Download dependencies |
 | `opentaint update` | Update to latest version |
 | `opentaint prune` | Remove stale artifacts and cached models |
+
+By default, `opentaint scan` writes `.opentaint/results/report.sarif` in the project. It reuses the cached project model on later scans. Run `opentaint scan --recompile` after changing the source code.
 
 **Options:** `--max-memory 16G`, `--timeout 5m`, `--severity error`, `--recompile`, `--config config.yaml`
 
@@ -173,10 +177,11 @@ For detailed configuration, see [Configuration Guide](configuration.md).
 
 | Issue | Solution |
 |-------|----------|
-| Build fails | Ensure `mvn compile` or `gradle build` works; set `JAVA_HOME` |
+| Java or Kotlin build fails | Check `JAVA_HOME` and run `mvn compile` or `gradle build` |
+| Go module fails to load | Run `go version` and `go list ./...` in the module directory |
 | Out of memory | Use `--max-memory 16G` |
 | Timeout | Use `--timeout 20m` |
-| Re-download deps | `opentaint prune --yes && opentaint pull` |
+| Download missing components | `opentaint pull` |
 | Stale cached model | Use `--recompile` to force recompilation |
 | Debug | Use `--debug` |
 

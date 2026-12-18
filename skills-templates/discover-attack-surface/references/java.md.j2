@@ -5,7 +5,7 @@
 ### 1. Inspect the assigned members
 
 - Each plan member is `{ method, signature }` — an `owner.Class#method` ref and its JVM descriptor, copy both into the source tracking unit
-- Confirm the class lives in the resolved jar under `.opentaint/project/dependencies` with `unzip -l <jar> | grep <class-as-path>` — this locates it but lists only class paths, not signatures. Read a method's signatures with `javap -p -s -classpath <jar> <fully.qualified.Class>`; for readable source prefer the source jar or a decompiler
+- Confirm the class lives in the resolved jar under `.opentaint/project/java_<N>/dependencies` with `unzip -l <jar> | grep <class-as-path>` — this locates it but lists only class paths, not signatures. Read a method's signatures with `javap -p -s -classpath <jar> <fully.qualified.Class>`; for readable source prefer the source jar or a decompiler
 
 ### 3. Write the source units
 

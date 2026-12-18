@@ -13,7 +13,7 @@ opentaint test rule reachability <full-id> \
   --ruleset builtin --ruleset <rules-dir>
 ```
 
-- `<full-id>` — the one rule whose sample routes taint through the code under test (`<ruleSetRelativePath>.yaml:<shortId>`). One rule per run — across many rules the trace is unusably huge. Its library `refs` are collected automatically
+- `<full-id>` — the one rule whose sample routes taint through the code under test (`<ruleSetRelativePath>.yaml:<shortId>`, or the dotted ID of the SARIF report). One rule per run — across many rules the trace is unusably huge. Its library `refs` are collected automatically
 - read the sibling `<results-dir>/debug-ifds-fact-reachability.sarif`, not the `-o` file. The `-o` SARIF only shows default scan output. The sibling holds the per-instruction facts that show where taint dies
 - apply the models the failing run used so the trace matches it: `--passthrough-models <pass-through-dir>` and/or `--dataflow-models <dataflow-dir>`. Taint dying at a modeled call then means that model isn't propagating
 - debug the exact run that showed the problem — same model, rulesets, model dirs — or you're debugging something else
@@ -26,3 +26,7 @@ opentaint test rule reachability <full-id> \
 ## Forcing an entry point (optional)
 
 When you suspect the entry method is never reached, add `--entry-points "<method-fqn>"`. A finding that appears only with it points to entry-point discovery, not dataflow. On Spring the flag is additive, not restrictive: auto-discovered endpoints stay and your method is added; you can't narrow to one method.
+
+## The model test's rule
+
+A model test traces its harness rule: pass `model-rule` as the rule and the file `.opentaint/test-projects/<batch>/model-rule.yaml` as its `--ruleset`, with `--project-model .opentaint/test-compiled/<batch>` and the batch's `--dataflow-models`.
