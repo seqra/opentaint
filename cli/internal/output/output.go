@@ -29,7 +29,6 @@ type Printer struct {
 	theme    *Theme
 	isTTY    bool
 	quiet    bool
-	profile  colorprofile.Profile
 	// started reports that the output has begun on any of the writers. A blank line separates
 	// parts of the output, so none is printed before the first part. The spinner writes from its
 	// own goroutine.
@@ -81,9 +80,8 @@ func newPrinter(w, errW io.Writer) *Printer {
 	p := &Printer{
 		baseW:    w,
 		baseErrW: errW,
-		theme:    DefaultTheme(cw.Profile),
+		theme:    DefaultTheme(tty),
 		isTTY:    tty,
-		profile:  cw.Profile,
 	}
 	p.debugW = p.tracked(colorprofile.NewWriter(os.Stderr, os.Environ()))
 	p.setWriters(cw, colorprofile.NewWriter(errW, os.Environ()))
@@ -114,15 +112,14 @@ func (p *Printer) Configure(colorMode string, quiet bool) error {
 	switch strings.ToLower(strings.TrimSpace(colorMode)) {
 	case "", "auto":
 		cw := colorprofile.NewWriter(p.baseW, os.Environ())
-		p.profile = cw.Profile
 		p.setWriters(cw, colorprofile.NewWriter(p.baseErrW, os.Environ()))
 		p.theme = PlainTheme()
 		if p.autoColor() {
-			p.theme = DefaultTheme(p.profile)
+			p.theme = DefaultTheme(p.isTTY)
 		}
 	case "always":
 		p.setProfile(colorprofile.TrueColor)
-		p.theme = DefaultTheme(p.profile)
+		p.theme = DefaultTheme(p.isTTY)
 	case "never":
 		p.setProfile(colorprofile.NoTTY)
 		p.theme = PlainTheme()
@@ -134,7 +131,6 @@ func (p *Printer) Configure(colorMode string, quiet bool) error {
 }
 
 func (p *Printer) setProfile(profile colorprofile.Profile) {
-	p.profile = profile
 	p.setWriters(&colorprofile.Writer{Forward: p.baseW, Profile: profile},
 		&colorprofile.Writer{Forward: p.baseErrW, Profile: profile})
 }
