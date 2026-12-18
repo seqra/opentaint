@@ -6,14 +6,14 @@ The JVM procedure, keyed to the body's steps.
 
 ### 1. Find the method's source
 
-An app-internal method sits in the project's own sources under `<project-root>`. For a library method, the resolved jars are in `.opentaint/project/dependencies` — locate the class with `unzip -l <jar> | grep <class-as-path>` (dotted class name with `.` → `/`) and decompile it for readable source, or disassemble it with `javap -c -p -classpath <jar> <fully.qualified.ClassName>` when no decompiler is available.
+An app-internal method sits in the project's own sources under `<project-root>`. For a library method, the resolved jars are in `.opentaint/project/java_<N>/dependencies` — locate the class with `unzip -l <jar> | grep <class-as-path>` (dotted class name with `.` → `/`) and decompile it for readable source, or disassemble it with `javap -c -p -classpath <jar> <fully.qualified.ClassName>` when no decompiler is available.
 
 ### 2. Write the model source
 
 Scaffold the model project with the same `--dependency` pins as the batch's test project (`.opentaint/test-projects/<batch>/build.gradle.kts`):
 
 ```bash
-opentaint model init .opentaint/dataflow/<batch> \
+opentaint model init .opentaint/dataflow/<batch> --language java \
   --dependency "io.projectreactor:reactor-core:3.8.5"
 ```
 

@@ -6,13 +6,21 @@ Browse the built-in library rules and `.opentaint/rules` to determine whether on
 opentaint health --rules
 ```
 
-Read `.opentaint/tracking/rules/tags.yaml`. A source unit must carry `tag: untrusted-data-source`, each sink unit group carries the one existing or newly registered `*-sink` tag its rules must extend.
+Read `.opentaint/tracking/rules/tags.yaml`. A source unit carries the reusable source tag (`reusable_source` there), each sink unit group carries the one existing or newly registered `*-sink` tag its rules must extend.
 
 In fix mode, don't author from the unit: go straight to that one flagged rule, adjust it by the false-positive/negative guidance per step 4, re-run this side's tests, and stop — leave the unit's other entries untouched. Otherwise, when entries already carry `rule_id`, continue from those recorded implementations and author only entries still lacking coverage. When the unit is partway (some stages `done`, some not), continue from the first unfinished stage on the artifacts already on disk rather than restarting.
 
 ### 2. Author the library rules
 
 Derive each rule's pattern from the unit's exact member identifiers, recorded signatures, and relevant declaration metadata. Bind the tainted value to `$UNTRUSTED` and put the unit/group tag on the lib rule. A sink tag belongs to the whole semantic group, not to an individual method. One rule can cover several group methods and several rules can carry the same tag. The rule forms and locations are in the language reference.
+
+Choose the scope of each `$UNTRUSTED` occurrence. Taint on an object is not taint on its fields:
+
+- a plain source marks only the value itself. The object stays tainted wherever it goes (passed, stored in another object, converted by a modeled call), but a getter or a field read on it returns clean data
+- `$*UNTRUSTED` on a source marks the value and every nested field and element, so every read from it is tainted
+- a plain sink fires only when the argument itself is tainted; `$*UNTRUSTED` on a sink also fires when any of its fields or elements is, and takes effect only with `focus-metavariable`
+
+So when a source's data is read out of it through getters or fields (a request, a bound or decoded body), either star the source or write the source on the accessors that return the data (`getParameter`), plain. Star a sink that consumes the contents of its argument (a collection, an object, a variadic argument). A value that is the data itself, such as a string, stays plain. Star a source only when its data really sits in fields: every starred source makes the engine track all of the object's fields, which slows the analysis and occasionally flags a harmless field.
 
 For `side: sinks`, iterate `groups`: ensure every method under `groups[].sinks` has an implementing `rule_id`, and put the enclosing `groups[].tag` on every custom rule you create. For `side: sources`, use the unit's top-level tag.
 
@@ -39,9 +47,9 @@ uv run <skill-dir>/scripts/check-test-result.py <unit>/<side>
 
 Fix by the verdict it reports:
 
-- `falseNegative` → the match is too narrow, broaden it and confirm the metavariable names line up across branches and between `refs` and `on`
+- `falseNegative` → the match is too narrow, broaden it and confirm the metavariable names line up across branches and between `refs` and `on`. A sample that reads a field of a plain-tainted source object, or passes a sink an object with a tainted field, needs the occurrence starred (or, for the source, a source on the accessor)
 - `falsePositive` → the match is too broad, add an exclusion or a sanitizer
-- `skipped` / `disabled` → the rule wasn't exercised; fix the sample's `rule-test.yaml` entrypoint or `rule-id`, or enable the rule
+- `skipped` / `disabled` → the rule wasn't exercised; fix the sample's `rule-test.yaml` entrypoint or `rule-id`, or enable the rule. The run reads `rule-test.yaml` from the compiled model, so recompile the sub-project after fixing it
 
 The concrete pattern operators for each fix are in the language reference.
 

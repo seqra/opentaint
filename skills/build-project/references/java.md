@@ -8,7 +8,7 @@
 - `pom.xml` → Maven
 - a shipped JAR/WAR with no buildable sources → classpath mode (step 4)
 
-### 3. Autobuilder
+### 4. Autobuilder
 
 Set `JAVA_HOME` to the JDK the build needs before running `opentaint compile`: the `build-hints` JDK if the orchestrator supplied one, else the version the project declares
 
@@ -27,7 +27,7 @@ Fix the build, then re-run `opentaint compile`.
 
 `build_jdk` — the exact JDK selector/version used for `JAVA_HOME`. Preserve its value after every successful build, even when it originally came from `build-hints`; later compiling runs use it as their JDK hint.
 
-### 4. Manual build + `opentaint project`
+### 5. Manual build + `opentaint project`
 
 Build the artifacts by hand, then model them. Always pass `--package` to restrict analysis to project code. One `--package` per declared root, and cover all of them, since an omitted root is dropped from the model.
 
@@ -41,9 +41,9 @@ opentaint project \
 
 Multi-module: repeat `--classpath` and `--package` per module.
 
-### 5. Verify
+### 6. Verify
 
-`project.yaml`'s package/module roots cover every root the app's classes declare (the `--package` roots on the manual path)
+For every entry in `javaProjects`, check the package and module roots and the JARs listed under `dependencies`. In a portable model each project has a separate `java_<N>/` directory. A Maven or Gradle build can contain several modules.
 
 ## Constraints
 

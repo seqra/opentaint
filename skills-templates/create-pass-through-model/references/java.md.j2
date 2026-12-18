@@ -4,7 +4,7 @@
 
 ### 1. Read the method's source
 
-If an application-internal dropped method sits in the project's own sources under the project root — read it directly. For a library method, prefer the dependency's source jar; when only bytecode is available, the resolved jars sit under `.opentaint/project/dependencies` — locate the class with `unzip -l <jar> | grep <class-as-path>` (dotted class with `.` → `/`) and disassemble it with `javap -c -p -classpath <jar> <fully.qualified.ClassName>`, or decompile it for readable source.
+If an application-internal dropped method sits in the project's own sources under the project root — read it directly. For a library method, prefer the dependency's source jar; when only bytecode is available, the resolved jars sit under `.opentaint/project/java_<N>/dependencies` — locate the class with `unzip -l <jar> | grep <class-as-path>` (dotted class with `.` → `/`) and disassemble it with `javap -c -p -classpath <jar> <fully.qualified.ClassName>`, or decompile it for readable source.
 
 ### 2. Write the config
 

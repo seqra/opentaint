@@ -12,7 +12,7 @@ Classify behavior rather than package or class names. For an individual member, 
 
 ### 3. Record verdicts and source units
 
-Complete the plan's source list in the form required by the language reference. Record every discovered source in its plan and write its source unit with `tag: untrusted-data-source`; resolving that unit to an existing or new rule happens later in `create-rule`. Non-sources create no unit. Mark an empty result explicitly so the reconcile join can distinguish it from a plan whose agent never returned. Where an owned unit already exists, merge new entries without rewriting its existing entries or stages.
+Complete the plan's source list in the form required by the language reference. Record every discovered source in its plan and write its source unit with the reusable source `tag`; resolving that unit to an existing or new rule happens later in `create-rule`. Non-sources create no unit. Mark an empty result explicitly so the reconcile join can distinguish it from a plan whose agent never returned. Where an owned unit already exists, merge new entries without rewriting its existing entries or stages.
 
 ### 4. Verify before returning
 

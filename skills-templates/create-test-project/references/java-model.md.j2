@@ -6,10 +6,10 @@ Language reference for a `dataflow` type, keyed to the body's steps.
 
 ### 1. Scaffold the project
 
-`opentaint test model init <project>` scaffolds the Gradle build plus `Taint.java` and the fixed `model-rule.yaml` the harness applies. Pass each lib as a `--dependency` at its exact version from the app's dependency management (`.opentaint/project/sources/**/pom.xml`) verbatim — including timestamped snapshots — not a guess. The model project scaffolded later takes the same pins, so the samples and the models they exercise compile against one version.
+`opentaint test model init <project> --language java` scaffolds the Gradle build plus `Taint.java`, the fixed `model-rule.yaml` the harness applies, and a `rule-test.yaml` with its entry. Pass each lib as a `--dependency` at its exact version from the app's dependency management (`.opentaint/project/java_<N>/sources/**/pom.xml`) verbatim — including timestamped snapshots — not a guess. The model project scaffolded later takes the same pins, so the samples and the models they exercise compile against one version.
 
 ```bash
-opentaint test model init .opentaint/test-projects/<name> \
+opentaint test model init .opentaint/test-projects/<name> --language java \
   --dependency "io.projectreactor:reactor-core:3.8.5"
 ```
 
@@ -48,7 +48,7 @@ Negative sample — only when the modeled method stores its input in the object.
     }
 ```
 
-Register the verdicts — write `rule-test.yaml` at the test-project root (next to `build.gradle.kts`), one entry under the fixed rule, listing each sample method by `test.<Class>#<method>`. `positive` samples must flag, `negative` must not:
+Register the verdicts in the scaffolded `rule-test.yaml` at the test-project root: list each sample method by `test.<Class>#<method>` under the fixed rule's entry. `positive` samples must flag, `negative` must not:
 
 ```yaml
 tests:

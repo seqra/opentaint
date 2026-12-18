@@ -1,6 +1,6 @@
 # Docker Usage
 
-OpenTaint is available as a Docker image with all dependencies included. This provides a consistent, isolated environment for security analysis without requiring local installation of OpenTaint, Java, or other dependencies.
+The OpenTaint Docker image includes the Java and Go toolchains. Allow the container to download missing project dependencies and the Go modules used by built-in dataflow models.
 
 
 ## Quick Start
@@ -50,7 +50,7 @@ docker run --rm \
 ```
 
 **Volume mounts explained:**
-- `/path/to/your/project:/project` - Mounts your Java project as read-only
+- `/path/to/your/project:/project` - Mounts the source project at `/project`
 - `/path/to/output:/output` - Mounts a directory for the SARIF output file
 
 ### Scan with Custom Ruleset
@@ -93,52 +93,49 @@ docker run --rm \
 
 ### Two-Step Workflow: Compile and Scan
 
-For more control over the analysis process, you can separate the compilation and scanning steps. This is useful when you want to:
-- Reuse a compiled database for multiple scans with different rulesets
-- Debug compilation issues separately from scanning
-- Share compiled databases across team members
+Use a project model when you want to scan a saved copy of the sources. For reports that refer to the files in your repository, use the [basic scan](#basic-scan).
 
-**Step 1: Compile the project**
+First, compile the project into a new directory under the output mount.
 
 ```bash
 docker run --rm \
   -v /path/to/your/project:/project \
-  -v /path/to:/output \
+  -v /path/to/output:/output \
   ghcr.io/seqra/opentaint:latest \
-  opentaint compile --output /output/database /project
+  opentaint compile --output /output/model /project
 ```
 
-**Step 2: Scan the compiled database**
+Then scan the saved model with the same image.
 
 ```bash
 docker run --rm \
-  -v /path/to/database:/database \
   -v /path/to/output:/output \
   ghcr.io/seqra/opentaint:latest \
-  opentaint scan --output /output/results.sarif /database
+  opentaint scan --project-model /output/model --output /output/results.sarif
 ```
 
 ## Viewing Results
 
-After the scan completes, the SARIF file will be available in your output directory. View the summary from the command line:
+SARIF records paths inside the container. To see code snippets, mount the sources or the model at the same path you used for the scan. For the basic scan, run the following command.
 
 ```bash
 docker run --rm \
+  -v /path/to/your/project:/project \
   -v /path/to/output:/output \
   ghcr.io/seqra/opentaint:latest \
-  opentaint summary --show-findings /output/results.sarif
+  opentaint summary --show-findings --show-code-snippets /output/results.sarif
 ```
 
-For more ways to view and analyze results, see [View and Analyze Results](../README.md#view-and-analyze-results) in the main documentation.
+See [Viewing Results](usage.md#viewing-results) for more ways to filter the report.
 
 
 ## Image Details
 
-- **Base:** Pre-configured with all OpenTaint dependencies
 - **Working directory:** `/home/opentaint`
 - **Pre-installed components:**
   - OpenTaint CLI
   - OpenTaint autobuilder and analyzer JARs
+  - Go server, Go toolchain, and C compiler
   - Security rules
   - Java runtime (Temurin JDK)
 
@@ -151,6 +148,9 @@ For more ways to view and analyze results, see [View and Analyze Results](../REA
 jobs:
   security-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     container:
       image: ghcr.io/seqra/opentaint:latest
     steps:
@@ -160,12 +160,12 @@ jobs:
         run: opentaint scan --output results.sarif .
 
       - name: Upload SARIF results
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
 ```
 
-> **Note:** For a more streamlined GitHub integration, consider using the dedicated [GitHub Action](https://github.com/seqra/opentaint/tree/main/github).
+> **Note:** When scanning several projects together, use the [OpenTaint GitHub Action](https://github.com/seqra/opentaint/tree/main/github). It combines the results into one SARIF run for GitHub code scanning.
 
 ### GitLab CI
 
@@ -177,8 +177,6 @@ opentaint-scan:
   artifacts:
     paths:
       - results.sarif
-    reports:
-      sast: results.sarif
 ```
 
 > **Note:** For a more streamlined GitLab integration, see [GitLab template](https://github.com/seqra/opentaint/tree/main/gitlab).

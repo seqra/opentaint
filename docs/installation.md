@@ -1,6 +1,13 @@
 # Installation
 
-**Prerequisites:** Same build requirements as your Java/Kotlin project (Maven or Gradle, project dependencies). Java runtime is bundled with release archives.
+## Prerequisites
+
+- **Java and Kotlin** — Use the same JDK, Maven or Gradle setup, and dependency access that your project normally requires.
+- **Go** — Install a Go toolchain that can build the project and run `go version` to check that `go` is on `PATH`. The built-in Go dataflow models require Go 1.25 or later. Projects that use cgo may also need a C compiler and native libraries.
+
+OpenTaint bundles or downloads its own Go server. The server uses your Go toolchain to load packages, including the dependencies of built-in models. Allow access to your Go module proxy on the first scan, even for projects that use only the standard library.
+
+The [Docker image](docker.md) includes the Go toolchain, a C compiler, and the Java build tools.
 
 ## Homebrew (Linux/macOS)
 
@@ -10,7 +17,7 @@ brew install --cask seqra/tap/opentaint
 
 ## npm
 
-If you have Node.js installed, you can install opentaint from npm. The package bundles the analyzer, rules, and a Java runtime, so no separate Java install is required.
+If you have Node.js installed, you can install opentaint from npm. The package bundles the analyzer, autobuilder, Go server, rules, and a Java runtime, so no separate Java install is required.
 
 Run without installing — `npx` downloads the package and runs any command directly:
 
@@ -104,9 +111,9 @@ Each release provides three archive variants:
 
 | Variant | Contents | Use case |
 |---------|----------|----------|
-| **`opentaint-full`** | Binary + JARs + rules + JRE | Recommended — everything included, no additional downloads |
-| **`opentaint`** | Binary + JARs + rules | Use your own JRE (Java 17+) |
-| **`opentaint-cli`** | Binary only | Minimal install; run `opentaint pull` to download components |
+| **`opentaint-full`** | CLI, JARs, rules, Go server, JRE | Recommended for most users |
+| **`opentaint`** | CLI, JARs, rules, Go server | Download the analyzer runtime on first use |
+| **`opentaint-cli`** | CLI only | Download components on demand or run `opentaint pull` |
 
 Download `opentaint-full` for your platform (recommended):
 
@@ -119,7 +126,7 @@ Download `opentaint-full` for your platform (recommended):
 | Windows x64 | [opentaint-full_windows_amd64.zip](https://github.com/seqra/opentaint/releases/latest/download/opentaint-full_windows_amd64.zip) |
 | Windows ARM64 | [opentaint-full_windows_arm64.zip](https://github.com/seqra/opentaint/releases/latest/download/opentaint-full_windows_arm64.zip) |
 
-The `opentaint-full` archives include bundled JARs, rules, and JRE — no additional downloads needed. Replace `opentaint-full` with `opentaint` or `opentaint-cli` in the URLs above for other variants.
+Replace `opentaint-full` with `opentaint` or `opentaint-cli` in the URLs above for other variants.
 
 ### Linux/macOS Installation
 
@@ -160,8 +167,13 @@ opentaint prune --yes        # Skip confirmation
 
 ## Build from Source
 
+To build the CLI, install Make and Go 1.25 or later. Run the following commands in a shell with Git on `PATH`.
+
 ```bash
 git clone https://github.com/seqra/opentaint.git
 cd opentaint
-go build
+make cli
+./cli/bin/opentaint --version
 ```
+
+The CLI downloads the released components on demand. To build the analyzer and autobuilder JARs from the same checkout, install a JDK such as JDK 21 and run `make core`. To use those JARs locally, run `make install PREFIX="$HOME/.local/opentaint-dev"` and invoke `$HOME/.local/opentaint-dev/bin/opentaint-dev`. This setup uses the released Go server.
