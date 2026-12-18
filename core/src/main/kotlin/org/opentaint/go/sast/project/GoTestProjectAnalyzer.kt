@@ -30,6 +30,7 @@ import org.opentaint.ir.util.io.inputStream
 import org.opentaint.project.GoProject
 import org.opentaint.semgrep.pattern.RuleMetadata
 import org.opentaint.semgrep.pattern.SemgrepRuleLoader
+import org.opentaint.semgrep.pattern.SemgrepRuleUtils
 import org.opentaint.semgrep.pattern.TaintRuleFromSemgrep
 import kotlin.io.path.exists
 import kotlin.reflect.KClass
@@ -157,7 +158,7 @@ class GoTestProjectAnalyzer(
     }
 
     private fun selectRules(testRuleId: String): RuleSelectResult {
-        val loadedRuleId = testRuleId.replace('#', ':')
+        val loadedRuleId = SemgrepRuleUtils.normalizeRuleId(testRuleId.replace('#', ':'))
 
         val relevantRules = loadedRules.rulesWithMeta.filter { it.first.ruleId == loadedRuleId }
         return when (relevantRules.size) {
