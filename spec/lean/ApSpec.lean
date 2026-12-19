@@ -227,3 +227,4 @@ import ApSpec.SappImpl
 import ApSpec.FocusedTaintGroup
 import ApSpec.FocusedFlowGroup
 import ApSpec.LoopRepeatSignature
+import ApSpec.FocusImpl
