@@ -1,20 +1,21 @@
 # Implementation proposal: focused canonicalization of TAINT lanes and FLOW lists (Q2, Q4)
 
-Status: **PROPOSAL for a possible next iteration, rev 2, 19 Dec 2026.** This document goes to review as a proposal.
+Status: **PROPOSAL for a possible next iteration, rev 3, 19 Dec 2026.** This document goes to review as a proposal.
 Nothing in it is implemented, and no implementation is planned before the proposal is approved. If it is approved,
-the code, the tests, the steps and the gate below are the proposed way to implement it. The user excluded NP
-(19 Dec: "Don't include NP"). I1 is not in this proposal: the design round measured no gain (design §0). Two items
-are new in this proposal and are not in the prototype: the compaction on the focus (L-1, §II.4) and the focus key
-without objects (§III). §Decisions lists the questions for the review: D-4 is open; for D-2, D-3, D-5 and D-6 the
-proposal follows the recommendations of the design document. Rev 2: the text says "proposed" for each code change,
-step and check (user, 19 Dec: the document is a proposal for a possible next iteration). Rev 1: an independent review against the code found no exactness defect
-and no compile defect, 2 gaps and 9 nits. Rev 1 closes them: G-1 (a T4 coverage assert that F makes impossible,
-§II.3), G-2 (the link from `vis_sound` to `compactOn_eq`, now PROVED: `dom_eq_coveredIn`, `compactOn_eq_of_dom`).
+the code, the tests, the steps and the gate below are the proposed way to implement it. Scope: Q2 (spec §3) and Q4
+with F1-F4 (spec §4.4). Two items are new in this proposal and are not in the prototype: the compaction on the
+focus (L-1, §II.4) and the focus key without objects (§III). The user pinned the decisions D-1 to D-6 on 19 Dec
+(§Decisions); no question is open.
+
+Revisions. Rev 3: the pinned decisions; the declined options are removed. Rev 2: the text says "proposed" for each
+code change, step and check. Rev 1: an independent review against the code found no exactness defect and no compile
+defect, 2 gaps and 9 nits; rev 1 closes them: G-1 (a T4 coverage assert that F makes impossible, §II.3), G-2 (the
+link from `vis_sound` to `compactOn_eq`, now PROVED: `dom_eq_coveredIn`, `compactOn_eq_of_dom`).
 
 | Item | Value |
 | --- | --- |
 | Spec | [next-iteration-q1-q2-q4.md](next-iteration-q1-q2-q4.md) rev 2, §3 (Q2) and §4 (Q4). This proposal uses its terms (§3.1, §4.1) and its labels |
-| Design | [bidirectional-q2-q4-focus-design-20261218.md](../docs/design/bidirectional-q2-q4-focus-design-20261218.md): measurements, verdicts, D-1 to D-6 |
+| Design | [bidirectional-q2-q4-focus-design-20261218.md](../docs/design/bidirectional-q2-q4-focus-design-20261218.md): measurements and verdicts |
 | Code base | `saloed/bidirectional`, head `662942df0`; the engine code is `e0d20fe02` (no engine change after it). Line numbers in this proposal are `e0d20fe02` lines. If the engine changes before an approval, the line numbers, the reference values of §Gate and the CURRENT copies of §Tests must be updated |
 | Source of the code | the prototype `proto/q2q4-focus-20261218` (`da86337ad`; v2 walk `e2ee4047b`) without its diagnostics and switches (§Code map), plus L-1 (§II.4), the focus key without objects (§III) and D-3 (§II.6) |
 | Formal model | spec: `lean/ApSpec/FocusedTaintGroup.lean` (Q2), `lean/ApSpec/FocusedFlowGroup.lean` (Q4). NEW: `lean/ApSpec/FocusImpl.lean` (IP1-IP4, §Proofs) |
@@ -42,15 +43,15 @@ and no compile defect, 2 gaps and 9 nits. Rev 1 closes them: G-1 (a T4 coverage 
 | L9 | D-3: one predicate | `ap/Groups.kt` `coversBelow` | the `compactPacket` guard, `belowOk`, `Focus.add` and the `TaintGroup` compaction guard use one predicate | II | 2 |
 | L10 | the comment of F | `FlowGroup`, `TaintGroup` | the comments of F name `kindJoin`, the focus and the restored lane (spec §4.2) | I, II | 1, 2 |
 
-Not in this proposal: NP (user, 19 Dec), I1 (no gain), the size threshold of the design L-1 text (replaced by §II.4,
-decision D-6), the shadow form, the census and the switches of the prototype.
+Not in the scope: the optional parts of spec F5 (D-1), and the shadow form, the census and the switches of the
+prototype.
 
 **Parts.** Notation · Part I Q2 · Part II Q4 · Part III The walk · Inventory · Semantic scope · Code · Proofs · Tests
 · Steps · Gate · Blind spots · Decisions · Code map.
 
 **Labels.** CURRENT: `e0d20fe02` does this. CHANGED: the proposed rule replaces a CURRENT behavior. NEW: the proposed
 rule adds it. DROPPED: a prototype part that the proposal does not include. Evidence: VERIFIED (code read of `e0d20fe02` and `da86337ad`), PROVED
-(Lean), MEASURED (design round), ASSUMED (not proved; the reason and the check are given), OPEN (a question for the review).
+(Lean), MEASURED (design round), ASSUMED (not proved; the reason and the check are given).
 
 ## Notation
 
@@ -190,7 +191,7 @@ private val ANY_MARK_BELOW: (TaintNode, TaintNode?) -> Boolean = { on, _ -> on.l
 | N1 | CHANGED | `canonicalize` gets the packet root as the first focus. The same focus serves every tree of the lane, also the trees of other headers. |
 | N2 | NEW | A rule step sets `on = null` (FULL) for the rest of the call. |
 | N3 | NEW | The compaction and `subtractSubsumed` use `walk`: FULL is CURRENT `subtract`; else `subtractOn` (§III) with the widening `ANY_MARK_BELOW`. |
-| N4 | DROPPED | The prototype mode property, counters and shadow call. The test-only assertion of spec N4 and §3.8 item 1 is option (b) of D-4; this proposal does not recommend it. |
+| N4 | DROPPED | The prototype mode property, counters and shadow call. The equality check of spec §3.8 item 1 is the CURRENT copies T1-T4 in the test sources and the gate G5; the main sources get no check (D-4). |
 | N5 | NEW | The bit `restored` (§I.4). |
 | — | CURRENT | `mergeHeader`, the fresh parts, the rule steps, `packet`, `admittedTree`, `subsumeTaintLane` (H1S, `:461-498`, its own cover code). |
 
@@ -282,7 +283,7 @@ fun addAll(t: FlowTree): List<FlowTree> {
         focus.add(insert(t))                                        // CHANGED: keep the NEW part
         if (sameRows(list, before)) return emptyList()              // CURRENT (P3)
         canonicalize(list, before, focus)                           // CHANGED
-        return list.mapNotNull { row -> newPart(row, before) }      // CURRENT (NP excluded)
+        return list.mapNotNull { row -> newPart(row, before) }      // CURRENT
     } catch (e: Throwable) {
         list.clear(); list.addAll(before)                           // CURRENT: a throw keeps F
         throw e
@@ -443,8 +444,8 @@ private fun kindJoin(list: MutableList<FlowTree>, before: List<FlowTree>, focus:
 
 `intersectFlowOn(a, b, f)` (`ap/TrieOps.kt`, from the prototype): the leaf positions of `f` that are leaves of `a`
 and of `b`, or null. One walk of the three tries together; it enters only the children that all three have. Its
-memo key `TripleKey` compares the three nodes by identity. In the prototype `TripleKey.b` is nullable for
-`minusFlowOn` (NP); the proposed copy makes it `FlowNode` and drops the `!!`.
+memo key `TripleKey` compares the three nodes by identity. In the prototype `TripleKey.b` is nullable for a
+prototype function outside the scope; the proposed copy makes it `FlowNode` and drops the `!!`.
 
 The CURRENT `kindJoin` (FULL form) goes: `canonicalize` is its only caller, and it now always has a focus.
 
@@ -496,15 +497,6 @@ Spec §4.6 E1-E6 (Lean `ApSpec.FocusedFlowGroup.Concrete`) become unit tests by 
 an `rw` leaf), E2 (claim (a) with stored rows, not P3 clean rows), E3 (compaction below a NEW `rw` leaf), E4 (the
 focus of the whole call: the second join), E5 (NEW by header: two T2 changes), E6 (`[any-taint]` widens). E5 needs a
 stored list that `insert` cannot build; the test writes it by reflection, as the prototype test does.
-
-### II.9 Not in this proposal
-
-| Item | Reason |
-| --- | --- |
-| NP (new parts on `fresh`) | the user excluded it (19 Dec). `newPart` stays CURRENT |
-| I1 (`insert` T1 subtracts its own row first) | no gain measured (design §0) |
-| a size threshold for small calls (design L-1 text) | §II.4 removes the measured cause. A threshold is a tuning constant from one measurement. Decision D-6 |
-| `minusFlowOn`, `newPartFocused` | NP code |
 
 ## Part III. The walk `subtractOn` (L4)
 
@@ -663,7 +655,7 @@ Part III gives the proposed code. It goes after `subtract` (`:428-468`). `subtra
 
 The prototype code (`TrieOps.kt` of `da86337ad`, about `:550-605`): `TripleKey`, `TripleFrame`, `intersectFlowOn`.
 Two proposed edits: the comment ("PROTO ONLY" goes; it says "Q4 F3"), and `TripleKey.b` becomes `FlowNode` (not nullable;
-only the NP function `minusFlowOn` passed null), so `key.b!!` becomes `key.b`.
+only a prototype function outside the scope passed null), so `key.b!!` becomes `key.b`.
 
 ```kotlin
 /** Q4 F3: the leaf positions of [f] that are leaves of [a] and of [b], or null. One walk of the three tries
@@ -785,7 +777,8 @@ The prototype test `Q2Q4AttackTest` (env-gated, shadow) does not land; its rando
 
 ## Gate
 
-> The proposed acceptance gate: the checks of spec §6 plus G5, G7 and G8 of this proposal. Commit 1 runs G1-G6 with Q2 only; commit 2 runs G1-G8.
+> The proposed acceptance gate: the checks of spec §6 plus G5, G7 and G8 of this proposal. The test-only equality
+> checks of spec §6 item 2 are T1-T4 and G5 (D-4). Commit 1 runs G1-G6 with Q2 only; commit 2 runs G1-G8.
 > The reference is `e0d20fe02`: dataflow 3,005 tests, 0 failures, 137 skipped; jvm 460 / 0; root 834, 18 failures
 > (the known list), 22 skipped; rule suite OK 786, FP 0, FN 0, disabled 22.
 
@@ -802,7 +795,7 @@ The prototype test `Q2Q4AttackTest` (env-gated, shadow) does not land; its rando
 
 Proposed withdrawal rule: withdraw the commit and report if a confirmed or provisional result differs from `e0d20fe02`; a suite has
 a failure outside the known lists; G5 finds a difference; the time or the heap after GC is worse than `e0d20fe02`
-beyond the launch noise (except G8). If G7 fails, Q4 stays withdrawn until D-6 is decided again.
+beyond the launch noise (except G8). If G7 fails, withdraw Q4 and report.
 
 ## Blind spots
 
@@ -823,24 +816,16 @@ beyond the launch noise (except G8). If G7 fails, Q4 stays withdrawn until D-6 i
 
 ## Decisions
 
-| # | Question for the review | Options | Proposal |
+> The user pinned each decision on 19 Dec 2026. No question is open.
+
+| # | Question | Decision | Where |
 | --- | --- | --- | --- |
-| D-1 | NP | (a) land with Q4; (b) leave out | **DECIDED** (user, 19 Dec): (b) |
-| D-2 | Landing order | (a) Q2, then Q4 as a second commit, each gated; (b) one commit | (a) as recommended in the design; this proposal follows (a) |
-| D-3 | Form of the focus widening | (a) derive it from the cover predicates; (b) keep the prototype copies | (a) as recommended; L9 |
-| D-4 | The guard of N5 and F (spec D-Q2b, design D-4) | (a) N5 at the writer (§I.4), the CURRENT copies T1-T4 in the test sources, and the shadow gate G5 on a proto branch; (b) (a) plus a check in main: `org.opentaint.util.assert` in `TaintGroup.addAll` that compares the focused lane with a FULL `canonicalize` of a copy (runs only with JVM assertions) | **OPEN**. Recommendation (a): the user moved test-only code out of the main sources (D-6 of 17 Dec, Part V R5), and the rules that landed so far have no diagnostics. With the flag in `restoreCurrent`, a new caller of `restoreCurrent` cannot break F; only a new writer inside `TaintGroup` can, and the comment of F names that rule. Option (b) also checks every call of every suite run after a landing, and it roughly doubles the lane time in the tests |
-| D-5 | Conductor F5 +10 s with Q2 + Q4 | (a) accept as an order effect, check in G8; (b) find the differing records before the landing | (a) as recommended |
-| D-6 | Form of L-1 | (a) `compactOn` and the `OnKey` walk (§II.4, §III): the JFR cause, no constant, proved equal; (b) the design text: the CURRENT walk when the call is small, by a measured size | (a), CHANGED from the design text (which predates the JFR read). G7 checks it. If G7 fails: (b) or no L-1, a new decision |
-
-Example for D-4 (b), the check in main:
-
-```kotlin
-if (!mergeHeader(list, packet)) continue
-canonicalize(list, focus)
-org.opentaint.util.assert({ before.toMutableList().also { mergeHeader(it, packet); canonicalize(it, null) } == list }) {
-    "Q2: the focused lane differs from the FULL lane"
-}
-```
+| D-1 | Scope of Q4 | F1-F4 of spec §4.4. The optional parts of spec F5 are not in the scope: `newPart` and `insert` stay CURRENT | Part II |
+| D-2 | Landing order | Q2, then Q4: two commits, each with its own gate | §Steps |
+| D-3 | Form of the focus widening | derived from the cover predicates: one predicate `coversBelow` | §II.6 (L9) |
+| D-4 | The guard of N5 and F | N5 at the writer (§I.4), the CURRENT copies T1-T4 in the test sources, and the shadow gate G5 on a proto branch. The main sources get no check: test-only code stays out of them (D-6 of 17 Dec, Part V R5), and landed rules have no diagnostics. With the flag in `restoreCurrent`, a new caller of `restoreCurrent` cannot break F; only a new writer inside `TaintGroup` can, and the comment of F names that rule | §I.4, §Tests, §Gate G5 |
+| D-5 | Conductor F5 +10 s with Q2 + Q4 (design §4.4) | an order effect; G8 checks it. With equal results, F5 alone is no reason to withdraw | §Gate G8 |
+| D-6 | Form of L-1 | `compactOn` and the `OnKey` walk: they remove the cause that JFR showed, need no tuning constant, and are proved equal to CURRENT (IP2, IP3). G7 checks the cost | §II.4, §III, §Gate G7 |
 
 ## Code map
 
@@ -856,7 +841,7 @@ org.opentaint.util.assert({ before.toMutableList().also { mergeHeader(it, packet
 | `TaintGroup` `BooleanArray(4)`, `canonicalizeProto` | `restored: Int`, `canonicalize(list, focus)` | CHANGED |
 | `taintFocusChild` | `ANY_MARK_BELOW` | CHANGED |
 | `intersectFlowOn`, `TripleKey`, `TripleFrame` | the same; only the comment changes | CURRENT (prototype code) |
-| `minusFlowOn`, `newPartFocused` (NP); the I1 scan in `insert` | — | DROPPED |
+| the prototype code outside the scope: `minusFlowOn`, `newPartFocused`, the extra scan in `insert` | — | DROPPED |
 | `FocusedFlowGroupProtoTest` | T4 (E1-E6 without the switch; random against T2) | CHANGED |
 | `Q2Q4AttackTest` | the generators of T3, T4 | CHANGED |
 | `benchmark_bidi_projects.py` `FOCUS_JVM_ARGS`, `FOCUS_OUTER_TIMEOUT` | — (proto branch only) | DROPPED |

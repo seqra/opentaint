@@ -199,5 +199,7 @@ D-Q4b = census before the build decision; D-Q4a (NP, I1) = measured as separate 
 - 19 Dec (user): the implementation proposal is a proposal for a possible next iteration. It is submitted for
   approval; no implementation is planned before approval. Proposal rev 2 says "proposed" for each change, step and
   check.
-- OPEN: D-4 form (recommend: N5 at the writer + test-source CURRENT copies + G5; no assert in main). D-2, D-3,
-  D-5, D-6 follow the design recommendations (D-6 changed to compactOn after the JFR read); confirm.
+- 19 Dec (user): D-2 and D-3 as recommended (Q2 then Q4 as two commits; one predicate coversBelow); D-4 (a)
+  (N5 at the writer, CURRENT copies T1-T4 in the test sources, gate G5; no check in main); D-5 (a) (order
+  effect, checked in G8); D-6 (a) (compactOn + OnKey walk; G7). Proposal rev 3 pins them and removes the
+  declined options (D-4 (b) example, the size threshold, the section of excluded parts). No decision is open.
