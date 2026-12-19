@@ -1,6 +1,7 @@
 package org.opentaint.dataflow.bidi.ap
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
+import org.opentaint.dataflow.ap.ifds.access.util.AccessorIdx
 import org.opentaint.dataflow.util.Cancellation
 import org.opentaint.dataflow.util.SoftReferenceManager
 
@@ -257,13 +258,20 @@ private fun admittedTree(
 /** TAINT values for one base. STAR and must spans keep distinct suffix semantics. */
 class TaintGroup(private val m: ApManager, private val interner: TrieInterner<TaintLeaves>) {
     private val trees = Array(4) { ArrayList<TaintTree>(1) }
+
+    /** N5: bit `lane` is set when [restoreCurrent] wrote that lane after its last store. Such a lane can be no
+     * fixpoint, so the next storing call on it walks the whole lane. */
+    private var restored = 0
+
     private fun lane(t: TaintTree) = t.layer.ordinal * 2 + if (t.protectionClass()) 1 else 0
     fun all(): Sequence<TaintTree> = trees.asSequence().flatMap { it.asSequence() }
 
     internal fun restoreCurrent(t: TaintTree) {
-        val list = trees[lane(t)]
+        val lane = lane(t)
+        val list = trees[lane]
         check(list.none { sameHeader(it, t) })
         list += t
+        restored = restored or (1 shl lane)
     }
 
     /** Convenience for a scalar/header offer. Runtime owners use the complete batch API. */
@@ -277,13 +285,16 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
         val result = ArrayList<TaintTree>()
         for (part in t.membershipPackets(m)) {
             val packet = part as TaintTree
-            val authority = trees[lane(packet)]
+            val lane = lane(packet)
+            val authority = trees[lane]
             val before = authority.toList()
             val list = authority.toMutableList()
             if (!mergeHeader(list, packet)) continue
-            canonicalize(list)
+            // N1: the focus is the packet before the merge. N5: a restored lane walks FULL (null).
+            canonicalize(list, if (restored and (1 shl lane) != 0) null else packet.root)
             authority.clear()
             authority.addAll(list)
+            restored = restored and (1 shl lane).inv()  // N5: the stored lane is a fixpoint
             for (retained in list) {
                 val old = before.firstOrNull { sameHeader(it, retained) }
                 val fresh = if (old == null) retained.root else
@@ -323,27 +334,36 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
         if (remaining == null) list.removeAt(index) else list[index] = packet(old, remaining)
     }
 
-    private fun canonicalize(list: MutableList<TaintTree>) {
+    /** Invariant F: between two calls each lane is a fixpoint. No rule step applies and a pass changes nothing.
+     * Only [addAll] and [restoreCurrent] write a lane. [addAll] stores the exit list of this loop or nothing.
+     * [restoreCurrent] can store a lane that is no fixpoint, and it sets [restored]. Under F a pass changes only the
+     * nodes on the focus of the packet (Q2; spec/next-iteration-q1-q2-q4.md §3.3; Lean FocusedTaintGroup.call_eq).
+     * [focus] is the packet root, or null for FULL. A new writer of a lane must keep F or set [restored]. */
+    private fun canonicalize(list: MutableList<TaintTree>, focus: TaintNode?) {
+        var on = focus
         while (true) {
             m.cancellation.checkpoint()
-            if (mergeEqualHeaders(list) || kindJoin(list) || mergeSpanExclusions(list) || fillMustHole(list)) continue
+            if (mergeEqualHeaders(list) || kindJoin(list) || mergeSpanExclusions(list) || fillMustHole(list)) {
+                on = null  // N2: a rule step moves atoms off the focus
+                continue
+            }
             var changed = false
             for (i in list.indices) {
                 val value = list[i]
                 // C2T: an RO or WO tree is not compacted.
                 if (value.anyTail == Tail.ANY && value.anyKind == AnyKind.RW || value.anyTail == Tail.ANY_TAINT) {
                     val may = value.anyTail == Tail.ANY
-                    val compact = m.taintAlg.subtract(value.root, value.root, TaintLeaves.EMPTY,
+                    val compact = walk(value.root, value.root, on,
                         at = { leaf -> if (may) m.taintLeaves(leaf.any, MarkSet.EMPTY) else TaintLeaves.EMPTY },
                         below = { leaf -> m.taintLeaves(if (may) leaf.any else MarkSet.EMPTY, leaf.any) },
-                        admits = value.exclusion::admits, cancellation = m.cancellation)
+                        admits = value.exclusion::admits)
                     checkNotNull(compact) { "An ancestor-canonical packet retains its first leaf" }
                     if (compact != value.root) { list[i] = packet(value, compact); changed = true }
                 }
             }
             for (i in list.indices.reversed()) {
                 val old = list[i]
-                val kept = subtractSubsumed(old, list.filterIndexed { index, _ -> index != i })
+                val kept = subtractSubsumed(old, list.filterIndexed { index, _ -> index != i }, on)
                 if (kept == null) { list.removeAt(i); changed = true }
                 else if (kept.root != old.root) { list[i] = kept; changed = true }
             }
@@ -429,7 +449,18 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
         return false
     }
 
-    private fun subtractSubsumed(t: TaintTree, others: List<TaintTree>): TaintTree? {
+    /** N3: [subtract] on the focus [on] (null: FULL). Below a focus leaf with an any mark the walk is FULL: only an
+     * any mark covers or compacts strictly below its path. The `below` functions of this class read only `leaf.any`
+     * (laws L2, L4 of spec/next-iteration-q1-q2-q4.md §3.3). A `below` function that reads more than `leaf.any`
+     * must change [ANY_MARK_BELOW] too. */
+    private fun walk(
+        n: TaintNode, s: TaintNode, on: TaintNode?,
+        at: (TaintLeaves) -> TaintLeaves, below: (TaintLeaves) -> TaintLeaves, admits: (AccessorIdx) -> Boolean,
+    ): TaintNode? =
+        if (on == null) m.taintAlg.subtract(n, s, TaintLeaves.EMPTY, at, below, admits, m.cancellation)
+        else m.taintAlg.subtractOn(n, s, TaintLeaves.EMPTY, on, null, ANY_MARK_BELOW, at, below, admits, m.cancellation)
+
+    private fun subtractSubsumed(t: TaintTree, others: List<TaintTree>, on: TaintNode?): TaintTree? {
         val alg = m.taintAlg
         var remaining = t.root
         for (stored in others) {
@@ -441,16 +472,19 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
             val star = stored.anyTail == Tail.STAR
             val coversAny = may || stored.anyTail == t.anyTail && stored.anyKind == t.anyKind
             val atAny = coversAny && (may || stored.exclusion.isSubsetOf(t.exclusion))
-            remaining = alg.subtract(remaining, stored.root, TaintLeaves.EMPTY,
+            remaining = walk(remaining, stored.root, on,
                 at = { alg.leaves(if (may) it.exact + it.any else it.exact,
                     if (atAny) it.any else MarkSet.EMPTY) },
                 below = { alg.leaves(if (may) it.any else MarkSet.EMPTY,
                     if (coversAny && !star && !kinded) it.any else MarkSet.EMPTY) },
-                admits = stored.exclusion::admits, cancellation = m.cancellation) ?: return null
+                admits = stored.exclusion::admits) ?: return null
         }
         return if (remaining === t.root) t else packet(t, remaining)
     }
 }
+
+/** Q2: the focus widens below a packet leaf with an any mark. */
+private val ANY_MARK_BELOW: (TaintNode, TaintNode?) -> Boolean = { on, _ -> on.leaf.hasAny }
 
 /** Rule H1S (spec/must-cover-apply-implementation.md II.3, C5): the removal half of the [TaintGroup] law (rows
  * R1-R5 of the in-layer law) on one hand-off lane (the same store, premise, base, layer and protection class). A

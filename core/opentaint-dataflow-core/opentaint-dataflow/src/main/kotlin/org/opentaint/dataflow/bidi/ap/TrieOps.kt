@@ -467,3 +467,74 @@ internal fun <P : TrieLeaf> LeafAlgebra<P>.subtract(
     }
     return memo.getValue(initial)
 }
+
+/** The memo key of [subtractOn]. `on == null` is FULL; then `wide` is null too, so FULL regions share entries. */
+private class OnKey<P : TrieLeaf>(
+    val node: TrieNode<P>, val stored: TrieNode<P>?, val above: P, val on: TrieNode<P>?, val wide: TrieNode<P>?,
+) {
+    private val hash = (((System.identityHashCode(node) * 31 + System.identityHashCode(stored)) * 31 +
+        above.hashCode()) * 31 + System.identityHashCode(on)) * 31 + System.identityHashCode(wide)
+    override fun hashCode(): Int = hash
+    override fun equals(other: Any?): Boolean = other is OnKey<*> && node === other.node &&
+        stored === other.stored && above == other.above && on === other.on && wide === other.wide
+}
+
+private class OnFrame<P : TrieLeaf>(val key: OnKey<P>, var expanded: Boolean = false)
+
+/**
+ * Q2 N3, Q4 F1: [subtract] on the nodes of [n] that a focus sees. The focus of a child is FULL below a FULL node and
+ * where [widens] holds for the pair; else it is the pair of the children ([wide] can be null). A child with no child
+ * of [on] is off the focus: it stays as it is. [s] is not restricted. The result equals [subtract] when [subtract]
+ * keeps each child off the focus (Lean FocusImpl.subOn_eq_of_noLoss). Where nothing goes, the result is the input
+ * object, as in [subtract] ([mapChildren] keeps an unchanged node).
+ */
+internal fun <P : TrieLeaf> LeafAlgebra<P>.subtractOn(
+    n: TrieNode<P>, s: TrieNode<P>?, above: P, on: TrieNode<P>, wide: TrieNode<P>?,
+    widens: (TrieNode<P>, TrieNode<P>?) -> Boolean,
+    at: (P) -> P, below: (P) -> P, admits: (AccessorIdx) -> Boolean, cancellation: Cancellation?,
+): TrieNode<P>? {
+    /** The key of a child, or null when the child is off the focus. */
+    fun childKey(key: OnKey<P>, accessor: AccessorIdx, child: TrieNode<P>, next: P): OnKey<P>? {
+        val stored = key.stored?.child(accessor)
+        val childAbove = if (admits(accessor)) next else key.above
+        val focus = key.on
+        if (focus == null || widens(focus, key.wide)) return OnKey(child, stored, childAbove, null, null)
+        val onChild = focus.child(accessor) ?: return null
+        return OnKey(child, stored, childAbove, onChild, key.wide?.child(accessor))
+    }
+    val memo = HashMap<OnKey<P>, TrieNode<P>?>()
+    val initial = OnKey(n, s, above, on, wide)
+    val stack = ArrayDeque<OnFrame<P>>()
+    stack.addLast(OnFrame(initial))
+    while (stack.isNotEmpty()) {
+        cancellation?.checkpoint()
+        val frame = stack.peekLast()
+        val key = frame.key
+        if (memo.containsKey(key)) {
+            stack.removeLast()
+            continue
+        }
+        if (key.stored == null && key.above.isEmpty) {
+            memo[key] = key.node.takeIf { !it.isEmpty }
+            stack.removeLast()
+            continue
+        }
+        val next = key.stored?.let { union(key.above, below(it.leaf)) } ?: key.above
+        if (!frame.expanded) {
+            frame.expanded = true
+            key.node.accessorData?.forEachIndexed { i, accessor ->
+                cancellation?.checkpoint()
+                val c = childKey(key, accessor, key.node.childData!![i], next) ?: return@forEachIndexed
+                if (!memo.containsKey(c)) stack.addLast(OnFrame(c))
+            }
+        } else {
+            val cover = key.stored?.let { union(key.above, at(it.leaf)) } ?: key.above
+            memo[key] = mapChildren(key.node, minus(key.node.leaf, cover), cancellation) { accessor, child ->
+                val c = childKey(key, accessor, child, next)
+                if (c == null) child.takeIf { !it.isEmpty } else memo.getValue(c)
+            }
+            stack.removeLast()
+        }
+    }
+    return memo.getValue(initial)
+}
