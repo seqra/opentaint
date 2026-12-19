@@ -15,7 +15,7 @@ If you have an optimization idea or a fix idea, write a proposal. Then we will i
 Take the latest commit. Ignore reports for the previous commits as staled.
 1) Run on OWASP like we do it in .github/workflows/ci-analyzer-owasp.yaml
 2) Run on selected real projects from `../opentaint-test`: conductor, thingsboard, Stirling-PDF. Use parameters, specified in the config (memory, timeout). Don't run on any other configuration. 
-3) Run the rules test suite as described in  [docs/rule-testing.md](docs/rule-testing.md)
+3) Run the rules test suite as described in [docs/rule-testing.md](docs/rule-testing.md)
 
 Use `runProjectAnalyzer` gradle task directly, don't use the CLI.
 
