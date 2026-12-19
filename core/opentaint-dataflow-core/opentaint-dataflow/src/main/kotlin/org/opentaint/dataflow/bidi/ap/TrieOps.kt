@@ -538,3 +538,57 @@ internal fun <P : TrieLeaf> LeafAlgebra<P>.subtractOn(
     }
     return memo.getValue(initial)
 }
+
+private class TripleKey(val a: FlowNode, val b: FlowNode, val f: FlowNode) {
+    private val hash = (System.identityHashCode(a) * 31 + System.identityHashCode(b)) * 31 + System.identityHashCode(f)
+    override fun hashCode(): Int = hash
+    override fun equals(other: Any?): Boolean = other is TripleKey && a === other.a && b === other.b && f === other.f
+}
+
+private class TripleFrame(val key: TripleKey, var expanded: Boolean = false)
+
+/** Q4 F3: the leaf positions of [f] that are leaves of [a] and of [b], or null. One walk of the three tries
+ * together: it enters only the children that all three have, so it visits at most the nodes of [f]. */
+internal fun intersectFlowOn(a: FlowNode, b: FlowNode, f: FlowNode, cancellation: Cancellation? = null): FlowNode? {
+    val memo = HashMap<TripleKey, FlowNode?>()
+    val initial = TripleKey(a, b, f)
+    val stack = ArrayDeque<TripleFrame>()
+    stack.addLast(TripleFrame(initial))
+    while (stack.isNotEmpty()) {
+        cancellation?.checkpoint()
+        val frame = stack.peekLast()
+        val key = frame.key
+        if (memo.containsKey(key)) {
+            stack.removeLast()
+            continue
+        }
+        val accessors = key.f.accessorData
+        if (!frame.expanded) {
+            frame.expanded = true
+            if (accessors != null) for (i in accessors.indices) {
+                cancellation?.checkpoint()
+                val ca = key.a.child(accessors[i]) ?: continue
+                val cb = key.b.child(accessors[i]) ?: continue
+                val childKey = TripleKey(ca, cb, key.f.childData!![i])
+                if (!memo.containsKey(childKey)) stack.addLast(TripleFrame(childKey))
+            }
+        } else {
+            val leaf = if (!key.a.leaf.isEmpty && !key.b.leaf.isEmpty && !key.f.leaf.isEmpty) FlowLeaf.LEAF
+                else FlowLeaf.NONE
+            val outAccessors = ArrayList<Int>()
+            val outChildren = ArrayList<FlowNode>()
+            if (accessors != null) for (i in accessors.indices) {
+                val ca = key.a.child(accessors[i]) ?: continue
+                val cb = key.b.child(accessors[i]) ?: continue
+                memo.getValue(TripleKey(ca, cb, key.f.childData!![i]))?.let {
+                    outAccessors += accessors[i]
+                    outChildren += it
+                }
+            }
+            memo[key] = FlowAlgebra.node(leaf, outAccessors.toIntArray(), outChildren.toTypedArray())
+                .takeIf { !it.isEmpty }
+            stack.removeLast()
+        }
+    }
+    return memo.getValue(initial)
+}

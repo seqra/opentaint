@@ -4,16 +4,39 @@ import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.ap.ifds.access.util.AccessorIdx
 import org.opentaint.dataflow.util.Cancellation
 import org.opentaint.dataflow.util.SoftReferenceManager
+import java.util.ArrayDeque
 
 /** FLOW values for one base, separated by layer and both exclusions. One store writer owns this group.
  *
- * Invariant F: between two calls, each list of [trees] is a fixpoint. A pass, the MUST merge and the
- * promotion change nothing in it. The list starts empty, only [addAll] (through [insert] and
- * [mergeMustOverlap]) writes it, and [addAll] stores a fixpoint or restores the list that it read.
- * [addAll] needs F for its early return and for its clean rows (spec/next-iteration-p3-p2m-implementation.md §3).
- * A new writer of [trees] must keep F. */
+ * Invariant F: between two calls, each list of [trees] is a fixpoint. A pass, the MUST merge, [kindJoin] and the
+ * promotion change nothing in it. The list starts empty, only [addAll] (through [insert], [mergeMustOverlap] and
+ * [kindJoin]) writes it, and [addAll] stores a fixpoint or restores the list that it read. [addAll] needs F for its
+ * early return and for its clean rows (spec/next-iteration-p3-p2m-implementation.md §3), and for its focus: under F
+ * only the NEW positions of a call and the positions below a NEW leaf of a [coversBelow] row can change
+ * (spec/next-iteration-q1-q2-q4.md §4). A new writer of [trees] must keep F. */
 class FlowGroup(private val m: ApManager, private val interner: TrieInterner<FlowLeaf>) {
     private val trees = arrayOf(ArrayList<FlowTree>(1), ArrayList<FlowTree>(1))
+
+    /** Q4: the NEW positions of one [addAll] call. Call-local, never stored. Under F only a visible position can
+     * change in the call: a position in [fresh], or a position strictly below a leaf of [wide] (spec §4.1,
+     * vis_sound). */
+    private inner class Focus {
+        /** Each NEW position of the call: the union of the non-null [insert] results. */
+        var fresh: FlowNode? = null
+            private set
+        /** The NEW positions of rows with a [coversBelow] header. A subset of [fresh]. */
+        var wide: FlowNode? = null
+            private set
+
+        fun add(delta: FlowTree?) {
+            if (delta == null) return
+            fresh = fresh?.let { FlowAlgebra.mergeAdd(it, delta.root, m.cancellation) } ?: delta.root
+            if (coversBelow(delta)) wide = wide?.let { FlowAlgebra.mergeAdd(it, delta.root, m.cancellation) } ?: delta.root
+        }
+
+        /** A NEW leaf of a [coversBelow] row at the root: each position is visible. */
+        val full: Boolean get() = wide?.leaf?.isEmpty == false
+    }
 
     fun all(): Sequence<FlowTree> = trees[0].asSequence() + trees[1].asSequence()
 
@@ -70,10 +93,11 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
         val list = trees[t.layer.ordinal]
         val before = list.toList()
         try {
-            insert(t)
+            val focus = Focus()
+            focus.add(insert(t))
             // F: `before` is a fixpoint. When the insert keeps the same row objects, nothing changes.
             if (sameRows(list, before)) return emptyList()
-            canonicalize(list, before)
+            canonicalize(list, before, focus)
             return list.mapNotNull { row -> newPart(row, before) }
         } catch (e: Throwable) {
             // A throw (a cancellation) keeps F: restore the list that this call read.
@@ -88,23 +112,24 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
     /** The loop of passes, MUST merges and promotions. A row that is still an object of [clean]
      * (the stored fixpoint, then the last pass output) is compact, and no other clean row covers it.
      * So only the changed rows can cover it. The loop ends after a pass, so a final pass would
-     * change nothing (Lean `final_pass_noop`, `addAllImpl_eq`). */
-    private fun canonicalize(list: MutableList<FlowTree>, clean: List<FlowTree>) {
+     * change nothing (Lean `final_pass_noop`, `addAllImpl_eq`). The walks visit only the positions of [focus]
+     * (Q4: each insert result of the call goes to it; spec/next-iteration-q1-q2-q4.md §4, Lean callFoc_eq). */
+    private fun canonicalize(list: MutableList<FlowTree>, clean: List<FlowTree>, focus: Focus) {
         var cleanRows = clean
         while (true) {
             val dirty = list.filter { row -> cleanRows.none { it === row } }
             val canonical = list.mapNotNull { row ->
-                if (cleanRows.any { it === row }) subtractSubsumed(row, dirty)
-                else subtractSubsumed(compactPacket(row), list.filter { it !== row })
+                if (cleanRows.any { it === row }) subtractSubsumed(row, dirty, focus)
+                else subtractSubsumed(compactOn(row, focus), list.filter { it !== row }, focus)
             }
             list.clear(); list.addAll(canonical)
             cleanRows = canonical
             // Fill one complete immediate MUST branch at a time. Each promotion
             // strictly reduces a finite exclusion; admitted headers are canonical.
-            if (mergeMustOverlap(list)) continue
-            val joined = kindJoin(list)
-            if (joined != null) { insert(joined); continue }
-            insert(promotion(list) ?: break)
+            if (mergeMustOverlap(list, focus)) continue
+            val joined = kindJoin(list, clean, focus)
+            if (joined != null) { focus.add(insert(joined)); continue }
+            focus.add(insert(promotion(list) ?: break))
         }
     }
 
@@ -149,15 +174,19 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
 
     /** KJ (spec any-kinds §6, Q-A, LF9): two ANY trees of other headers, not both RW, with a common leaf. The common
      * leaves leave both trees and go to one tree with the joined kind and the intersection of the mark exclusions.
-     * Each step moves leaves to a larger kind or a smaller mark exclusion, so the loop ends. */
-    private fun kindJoin(list: MutableList<FlowTree>): FlowTree? {
+     * Each step moves leaves to a larger kind or a smaller mark exclusion, so the loop ends.
+     * F3 (Q4): a pair of two rows of [before] (the stored list) has no common leaf, because the stored list has F
+     * (Lean claimA_stored_pair). In another pair a common leaf is NEW in one row of the pair, so it is in
+     * [Focus.fresh] (kj_sound, commonFoc_eq). */
+    private fun kindJoin(list: MutableList<FlowTree>, before: List<FlowTree>, focus: Focus): FlowTree? {
+        val fresh = focus.fresh ?: return null
         for (i in list.indices) for (j in list.indices) {
             m.cancellation.checkpoint()
             val a = list[i]; val b = list[j]
             if (i == j || a.tail != Tail.ANY || b.tail != Tail.ANY) continue
             if (a.anyKind == AnyKind.RW && b.anyKind == AnyKind.RW) continue
-            val diff = FlowAlgebra.minusNode(a.root, b.root, m.cancellation)
-            val common = if (diff == null) a.root else FlowAlgebra.minusNode(a.root, diff, m.cancellation) ?: continue
+            if (before.any { it === a } && before.any { it === b }) continue
+            val common = intersectFlowOn(a.root, b.root, fresh, m.cancellation) ?: continue
             val joined = m.flowTree(a.base, a.layer, ExclusionSet.Empty, a.markExclusion.intersect(b.markExclusion),
                 common, Tail.ANY, a.anyKind.join(b.anyKind))
             val ar = FlowAlgebra.minusNode(a.root, common, m.cancellation)
@@ -174,7 +203,7 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
         return null
     }
 
-    private fun mergeMustOverlap(list: MutableList<FlowTree>): Boolean {
+    private fun mergeMustOverlap(list: MutableList<FlowTree>, focus: Focus): Boolean {
         for (i in list.indices) for (j in i+1 until list.size) {
             val a = list[i]; val b = list[j]
             if (a.tail != Tail.ANY_TAINT || b.tail != Tail.ANY_TAINT ||
@@ -189,15 +218,14 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
             val br = FlowAlgebra.minusNode(b.root,common,m.cancellation)
             if (br == null) list.removeAt(j) else list[j] = b.withRoot(br)
             if (ar == null) list.removeAt(i) else list[i] = a.withRoot(ar)
-            insert(merged)
+            focus.add(insert(merged))
             return true
         }
         return false
     }
 
     private fun compactPacket(row: FlowTree): FlowTree {
-        if (row.tail != Tail.ANY && row.tail != Tail.ANY_TAINT) return row
-        if (row.tail == Tail.ANY && row.anyKind != AnyKind.RW) return row  // C2: an RO or WO tree is not compacted
+        if (!coversBelow(row)) return row  // C2: an RO or WO tree is not compacted
         var root = row.root
         FlowAlgebra.forEachLeafPosition(row.root,m.cancellation) { path ->
             var node = row.root
@@ -216,7 +244,43 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
         return if (root === row.root) row else row.withRoot(root)
     }
 
-    private fun subtractSubsumed(t: FlowTree, others: List<FlowTree>): FlowTree? {
+    /** F2 with L-1 (Q4): [compactPacket] on the visible leaf positions. Under F no other leaf of the row is compacted
+     * (spec vis_sound), so the result equals [compactPacket] (Lean FocusImpl.compactOn_eq). The removals come in the
+     * order of [compactPacket], so the result has the same structure. */
+    private fun compactOn(row: FlowTree, focus: Focus): FlowTree {
+        if (!coversBelow(row)) return row  // C2: an RO or WO tree is not compacted
+        val fresh = focus.fresh ?: return row  // no NEW position: nothing is visible
+        if (focus.full) return compactPacket(row)  // each position is visible
+        val any = row.tail == Tail.ANY
+        var root = row.root
+        val stack = ArrayDeque<CompactFrame>()
+        stack.addLast(CompactFrame(row.root, fresh, focus.wide, EMPTY_PATH, covered = false))
+        while (stack.isNotEmpty()) {
+            m.cancellation.checkpoint()
+            val f = stack.removeLast()
+            if (f.covered && !f.node.leaf.isEmpty) {  // the leaf test of compactPacket
+                val at = FlowAlgebra.prepend(m, m.path(f.path.asList()), FlowAlgebra.LEAF_NODE)
+                root = checkNotNull(FlowAlgebra.minusNode(root, at, m.cancellation))
+            }
+            val accessors = f.node.accessorData ?: continue
+            val widened = f.on == null || f.wide?.leaf?.isEmpty == false
+            val coversNext = !f.node.leaf.isEmpty
+            for (i in accessors.indices.reversed()) {  // reversed push: pops in forEachLeafPosition order
+                val a = accessors[i]
+                val on = if (widened) null else f.on!!.child(a) ?: continue  // off the focus: skip the subtree
+                val wide = if (widened) null else f.wide?.child(a)
+                stack.addLast(CompactFrame(f.node.childData!![i], on, wide, f.path + a,
+                    f.covered || coversNext && (any || row.exclusion.admits(a))))
+            }
+        }
+        return if (root === row.root) row else row.withRoot(root)
+    }
+
+    /** [focus] null: FULL ([insert], [promotion]). Else only the visible nodes of the call are walked. With no NEW
+     * position nothing is visible, and under F no position of [t] is covered (spec callFoc_eq). */
+    private fun subtractSubsumed(t: FlowTree, others: List<FlowTree>, focus: Focus? = null): FlowTree? {
+        if (focus != null && focus.fresh == null) return t
+        val full = focus == null || focus.full
         var root = t.root
         for (stored in others) {
             m.cancellation.checkpoint()
@@ -231,16 +295,34 @@ class FlowGroup(private val m: ApManager, private val interner: TrieInterner<Flo
                 Tail.EXACT -> t.tail == Tail.EXACT && stored.exclusion.isSubsetOf(t.exclusion)
                 Tail.ANY_TAINT -> t.tail == Tail.ANY_TAINT && stored.exclusion.isSubsetOf(t.exclusion)
             }
-            val belowOk = marks && (rwAny ||
-                stored.tail == Tail.ANY_TAINT && t.tail == Tail.ANY_TAINT)
-            root = FlowAlgebra.subtract(root, stored.root, FlowLeaf.NONE,
-                at = { if (atOk) it else FlowLeaf.NONE },
-                below = { if (belowOk) it else FlowLeaf.NONE },
-                admits = stored.exclusion::admits, cancellation = m.cancellation) ?: return null
+            // D-3: the same value as `rwAny || stored.tail == ANY_TAINT && t.tail == ANY_TAINT` (Lean belowOk_eq).
+            val belowOk = marks && coversBelow(stored) && (stored.tail == Tail.ANY || t.tail == Tail.ANY_TAINT)
+            val at: (FlowLeaf) -> FlowLeaf = { if (atOk) it else FlowLeaf.NONE }
+            val below: (FlowLeaf) -> FlowLeaf = { if (belowOk) it else FlowLeaf.NONE }
+            root = (if (full) FlowAlgebra.subtract(root, stored.root, FlowLeaf.NONE, at, below,
+                        stored.exclusion::admits, m.cancellation)
+                    else FlowAlgebra.subtractOn(root, stored.root, FlowLeaf.NONE, focus!!.fresh!!, focus.wide,
+                        WIDE_LEAF_BELOW, at, below, stored.exclusion::admits, m.cancellation))
+                ?: return null
         }
         return if (root === t.root) t else t.withRoot(root)
     }
 }
+
+/** C1, C2 of the any-kinds rules: a header whose leaves cover or compact positions strictly below them. */
+internal fun coversBelow(tail: Tail, kind: AnyKind): Boolean =
+    tail == Tail.ANY && kind == AnyKind.RW || tail == Tail.ANY_TAINT
+
+private fun coversBelow(t: FlowTree): Boolean = coversBelow(t.tail, t.anyKind)
+
+/** Q4: the focus widens below a NEW leaf of a [coversBelow] row. */
+private val WIDE_LEAF_BELOW: (FlowNode, FlowNode?) -> Boolean = { _, wide -> wide?.leaf?.isEmpty == false }
+
+/** A node of the row, its focus pair (`on == null`: FULL below a `wide` leaf), its path, and "a leaf strictly above
+ * covers this node" (the prefix test of [FlowGroup.compactPacket]). */
+private class CompactFrame(
+    val node: FlowNode, val on: FlowNode?, val wide: FlowNode?, val path: IntArray, val covered: Boolean,
+)
 
 /** Construct a store result after its mask is proved to be included in root.
  * This is coordinate inclusion, not AP prefix coverage. General factories still trim. */
@@ -351,7 +433,7 @@ class TaintGroup(private val m: ApManager, private val interner: TrieInterner<Ta
             for (i in list.indices) {
                 val value = list[i]
                 // C2T: an RO or WO tree is not compacted.
-                if (value.anyTail == Tail.ANY && value.anyKind == AnyKind.RW || value.anyTail == Tail.ANY_TAINT) {
+                if (coversBelow(value.anyTail, value.anyKind)) {
                     val may = value.anyTail == Tail.ANY
                     val compact = walk(value.root, value.root, on,
                         at = { leaf -> if (may) m.taintLeaves(leaf.any, MarkSet.EMPTY) else TaintLeaves.EMPTY },
