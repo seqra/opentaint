@@ -142,7 +142,7 @@ npm install -g @seqra/opentaint
 npx @seqra/opentaint scan
 ```
 
-**Scan your project**
+**Scan your project:**
 
 Run these commands from the root of a Java, Kotlin, or Go project. For Go, make sure `go` is on `PATH` and the project has a `go.mod` file.
 

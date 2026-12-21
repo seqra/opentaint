@@ -29,7 +29,7 @@ docker pull ghcr.io/seqra/opentaint:latest
 
 Pull a specific version (recommended for reproducible builds):
 ```bash
-docker pull ghcr.io/seqra/opentaint:v1.2.3
+docker pull ghcr.io/seqra/opentaint:0.5.0
 ```
 
 **Available platforms:** `linux/amd64`, `linux/arm64`
@@ -93,7 +93,7 @@ docker run --rm \
 
 ### Two-Step Workflow: Compile and Scan
 
-Use a project model when you want to scan a saved copy of the sources. For reports that refer to the files in your repository, use the [basic scan](#basic-scan).
+Separating compilation from scanning lets you debug build issues independently and reuse a project model for multiple scans with different rulesets. The report refers to the saved copy of the sources. For reports that refer to the files in your repository, use the [basic scan](#basic-scan).
 
 First, compile the project into a new directory under the output mount.
 

@@ -8,7 +8,7 @@ OpenTaint scans Java, Kotlin, and Go projects. It detects Maven and Gradle build
 
 ### Scanning Go projects
 
-Install the [Go toolchain](installation.md#prerequisites) and make sure `go` is on `PATH`. From the directory containing `go.mod`, run the same commands as for any other project.
+Install the [Go toolchain](installation.md#prerequisites) and make sure the project builds on the machine running OpenTaint. From the directory containing `go.mod`, run the same commands as for any other project.
 
 ```bash
 opentaint scan .
@@ -96,12 +96,22 @@ Open `results.sarif` with the [SARIF Viewer](https://marketplace.visualstudio.co
 
 ### GitHub Integration
 
-Use [GitHub Action](https://github.com/seqra/opentaint/tree/main/github) for automated analysis and GitHub code scanning integration:
+The [OpenTaint GitHub Action](../github/README.md) uploads the SARIF report as a workflow artifact by default. To also publish findings to GitHub code scanning, grant the job `security-events: write` and enable `upload-sarif`.
 
 ```yaml
-- uses: seqra/opentaint/github@github/v0
-  with:
-    project-root: .
+on: workflow_dispatch
+
+jobs:
+  opentaint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: seqra/opentaint/github@github/v0
+        with:
+          upload-sarif: 'true'
 ```
 
 ### CodeChecker
@@ -112,30 +122,30 @@ Use [CodeChecker](https://github.com/Ericsson/codechecker) for advanced result m
 
 | Command | Description |
 |---------|-------------|
-| `opentaint scan` | Build a Java, Kotlin, or Go project and scan it for vulnerabilities |
-| `opentaint compile` | Compile a Java, Kotlin, or Go project into a project model |
-| `opentaint project` | Create a project model from precompiled JARs or classes |
-| `opentaint summary` | Show a summary of a SARIF report |
-| `opentaint health` | Show the installed components and their paths |
-| `opentaint test rule` | Create, run, and debug rule tests |
-| `opentaint test model` | Create and run dataflow model tests |
+| `opentaint scan` | Analyze projects (auto-detects Maven, Gradle, and Go modules) |
+| `opentaint compile` | Build project model separately from scanning |
+| `opentaint project` | Create project model from precompiled JARs/classes |
+| `opentaint summary` | View SARIF analysis results |
+| `opentaint health` | Show resolved paths for the analyzer, autobuilder, Go server, rules, and Java runtime |
+| `opentaint test rule` | Create, run, and debug detection-rule tests |
+| `opentaint test model` | Create and run dataflow-model tests |
 | `opentaint model` | Create dataflow model projects |
 | `opentaint pull` | Download the analysis components and the Java runtime |
-| `opentaint update` | Update opentaint to the latest version |
+| `opentaint update` | Update to latest version |
 | `opentaint prune` | Remove old component versions, cached project models, and logs |
 
 ### opentaint scan
 
-Builds a Java, Kotlin, or Go project and scans it for vulnerabilities. The source path defaults to the current directory.
+Automatically detects Maven and Gradle projects and Go modules, builds them, and performs security analysis. The source path defaults to the current directory when omitted.
 
-On the first run, the compiled project model is cached in `~/.opentaint/cache/`. Subsequent scans of the same project reuse the cached model and skip the build. See [Model Caching](#model-caching).
+On the first run, the compiled project model is cached in `~/.opentaint/cache/`. Subsequent scans of the same project reuse the cached model, skipping compilation entirely. See [Model Caching](#model-caching).
 
 | Flag | Description |
 |------|-------------|
 | `--output`, `-o` | Path to the SARIF report. See [default report paths](#project-and-project-model-reports) |
-| `--recompile` | Rebuild the project even if a cached project model exists |
+| `--recompile` | Force recompilation even if a cached project model exists |
 | `--project-model` | Directory of a compiled project model. Omit the source path and `--recompile` when you use this flag |
-| `--timeout`, `-t` | Analysis timeout (default: `15m`) |
+| `--timeout`, `-t` | Timeout for analysis (default: `15m`) |
 | `--max-memory` | Maximum analyzer heap size, such as `8G` or `1024m` (default: `8G`) |
 | `--severity` | Run only the rules of this severity: `note`, `warning`, or `error` (repeatable, default: `warning` and `error`) |
 | `--ruleset` | Rules file or directory, or `builtin` for the built-in ruleset (repeatable, default: `builtin`) |
@@ -151,7 +161,7 @@ On the first run, the compiled project model is cached in `~/.opentaint/cache/`.
 
 #### Rule selection
 
-Use `--rule-id` to select rules before analysis or `--exclude-rule-id` to skip rules. Both flags accept exact IDs. A full ID consists of the rule file path relative to the ruleset and the rule name, separated by a colon. You can also use the dotted ID from the default SARIF report.
+Use `--rule-id` to select rules before analysis or `--exclude-rule-id` to skip rules. Both flags accept exact IDs. A full ID consists of the rule file path relative to the ruleset and the rule name, separated by a colon. You can also use the dotted ID from the default SARIF report. If several rules share a dotted ID, use the full ID to select just one.
 
 ```bash
 # Select the same Go rule by its full ID or its dotted ID
@@ -160,6 +170,8 @@ opentaint scan . --rule-id go.security.sql-injection
 ```
 
 Repeat either flag for multiple IDs. OpenTaint applies exclusions after selection. See [Selecting rules](configuration.md#selecting-rules) for the corresponding configuration options. To filter an existing report by a leaf name or glob, use [`opentaint summary --rule-id`](#opentaint-summary).
+
+Specifying `--ruleset` replaces the default ruleset. To run both the built-in rules and your own, use `opentaint scan . --ruleset builtin --ruleset ./rules`. If the filters leave no rules to run, the scan [stops without a SARIF report](troubleshooting.md#no-rules-to-run).
 
 #### Fail a CI job on findings
 
@@ -179,14 +191,14 @@ These flags are for writing custom rules and models:
 | Flag | Description |
 |------|-------------|
 | `--track-external-methods` | Write external-method coverage files next to the SARIF report |
-| `--passthrough-models` | Pass-through models: a YAML file or a directory of them (repeatable) |
+| `--passthrough-models` | Apply pass-through model YAML files or directories (repeatable) |
 | `--dataflow-models` | Dataflow models: a model project, compiled models, or a directory of them (repeatable). See [opentaint model](#opentaint-model) |
 
-Use external-method tracking when a scan may miss flows through library methods. The dropped-methods file shows where taint was killed because no model was available. The approximated-methods file shows methods already covered by built-in or custom models.
+Use external-method tracking when a scan may miss flows through library methods. The dropped-methods file shows where taint was killed because no model was available; the approximated-methods file shows methods already covered by built-in or custom models.
 
 ### opentaint health
 
-Shows the components that OpenTaint uses and their paths:
+Show the on-disk paths OpenTaint uses for its dependencies:
 
 ```bash
 opentaint health
@@ -194,13 +206,13 @@ opentaint health --rules
 opentaint health --analyzer
 ```
 
-With no flags, `health` shows the autobuilder, the analyzer, the built-in rules, the Go server, and the Java runtime. With a single component flag, it prints the component path for use in scripts. It exits with code 1 when a selected component is missing. To download the missing components, run `opentaint pull`.
+With no flags, `health` shows the autobuilder, analyzer, Go server, built-in rules, and Java runtime. With a single component flag, it prints only the bare path, which is useful for scripts. It exits with code 1 if a selected component is unavailable. Use `opentaint pull` to download missing components.
 
 | Flag | Description |
 |------|-------------|
 | `--autobuilder` | Print only the autobuilder JAR path |
 | `--analyzer` | Print only the analyzer JAR path |
-| `--rules` | Print only the built-in ruleset path |
+| `--rules` | Print only the built-in rules path, downloading rules if needed |
 | `--go-server` | Print only the Go server path |
 | `--runtime` | Print only the Java runtime path |
 
@@ -219,6 +231,8 @@ A sample is an entry point. In `rule-test.yaml`, a Java sample is `<class>#<meth
 The test run reads the copy of `rule-test.yaml` in the compiled project model. Recompile the test project after editing the samples or the YAML file. In that file, use `#` between the rule path and its ID, for example `go/security/my-rule.yaml#my-rule`.
 
 Results go to `test-result.json` in the directory selected by `--output` or in a temporary directory. If any samples ran, the analyzer also writes `test-results.sarif`. A run exits with code 2 when a test fails. See [Exit Codes](#exit-codes).
+
+Skipped tests do not count as failures. A run can exit with code 0 even if every sample was skipped. If your CI job requires tests to run, check the `success` and `skipped` arrays in `test-result.json`.
 
 #### Rule tests
 
@@ -297,13 +311,13 @@ A dataflow model describes how taint moves through a library method or function.
 opentaint model init .opentaint/dataflow/my-batch --language java \
   --dependency "io.projectreactor:reactor-core:3.8.5"
 
-# Write the models, then apply them.
+# Write the @Approximate classes under src/main/java/, then apply them.
 opentaint scan . --dataflow-models .opentaint/dataflow
 ```
 
-Use `--dataflow-models` to pass one model project, compiled Java models, or a directory containing several of these. To set up a project for your language, follow the corresponding guide.
+Use `--dataflow-models` to pass one model project, compiled Java models, or a directory containing several of these.
 
-- [Java](../model/java/dataflow/README.md) — Write model classes under `src/main/java` in the generated Gradle project. Scans and test runs build them on demand into `<model-project>/.opentaint/build`. Use `opentaint compile models` to check compilation separately.
+- [Java](../model/java/dataflow/README.md) — The generated Gradle project compiles against its own pinned dependencies, independently of the application being scanned. Scans and test runs rebuild the models when their sources, dependency versions, or compiler change. To compile separately, run `opentaint compile models <model-project>`. Pass the entire output directory (by default `<model-project>/.opentaint/build`) to `--dataflow-models`. A directory of `.class` files alone is insufficient.
 - [Go](../model/go/dataflow/README.md) — Use `--language go` with Go module dependencies such as `--dependency github.com/gin-gonic/gin@v1.10.0`. Place each model package under the target package's import path in the generated `opentaint` module. The Go server loads these models from source.
 
 An empty directory adds no models. A nonempty directory must contain valid models for `--dataflow-models` or YAML files for `--passthrough-models`. Paths may overlap. The CLI rejects conflicting copies of the same Java model class.
@@ -321,9 +335,9 @@ An empty directory adds no models. A nonempty directory must contain valid model
 
 ### opentaint summary
 
-View findings from a SARIF report. By default it prints the Scan Summary. Add
+View findings from a SARIF report. By default it prints the Scan Summary; add
 `--show-findings` for the detailed listing. The filter flags below narrow the
-whole summary (both the counts and the listing). `Rules executed` always
+whole summary (both the counts and the listing); `Rules executed` always
 reflects the full set the tool ran.
 
 | Flag | Description |
@@ -420,9 +434,9 @@ opentaint prune --models
 
 | Code | Meaning |
 |------|---------|
-| `0` | The scan finished, or all tests passed |
+| `0` | The scan finished without meeting a failure condition, or no tests failed (some or all may have been skipped) |
 | `1` | The command failed, for example on an invalid input or a failed build |
-| `2` | A scan met the failure condition set by `--error-on-findings` or `--error-on-severity`, or a test failed |
+| `2` | A scan met the failure condition set by `--error-on-findings` or `--error-on-severity`, or a test produced a false positive or false negative |
 | `252` | The analyzer failed with an unhandled exception. The path of the analyzer log is printed |
 | `253` | The analyzer ran out of memory. Increase `--max-memory` |
 | `254` | The analysis timed out. Increase `--timeout` |
@@ -432,11 +446,11 @@ opentaint prune --models
 
 These options apply to all commands:
 
-- `--config string`: path to a config file
-- `--java-version int`: Java version to compile projects with when no system Java is found (default: 21)
-- `--quiet` / `-q`: hide spinners and progress bars, and do not stream the analyzer output
-- `--debug` / `-d`: show debug output
-- `--color string`: color mode, `auto`, `always`, or `never` (default: `auto`)
-- `--skip-verify`: skip the SHA256 checksum verification of downloaded artifacts
+- `--config string` — Path to configuration file
+- `--java-version int` — Java version to compile projects with when no system Java is found (default: 21)
+- `--quiet` / `-q` — Suppress interactive output (spinners, progress bars, JAR streaming)
+- `--debug` / `-d` — Enable debug output (stream JAR subprocess output, show debug fields)
+- `--color string` — Color mode (`auto`, `always`, `never`); defaults to `auto` (detects terminal)
+- `--skip-verify` — Skip the SHA256 checksum verification of downloaded artifacts
 
 For persistent configuration using files or environment variables, see the [Configuration](configuration.md) documentation.

@@ -38,6 +38,7 @@
 <p align="center">
   <img src="../../logos/java-logo.svg" alt="Java" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/kotlin-logo.svg" alt="Kotlin" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../../logos/go-logo.svg" alt="Go" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/spring-boot-logo.svg" alt="Spring" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../../logos/github-logo-dark.svg">
@@ -52,7 +53,6 @@
 <p align="center"><b>रोडमैप</b></p>
 <p align="center">
   <img src="../../logos/python-logo.svg" alt="Python" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../../logos/go-logo.svg" alt="Go" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/csharp-logo.svg" alt="C#" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/javascript-logo.svg" alt="JavaScript" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/typescript-logo.svg" alt="TypeScript" height="60">
@@ -144,8 +144,12 @@ npx @seqra/opentaint scan
 ```
 
 **अपना प्रोजेक्ट स्कैन करें:**
+
+ये कमांड अपने Java, Kotlin या Go प्रोजेक्ट की रूट डायरेक्टरी से चलाएँ। Go के लिए सुनिश्चित करें कि `go` कमांड `PATH` में उपलब्ध है और प्रोजेक्ट में `go.mod` फ़ाइल है।
+
 ```bash
 opentaint scan
+opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **या Docker का उपयोग करें:**
