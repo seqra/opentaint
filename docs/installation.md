@@ -2,12 +2,10 @@
 
 ## Prerequisites
 
-- **Java and Kotlin** — Use the same JDK, Maven or Gradle setup, and dependency access that your project normally requires.
-- **Go** — Install a Go toolchain that can build the project and run `go version` to check that `go` is on `PATH`. The built-in Go dataflow models require Go 1.25 or later. Projects that use cgo may also need a C compiler and native libraries.
+- **Java and Kotlin** — Use the JDK and Maven or Gradle setup your project needs to build.
+- **Go** — The project must build locally with Go 1.25 or later. Make sure `go` is on `PATH`.
 
-OpenTaint bundles or downloads its own Go server. The server uses your Go toolchain to load packages, including the dependencies of built-in models. Allow access to your Go module proxy on the first scan, even for projects that use only the standard library.
-
-The [Docker image](docker.md) includes the Go toolchain, a C compiler, and the Java build tools.
+The [Docker image](docker.md) includes both toolchains.
 
 ## Homebrew (Linux/macOS)
 
@@ -17,69 +15,56 @@ brew install --cask seqra/tap/opentaint
 
 ## npm
 
-If you have Node.js installed, you can install opentaint from npm. The package bundles the analyzer, autobuilder, Go server, rules, and a Java runtime, so no separate Java install is required.
-
-Run without installing — `npx` downloads the package and runs any command directly:
+With Node.js installed, run a scan directly with `npx`.
 
 ```bash
-# Scan the current directory
 npx @seqra/opentaint scan
-
-# Quick smoke test
-npx @seqra/opentaint --version
 ```
 
-Install globally:
+For a global installation, use npm.
 
 ```bash
 npm install -g @seqra/opentaint
 opentaint --version
 ```
 
-The correct binary for your platform (Linux, macOS, or Windows; x64 or arm64) is selected automatically. Updates are managed by npm — run `npm install -g @seqra/opentaint@latest` to upgrade.
+The npm package includes the analyzer, autobuilder, Go server, rules, and a Java runtime. It supports Linux, macOS, and Windows on x64 and arm64.
 
 ## Install Scripts
 
-The install scripts accept an optional version argument (leading `v` optional). Without one, the latest GitHub release is installed. You can pin to:
+The scripts install the latest stable release by default. To pin a version, pass an exact release (`v0.5.0`), a minor line (`v0.5`), or a major line (`v0`). The leading `v` is optional.
 
-- an exact version — `v0.4.5`
-- the newest patch of a minor line — `v0.4` (resolves to the newest `v0.4.x`)
-- the newest release of a major line — `v0` (resolves to the newest `v0.x.y`)
+### Linux and macOS
 
-The leading `v` is optional in every form (`0.4.5` works the same as `v0.4.5`).
-
-**Linux/macOS:**
 ```bash
-# Latest
 curl -fsSL https://opentaint.org/install.sh | bash
-
-# Exact version, minor line, or major line
-curl -fsSL https://opentaint.org/install.sh | bash -s -- v0.4.5
-curl -fsSL https://opentaint.org/install.sh | bash -s -- v0.4
-curl -fsSL https://opentaint.org/install.sh | bash -s -- v0
 ```
 
-**Windows (PowerShell):**
+For a specific version, use `curl -fsSL https://opentaint.org/install.sh | bash -s -- v0.5.0`.
+
+### Windows PowerShell
+
 ```powershell
-# Latest
 irm https://opentaint.org/install.ps1 | iex
-
-# Exact version, minor line, or major line
-& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.4.5
-& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.4
-& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0
 ```
 
-**Windows (CMD):**
+To install a specific version, pass `-Version`.
+
+```powershell
+& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.5.0
+```
+
+### Windows CMD
+
+Download both files to the same directory. The CMD script calls the PowerShell installer.
+
 ```cmd
-:: Latest
-powershell -NoProfile -Command "irm https://opentaint.org/install.ps1 | iex"
-
-:: Exact version, minor line, or major line
-powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.4.5"
-powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.4"
-powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0"
+curl -fsSLO https://opentaint.org/install.cmd
+curl -fsSLO https://opentaint.org/install.ps1
+install.cmd
 ```
+
+For a specific version, run `install.cmd v0.5.0`.
 
 ### Environment variables
 
@@ -89,21 +74,16 @@ powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://opentaint.
 | `OPENTAINT_INSTALL_DIR` | Override the install destination |
 | `OPENTAINT_FORCE` | Set to `1` to install side-by-side with an existing Homebrew install |
 
-If opentaint is already installed via Homebrew, the install scripts refuse to run and print the Homebrew upgrade command instead. Set `OPENTAINT_FORCE=1` to force a parallel install.
-
 ## Docker
 
-No local installation required:
+Run a scan from the project root and save `results.sarif` in the current directory.
 
 ```bash
-docker run --rm \
-  -v /path/to/project:/project \
-  -v $(pwd):/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --output /output/results.sarif /project
+docker run --rm -v "$PWD:/project" ghcr.io/seqra/opentaint:latest \
+  opentaint scan --output /project/results.sarif /project
 ```
 
-See [Docker documentation](docker.md) for advanced usage.
+See [Docker](docker.md) for additional options and CI examples.
 
 ## Precompiled Binaries
 
@@ -128,24 +108,7 @@ Download `opentaint-full` for your platform (recommended):
 
 Replace `opentaint-full` with `opentaint` or `opentaint-cli` in the URLs above for other variants.
 
-### Linux/macOS Installation
-
-Use the install script (recommended) or download and extract manually:
-
-```bash
-# Install script (recommended — handles placement automatically)
-curl -fsSL https://opentaint.org/install.sh | bash
-
-# Or for opentaint-cli variant (binary only):
-curl -L https://github.com/seqra/opentaint/releases/latest/download/opentaint-cli_linux_amd64.tar.gz | tar xz
-sudo mv opentaint /usr/local/bin/
-```
-
-Replace the URL with your platform's download link from the table above.
-
-### macOS Security Note
-
-If you see *"opentaint" cannot be opened because the developer cannot be verified*, go to **System Preferences > Security & Privacy** and click **Open anyway**.
+Extract the archive and add the directory containing `opentaint` to your `PATH`. Keep the bundled files alongside the executable.
 
 ## Updating
 
@@ -167,7 +130,8 @@ opentaint prune --yes        # Skip confirmation
 
 ## Build from Source
 
-To build the CLI, install Make and Go 1.25 or later. Run the following commands in a shell with Git on `PATH`.
+- **CLI** — Make and Go 1.25 or later
+- **Local analyzer and autobuilder** — JDK 21
 
 ```bash
 git clone https://github.com/seqra/opentaint.git
@@ -176,4 +140,9 @@ make cli
 ./cli/bin/opentaint --version
 ```
 
-The CLI downloads the released components on demand. To build the analyzer and autobuilder JARs from the same checkout, install a JDK such as JDK 21 and run `make core`. To use those JARs locally, run `make install PREFIX="$HOME/.local/opentaint-dev"` and invoke `$HOME/.local/opentaint-dev/bin/opentaint-dev`. This setup uses the released Go server.
+The CLI downloads released components on demand. Use `make core` to build the analyzer and autobuilder locally. To build and install both JARs with the `opentaint-dev` command, use `make install`. This setup uses the released Go server.
+
+```bash
+make install PREFIX="$HOME/.local/opentaint-dev"
+"$HOME/.local/opentaint-dev/bin/opentaint-dev" --version
+```
