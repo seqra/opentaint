@@ -1,6 +1,6 @@
 # Precompiled Classes and JARs Analysis
 
-If you can't rebuild a Java project, use [`opentaint project`](usage.md#opentaint-project) to create a [project model](project-model.md) from its compiled classes or JARs.
+OpenTaint supports analyzing precompiled Java classes and JARs when the build environment is unavailable or you only have the bytecode. Use [`opentaint project`](usage.md#opentaint-project) to create a [project model](project-model.md) from these files.
 
 ## Scan a JAR
 
@@ -19,7 +19,23 @@ The scan writes `.opentaint/project/opentaint.sarif`. [Paths in the report](usag
 
 ## Scan compiled classes
 
-For a single module, use `--classpath target/classes` (Maven) or `--classpath build/classes/java/main` (Gradle) in place of the JAR.
+```bash
+# Maven
+opentaint project --output .opentaint/project --source-root src/main/java \
+  --classpath target/classes \
+  --package com.example.app
+
+opentaint scan --project-model .opentaint/project
+```
+
+```bash
+# Gradle
+opentaint project --output .opentaint/project --source-root src/main/java \
+  --classpath build/classes/java/main \
+  --package com.example.app
+
+opentaint scan --project-model .opentaint/project
+```
 
 For multiple modules, repeat `--classpath` and include each package you want to analyze.
 
@@ -38,7 +54,7 @@ opentaint scan --project-model .opentaint/project
 | Flag | Description |
 |------|-------------|
 | `--output`, `-o` | New directory for `project.yaml` |
-| `--source-root` | Source directory to copy into the model. If you only have bytecode, create an empty directory and pass its path. |
+| `--source-root` | Project source directory |
 | `--classpath` | Directory of compiled classes or an application JAR (repeatable) |
 | `--package` | Package prefix to analyze, including subpackages (repeatable) |
 | `--dependency` | Library JAR (optional, repeatable) |

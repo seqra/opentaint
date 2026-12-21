@@ -44,7 +44,7 @@ opentaint scan --ruleset builtin --ruleset ./rules.yaml .
 
 A source scan uses the project root as the SARIF base (`%SRCROOT%`), including when it [reuses a cached model](#model-caching). For example, two modules can have findings in `services/api/main.go` and `tools/gen/main.go`. Use a source scan for repository reports in CI.
 
-A model scan uses the directory containing `project.yaml` as its base. The same files might appear as `go_0/main.go` and `go_1/main.go`. See [Moving a model](project-model.md#moving-a-model) for Go toolchain requirements.
+A model scan uses the directory containing [`project.yaml`](project-model.md#projectyaml) as its base. The same files might appear as `go_0/main.go` and `go_1/main.go`.
 
 In either mode, `--output` changes where the report is written. The scan target still determines the source paths inside the report.
 

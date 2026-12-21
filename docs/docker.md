@@ -1,6 +1,6 @@
 # Docker
 
-The [OpenTaint image](https://github.com/seqra/opentaint/pkgs/container/opentaint) includes the CLI, analysis components, rules, and Java and Go toolchains. It runs on `linux/amd64` and `linux/arm64`.
+OpenTaint is available as a [Docker image](https://github.com/seqra/opentaint/pkgs/container/opentaint) for `linux/amd64` and `linux/arm64`. It includes the CLI, analysis components, rules, and Java and Go toolchains.
 
 ## Basic scan
 
