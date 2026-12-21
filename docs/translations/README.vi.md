@@ -144,12 +144,8 @@ npx @seqra/opentaint scan
 ```
 
 **Quét dự án của bạn:**
-
-Chạy các lệnh sau từ thư mục gốc của dự án Java, Kotlin hoặc Go. Với Go, hãy đảm bảo lệnh `go` có trong `PATH` và dự án có tệp `go.mod`.
-
 ```bash
 opentaint scan
-opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **Hoặc sử dụng Docker:**

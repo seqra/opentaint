@@ -144,12 +144,8 @@ npx @seqra/opentaint scan
 ```
 
 **プロジェクトをスキャン：**
-
-Java、Kotlin、Go のプロジェクトのルートディレクトリで次のコマンドを実行します。Go の場合は、`go` コマンドに `PATH` が通っていることと、プロジェクトに `go.mod` ファイルがあることを確認してください。
-
 ```bash
 opentaint scan
-opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **または Docker を使用：**

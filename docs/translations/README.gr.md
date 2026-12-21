@@ -144,12 +144,8 @@ npx @seqra/opentaint scan
 ```
 
 **Σαρώστε το έργο σας:**
-
-Εκτελέστε αυτές τις εντολές από τον ριζικό κατάλογο ενός έργου Java, Kotlin ή Go. Για τη Go, βεβαιωθείτε ότι η εντολή `go` είναι διαθέσιμη μέσω του `PATH` και ότι το έργο περιέχει ένα αρχείο `go.mod`.
-
 ```bash
 opentaint scan
-opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **Ή χρησιμοποιήστε Docker:**
