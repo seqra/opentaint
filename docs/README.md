@@ -11,7 +11,7 @@ OpenTaint traces untrusted input through Java, Kotlin, and Go code. A finding sh
 | Linux or macOS | `curl -fsSL https://opentaint.org/install.sh \| bash` |
 | Windows PowerShell | `irm https://opentaint.org/install.ps1 \| iex` |
 
-See [Installation](installation.md) for build requirements, Windows CMD, and downloads. The [Docker image](docker.md) includes the Java and Go toolchains.
+See [Installation](installation.md) for build requirements and downloads. The [Docker image](docker.md) includes the Java and Go toolchains.
 
 ## Usage
 

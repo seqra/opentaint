@@ -32,39 +32,25 @@ The npm package includes the analyzer, autobuilder, Go server, rules, and a Java
 
 ## Install Scripts
 
-The scripts install the latest stable release by default. To pin a version, pass an exact release (`v0.5.0`), a minor line (`v0.5`), or a major line (`v0`). The leading `v` is optional.
-
 ### Linux and macOS
 
 ```bash
+# Latest stable release
 curl -fsSL https://opentaint.org/install.sh | bash
-```
 
-For a specific version, use `curl -fsSL https://opentaint.org/install.sh | bash -s -- v0.5.0`.
+# Specific version
+curl -fsSL https://opentaint.org/install.sh | bash -s -- v0.5.0
+```
 
 ### Windows PowerShell
 
 ```powershell
+# Latest stable release
 irm https://opentaint.org/install.ps1 | iex
-```
 
-To install a specific version, pass `-Version`.
-
-```powershell
+# Specific version
 & ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.5.0
 ```
-
-### Windows CMD
-
-Download both files to the same directory. The CMD script calls the PowerShell installer.
-
-```cmd
-curl -fsSLO https://opentaint.org/install.cmd
-curl -fsSLO https://opentaint.org/install.ps1
-install.cmd
-```
-
-For a specific version, run `install.cmd v0.5.0`.
 
 ### Environment variables
 
@@ -128,7 +114,7 @@ opentaint prune --dry-run    # See what would be deleted
 opentaint prune --yes        # Skip confirmation
 ```
 
-## Build from Source
+## Build from source on Linux and macOS
 
 - **CLI** — Make and Go 1.25 or later
 - **Local analyzer and autobuilder** — JDK 21
