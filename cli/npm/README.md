@@ -31,8 +31,11 @@
 ---
 
 This package is the npm distribution of the OpenTaint CLI. Installing it pulls in
-a prebuilt, self-contained binary for your platform that bundles the analyzer,
-rules, and a Java runtime — no separate Java installation required.
+the CLI, analyzer, autobuilder, Go server, rules, and a Java runtime for your platform.
+
+The bundled Java runtime runs the analyzer. Java and Kotlin projects may still
+need a JDK to build. For Go projects, make sure `go` is on `PATH` and the project
+builds locally. Go may download a newer toolchain for the built-in models.
 
 ## Install
 
@@ -73,7 +76,7 @@ opentaint scan
 Write results to a SARIF file:
 
 ```bash
-opentaint scan --output results.sarif
+opentaint scan --output opentaint.sarif
 ```
 
 See all commands and flags:
