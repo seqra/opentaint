@@ -1,52 +1,41 @@
 # Usage
 
-> **Run without installing:** every `opentaint <command>` below can be run install-free with `npx @seqra/opentaint <command>` (requires Node.js), e.g. `npx @seqra/opentaint scan`. See [Installation](installation.md#npm).
+> With [npx](installation.md#npm), replace `opentaint` with `npx @seqra/opentaint` in any example.
 
 ## Scanning Projects
 
-OpenTaint scans Java, Kotlin, and Go projects. It detects Maven and Gradle builds for Java and Kotlin and finds Go modules by their `go.mod` files. You can scan a repository that contains several builds and modules in one command.
-
-### Scanning Go projects
-
-Install the [Go toolchain](installation.md#prerequisites) and make sure the project builds on the machine running OpenTaint. From the directory containing `go.mod`, run the same commands as for any other project.
+Run these commands from the project root.
 
 ```bash
-opentaint scan .
+opentaint scan
 opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
-To scan several sibling modules, run `opentaint scan` from their common parent. Discovery skips hidden directories and stops descending when it finds a `go.mod` file. Scan a module nested inside another module separately.
+OpenTaint detects Maven and Gradle builds for Java and Kotlin. It finds Go modules by their `go.mod` files.
 
-If a build fails, OpenTaint reports the skipped project and continues with any projects that built successfully. Check these warnings before interpreting the results. If no project builds, the scan fails.
+In a repository with multiple projects, OpenTaint reports failed builds and scans the projects that built successfully. If all builds fail, the scan fails.
+
+### Scanning Go projects
+
+Make sure your project builds locally with the [Go toolchain](installation.md#prerequisites). To scan sibling modules together, run `opentaint scan` from their common parent. Discovery skips hidden directories and stops at each `go.mod`, so scan nested modules separately.
 
 ### Common scan options
 
 ```bash
-# Basic scan (current directory, SARIF report written to .opentaint/results/report.sarif)
-opentaint scan
-
-# Scan a specific project
-opentaint scan /path/to/project
-
-# With explicit output path
+# Write to a specific report file
 opentaint scan --output results.sarif /path/to/project
 
-# With custom memory allocation
-opentaint scan --max-memory 16G /path/to/project
+# Increase the memory limit and timeout
+opentaint scan --max-memory 16G --timeout 20m .
 
-# With specific severity levels
-opentaint scan --severity error --severity warning /path/to/project
+# Run only error-level rules
+opentaint scan --severity error .
 
-# With custom ruleset
-opentaint scan --ruleset /path/to/rules.yaml /path/to/project
-
-# With timeout
-opentaint scan --timeout 5m /path/to/project
+# Include custom rules
+opentaint scan --ruleset builtin --ruleset ./rules.yaml .
 ```
 
 ### Project and project model reports
-
-Choose the scan target according to the files you want to open from the report.
 
 | Command | Default report path | Files referenced by SARIF |
 |---------|---------------------|---------------------------|
@@ -92,11 +81,11 @@ opentaint summary results.sarif --show-findings --partial-fingerprint deadbeefca
 
 ### IDE Integration
 
-Open `results.sarif` with the [SARIF Viewer](https://marketplace.visualstudio.com/items?itemName=MS-SarifVSCode.sarif-viewer) VS Code extension for a rich, interactive experience.
+Open `results.sarif` with the [SARIF Viewer](https://marketplace.visualstudio.com/items?itemName=MS-SarifVSCode.sarif-viewer) VS Code extension.
 
 ### GitHub Integration
 
-The [OpenTaint GitHub Action](../github/README.md) uploads the SARIF report as a workflow artifact by default. To also publish findings to GitHub code scanning, grant the job `security-events: write` and enable `upload-sarif`.
+The [OpenTaint GitHub Action](https://github.com/seqra/opentaint/tree/main/github) uploads the SARIF report as a workflow artifact by default. To also publish findings to GitHub code scanning, grant the job `security-events: write` and enable `upload-sarif`.
 
 ```yaml
 on: workflow_dispatch
@@ -116,15 +105,15 @@ jobs:
 
 ### CodeChecker
 
-Use [CodeChecker](https://github.com/Ericsson/codechecker) for advanced result management, tracking, and team collaboration.
+Use [CodeChecker](https://github.com/Ericsson/codechecker) to track findings across scans.
 
-## Commands Reference
+## Command reference
 
 | Command | Description |
 |---------|-------------|
 | `opentaint scan` | Analyze projects (auto-detects Maven, Gradle, and Go modules) |
-| `opentaint compile` | Build project model separately from scanning |
-| `opentaint project` | Create project model from precompiled JARs/classes |
+| `opentaint compile` | Save a project model for later scans |
+| `opentaint project` | Create a model from precompiled classes or JARs |
 | `opentaint summary` | View SARIF analysis results |
 | `opentaint health` | Show resolved paths for the analyzer, autobuilder, Go server, rules, and Java runtime |
 | `opentaint test rule` | Create, run, and debug detection-rule tests |
@@ -136,9 +125,7 @@ Use [CodeChecker](https://github.com/Ericsson/codechecker) for advanced result m
 
 ### opentaint scan
 
-Automatically detects Maven and Gradle projects and Go modules, builds them, and performs security analysis. The source path defaults to the current directory when omitted.
-
-On the first run, the compiled project model is cached in `~/.opentaint/cache/`. Subsequent scans of the same project reuse the cached model, skipping compilation entirely. See [Model Caching](#model-caching).
+With no path, `scan` analyzes the current directory. Subsequent scans [reuse the cached project model](#model-caching). Run `opentaint scan --recompile` after changing sources or dependencies.
 
 | Flag | Description |
 |------|-------------|
@@ -149,7 +136,7 @@ On the first run, the compiled project model is cached in `~/.opentaint/cache/`.
 | `--max-memory` | Maximum analyzer heap size, such as `8G` or `1024m` (default: `8G`) |
 | `--severity` | Run only the rules of this severity: `note`, `warning`, or `error` (repeatable, default: `warning` and `error`) |
 | `--ruleset` | Rules file or directory, or `builtin` for the built-in ruleset (repeatable, default: `builtin`) |
-| `--rule-id` | Run only the rule with this ID: full ID or dotted ID (repeatable). See [Rule selection](#rule-selection) |
+| `--rule-id` | Run rules matching this full or dotted ID (repeatable). See [Rule selection](#rule-selection) |
 | `--exclude-rule-id` | Skip the rule with this ID: full ID or dotted ID (repeatable). See [Rule selection](#rule-selection) |
 | `--error-on-findings` | Fail when the scan has findings. See [Fail a CI job on findings](#fail-a-ci-job-on-findings) |
 | `--error-on-severity` | Fail on findings of a selected severity (`note`, `warning`, or `error`, repeatable) |
@@ -186,7 +173,7 @@ When a finding meets the failure condition, OpenTaint writes the SARIF report an
 
 #### Rule-authoring flags
 
-These flags are for writing custom rules and models:
+See [Writing high-quality rules](rules/writing-rules.md) for examples and the [model guides](README.md#modeling-dependencies) for library behavior.
 
 | Flag | Description |
 |------|-------------|
@@ -194,7 +181,7 @@ These flags are for writing custom rules and models:
 | `--passthrough-models` | Apply pass-through model YAML files or directories (repeatable) |
 | `--dataflow-models` | Dataflow models: a model project, compiled models, or a directory of them (repeatable). See [opentaint model](#opentaint-model) |
 
-Use external-method tracking when a scan may miss flows through library methods. The dropped-methods file shows where taint was killed because no model was available; the approximated-methods file shows methods already covered by built-in or custom models.
+Use `--track-external-methods` to investigate missing flows through libraries. Check `dropped-external-methods.yaml` for methods without a model and `approximated-external-methods.yaml` for methods covered by models.
 
 ### opentaint health
 
@@ -218,21 +205,17 @@ With no flags, `health` shows the autobuilder, analyzer, Go server, built-in rul
 
 ### opentaint test
 
-The `test` command group is tooling for rule and model development. A test project holds samples, small programs that call the code under test, and a `rule-test.yaml` that lists the samples where a rule must fire (positive) and must not fire (negative).
+Test [rules](#rule-tests) and [models](#model-tests) with small Java or Go programs. Use separate test projects for each language.
 
-Java and Go tests follow the same three steps.
+1. Run `init` with `--language java` or `--language go`.
+2. Add samples and list them in `rule-test.yaml`. A rule should fire on `positive` samples and stay silent on `negative` samples.
+3. Compile the test project and run the tests against its model. Recompile after editing the samples or YAML.
 
-1. `init` creates the test project. `--language java` or `--language go` is required.
-2. You add the samples and list them in `rule-test.yaml`. Then `opentaint compile` builds the test project into a test project model.
-3. `run` runs the tests on the test project model. For Go, it first runs `go mod tidy` and `go build ./...` on the sample copies in the model.
+In `rule-test.yaml`, separate the rule path and ID with `#`, as in `go/security/my-rule.yaml#my-rule`. Identify Java samples by class and method (`test.MySamples#positive`) and Go samples by import path and function (`test.Positive`).
 
-A sample is an entry point. In `rule-test.yaml`, a Java sample is `<class>#<method>`, such as `test.MySamples#positive`. A Go test project is a module with the module path `test`, so a Go sample is `test.<Function>`, such as `test.Positive`.
+Results go to `test-result.json` in the `--output` directory or a temporary directory. If any samples ran, the analyzer also writes `test-results.sarif`.
 
-The test run reads the copy of `rule-test.yaml` in the compiled project model. Recompile the test project after editing the samples or the YAML file. In that file, use `#` between the rule path and its ID, for example `go/security/my-rule.yaml#my-rule`.
-
-Results go to `test-result.json` in the directory selected by `--output` or in a temporary directory. If any samples ran, the analyzer also writes `test-results.sarif`. A run exits with code 2 when a test fails. See [Exit Codes](#exit-codes).
-
-Skipped tests do not count as failures. A run can exit with code 0 even if every sample was skipped. If your CI job requires tests to run, check the `success` and `skipped` arrays in `test-result.json`.
+A failed test returns [exit code 2](#exit-codes). A run can return 0 even if every sample was skipped. In CI, check the `success` and `skipped` arrays in `test-result.json`.
 
 #### Rule tests
 
@@ -317,7 +300,7 @@ opentaint scan . --dataflow-models .opentaint/dataflow
 
 Use `--dataflow-models` to pass one model project, compiled Java models, or a directory containing several of these.
 
-- [Java](../model/java/dataflow/README.md) — The generated Gradle project compiles against its own pinned dependencies, independently of the application being scanned. Scans and test runs rebuild the models when their sources, dependency versions, or compiler change. To compile separately, run `opentaint compile models <model-project>`. Pass the entire output directory (by default `<model-project>/.opentaint/build`) to `--dataflow-models`. A directory of `.class` files alone is insufficient.
+- [Java](models/dataflow-models.md) — The generated Gradle project compiles against its own pinned dependencies, independently of the application being scanned. Scans and test runs rebuild the models when their sources, dependency versions, or compiler change. To compile separately, run `opentaint compile models <model-project>`. Pass the entire output directory (by default `<model-project>/.opentaint/build`) to `--dataflow-models`. A directory of `.class` files alone is insufficient.
 - [Go](../model/go/dataflow/README.md) — Use `--language go` with Go module dependencies such as `--dependency github.com/gin-gonic/gin@v1.10.0`. Place each model package under the target package's import path in the generated `opentaint` module. The Go server loads these models from source.
 
 An empty directory adds no models. A nonempty directory must contain valid models for `--dataflow-models` or YAML files for `--passthrough-models`. Paths may overlap. The CLI rejects conflicting copies of the same Java model class.
@@ -335,10 +318,7 @@ An empty directory adds no models. A nonempty directory must contain valid model
 
 ### opentaint summary
 
-View findings from a SARIF report. By default it prints the Scan Summary; add
-`--show-findings` for the detailed listing. The filter flags below narrow the
-whole summary (both the counts and the listing); `Rules executed` always
-reflects the full set the tool ran.
+Use `--show-findings` to add individual findings to the scan summary. Filters apply to both the counts and the listing. `Rules executed` always shows the full count.
 
 | Flag | Description |
 |------|-------------|
@@ -358,23 +338,23 @@ Filters combine as OR within a dimension and AND across dimensions.
 
 ### opentaint project
 
-Use precompiled JARs or classes to create a project model when `opentaint compile` cannot build your Java project. See [Precompiled classes and JARs](classes-and-jars-analysis.md).
+Create a model from [precompiled classes or JARs](classes-and-jars-analysis.md) when you can't build the Java project from source.
 
 ```bash
-opentaint project --output ./project-model --source-root /path/to/source \
+opentaint project --output .opentaint/project --source-root /path/to/source \
   --classpath /path/to/app.jar --package com.example
 
-opentaint scan --project-model ./project-model
+opentaint scan --project-model .opentaint/project
 ```
 
 | Flag | Description |
 |------|-------------|
-| `--output`, `-o` | Path to the new project model, which must not exist (required) |
-| `--source-root` | Project source directory (required) |
-| `--classpath` | Class directory or JAR of the project (repeatable, required) |
-| `--package` | Package of the project's own code (repeatable, required) |
-| `--dependency` | Library JAR the project depends on (repeatable) |
-| `--dry-run` | Validate inputs and show what would run without generating the project model |
+| `--output`, `-o` | New directory for the project model |
+| `--source-root` | Project source directory |
+| `--classpath` | Class directory or JAR of the project (repeatable) |
+| `--package` | Package of the project's own code (repeatable) |
+| `--dependency` | Library JAR the project depends on (optional, repeatable) |
+| `--dry-run` | Check the inputs without creating the model (optional) |
 | `--log-file` | Path to the log file (default: a timestamped file in `~/.opentaint/logs`) |
 
 ### opentaint pull
