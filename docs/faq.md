@@ -6,7 +6,7 @@ OpenTaint is an open source taint analysis engine built for the AI era. It runs 
 
 **What vulnerabilities does OpenTaint detect?**
 
-It detects over 20 classes of vulnerability, including SQL injection, XSS, SSRF, SpEL injection, open redirects, path traversal, and command injection. Findings include code flows that trace the data from its source to the call that uses it. In Spring applications the report can also identify the HTTP endpoint where the data entered.
+It detects over 20 classes of vulnerability, including SQL injection, XSS, SSRF, SpEL injection, open redirects, path traversal, and command injection. In Spring applications, for example, a finding can trace the path from an HTTP endpoint through method calls, async boundaries, and JPA persistence to the dangerous call.
 
 **What are AST-pattern rules?**
 
@@ -18,7 +18,9 @@ You can, but LLM agents don't come with formal guarantees. Run the same prompt t
 
 **What languages and frameworks are supported?**
 
-OpenTaint supports Java, Kotlin, and Go. It analyzes Java and Kotlin bytecode, including Spring Boot applications that use Spring MVC or Spring Data. It loads Go packages from modules with a `go.mod` file. A single scan can cover multiple Go modules and JVM projects in the same repository.
+OpenTaint supports Java, Kotlin, and Go. For Java and Kotlin, the engine works on bytecode, which gives it precise resolution of inheritance, generics, and library calls — including the standard library and any third-party JARs in the build classpath. Spring Boot is supported deeply, including Spring MVC, Spring Data, and the surrounding libraries.
+
+OpenTaint loads Go packages from modules with a `go.mod` file. A single scan can cover multiple Go modules and JVM projects in the same repository.
 
 **Do I need to install Go if the release includes the Go server?**
 

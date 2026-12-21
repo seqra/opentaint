@@ -122,6 +122,10 @@ To remove all cached project models (stored in `~/.opentaint/cache/`):
 opentaint prune --models
 ```
 
+## No rules to run
+
+If rule selection leaves no rules to run, `scan` exits with code 1. It removes the previous SARIF file at the output path before starting the analyzer, so no report remains in this case. Check **Rule Loading** for unknown IDs, exclusions, or rules filtered out by severity.
+
 ## Logs and Debugging
 
 ### Enable Verbose Logging
@@ -133,3 +137,7 @@ opentaint scan --debug /path/to/project
 ### Common Log Locations
 
 The scan summary shows the log path. By default, logs are grouped by project or model directory under `~/.opentaint/logs/`. Use `--log-file` to choose another path.
+
+For details on loading rules and pass-through models, see `rule-load-report-*.json` and, when applicable, `passthrough-load-report-*.json` in the default log directory. The scan shows their paths when it reports loading problems or when you use `--debug`. Changing `--log-file` only moves the text log.
+
+Test runs write `rule-load-report.json` and, when applicable, `passthrough-load-report.json` alongside `test-result.json`.

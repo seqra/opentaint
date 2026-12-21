@@ -73,12 +73,12 @@ irm https://opentaint.org/install.ps1 | iex
 **Windows (CMD):**
 ```cmd
 :: Latest
-curl -fsSL https://opentaint.org/install.cmd -o install.cmd && install.cmd && del install.cmd
+powershell -NoProfile -Command "irm https://opentaint.org/install.ps1 | iex"
 
 :: Exact version, minor line, or major line
-curl -fsSL https://opentaint.org/install.cmd -o install.cmd && install.cmd v0.4.5 && del install.cmd
-curl -fsSL https://opentaint.org/install.cmd -o install.cmd && install.cmd v0.4 && del install.cmd
-curl -fsSL https://opentaint.org/install.cmd -o install.cmd && install.cmd v0 && del install.cmd
+powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.4.5"
+powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0.4"
+powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://opentaint.org/install.ps1))) -Version v0"
 ```
 
 ### Environment variables
@@ -157,7 +157,7 @@ For package manager installations, `opentaint update` will show the appropriate 
 
 ## Cleaning Up
 
-Remove stale downloaded artifacts:
+By default, `opentaint prune` removes old component versions and cached project models.
 
 ```bash
 opentaint prune              # Interactive confirmation

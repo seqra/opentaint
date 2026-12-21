@@ -38,6 +38,7 @@
 <p align="center">
   <img src="../../logos/java-logo.svg" alt="Java" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/kotlin-logo.svg" alt="Kotlin" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../../logos/go-logo.svg" alt="Go" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/spring-boot-logo.svg" alt="Spring" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../../logos/github-logo-dark.svg">
@@ -52,7 +53,6 @@
 <p align="center"><b>Veikart</b></p>
 <p align="center">
   <img src="../../logos/python-logo.svg" alt="Python" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../../logos/go-logo.svg" alt="Go" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/csharp-logo.svg" alt="C#" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/javascript-logo.svg" alt="JavaScript" height="60">&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="../../logos/typescript-logo.svg" alt="TypeScript" height="60">
@@ -144,8 +144,12 @@ npx @seqra/opentaint scan
 ```
 
 **Skann prosjektet ditt:**
+
+Kjør disse kommandoene fra rotmappen i et Java-, Kotlin- eller Go-prosjekt. For Go må du sørge for at `go` finnes i `PATH`, og at prosjektet har en `go.mod`-fil.
+
 ```bash
 opentaint scan
+opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **Eller bruk Docker:**

@@ -106,11 +106,11 @@ For Spring Boot applications, OpenTaint can also [associate findings with HTTP e
 | **npm / npx** (Linux/macOS/Windows) | `npm install -g @seqra/opentaint` — or `npx @seqra/opentaint scan` to run without installing (needs Node.js) |
 | **Install script** (Linux/macOS) | `curl -fsSL https://opentaint.org/install.sh \| bash` |
 | **Install script** (Windows PowerShell) | `irm https://opentaint.org/install.ps1 \| iex` |
-| **Install script** (Windows CMD) | `curl -fsSL https://opentaint.org/install.cmd -o install.cmd && install.cmd && del install.cmd` |
+| **Install script** (Windows CMD) | `powershell -NoProfile -Command "irm https://opentaint.org/install.ps1 \| iex"` |
 | **Docker** | See [Docker docs](docker.md) |
 | **Binary** | [Download from releases](https://github.com/seqra/opentaint/releases/latest) |
 
-The `opentaint-full` archive includes the CLI, analyzer, autobuilder, Go server, rules, and Java runtime. Homebrew and the install scripts use this archive. The `opentaint` archive omits the Java runtime. The `opentaint-cli` archive contains just the CLI.
+Release archives come in three variants: **`opentaint-full`** (binary + JARs + Go server + rules + JRE), **`opentaint`** (binary + JARs + Go server + rules), and **`opentaint-cli`** (binary only). Homebrew and install scripts default to `full`.
 
 For Go projects, install the Go toolchain and put `go` on `PATH`. The [Docker image](docker.md) already includes Go.
 
@@ -130,11 +130,11 @@ opentaint summary --show-findings --verbose-flow --show-code-snippets results.sa
 
 | Command | Description |
 |---------|-------------|
-| `opentaint scan` | Scan a Java, Kotlin, or Go project, or a compiled project model |
-| `opentaint compile` | Save a project model for later scans |
+| `opentaint scan` | Analyze projects (auto-detects Maven, Gradle, and Go modules) |
+| `opentaint compile` | Build project model separately |
 | `opentaint project` | Create model from precompiled JARs |
 | `opentaint summary` | View SARIF results |
-| `opentaint health` | Show the paths of installed components, including the Go server |
+| `opentaint health` | Show resolved analyzer, autobuilder, Go server, rules, and runtime paths |
 | `opentaint test rule` | Scaffold, test, and debug detection rules |
 | `opentaint test model` | Scaffold and test dataflow models |
 | `opentaint pull` | Download dependencies |
