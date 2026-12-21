@@ -44,7 +44,7 @@ opentaint scan --ruleset builtin --ruleset ./rules.yaml .
 
 A source scan uses the project root as the SARIF base (`%SRCROOT%`), including when it [reuses a cached model](#model-caching). For example, two modules can have findings in `services/api/main.go` and `tools/gen/main.go`. Use a source scan for repository reports in CI.
 
-A model scan uses the directory containing `project.yaml` as its base. The same files might appear as `go_0/main.go` and `go_1/main.go`. You can move the model before scanning it. Use the same Go installation path when scanning a saved Go model. See [Project model fields](classes-and-jars-analysis.md#go-project-fields).
+A model scan uses the directory containing `project.yaml` as its base. The same files might appear as `go_0/main.go` and `go_1/main.go`. See [Moving a model](project-model.md#moving-a-model) for Go toolchain requirements.
 
 In either mode, `--output` changes where the report is written. The scan target still determines the source paths inside the report.
 
@@ -131,7 +131,7 @@ With no path, `scan` analyzes the current directory. Subsequent scans [reuse the
 |------|-------------|
 | `--output`, `-o` | Path to the SARIF report. See [default report paths](#project-and-project-model-reports) |
 | `--recompile` | Force recompilation even if a cached project model exists |
-| `--project-model` | Directory of a compiled project model. Omit the source path and `--recompile` when you use this flag |
+| `--project-model` | Directory of a saved [project model](project-model.md). Omit the source path and `--recompile` when you use this flag |
 | `--timeout`, `-t` | Timeout for analysis (default: `15m`) |
 | `--max-memory` | Maximum analyzer heap size, such as `8G` or `1024m` (default: `8G`) |
 | `--severity` | Run only the rules of this severity: `note`, `warning`, or `error` (repeatable, default: `warning` and `error`) |
@@ -278,7 +278,7 @@ opentaint compile .
 opentaint scan --project-model .opentaint/project
 ```
 
-The default output directory is `.opentaint/project` under the project root. It contains `project.yaml`, a build status report (`status.json`), and the files for each project. To compile again, choose a new `--output` directory.
+The [project model](project-model.md) is saved in `.opentaint/project` by default. Check [`status.json`](project-model.md#statusjson) for skipped projects. To compile again, choose a new `--output` directory.
 
 | Flag | Description |
 |------|-------------|
@@ -338,7 +338,7 @@ Filters combine as OR within a dimension and AND across dimensions.
 
 ### opentaint project
 
-Create a model from [precompiled classes or JARs](classes-and-jars-analysis.md) when you can't build the Java project from source.
+Create a [project model](project-model.md) from [precompiled classes or JARs](classes-and-jars-analysis.md) when you can't build the Java project from source.
 
 ```bash
 opentaint project --output .opentaint/project --source-root /path/to/source \

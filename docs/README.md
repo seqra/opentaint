@@ -27,6 +27,7 @@ OpenTaint detects Maven and Gradle builds and Go modules. It caches the compiled
 - [Usage and CLI reference](usage.md) — Scan a project, filter findings, and set exit codes for CI.
 - [Configuration](configuration.md) — Set scan options in YAML or environment variables.
 - [Docker](docker.md) — Run scans in a container and keep reports on the host.
+- [Project models](project-model.md) — Inspect `project.yaml`, check build results, and move a saved model.
 - [Precompiled classes and JARs](classes-and-jars-analysis.md) — Scan Java bytecode when you can't rebuild the project.
 - [Spring Boot endpoints](spring-boot-endpoints.md) — Find the HTTP routes associated with a finding in SARIF.
 
