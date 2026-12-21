@@ -144,12 +144,8 @@ npx @seqra/opentaint scan
 ```
 
 **프로젝트 스캔:**
-
-Java, Kotlin 또는 Go 프로젝트의 루트 디렉터리에서 다음 명령을 실행하세요. Go의 경우 `go` 명령이 `PATH`에 있고 프로젝트에 `go.mod` 파일이 있는지 확인하세요.
-
 ```bash
 opentaint scan
-opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **또는 Docker 사용:**

@@ -144,12 +144,8 @@ npx @seqra/opentaint scan
 ```
 
 **अपना प्रोजेक्ट स्कैन करें:**
-
-ये कमांड अपने Java, Kotlin या Go प्रोजेक्ट की रूट डायरेक्टरी से चलाएँ। Go के लिए सुनिश्चित करें कि `go` कमांड `PATH` में उपलब्ध है और प्रोजेक्ट में `go.mod` फ़ाइल है।
-
 ```bash
 opentaint scan
-opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **या Docker का उपयोग करें:**

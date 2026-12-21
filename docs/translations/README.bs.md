@@ -144,12 +144,8 @@ npx @seqra/opentaint scan
 ```
 
 **Skenirajte svoj projekat:**
-
-Pokrenite ove naredbe iz korijenskog direktorija projekta u jeziku Java, Kotlin ili Go. Za Go provjerite da je naredba `go` dostupna preko varijable `PATH` i da projekat sadrži datoteku `go.mod`.
-
 ```bash
 opentaint scan
-opentaint summary .opentaint/results/report.sarif --show-findings
 ```
 
 **Ili koristite Docker:**
