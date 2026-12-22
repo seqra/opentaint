@@ -28,9 +28,9 @@ Delete any existing `.opentaint/project` first, so files from an old model can't
 
 Determine how the project builds — its build tool, or whether it ships pre-compiled artifacts
 
-### 3. Check the build scope
+### 3. Enable all modules
 
-Use the project's default build unless `build-hints` specifies other modules or profiles. Report any requested modules missing from the build.
+Re-enable every module the project disables so their code lands in the model, then build with them included. Enabling a disabled module is a config edit, not a source change, so the model still represents the current commit. If a specific module cannot be made to compile after reasonable effort, exclude only that one. Report which modules were enabled and which (if any) were excluded.
 
 ### 4. Autobuilder — the primary path
 
@@ -68,7 +68,7 @@ Short and concise report of what was done
 
 - model path and (for a multi-module project) the module count it covers
 - the language-specific build fields defined by the selected reference, with the values used by the successful build
-- how the model was built (autobuilder or manual), profiles used and modules skipped
+- how the model was built (autobuilder or manual), and any build config the skill changed to make it build (e.g. re-enabled modules)
 - exact build command and arguments if `opentaint project` was used
 - if the build did not converge: that it is left pending, with the blocking error and your fix attempts
 

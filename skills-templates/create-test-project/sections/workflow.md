@@ -16,16 +16,16 @@ The sample code, the `rule-test.yaml` form, and which verdicts a type needs are 
 
 ### 3. Compile to the model
 
-For a rule, set `<side>` to `sources` or `sinks` and compile that sub-project. For a dataflow model, compile the whole test project.
+Compile the project you built to `.opentaint/test-compiled/<name>` — a rule side compiles the one sub-project you scaffolded (`sources/` or `sinks/`) to the matching sub-model, a dataflow project compiles once:
 
 ```bash
-# rule
+# rule side — <side> is sources or sinks
 opentaint compile .opentaint/test-projects/<name>/<side> -o .opentaint/test-compiled/<name>/<side>
 # dataflow
 opentaint compile .opentaint/test-projects/<name> -o .opentaint/test-compiled/<name>
 ```
 
-When recompiling, remove only the previous output for this test project or side. Mark the test-project stage done after a clean compile (per Tracking).
+`compile` refuses an existing output, so when extending a project remove its old compiled model first. A clean compile is the deliverable. Feedback loop: a build failure is a fixable samples-or-dependencies problem — surface the real error, fix it, and recompile. On a clean compile set the test-project stage done (per Tracking).
 
 ### 4. Escalate
 

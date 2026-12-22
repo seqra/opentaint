@@ -5,7 +5,7 @@ Confirm `opentaint` is on PATH with `opentaint -v`. If it's missing, don't proce
 - macOS / Linux, in order: `brew install --cask seqra/tap/opentaint` · `npm install -g @seqra/opentaint`
 - Windows: `npm install -g @seqra/opentaint`
 
-After installing, run `opentaint health`. Check `uv --version` before running the bundled scripts.
+After installing, run `opentaint health` to confirm everything's resolved.
 
 ### 2. Confirm agent nesting
 
@@ -13,7 +13,7 @@ This workflow requires two subagent levels: MAIN → stage orchestrator → leaf
 
 ### 3. Determine the language
 
-Use `java` for Maven or Gradle projects (including Kotlin) and `go` for Go modules (`go.mod`). For Go, confirm `go version` works. Record the target language at bootstrap and pass it to the language-specific skills.
+Read the project's build files to fix the target language — Maven/Gradle → java, `go.mod` → go, and so on. A Go project also needs `go` on PATH: confirm it with `go version`, and if it's missing, tell the user before going on. Record it at bootstrap; stage orchestrators pass it to language-coupled leaves.
 
 ### 4. Choose the workflow
 
@@ -33,7 +33,7 @@ Ask the user for both levels together:
 Seed the run state and the working tree with the chosen levels and language:
 
 ```bash
-uv run <skill-dir>/scripts/generate.py init --scan-level <lite|normal|deep> --triage-level <static|dynamic> --language <java|go>
+uv run <skill-dir>/scripts/generate.py init --scan-level <lite|normal|deep> --triage-level <static|dynamic> --language <lang>
 ```
 
 It writes `state.yaml`, seeds `history.yaml`, creates the `.opentaint/` tree, and generates `tracking/rules/tags.yaml`. A fresh tree inventories builtin lib tags, a resumed tree refreshes from builtin + `.opentaint/rules`. Use `generate.py tags` only to recover that registry explicitly.

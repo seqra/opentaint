@@ -4,7 +4,7 @@ The run is one fixed pipeline; the selected levels determine which phases are in
 build                       → MAIN: build
 discover / source_rules     → stage subagent: sources
 scan                        → MAIN: scan
-models                      → stage subagent: model-round, then MAIN: rescan; repeat
+models              → stage subagent: model-round, then MAIN: rescan; repeat
 sink_rules                  → stage subagent: sinks, then MAIN: rescan
 triage                      → stage subagent: triage
 poc                         → stage subagent: poc

@@ -23,7 +23,7 @@ Provided by the caller, fall back to the default value when omitted. Ask back on
 
 ### 1. Run the scan
 
-Scan the model built by `build-project` from the project root. Omit `--ruleset .opentaint/rules` if that directory is missing.
+Scan the pre-built model at `.opentaint/project`. Write the report to `.opentaint/results/report.sarif` and load both the built-in ruleset and the project's own rules under `.opentaint/rules`:
 
 ```bash
 opentaint scan --project-model .opentaint/project \
@@ -32,23 +32,25 @@ opentaint scan --project-model .opentaint/project \
   --track-external-methods
 ```
 
+Omit `--ruleset .opentaint/rules` if that directory is missing.
+
 Resolve report paths against the run's `%SRCROOT%`, the model directory. For example, `go_0/main.go` points to `.opentaint/project/go_0/main.go`.
 
-- `--rule-id <id>` — restrict the scan to a full ID (`<path>.yaml:<id>`) or a Semgrep-style ID. Repeat for multiple rules
-- `--passthrough-models .opentaint/pass-through` — load custom passThrough configs when present
-- `--dataflow-models .opentaint/dataflow` — load custom dataflow models when present
+- `--rule-id <id>` — restrict to specific executable rules by full ID (`<path>.yaml:<id>`) or Semgrep-style ID (repeatable, one per input rule ID); referenced library rules remain available without listing their IDs separately. Omit to run all loaded rules
+- `--passthrough-models .opentaint/pass-through` — add when that directory exists: passThrough configs override built-ins at the rule level, a provided rule overriding a built-in only when it matches one
+- `--dataflow-models .opentaint/dataflow` — add when that directory exists: code-based models, one project per batch
 
-Pass each model directory once. The scanner walks its subdirectories.
+Both model-dir flags walk their trees recursively; pass each parent directory once, not every package or batch separately.
 
 The scan is long — run it in the background and wait for it to finish. Leave `--timeout` at the engine default (900s); the CLI ends the analysis itself and writes whatever SARIF it has.
 
 ### 2. Retry once on out-of-memory
 
-Use the supplied `max-memory` or the default `8G`. If the scan runs out of memory at 8G, retry once with `--max-memory 16G` even if the first attempt wrote a partial report.
+Start at the 8G default. An out-of-memory failure at 8G — even when the engine still wrote a partial SARIF — is not an acceptable result: retry once at `--max-memory 16G` before collecting anything. Never higher (more RAM won't improve results), one bump only. When the caller passed `max-memory`, run at it from the first attempt instead
 
 ### 3. Collect the report, or escalate
 
-Keep a partial report after a timeout or an out-of-memory failure at 16G. If a model fails to load, report the offending file and the error. If there is no SARIF, report the command and failure per Output.
+A SARIF is complete enough to use even alongside the two normal scan errors — a timeout (the CLI ended the analysis and wrote what it had), or an out-of-memory at 16G (after §2's bump), take it as-is. The other two outcomes are not results to accept. A config-load failure on a malformed model is fixed, not bumped: report the engine error and the offending file under `.opentaint/pass-through`/`.opentaint/dataflow` per Output so it can be repaired and rescanned. No SARIF at all, even at 16G, is a plain failure: report it per Output with the scan setup.
 
 ## Output
 
