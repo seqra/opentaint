@@ -3,7 +3,9 @@
 # dependencies = ["pyyaml==6.0.3"]
 # ///
 """
-Run from the project root with `uv run <skill-dir>/scripts/generate.py <cmd>`.
+generate.py — the orchestrator's writing helper. Every subcommand mutates durable
+state at a fan-out join; none is read-only (use get_status.py for checks). Run with uv
+from the project root: `uv run <skill-dir>/scripts/generate.py <cmd>`.
 
   init                bootstrap the .opentaint tree + state.yaml from the workflow flags
   tags                refresh tracking/rules/tags.yaml from the active lib rules
@@ -42,6 +44,8 @@ MODEL_PLANS = MODELS_TR / "plans"
 
 # ---- init: bootstrap the working tree + state.yaml ----
 
+# the durable directories a run writes into; the leaves/scripts mkdir on write, but seeding
+# them up front gives every stage a place to land and makes the empty tree self-describing.
 INIT_DIRS = [TRACKING, MODELS_TR, SOURCES_TR, SINKS_TR, FINDINGS_TR,
              RESULTS, RULES, PASS_THROUGH, DATAFLOW]
 STATE_DERIVED = ("model_commit", "build_jdk", "max_memory")   # build/scan fill these, init preserves
@@ -62,13 +66,14 @@ def cmd_init(args):
         d.mkdir(parents=True, exist_ok=True)
     state = {"scan_level": args.scan_level, "triage_level": args.triage_level,
              "language": language}
-    for k in STATE_DERIVED:
+    for k in STATE_DERIVED:                       # never clobber what build/scan already learned
         state[k] = prior.get(k)
     state_path.write_text(dump_yaml(state), encoding="utf-8")
 
+    # history: append one run entry on a fresh init, never on resume (the derived knobs survived)
+    hist_path = TRACKING / "history.yaml"
+    runs = (load_yaml(hist_path, {}) or {}).get("runs") or []
     if not resume:
-        hist_path = TRACKING / "history.yaml"
-        runs = (load_yaml(hist_path, {}) or {}).get("runs") or []
         runs.append({"commit": git_head(), "type": f"{args.scan_level}/{args.triage_level}"})
         hist_path.write_text(dump_yaml({"runs": runs}), encoding="utf-8")
 
@@ -100,6 +105,8 @@ def cmd_tags(args):
 
 
 def regen_plans(out_dir):
+    # partition regenerates the whole plan set from the current unclassified state, so drop any
+    # stale plans first — otherwise a re-partition leaves already-consumed plans as leftover cruft.
     out_dir.mkdir(parents=True, exist_ok=True)
     for p in out_dir.glob("*.yaml"):
         p.unlink()
@@ -128,7 +135,9 @@ def package_parts(package):
 
 
 def atomize(fqns, cap):
-    # Keep one package in one batch even when it exceeds the cap.
+    # split into atomic scopes (prefix, [fqns]); each scope is a whole (sub)package (or a subtree
+    # under cap) — a package is NEVER split across scopes, so it lands in exactly one bin and no two
+    # agents ever share a package's per-package unit. A package over cap stays oversized.
     scopes = []
 
     def recurse(prefix, items):
@@ -192,7 +201,9 @@ def write_plans(plans, out_dir, prefix_id):
                                             if isinstance(x, dict) else x)
                 for p, v in sorted(scopes.items())}
         path = out_dir / f"{pid}.yaml"
-        # None means pending. An empty list means the plan was reviewed.
+        # source: null is the unprocessed sentinel — a discover agent overwrites it with the
+        # list of sources it found (an empty list when it finds none). mark-safe folds only
+        # plans whose sentinel was replaced, so an un-returned plan is never marked safe.
         path.write_text(dump_yaml({"id": pid, "scopes": norm, "source": None}), encoding="utf-8")
         paths.append(str(path))
     return paths
@@ -486,6 +497,8 @@ def _collect(docs, bucket):
 
 
 def cmd_merge_skipped(args):
+    # collects the `skipped` and `engine_issues` buckets of every batch into skipped.yaml, keeping
+    # them as two separate groups — regular skips under `methods`, engine issues under `engine_issues`.
     docs = [load_yaml(p, {}) or {} for p in
             (Path(x) for x in sorted(glob.glob(str(MODELS_TR / "*.yaml"))))
             if p.name != "skipped.yaml"]

@@ -55,10 +55,7 @@ public class SqlSinkTest {
 }
 ```
 
-Register samples as `test.<Class>#<method>` in the sub-project's `rule-test.yaml`. The `rule-id` combines the path relative to `test-rules/` with the short ID.
-
-- source side — `java/security/<name>-sources.yaml#<name>-sources`
-- sink side — `java/security/<name>-sinks.yaml#<name>-sinks`
+Register the verdicts in the scaffolded `rule-test.yaml` of the sub-project (`sinks/rule-test.yaml` or `sources/rule-test.yaml`), under the sub-project's test-join `rule-id`: `java/security/<name>-sinks.yaml#<name>-sinks` for sink samples, `java/security/<name>-sources.yaml#<name>-sources` for source samples (`<name>` = the package-kebab). The `<path>#<id>` is the rule path relative to the test-rules root plus its short id, not the full `--rule-id` used by `opentaint scan`. List each sample by `test.<Class>#<method>`:
 
 ```yaml
 tests:
@@ -75,5 +72,5 @@ Spring-entry flows — if the flow only fires through a Spring entry point (cont
 
 ## Constraints
 
-- The scaffold targets Java 8. If the samples need a newer Java version, set `sourceCompatibility` and `targetCompatibility` in `build.gradle.kts` and use a matching JDK
+- The scaffold defaults to Java 8. A sample using a library that needs Java 17/21 (Spring 7, spring-data 4, Lucene 10, Jackson 3) must bump `source/targetCompatibility` and set `release` on the running JDK — a Gradle `toolchain{}` block fails here (only JDK 21 is locatable, with no download repo)
 - Diagnose a compile failure with `gradle compileJava --console=plain` in the sub-project — no gradlew is generated

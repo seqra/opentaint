@@ -2,7 +2,18 @@
 # requires-python = ">=3.9"
 # dependencies = ["pyyaml==6.0.3"]
 # ///
-"""Show the current stage and pending tasks. Use --full for all stages."""
+"""
+get_status.py — the orchestrator's status source. Derives, from the .opentaint tree,
+which pipeline phase is current and the exact orchestrator tasks for it; writes nothing
+(use generate.py to mutate). Run with uv from the project root:
+
+  uv run <skill-dir>/scripts/get_status.py            current stage + its orchestrator tasks
+  uv run <skill-dir>/scripts/get_status.py --full     every in-scope phase as DONE/IN_PROGRESS/PENDING
+
+Call it at each stage boundary to decide the next move, and --full at run start / on
+resume. It lists every pending plan, batch, unit, and finding to hand out — dispatch what
+it names rather than re-deriving state by hand.
+"""
 import argparse
 import glob
 import json
@@ -244,7 +255,8 @@ def _pending_units(units, kind, side):
 
 def ph_build():
     if not (MODEL / "project.yaml").is_file():
-        return False, ["build-project in MAIN"], None
+        return False, ["determine project language and write to state.yaml.language",
+                       "build-project in MAIN"], None
     head, mc = git_head(), STATE.get("model_commit")
     if head is None:
         return True, [], "no git — taken as current"
@@ -451,6 +463,8 @@ def cmd_full():
     print(f"scan={SCAN_LEVEL}  triage={TRIAGE_LEVEL}  language={STATE.get('language')}  "
           f"commit={commit}  cap={GLOBAL_CAP} (heavy {heavy_cap()})")
     rows, current = evaluate()
+    # a phase downstream of the current stage that vacuously satisfies its own check is not
+    # actually done — its producing stage hasn't run — so it reads PENDING, never DONE.
     for i, (name, done, tasks, note) in enumerate(rows):
         if current is None or i < current:
             state = "DONE"

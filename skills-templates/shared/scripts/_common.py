@@ -1,4 +1,10 @@
-"""Shared paths and helpers for scripts run from the project root."""
+"""Shared helpers for the appsec-agent orchestrator scripts.
+
+Not a runnable script — imported by the PEP723 entry points (get_status.py, generate.py),
+which carry the pyyaml dependency. Every path resolves under the fixed
+<project-root>/.opentaint/ tree relative to the current directory, so run the entry
+scripts from the project root.
+"""
 import glob
 import re
 import subprocess
@@ -54,6 +60,8 @@ def builtin_rules_root():
         detail = (e.stderr or e.stdout or "").strip()
         raise SystemExit(f"`opentaint health --rules` failed: {detail}")
 
+    # Current releases print the path alone. Walking the lines backwards also tolerates a
+    # warning before it without guessing where OpenTaint was installed.
     for line in reversed(proc.stdout.splitlines()):
         raw = re.sub(r"\x1b\[[0-9;]*m", "", line).strip().strip('"').strip("'")
         candidate = Path(raw)
@@ -232,7 +240,9 @@ def dropped_entries():
 
 
 def classified_keys():
-    """Track overloads separately by method and signature."""
+    """method+signature keys of every method already classified across the batch files.
+    Overload-precise (matches the ledger, build.done, unbuilt and stuck checks): a method with
+    one overload classified does not mask a differently-propagating overload still dropped."""
     out = set()
     for p in batch_files():
         doc = load_yaml(p, {}) or {}
@@ -247,7 +257,10 @@ def classified_keys():
 
 
 def skipped_keys():
-    """Skipped methods and engine issues do not block the models phase."""
+    """method+signature keys classified terminal — the `skipped` and `engine_issues` buckets of
+    every batch. Terminal means the method will never build a working carrier, so it must not hold
+    the models phase pending even if it is still modeled and still dropped by the scan.
+    (skipped.yaml is the merged view of these same buckets, so reading the batches alone suffices.)"""
     out = set()
     for p in batch_files():
         doc = load_yaml(p, {}) or {}
