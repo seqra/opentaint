@@ -640,13 +640,23 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
      * cover, the application on the whole input is the CURRENT one (the union of the per-leaf applications). */
     private fun applyPerLeaf(part: Subscription, premise: InitialAp, conclusion: Facts, results: MutableList<PlanFact>) {
         val core = active()
-        val leaves = annotatedLoopScalars(core.ops, part.added).toList()
+        // SA3 and SA7 still use the original scalar cache keys (RW for ANY).
+        val input = part.added
+        val leaves = annotatedLoopScalars(core.ops, input).toList()
         val covers = leaves.map { savedCoverSet(part.copy(added = it)) }
         if (covers.all { it.isEmpty() }) { applyParts(part, premise, conclusion, results); return }
         for ((leaf, leafCovers) in leaves.zip(covers)) {
             core.ap.cancellation.checkpoint()
             val replies = ArrayList<PlanFact>()
-            applyParts(part.copy(added = leaf), premise, conclusion, replies)
+            // Only a covered leaf reads with the cache key. Its siblings keep their input kind.
+            val actual = when {
+                leafCovers.isNotEmpty() -> leaf
+                input is TaintTree && leaf is TaintTree && input.anyKind != leaf.anyKind && leaf.root.hasAny ->
+                    input.withRoot(leaf.root)
+                input is FlowTree && leaf is FlowTree && input.anyKind != leaf.anyKind -> input.withRoot(leaf.root)
+                else -> leaf
+            }
+            applyParts(part.copy(added = actual), premise, conclusion, replies)
             if (leafCovers.isNotEmpty()) coverReplies(replies, leafCovers)
             results += replies
         }

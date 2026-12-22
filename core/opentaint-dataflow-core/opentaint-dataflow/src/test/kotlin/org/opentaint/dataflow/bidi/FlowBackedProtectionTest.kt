@@ -93,9 +93,12 @@ class FlowBackedProtectionTest {
         val summary = pack(flow(p(f)))
         val out = CollectingOut()
         ops.applySummary(input.withProtection(flag.root), premise(tail = Tail.STAR, mark = MarkSlot.STAR), summary, mode, out)
-        val result = out.results.single() as TaintTree
-        assertEquals(setOf(leaf(p(f), Tail.EXACT, mt)), decoded(checkNotNull(result.protectedPart())))
-        assertEquals(setOf(leaf(p(f), Tail.EXACT, mt), leaf(p(f), Tail.EXACT, mu)), decoded(result))
+        val packets = out.results.map { assertIs<TaintTree>(it) }
+        val protected = packets.single { it.protectionClass() }
+        val plain = packets.single { !it.protectionClass() }
+        assertEquals(setOf(leaf(p(f), Tail.EXACT, mt)), decoded(checkNotNull(protected.protectedPart())))
+        assertEquals(setOf(leaf(p(f), Tail.EXACT, mu)), decoded(plain))
+        assertEquals(setOf(leaf(p(f), Tail.EXACT, mt), leaf(p(f), Tail.EXACT, mu)), decoded(protected) + decoded(plain))
     }
 
     @Test fun `protected summary marks and caller restoration survive independently`(): Unit = with(v) {

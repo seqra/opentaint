@@ -88,6 +88,15 @@ class ApOps(val manager: ApManager) {
 
     fun applySummary(a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
                      original: PremiseKey? = null) {
+        a.forEachDataPart(manager) { caller ->
+            g.forEachDataPart(manager) { conclusion ->
+                applyUniformSummary(caller, j, conclusion, mode, out, original)
+            }
+        }
+    }
+
+    private fun applyUniformSummary(a: Facts, j: InitialAp, g: Facts, mode: ApMode, out: ApOut,
+                                    original: PremiseKey?) {
         val masks = (g as? TaintTree)?.protectedPart()?.let { protected ->
             ProtectionOutputs(manager).also {
                 applySummaryPart(this, a.withoutProtection(), j, protected, mode, it, original as? InitialAp)
@@ -114,6 +123,13 @@ class ApOps(val manager: ApManager) {
 
     fun applyRecordLeaf(a: Facts, view: RecordLeafView, nonSubsumable: Boolean,
                         mode: ApMode, out: ApOut, original: PremiseKey? = null) {
+        a.forEachDataPart(manager) { caller ->
+            applyUniformRecordLeaf(caller, view, nonSubsumable, mode, out, original)
+        }
+    }
+
+    private fun applyUniformRecordLeaf(a: Facts, view: RecordLeafView, nonSubsumable: Boolean,
+                                       mode: ApMode, out: ApOut, original: PremiseKey?) {
         val trigger = (view.premise.fact.mark as? MarkSlot.Concrete)?.mark
             ?.let { manager.marks.runtimeAtom(it, mode.markMode) }
         var restored = MarkSet.EMPTY

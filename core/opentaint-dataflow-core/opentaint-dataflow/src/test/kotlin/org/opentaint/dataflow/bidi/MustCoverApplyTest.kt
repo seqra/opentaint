@@ -108,6 +108,57 @@ class MustCoverApplyTest {
         return native to landed
     }
 
+    @Test fun `SA1 a saved cover for U keeps the singleton kind for both U and T`() {
+        for (protectT in listOf(false, true)) MethodAnalysisFixtures().use { f ->
+            val c = Ctx(f)
+            f.call(1, plan(c))
+            val saved = c.record(c.initial(x, mark = c.u), c.fact(y, mark = c.u))
+            val store = PersistentRecordStore(f.manager).apply { add(saved) }
+            val lookups = ArrayList<Pattern>()
+            val counted = object : RecordStore by store.view() {
+                override fun view(): RecordStore = this
+                override fun byEntry(method: MethodKey, addedFact: Pattern): Sequence<Record> {
+                    lookups += addedFact
+                    return store.byEntry(method, addedFact)
+                }
+            }
+            val actor = f.core(RunConfig(5, 4, DemandStore.Builder(f.manager).build(),
+                counted, SeedIndex.EMPTY, listOf(f.key)), MethodLocalServicesFactory(::RunMethodLocalServices),
+                MethodCallServicesFactory(::RunMethodCallServices))
+            fun any(base: AccessPathBase, mark: MarkSlot, kind: AnyKind = AnyKind.RO) =
+                f.manager.factsOf(PathFact(base, emptyList(), Tail.ANY, mark), ExclusionSet.Empty, Layer.DEMAND, kind)
+            val row = Publication(c.initial(x, tail = Tail.STAR, mark = MarkSlot.STAR), any(ret, MarkSlot.STAR))
+            fun input(kind: AnyKind): TaintTree {
+                val t = any(x, c.t, kind) as TaintTree
+                val both = c.merge(t, any(x, c.u, kind)) as TaintTree
+                return if (protectT) both.withProtection(t.root) else both
+            }
+            val combined = input(AnyKind.RO)
+            val t = (any(x, c.t) as TaintTree).withProtection(combined.nonSubsumable)
+            val u = any(x, c.u)
+            actor.applyRecord(c.sub(combined), saved)
+            fun live(vararg inputs: Facts): Set<Triple<MarkSlot, AnyKind, Boolean>> {
+                val first = f.cuts.size
+                for (value in inputs) actor.applySummary(c.sub(value), row, 0)
+                return f.cuts.drop(first).filter { it.first == Cut.CALL }.flatMap { (_, result) ->
+                    val packet = assertIs<TaintTree>(result)
+                    assertEquals(r, packet.base)
+                    assertEquals(Layer.DEMAND, packet.layer)
+                    f.ops.leaves(packet).map { Triple(it.fact.mark, packet.leafKind(it), packet.protectionClass()) }
+                }.toSet()
+            }
+            val expected = setOf(Triple<MarkSlot, AnyKind, Boolean>(c.t, AnyKind.RO, protectT),
+                Triple(c.u, AnyKind.RW, false))
+            assertEquals(expected, live(t) + live(u))
+            assertEquals(expected, live(u, t))
+            assertEquals(expected, live(combined))
+            assertEquals(expected, live(t, combined, u))
+            assertEquals(expected.map { it.copy(second = AnyKind.RW) }.toSet(), live(input(AnyKind.RW)))
+            // SA3 uses its original RW keys for both RO and RW inputs. Each scalar needs one lookup.
+            assertEquals(f.ops.leaves(t).toList() + f.ops.leaves(u).toList(), lookups)
+        }
+    }
+
     /** T4: ZERO caller premise, one leaf `arg0.MUST`, the saved record gives `ret.MUST`, the current DEMAND reply is
      * `ret.g.MAY`. SA removes the reply; the NORMAL result of the saved record is the same in both arms. */
     @Test fun `T4 methodReplyCovered - the covered DEMAND reply is removed, the NORMAL results do not change`() {

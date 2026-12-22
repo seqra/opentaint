@@ -142,17 +142,18 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
             } else if (kids != null || !u.leaf.isEmpty) flowHit(mx, c, {
                 !u.leaf.isEmpty || (kids != null && !kids.isEmpty)
             }) {
-                val tail = if (layer == Layer.DEMAND && ce.toTail != Tail.ANY) Tail.ANY else ce.toTail
-                val exclusion = when (tail) {
-                    Tail.ANY_TAINT -> ce.toExclusion
-                    Tail.EXACT -> ExclusionSet.Empty
-                    else -> ExclusionSet.Empty
+                val target = flagAtTarget()
+                if (kindRule is KindRule.Row && ce.toTail == Tail.ANY) {
+                    // Both positions pass the same mark gate. Keep their kinds separate until the point store.
+                    if (!u.leaf.isEmpty) results.flow(Layer.DEMAND, ExclusionSet.Empty, it, target, Tail.ANY,
+                        kindOf(KindAt.AT, c.tail, c.anyKind, c.exclusion, c.layer))
+                    if (kids != null) results.flow(Layer.DEMAND, ExclusionSet.Empty, it, target, Tail.ANY,
+                        kindOf(KindAt.BELOW, c.tail, c.anyKind, c.exclusion, c.layer))
+                } else {
+                    val tail = if (layer == Layer.DEMAND) Tail.ANY else ce.toTail
+                    val exclusion = if (tail == Tail.ANY_TAINT) ce.toExclusion else ExclusionSet.Empty
+                    results.flow(if (tail == Tail.ANY) Layer.DEMAND else layer, exclusion, it, target, tail)
                 }
-                // A target that is not STAR joins the leaf at the source path and the leaves below it (K.4).
-                val kind = if (ce.toTail != Tail.ANY) AnyKind.RW else joinKinds(
-                    if (u.leaf.isEmpty) null else kindOf(KindAt.AT, c.tail, c.anyKind, c.exclusion, c.layer),
-                    if (kids == null) null else kindOf(KindAt.BELOW, c.tail, c.anyKind, c.exclusion, c.layer))
-                results.flow(if (tail == Tail.ANY) Layer.DEMAND else layer, exclusion, it, flagAtTarget(), tail, kind)
             }
         }
     }
@@ -194,44 +195,33 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
                 }
             }
             else -> {
-                if (must && keyRule(c.anyTail, c.layer) && e.isSubsetOf(ce.exclusion) && !u.leaf.any.isEmpty) {
-                    // The key rule (§2.3) at the premise: the must marks of the leaf at the premise path give the N
-                    // fact; the `$` marks of that leaf and the leaves below give the D reply (K5).
-                    gate.taintMarks(u.leaf.any)?.let { put(Layer.NORMAL, Tail.ANY_TAINT, it) }
-                    val rest = m.taintAlg.withLeaf(u, m.taintLeaves(u.leaf.exact, MarkSet.EMPTY))
-                    val restAll = rest?.let { m.taintAlg.foldLeaves(it, m.cancellation, admitsRest) }
-                    if (restAll != null) gate.taintMarks(restAll.exact + restAll.any)?.let {
-                        val below = m.taintAlg.retainChildren(u, m.cancellation, admitsRest)
-                            ?.let { kids -> m.taintAlg.foldAll(kids, m.cancellation) }
-                        put(layer, ce.toTail, it, ce.toExclusion, joinKinds(
-                            if (u.leaf.exact.isEmpty) null
-                            else kindOf(KindAt.AT, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
-                            if (below == null || below.exact.isEmpty) null
-                            else kindOf(KindAt.BELOW, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
-                            if (below == null || below.any.isEmpty) null
-                            else kindOf(KindAt.BELOW, c.anyTail, c.anyKind, e, c.layer)))
-                    }
-                    return
-                }
-                val all = m.taintAlg.foldLeaves(u, m.cancellation, admitsRest)
-                gate.taintMarks(all.exact + all.any)?.let {
-                    // A target that is not STAR joins the `$` and the any marks at and below the source path (K.4).
-                    val kind = if (ce.toTail != Tail.ANY) AnyKind.RW else {
-                        val below = m.taintAlg.retainChildren(u, m.cancellation, admitsRest)
-                            ?.let { kids -> m.taintAlg.foldAll(kids, m.cancellation) }
-                        joinKinds(
-                            if (u.leaf.exact.isEmpty) null
-                            else kindOf(KindAt.AT, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
-                            if (u.leaf.any.isEmpty) null else kindOf(KindAt.AT, c.anyTail, c.anyKind, e, c.layer),
-                            if (below == null || below.exact.isEmpty) null
-                            else kindOf(KindAt.BELOW, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer),
-                            if (below == null || below.any.isEmpty) null
-                            else kindOf(KindAt.BELOW, c.anyTail, c.anyKind, e, c.layer))
-                    }
-                    put(layer, ce.toTail, it, ce.toExclusion, kind)
+                if (kindRule is KindRule.Row && ce.toTail == Tail.ANY) {
+                    collapsingRow(c, u)
+                } else {
+                    val all = m.taintAlg.foldLeaves(u, m.cancellation, admitsRest)
+                    gate.taintMarks(all.exact + all.any)?.let { put(layer, ce.toTail, it, ce.toExclusion) }
                 }
             }
         }
+    }
+
+    /** R1. A row can collapse four source classes onto one target. Only surviving marks carry each kind. */
+    private fun collapsingRow(c: TaintTree, u: TaintNode) {
+        val below = m.taintAlg.retainChildren(u, m.cancellation, admitsRest)
+            ?.let { m.taintAlg.foldAll(it, m.cancellation) } ?: TaintLeaves.EMPTY
+        fun offer(at: KindAt, tail: Tail, input: MarkSet) {
+            val marks = gate.taintMarks(input) ?: return
+            val kind = if (tail == Tail.EXACT) kindOf(at, tail, AnyKind.RW, ExclusionSet.Empty, c.layer)
+                else kindOf(at, tail, c.anyKind, c.exclusion, c.layer)
+            put(Layer.DEMAND, Tail.ANY, marks, kind = kind)
+        }
+        offer(KindAt.AT, Tail.EXACT, u.leaf.exact)
+        if (keyRule(c.anyTail, c.layer) && c.exclusion.isSubsetOf(ce.exclusion)) {
+            // The key rule uses only the must marks at the premise.
+            gate.taintMarks(u.leaf.any)?.let { put(Layer.NORMAL, Tail.ANY_TAINT, it) }
+        } else offer(KindAt.AT, c.anyTail, u.leaf.any)
+        offer(KindAt.BELOW, Tail.EXACT, below.exact)
+        offer(KindAt.BELOW, c.anyTail, below.any)
     }
 
     private fun put(layer: Layer, tail: Tail, marks: MarkSet, exclusion: ExclusionSet = ExclusionSet.Empty,
@@ -248,12 +238,6 @@ internal class EdgeApplication(private val m: ApManager, private val ce: Compile
             m.taintAlg.prepend(m, ce.toPath, m.taintAlg.leafNode(leaf)),
             if (cover || !hasExclusion) ExclusionSet.Empty else exclusion,
             if (tail == Tail.EXACT) Tail.ANY_TAINT else tail, kind)
-    }
-
-    private fun joinKinds(vararg kinds: AnyKind?): AnyKind {
-        var result: AnyKind? = null
-        for (k in kinds) if (k != null) result = result?.join(k) ?: k
-        return result ?: AnyKind.RW
     }
 
     /** The kind of an `[any]` contribution of a caller leaf with [tail], [kind], [exclusion] and [layer] at [at]
