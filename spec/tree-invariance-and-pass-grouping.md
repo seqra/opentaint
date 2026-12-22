@@ -10,8 +10,9 @@ in every iteration. The optimization must preserve the result of the
 This document specifies the change and its acceptance tests. The
 [implementation proposal](tree-invariance-and-pass-grouping-implementation.md)
 maps each rule to Kotlin and checks the local algorithms in Lean.
-The native implementation and project gates are open. No rule has
-WI status.
+The [native checks and project results](../docs/reports/bidirectional-tree-invariance-20261222.md)
+cover the implementation of A, R and C and the withdrawal of G.
+No rule has WI status.
 
 ## 1. Evidence and decision
 

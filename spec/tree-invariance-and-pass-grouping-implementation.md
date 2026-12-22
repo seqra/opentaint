@@ -2,8 +2,10 @@
 
 **Proposed on 22 December 2026 for `b2b6289bc`.** This is the
 implementation plan for [A, R, C and G](tree-invariance-and-pass-grouping.md).
-Kotlin changes and project gates are pending. The Lean models in §7
-check the local algorithms.
+The [implementation report](../docs/reports/bidirectional-tree-invariance-20261222.md)
+records the results on `0679dcccf`. A, R and C are active. G was
+withdrawn because the next run received different demand rows.
+The Lean models in §7 check the local algorithms.
 
 A tree denotes a set of annotated paths. The correctness reference
 sends the same paths individually. Fix admission, row application
