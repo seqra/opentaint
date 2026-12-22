@@ -1,7 +1,8 @@
 # Next iteration for bidirectional analysis
 
 22 December 2026. This is a proposal based on the
-[measurements on `0679dcccf`](../reports/bidirectional-tree-invariance-20261222.md).
+[measurements on `0679dcccf`](../reports/bidirectional-tree-invariance-20261222.md)
+and the [comparison with the pre-fix build](../reports/bidirectional-tree-causes-20261222.md).
 No change below is active. The order gives priority to missing locations
 and to work that stops analysis. Sample percentages show where to
 investigate. They are not estimates of the time a change will save.
@@ -93,7 +94,43 @@ classes and a changed snapshot. Record distinct queries, record visits,
 hits, allocation and retained bytes. Check F7 progress, B4 and B6 time,
 and all handoff rows. Drop the change if the input does not repeat.
 
-## 4. Avoid unnecessary call plan construction
+## 4. Share pure pass work and preserve delivery order
+
+**Expected impact is high in B6 if enough pure work repeats.**
+The earlier grouping experiment reduced the time of one backward run
+from 107.5 to 29.2 seconds. It changed demand. That time is not an
+estimate for a correct implementation.
+
+**Current behavior.** The direct engine sends each result in order.
+A point store can send a child before a parent covers it. The withdrawn
+collector combined both before the store saw either. The
+[Stirling-PDF replay](../reports/bidirectional-tree-causes-20261222.md)
+isolated the loss at `htmlContent.getBytes`. Separate siblings also
+fail in small examples. Checking only for common prefixes or comparing
+the last stored tree cannot protect the caller.
+
+**Proposed change.** Keep grouping off in production. In a prototype,
+share a pure calculation such as the selection of matching bind edges
+for several compatible inputs. Keep each original packet and its
+position. Reuse an answer only with identical inputs to that calculation.
+For a path-dependent transformation, first prove or check that the
+per-packet outputs can be recovered. Keep the input order, per-input
+edge order, cut and point calls, fresh outputs, queued work and
+publication boundaries. Stop sharing before a guard, request or other
+effect that can see the partition. Use the existing direct path if
+the equality check cannot be made. Do not select by project or method.
+
+**Decision test.** Compare against separate delivery at each affected
+point from the same old state. Check both the final rows and the
+ordered list of fresh packets. Include a child before its parent,
+the reverse order, sibling edges in both orders, two different mark
+exclusions and the same-start case. Check all tails, saved reads,
+links, targets, summaries and demand payloads in the common F5 replay.
+Count the operations actually avoided and measure the remaining B6
+time. Stop if preserving delivery removes the gain. Any change to
+which covered paths must generate demand needs its own semantic design.
+
+## 5. Avoid unnecessary call plan construction
 
 **Expected impact is medium to high for early runs.** Call plan
 construction appeared in 39.5% of OWASP F1 Java samples, 49.9% of B2
@@ -118,7 +155,7 @@ eviction and a late first qualifying input. Measure cold prescan, F1
 and B2 separately. Reject a change that raises the live heap or loses
 a source, static write or mark request.
 
-## 5. Index root membership during the first transition
+## 6. Index root membership during the first transition
 
 **Expected impact is smaller but measurable.** In OWASP, list lookup
 appeared in 211 of 378 Java samples during a 9.38 s transition.
@@ -138,18 +175,37 @@ including duplicate roots and different entry points for the same
 method. Measure set construction, lookup, extra live bytes and total
 transition time. Keep this separate from record persistence.
 
-## Prerequisite for any new grouping trial
+## 7. Skip empty overflow slots in a TAINT field cut
 
-Keep grouping off. It reduced the measured B6 controller work, but
-changed the input to F7. In a separate diagnostic build, record the
-complete incoming calls and publication order for `decodeMimeHeader`.
-Start with the first absent `ret.[1328].*` premise in the second replay.
-Translate the field number to its accessor before another launch.
-Compare the same caller event under separate and grouped delivery.
-Trace backward from the first different start, saved read, live
-subscription or block output. Include a repeated unchanged schedule
-and a control with no merges. The decoder-only replay did not reproduce
-the final decoder loss. Do not add a method-specific production filter.
+**Expected impact is small overall.** In a measured single-path case
+the two maps increased CPU cost by 41–52%. The maps appeared in
+0.52% of Stirling-PDF F7 samples.
+
+**Current behavior.** When two kinds are possible, `limitTaint` runs
+`mapLeaves` twice on the overflow. Almost every measured overflow
+in that branch had one empty slot.
+
+**Proposed change.** Track whether the overflow contains any exact
+or non-exact marks during the existing field walk. Skip the empty
+map. If only the non-exact slot is populated and the representation
+already matches the required output, reuse the overflow root.
+For the exact slot, keep the conversion to ANY. Keep the kind,
+protection, layer, ordering and per-prefix field budget of each part.
+Do not infer the overflow contents from the uncut input.
+
+**Decision test.** Compare against the current walker on a shared
+subtree at two budgets, both kinds, both slots, partial masks and
+protected collisions. Compare ordered output and allocation, including
+the cost of tracking the slots. Retain the common-kind fast path.
+
+## Measurement controls
+
+Use a fresh Gradle process for each timed launch. Verify the nice
+value of the analyzer JVM. A reused daemon can give it a lower CPU
+priority than the client. Record engine time separately from startup,
+prescan, transitions and report generation. Compare like stopping
+points. Record worker CPU, run-queue wait, GC, paging and work counts.
+Separate the fast and slow Stirling-PDF F7 cases.
 
 For each proposal use a separate prototype. Require the same confirmed
 sink identities with multiplicity, the same targets, local memberships,

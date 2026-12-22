@@ -8,6 +8,11 @@ reduced the time for a Stirling-PDF backward pass from 107.5 s to
 as required by the design. The [next iteration](../design/bidirectional-next-iteration-tree-20261222.md)
 starts with the ThingsBoard memory failure.
 
+The [follow-up investigation](bidirectional-tree-causes-20261222.md)
+compares the builds immediately before and after the fixes. It also
+identifies a low-priority Gradle daemon in these measurements and
+traces the email demand loss to a single call to `String.getBytes`.
+
 **The zero-missing-location goal failed.** OWASP matched all expected
 locations. Stirling-PDF moved eight results to other return statements.
 ThingsBoard lost all 15 locations when the memory guard stopped its
@@ -507,8 +512,10 @@ These numbers apply to this launch only.
 
 The observation log has a cap. A missing early event alone can be a
 later event. The final map difference is independent of that cap.
-The first upstream cause is open. This test narrows the next replay
-to the caller inputs of the decoder. I stopped the grouping trial
+This replay did not identify the first upstream cause. A
+[later replay](bidirectional-tree-causes-20261222.md#the-first-different-effect)
+checked all tails and found the first missing fresh output at
+instruction 40 in `convertEmlToPdf`. I stopped the grouping trial
 before separate clean project timing. No end-to-end speedup claim
 is justified for G.
 
