@@ -7,7 +7,6 @@ import org.opentaint.dataflow.bidi.store.AddedFactAccumulator
 import org.opentaint.dataflow.bidi.store.BlockScope
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.ConjunctionStore
-import org.opentaint.dataflow.bidi.store.InitialLinkSink
 import org.opentaint.dataflow.bidi.store.NdBinding
 import org.opentaint.dataflow.bidi.store.KaryJoin
 import org.opentaint.dataflow.bidi.store.Record
@@ -333,15 +332,19 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                 if (!row.premise.isZero) applyTarget(part, row, member, saved = true)
             }
             // Demand admission uses the complete original offer, never a live merge delta.
-            val c2 = C2Links()
+            val c2 = C2Evidence()
             val initials = emitRestrictedInitials(core.config, core.ops, callee, part.added, c2)
             if (initials.isEmpty()) continue
+            val live = c2.selectOriginals(core.config, core.ap, callee, part.added)
             // PR (spec/summary-application.md §3.1 A4): the links of the leaves, before a replay of the subscription
             // can read them.
             for ((leaf, keys) in c2.pj) pjLinks.getOrPut(PjLinkKey(callee, ref, leaf)) { HashSet() } += keys
 
             // Register before a same-unit callee can publish. Current replay remains fresh-only.
-            core.runnerPort.subscribe(part)
+            for (packet in live.membershipPackets(core.ap)) {
+                core.ap.cancellation.checkpoint()
+                core.runnerPort.subscribe(if (packet === part.added) part else part.copy(added = packet))
+            }
             core.ap.cancellation.checkpoint()
             // A duplicate live offer can still carry a complete initial packet.
             core.runnerPort.startInitials(callee, initials)
@@ -403,17 +406,6 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             (out ?: ArrayList<Subscription>().also { out = it }) += Subscription(part.callee, part.ref, Layer.DEMAND, may)
         }
         return out ?: emptyList()
-    }
-
-    /** The PJ starts of one C2 query by leaf, with their NZ1 keys. */
-    private class C2Links : InitialLinkSink {
-        val pj = HashMap<Pattern, MutableSet<Pattern>>()
-        override fun start(leaf: Pattern, start: Pattern, pj: Boolean) {
-            if (!pj) return
-            val keys = this.pj.getOrPut(leaf) { HashSet() }
-            keys += start
-            keys += nz1Key(start)
-        }
     }
 
     override fun applySummary(part: Subscription, pub: Publication, member: Int) {

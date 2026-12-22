@@ -139,7 +139,6 @@ class DemandStore private constructor(
 
     private fun initials(query: Query, boundedActual: Facts, policy: RestrictedInitialPolicy,
                          links: InitialLinkSink? = null): Set<AdmittedInitial> {
-        val method = query.method
         ap.cancellation.checkpoint()
         if (!RuntimeDataDomain.base(boundedActual.base)) return emptySet()
         if (boundedActual is Reach) {
@@ -150,9 +149,20 @@ class DemandStore private constructor(
             }
             return if (admitted) setOf(existingZeroAdmission(ap.zero)) else emptySet()
         }
-        val ops = ApOps(ap)
-        val leaves = ops.leaves(boundedActual).toList()
         val result = InitialDemandResults(ap, policy, boundedActual.layer, links)
+        searchInitials(query, ApOps(ap).leaves(boundedActual).toList(), result)
+        return result.initials
+    }
+
+    /** A run-2 completion miss may have been skipped by start coverage. Probe without interning or adding PJ links. */
+    internal fun hasInitial(method: MethodKey, bounded: Pattern, layer: Layer, policy: RestrictedInitialPolicy): Boolean {
+        val result = InitialDemandResults(ap, policy, layer, structuralOnly = true)
+        searchInitials(Query(method), listOf(bounded), result)
+        return result.hasEmissions
+    }
+
+    private fun searchInitials(query: Query, leaves: List<Pattern>, result: InitialDemandResults) {
+        val method = query.method
         val local = local(query)
         for (leaf in leaves) {
             ap.cancellation.checkpoint()
@@ -161,7 +171,7 @@ class DemandStore private constructor(
             }
             staticCarryEntry(leaf)?.let { result.offer(it, leaf) }
         }
-        val skipped = completion(query) ?: return result.initials // run-3 onward: local only
+        val skipped = completion(query) ?: return // run-3 onward: local only
         val query = StaticEntryLookup(ap, method, skipped, leaves, result)
         query.directLocal()
         // This query-local structural bound uses scalar emit only. No possible key is interned.
@@ -175,12 +185,11 @@ class DemandStore private constructor(
             }
         }
         fun covered(): Boolean = result.fullyCovered
-        if (covered()) return result.initials
+        if (covered()) return
         query.search(visible = false, ::covered)
-        if (covered()) return result.initials
-        if (!skipped.mayNeedInheritedEntries(method, leaves)) return result.initials
+        if (covered()) return
+        if (!skipped.mayNeedInheritedEntries(method, leaves)) return
         query.search(visible = true, ::covered)
-        return result.initials
     }
 
     /** C5 selects complete paired rows and preserves the whole original ND premise at the caller. */

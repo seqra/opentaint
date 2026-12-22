@@ -146,7 +146,7 @@ class SelectedCallPolicyTest {
     }
 
     @Test
-    fun `rejected history is absent and accepted packed offer retains unrelated marks and protection`() {
+    fun `only admitted marks of a packed offer subscribe in each protection class`() {
         MethodAnalysisFixtures().use { f ->
             val callee = f.store.key("callee")
             install(f, callee)
@@ -164,13 +164,16 @@ class SelectedCallPolicyTest {
             val rejected = f.fact(path = listOf(f.field("old")), mark = u)
             offer(f, actor, rejected)
             assertTrue(f.subscriptions.isEmpty())
-            val packed = f.manager.mergeAddDelta(f.fact(path = listOf(field), mark = t),
-                f.fact(path = listOf(field), mark = u)).first as TaintTree
+            val admitted = f.fact(path = listOf(field), mark = t) as TaintTree
+            val unrelated = f.fact(path = listOf(field), mark = u)
+            assertTrue(emitRestrictedInitials(actor.config, f.ops, callee, admitted).isNotEmpty())
+            assertTrue(emitRestrictedInitials(actor.config, f.ops, callee, unrelated).isEmpty())
+            val packed = f.manager.mergeAddDelta(admitted, unrelated).first as TaintTree
             offer(f, actor, packed)
             offer(f, actor, packed.withProtection(packed.root))
             assertEquals(2, f.subscriptions.size)
-            assertSame(packed, f.subscriptions.first().added)
-            assertEquals(setOf(t, u), f.ops.leaves(f.subscriptions.last().added).map { it.fact.mark }.toSet())
+            assertEquals(admitted, f.subscriptions.first().added)
+            assertEquals(admitted.withProtection(admitted.root), f.subscriptions.last().added)
             assertTrue(f.ops.leaves(f.subscriptions.last().added).all { it.fact.path == listOf(field) })
             assertEquals(2, fresh.size, "The protection-only upgrade must be fresh live work")
             assertNotNull((fresh.last() as TaintTree).nonSubsumable)

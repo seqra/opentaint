@@ -51,16 +51,18 @@ internal class InitialEmissionResults(private val policy: RestrictedInitialPolic
 /** Compare structural keys from the scalar emitter. This check never interns hypothetical APs. */
 internal class InitialDemandResults(private val ap: ApManager, private val policy: RestrictedInitialPolicy,
                                     private val actualLayer: Layer,
-                                    links: InitialLinkSink? = null) {
+                                    links: InitialLinkSink? = null,
+                                    private val structuralOnly: Boolean = false) {
     val initials = LinkedHashSet<AdmittedInitial>()
     private val emissions = InitialEmissionResults(policy, actualLayer, links)
     private val missing = HashSet<InitialEmission>()
+    val hasEmissions: Boolean get() = emissions.keys.isNotEmpty()
     val fullyCovered: Boolean get() = missing.isEmpty()
 
     fun offer(entry: Pattern, actual: Pattern, info: EntryInfo = EntryInfo.RW) {
         ap.cancellation.checkpoint()
         emissions.offer(entry, actual, { emitted ->
-            initials += AdmittedInitial(ap.initial(emitted.pattern), emitted.layer)
+            if (!structuralOnly) initials += AdmittedInitial(ap.initial(emitted.pattern), emitted.layer)
             missing.remove(emitted)
             DemandVisit.CONTINUE
         }, info)
