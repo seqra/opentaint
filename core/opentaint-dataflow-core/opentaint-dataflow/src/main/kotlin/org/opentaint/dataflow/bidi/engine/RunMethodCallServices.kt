@@ -42,7 +42,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
         it.ap.cancellation.checkpoint()
     }
 
-    private data class PlanFact(val premise: PremiseKey, val facts: Facts, val identityCandidate: Boolean?)
+    internal data class PlanFact(val premise: PremiseKey, val facts: Facts, val identityCandidate: Boolean?)
     private fun planFact(premise: PremiseKey, facts: Facts, identity: Boolean?) =
         PlanFact(premise, facts, identity)
     /** One cleaner step owns this collection. Ordinary identity stays unchanged;
@@ -144,10 +144,15 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                         sources = stage.kind == StageKind.SOURCES,
                         site = ResumeSite.CallStageInput(core.operation(ctx.node, ordinal)),
                         callerLayer = ctx.callerLayer, identityCandidate = fact.identityCandidate, pendingDemotion = pendingDemotion)
+                    val first = out.size
                     core.applier.stage(stage.summary, fact.premise, input, place) { premise, result, edge ->
                         core.ap.cancellation.checkpoint()
                         out += planFact(premise, result, stage.kind.identityCandidateOf(edge, fact.identityCandidate))
                     }
+                    // Source callbacks can have independent support. The shared sink
+                    // does not expose a completed action boundary for them.
+                    if (stage.kind != StageKind.SOURCES && stage.summary.sources.isEmpty())
+                        core.compactConclusions(out, first)
                 }
             }
             is CallStage.Actions -> for (fact in facts) {
@@ -214,6 +219,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                         out += planFact(cutPremise, cut, input.identityCandidate)
                     }
                 }, untouched = { premise, result -> out += planFact(premise, result, input.identityCandidate) })
+            if (compiled.sources.isEmpty()) core.compactConclusions(out)
             return out
         }
         var current = listOf(fact)
@@ -247,6 +253,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                 if (core.config.run1) PlanFacts(core.ap) else ArrayList()
             for (input in current) {
                 core.ap.cancellation.checkpoint()
+                val first = next.size
                 when (step) {
                     is CleanStep.Clean -> {
                         if (core.config.run1 && step.cleaner.base == STATIC && step.cleaner.mark != null && input.facts is Reach) {
@@ -283,6 +290,11 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                             core.collect(at(read, stepIndex, CleanerPhase.CLEAN), cleaned))
                     }
                 }
+                // A field step already groups each completed read and write separately.
+                // Keep the run-1 FULL cleanup collection and its equality unchanged.
+                if (next is ArrayList && (step is CleanStep.Clean ||
+                        step is CleanStep.Kill && step.keepEdges.sources.isEmpty()))
+                    core.compactConclusions(next, first)
             }
             current = if (core.config.run1) next.toList() else next as ArrayList<PlanFact>
             stepIndex++
@@ -427,6 +439,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
                 else if (saOffer(part) && pub.conclusion.layer == Layer.DEMAND)
                     applyPerLeaf(part, premise, pub.conclusion, results)
                 else applyParts(part, premise, pub.conclusion, results)
+                core.compactConclusions(results)
                 resumeCallees(part.ref, results)
             }
         }
@@ -594,9 +607,11 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             val results = if (lane.pendingDemotion) pending else native
             applyParts(part.copy(added = lane.actual), premise, record.conclusion, results, run1Summary = false)
         }
+        core.compactConclusions(native)
         resumeCallees(part.ref, native)
         val tagged = ArrayList<PlanFact>(pending.size)
         for (fact in pending) { core.ap.cancellation.checkpoint(); tagged += planFact(fact.premise, fact.facts, false) }
+        core.compactConclusions(tagged)
         resumeCallees(part.ref, tagged, pendingDemotion = true)
     }
 
@@ -610,6 +625,7 @@ class RunMethodCallServices(core: BlockRunState) : MethodCallServices {
             if (!completeBackwardSource(view.premise.fact.base == AccessPathBase.Zero, premise, result))
                 results += planFact(premise, result, identity)
         }, original = part.ref.premise)
+        core.compactConclusions(results)
         resumeCallees(part.ref, results)
     }
 
