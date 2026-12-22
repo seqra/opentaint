@@ -2,8 +2,6 @@
 
 A dataflow model is a small Java implementation that substitutes for an unavailable external method during analysis. Its body exposes relevant calls and value movement to the analyzer. Use it when propagation crosses a callback, lambda, functional interface, coroutine continuation, stream operator, future stage, or another behavior that cannot be expressed as positional copies.
 
-This guide covers JVM libraries. For Go, see [Go dataflow models](../../model/go/dataflow/README.md) and [`opentaint model init`](../usage.md#opentaint-model).
-
 For direct argument/receiver/result/state copies, prefer a [pass-through model](passthrough-models.md).
 
 The built-in implementations are ordinary Java sources under [`model/java/dataflow`](../../model/java/dataflow/). Representative models include [`Optional`](../../model/java/dataflow/stdlib/src/main/java/opentaint/java/util/Optional.java), [`Stream`](../../model/java/dataflow/stdlib/src/main/java/opentaint/java/util/stream/Stream.java), [`CompletableFuture`](../../model/java/dataflow/stdlib/src/main/java/opentaint/java/util/concurrent/CompletableFuture.java), executor models, and Kotlin coroutine [`BuildersKt`](../../model/java/dataflow/kotlin/src/main/java/opentaint/kotlinx/coroutines/BuildersKt.java). These are the reference behavior behind the recipes in this guide.

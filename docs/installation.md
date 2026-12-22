@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - **Java and Kotlin** — Use the JDK and Maven or Gradle setup your project needs to build.
-- **Go** — The project must build locally with Go 1.25 or later. Make sure `go` is on `PATH`.
+- **Go** — Make sure `go` is on `PATH` and the project builds locally. With `GOTOOLCHAIN=auto`, Go can download a newer toolchain if the project or built-in models need one.
 
 The [Docker image](docker.md) includes both toolchains.
 
@@ -15,7 +15,7 @@ brew install --cask seqra/tap/opentaint
 
 ## npm
 
-With Node.js installed, run a scan directly with `npx`.
+If you have Node.js installed, you can run any OpenTaint command with `npx` without installing the CLI globally.
 
 ```bash
 npx @seqra/opentaint scan
@@ -62,11 +62,11 @@ irm https://opentaint.org/install.ps1 | iex
 
 ## Docker
 
-Run a scan from the project root and save `results.sarif` in the current directory.
+Run a scan from the project root and save `opentaint.sarif` in the current directory.
 
 ```bash
 docker run --rm -v "$PWD:/project" ghcr.io/seqra/opentaint:latest \
-  opentaint scan --output /project/results.sarif /project
+  opentaint scan --output /project/opentaint.sarif /project
 ```
 
 See [Docker](docker.md) for additional options and CI examples.
@@ -91,8 +91,6 @@ Download `opentaint-full` for your platform (recommended):
 | macOS ARM64 (Apple Silicon) | [opentaint-full_darwin_arm64.tar.gz](https://github.com/seqra/opentaint/releases/latest/download/opentaint-full_darwin_arm64.tar.gz) |
 | Windows x64 | [opentaint-full_windows_amd64.zip](https://github.com/seqra/opentaint/releases/latest/download/opentaint-full_windows_amd64.zip) |
 | Windows ARM64 | [opentaint-full_windows_arm64.zip](https://github.com/seqra/opentaint/releases/latest/download/opentaint-full_windows_arm64.zip) |
-
-Replace `opentaint-full` with `opentaint` or `opentaint-cli` in the URLs above for other variants.
 
 Extract the archive and add the directory containing `opentaint` to your `PATH`. Keep the bundled files alongside the executable.
 
