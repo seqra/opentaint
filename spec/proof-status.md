@@ -1,5 +1,24 @@
 # Current proof status
 
+## Tree invariance and conclusion grouping, 22 December 2026
+
+The [proposal](tree-invariance-and-pass-grouping.md) uses singleton
+delivery as the reference for live admission, row application and
+field cuts. [Four constructive models](tree-invariance-and-pass-grouping.md#7-proof-coverage)
+check these operations and the effects of grouping after alias,
+summary and rule application in both directions. Grouping preserves
+annotated membership. Composition requires each step to preserve its
+observations. The native implementation and project gates remain
+open. The B2 inherited static link exception stays in force.
+
+The [implementation proposal](tree-invariance-and-pass-grouping-implementation.md#7-proofs-and-implementation-obligations)
+adds six modules for admission, transfer, partial protection, the
+saved-cover branch, typed grouping and composition. The [implementation
+audit](lean/tree-invariance-implementation-audit.lean) checks their
+transitive dependencies. The saved-cover example preserves the old
+singleton result on the covered input and the original kind on its
+uncovered sibling.
+
 ## Checked future candidate: backward condition progress, 26 November 2026
 
 The [specification](backward-condition-progress.md) keeps the backward run

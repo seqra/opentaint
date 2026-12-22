@@ -228,3 +228,5 @@ import ApSpec.FocusedTaintGroup
 import ApSpec.FocusedFlowGroup
 import ApSpec.LoopRepeatSignature
 import ApSpec.FocusImpl
+import ApSpec.TreeRefinement
+import ApSpec.TreeImplementation
