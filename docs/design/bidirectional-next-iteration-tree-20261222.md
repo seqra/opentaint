@@ -109,6 +109,14 @@ isolated the loss at `htmlContent.getBytes`. Separate siblings also
 fail in small examples. Checking only for common prefixes or comparing
 the last stored tree cannot protect the caller.
 
+The [five-run test](../reports/bidirectional-grouping-safety-20261222.md)
+lost a confirmed result with just one merge in B4. The parent STAR
+entry could not start the next forward run for an exact child.
+Reversing the edges also lost that result with grouping off.
+On the Stirling-PDF replay, deleting 37 rows removed eight starts
+and four summary facts. Keep the demand comparison in the acceptance
+test.
+
 **Proposed change.** Keep grouping off in production. In a prototype,
 share a pure calculation such as the selection of matching bind edges
 for several compatible inputs. Keep each original packet and its
@@ -126,9 +134,22 @@ ordered list of fresh packets. Include a child before its parent,
 the reverse order, sibling edges in both orders, two different mark
 exclusions and the same-start case. Check all tails, saved reads,
 links, targets, summaries and demand payloads in the common F5 replay.
+Run `PassGroupingReportTest` with the production driver. It must
+confirm the same result with the child and parent in one stage or
+in separate stages. Include the order of the original stages in
+the comparison.
 Count the operations actually avoided and measure the remaining B6
 time. Stop if preserving delivery removes the gain. Any change to
 which covered paths must generate demand needs its own semantic design.
+
+**Separate correctness proposal.** Make the result independent of
+which path arrives first. Start with the two edges in the test.
+Check whether the parent gives every child the same start, link,
+exit field budget and layer. Where that fails, retain the specific
+path for the affected consumer. Require the exact result in both
+orders. Check source seeds, records, later handoffs and cost before
+extending the rule to more paths. The current direct engine fails
+the parent-first case.
 
 ## 5. Avoid unnecessary call plan construction
 

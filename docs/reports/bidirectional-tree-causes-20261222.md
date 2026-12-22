@@ -22,6 +22,11 @@ The clean controls and the full replay reported the same 33 confirmed
 locations. Only the complete post-fix F11 run added three provisional
 results.
 
+The [follow-up safety test](bidirectional-grouping-safety-20261222.md)
+shows that one merge can remove a confirmed result in a two-method
+program. A separate Stirling-PDF replay also found different starts
+and outputs after removing only the missing rows.
+
 Keep the three fixes and keep grouping off. The
 [updated proposal](../design/bidirectional-next-iteration-tree-20261222.md)
 gives priority to the memory failure, wrong return locations and
