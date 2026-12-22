@@ -8,6 +8,8 @@ import org.opentaint.dataflow.bidi.interp.*
 import org.opentaint.dataflow.bidi.interp.CallPoint.*
 import org.opentaint.dataflow.bidi.interp.StageKind.*
 import org.opentaint.dataflow.bidi.store.DemandStore
+import org.opentaint.dataflow.bidi.store.DetachedStaticCallGraph
+import org.opentaint.dataflow.bidi.store.FrozenStaticCompletion
 import org.opentaint.dataflow.bidi.store.BlockScope
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.Record
@@ -46,8 +48,12 @@ class DemandRelativeWorkloadControlsTest {
         }
     }
 
-    @Test fun `reverse alias MAY images repeat equal shared suffix while output dedup has two rows`() {
-        for (width in listOf(1,2,4,16,64)) MethodAnalysisFixtures().use { f ->
+    @Test fun `reverse alias MAY shares a suffix unless B2 needs the original visits`() {
+        for (width in listOf(1,2,4,16,64)) for (completion in listOf(false, true)) checkAlias(width, completion)
+    }
+
+    private fun checkAlias(width: Int, completion: Boolean) {
+        MethodAnalysisFixtures().use { f ->
             val x=AccessPathBase.Argument(0)
             val alias=AccessPathBase.Argument(7)
             val t=MarkSlot.Concrete(f.mark("T"))
@@ -61,17 +67,26 @@ class DemandRelativeWorkloadControlsTest {
                     summary(*(0 until width).map { starEdge(x,emptyList(),alias,listOf(f.field("f$it"))) }.toTypedArray()),Guard.MemoryEffect))
             f.call(1,CallPlan(setOf(x),stages,emptyList(),BEFORE,AFTER))
             lateinit var service:RunMethodCallServices
-            val core=f.core(index=2,L=1,callFactory=MethodCallServicesFactory { RunMethodCallServices(it).also { s->service=s } })
+            val demand = DemandStore.Builder(f.manager).apply {
+                if (completion) {
+                    val graph = DetachedStaticCallGraph.copyOf(mapOf(f.key.method to emptySet()), f.manager.cancellation)
+                    withCompletion(FrozenStaticCompletion.Builder(f.manager, graph).build())
+                }
+            }.build()
+            val core=f.core(index=2,L=1,demand=demand,callFactory=MethodCallServicesFactory { RunMethodCallServices(it).also { s->service=s } })
             val initial=f.manager.initial(f.pattern(alias,tail=Tail.ANY,mark=t))
             service.process(EdgeDelta(initial,f.inst(1),f.fact(alias,tail=Tail.ANY,mark=t,layer=Layer.DEMAND)))
             val completed=f.cuts.filter { it.first==Cut.CALL }
             val xResults=completed.filter { it.second.base==x }
             val unique=xResults.map { it.second }.toSet()
             val stored=methodEntries(f.ops,core.edges.edgesAt(f.inst(1))).toList()
-            println("ALIAS_BACKWARD width=$width callFinishes=${completed.size} xFinishes=${xResults.size} uniqueX=${unique.size} storedLeaves=${stored.size}")
-            assertEquals(width,xResults.size)
+            println("ALIAS_BACKWARD completion=$completion width=$width callFinishes=${completed.size} xFinishes=${xResults.size} uniqueX=${unique.size} storedLeaves=${stored.size}")
+            val expected = if (completion) width else 1
+            assertEquals(expected,xResults.size)
             assertEquals(1,unique.size)
-            assertEquals(width+1,completed.size)
+            assertEquals(expected+1,completed.size)
+            assertEquals(setOf(x, alias), stored.map { it.second.fact.base }.toSet())
+            assertTrue(stored.all { it.second.fact.mark == t && it.second.fact.path.isEmpty() })
             assertEquals(2,stored.size)
             assertTrue(xResults.all { it.second.layer==Layer.DEMAND })
         }
