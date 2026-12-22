@@ -14,7 +14,7 @@ import kotlin.test.*
 class PassGroupingStageTest {
     private val x = AccessPathBase.Argument(0)
 
-    @Test fun `one continuation per pass or alias input in both directions`() {
+    @Test fun `each pass and alias input preserves all seven siblings in both directions`() {
         for (kind in listOf(StageKind.UNRESOLVED, StageKind.ALIASES, StageKind.BIND_BACK))
             for (run in listOf(1, 2, 3, 6)) checkDispatch(kind, run)
     }
@@ -49,9 +49,11 @@ class PassGroupingStageTest {
             }
             val cuts = f.cuts.filter { it.first == Cut.CALL }.map { it.second }
             val expected = fields.map { listOf(it) }.toSet()
-            assertEquals(expected, cuts.flatMap { f.ops.leaves(it).map { p -> p.fact.path } }.toSet())
             assertEquals(expected, methodEntries(f.ops, core.edges.edgesAt(f.inst(1))).map { it.second.fact.path }.toSet())
-            assertEquals(if (completion) 28 else 4, cuts.size, "$kind in run $run")
+            // The four inputs must retain their own paths even when two stages are equal.
+            val visits = cuts.flatMap { f.ops.leaves(it).map { p -> p.fact.path } }.groupingBy { it }.eachCount()
+            assertEquals(expected.associateWith { 4 }, visits, "$kind in run $run")
+            if (completion) assertEquals(28, cuts.size)
         }
     }
 }

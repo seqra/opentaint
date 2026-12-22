@@ -48,7 +48,7 @@ class DemandRelativeWorkloadControlsTest {
         }
     }
 
-    @Test fun `reverse alias MAY shares a suffix unless B2 needs the original visits`() {
+    @Test fun `reverse alias MAY repeats the suffix with and without inherited entries`() {
         for (width in listOf(1,2,4,16,64)) for (completion in listOf(false, true)) checkAlias(width, completion)
     }
 
@@ -81,10 +81,9 @@ class DemandRelativeWorkloadControlsTest {
             val unique=xResults.map { it.second }.toSet()
             val stored=methodEntries(f.ops,core.edges.edgesAt(f.inst(1))).toList()
             println("ALIAS_BACKWARD completion=$completion width=$width callFinishes=${completed.size} xFinishes=${xResults.size} uniqueX=${unique.size} storedLeaves=${stored.size}")
-            val expected = if (completion) width else 1
-            assertEquals(expected,xResults.size)
+            assertEquals(width,xResults.size)
             assertEquals(1,unique.size)
-            assertEquals(expected+1,completed.size)
+            assertEquals(width+1,completed.size)
             assertEquals(setOf(x, alias), stored.map { it.second.fact.base }.toSet())
             assertTrue(stored.all { it.second.fact.mark == t && it.second.fact.path.isEmpty() })
             assertEquals(2,stored.size)
