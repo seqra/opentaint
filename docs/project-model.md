@@ -4,6 +4,8 @@ A project model contains the files OpenTaint needs to scan a project without reb
 
 ## Directory layout
 
+This example shows a repository with a Maven project in `backend` and a Go module in `services/api` before and after `opentaint compile .`.
+
 ### Source project
 
 ```text
@@ -18,7 +20,7 @@ repo/
 
 ### Project model
 
-Running `opentaint compile .` from `repo/` copies the Java project into `java_0/sources/` and the Go module directly into `go_0/`.
+OpenTaint copies the Java project into `java_0/sources/` and the Go module directly into `go_0/`.
 
 ```text
 .opentaint/project/

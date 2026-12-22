@@ -1,8 +1,12 @@
 # Configuration
 
-Configure OpenTaint with command-line flags, environment variables, or a YAML file. For each setting, flags take precedence over environment variables, which take precedence over YAML. OpenTaint uses the default for any setting you omit.
+You can configure OpenTaint in three ways, listed in order of precedence (highest first).
 
-The examples below run the same scan with two Go rules and a limit of three code flows per finding.
+1. Command-line flags
+2. Environment variables
+3. YAML file passed with `--config`
+
+Each example runs the same scan with two Go rules and a limit of three code flows per finding.
 
 ## Command-line flags
 
@@ -72,13 +76,12 @@ opentaint scan .
 | `java.version` | `--java-version` | Java version for builds when no system Java is available | `21` |
 | `rules.only` | `--rule-id` | Run only the listed rules | all rules |
 | `rules.exclude` | `--exclude-rule-id` | Skip the listed rules | none |
-
-The `output` settings affect the terminal. The [scan log](troubleshooting.md#logs-and-debugging) still captures the full analyzer output.
+| `skip-verify` | `--skip-verify` | Skip checksum verification of downloaded components | `false` |
 
 ## Selecting rules
 
-Use a full ID such as `go/security/sql-injection.yaml:sql-injection` or the dotted ID from the default SARIF report, `go.security.sql-injection`.
+Use a full rule ID such as `go/security/sql-injection.yaml:sql-injection` or its Semgrep-style ID, `go.security.sql-injection`. If several rules share a Semgrep-style ID, use the full ID to select just one.
 
 Leave `rules.only` empty to include all rules in the active rulesets. OpenTaint applies `rules.exclude` after selection. Repeat `--rule-id` or `--exclude-rule-id` to replace the corresponding list for one scan.
 
-Use [`--ruleset`](usage.md#rule-selection) to load custom rule files or directories.
+Use `--ruleset` on the command line to load custom rule files or directories.

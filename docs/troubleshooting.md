@@ -4,11 +4,11 @@
 
 ### Go Module Doesn't Load
 
-Run `go list ./...` in the directory containing `go.mod`.
+Run `go build ./...` in the directory containing `go.mod`. If the project uses cgo, check that the C compiler and native libraries are installed.
 
-- If dependencies fail to download, check access to your Go module proxy. The built-in models also download Go modules.
+- If downloads fail, check access to your Go module proxy. The built-in models may need additional modules or a newer Go toolchain.
 - If `opentaint health --go-server` reports a missing server, run `opentaint pull`.
-- If you moved your Go installation, rebuild the cached model with `opentaint scan --recompile`. For a saved model, run [`opentaint compile`](usage.md#opentaint-compile) again.
+- If you moved your Go installation, rebuild the cached model with `opentaint scan --recompile`. For a saved model, run `opentaint compile` again.
 
 ### Java or Kotlin Project Doesn't Compile
 
@@ -19,11 +19,9 @@ export JAVA_HOME=/path/to/jdk-21
 opentaint scan --recompile .
 ```
 
-If you already have compiled classes or JARs, [create a model from the bytecode](classes-and-jars-analysis.md).
-
 ## Missing OpenTaint components
 
-Run `opentaint health` to see which files the CLI uses. Run `opentaint pull` to download missing components.
+Run `opentaint health` to see which files the CLI uses. Use `opentaint health --rules` to print the built-in ruleset path, downloading the rules if needed. Run `opentaint pull` to download all missing components.
 
 Bundled components are next to the executable. Depending on how you installed OpenTaint, the CLI can also use `~/.opentaint/install/` or the versioned downloads in `~/.opentaint/`.
 

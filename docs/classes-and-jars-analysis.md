@@ -1,6 +1,6 @@
 # Precompiled Classes and JARs Analysis
 
-OpenTaint supports analyzing precompiled Java classes and JARs when the build environment is unavailable or you only have the bytecode. Use [`opentaint project`](usage.md#opentaint-project) to create a [project model](project-model.md) from these files.
+OpenTaint supports analyzing precompiled Java classes and JARs when the build environment is unavailable or you only have the bytecode. Use `opentaint project` to create a [project model](project-model.md) from these files.
 
 ## Scan a JAR
 
@@ -15,7 +15,7 @@ opentaint project --output .opentaint/project --source-root src \
 opentaint scan --project-model .opentaint/project
 ```
 
-The scan writes `.opentaint/project/opentaint.sarif`. [Paths in the report](usage.md#project-and-project-model-reports) point to the source files copied into the model.
+The scan writes `.opentaint/project/opentaint.sarif`. Paths in the report point to the source files copied into the model.
 
 ## Scan compiled classes
 
