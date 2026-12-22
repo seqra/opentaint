@@ -142,14 +142,13 @@ Count the operations actually avoided and measure the remaining B6
 time. Stop if preserving delivery removes the gain. Any change to
 which covered paths must generate demand needs its own semantic design.
 
-**Separate correctness proposal.** Make the result independent of
-which path arrives first. Start with the two edges in the test.
-Check whether the parent gives every child the same start, link,
-exit field budget and layer. Where that fails, retain the specific
-path for the affected consumer. Require the exact result in both
-orders. Check source seeds, records, later handoffs and cost before
-extending the rule to more paths. The current direct engine fails
-the parent-first case.
+**Separate correctness proposal.** The
+[propagation spec](../../spec/order-independent-propagation.md)
+keeps the compact point store and sends explicitly offered backward
+demand paths even when a parent covers them. The Lean example checks
+both orders and one packed input. The current direct engine fails
+the parent-first case. Check the native driver, source seeds, records,
+later handoffs and cost before extending the rule to more paths.
 
 ## 5. Avoid unnecessary call plan construction
 

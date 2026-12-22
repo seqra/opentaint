@@ -1,5 +1,15 @@
 # Current proof status
 
+## Order-independent propagation of backward demand, 22 December 2026
+
+The [proposal](order-independent-propagation.md) separates what a point
+stores from what it must send. The [three Lean modules](order-independent-propagation.md#6-proof-coverage)
+prove delivery for the selected members, equivalence of the two history
+representations and a bound on extra sends. The executable example
+recovers both B4 pairs and the exact NORMAL value in F5 for either
+order and one packed input. Native implementation and driver tests
+remain open. Pass grouping stays off.
+
 ## Tree invariance and conclusion grouping, 22 December 2026
 
 The [proposal](tree-invariance-and-pass-grouping.md) uses singleton
