@@ -1,7 +1,4 @@
-"""
-Compile the skills-new/ structured sources into a standard skills/ tree.
-Run inside this uv project: `cd skills-new && uv run build.py` (or `uv run --project skills-new skills-new/build.py`).
-"""
+"""Build the skills tree with `uv run --project skills-templates skills-templates/build.py --out skills`."""
 import argparse
 import shutil
 import sys
@@ -11,8 +8,6 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 
 def load_config(src_root):
-    # config.yaml holds only flat scalar variables (currently just `version`), so a tiny
-    # `key: value` reader keeps the build dependency-free — no yaml parser needed.
     cfg = {}
     path = src_root / "config.yaml"
     if path.is_file():
@@ -28,8 +23,7 @@ def load_config(src_root):
 def build_skill(skill_dir, src_root, out_root, context):
     name = skill_dir.name
 
-    # Contract check, derived from the folder — no manifest. A leaf skill is defined by having
-    # both fixed contract sections; the orchestrator has neither. Having exactly one is the bug.
+    # Only leaf skills have input and output sections.
     has_in = (skill_dir / "sections" / "input.md").is_file()
     has_out = (skill_dir / "sections" / "output.md").is_file()
     if has_in != has_out:
@@ -50,11 +44,7 @@ def build_skill(skill_dir, src_root, out_root, context):
     out.mkdir(parents=True, exist_ok=True)
     (out / "SKILL.md").write_text(rendered, encoding="utf-8")
 
-    # scripts: copied verbatim (run by the agent as-is).
     copy_verbatim(skill_dir / "scripts", out / "scripts")
-
-    # references: render *.md.j2 -> *.md (so a reference can pull shared/ partials and version),
-    # copy everything else verbatim.
     render_references(skill_dir, out / "references", env, context)
     return name
 

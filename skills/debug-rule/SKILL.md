@@ -28,7 +28,7 @@ Reproduce the exact run that showed the problem — same `model`, rulesets, and 
 ```bash
 opentaint test rule reachability <rule> \
   --project-model <model> \
-  -o <results-dir>/report.sarif \
+  -o <results-dir>/reachability.sarif \
   --ruleset builtin --ruleset .opentaint/rules \
   --passthrough-models .opentaint/pass-through \
   --dataflow-models .opentaint/dataflow

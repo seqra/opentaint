@@ -3,9 +3,7 @@
 # dependencies = ["pyyaml==6.0.3"]
 # ///
 """
-generate.py — the orchestrator's writing helper. Every subcommand mutates durable
-state at a fan-out join; none is read-only (use get_status.py for checks). Run with uv
-from the project root: `uv run scripts/generate.py <cmd>`.
+Run from the project root with `uv run <skill-dir>/scripts/generate.py <cmd>`.
 
   init                bootstrap the .opentaint tree + state.yaml from the workflow flags
   tags                refresh tracking/rules/tags.yaml from the active lib rules
@@ -20,15 +18,12 @@ import glob
 import hashlib
 import json
 import math
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-import yaml
-
-from _common import (MODELS_TR, DATAFLOW, DROPPED,
+from _common import (MODELS_TR, DATAFLOW,
                      FINDINGS_TR, MODEL, PASS_THROUGH, RESULTS, RULES, RULES_TR,
                      SARIF, SINKS_TR, SOURCES_TR, TAGS, TRACKING,
                      builtin_rules_root, class_of, classified_keys,
@@ -47,34 +42,35 @@ MODEL_PLANS = MODELS_TR / "plans"
 
 # ---- init: bootstrap the working tree + state.yaml ----
 
-# the durable directories a run writes into; the leaves/scripts mkdir on write, but seeding
-# them up front gives every stage a place to land and makes the empty tree self-describing.
 INIT_DIRS = [TRACKING, MODELS_TR, SOURCES_TR, SINKS_TR, FINDINGS_TR,
              RESULTS, RULES, PASS_THROUGH, DATAFLOW]
 STATE_DERIVED = ("model_commit", "build_jdk", "max_memory")   # build/scan fill these, init preserves
 
 
 def cmd_init(args):
-    tags_existed = TAGS.is_file()
-    for d in INIT_DIRS:
-        d.mkdir(parents=True, exist_ok=True)
     state_path = TRACKING / "state.yaml"
     prior = load_yaml(state_path, {}) or {}
+    language = (args.language or prior.get("language") or "").lower()
+    if language == "kotlin":
+        language = "java"
+    if language not in ("java", "go"):
+        raise SystemExit("init requires --language java or --language go")
+
     resume = bool(prior)
+    refresh_tags(language, include_custom=resume)
+    for d in INIT_DIRS:
+        d.mkdir(parents=True, exist_ok=True)
     state = {"scan_level": args.scan_level, "triage_level": args.triage_level,
-             "language": args.language or prior.get("language")}
-    for k in STATE_DERIVED:                       # never clobber what build/scan already learned
+             "language": language}
+    for k in STATE_DERIVED:
         state[k] = prior.get(k)
     state_path.write_text(dump_yaml(state), encoding="utf-8")
 
-    # history: append one run entry on a fresh init, never on resume (the derived knobs survived)
-    hist_path = TRACKING / "history.yaml"
-    runs = (load_yaml(hist_path, {}) or {}).get("runs") or []
     if not resume:
+        hist_path = TRACKING / "history.yaml"
+        runs = (load_yaml(hist_path, {}) or {}).get("runs") or []
         runs.append({"commit": git_head(), "type": f"{args.scan_level}/{args.triage_level}"})
         hist_path.write_text(dump_yaml({"runs": runs}), encoding="utf-8")
-
-    refresh_tags(state["language"], include_custom=tags_existed)
 
     mode = "resumed (derived knobs preserved)" if resume else "fresh"
     print(f"init {mode}: scan_level={state['scan_level']} triage_level={state['triage_level']} "
@@ -99,13 +95,11 @@ def refresh_tags(language, include_custom):
 
 def cmd_tags(args):
     state = load_yaml(TRACKING / "state.yaml", {}) or {}
-    refresh_tags(state.get("language"), include_custom=TAGS.is_file())
+    refresh_tags(state.get("language"), include_custom=True)
     return 0
 
 
 def regen_plans(out_dir):
-    # partition regenerates the whole plan set from the current unclassified state, so drop any
-    # stale plans first — otherwise a re-partition leaves already-consumed plans as leftover cruft.
     out_dir.mkdir(parents=True, exist_ok=True)
     for p in out_dir.glob("*.yaml"):
         p.unlink()
@@ -114,8 +108,6 @@ def regen_plans(out_dir):
 # ---- partition: shared bin-packing ----
 
 def root_of(fqn, depth=ROOT_DEPTH):
-    # JVM: the first dotted segments of the class (`com.google`); Go: the first import-path
-    # segments of the package (`net/http`, `github.com/acme`, `fmt`)
     if is_go_name(fqn):
         segs = package_of(fqn).split("/")
         return "/".join(segs[:depth])
@@ -136,9 +128,7 @@ def package_parts(package):
 
 
 def atomize(fqns, cap):
-    # split into atomic scopes (prefix, [fqns]); each scope is a whole (sub)package (or a subtree
-    # under cap) — a package is NEVER split across scopes, so it lands in exactly one bin and no two
-    # agents ever share a package's per-package unit. A package over cap stays oversized.
+    # Keep one package in one batch even when it exceeds the cap.
     scopes = []
 
     def recurse(prefix, items):
@@ -202,9 +192,7 @@ def write_plans(plans, out_dir, prefix_id):
                                             if isinstance(x, dict) else x)
                 for p, v in sorted(scopes.items())}
         path = out_dir / f"{pid}.yaml"
-        # source: null is the unprocessed sentinel — a discover agent overwrites it with the
-        # list of sources it found (an empty list when it finds none). mark-safe folds only
-        # plans whose sentinel was replaced, so an un-returned plan is never marked safe.
+        # None means pending. An empty list means the plan was reviewed.
         path.write_text(dump_yaml({"id": pid, "scopes": norm, "source": None}), encoding="utf-8")
         paths.append(str(path))
     return paths
@@ -290,7 +278,6 @@ def yaml_modules(model_yaml):
 
 
 def yaml_go_projects(model_yaml):
-    # the projectDir of each goProjects entry, relative to the model directory
     doc = load_yaml(model_yaml, {}) or {}
     return [str(p["projectDir"]) for p in (doc.get("goProjects") or [])
             if isinstance(p, dict) and p.get("projectDir")]
@@ -312,7 +299,7 @@ def extract_jvm_usages():
         for entry in module_classes:
             p = MODEL / entry
             if p.is_dir():
-                classes = [str(c.relative_to(p))[:-6].replace("/", ".") for c in p.rglob("*.class")]
+                classes = [c.relative_to(p).with_suffix("").as_posix().replace("/", ".") for c in p.rglob("*.class")]
             elif p.is_file():
                 try:
                     listing = subprocess.run(["jar", "tf", str(p)], capture_output=True,
@@ -341,9 +328,6 @@ def extract_jvm_usages():
 
 
 def extract_go_usages():
-    # build the SSA form of each Go project (the form the analyzer reads) and collect the static
-    # callee of every call site with its `args:<count>` arity, named as the analyzer names it.
-    # A project that cannot be read stops discovery: an empty result would read as "all done".
     helper = Path(__file__).resolve().parent / "go-usage"
     fqns = set()
     for entry in yaml_go_projects(MODEL / "project.yaml"):
@@ -351,13 +335,11 @@ def extract_go_usages():
         if not p.is_dir():
             raise SystemExit(f"Go project directory not found: {p}")
         try:
-            # build the helper with the toolchain the project selects, so it reads the packages
-            # the way the project's own `go build` does
-            version = subprocess.run(["go", "env", "GOVERSION"], cwd=p, stdout=subprocess.PIPE,
-                                     text=True, check=True).stdout.strip()
-            env = {**os.environ, "GOTOOLCHAIN": f"{version}+auto"}
-            result = subprocess.run(["go", "run", ".", "--dir", str(p.resolve())], cwd=helper,
-                                    stdout=subprocess.PIPE, text=True, env=env)
+            # Select the toolchain in the project before switching to the helper module.
+            root = subprocess.check_output(["go", "env", "GOROOT"], cwd=p, text=True).strip()
+            go = Path(root) / "bin" / "go"
+            result = subprocess.run([go, "run", ".", "--dir", str(p.resolve())], cwd=helper,
+                                    stdout=subprocess.PIPE, text=True)
         except (OSError, subprocess.CalledProcessError) as error:
             raise SystemExit(f"cannot run the Go usage extractor: {error}") from error
         if result.returncode != 0:
@@ -504,8 +486,6 @@ def _collect(docs, bucket):
 
 
 def cmd_merge_skipped(args):
-    # collects the `skipped` and `engine_issues` buckets of every batch into skipped.yaml, keeping
-    # them as two separate groups — regular skips under `methods`, engine issues under `engine_issues`.
     docs = [load_yaml(p, {}) or {} for p in
             (Path(x) for x in sorted(glob.glob(str(MODELS_TR / "*.yaml"))))
             if p.name != "skipped.yaml"]
@@ -675,7 +655,7 @@ def main():
     i = sub.add_parser("init", help="bootstrap the .opentaint tree + state.yaml from workflow flags")
     i.add_argument("--scan-level", required=True, choices=["lite", "normal", "deep"])
     i.add_argument("--triage-level", required=True, choices=["static", "dynamic"])
-    i.add_argument("--language", default=None, help="target language, determined by the orchestrator")
+    i.add_argument("--language", help="java or go (defaults to the saved language on resume)")
     i.set_defaults(func=cmd_init)
 
     t = sub.add_parser("tags", help="refresh tags.yaml from the active lib rules")
