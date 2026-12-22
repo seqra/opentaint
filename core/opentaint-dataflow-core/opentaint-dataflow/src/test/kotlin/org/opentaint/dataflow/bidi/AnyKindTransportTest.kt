@@ -13,6 +13,7 @@ import org.opentaint.dataflow.bidi.store.AddedFactAccumulator
 import org.opentaint.dataflow.bidi.store.CallerInputValues
 import org.opentaint.dataflow.bidi.store.CallerRef
 import org.opentaint.dataflow.bidi.store.DiagonalRelations
+import org.opentaint.dataflow.bidi.store.MethodEdgeStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -332,11 +333,21 @@ class AnyKindTransportTest {
     }
 
     @Test
-    fun `K4 the leaves that one cut moves to one path join`() {
+    fun `K4 a cut passes both kinds to the store for a join at the same coordinate`() {
         // A STAR leaf (wo) and a `$` leaf (rw) of a STAR start meet at b.f: wo join rw = rw.
         val root = m.taintAlg.mergeAdd(taintNode(t, false, p(f, g)), taintNode(t, true, p(f, h)), m.cancellation)
         val tree = m.taintTree(b, Layer.DEMAND, root, none, Tail.STAR)
-        assertEquals(setOf(k(b, p(f), kind = RW, mark = t)), cut(tree, taintStart(x)))
+        val start = taintStart(x)
+        val out = CollectingOut()
+        ops.limit(tree, 1, out, start)
+        val rw = k(b, p(f), kind = RW, mark = t)
+        assertEquals(setOf(k(b, p(f), kind = WO, mark = t), rw), kinded(out.results))
+        for (order in listOf(out.results, out.results.asReversed())) {
+            val store = MethodEdgeStore(m, fx.method, fx.lm, 1)
+            val point = fx.inst(1)
+            for (packet in order) store.addAll(point, start, packet)
+            assertEquals(setOf(rw), kinded(store.edgesAt(point, start).map { it.second }.asIterable()))
+        }
     }
 
     @Test

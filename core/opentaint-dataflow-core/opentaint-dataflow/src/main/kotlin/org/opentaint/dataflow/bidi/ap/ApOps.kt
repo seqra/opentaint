@@ -173,9 +173,7 @@ class ApOps(val manager: ApManager) {
     fun filter(c: Facts, f: TypeFilter): Facts? = filterFacts(manager, c, f)?.let { retainProtection(c, it, manager.cancellation) }
     /** [premise] is the start premise of the cut fact: the cut leaf gets its cut kind (spec CT rows). */
     fun limit(c: Facts, fieldLimit: Int, out: ApOut, premise: PremiseKey? = null, run1: Boolean = false) =
-        manager.transportProtection(c, out) { part, sink ->
-            limitFacts(manager, part, fieldLimit, sink, premise as? InitialAp, run1)
-        }
+        limitFacts(manager, c, fieldLimit, out, premise as? InitialAp, run1)
     fun checkMark(c: Facts, p: Pattern, mode: ApMode): MarkCheck =
         when (val result = markCheckFacts(manager, c, p, mode)) {
             is MarkCheck.Holds -> MarkCheck.Holds(retainProtection(c, result.facts, manager.cancellation))

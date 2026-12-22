@@ -18,6 +18,13 @@ internal fun Facts.membershipPackets(m: ApManager): List<Facts> {
         withRoot(protected).withProtection(protected, m.cancellation))
 }
 
+/** Separate protection classes before a transfer can map them to the same output. */
+internal inline fun Facts.forEachDataPart(m: ApManager, action: (Facts) -> Unit) {
+    if (this is TaintTree && nonSubsumable != null && nonSubsumable !== root) {
+        for (part in membershipPackets(m)) action(part)
+    } else action(this)
+}
+
 fun TaintTree.withProtection(mask: TaintNode?, cancellation: Cancellation? = null): TaintTree {
     val kept = mask?.let { intersectTaintMask(it, root, cancellation) }
     if (kept === nonSubsumable) return this

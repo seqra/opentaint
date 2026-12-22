@@ -15,9 +15,12 @@ internal fun limitFacts(m: ApManager, c: Facts, fieldLimit: Int, out: ApOut, pre
             { out.result(if (it === c.root) c else c.withRoot(it)) },
             { out.result(m.flowTree(c.base, Layer.DEMAND, ExclusionSet.Empty, c.markExclusion, it, Tail.ANY,
                 cutKind(premise, run1, c.tail, c.anyKind, c.exclusion, c.layer))) })
-        is TaintTree -> limitTrie(m, m.taintAlg, c.root, fieldLimit,
-            { out.result(if (it === c.root) c else c.withRoot(it)) },
-            { out.result(m.taintTree(c.base, Layer.DEMAND, it, anyKind = taintCutKind(m, premise, run1, c, fieldLimit))) })
+        is TaintTree -> if (c.root.boundedDepth <= fieldLimit) out.result(c) else {
+            // Different paths can cut to the same mark. Keep both protection classes at that coordinate.
+            c.forEachDataPart(m) { part ->
+                limitTaint(m, part as TaintTree, fieldLimit, out, premise, run1)
+            }
+        }
     }
 }
 
@@ -37,55 +40,46 @@ internal fun cutKind(premise: InitialAp?, run1: Boolean, tail: Tail, kind: AnyKi
     return if (wo) AnyKind.WO else AnyKind.RW
 }
 
-/** A TAINT tree holds `$` leaves and any leaves; the leaves that the cut moves to one path join (K.4). Only the cut
- * leaves join: a leaf that stays above the cut keeps its own position. */
-private fun taintCutKind(m: ApManager, premise: InitialAp?, run1: Boolean, c: TaintTree, fieldLimit: Int): AnyKind {
-    if (premise == null) return AnyKind.RW
+/** Keep the exact and non-exact marks in their source slots until each slot has its own cut kind. */
+private fun limitTaint(m: ApManager, c: TaintTree, fieldLimit: Int, out: ApOut, premise: InitialAp?, run1: Boolean) {
     val exact = cutKind(premise, run1, Tail.EXACT, AnyKind.RW, ExclusionSet.Empty, c.layer)
     val any = cutKind(premise, run1, c.anyTail, c.anyKind, c.exclusion, c.layer)
-    if (exact == any) return exact
-    val all = cutLeaves(m, m.taintAlg, c.root, fieldLimit)
-    return when {
-        all.exact.isEmpty -> any
-        all.any.isEmpty -> exact
-        else -> exact.join(any)
-    }
-}
+    val separate = c.root.hasAny && exact != any
+    val protected = c.nonSubsumable != null
 
-/** The leaves that [FieldLimitCut] moves to the cut paths, before they become `[any]`: the subtrees below a counted
- * accessor at the zero budget. */
-private fun <P : TrieLeaf> cutLeaves(m: ApManager, alg: LeafAlgebra<P>, root: TrieNode<P>, budget: Int): P {
-    var leaf = alg.empty
-    val stack = ArrayDeque<Pair<TrieNode<P>, Int>>()
-    stack.addLast(root to budget)
-    while (stack.isNotEmpty()) {
-        m.cancellation.checkpoint()
-        val (n, b) = stack.removeLast()
-        if (n.boundedDepth <= b) continue
-        val accessors = n.accessorData ?: continue
-        for (i in accessors.indices) {
-            val child = n.childData!![i]
-            val counted = accessors[i].isCounted()
-            if (counted && b == 0) leaf = alg.union(leaf, alg.foldAll(child, m.cancellation))
-            else stack.addLast(child to (b - if (counted) 1 else 0))
-        }
+    fun emitAny(root: TaintNode?, kind: AnyKind) {
+        if (root == null) return
+        out.result(m.taintTree(c.base, Layer.DEMAND, root, nonSubsumable = if (protected) root else null, anyKind = kind))
     }
-    return leaf
+
+    limitTrie(m, m.taintAlg, c.root, fieldLimit, rawOverflow = separate, kept = { root ->
+        out.result(if (root === c.root) c else m.taintTree(c.base, c.layer, root, c.exclusion, c.anyTail,
+            if (protected) root else null, c.anyKind))
+    }, cut = { overflow ->
+        if (separate) {
+            emitAny(m.taintAlg.mapLeaves(overflow, m.cancellation) { m.taintLeaves(MarkSet.EMPTY, it.exact) }, exact)
+            emitAny(m.taintAlg.mapLeaves(overflow, m.cancellation) { m.taintLeaves(MarkSet.EMPTY, it.any) }, any)
+        } else {
+            emitAny(overflow, exact)
+        }
+    })
 }
 
 private inline fun <P : TrieLeaf> limitTrie(
     m: ApManager, alg: LeafAlgebra<P>, root: TrieNode<P>, budget: Int,
-    kept: (TrieNode<P>) -> Unit, cut: (TrieNode<P>) -> Unit,
+    kept: (TrieNode<P>) -> Unit, cut: (TrieNode<P>) -> Unit, rawOverflow: Boolean = false,
 ) {
     if (root.boundedDepth <= budget) { kept(root); return }
-    val (within, overflow) = FieldLimitCut(alg, m).keep(root, budget)
+    val (within, overflow) = FieldLimitCut(alg, m, rawOverflow).keep(root, budget)
     m.cancellation.checkpoint()
     within?.let(kept)
     overflow?.let(cut)
 }
 
 /** A subtree can occur at different counted depths, so sharing is memoized by node identity and remaining budget. */
-internal class FieldLimitCut<P : TrieLeaf>(private val alg: LeafAlgebra<P>, private val m: ApManager) {
+internal class FieldLimitCut<P : TrieLeaf>(
+    private val alg: LeafAlgebra<P>, private val m: ApManager, private val rawOverflow: Boolean = false,
+) {
     private val memo = HashMap<Int, IdentityHashMap<TrieNode<P>, Pair<TrieNode<P>?, TrieNode<P>?>>>()
 
     private class Frame<P : TrieLeaf>(val node: TrieNode<P>, val budget: Int, empty: P) {
@@ -114,7 +108,8 @@ internal class FieldLimitCut<P : TrieLeaf>(private val alg: LeafAlgebra<P>, priv
                 val child = frame.node.childData!![frame.next]
                 val counted = accessor.isCounted()
                 if (counted && frame.budget == 0) {
-                    frame.cutHere = alg.union(frame.cutHere, alg.asAny(alg.foldAll(child, m.cancellation)))
+                    val payload = alg.foldAll(child, m.cancellation)
+                    frame.cutHere = alg.union(frame.cutHere, if (rawOverflow) payload else alg.asAny(payload))
                     frame.next++
                     continue
                 }
