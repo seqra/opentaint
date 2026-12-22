@@ -2,20 +2,10 @@
 # requires-python = ">=3.9"
 # dependencies = ["pyyaml==6.0.3"]
 # ///
-"""
-get_status.py — the orchestrator's status source. Derives, from the .opentaint tree,
-which pipeline phase is current and the exact orchestrator tasks for it; writes nothing
-(use generate.py to mutate). Run with uv from the project root:
-
-  uv run scripts/get_status.py            current stage + its orchestrator tasks
-  uv run scripts/get_status.py --full     every in-scope phase as DONE/IN_PROGRESS/PENDING
-
-Call it at each stage boundary to decide the next move, and --full at run start / on
-resume. It lists every pending plan, batch, unit, and finding to hand out — dispatch what
-it names rather than re-deriving state by hand.
-"""
+"""Show the current stage and pending tasks. Use --full for all stages."""
 import argparse
 import glob
+import json
 import os
 import subprocess
 import sys
@@ -254,8 +244,7 @@ def _pending_units(units, kind, side):
 
 def ph_build():
     if not (MODEL / "project.yaml").is_file():
-        return False, ["determine project language and write to state.yaml.language",
-                       "build-project in MAIN"], None
+        return False, ["build-project in MAIN"], None
     head, mc = git_head(), STATE.get("model_commit")
     if head is None:
         return True, [], "no git — taken as current"
@@ -269,7 +258,7 @@ def ph_build():
 
 def ph_discover():
     if not TAGS.is_file():
-        return False, ["run `<skill-dir>/scripts/generate.py tags` to restore the lib-rule tag registry"], None
+        return False, ["run `uv run <skill-dir>/scripts/generate.py tags` to restore the lib-rule tag registry"], None
     if not (TRACKING / "coverage.yaml").is_file():
         return False, ["dispatch triage-dependencies"], None
     leftover = sorted(glob.glob(str(DISCOVER_PLANS / "*.yaml")))
@@ -277,10 +266,10 @@ def ph_discover():
     if leftover:
         tasks = [f"dispatch discover-attack-surface, one per plan (cap {GLOBAL_CAP}):"]
         tasks += [f"  {p}" for p in leftover]
-        tasks.append("then run `<skill-dir>/scripts/generate.py mark-safe` to reconcile the plans")
+        tasks.append("then run `uv run <skill-dir>/scripts/generate.py mark-safe` to reconcile the plans")
         return False, tasks, None
     if not ledger:
-        return False, ["run `<skill-dir>/scripts/generate.py partition discover` to plan the used members"], None
+        return False, ["run `uv run <skill-dir>/scripts/generate.py partition discover` to plan the used members"], None
     unit_sources = {member_key(entry) for _unit, doc in load_units(SOURCES_TR)
                     for entry in (doc.get("sources") or []) if isinstance(entry, dict)}
     missing = sorted({member_key(entry) for entry in (ledger.get("source") or [])}
@@ -308,7 +297,7 @@ def ph_source_rules():
 
 
 def ph_scan():
-    if not SARIF.is_file() or scan_stale():
+    if not SARIF.is_file() or not SARIF.stat().st_size or scan_stale():
         return False, ["run-scan in MAIN"], None
     return True, [], None
 
@@ -323,11 +312,11 @@ def ph_models():
         if plans:
             tasks = [f"dispatch analyze-external-methods, one per plan (cap {GLOBAL_CAP}):"]
             tasks += [f"  {p}" for p in plans]
-            tasks.append("then run `<skill-dir>/scripts/generate.py merge-skipped` to merge the batches")
+            tasks.append("then run `uv run <skill-dir>/scripts/generate.py merge-skipped` to merge the batches")
             return False, tasks, None
         n = len({e["method"] for e in uncovered})
         return False, [f"{n} methods unclassified",
-                       "run `<skill-dir>/scripts/generate.py partition analyze` to split them into batch plans"], None
+                       "run `uv run <skill-dir>/scripts/generate.py partition analyze` to split them into batch plans"], None
     done = build_done_keys()
     terminal = skipped_keys()          # skipped/engine-issue carriers never build — don't hold the gate
     unbuilt = [(p, kind) for p, kind, m in modeled_entries()
@@ -376,17 +365,23 @@ def ph_sink_rules():
 def ph_triage():
     findings = load_findings()
     if not findings:
-        if not SARIF.is_file():
+        if not SARIF.is_file() or not SARIF.stat().st_size:
             return False, ["run-scan in MAIN"], None
-        return False, ["run `<skill-dir>/scripts/generate.py findings` to seed the finding files"], None
+        try:
+            runs = json.loads(SARIF.read_text(encoding="utf-8"))["runs"]
+            if not isinstance(runs, list) or not all(isinstance(run, dict) for run in runs):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise SystemExit(f"invalid SARIF report: {SARIF}")
+        if any(run.get("results") for run in runs):
+            return False, ["run `uv run <skill-dir>/scripts/generate.py findings` to seed the finding files"], None
     pend = [f"  {f['path']}" + ("  (reconcile)" if f["reconcile"] else "")
             for f in findings if f["verdict"] == "pending"]
     if pend:
         return False, ["dispatch analyze-findings over pending findings:"] + pend, None
     tp = sum(1 for f in findings if f["verdict"] == "TP")
-    stale = newest_mtime([Path(f["path"]) for f in findings]) > (VULN.stat().st_mtime
-                                                                 if VULN.is_file() else 0)
-    if not VULN.is_file() or stale:
+    inputs = [SARIF] + [Path(f["path"]) for f in findings]
+    if not VULN.is_file() or newest_mtime(inputs) > VULN.stat().st_mtime:
         return False, [f"rewrite .opentaint/vulnerabilities.md from the TP findings ({tp} TP)"], None
     return True, [], None
 
@@ -456,8 +451,6 @@ def cmd_full():
     print(f"scan={SCAN_LEVEL}  triage={TRIAGE_LEVEL}  language={STATE.get('language')}  "
           f"commit={commit}  cap={GLOBAL_CAP} (heavy {heavy_cap()})")
     rows, current = evaluate()
-    # a phase downstream of the current stage that vacuously satisfies its own check is not
-    # actually done — its producing stage hasn't run — so it reads PENDING, never DONE.
     for i, (name, done, tasks, note) in enumerate(rows):
         if current is None or i < current:
             state = "DONE"

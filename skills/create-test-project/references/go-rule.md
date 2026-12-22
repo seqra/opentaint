@@ -6,7 +6,7 @@ Language reference for a `rule-source` / `rule-sink` type, keyed to the body's s
 
 ### 1. Scaffold the project
 
-`rule-source` → `opentaint test rule init <project> --language go --sources-only`; `rule-sink` → `--sinks-only`. Each scaffolds that one sub-project under `.opentaint/test-projects/<name>` as a Go module with module path `test`: the `test/taint` package (the generic `taint.Source()` / `taint.Sink()`), the generic marker lib rules in its `test-rules/`, and an empty `rule-test.yaml`. You are handed one side per invocation, build only that side. Pass each module from the unit's `dependencies` as a `--dependency`, taking its exact version from the app's `go.mod` verbatim — pseudo-versions included — not a guess:
+Scaffold only the requested side. Each sub-project is a Go module named `test`, with the `test/taint` markers, `test-rules/`, and `rule-test.yaml`. Pass each dependency at the version in the app's `go.mod`.
 
 ```bash
 # source side
@@ -17,7 +17,7 @@ opentaint test rule init .opentaint/test-projects/<name> --language go --sinks-o
   --dependency github.com/jmoiron/sqlx@v1.4.0
 ```
 
-When the app replaces a module with a local directory, add the same replacement with `go mod edit -replace <module>=<dir>`.
+For a local dependency, use `go mod edit -replace <module>=<absolute-dir>` in the generated module.
 
 ### 2. Write the samples
 
@@ -52,7 +52,10 @@ func Safe(db *sql.DB) {
 }
 ```
 
-Register the verdicts in the scaffolded `rule-test.yaml` of the sub-project (`sinks/rule-test.yaml` or `sources/rule-test.yaml`), under the sub-project's test-join `rule-id`: `go/security/<name>-sinks.yaml#<name>-sinks` for sink samples, `<name>-sources` for source samples (`<name>` = the package-kebab). The `<path>#<id>` is the rule path relative to the test-rules root plus its short id, not the full `--rule-id` used by `opentaint scan`. List each sample as `test.<Function>` (a name that matches no function of the build, such as a typo or a `_test.go` file, fails the whole run with exit 252):
+Register samples as `test.<Function>` in the sub-project's `rule-test.yaml`. The `rule-id` combines the path relative to `test-rules/` with the short ID.
+
+- source side — `go/security/<name>-sources.yaml#<name>-sources`
+- sink side — `go/security/<name>-sinks.yaml#<name>-sinks`
 
 ```yaml
 tests:
@@ -65,7 +68,7 @@ tests:
 
 ### 3. Compile to the model
 
-The autobuilder copies a Go project without building it, so build the samples first, in the sub-project, and fix what fails:
+Run in the directory containing the samples. The autobuilder only copies the Go sources.
 
 ```bash
 go mod tidy && go build ./...

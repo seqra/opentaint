@@ -6,14 +6,14 @@ Language reference for a `dataflow` type, keyed to the body's steps.
 
 ### 1. Scaffold the project
 
-`opentaint test model init <project> --language go` scaffolds a Go module with module path `test`, the `test/taint` package (the fixed `taint.Source()` / `taint.Sink()`), the fixed `model-rule.yaml` the harness applies, and a `rule-test.yaml` with its entry. Pass each module as a `--dependency` at its exact version from the app's `go.mod` verbatim — pseudo-versions included — not a guess. The model module scaffolded later takes the same pins, so the samples and the models they exercise build against one version.
+The scaffold creates the `test` module with the `test/taint` markers, `model-rule.yaml`, and `rule-test.yaml`. Use the same dependency versions as the app and the model.
 
 ```bash
 opentaint test model init .opentaint/test-projects/<name> --language go \
   --dependency github.com/acme/library@v1.2.3
 ```
 
-When the app replaces a module with a local directory, add the same replacement with `go mod edit -replace <module>=<dir>`.
+For a local dependency, use `go mod edit -replace <module>=<absolute-dir>` in the generated module.
 
 ### 2. Write the samples
 
@@ -45,7 +45,7 @@ func TaintStaysInItsField() {
 
 Write a negative sample only when the modeled callable stores its input in an object: the analyzer is field-sensitive, so a field-precise model keeps a different field clean, and the negative is what forces that precision. When the callable hands the data to a callback, put the sink inside the callback: `text.Each(values, func(v string) { taint.Sink(v) })`.
 
-Register the verdicts in the scaffolded `rule-test.yaml` at the module root: list each sample as `test.<Function>` under the fixed rule's entry. A name that matches no function of the build — a typo, a `_test.go` file — fails the whole run with exit 252.
+List each sample as `test.<Function>` under the existing rule in `rule-test.yaml`.
 
 ```yaml
 tests:
@@ -60,7 +60,7 @@ The receiver type of the call fixes the dropped callable's name, and the model t
 
 ### 3. Compile to the model
 
-The autobuilder copies a Go project without building it, so build the samples first, in the project, and fix what fails:
+Run in the directory containing the samples. The autobuilder only copies the Go sources.
 
 ```bash
 go mod tidy && go build ./...

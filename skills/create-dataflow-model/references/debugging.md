@@ -9,7 +9,7 @@ Run the diagnostic directly as a foreground, blocking command and wait for exit 
 ```bash
 opentaint test rule reachability <full-id> \
   --project-model <model-dir> \
-  -o <results-dir>/report.sarif \
+  -o <results-dir>/reachability.sarif \
   --ruleset builtin --ruleset <rules-dir>
 ```
 

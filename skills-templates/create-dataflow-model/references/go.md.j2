@@ -59,7 +59,7 @@ opentaint test model run .opentaint/test-compiled/<batch> \
   --dataflow-models .opentaint/dataflow/<batch>
 ```
 
-Go models load from source, there is no `compile models` step. A model that doesn't type-check fails the run with exit 252, and the log names the error (`Go model does not compile: <file>:<line>: …`). Read the result with the bundled script:
+The analyzer loads the Go model from source. Check the log for compilation errors. Read the test results with the bundled script.
 
 ```bash
 uv run <skill-dir>/scripts/check-test-result.py <batch>
@@ -72,6 +72,5 @@ Fix by the verdict it reports:
 
 ## Constraints
 
-- A target package is modeled in one model module only: a second module for the same package fails every scan (exit 252, `Go package "<pkg>" is modeled more than once`). When an earlier batch already models the package (`.opentaint/dataflow/<other-batch>/<import/path>/`), add the callable there and test with that module. A package the built-in models cover (the error names it) can't be modeled again — use a passThrough
+- Model each package in a single module. If another batch already models that package, extend and test the existing module. Use a passThrough for packages covered by built-in models
 - A model overrides a passThrough for the same callable
-- Don't unpack or grep the analyzer JAR or the go-ssa-server binary for built-in models — go through the CLI

@@ -28,9 +28,9 @@ Delete any existing `.opentaint/project` first, so files from an old model can't
 
 Determine how the project builds — its build tool, or whether it ships pre-compiled artifacts
 
-### 3. Enable all modules
+### 3. Check the build scope
 
-Re-enable every module the project disables so their code lands in the model, then build with them included. Enabling a disabled module is a config edit, not a source change, so the model still represents the current commit. If a specific module cannot be made to compile after reasonable effort, exclude only that one. Report which modules were enabled and which (if any) were excluded.
+Use the project's default build unless `build-hints` specifies other modules or profiles. Report any requested modules missing from the build.
 
 ### 4. Autobuilder — the primary path
 
@@ -44,13 +44,13 @@ If a build fails, check `.opentaint/project/status.json` and the compile log. Re
 
 ### 5. Manual JVM build with `opentaint project`
 
-For a JVM project that the autobuilder cannot build, compile the artifacts by hand and use `opentaint project` with the package roots declared in the sources. Go requires a module with a `go.mod` file.
+For a JVM project that the autobuilder cannot build, compile the artifacts by hand and use `opentaint project` with the package roots declared in the sources.
 
 ### 6. Verify
 
 Check `.opentaint/project/project.yaml` for the expected Go projects and Java modules. A successful build can skip individual projects. Check `status.json` for failures and report any gaps in coverage.
 
-Resolve the model's `projectDir`, `sourceRoot`, and dependency paths relative to `.opentaint/project`. Each project's `relativePath` gives its original directory under the scan root. A root project uses `.`. Older models can omit this field and use a top-level Java `sourceRoot` and `modules`.
+Resolve `projectDir`, `sourceRoot`, and dependency paths against `.opentaint/project`. Each project's `relativePath` gives its original directory under the scan root.
 
 ### 7. Escalate
 
@@ -68,7 +68,7 @@ Short and concise report of what was done
 
 - model path and (for a multi-module project) the module count it covers
 - the language-specific build fields defined by the selected reference, with the values used by the successful build
-- how the model was built (autobuilder or manual), and any build config the skill changed to make it build (e.g. re-enabled modules)
+- how the model was built (autobuilder or manual), profiles used and modules skipped
 - exact build command and arguments if `opentaint project` was used
 - if the build did not converge: that it is left pending, with the blocking error and your fix attempts
 

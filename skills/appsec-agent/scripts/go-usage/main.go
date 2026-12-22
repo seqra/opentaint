@@ -1,6 +1,4 @@
-// go-usage is the Go counterpart of `javap -c`: it builds the SSA form of the project's packages
-// (the form the analyzer reads) and prints the static callee of every call site as JSON
-// {method, signature} rows, named the way the analyzer names an external method.
+// go-usage lists static calls as OpenTaint method names and signatures.
 package main
 
 import (
@@ -52,8 +50,6 @@ func extract(dir string) ([]usage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load Go packages: %w", err)
 	}
-	// A package that does not load would drop its usages, and the missing usages would read as
-	// "nothing left to classify", so any load error stops the extraction.
 	if packages.PrintErrors(loaded) > 0 {
 		return nil, fmt.Errorf("the Go packages in %s do not load; fix the build first", dir)
 	}
@@ -100,7 +96,6 @@ func extract(dir string) ([]usage, error) {
 	return rows, nil
 }
 
-// declaringPackage is the package of fn, or of its generic origin for an instance.
 func declaringPackage(fn *ssa.Function) *ssa.Package {
 	if fn.Package() == nil && fn.Origin() != nil {
 		return fn.Origin().Package()
@@ -108,13 +103,6 @@ func declaringPackage(fn *ssa.Function) *ssa.Package {
 	return fn.Package()
 }
 
-// calledFunction names the function a call site reaches as the analyzer names it, with the
-// analyzer's `args:<count>` signature:
-//   - an invoke is the method of the receiver's static type, `(pkg.Interface).Method`;
-//   - a bound method or method expression is the method it wraps;
-//   - any other static callee is its SSA name, so a generic instance keeps its type arguments.
-//
-// Calls through function values have no static callee.
 func calledFunction(call *ssa.CallCommon) (usage, bool) {
 	if call.IsInvoke() {
 		sig := call.Method.Type().(*types.Signature)
@@ -129,7 +117,6 @@ func calledFunction(call *ssa.CallCommon) (usage, bool) {
 	}
 	switch {
 	case callee.Synthetic == "package initializer":
-		// Package initialization is not a call the analyzer reports.
 		return usage{}, false
 	case strings.HasPrefix(callee.Synthetic, "bound method wrapper"),
 		strings.HasPrefix(callee.Synthetic, "thunk"):
