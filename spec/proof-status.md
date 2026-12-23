@@ -1,5 +1,20 @@
 # Current proof status
 
+## FLOW publication after compaction, 23 December 2026
+
+The [publication proposal](flow-publication.md) keeps the current
+notification list and appends missing FLOW members from the final
+eligible rows. [FlowPublication](lean/ApSpec/FlowPublication.lean)
+proves the exact difference and coverage for a live reader.
+[FlowPublicationIndex](lean/ApSpec/FlowPublicationIndex.lean) proves
+that a scan of affected premises gives the same ordered packets as
+the full comparison under the stated store conditions.
+[FlowPublicationWitness](lean/ApSpec/FlowPublicationWitness.lean)
+checks the sibling trace and three batch splits. A direct index
+test reproduced the loss with grouping off on both FLOW layers.
+Kotlin implementation and acceptance tests remain open. The proposal
+keeps point subsumption and the current STAR policy unchanged.
+
 ## Grouping and summary publication, 23 December 2026
 
 The [investigation](../docs/reports/bidirectional-star-grouping-20261223.md)

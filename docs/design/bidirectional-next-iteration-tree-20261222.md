@@ -146,8 +146,9 @@ which covered paths must generate demand needs its own semantic design.
 [extra delivery rule](../../spec/order-independent-propagation.md).
 The [sibling counterexample](../reports/bidirectional-star-grouping-20261223.md)
 loses a confirmed result even though neither field covers the other.
-First check that every new FLOW member in the final summary reaches
-existing subscribers after the store rebuild. Run `PassGroupingSiblingTest`
+The [publication proposal](../../spec/flow-publication.md) checks
+that every newly eligible FLOW member reaches existing subscribers
+after the store rebuild. Run `PassGroupingSiblingTest`
 with one stage and separate stages. Both must confirm `output` at F5.
 Keep entry admission and the C5 field limit as a separate proof obligation.
 

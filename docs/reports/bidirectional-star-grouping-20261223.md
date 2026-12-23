@@ -205,7 +205,7 @@ gates, the old rule as a control, the handoff key and the depth
 example. The depth proof takes the observed pairs at each barrier
 as inputs. The native tests establish the end-to-end outcomes.
 
-**Next iteration.** First specify and test the publication rule for
+**Next iteration.** Test the [publication rule](../../spec/flow-publication.md) for
 every affected premise, including partial batches and existing
 subscribers. Compare a live subscriber with a fresh lookup. Preserve
 field cuts, layers, equality, hashes and source and exit rules. Measure

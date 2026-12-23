@@ -233,3 +233,4 @@ import ApSpec.TreeImplementation
 import ApSpec.PointDeliveryWitness
 import ApSpec.StarGrouping
 import ApSpec.GroupingPublication
+import ApSpec.FlowPublicationWitness
