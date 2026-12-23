@@ -537,40 +537,23 @@ Focus selects which bound value the role applies to; the starred occurrence in t
 
 ## Star and negative patterns
 
-Negative patterns remain structural exclusions. The star does not mean "search through fields" inside `pattern-not`, and a negative clause never removes taint — it removes matches.
-
-A non-coinciding negative composes with a starred positive without interaction:
+Negative patterns filter dataflow matches and leave taint unchanged. In this example, both patterns use `$*Y` for the first argument. The sink excludes calls with `"safe"` as the second argument.
 
 ```yaml
 patterns:
-  - pattern: store($*BOX)
-  - pattern-not: store(safeBox())
-  - focus-metavariable: $BOX
+  - pattern: emit($*Y, $MODE);
+  - pattern-not: emit($*Y, "safe");
+  - focus-metavariable: $Y
 ```
-
-The sink keeps its whole-object expectation — the any-field check is still generated — and the negative removes one concrete structural form from the match set.
 
 ### Coinciding positive and negative occurrences
 
-For a focused JVM sink, the result depends on the scope of the positive and negative occurrences at the same argument position.
+When both patterns refer to the same value at the same position, use the same scope in both. Mixing `$*X` and `$X` does not restrict a match to nested fields.
 
 | Positive | Negative | Result |
 |---|---|---|
-| `$X` | `$X` | full structural exclusion |
-| `$*X` | `$*X` | full structural exclusion |
-| `$*X` | `$X` | exclude the base value, keep the nested-field scope |
-
-The third row matches a nested-field mark only when the base is unmarked.
-
-```yaml
-pattern-sinks:
-  - patterns:
-      - pattern: store($*X)
-      - pattern-not: store($X)
-      - focus-metavariable: $X
-```
-
-For a source declared on a method parameter, use the same scope in both patterns to exclude the parameter. Mixing `$*X` and `$X` there does not produce a field-only source.
+| `$X` | `$X` | full exclusion |
+| `$*X` | `$*X` | full exclusion |
 
 See [Negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains) for the binding rules.
 

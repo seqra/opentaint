@@ -16,7 +16,7 @@ Read a formula in this order:
 1. Positive clauses establish candidate matches and metavariable domains.
 2. Context clauses require the candidates to occur inside a larger structure.
 3. Constraint clauses narrow already bound metavariables.
-4. Negative clauses subtract complete structural cases.
+4. Negative clauses exclude matching dataflow paths.
 5. An explicit taint or join role, if present, adds vulnerability-mark semantics to the pattern's own metavariable marks.
 
 YAML list order does not make independent clauses execute in sequence. Use one multi-event AST pattern with explicit `...` when event order matters.
@@ -222,7 +222,7 @@ The direct child of `pattern-inside` must currently be one AST pattern. Put `pat
 
 ## Negative clauses
 
-Negative clauses subtract structural matches. They do not sanitize taint and they do not create metavariable values.
+Negative clauses filter the dataflow matches of the surrounding positive pattern. They do not remove taint or introduce new values.
 
 ### `pattern-not`
 
@@ -292,9 +292,8 @@ repeated producer may be replaced by a leading ellipsis:
 
 The added event may use the tracked value in any position — as a call
 receiver like `$RESULT.sanitized()` or `$MAPPER.enable(...)`, or as a call
-argument like `sanitize($RESULT)`. Use `pattern-sanitizers` instead whenever
-safety should apply to the rule's taint semantics rather than to one
-structural match.
+argument like `sanitize($RESULT)`. Use `pattern-sanitizers` when the operation
+should remove taint from the value on any path through that operation.
 
 ### `pattern-not-inside`
 
@@ -341,7 +340,7 @@ client.connect(url);
 client.allowHost("trusted.example");
 ```
 
-`pattern-not-inside` is an AST/event exclusion, not a whole-program proof. Aliases, branches, repeated configuration, and reconfiguration need their own tests.
+`pattern-not-inside` excludes only flows that match the specified context. Aliases, branches, repeated configuration, and reconfiguration need their own tests.
 
 ## Negative clauses and metavariable domains
 
@@ -456,7 +455,7 @@ any occurrence position:
 | `pattern-not-inside`: produced value used in the excluded call | Excludes |
 | `pattern-not-inside`: narrowed re-description of the producing events | Excludes |
 | `pattern-not-inside` relying on an earlier event before a value is bound | May fail to exclude the match |
-| Safety that must span the whole rule rather than one structural match | Use `pattern-sanitizers` |
+| A value becomes safe for this rule after a particular operation | Use `pattern-sanitizers` |
 
 An ineffective exclusion can load without diagnostics. Give each negative a test sample that it must suppress.
 

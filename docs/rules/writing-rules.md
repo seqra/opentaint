@@ -139,7 +139,7 @@ rules:
 ```
 
 The name `search` describes the rule format, not a separate non-taint
-execution model. Structural negative and contextual clauses change which
+execution model. Negative and contextual clauses change which
 automaton paths can reach acceptance.
 
 Start its test matrix with one matching structure and one nearby structure
@@ -350,11 +350,11 @@ pattern-either:
 
 If two overloads have different dangerous positions, use two complete sink alternatives with their own focus rather than one unfocused call pattern.
 
-## Keep structural exclusion separate from sanitization
+## Negative patterns and sanitizers
 
-`pattern-not` and `pattern-not-inside` subtract AST matches. They do not remove taint from a value.
+`pattern-not` and `pattern-not-inside` exclude dataflow matches from the enclosing pattern. They leave the value's taint unchanged.
 
-Use a negative AST pattern to exclude a structurally safe form — a narrowed version of the same event, a safe context around the tracked value, or a trace that passes through a safe receiver call:
+`pattern-not-inside` excludes matches in a specified context. In this example, `allowHost` must run before `connect` on the same client.
 
 ```yaml
 # Java/JVM: exclude clients that were allow-listed before connecting.
@@ -367,6 +367,8 @@ patterns:
       $CLIENT.allowHost("trusted.example");
       ...
 ```
+
+`pattern-not` excludes a more specific match. The following example filters out paths where the decoded value passes through `sanitized()` before reaching `consume`.
 
 ```yaml
 # Java/JVM: filter the traces where the value was self-sanitized on the path.
@@ -383,14 +385,12 @@ patterns:
       consume($RESULT);
 ```
 
-Use `pattern-sanitizers` when data becomes safe and may continue through the program:
+Use `pattern-sanitizers` when an operation removes taint for the rule. Here, the rule treats the result of `validateProgram` as safe wherever it flows.
 
 ```yaml
 pattern-sanitizers:
   - pattern: $SAFE = validateProgram(...)
 ```
-
-Choose by scope. A structural negative filters this rule's own matches: it subtracts a specific shape you can point at. A sanitizer clause changes the rule's taint semantics wherever the flow goes, so it also covers paths this rule's patterns never spell out.
 
 For exclusions that depend on an earlier event, prefer a positive pattern that binds the value before that event, such as a factory assignment or a parameter declaration. See [Negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains).
 
@@ -514,17 +514,3 @@ opentaint test rule reachability \
 ```
 
 For external calls, use `--track-external-methods` with `opentaint scan` or `opentaint test rule reachability` and inspect `dropped-external-methods.yaml`.
-
-## Minimum review matrix
-
-- Every `pattern-either` branch has a positive.
-- Every source and sink overload has a positive.
-- Every sanitizer has a negative and an unsafe near-miss.
-- Every `pattern-not` or `pattern-not-inside` has an excluded case and a nearby retained case.
-- Shared metavariables identify the same logical value in every clause.
-- Values used to exclude earlier events have a clear binding in the positive context.
-- Direct, interprocedural, field, alias, and modeled-library flows are covered where relevant.
-- Each join fan-in and fan-out edge is covered.
-- `$*VAR` rules cover base and nested-field behavior separately.
-- Messages, severity, CWE, description, and remediation describe the same evidence.
-- The final result is verified in JSON and SARIF, not only by successful YAML loading.
