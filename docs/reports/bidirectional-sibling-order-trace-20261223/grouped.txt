@@ -1,0 +1,184 @@
+RUN 1 FORWARD limit=1
+main.0 take ZERO -> NORMAL input.value EXACT T
+main.0 offer ZERO -> NORMAL input.value EXACT T
+main.0 sent ZERO -> NORMAL input.value EXACT T
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap start arg STAR FLOW -> NORMAL arg STAR FLOW
+wrap.0 take arg STAR FLOW -> NORMAL arg STAR FLOW
+wrap.0 offer arg STAR FLOW -> NORMAL arg STAR FLOW
+wrap.0 sent arg STAR FLOW -> NORMAL arg STAR FLOW
+wrap.1 take arg STAR FLOW -> NORMAL arg STAR FLOW
+wrap start arg STAR T -> DEMAND arg STAR T
+wrap.0 offer arg STAR T -> DEMAND arg STAR T
+wrap.0 sent arg STAR T -> DEMAND arg STAR T
+wrap.1 take arg STAR T -> DEMAND arg STAR T
+wrap.1 offer arg STAR T -> DEMAND ret.outer ANY-RW T
+wrap.1 sent arg STAR T -> DEMAND ret.outer ANY-RW T
+wrap.2 take arg STAR T -> DEMAND ret.outer ANY-RW T
+main.1 offer ZERO -> DEMAND wrapped.outer ANY-RW T
+main.1 sent ZERO -> DEMAND wrapped.outer ANY-RW T
+main.2 take ZERO -> DEMAND wrapped.outer ANY-RW T
+main.2 offer ZERO -> DEMAND tmp.right ANY-RW T
+main.2 sent ZERO -> DEMAND tmp.right ANY-RW T
+main.2 offer ZERO -> DEMAND tmp.left ANY-RW T
+main.2 sent ZERO -> DEMAND tmp.left ANY-RW T
+main.3 take ZERO -> DEMAND tmp.left ANY-RW T
+main.3 offer ZERO -> DEMAND result ANY-RW T
+main.3 sent ZERO -> DEMAND result ANY-RW T
+main.4 take ZERO -> DEMAND result ANY-RW T
+main.3 take ZERO -> DEMAND tmp.right ANY-RW T
+main.3 offer ZERO -> DEMAND result ANY-RW T
+wrap pair ret.outer ANY-RW T -> arg STAR T
+main pair TARGET -> ZERO
+wrap summary arg STAR T -> DEMAND ret.outer ANY-RW T
+END 1 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 2 BACKWARD limit=1
+main.4 take ZERO -> DEMAND result ANY-RO T
+main.4 offer ZERO -> DEMAND result ANY-RO T
+main.4 sent ZERO -> DEMAND result ANY-RO T
+main.3 take ZERO -> DEMAND result ANY-RO T
+main.3 offer ZERO -> DEMAND tmp.right ANY-RW T
+main.3 sent ZERO -> DEMAND tmp.right ANY-RW T
+main.3 offer ZERO -> DEMAND tmp.left ANY-RW T
+main.3 sent ZERO -> DEMAND tmp.left ANY-RW T
+main.3 offer ZERO -> DEMAND result ANY-RO T
+main.3 sent ZERO -> DEMAND result ANY-RO T
+main.2 take ZERO -> DEMAND result ANY-RO T
+main.2 offer ZERO -> DEMAND result ANY-RO T
+main.2 sent ZERO -> DEMAND result ANY-RO T
+main.1 take ZERO -> DEMAND result ANY-RO T
+main.1 offer ZERO -> DEMAND result ANY-RO T
+main.1 sent ZERO -> DEMAND result ANY-RO T
+main.0 take ZERO -> DEMAND result ANY-RO T
+main.2 take ZERO -> DEMAND tmp.left ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer ANY-RW T
+main.2 sent ZERO -> DEMAND wrapped.outer ANY-RW T
+main.2 offer ZERO -> DEMAND tmp.left ANY-RW T
+main.2 sent ZERO -> DEMAND tmp.left ANY-RW T
+main.1 take ZERO -> DEMAND tmp.left ANY-RW T
+main.1 offer ZERO -> DEMAND tmp.left ANY-RW T
+main.1 sent ZERO -> DEMAND tmp.left ANY-RW T
+main.0 take ZERO -> DEMAND tmp.left ANY-RW T
+main.1 take ZERO -> DEMAND wrapped.outer ANY-RW T
+wrap C2 DEMAND [ret.outer ANY T] -> [DEMAND ret.outer STAR T]
+wrap C2 DEMAND [wrapped.outer ANY T] -> []
+main.2 take ZERO -> DEMAND tmp.right ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer ANY-RW T
+main.2 offer ZERO -> DEMAND tmp.right ANY-RW T
+main.2 sent ZERO -> DEMAND tmp.right ANY-RW T
+main.1 take ZERO -> DEMAND tmp.right ANY-RW T
+main.1 offer ZERO -> DEMAND tmp.right ANY-RW T
+main.1 sent ZERO -> DEMAND tmp.right ANY-RW T
+main.0 take ZERO -> DEMAND tmp.right ANY-RW T
+wrap start ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.2 take ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.2 offer ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.2 sent ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.1 take ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.1 offer ret.outer STAR T -> DEMAND arg ANY-RW T
+wrap.1 sent ret.outer STAR T -> DEMAND arg ANY-RW T
+wrap.1 offer ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.1 sent ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.0 take ret.outer STAR T -> DEMAND ret.outer STAR T
+wrap.0 take ret.outer STAR T -> DEMAND arg ANY-RW T
+main.1 offer ZERO -> DEMAND input ANY-RW T
+main.1 sent ZERO -> DEMAND input ANY-RW T
+main.1 offer ZERO -> DEMAND arg ANY-RW T
+main.1 sent ZERO -> DEMAND arg ANY-RW T
+main.0 take ZERO -> DEMAND arg ANY-RW T
+main.0 take ZERO -> DEMAND input ANY-RW T
+main pair ZERO -> ZERO
+main pair TARGET -> ZERO
+wrap pair arg ANY-RW T -> ret.outer STAR T
+wrap summary ret.outer STAR T -> DEMAND arg ANY-RW T
+END 2 outgoingSeeds=1 nextDemand=[main=2, wrap=1] confirmed=[]
+RUN 3 FORWARD limit=2
+main.0 take ZERO -> NORMAL input.value EXACT T
+main.0 offer ZERO -> NORMAL input.value EXACT T
+main.0 sent ZERO -> NORMAL input.value EXACT T
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap C2 NORMAL [arg.value EXACT T] -> [NORMAL arg.value EXACT T]
+wrap start arg.value EXACT T -> NORMAL arg.value EXACT T
+wrap.0 take arg.value EXACT T -> NORMAL arg.value EXACT T
+wrap.0 offer arg.value EXACT T -> NORMAL arg.value EXACT T
+wrap.0 sent arg.value EXACT T -> NORMAL arg.value EXACT T
+wrap.1 take arg.value EXACT T -> NORMAL arg.value EXACT T
+wrap.1 offer arg.value EXACT T -> DEMAND ret.outer.inner ANY-WO T
+wrap.1 sent arg.value EXACT T -> DEMAND ret.outer.inner ANY-WO T
+wrap.2 take arg.value EXACT T -> DEMAND ret.outer.inner ANY-WO T
+main.1 offer ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.1 sent ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 take ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 offer ZERO -> DEMAND tmp.right ANY-RW T
+main.2 sent ZERO -> DEMAND tmp.right ANY-RW T
+main.2 offer ZERO -> DEMAND tmp.left ANY-RW T
+main.2 sent ZERO -> DEMAND tmp.left ANY-RW T
+main.3 take ZERO -> DEMAND tmp.left ANY-RW T
+main.3 offer ZERO -> DEMAND result ANY-RW T
+main.3 sent ZERO -> DEMAND result ANY-RW T
+main.4 take ZERO -> DEMAND result ANY-RW T
+main.3 take ZERO -> DEMAND tmp.right ANY-RW T
+main.3 offer ZERO -> DEMAND result ANY-RW T
+main pair TARGET -> ZERO
+wrap pair ret.outer.inner ANY-WO T -> arg.value EXACT T
+wrap summary arg.value EXACT T -> DEMAND ret.outer.inner ANY-WO T
+END 3 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 4 BACKWARD limit=3
+main.4 take ZERO -> DEMAND result ANY-RO T
+main.4 offer ZERO -> DEMAND result ANY-RO T
+main.4 sent ZERO -> DEMAND result ANY-RO T
+main.3 take ZERO -> DEMAND result ANY-RO T
+main.3 offer ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.3 sent ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.3 offer ZERO -> DEMAND result ANY-RO T
+main.3 sent ZERO -> DEMAND result ANY-RO T
+main.2 take ZERO -> DEMAND result ANY-RO T
+main.2 offer ZERO -> DEMAND result ANY-RO T
+main.2 sent ZERO -> DEMAND result ANY-RO T
+main.1 take ZERO -> DEMAND result ANY-RO T
+main.1 offer ZERO -> DEMAND result ANY-RO T
+main.1 sent ZERO -> DEMAND result ANY-RO T
+main.0 take ZERO -> DEMAND result ANY-RO T
+main.2 take ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 sent ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer.inner.value ANY-RW T
+main.2 offer ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.2 sent ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.1 take ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.1 offer ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.1 sent ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.0 take ZERO -> DEMAND tmp.left ANY-RW T | tmp.right ANY-RW T
+main.1 take ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+wrap C2 DEMAND [ret.outer.inner ANY T] -> [DEMAND ret.outer.inner STAR T]
+wrap C2 DEMAND [wrapped.outer.inner ANY T] -> []
+wrap start ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.2 take ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.2 offer ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.2 sent ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.1 take ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.1 offer ret.outer.inner STAR T -> DEMAND arg STAR T except .unrelated
+wrap.1 sent ret.outer.inner STAR T -> DEMAND arg STAR T except .unrelated
+wrap.1 offer ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.1 sent ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.0 take ret.outer.inner STAR T -> DEMAND ret.outer.inner STAR T
+wrap.0 take ret.outer.inner STAR T -> DEMAND arg STAR T except .unrelated
+main.1 offer ZERO -> DEMAND input ANY-RW T
+main.1 sent ZERO -> DEMAND input ANY-RW T
+main.1 offer ZERO -> DEMAND arg ANY-RW T
+main.1 sent ZERO -> DEMAND arg ANY-RW T
+main.0 take ZERO -> DEMAND arg ANY-RW T
+main.0 take ZERO -> DEMAND input ANY-RW T
+main pair ZERO -> ZERO
+main pair TARGET -> ZERO
+wrap pair arg STAR T except .unrelated -> ret.outer.inner STAR T
+wrap summary ret.outer.inner STAR T -> DEMAND arg STAR T except .unrelated
+END 4 outgoingSeeds=1 nextDemand=[main=2, wrap=1] confirmed=[]
+RUN 5 FORWARD limit=4
+main.0 take ZERO -> NORMAL input.value EXACT T
+main.0 offer ZERO -> NORMAL input.value EXACT T
+main.0 sent ZERO -> NORMAL input.value EXACT T
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap C2 NORMAL [arg.value EXACT T] -> []
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+STOP 5 COMPLETE NO_DEMAND_EDGE

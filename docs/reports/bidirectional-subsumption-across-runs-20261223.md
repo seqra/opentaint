@@ -115,6 +115,9 @@ The driver below uses its configured limits.
 
 ## 3. A merge of disjoint siblings can change a later cover
 
+The [mark emitter and observer example](bidirectional-sibling-order-trace-20261223/README.md)
+includes the recorded facts for every iteration in both modes.
+
 The [driver test](../../core/opentaint-dataflow-core/opentaint-dataflow/src/test/kotlin/org/opentaint/dataflow/bidi/PassGroupingSiblingOrderTest.kt)
 uses two methods and one worker. It starts with no saved state.
 The source marks `input.value`. The exit checks `result`. Write
