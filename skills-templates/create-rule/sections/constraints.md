@@ -1,9 +1,11 @@
 - Library rules MUST have `options.lib: true` and `severity: NOTE`
-- Created source rules MUST carry the `untrusted-data-source` tag, created sink rules MUST carry their enclosing sink group's registered `*-sink` tag
+- Created source rules MUST carry the reusable source tag (`reusable_source` in `.opentaint/tracking/rules/tags.yaml`), created sink rules MUST carry their enclosing sink group's registered `*-sink` tag
 - The test joins MUST have `metadata.cwe` and `metadata.short-description`
 - In test joins, metavariable names must match across `refs` and `on` clauses or the join won't connect. Bind the tainted value to `$UNTRUSTED` in every lib source/sink rule
 - Test-join `rule` paths are relative to a ruleset root: marker rules resolve under the test project's rules, lib rules under the built-in or custom scanned rules tree
+- Use `$*X` only for a value in an AST pattern. Keep method names and types unstarred. Refer to the binding as `$X` in `focus-metavariable`, `metavariable` and join `on`
+- For a full exclusion in `pattern-not`, use the same scope as the positive pattern at the same position
 - Rule IDs must be globally unique
 - The custom lib rules go in the scanned rules tree; the test joins go only in the test project's marker rules
 - Never scan the main project model
-- Never try to edit the test project
+- Never edit the test project's samples: its `test-rules/` joins and `rule-test.yaml` entries are the only parts you write

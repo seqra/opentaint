@@ -1,1 +1,5 @@
 {% include "shared/debugging.md" %}
+
+## The model test's rule
+
+A model test traces its harness rule: pass `model-rule` as the rule and the file `.opentaint/test-projects/<batch>/model-rule.yaml` as its `--ruleset`, with `--project-model .opentaint/test-compiled/<batch>` and the batch's `--dataflow-models`.

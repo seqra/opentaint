@@ -1,85 +1,87 @@
 # Configuration
 
-OpenTaint can be configured through a configuration file or environment variables. Command-line flags always take precedence over configuration file settings and environment variables.
+You can configure OpenTaint in three ways, listed in order of precedence (highest first).
 
-## Configuration File
+1. Command-line flags
+2. Environment variables
+3. YAML file passed with `--config`
 
-Create a YAML configuration file and specify it with the `--config` flag:
+Each example runs the same scan with two Go rules and a limit of three code flows per finding.
+
+## Command-line flags
 
 ```bash
-opentaint scan --config /path/to/config.yaml /path/to/project
+opentaint scan . \
+  --timeout 30m --max-memory 16G --code-flow-limit 3 \
+  --quiet --color never --java-version 21 \
+  --rule-id go.security.sql-injection \
+  --rule-id go.security.path-traversal
 ```
 
-### Example Configuration
+## Configuration file
+
+Save the settings in `config.yaml`.
 
 ```yaml
-# Scan settings
 scan:
-  timeout: 15m
+  timeout: 30m
   max_memory: 16G
+  code_flow_limit: 3
 
-# Output (terminal-side controls)
 output:
-  debug: false   # true streams JAR output to stderr and shows debug-only fields
-  color: auto    # auto, always, never
-  quiet: false   # suppress spinners, progress bars, JAR streaming
+  debug: false
+  color: never
+  quiet: true
 
-# Java runtime settings
 java:
-  version: 23
+  version: 21
+
+rules:
+  only:
+    - go.security.sql-injection
+    - go.security.path-traversal
+  exclude: []
 ```
 
-### Available Options
+```bash
+opentaint scan --config config.yaml .
+```
 
-| Setting | Description | Default |
-|---------|-------------|---------|
-| `scan.timeout` | Analysis timeout duration | `15m` |
-| `scan.max_memory` | Maximum memory for analyzer (e.g., `8G`, `1024m`) | `8G` |
-| `output.debug` | Enable debug output (stream JAR subprocess output, show debug fields) | `false` |
-| `output.color` | Color mode: `auto`, `always`, `never` | `auto` |
-| `output.quiet` | Suppress interactive console output (spinners, progress bars, JAR streaming) | `false` |
-| `java.version` | Java version for running the analyzer | `23` |
+## Environment variables
 
-The per-run log file (`~/.opentaint/logs/<project>/<timestamp>.log`) always
-captures full JAR subprocess output regardless of these flags. They control
-only what is shown on the terminal.
-
-## Environment Variables
-
-All configuration options can also be set via environment variables with the `OPENTAINT_` prefix. Use underscores to separate nested keys:
+Use the `OPENTAINT_` prefix, replace dots with underscores, and separate rule IDs with commas.
 
 ```bash
 export OPENTAINT_SCAN_TIMEOUT=30m
 export OPENTAINT_SCAN_MAX_MEMORY=16G
-export OPENTAINT_OUTPUT_DEBUG=true
-export OPENTAINT_OUTPUT_COLOR=always
-export OPENTAINT_OUTPUT_QUIET=false
-export OPENTAINT_JAVA_VERSION=23
+export OPENTAINT_SCAN_CODE_FLOW_LIMIT=3
+export OPENTAINT_OUTPUT_QUIET=true
+export OPENTAINT_OUTPUT_COLOR=never
+export OPENTAINT_JAVA_VERSION=21
+export OPENTAINT_RULES_ONLY=go.security.sql-injection,go.security.path-traversal
 
-opentaint scan /path/to/project
+opentaint scan .
 ```
 
-## Priority Order
+## Available options
 
-Configuration values are resolved in this order (highest to lowest priority):
+| Setting | Flag | Description | Default |
+|---------|------|-------------|---------|
+| `scan.timeout` | `--timeout` | Analysis timeout | `15m` |
+| `scan.max_memory` | `--max-memory` | Maximum analyzer heap size | `8G` |
+| `scan.code_flow_limit` | `--code-flow-limit` | Maximum code flows per finding | `0` (unlimited) |
+| `output.debug` | `--debug` | Stream analyzer output and show debug details | `false` |
+| `output.color` | `--color` | Terminal colors (`auto`, `always`, or `never`) | `auto` |
+| `output.quiet` | `--quiet` | Hide progress indicators and analyzer output | `false` |
+| `java.version` | `--java-version` | Java version for builds when no system Java is available | `21` |
+| `rules.only` | `--rule-id` | Run only the listed rules | all rules |
+| `rules.exclude` | `--exclude-rule-id` | Skip the listed rules | none |
+| `skip-verify` | `--skip-verify` | Skip checksum verification of downloaded components | `false` |
 
-1. Command-line flags
-2. Environment variables
-3. Configuration file
-4. Default values
+## Selecting rules
 
-## Persistent Configuration
+Use a full rule ID such as `go/security/sql-injection.yaml:sql-injection` or its Semgrep-style ID, `go.security.sql-injection`. If several rules share a Semgrep-style ID, use the full ID to select just one.
 
-For persistent settings, create a configuration file at `~/.opentaint/config.yaml`:
+Leave `rules.only` empty to include all rules in the active rulesets. OpenTaint applies `rules.exclude` after selection. Repeat `--rule-id` or `--exclude-rule-id` to replace the corresponding list for one scan.
 
-```yaml
-scan:
-  max_memory: 16G
-  timeout: 20m
-```
-
-Then use it with every scan:
-
-```bash
-opentaint scan --config ~/.opentaint/config.yaml /path/to/project
-```
+Use `--ruleset` on the command line to load custom rule files or directories.

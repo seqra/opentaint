@@ -5,7 +5,7 @@
 """
 generate.py — the orchestrator's writing helper. Every subcommand mutates durable
 state at a fan-out join; none is read-only (use get_status.py for checks). Run with uv
-from the project root: `uv run scripts/generate.py <cmd>`.
+from the project root: `uv run <skill-dir>/scripts/generate.py <cmd>`.
 
   init                bootstrap the .opentaint tree + state.yaml from the workflow flags
   tags                refresh tracking/rules/tags.yaml from the active lib rules
@@ -25,15 +25,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
-
-from _common import (MODELS_TR, DATAFLOW, DROPPED,
+from _common import (MODELS_TR, DATAFLOW,
                      FINDINGS_TR, MODEL, PASS_THROUGH, RESULTS, RULES, RULES_TR,
                      SARIF, SINKS_TR, SOURCES_TR, TAGS, TRACKING,
                      builtin_rules_root, class_of, classified_keys,
-                     collect_lib_tags, dropped_entries, dump_yaml, fqn_base,
+                     collect_lib_tags, dropped_entries, dump_yaml, fqn_base, is_go_name,
                      git_head, ledger_verdicted_keys, load_yaml, member_key,
-                     package_of, strip_quotes)
+                     package_of, reusable_source, strip_quotes)
 
 ANALYZE_BUDGET = 20                       # methods per model batch
 ANALYZE_MISC = 6                          # roots with <= this many methods pool into one misc batch
@@ -54,14 +52,20 @@ STATE_DERIVED = ("model_commit", "build_jdk", "max_memory")   # build/scan fill 
 
 
 def cmd_init(args):
-    tags_existed = TAGS.is_file()
-    for d in INIT_DIRS:
-        d.mkdir(parents=True, exist_ok=True)
     state_path = TRACKING / "state.yaml"
     prior = load_yaml(state_path, {}) or {}
+    language = (args.language or prior.get("language") or "").lower()
+    if language == "kotlin":
+        language = "java"
+    if language not in ("java", "go"):
+        raise SystemExit("init requires --language java or --language go")
+
     resume = bool(prior)
+    refresh_tags(language, include_custom=resume)
+    for d in INIT_DIRS:
+        d.mkdir(parents=True, exist_ok=True)
     state = {"scan_level": args.scan_level, "triage_level": args.triage_level,
-             "language": args.language or prior.get("language")}
+             "language": language}
     for k in STATE_DERIVED:                       # never clobber what build/scan already learned
         state[k] = prior.get(k)
     state_path.write_text(dump_yaml(state), encoding="utf-8")
@@ -73,13 +77,11 @@ def cmd_init(args):
         runs.append({"commit": git_head(), "type": f"{args.scan_level}/{args.triage_level}"})
         hist_path.write_text(dump_yaml({"runs": runs}), encoding="utf-8")
 
-    refresh_tags(state["language"], include_custom=tags_existed)
-
     mode = "resumed (derived knobs preserved)" if resume else "fresh"
     print(f"init {mode}: scan_level={state['scan_level']} triage_level={state['triage_level']} "
           f"language={state['language']}")
     print(f"seeded {len(INIT_DIRS)} directories under .opentaint/")
-    print("next: uv run scripts/get_status.py --full")
+    print("next: uv run <skill-dir>/scripts/get_status.py --full")
     return 0
 
 
@@ -89,7 +91,7 @@ def refresh_tags(language, include_custom):
     roots = [builtin_rules_root()]
     if include_custom and RULES.is_dir():
         roots.append(RULES)
-    tags = collect_lib_tags(roots, language)
+    tags = {"reusable_source": reusable_source(language), **collect_lib_tags(roots, language)}
     TAGS.parent.mkdir(parents=True, exist_ok=True)
     TAGS.write_text(dump_yaml(tags), encoding="utf-8")
     origin = "builtin + custom" if include_custom else "builtin"
@@ -98,7 +100,7 @@ def refresh_tags(language, include_custom):
 
 def cmd_tags(args):
     state = load_yaml(TRACKING / "state.yaml", {}) or {}
-    refresh_tags(state.get("language"), include_custom=TAGS.is_file())
+    refresh_tags(state.get("language"), include_custom=True)
     return 0
 
 
@@ -113,13 +115,23 @@ def regen_plans(out_dir):
 # ---- partition: shared bin-packing ----
 
 def root_of(fqn, depth=ROOT_DEPTH):
-    segs = class_of(fqn).split(".")
-    return ".".join(segs[:depth]) if len(segs) >= depth else class_of(fqn)
+    if is_go_name(fqn):
+        segs = package_of(fqn).split("/")
+        return "/".join(segs[:depth])
+    cls = class_of(fqn)
+    segs = cls.split(".")
+    return ".".join(segs[:depth]) if len(segs) >= depth else cls
 
 
 def in_packages(cls, prefixes):
-    # dotted-boundary match: `a.b.collect` never matches a sibling `a.b.collectX`
-    return any(cls == p or cls.startswith(p + ".") for p in prefixes)
+    # boundary match: `a.b.collect` never matches a sibling `a.b.collectX`; a Go import path also
+    # covers its subpackages (`mod/sub`) and is followed by a receiver type with a dot
+    return any(cls == p or cls.startswith(p + ".") or cls.startswith(p + "/") for p in prefixes)
+
+
+def package_parts(package):
+    separator = "/" if "/" in package else "."
+    return separator, package.split(separator)
 
 
 def atomize(fqns, cap):
@@ -132,15 +144,16 @@ def atomize(fqns, cap):
         if len(items) <= cap:
             scopes.append((prefix, items))
             return
-        depth = len(prefix.split("."))
+        separator, prefix_parts = package_parts(prefix)
+        depth = len(prefix_parts)
         buckets, leaf = {}, []
         for f in items:
             pkg = package_of(f)
-            segs = pkg.split(".") if pkg else []
+            pkg_separator, segs = package_parts(pkg) if pkg else (separator, [])
             if pkg == prefix or len(segs) <= depth:
                 leaf.append(f)
             else:
-                child = ".".join(segs[: depth + 1])
+                child = pkg_separator.join(segs[: depth + 1])
                 buckets.setdefault(child, []).append(f)
         if leaf:
             scopes.append((prefix, leaf))
@@ -150,7 +163,8 @@ def atomize(fqns, cap):
     top = {}
     for f in fqns:
         pkg = package_of(f)
-        top.setdefault(pkg.split(".")[0] if pkg else class_of(f), []).append(f)
+        _, segs = package_parts(pkg) if pkg else (".", [])
+        top.setdefault(segs[0] if segs else class_of(f), []).append(f)
     for seg0, items in top.items():
         recurse(seg0, items)
     return scopes
@@ -183,7 +197,7 @@ def write_plans(plans, out_dir, prefix_id):
     paths = []
     for i, scopes in enumerate(plans, 1):
         pid = f"{prefix_id}-{i:03d}"
-        norm = {p.replace(".", "-"): sorted(v, key=lambda x: (x["method"], x.get("signature", ""))
+        norm = {p.replace(".", "-").replace("/", "-"): sorted(v, key=lambda x: (x["method"], x.get("signature", ""))
                                             if isinstance(x, dict) else x)
                 for p, v in sorted(scopes.items())}
         path = out_dir / f"{pid}.yaml"
@@ -234,7 +248,7 @@ def cmd_analyze(args):
         for r in by_root[root]:
             by_fqn.setdefault(fqn_base(r["method"]), []).append(r)
         bins = pack(atomize(sorted(by_fqn), ANALYZE_BUDGET), ANALYZE_BUDGET, ANALYZE_BUDGET)
-        prefix = root.replace(".", "-")
+        prefix = root.replace(".", "-").replace("/", "-")
         start = _root_next_index(prefix)
         for i, b in enumerate(bins):
             scopes = {}
@@ -274,6 +288,12 @@ def yaml_modules(model_yaml):
     return mods
 
 
+def yaml_go_projects(model_yaml):
+    doc = load_yaml(model_yaml, {}) or {}
+    return [str(p["projectDir"]) for p in (doc.get("goProjects") or [])
+            if isinstance(p, dict) and p.get("projectDir")]
+
+
 def is_project_class(cls, packages):
     # mirrors the engine's ProjectClasses.isModuleClass; empty packages = a project-only module
     return not packages or any(cls.startswith(p) for p in packages)
@@ -282,7 +302,7 @@ def is_project_class(cls, packages):
 CALL_RE = re.compile(r"//\s*(?:Interface)?Method\s+(\S+?)\.(<?\w+>?):(\S+)")
 
 
-def extract_usages():
+def extract_jvm_usages():
     # disassemble project classes, collect // Method / // InterfaceMethod call sites with their
     # JVM descriptor; returns (fqn, signature) pairs so an overloaded member stays disambiguated
     fqns = set()
@@ -290,7 +310,7 @@ def extract_usages():
         for entry in module_classes:
             p = MODEL / entry
             if p.is_dir():
-                classes = [str(c.relative_to(p))[:-6].replace("/", ".") for c in p.rglob("*.class")]
+                classes = [c.relative_to(p).with_suffix("").as_posix().replace("/", ".") for c in p.rglob("*.class")]
             elif p.is_file():
                 try:
                     listing = subprocess.run(["jar", "tf", str(p)], capture_output=True,
@@ -316,6 +336,38 @@ def extract_usages():
                 for owner, method, sig in CALL_RE.findall(out):
                     fqns.add((f"{owner.replace('/', '.')}#{method}", sig))
     return fqns
+
+
+def extract_go_usages():
+    helper = Path(__file__).resolve().parent / "go-usage"
+    fqns = set()
+    for entry in yaml_go_projects(MODEL / "project.yaml"):
+        p = MODEL / entry
+        if not p.is_dir():
+            raise SystemExit(f"Go project directory not found: {p}")
+        try:
+            # Select the toolchain in the project before switching to the helper module.
+            root = subprocess.check_output(["go", "env", "GOROOT"], cwd=p, text=True).strip()
+            go = Path(root) / "bin" / "go"
+            result = subprocess.run([go, "run", ".", "--dir", str(p.resolve())], cwd=helper,
+                                    stdout=subprocess.PIPE, text=True)
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise SystemExit(f"cannot run the Go usage extractor: {error}") from error
+        if result.returncode != 0:
+            raise SystemExit(f"Go usage extraction failed for {p} (see the errors above)")
+        for row in json.loads(result.stdout or "[]"):
+            fqns.add((row["method"], row["signature"]))
+    return fqns
+
+
+def extract_usages():
+    state = load_yaml(TRACKING / "state.yaml", {}) or {}
+    language = str(state.get("language") or "java").lower()
+    if language == "go":
+        return extract_go_usages()
+    if language in ("java", "kotlin"):
+        return extract_jvm_usages()
+    raise SystemExit(f"usage extraction is not implemented for language: {language}")
 
 
 def pending_packages():
@@ -547,7 +599,7 @@ def new_file_text(rid, hashes, notes):
     return (f"sarif_hashes: {fmt_list(hashes)}\n"
             f"rule_id: {rid}\n"
             f"verdict: pending\n"
-            f"notes: >\n{body}\n"
+            f"notes: |\n{body}\n"
             f"poc: pending\n")
 
 
@@ -616,7 +668,7 @@ def main():
     i = sub.add_parser("init", help="bootstrap the .opentaint tree + state.yaml from workflow flags")
     i.add_argument("--scan-level", required=True, choices=["lite", "normal", "deep"])
     i.add_argument("--triage-level", required=True, choices=["static", "dynamic"])
-    i.add_argument("--language", default=None, help="target language, determined by the orchestrator")
+    i.add_argument("--language", help="java or go (defaults to the saved language on resume)")
     i.set_defaults(func=cmd_init)
 
     t = sub.add_parser("tags", help="refresh tags.yaml from the active lib rules")

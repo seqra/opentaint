@@ -6,14 +6,14 @@ Language reference for a `rule-source` / `rule-sink` type, keyed to the body's s
 
 ### 1. Scaffold the project
 
-`rule-source` → `opentaint test rule init <project> --sources-only`; `rule-sink` → `--sinks-only`. Each scaffolds that one sub-project under `.opentaint/test-projects/<name>` with `Taint.java` (the generic `source()` / `sink()`) and the generic marker lib rules in its `test-rules/`. You are handed one side per invocation, build only that side. Pass each coordinate from the unit's `dependencies` as a `--dependency`, taking its exact version from the app's dependency management (`.opentaint/project/sources/**/pom.xml`) verbatim — including timestamped snapshots — not a guess:
+`rule-source` → `opentaint test rule init <project> --language java --sources-only`; `rule-sink` → `--sinks-only`. Each scaffolds that one sub-project under `.opentaint/test-projects/<name>` with `Taint.java` (the generic `source()` / `sink()`), the generic marker lib rules in its `test-rules/`, and an empty `rule-test.yaml`. You are handed one side per invocation, build only that side. Pass each coordinate from the unit's `dependencies` as a `--dependency`, taking its exact version from the app's dependency management (`.opentaint/project/java_<N>/sources/**/pom.xml`) verbatim — including timestamped snapshots — not a guess:
 
 ```bash
 # source side
-opentaint test rule init .opentaint/test-projects/<name> --sources-only \
+opentaint test rule init .opentaint/test-projects/<name> --language java --sources-only \
   --dependency "org.springframework:spring-webflux:6.1.0"
 # sink side
-opentaint test rule init .opentaint/test-projects/<name> --sinks-only \
+opentaint test rule init .opentaint/test-projects/<name> --language java --sinks-only \
   --dependency "org.mybatis:mybatis:3.5.13"
 ```
 
@@ -23,7 +23,7 @@ Each unit entry already records the method's `signature` (its JVM descriptor) �
 
 - positive sample — a minimal flow that must flag, with the real sink/source signature and no extra hops:
   - **sink** under test → `<Type> t = test.Taint.source(); pkg.theSink(t);` — declare the local as the sink argument's type; the generic `source()` infers it, no cast
-  - **source** under test → `var v = pkg.theSource(); test.Taint.sink(v);` — `sink` takes `Object`, so any type fits
+  - **source** under test → `<Type> v = pkg.theSource(); test.Taint.sink(v);` — `sink` takes `Object`, so any type fits
   One positive per new sink (in `sinks/`) and per new source (in `sources/`)
 - negative sample — the safe (sanitized or parameterized) variant of the same, which must not flag. Keep it realistic — prefer the library's real sanitizer or validation call when the source makes one visible — not stripped to constants
 
@@ -33,6 +33,7 @@ The samples are plain methods; their verdicts live in a `rule-test.yaml` (below)
 package test;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.Statement;
 
 // sinks/ sub-project — a SQL sink fed by the generic marker source
@@ -47,14 +48,14 @@ public class SqlSinkTest {
 
     public void safe() throws Exception {
         String input = test.Taint.source();
-        var pstmt = db.prepareStatement("SELECT * FROM users WHERE id = ?");
+        PreparedStatement pstmt = db.prepareStatement("SELECT * FROM users WHERE id = ?");
         pstmt.setString(1, input);
         pstmt.executeQuery();
     }
 }
 ```
 
-Register the verdicts — write `rule-test.yaml` at the sub-project source root (`sinks/rule-test.yaml` or `sources/rule-test.yaml`), under the sub-project's test-join `rule-id`: `java/security/<name>-sinks.yaml#<name>-sinks` for sink samples, `<name>-sources` for source samples (`<name>` = the package-kebab). The `<path>#<id>` is the rule path relative to the test-rules root plus its short id, not the full `--rule-id` used by `opentaint scan`. List each sample by `test.<Class>#<method>`:
+Register the verdicts in the scaffolded `rule-test.yaml` of the sub-project (`sinks/rule-test.yaml` or `sources/rule-test.yaml`), under the sub-project's test-join `rule-id`: `java/security/<name>-sinks.yaml#<name>-sinks` for sink samples, `java/security/<name>-sources.yaml#<name>-sources` for source samples (`<name>` = the package-kebab). The `<path>#<id>` is the rule path relative to the test-rules root plus its short id, not the full `--rule-id` used by `opentaint scan`. List each sample by `test.<Class>#<method>`:
 
 ```yaml
 tests:

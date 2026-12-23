@@ -7,6 +7,7 @@ When a positive won't pass and the suspicion is a library method on its flow dro
 ```bash
 opentaint scan --project-model .opentaint/test-compiled/<unit>/<side> \
   -o .opentaint/test-results/<unit>/<side>/diag.sarif \
+  --semgrep-compatibility-sarif=false \
   --ruleset builtin --ruleset .opentaint/rules --ruleset .opentaint/test-projects/<unit>/<side>/test-rules \
   --passthrough-models .opentaint/pass-through \
   --track-external-methods

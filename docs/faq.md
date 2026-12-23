@@ -1,41 +1,77 @@
-## FAQ
+# Frequently asked questions
+
+## Scanning a project
+
+**What is taint analysis?**
+
+Taint analysis follows data from an untrusted source to an operation where it could cause harm. For example, a report might show how a search term from an HTTP request becomes part of a SQL query.
 
 **What is OpenTaint?**
 
-OpenTaint is an open source taint analysis engine built for the AI era.. It runs inter-procedural dataflow analysis to track untrusted data across function boundaries, persistence layers, aliases, and async code. For Java and Kotlin, the analysis works on bytecode. Rules are written in a readable AST-pattern format expressive enough to describe both vulnerable and safe patterns, letting the engine analyze deeply and precisely. It catches what AST-pattern matchers miss, turns LLM agent findings into reusable rules, and scales beyond what either can do alone.
+OpenTaint is an open source taint analysis engine. It applies rules and library models across a codebase. You can turn a finding from a review into a rule and check for the same problem on every scan.
 
-**What vulnerabilities does OpenTaint detect?**
+**How does OpenTaint work in CI/CD?**
 
-It detects over 20 classes of vulnerability, including SQL injection, XSS, SSRF, SpEL injection, open redirects, path traversal, and command injection. For each finding, the report walks the full path — from the HTTP source, through method calls, async boundaries, and JPA persistence, down to the dangerous call — and ties it back to the Spring endpoint where the data entered.
+OpenTaint can check pull requests and builds before release. It produces SARIF reports for use in your pipeline. See [CI/CD integration](usage.md#cicd-integration).
+
+**Can I run the same checks locally and in CI?**
+
+Yes. The CLI uses the same engine, rules, and models as the CI integrations. You can inspect the data flows locally and verify a fix before pushing it.
+
+**What can OpenTaint detect?**
+
+The built-in rules cover more than 20 vulnerability classes, including SQL injection, cross-site scripting, server-side request forgery, path traversal, and command injection. You can add rules for patterns specific to your application.
 
 **What are AST-pattern rules?**
 
-AST-pattern rules describe the shape of vulnerable code — the same rule format Semgrep and ast-grep use, readable by humans and AI agents alike. Whole-program taint analysis is what reads them: the engine models data flow across the entire program — through function boundaries, fields, async code, and persistence layers — and follows each rule's metavariables as values moving through that flow. AST-pattern matchers stop at the syntactic match; OpenTaint keeps tracing the data through them. When a rule fires on safe code, you refine it directly.
+These rules use code patterns to describe untrusted inputs, sensitive operations, and sanitizers. OpenTaint traces how data moves between them across function calls and object fields.
 
-**Why not just use an LLM agent for security scanning?**
+Learn more about [AST patterns](rules/ast-patterns.md).
 
-You can, but LLM agents don't come with formal guarantees. Run the same prompt twice and the results may differ — there's no determinism and no way to argue about coverage. And on large codebases the bill adds up quickly: an agent burns through tokens on every file, the cost scales with codebase size, and it still can't promise it looked everywhere. OpenTaint scans the same codebase in minutes of CPU, deterministically, every run. Since AI agents can read and write its AST-pattern rules, you don't have to choose: the agent discovers, the engine applies.
+## Working with AI agents
 
-**What languages and frameworks are supported?**
+**Why use rules alongside an LLM review?**
 
-Java and Kotlin today. The engine works on bytecode, which gives it precise resolution of inheritance, generics, and library calls — including the standard library and any third-party JARs in the build classpath. Spring Boot is supported deeply, including Spring MVC, Spring Data, and the surrounding libraries. Python and Go are next on the roadmap.
+An agent can spot a project-specific problem during a review. A rule captures the pattern so subsequent scans can check every change without repeating the review or spending more tokens.
 
-**Why is OpenTaint the most thorough taint analyzer for Spring apps?**
+**Do I need an AI agent to run a scan?**
 
-It does inter-procedural data-flow analysis, following tainted data across method boundaries and through async constructs — Reactor, Spring WebFlux, and Kotlin coroutines are all modeled via data-flow models. Out of the box, it also models JPA persistence layers, so it catches stored injections where untrusted input arrives at one endpoint, gets saved to the database, and reappears in a completely different request later. Most engines treat the persistence layer as an opaque boundary; OpenTaint models it as part of the flow, linking writes in one request to reads in another.
+No. The CLI runs with the built-in rules and models. An agent can help you write additional checks for your application.
 
-**How does OpenTaint compare to Semgrep?**
+**Can OpenTaint check AI-generated code?**
 
-Semgrep's open-source engine does intra-procedural taint analysis — it tracks data within a single function. Inter-procedural analysis lives in the Pro engine, which is closed source and paid. OpenTaint ships full inter-procedural dataflow analysis — cross-endpoint flows, persistence layers, stored injections — under Apache 2.0, and it's free for any codebase, including commercial closed-source projects. Rules are written in an AST-pattern format that the engine translates into full taint configurations, and existing Semgrep rule syntax is supported so you can migrate gradually.
+Yes. The same rules apply to every change, regardless of who wrote it.
 
-**How does OpenTaint compare to CodeQL?**
+**How does application security become technical debt?**
 
-CodeQL does inter-procedural taint analysis too, but it's proprietary — free for open source projects, and gated behind a paid GitHub Advanced Security license for closed-source code. Its rules are written in QL, a domain-specific query language with its own semantics to learn. OpenTaint is fully open source with no paywall on private code, and its rules are written in an AST-pattern format that any developer or AI agent can read, write, and refine. Full inter-procedural taint analysis comes out of the box.
+When code changes faster than teams can review it, unchecked paths and unresolved issues accumulate. Capturing what reviewers learn in rules and models lets future scans check for recurring problems.
 
-**Is OpenTaint free to use?**
+## Languages and frameworks
 
-Yes. The core engine is licensed under [Apache 2.0](../LICENSE.md), and the CLI, CI integrations, and rules are licensed under [MIT](../cli/LICENSE). Free to use on any codebase, including commercial closed-source projects.
+**Which languages and frameworks does OpenTaint support?**
 
-**Can I use existing Semgrep rules?**
+OpenTaint supports Java, Kotlin, and Go, with built-in support for Spring Boot, Spring MVC, and Spring Data.
 
-OpenTaint supports Semgrep's rule format, with some restrictions and a few extensions (e.g. a taint-style join mode). The engine interprets metavariables as data values — not just syntactic placeholders — and propagates them through inter-procedural dataflow. Because of that semantic difference, the same rule can produce different findings in OpenTaint than in Semgrep.
+**How does OpenTaint analyze Spring applications?**
+
+OpenTaint can connect a finding to a Spring controller and HTTP route. It models asynchronous flows through Reactor, WebFlux, and Kotlin coroutines. It can also follow data saved through JPA in one request and read back in another.
+
+## Other tools and licensing
+
+**How does OpenTaint compare with Semgrep?**
+
+Both use code patterns to describe what to look for. OpenTaint's open source engine can follow a value across methods, endpoints, and persistence layers.
+
+**How does OpenTaint compare with CodeQL?**
+
+Both can follow data through function calls. CodeQL uses QL queries. OpenTaint uses YAML rules with code patterns and separate models for library behavior.
+
+**Is OpenTaint free for private and commercial projects?**
+
+Yes. The engine is licensed under Apache 2.0. The CLI, CI integrations, and rules use the MIT license.
+
+**Can I reuse Semgrep rules?**
+
+OpenTaint supports a subset of Semgrep syntax and adds features such as taint joins. Because OpenTaint tracks values across calls, the same rule can produce different findings.
+
+Ask other questions on [Discord](https://discord.gg/6BXDfbP4p9).

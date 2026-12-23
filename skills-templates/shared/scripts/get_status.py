@@ -7,8 +7,8 @@ get_status.py — the orchestrator's status source. Derives, from the .opentaint
 which pipeline phase is current and the exact orchestrator tasks for it; writes nothing
 (use generate.py to mutate). Run with uv from the project root:
 
-  uv run scripts/get_status.py            current stage + its orchestrator tasks
-  uv run scripts/get_status.py --full     every in-scope phase as DONE/IN_PROGRESS/PENDING
+  uv run <skill-dir>/scripts/get_status.py            current stage + its orchestrator tasks
+  uv run <skill-dir>/scripts/get_status.py --full     every in-scope phase as DONE/IN_PROGRESS/PENDING
 
 Call it at each stage boundary to decide the next move, and --full at run start / on
 resume. It lists every pending plan, batch, unit, and finding to hand out — dispatch what
@@ -16,6 +16,7 @@ it names rather than re-deriving state by hand.
 """
 import argparse
 import glob
+import json
 import os
 import subprocess
 import sys
@@ -26,8 +27,8 @@ from _common import (MODELS_TR, DATAFLOW,
                      SARIF, SINKS_TR, SOURCES_TR, TAGS, TRACKING,
                      active_lib_rules, build_done_keys, builtin_rules_root,
                      classified_keys, dropped_entries, git_head, iter_rules,
-                     load_yaml, member_key, modeled_entries, rule_tags,
-                     skipped_keys)
+                     load_yaml, member_key, modeled_entries, reusable_source,
+                     rule_tags, skipped_keys)
 
 STATE = load_yaml(TRACKING / "state.yaml", {}) or {}
 SCAN_LEVEL = STATE.get("scan_level")
@@ -140,8 +141,8 @@ def _custom_tag_issues(kind):
         for tag in sorted(t for t in rule_tags(rule) if t.endswith(suffix)):
             if tag not in known:
                 issues.append(f"{ref}: tag `{tag}` is not registered in {TAGS}")
-            if kind == "source" and tag != "untrusted-data-source":
-                issues.append(f"{ref}: reusable source rules must use `untrusted-data-source`, "
+            if kind == "source" and tag != reusable_source(language):
+                issues.append(f"{ref}: reusable source rules must use `{reusable_source(language)}`, "
                               f"not `{tag}`")
     return issues
 
@@ -149,11 +150,12 @@ def _custom_tag_issues(kind):
 def _source_tag_issues(units):
     index = _rule_index()
     issues = _custom_tag_issues("source")
+    source_tag = reusable_source(STATE.get("language"))
     for unit, doc in units:
         stages = doc.get("stages") or {}
         blocked = bool(doc.get("blocker") or stages.get("blocker"))
-        if str(doc.get("tag") or "").strip() != "untrusted-data-source":
-            issues.append(f"{unit}: source unit must use `tag: untrusted-data-source`")
+        if str(doc.get("tag") or "").strip() != source_tag:
+            issues.append(f"{unit}: source unit must use `tag: {source_tag}`")
         entries = doc.get("sources") or []
         if not entries and not blocked:
             issues.append(f"{unit}: source unit has no source entries")
@@ -165,8 +167,8 @@ def _source_tag_issues(units):
                 continue
             if ref not in index:
                 issues.append(f"{ref}: source rule does not resolve in the active rulesets")
-            elif "untrusted-data-source" not in rule_tags(index[ref]):
-                issues.append(f"{ref}: source rule must use `untrusted-data-source`")
+            elif source_tag not in rule_tags(index[ref]):
+                issues.append(f"{ref}: source rule must use `{source_tag}`")
     return issues
 
 
@@ -225,19 +227,16 @@ def _tag_pairs():
 
 
 def _missing_tag_pairs():
-    """Every reusable active source group must reach every reusable active sink group."""
+    """The reusable source group must reach every active sink group. Narrower built-in source
+    groups (Go has some) keep the joins their rules chose."""
     language = STATE.get("language")
-    used_sources, used_sinks = set(), set()
+    source = reusable_source(language)
+    used_sinks = set()
     for root in _ruleset_roots():
         for _ref, rule in active_lib_rules(root, language):
-            for tag in rule_tags(rule):
-                if tag.endswith("-source"):
-                    used_sources.add(tag)
-                elif tag.endswith("-sink"):
-                    used_sinks.add(tag)
+            used_sinks.update(tag for tag in rule_tags(rule) if tag.endswith("-sink"))
     covered = _tag_pairs()
-    return sorted((source, sink) for source in used_sources for sink in used_sinks
-                  if (source, sink) not in covered)
+    return sorted((source, sink) for sink in used_sinks if (source, sink) not in covered)
 
 
 def _pending_units(units, kind, side):
@@ -257,7 +256,7 @@ def _pending_units(units, kind, side):
 def ph_build():
     if not (MODEL / "project.yaml").is_file():
         return False, ["determine project language and write to state.yaml.language",
-                       "dispatch build-project"], None
+                       "build-project in MAIN"], None
     head, mc = git_head(), STATE.get("model_commit")
     if head is None:
         return True, [], "no git — taken as current"
@@ -266,12 +265,12 @@ def ph_build():
     if head == mc:
         return True, [], None
     return False, [f"model stale: HEAD {short(head)} != model_commit {short(mc)}",
-                   "dispatch build-project"], None
+                   "build-project in MAIN"], None
 
 
 def ph_discover():
     if not TAGS.is_file():
-        return False, ["run `scripts/generate.py tags` to restore the lib-rule tag registry"], None
+        return False, ["run `uv run <skill-dir>/scripts/generate.py tags` to restore the lib-rule tag registry"], None
     if not (TRACKING / "coverage.yaml").is_file():
         return False, ["dispatch triage-dependencies"], None
     leftover = sorted(glob.glob(str(DISCOVER_PLANS / "*.yaml")))
@@ -279,10 +278,10 @@ def ph_discover():
     if leftover:
         tasks = [f"dispatch discover-attack-surface, one per plan (cap {GLOBAL_CAP}):"]
         tasks += [f"  {p}" for p in leftover]
-        tasks.append("then run `scripts/generate.py mark-safe` to reconcile the plans")
+        tasks.append("then run `uv run <skill-dir>/scripts/generate.py mark-safe` to reconcile the plans")
         return False, tasks, None
     if not ledger:
-        return False, ["run `scripts/generate.py partition discover` to plan the used members"], None
+        return False, ["run `uv run <skill-dir>/scripts/generate.py partition discover` to plan the used members"], None
     unit_sources = {member_key(entry) for _unit, doc in load_units(SOURCES_TR)
                     for entry in (doc.get("sources") or []) if isinstance(entry, dict)}
     missing = sorted({member_key(entry) for entry in (ledger.get("source") or [])}
@@ -310,14 +309,14 @@ def ph_source_rules():
 
 
 def ph_scan():
-    if not SARIF.is_file() or scan_stale():
-        return False, ["dispatch run-scan"], None
+    if not SARIF.is_file() or not SARIF.stat().st_size or scan_stale():
+        return False, ["run-scan in MAIN"], None
     return True, [], None
 
 
 def ph_models():
     if not SARIF.is_file():
-        return False, ["dispatch run-scan"], None
+        return False, ["run-scan in MAIN"], None
     classified = classified_keys()
     uncovered = [e for e in dropped_entries() if member_key(e) not in classified]
     if uncovered:
@@ -325,11 +324,11 @@ def ph_models():
         if plans:
             tasks = [f"dispatch analyze-external-methods, one per plan (cap {GLOBAL_CAP}):"]
             tasks += [f"  {p}" for p in plans]
-            tasks.append("then run `scripts/generate.py merge-skipped` to merge the batches")
+            tasks.append("then run `uv run <skill-dir>/scripts/generate.py merge-skipped` to merge the batches")
             return False, tasks, None
         n = len({e["method"] for e in uncovered})
         return False, [f"{n} methods unclassified",
-                       "run `scripts/generate.py partition analyze` to split them into batch plans"], None
+                       "run `uv run <skill-dir>/scripts/generate.py partition analyze` to split them into batch plans"], None
     done = build_done_keys()
     terminal = skipped_keys()          # skipped/engine-issue carriers never build — don't hold the gate
     unbuilt = [(p, kind) for p, kind, m in modeled_entries()
@@ -347,7 +346,7 @@ def ph_models():
                          "create-dataflow-model: " + ", ".join(sorted(by_kind["dataflow"])))
         return False, tasks, None
     if models_dirty():
-        return False, ["models built after the last scan", "dispatch run-scan"], None
+        return False, ["models built after the last scan", "run-scan in MAIN"], None
     stuck = sorted({e["method"] for e in dropped_entries()
                     if member_key(e) in done and member_key(e) not in terminal})
     if stuck:
@@ -371,24 +370,30 @@ def ph_sink_rules():
         tasks.append("dispatch assemble-lib-rules")
         return False, tasks, None
     if rules_dirty():
-        return False, ["rules changed after the last scan", "dispatch run-scan"], None
+        return False, ["rules changed after the last scan", "run-scan in MAIN"], None
     return True, [], None
 
 
 def ph_triage():
     findings = load_findings()
     if not findings:
-        if not SARIF.is_file():
-            return False, ["dispatch run-scan"], None
-        return False, ["run `scripts/generate.py findings` to seed the finding files"], None
+        if not SARIF.is_file() or not SARIF.stat().st_size:
+            return False, ["run-scan in MAIN"], None
+        try:
+            runs = json.loads(SARIF.read_text(encoding="utf-8"))["runs"]
+            if not isinstance(runs, list) or not all(isinstance(run, dict) for run in runs):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise SystemExit(f"invalid SARIF report: {SARIF}")
+        if any(run.get("results") for run in runs):
+            return False, ["run `uv run <skill-dir>/scripts/generate.py findings` to seed the finding files"], None
     pend = [f"  {f['path']}" + ("  (reconcile)" if f["reconcile"] else "")
             for f in findings if f["verdict"] == "pending"]
     if pend:
         return False, ["dispatch analyze-findings over pending findings:"] + pend, None
     tp = sum(1 for f in findings if f["verdict"] == "TP")
-    stale = newest_mtime([Path(f["path"]) for f in findings]) > (VULN.stat().st_mtime
-                                                                 if VULN.is_file() else 0)
-    if not VULN.is_file() or stale:
+    inputs = [SARIF] + [Path(f["path"]) for f in findings]
+    if not VULN.is_file() or newest_mtime(inputs) > VULN.stat().st_mtime:
         return False, [f"rewrite .opentaint/vulnerabilities.md from the TP findings ({tp} TP)"], None
     return True, [], None
 

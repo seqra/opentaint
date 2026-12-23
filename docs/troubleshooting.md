@@ -2,121 +2,57 @@
 
 ## Build Issues
 
-> **Note:** Only Maven and Gradle projects are supported for automatic compilation.
+### Go Module Doesn't Load
 
-### Project Doesn't Compile
+Run `go build ./...` in the directory containing `go.mod`. If the project uses cgo, check that the C compiler and native libraries are installed.
 
-- Check that all project dependencies are available in your local environment
-- Ensure your `JAVA_HOME` is set to a compatible Java version for your project
-- Verify your project builds successfully with `mvn compile` or `gradle build`
+- If downloads fail, check access to your Go module proxy. The built-in models may need additional modules or a newer Go toolchain.
+- If `opentaint health --go-server` reports a missing server, run `opentaint pull`.
+- If you moved your Go installation, rebuild the cached model with `opentaint scan --recompile`. For a saved model, run `opentaint compile` again.
 
-### Missing Dependencies or Complex Build
+### Java or Kotlin Project Doesn't Compile
 
-For projects with complex build configurations, use precompiled JARs instead:
-
-```bash
-# Create a project model from compiled artifacts
-opentaint project --output ./project-model --source-root /path/to/source \
-  --classpath target/myapp.jar --package com.example
-
-# Scan the project model
-opentaint scan --project-model ./project-model
-```
-
-## Dependency Download Issues
-
-### Re-downloading Dependencies
-
-To force re-download of dependencies while keeping your configuration:
+Check that `mvn compile` or `gradle build` succeeds with the JDK your project needs. For a project that uses JDK 21, set `JAVA_HOME` before scanning.
 
 ```bash
-opentaint prune --yes
-opentaint pull
+export JAVA_HOME=/path/to/jdk-21
+opentaint scan --recompile .
 ```
 
-### Download Location
+## Missing OpenTaint components
 
-Downloaded dependencies are stored in `~/.opentaint/install/`:
-- `~/.opentaint/install/lib/opentaint-project-analyzer.jar` — Security analyzer
-- `~/.opentaint/install/lib/opentaint-project-auto-builder.jar` — Project compilation tools
-- `~/.opentaint/install/lib/rules/` — Security rules
-- `~/.opentaint/install/jre/` — Java runtime
+Run `opentaint health` to see which files the CLI uses. Use `opentaint health --rules` to print the built-in ruleset path, downloading the rules if needed. Run `opentaint pull` to download all missing components.
 
-For bundled installations (Homebrew, `opentaint-full` archives), artifacts are stored next to the binary. The `~/.opentaint/` root directory is used as a fallback cache with versioned filenames (e.g. `~/.opentaint/analyzer_<version>.jar`).
-
-## Java Runtime Issues
-
-### Wrong Java Version for Your Project
-
-If compilation fails due to Java version mismatch, set `JAVA_HOME` to match your project's requirements:
-
-```bash
-export JAVA_HOME=/path/to/java-17
-opentaint scan /path/to/project
-```
+Bundled components are next to the executable. Depending on how you installed OpenTaint, the CLI can also use `~/.opentaint/install/` or the versioned downloads in `~/.opentaint/`.
 
 ## Memory and Performance
 
-### Out of Memory During Analysis
-
-For large projects, increase the analyzer memory:
+Increase the analyzer heap if the scan runs out of memory, or extend the timeout if analysis stops early.
 
 ```bash
-opentaint scan --max-memory 16G /path/to/project
+opentaint scan --max-memory 16G .
+opentaint scan --timeout 20m .
 ```
 
-### Analysis Timeout
-
-For complex projects that take longer to analyze:
-
-```bash
-opentaint scan --timeout 20m /path/to/project
-```
-
-### Persistent Memory Settings
-
-Add to your configuration file (`~/.opentaint/config.yaml`):
-
-```yaml
-scan:
-  max_memory: 16G
-  timeout: 20m
-```
+To reuse these settings, save them in a [configuration file](configuration.md) and pass it with `--config`.
 
 ## Model Cache
 
-### Stale Cached Model
+- **Stale results** — Run `opentaint scan --recompile` after changing sources or dependencies.
+- **Compilation already in progress** — Wait for the other scan of this project to finish.
+- **Clear all cached models** — Run `opentaint prune --models`.
 
-If you've changed your project's source code and want to re-analyze, force recompilation:
+## No rules to run
 
-```bash
-opentaint scan --recompile /path/to/project
-```
-
-### "Compilation already in progress" Error
-
-This means another `opentaint scan` is currently compiling the same project. Wait for it to finish, or scan a different model directly:
-
-```bash
-opentaint scan --project-model /path/to/model
-```
-
-### Clearing the Model Cache
-
-To remove all cached project models (stored in `~/.opentaint/cache/`):
-
-```bash
-opentaint prune
-```
+Check **Rule Loading** for unknown IDs, exclusions, or rules filtered out by severity. If no rules remain, the scan exits with code 1 and leaves no SARIF report. Any previous report at the output path is removed.
 
 ## Logs and Debugging
 
-### Enable Verbose Logging
+Run `opentaint scan --debug` for verbose output. The scan summary shows the log path under `~/.opentaint/logs/`. Use `--log-file` to move the text log.
 
-```bash
-opentaint scan --debug /path/to/project
-```
+Rule and pass-through model diagnostics stay in the default log directory. The CLI prints their paths on loading problems or with `--debug`.
 
-### Common Log Locations
-
-Temporary directory is shown in output during scan execution.
+| Report | Scan | Test run, next to `test-result.json` |
+|--------|------|-------------------------------------|
+| Rules | `rule-load-report-*.json` | `rule-load-report.json` |
+| Pass-through models, when used | `passthrough-load-report-*.json` | `passthrough-load-report.json` |

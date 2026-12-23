@@ -16,17 +16,19 @@ Re-enable every module the project disables so their code lands in the model, th
 opentaint compile <project-root> -o .opentaint/project
 ```
 
-`opentaint compile` runs the project's real build, so it resolves the full dependency graph and the actual module reactor automatically — no hand-listing of dependencies or scope. Set the build toolchain the project needs first. Use this path almost always.
+Set the build toolchain the project needs first. Use this path almost always.
 
-Feedback loop: a failure here is almost always a fixable build problem, not grounds to leave this path — and the autobuilder's wrapper message is terse, so don't judge fixability from it. Reproduce the project's own build directly to surface the real error, fix it, then re-run `opentaint compile`.
+Feedback loop: a failure here is almost always a fixable build problem, not grounds to leave this path — and the autobuilder's wrapper message is terse, so don't judge fixability from it. Reproduce the project's own build directly to surface the real error, fix it, then re-run `opentaint compile` with a fresh output directory.
 
 ### 5. Manual build + `opentaint project` — last resort
 
-Only when the project's own build cannot be made to pass at all, build the artifacts by hand, then create the model from them with `opentaint project`, restricting analysis to project code. It's required to show the analyzer which code belongs to the project and which to third-party packages. Take the scope roots from what the code actually declares, not the build config or the folder layout. Verify final list of methods carefully, it's very important to list ALL third-party packages.
+Only use this path if the language reference supports it and the autobuilder cannot build the project. Build the artifacts by hand, then create the model from them with `opentaint project`, restricting analysis to project code. Take the scope roots from what the code actually declares.
 
 ### 6. Verify
 
-`.opentaint/project/project.yaml` exists, non-empty, and its module/scope entries cover every root the project's own code declares. For a multi-module project, confirm the expected module count is present. Make sure, that dependencies at `.opentaint/project/dependencies` resolved and downloaded correctly.
+`.opentaint/project/project.yaml` exists, non-empty, and its module/scope entries cover every root the project's own code declares. For a multi-module project, confirm the expected module count is present. Check `.opentaint/project/status.json` for skipped or failed builds when present.
+
+Resolve file paths in `project.yaml` against `.opentaint/project`. Each project's `relativePath` gives its original directory under the scan root.
 
 ### 7. Escalate
 

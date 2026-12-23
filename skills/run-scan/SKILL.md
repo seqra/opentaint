@@ -1,6 +1,6 @@
 ---
 name: run-scan
-description: Run an OpenTaint scan on project and produces the SARIF report. Use whenever the user asks to scan or re-scan a project
+description: Scan an OpenTaint project model and collect the SARIF report. Use for scans and rescans of a compiled project.
 license: Apache-2.0
 metadata:
   author: opentaint
@@ -16,7 +16,7 @@ Run an OpenTaint scan over the project model and collect its findings
 Provided by the caller, fall back to the default value when omitted. Ask back only when a required input is missing and has no sensible default
 
 - `project-root` (optional) — root of the target project. Opentaint keeps all analysis artifacts under the fixed `<project-root>/.opentaint/` directory, so every `.opentaint/...` path below resolves there. Default: current directory
-- `rule-ids` (optional) — full rule IDs to restrict the scan to
+- `rule-ids` (optional) — rule IDs to restrict the scan to
 - `max-memory` (optional) — a `--max-memory` value to run scan with. Default: unset (engine default `8G`)
 
 ## Workflow
@@ -28,9 +28,14 @@ Scan the pre-built model at `.opentaint/project`. Write the report to `.opentain
 ```bash
 opentaint scan --project-model .opentaint/project \
   -o .opentaint/results/report.sarif \
+  --semgrep-compatibility-sarif=false \
   --ruleset builtin --ruleset .opentaint/rules \
   --track-external-methods
 ```
+
+Omit `--ruleset .opentaint/rules` if that directory is missing.
+
+Resolve report paths against the run's `%SRCROOT%`, the model directory. For example, `go_0/main.go` points to `.opentaint/project/go_0/main.go`.
 
 - `--rule-id <full-id>` — restrict to specific executable rules (repeatable, one per input rule ID); referenced library rules remain available without listing their IDs separately. Omit to run all loaded rules
 - `--passthrough-models .opentaint/pass-through` — add when that directory exists: passThrough configs override built-ins at the rule level, a provided rule overriding a built-in only when it matches one

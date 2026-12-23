@@ -9,7 +9,8 @@ Run the diagnostic directly as a foreground, blocking command and wait for exit 
 ```bash
 opentaint test rule reachability <full-id> \
   --project-model <model-dir> \
-  -o <results-dir>/report.sarif \
+  -o <results-dir>/reachability.sarif \
+  --semgrep-compatibility-sarif=false \
   --ruleset builtin --ruleset <rules-dir>
 ```
 
@@ -26,3 +27,7 @@ opentaint test rule reachability <full-id> \
 ## Forcing an entry point (optional)
 
 When you suspect the entry method is never reached, add `--entry-points "<method-fqn>"`. A finding that appears only with it points to entry-point discovery, not dataflow. On Spring the flag is additive, not restrictive: auto-discovered endpoints stay and your method is added; you can't narrow to one method.
+
+## The model test's rule
+
+A model test traces its harness rule: pass `model-rule` as the rule and the file `.opentaint/test-projects/<batch>/model-rule.yaml` as its `--ruleset`, with `--project-model .opentaint/test-compiled/<batch>` and the batch's `--dataflow-models`.

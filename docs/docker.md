@@ -1,219 +1,101 @@
-# Docker Usage
+# Docker
 
-OpenTaint is available as a Docker image with all dependencies included. This provides a consistent, isolated environment for security analysis without requiring local installation of OpenTaint, Java, or other dependencies.
+OpenTaint is available as a [Docker image](https://github.com/seqra/opentaint/pkgs/container/opentaint). It includes the CLI, analysis components, rules, and Java and Go toolchains.
 
+## Basic scan
 
-## Quick Start
-
-Pull the image and scan a project:
-
-```bash
-docker pull ghcr.io/seqra/opentaint:latest
-
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to/output:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --output /output/results.sarif /project
-```
-
-
-## Pulling the Image
-
-The OpenTaint Docker image is available from GitHub Container Registry.
-
-Pull the latest version:
-```bash
-docker pull ghcr.io/seqra/opentaint:latest
-```
-
-Pull a specific version (recommended for reproducible builds):
-```bash
-docker pull ghcr.io/seqra/opentaint:v1.2.3
-```
-
-**Available platforms:** `linux/amd64`, `linux/arm64`
-
-
-## Running Scans
-
-### Basic Scan
-
-Mount your project directory and an output directory, then run the scan:
+Run this command from the project root. It saves `opentaint.sarif` in the current directory.
 
 ```bash
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to/output:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --output /output/results.sarif /project
+docker run --rm -v "$PWD:/project" ghcr.io/seqra/opentaint:latest \
+  opentaint scan --output /project/opentaint.sarif /project
 ```
 
-**Volume mounts explained:**
-- `/path/to/your/project:/project` - Mounts your Java project as read-only
-- `/path/to/output:/output` - Mounts a directory for the SARIF output file
+The build may need network access to download dependencies. For reproducible builds, pin the image version, for example `ghcr.io/seqra/opentaint:0.5.0`.
 
-### Scan with Custom Ruleset
+## Viewing results
 
-To use a custom ruleset, mount it as an additional volume:
+To display code snippets, mount the sources at the same path used during the scan.
 
 ```bash
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to/output:/output \
-  -v /path/to/rules:/rules \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --ruleset /rules/custom-rules.yaml --output /output/results.sarif /project
+docker run --rm -v "$PWD:/project" ghcr.io/seqra/opentaint:latest \
+  opentaint summary --show-findings --show-code-snippets /project/opentaint.sarif
 ```
 
-### Scan with Increased Memory
+## Custom rules and configuration
 
-For large projects, increase the analyzer memory:
+Use container paths for files under the project root. This example loads `config.yaml` and adds the rules in `.opentaint/rules` to the built-in ruleset.
 
 ```bash
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to/output:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --max-memory 16G --output /output/results.sarif /project
+docker run --rm -v "$PWD:/project" ghcr.io/seqra/opentaint:latest \
+  opentaint scan /project --config /project/config.yaml \
+  --ruleset builtin --ruleset /project/.opentaint/rules \
+  --output /project/opentaint.sarif
 ```
 
-### Scan with Configuration File
+For rules outside the project, add a mount such as `-v "$HOME/rules:/rules:ro"` before the image name and pass `--ruleset /rules` to the scan.
 
-Mount a configuration file to customize behavior:
+## Compile once and scan a saved model
+
+Use a saved model to try different rules without rebuilding. The report points to the source copies in the model. For paths in the original repository, scan the project directly.
+
+Compile into a new directory on the host.
 
 ```bash
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to/output:/output \
-  -v /path/to/config.yaml:/config/opentaint.yaml \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --config /config/opentaint.yaml --output /output/results.sarif /project
+docker run --rm -v "$PWD:/project" ghcr.io/seqra/opentaint:latest \
+  opentaint compile /project --output /project/.opentaint/project
 ```
 
-### Two-Step Workflow: Compile and Scan
-
-For more control over the analysis process, you can separate the compilation and scanning steps. This is useful when you want to:
-- Reuse a compiled database for multiple scans with different rulesets
-- Debug compilation issues separately from scanning
-- Share compiled databases across team members
-
-**Step 1: Compile the project**
+Scan the model with the same image. The report appears in `.opentaint/project/opentaint.sarif`.
 
 ```bash
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint compile --output /output/database /project
+docker run --rm -v "$PWD/.opentaint/project:/model" ghcr.io/seqra/opentaint:latest \
+  opentaint scan --project-model /model
 ```
 
-**Step 2: Scan the compiled database**
-
-```bash
-docker run --rm \
-  -v /path/to/database:/database \
-  -v /path/to/output:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --output /output/results.sarif /database
-```
-
-## Viewing Results
-
-After the scan completes, the SARIF file will be available in your output directory. View the summary from the command line:
-
-```bash
-docker run --rm \
-  -v /path/to/output:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint summary --show-findings /output/results.sarif
-```
-
-For more ways to view and analyze results, see [View and Analyze Results](../README.md#view-and-analyze-results) in the main documentation.
-
-
-## Image Details
-
-- **Base:** Pre-configured with all OpenTaint dependencies
-- **Working directory:** `/home/opentaint`
-- **Pre-installed components:**
-  - OpenTaint CLI
-  - OpenTaint autobuilder and analyzer JARs
-  - Security rules
-  - Java runtime (Temurin JDK)
-
-
-## CI/CD Examples
+## CI/CD examples
 
 ### GitHub Actions
 
+We recommend the [OpenTaint GitHub Action](https://github.com/seqra/opentaint/tree/main/github). It handles SARIF uploads and combines results from multiple projects into a single run for GitHub code scanning.
+
+For a single project, you can also run the Docker image directly.
+
 ```yaml
+on: workflow_dispatch
+
 jobs:
   security-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     container:
       image: ghcr.io/seqra/opentaint:latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Run OpenTaint scan
-        run: opentaint scan --output results.sarif .
-
-      - name: Upload SARIF results
-        uses: github/codeql-action/upload-sarif@v3
+      - uses: actions/checkout@v6
+      - run: opentaint scan --output opentaint.sarif .
+      - uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: results.sarif
+          sarif_file: opentaint.sarif
 ```
 
-> **Note:** For a more streamlined GitHub integration, consider using the dedicated [GitHub Action](https://github.com/seqra/opentaint/tree/main/github).
-
 ### GitLab CI
+
+This job saves the SARIF report as a pipeline artifact. You can also use the [GitLab template](https://github.com/seqra/opentaint/tree/main/gitlab).
 
 ```yaml
 opentaint-scan:
   image: ghcr.io/seqra/opentaint:latest
   script:
-    - opentaint scan --output results.sarif .
+    - opentaint scan --output opentaint.sarif .
   artifacts:
     paths:
-      - results.sarif
-    reports:
-      sast: results.sarif
+      - opentaint.sarif
 ```
-
-> **Note:** For a more streamlined GitLab integration, see [GitLab template](https://github.com/seqra/opentaint/tree/main/gitlab).
-
 
 ## Troubleshooting
 
-### Permission Issues
-
-If you encounter permission errors when writing output files, ensure the output directory exists and is writable:
-
-```bash
-mkdir -p /path/to/output
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to/output:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --output /output/results.sarif /project
-```
-
-### Verbose Logging
-
-Enable debug logging to troubleshoot issues:
-
-```bash
-docker run --rm \
-  -v /path/to/your/project:/project \
-  -v /path/to/output:/output \
-  ghcr.io/seqra/opentaint:latest \
-  opentaint scan --debug --output /output/results.sarif /project
-```
-
-### View Available Commands
-
-```bash
-docker run --rm ghcr.io/seqra/opentaint:latest opentaint --help
-docker run --rm ghcr.io/seqra/opentaint:latest opentaint scan --help
-```
+- **Permission denied** — Check that the container can write to the mounted output directory.
+- **Out of memory** — Increase the container memory limit and set the analyzer heap with `opentaint scan --max-memory 16G /project`.
+- **Build or scan failed** — Add `--debug` to the scan command.
