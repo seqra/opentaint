@@ -23,6 +23,17 @@ Provided by the caller, fall back to the default value when omitted. Ask back on
 - `unit` (required) — the `<package-kebab>` identifying the unit. Its spec and tracking are in `.opentaint/tracking/rules/<side>/<unit>.yaml`; its test project is `.opentaint/test-projects/<unit>/<side>` and its compiled model `.opentaint/test-compiled/<unit>/<side>`
 - `fix-target` (optional) — a created rule `<path>#<id>` the main scan flagged, plus the false positive or false negative to correct. When set, narrow or broaden that one rule instead of authoring from the unit
 
+## References
+
+The [Java](references/java.md) and [Go](references/go.md) guides follow the workflow below. Consult the other references as needed.
+
+- [Writing rules](references/rules/writing-rules.md) — rule structure, examples and validation
+- [AST patterns](references/rules/ast-patterns.md) — Java and Go syntax, metavariables and ellipses
+- [Pattern clauses](references/rules/rule-pattern-clauses.md) — YAML operators, constraints and joins
+- [Star operator](references/rules/star-operator.md) — how `$X` and `$*X` differ for nested fields
+- [Rule metadata](references/rules/rule-metadata.md) — IDs, messages, severity, tags and options
+- [Debugging](references/debugging.md) — diagnostic reports for failing tests
+
 ## Workflow
 
 ### 1. Check existing coverage
