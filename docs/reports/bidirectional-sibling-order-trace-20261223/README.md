@@ -139,7 +139,10 @@ the point before the parent arrived.
 | `ret.outer.inner.value.* → D arg.value.*` | `arg.value.* → ret.outer.inner.value.*` | Direct only |
 
 Each run sends one source seed to F5. The missing pair is the
-difference that matters at the call.
+difference that matters at the call. The [summary checks](pick-order.md#can-the-parent-replace-the-child-summary)
+show that the parent copies every suffix the child copies. The extra
+row adds no result to this B4 caller. Its entry at `arg.value`
+allows F5 to start `wrap`.
 
 ### F5 · Field limit 4
 
