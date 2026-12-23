@@ -1,6 +1,6 @@
 {
   "name": "appsec-workflow",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "Find application-specific vulnerabilities with whole-program static taint analysis and write rules and dependency models for future scans",
   "author": {
     "name": "Seqra"
