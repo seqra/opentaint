@@ -1,0 +1,6 @@
+// Add the counterexample only to the requested Gradle invocation.
+def exampleDir = initscript.sourceFile.parentFile
+gradle.projectsEvaluated {
+    def dataflow = gradle.rootProject.findProject(':opentaint-dataflow')
+    if (dataflow != null) dataflow.kotlin.sourceSets.test.kotlin.srcDir(exampleDir)
+}

@@ -1,0 +1,73 @@
+CASE lines R
+RUN 1 FORWARD limit=1
+main.1 take ZERO -> NORMAL input.value EXACT T
+main.6 take ZERO -> DEMAND result ANY-RW T
+main.6 take ZERO -> DEMAND result ANY-RW T
+wrap pair ret.outer ANY-RW T -> arg STAR T
+END 1 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 2 BACKWARD limit=1
+wrap pair arg ANY-RW T -> ret.outer STAR T
+END 2 outgoingSeeds=1 nextDemand=[main=2, wrap=1] confirmed=[]
+RUN 3 FORWARD limit=2
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap C2 NORMAL [arg.value EXACT T] -> [NORMAL arg.value EXACT T]
+main.6 take ZERO -> DEMAND result ANY-RW T
+main.6 take ZERO -> DEMAND result ANY-RW T
+wrap pair ret.outer.inner ANY-WO T -> arg.value EXACT T
+END 3 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 4 BACKWARD limit=3
+main.5 sent ZERO -> DEMAND tmp.left ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer.inner.value ANY-RW T
+main.2 sent ZERO -> DEMAND wrapped.outer.inner.value ANY-RW T
+main.2 stored ZERO -> DEMAND wrapped.outer.inner.value ANY-RW T
+wrap C2 DEMAND [ret.outer.inner.value ANY T] -> [DEMAND ret.outer.inner.value STAR T]
+main.4 sent ZERO -> DEMAND tmp.right ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 sent ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 stored ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+wrap C2 DEMAND [ret.outer.inner ANY T] -> [DEMAND ret.outer.inner STAR T]
+main.0 take ZERO -> DEMAND input ANY-RW T
+wrap pair arg STAR T except .unrelated -> ret.outer.inner STAR T
+wrap pair arg.value STAR T -> ret.outer.inner.value STAR T
+END 4 outgoingSeeds=1 nextDemand=[main=2, wrap=2] confirmed=[]
+RUN 5 FORWARD limit=4
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap C2 NORMAL [arg.value EXACT T] -> [NORMAL arg.value EXACT T]
+main.6 take ZERO -> NORMAL result.value EXACT T
+main.6 take ZERO -> NORMAL result EXACT T
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+STOP 5 COMPLETE NO_DEMAND_EDGE
+CASE lines L
+RUN 1 FORWARD limit=1
+main.1 take ZERO -> NORMAL input.value EXACT T
+main.6 take ZERO -> DEMAND result ANY-RW T
+main.6 take ZERO -> DEMAND result ANY-RW T
+wrap pair ret.outer ANY-RW T -> arg STAR T
+END 1 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 2 BACKWARD limit=1
+wrap pair arg ANY-RW T -> ret.outer STAR T
+END 2 outgoingSeeds=1 nextDemand=[main=2, wrap=1] confirmed=[]
+RUN 3 FORWARD limit=2
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap C2 NORMAL [arg.value EXACT T] -> [NORMAL arg.value EXACT T]
+main.6 take ZERO -> DEMAND result ANY-RW T
+main.6 take ZERO -> DEMAND result ANY-RW T
+wrap pair ret.outer.inner ANY-WO T -> arg.value EXACT T
+END 3 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 4 BACKWARD limit=3
+main.5 sent ZERO -> DEMAND tmp.right ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 sent ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.2 stored ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+wrap C2 DEMAND [ret.outer.inner ANY T] -> [DEMAND ret.outer.inner STAR T]
+main.4 sent ZERO -> DEMAND tmp.left ANY-RW T
+main.2 offer ZERO -> DEMAND wrapped.outer.inner.value ANY-RW T
+main.2 stored ZERO -> DEMAND wrapped.outer.inner ANY-RW T
+main.0 take ZERO -> DEMAND input ANY-RW T
+wrap pair arg STAR T except .unrelated -> ret.outer.inner STAR T
+END 4 outgoingSeeds=1 nextDemand=[main=2, wrap=1] confirmed=[]
+RUN 5 FORWARD limit=4
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap C2 NORMAL [arg.value EXACT T] -> []
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+STOP 5 COMPLETE NO_DEMAND_EDGE

@@ -17,4 +17,20 @@ theorem measured :
     (pE r [h] T).n ∈ observe first ∧ (pE r [] T).n ∈ observe first ∧
     observe reverseOrder = [] := by decide
 #print axioms measured
+
+def reordered := [[left], [right]]
+
+/-- Each branch sends a separate packet. Only their order changes. -/
+theorem arrival :
+    before scalar = [right, left] ∧ before reordered = [left, right] ∧
+    schedule scalar [toRight,toLeft] = decodeTrace first ∧
+    schedule reordered [toRight,toLeft] = decodeTrace reverseOrder ∧
+    (current first).1 = (current reverseOrder).1 ∧
+    before first = [child, parent] ∧ before reverseOrder = [parent] ∧
+    guidance (before first) = [childPair, parentPair] ∧
+    guidance (before reverseOrder) = [parentPair] ∧
+    c2Pj f5 (guidance (before first)) actual = [actual] ∧
+    c2Pj f5 (guidance (before reverseOrder)) actual = [] ∧
+    (pE r [] T).n ∈ observe first ∧ observe reverseOrder = [] := by decide
+#print axioms arrival
 end ApSpec.SubsumptionAcrossRuns.Trace

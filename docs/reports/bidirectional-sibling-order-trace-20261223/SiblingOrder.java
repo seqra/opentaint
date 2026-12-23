@@ -28,7 +28,11 @@ public final class SiblingOrder {
         return right ? tmp.right : tmp.left;
     }
 
-    static Box example(boolean right) {
+    static Box pickReordered(Box tmp, boolean right) {
+        return !right ? tmp.left : tmp.right;
+    }
+
+    static Box prepare() {
         Box input = new Box();
         input.value = new Box();
         markEmitter(input.value);
@@ -37,12 +41,14 @@ public final class SiblingOrder {
         Box tmp = new Box();
         tmp.right = wrapped.outer.inner;
         tmp.left = wrapped.outer.inner.value;
-        return pick(tmp, right);
+        return tmp;
     }
 
     public static void main(String[] args) {
+        Box tmp = prepare();
         for (boolean right : new boolean[] {false, true}) {
-            Box result = example(right);
+            Box result = pick(tmp, right);
+            if (result != pickReordered(tmp, right)) throw new AssertionError("Different references");
             boolean observed = markObserver(result);
             if (!observed || result.markedT == right) throw new AssertionError();
             System.out.println((right ? "right" : "left") + "  T at "

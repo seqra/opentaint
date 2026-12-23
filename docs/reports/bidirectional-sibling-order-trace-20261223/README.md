@@ -5,6 +5,10 @@ confirms the rule `result` in F5. The grouped engine finishes F5 with
 an empty report. Both runs receive the exact mark at the call in F5.
 Only the direct run starts `wrap`.
 
+**Grouping is optional for this loss.** With grouping off, reversing
+the arms of `pick` and negating its condition gives the same values
+and a different final report. See the [two branch orders](pick-order.md).
+
 [Runnable Java example](SiblingOrder.java) · [Direct fact trace](direct.txt) ·
 [Grouped fact trace](grouped.txt) · [Analyzer test](../../../core/opentaint-dataflow-core/opentaint-dataflow/src/test/kotlin/org/opentaint/dataflow/bidi/PassGroupingSiblingOrderTest.kt)
 
