@@ -1,5 +1,16 @@
 # Current proof status
 
+## Subsumption across runs, 23 December 2026
+
+[SubsumptionAcrossRuns](lean/ApSpec/SubsumptionAcrossRuns.lean) proves
+that a same-mark RW ANY parent preserves every local claim in this
+case. It classifies when a covered child supplies an additional C2
+start in the position model. The
+[driver test and report](../docs/reports/bidirectional-subsumption-across-runs-20261223.md)
+show a failure of P8 even with the publication repair. A merge of
+disjoint siblings changes the order of a later parent and child.
+The child start disappears before handoff. Keep grouping off.
+
 ## FLOW publication after compaction, 23 December 2026
 
 The [publication proposal](flow-publication.md) keeps the current

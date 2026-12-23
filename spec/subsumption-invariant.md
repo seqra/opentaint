@@ -151,6 +151,11 @@ cover, joins, SA, HZ1. The law is the engine insert; H1 and H6 check it.
 
 Blurb: what to prove for a new rule, how to prove each part, and when the rule counts as proved.
 
+The [cross-run analysis](../docs/reports/bidirectional-subsumption-across-runs-20261223.md)
+shows why P8 below can also apply to two DEMAND leaves of the
+same kind and layer. A covered RW ANY child can supply a start that
+the parent cannot supply. The one-run claim theorem still holds.
+
 ### 3.1 The proof obligations
 
 A new rule `R` changes one or more hypotheses of T5. Each obligation below discharges one of them. Do the obligations
