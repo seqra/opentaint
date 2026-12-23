@@ -552,13 +552,13 @@ The sink keeps its whole-object expectation — the any-field check is still gen
 
 ### Coinciding positive and negative occurrences
 
-When a positive and a negative pattern select the same position, the scopes should agree:
+When a positive and a negative pattern select the same position, the result depends on the scope of each occurrence.
 
 | Positive | Negative | Result |
 |---|---|---|
 | `$X` | `$X` | full structural exclusion |
 | `$*X` | `$*X` | full structural exclusion |
-| `$*X` | `$X` | full structural exclusion, plus a non-fatal rule-load diagnostic |
+| `$*X` | `$X` | exclude the base value, keep the nested-field scope |
 
 Example of the third row:
 
@@ -576,7 +576,7 @@ patterns:
       }
 ```
 
-In principle the mismatched pair could mean "exclude the base arm but keep nested-field taint", but that scoped complement is not supported. The combination behaves as full exclusion — identical to writing `$*INPUT` in the negative — and the loader reports a non-fatal diagnostic so the mismatch is visible. The rule still loads. Write the same scope in both occurrences when full exclusion is intended; do not rely on the diagnostic appearing for every position (some negative positions are resolved before the check runs).
+For a parameter annotated with `@PathVariable`, the negative pattern excludes the base value of `$INPUT` and leaves the nested-field scope in place. To exclude both, write `$*INPUT` in the negative pattern too.
 
 The ordinary rule for negatives is unchanged: they constrain the surrounding positive matches. A fresh metavariable may narrow a re-description of the producing events; a separate event must use a value bound by the producer. Star does not introduce a new metavariable domain. See [negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains).
 

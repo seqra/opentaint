@@ -10,6 +10,8 @@
 
 ### 4. Autobuilder
 
+`opentaint compile` runs the project's real build, so it resolves the full dependency graph and the actual module reactor automatically — no hand-listing of dependencies or scope.
+
 Set `JAVA_HOME` to the JDK the build needs before running `opentaint compile`: the `build-hints` JDK if the orchestrator supplied one, else the version the project declares
 
 Reproduce the project's own build directly to surface the real error the autobuilder's terse wrapper hides:
@@ -43,7 +45,7 @@ Multi-module: repeat `--classpath` and `--package` per module.
 
 ### 6. Verify
 
-For every entry in `javaProjects`, check the package and module roots and the JARs listed under `dependencies`. In a portable model each project has a separate `java_<N>/` directory. A Maven or Gradle build can contain several modules.
+For every entry in `javaProjects`, check `sourceRoot`, the module roots and the JARs listed under `dependencies`. In a portable model each project has a separate `java_<N>/` directory. A Maven or Gradle build can contain several modules.
 
 ## Constraints
 

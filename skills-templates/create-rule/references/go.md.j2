@@ -10,6 +10,8 @@ Built-in Go lib rules live under `go/lib/`, their joins under `go/security/`; pr
 
 ### 2. Author the library rules
 
+Go does not support a nested AST `pattern` in `metavariable-pattern`. For syntax and examples, see [Go AST patterns](https://github.com/seqra/opentaint/blob/main/docs/rules/ast-patterns.md#go-ast-pattern-specialization) and [pattern clauses](https://github.com/seqra/opentaint/blob/main/docs/rules/rule-pattern-clauses.md).
+
 Go lib rules are `mode: taint` rules. Guard each with `pattern-inside: import "<import/path>"`: the pattern then names the package by that import, and an unguarded `lib.F` matches any package named `lib`. Match a method by its declared receiver type — `($R : *http.Request).FormValue($K)` for a pointer receiver, `($H : http.Header).Get($K)` for a value one.
 
 Custom source library rule (`.opentaint/rules/go/lib/acme-web-request.yaml`):

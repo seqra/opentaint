@@ -1,6 +1,6 @@
 ### 1. Check existing coverage
 
-Browse the built-in library rules and `.opentaint/rules` to determine whether one already matches each unit entry. When one does, do not author a duplicate: set its `rule_id` in `.opentaint/tracking/rules/<side>/<unit>.yaml` to `<relative-yaml-path>#<rule-id>`. This string is tracking bookkeeping only. Do not add a `rule` reference to any production rule, production joins remain tag-based and are written later. The following command prints the built-in rules root path. Browse both roots using the language reference and search by the entry's exact language-specific identifier:
+Browse the built-in library rules and `.opentaint/rules` to determine whether one already matches each unit entry. When one does, do not author a duplicate: set its `rule_id` in `.opentaint/tracking/rules/<side>/<unit>.yaml` to `<relative-yaml-path>#<rule-id>`. This string is tracking bookkeeping only. Do not add a `rule` reference to any production rule, production joins remain tag-based and are written later. The following command prints the built-in rules root path. Browse both roots using `references/<language>.md` and search by the entry's exact language-specific identifier:
 
 ```bash
 opentaint health --rules

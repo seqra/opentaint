@@ -69,7 +69,7 @@ This skill writes only each finding's `verdict` and the reasoning appended to `n
 
 ```yaml
 sarif_hashes: [aNU1msXpp8fqmyiS, ENslnE8T+kLIXGRN]
-rule_id: <language>.security.sql-injection
+rule_id: <language>/security/sql-injection.yaml:sql-injection
 verdict: TP
 notes: |
   <analyzer report for these results — seeded from the scan>

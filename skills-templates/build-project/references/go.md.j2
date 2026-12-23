@@ -9,7 +9,7 @@
 
 ### 4. Autobuilder
 
-The autobuilder copies the sources to `go_<N>/` without building them. Check the build in each module directory before running `opentaint compile`.
+The autobuilder records the toolchain and copies each module to `go_<N>/`. The analyzer loads the packages during the scan. Check the build in each module directory before running `opentaint compile`.
 
 ```bash
 go build ./...
