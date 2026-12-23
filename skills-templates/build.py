@@ -55,21 +55,9 @@ def build_skill(skill_dir, src_root, out_root, context):
     copy_verbatim(skill_dir / "scripts", out / "scripts")
 
     # references: render *.md.j2 -> *.md (so a reference can pull shared/ partials and version),
-    # copy everything else verbatim.
+    # bundle linked directories and copy everything else verbatim.
     render_references(skill_dir, out / "references", env, context)
-    if name == "create-rule":
-        bundle_rule_docs(src_root.resolve().parent / "docs" / "rules", out / "references" / "rules")
     return name
-
-
-def bundle_rule_docs(src, dst):
-    dst.mkdir(parents=True, exist_ok=True)
-    for doc in src.iterdir():
-        if doc.suffix == ".md":
-            text = doc.read_text(encoding="utf-8")
-            # Keep link text for guides outside the standalone skill.
-            text = re.sub(r"\[([^\]\n]+)\]\(\.\./[^)\n]+\)", r"\1", text)
-            (dst / doc.name).write_text(text, encoding="utf-8")
 
 
 def copy_verbatim(src, dst):
@@ -77,6 +65,21 @@ def copy_verbatim(src, dst):
         shutil.rmtree(dst)
     if src.is_dir():
         shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+
+
+def copy_linked_references(src, dst):
+    copy_verbatim(src, dst)
+    root = dst.resolve()
+    for doc in dst.rglob("*.md"):
+        # Keep the label when a link points outside the bundled guides.
+        def local_link(match):
+            target = doc.parent / match[2].split("#", 1)[0]
+            return match[0] if target.resolve().is_relative_to(root) else match[1]
+
+        text = doc.read_text(encoding="utf-8")
+        local = re.sub(r"\[([^\]\n]+)\]\((\.\./[^)\n]+)\)", local_link, text)
+        if local != text:
+            doc.write_text(local, encoding="utf-8")
 
 
 def render_references(skill_dir, dst, env, context):
@@ -90,7 +93,9 @@ def render_references(skill_dir, dst, env, context):
         if "__pycache__" in f.parts:
             continue
         rel = f.relative_to(src)
-        if f.is_dir():
+        if f.is_symlink() and f.is_dir():
+            copy_linked_references(f, dst / rel)
+        elif f.is_dir():
             (dst / rel).mkdir(parents=True, exist_ok=True)
         elif f.suffix == ".j2":
             target = (dst / rel).with_suffix("")
