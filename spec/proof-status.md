@@ -1,8 +1,21 @@
 # Current proof status
 
+## Grouping and summary publication, 23 December 2026
+
+The [investigation](../docs/reports/bidirectional-star-grouping-20261223.md)
+gives a five-run counterexample with two sibling fields.
+[GroupingPublication](lean/ApSpec/GroupingPublication.lean) checks that the
+annotated input and final summary agree. The current delta can still be
+empty. Computing the delta after the rebuild gives equal delivery by
+membership for equal final rows in the selected model.
+[StarGrouping](lean/ApSpec/StarGrouping.lean) checks a separate experiment
+with C2 and C5. It recovers the first example with the parent alone and
+shows a later difference in field limits. The driver tests and Lean
+proofs cover different parts of the argument. Grouping stays off.
+
 ## Order-independent propagation of backward demand, 22 December 2026
 
-The [proposal](order-independent-propagation.md) separates what a point
+The [deferred proposal](order-independent-propagation.md) separates what a point
 stores from what it must send. The [three Lean modules](order-independent-propagation.md#6-proof-coverage)
 prove delivery for the selected members, equivalence of the two history
 representations and a bound on extra sends. The executable example

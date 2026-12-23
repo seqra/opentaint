@@ -1,16 +1,18 @@
 # Order-independent propagation of backward demand
 
-**Proposal for `5370bc25d`, 22 December 2026.** This is a correctness
-change. The Kotlin engine still uses the current rule. Keep pass
-grouping off. The change applies at one type of producer point.
-It does not establish order independence of the whole driver.
+**Deferred on 23 December 2026.** Keep the current subsumption rule.
+The [follow-up investigation](../docs/reports/bidirectional-star-grouping-20261223.md)
+recovers the five-run result using the parent alone in an experiment.
+It also gives a counterexample with two siblings. Sending a covered
+child cannot fix that case. No production change is selected here.
 
-**Decision.** Keep the compact tree for storage. Send every explicitly
+**Original proposal for `5370bc25d`, 22 December 2026.** Keep the compact
+tree for storage. Send every explicitly
 offered path and mark in §2 to the successors, even if an ancestor
 already covers it. Remember which members the point has sent. Keep
 each ordinary delta. Never expand a parent to possible descendants.
 
-## 1. Why the point needs a delivery rule
+## 1. Why the order of delivery matters
 
 The [five-run test](../docs/reports/bidirectional-grouping-safety-20261222.md#one-merge-changes-the-final-report)
 uses `p = outer.inner` and `v = value`. F1 and F3 cut a three-field

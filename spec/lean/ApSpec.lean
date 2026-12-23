@@ -231,3 +231,5 @@ import ApSpec.FocusImpl
 import ApSpec.TreeRefinement
 import ApSpec.TreeImplementation
 import ApSpec.PointDeliveryWitness
+import ApSpec.StarGrouping
+import ApSpec.GroupingPublication

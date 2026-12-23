@@ -6,6 +6,8 @@ The [implementation report](../docs/reports/bidirectional-tree-invariance-202612
 records the results on `0679dcccf`. A, R and C are active. G was
 withdrawn because the next run received different demand rows.
 The Lean models in §7 check the local algorithms.
+The [sibling counterexample](../docs/reports/bidirectional-star-grouping-20261223.md)
+shows why the final summary alone cannot establish safe publication.
 
 A tree denotes a set of annotated paths. The correctness reference
 sends the same paths individually. Fix admission, row application

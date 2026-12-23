@@ -142,13 +142,14 @@ Count the operations actually avoided and measure the remaining B6
 time. Stop if preserving delivery removes the gain. Any change to
 which covered paths must generate demand needs its own semantic design.
 
-**Separate correctness proposal.** The
-[propagation spec](../../spec/order-independent-propagation.md)
-keeps the compact point store and sends explicitly offered backward
-demand paths even when a parent covers them. The Lean example checks
-both orders and one packed input. The current direct engine fails
-the parent-first case. Check the native driver, source seeds, records,
-later handoffs and cost before extending the rule to more paths.
+**Follow-up on 23 December.** Defer the
+[extra delivery rule](../../spec/order-independent-propagation.md).
+The [sibling counterexample](../reports/bidirectional-star-grouping-20261223.md)
+loses a confirmed result even though neither field covers the other.
+First check that every new FLOW member in the final summary reaches
+existing subscribers after the store rebuild. Run `PassGroupingSiblingTest`
+with one stage and separate stages. Both must confirm `output` at F5.
+Keep entry admission and the C5 field limit as a separate proof obligation.
 
 ## 5. Avoid unnecessary call plan construction
 
