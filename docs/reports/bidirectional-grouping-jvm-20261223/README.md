@@ -14,6 +14,12 @@ an entry. The [root cleaner report](../bidirectional-cleaner-getter-soundness-ga
 documented this gap on 17 November, and `CleanerGetterAdmissionSoundnessTest`
 pins it. Grouping removes the extra child row that sometimes hides it.
 
+**Update, later on 23 December: the defect is fixed.** Rule RT1 changes C2 for
+concrete STAR entries. All 12 programs now confirm the flow, with and without
+grouping. The [fix report](../bidirectional-star-entry-region-20261223.md) also
+corrects section 6: Stirling-PDF has the same trigger. The sections below
+describe the engine before the fix.
+
 **The repair selected in November is not sufficient.** It closes the
 November program. It does not close `scrubbed`, `stored` or `fields`.
 With that repair active, grouping loses more programs than before.
@@ -122,9 +128,9 @@ mark at `x.value.inner.value`.
 
 C2 assumes that a `$` start also serves the fields below it by object
 identity. This is the "covered or served" contract
-[C2K](../../../spec/any-kinds.md#L659). It holds when a FLOW row carries the
+[C2K](../../../spec/any-kinds.md#L660). It holds when a FLOW row carries the
 mark. The exact cleaner removes T from that row. Question
-[B23 (2)](../../../spec/any-kinds.md#L2255) of the kinds specification asks
+[B23 (2)](../../../spec/any-kinds.md#L2313) of the kinds specification asks
 if a `$` start for a concrete mark serves such a region. These programs
 answer: **not when the FLOW row excludes the mark**.
 
@@ -206,9 +212,14 @@ loss from a delay. Each cell gives separate / grouped.
 rates say nothing about real projects. Sources are exact; there is no
 `[any-taint]` source, loop or recursion. Two of 107 programs in the
 general family (seeds 7003 and 7024) miss a flow in every mode without
-a cleaner. I did not trace them.
+a cleaner. The [fix report](../bidirectional-star-entry-region-20261223.md#6-four-other-defects)
+traces them to a copy of one mark.
 
 ## 5. The wide rule is a diagnosis, not a fix
+
+The [landed rule RT1](../bidirectional-star-entry-region-20261223.md#3-the-fix) gives
+starts in the same region, but only at STAR entries, inside their exclusion,
+and at the first field below the entry. It does not have the problems below.
 
 I ran the 2,866 tests of `org.opentaint.dataflow.bidi` with each switch.
 
@@ -228,6 +239,12 @@ The wide run was made before the November repair switch existed. That
 switch was off in it.
 
 ## 6. Stirling-PDF: a different class
+
+> **Corrected on 23 December.** "A different class" is wrong. The engine
+> generates an exact cleaner for each user rule that assigns a mark, so the
+> two Stirling-PDF methods have the same trigger. I also ran Stirling-PDF
+> again: all lost starts are inside starts that stay. See the
+> [fix report](../bidirectional-star-entry-region-20261223.md#4-why-stirling-pdf-lost-no-finding).
 
 I checked the 37 demand rows that [grouping removed](../bidirectional-grouping-safety-20261222.md#what-changed-when-only-those-rows-were-removed)
 against the recorded rows that remained ([all rows](stirling-rows.txt)).

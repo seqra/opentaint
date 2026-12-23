@@ -13,8 +13,13 @@ with legal rules loses a confirmed result with G. The cause is concrete
 STAR admission after an exact cleaner, a known gap that also loses
 results without G. The November cleaner repair does not close it.
 The FLOW publication fix changed no report in the JVM search. The
-prototype is on `proto/grouping-jvm-20261223`. A rule for this entry must
-be selected before G is considered again.
+prototype is on `proto/grouping-jvm-20261223`.
+
+[Rule RT1](../../reports/bidirectional-star-entry-region-20261223.md) fixes the
+entry (spec [any-kinds §4.7](../../../spec/any-kinds.md)). The hand-off cover
+HZ1 now compares protected rows, so OWASP Benchmark still ends in F7. The known losses are
+gone, with and without G. The project gates for G must run again on the
+corrected engine. G remains off.
 
 ## 22 December 2026
 

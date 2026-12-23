@@ -1,0 +1,44 @@
+Programs with a true flow that is not confirmed. "before" = engine at 69d96fedc, "RT1" = landed files.
+Seeds: joined 400000+, joined2 410000+, clean2 420000+, cleanb 430000+, write2 440000+, below 450000+ (360 each).
+
+Last run F21:
+family    programs  before  grouped   RT1  grouped  run limit before  RT1  false flows
+joined         360     219      226     0        0                 0    0            0
+joined2        360     205      205     0        0                 0    0            0
+clean2         330     140      140     0        0                 0    0            0
+cleanb         339     134      134     0        0                 0    0            0
+write2         334       2        2     0        0                 0    0            0
+below          357       0        0     0        0                 3    3            0
+
+Last run F11, first 60 seeds of the first two jobs of each family. "full path" = the rejected first version.
+family    programs  before  full path   RT1  lost by RT1
+joined         120      70          2     1            0
+joined2        120      64          6     2            0
+clean2         111      50          2     1            0
+cleanb         111      39          0     0            0
+write2         115       2          1     1            0
+below          120       0          0     0            0
+total          697     225         11     5            0
+
+Both rules (RT1 and the hand-off cover for protected rows), last run F21, other seeds:
+joined 500000+, joined2 510000+, clean2 520000+, cleanb 530000+, write2 540000+, below 550000+ (180 each).
+"before" here = C2 before RT1, with the new hand-off cover.
+family    programs  before   now  grouped  run limit before  now  false flows
+joined         180     106     0        0                 0    0            0
+joined2        180     107     0        0                 0    0            0
+clean2         164      74     0        0                 0    0            0
+cleanb         171      73     0        0                 0    0            0
+write2         167       1     0        0                 0    0            0
+below          175       0     0        0                 2    2            0
+total         1037     361     0        0                 2    2            0
+
+Both rules, last run F11, the same 697 programs as in the F11 table above:
+family    programs  before  now  grouped  lost by the fix  demand at F11 before  now  false flows
+joined         120      70    1        1                0                     0    2            0
+joined2        120      64    2        2                0                     0    7            0
+clean2         111      50    1        1                0                     2    2            0
+cleanb         111      39    0        0                0                     0    0            0
+write2         115       2    1        1                0                     2    2            0
+below          120       0    0        0                0                     0    0            0
+total          697     225    5        5                0                     4   13            0
+At F21 none of these programs reaches the run limit and none loses a flow.

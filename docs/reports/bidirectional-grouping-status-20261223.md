@@ -1,6 +1,6 @@
 # Can we group dataflow facts safely?
 
-23 December 2026 · Evidence through `4cb0c079b`
+23 December 2026 · Updated after the fix of the STAR entry
 
 **Keep grouping off.** In a Stirling-PDF replay, grouping cut the
 sixth run from 107.50 to 29.20 seconds. It also loses confirmed
@@ -8,11 +8,16 @@ results. The [counterexample](bidirectional-grouping-jvm-20261223/README.md)
 is now a compiled Java program with legal rules, analyzed through the
 real JVM interpreter.
 
-**Fix concrete STAR admission first.** Behind this counterexample is a
-known defect of the current engine. After an exact cleaner, it can miss a
-true flow with grouping off. Grouping then removes the extra rows that
-sometimes hide the defect. The repair selected in November closes only
-part of it and makes the grouping loss more frequent.
+**The cause of the known losses is fixed.** Behind this counterexample was
+a defect of the engine that did not need grouping. After an exact cleaner,
+C2 did not start facts below a concrete STAR entry. Grouping removed the
+extra rows that sometimes hid the defect. [Rule RT1 and a change of the
+hand-off cover](bidirectional-star-entry-region-20261223.md#3-the-fix) fix it. With them, grouping
+loses no result in the known programs and in 1,037 new generated programs.
+The [remaining steps](#next-steps) are open.
+
+**Stirling-PDF has the same trigger.** The engine generates an exact cleaner
+for each user rule that assigns a mark. Stirling-PDF itself lost no finding.
 
 ## 1. Why we need grouping
 
@@ -103,6 +108,10 @@ launch used a different F5 state, so the counts apply to that launch.
 
 ### A parent can cover the copy and still fail to start the next run
 
+> **Fixed by [RT1](bidirectional-star-entry-region-20261223.md#3-the-fix).** The
+> parent entry `arg.*` now starts `arg.value.$`. The text below describes the
+> engine before the fix.
+
 The [local subsumption proof](bidirectional-subsumption-across-runs-20261223.md#1-which-invariant-fails)
 holds for the tested parent and child. The parent copies every suffix
 the child copies, including `.value`. The [B4 caller](bidirectional-sibling-order-trace-20261223/pick-order.md#can-the-parent-replace-the-child-summary)
@@ -171,13 +180,22 @@ and 853 with grouping. The November repair reduced this to 625 with
 separate delivery, but to only 690 with grouping. The programs are
 artificial. These numbers are not a rate for real projects.
 
-**Stirling-PDF is a different class.** Of the [37 rows that grouping removed](bidirectional-grouping-jvm-20261223/README.md#6-stirling-pdf-a-different-class),
-35 have a remaining row that covers both ends. Where the entry is wider
-it is an `[any]` entry, and C2 can start below it. The other two are FLOW
-rows of one loop block. I checked the recorded rows only. I did not trace
-the replacements through F7.
+**Stirling-PDF was not a different class.** Two methods end with
+`return html.toString();`. The XSS rule set has a propagator for this call,
+and the engine [resets the mark at its result](bidirectional-star-entry-region-20261223.md#1-where-the-cleaner-comes-from).
+That is an exact cleaner. A replay of runs 6 to 11 shows that each removed
+row is [inside a row that stays](bidirectional-star-entry-region-20261223.md#4-why-stirling-pdf-lost-no-finding).
+All chains end with the same 33 confirmed findings.
 
-**Why the experimental fix is still open.** Allowing exact descendants
+**The fix.** RT1 gives a concrete STAR entry the starts of an `[any]` entry.
+The earlier experiments below did not cover all cases, or did not converge.
+RT1 covers all cases of the search. Alone it does not converge on OWASP
+Benchmark. The [second rule](bidirectional-star-entry-region-20261223.md#rule-2-the-hand-off-cover-for-protected-rows)
+removes the repeated demand: a NORMAL row now covers a DEMAND row at the
+hand-off also when a mark reset protects both. Each acyclic test that
+converged before still converges.
+
+**The earlier experiments.** Allowing exact descendants
 at C2 and C5 required [separate handoff keys for STAR and EXACT](bidirectional-star-grouping-20261223.md#can-the-parent-alone-serve-the-original-example).
 With all three changes, both modes agreed on 240 synthetic cases.
 The ungrouped control itself went from 80 to 208 confirmations.
@@ -191,7 +209,7 @@ The experiment covers only one of [three places](bidirectional-grouping-jvm-2026
 where C2 narrows a concrete STAR entry. A change of all three confirmed
 every true flow in the four measured families, in both modes, when the
 last run was F21. Two programs of another family still miss a flow in
-every mode, without a cleaner. They are not traced.
+every mode, without a cleaner. They come from [another defect](bidirectional-star-entry-region-20261223.md#6-four-other-defects).
 It is [not a fix](bidirectional-grouping-jvm-20261223/README.md#5-the-wide-rule-is-a-diagnosis-not-a-fix):
 two small acyclic tests no longer converge.
 
@@ -199,23 +217,21 @@ two small acyclic tests no longer converge.
 test. It changed no report in the search, including 546 programs with the
 shape of that test. I found no program with JVM rule forms that needs it.
 
-**Next steps.**
+### Next steps
 
-1. **Select a rule for a concrete STAR entry whose FLOW row excludes the
-   mark.** It must start the deeper fact and keep acyclic code convergent.
-   Two directions are open. One changes C2 for exact facts and narrows
-   the MAY case. The other extends the November cleaner repair to a cleaner
-   at the value itself. Use `scrubbed`, `stored`, `fields` and
-   `CleanerGetterAdmissionSoundnessTest` as the first tests.
-2. **Do not land the November repair together with grouping.**
-3. Repeat the search and the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
-   on the corrected engine, including demand payloads, report identities
-   and multiplicity, wall time and peak memory. Add `[any-taint]` sources,
-   loops and recursion to the search.
+1. **Repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
+   on the corrected engine**: demand payloads, report identities and
+   multiplicity, wall time and peak memory. The counterexamples of this report
+   no longer apply, but whole-project time and memory with grouping are not
+   measured.
+2. **Land the FLOW publication fix with grouping.** It is independent of RT1.
+3. **Do not land the November cleaner repair.** RT1 closes its case and the
+   cases that it does not close.
 4. Decide if a result that moves from confirmed to provisional at F11 is
-   acceptable. All 21 differences that remained with the changed
-   admission were of this kind.
+   acceptable. Grouping can still delay a result.
+5. Fix the [four other defects](bidirectional-star-entry-region-20261223.md#6-four-other-defects).
+   All occur without grouping.
 
 An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)
 can share pure computations while keeping the original delivery order.
-It does not depend on step 1.
+It does not depend on these steps.

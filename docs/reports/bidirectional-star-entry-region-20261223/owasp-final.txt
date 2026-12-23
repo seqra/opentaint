@@ -1,0 +1,33 @@
+OWASP Benchmark, runs 3 to 7 from one B2 state. Same chains.
+new run=3 ms=22403 merges=0 
+new run=4 ms=2029 merges=0 
+new run=5 ms=2607 merges=0 
+new run=6 ms=1073 merges=0 
+new run=7 ms=1039 merges=0 END COMPLETE NO_DEMAND_EDGE
+new total ms=29156
+grouped run=3 ms=14431 merges=50915 
+grouped run=4 ms=2257 merges=52713 
+grouped run=5 ms=2612 merges=56323 
+grouped run=6 ms=1170 merges=56579 
+grouped run=7 ms=1156 merges=57456 END COMPLETE NO_DEMAND_EDGE
+grouped total ms=21632
+old run=3 ms=15657 merges=0 
+old run=4 ms=2487 merges=0 
+old run=5 ms=2508 merges=0 
+old run=6 ms=975 merges=0 
+old run=7 ms=1188 merges=0 END COMPLETE NO_DEMAND_EDGE
+old total ms=22819
+
+RT1 without the new hand-off cover (chain step), replay o1/o2:
+step run=3 ms=17099 merges=0 
+step run=4 ms=2708 merges=0 
+step run=5 ms=3386 merges=0 
+step run=6 ms=1495 merges=0 
+step run=7 ms=1687 merges=0 
+step run=8 ms=1284 merges=0 
+step run=9 ms=1688 merges=0 
+step run=10 ms=1504 merges=0 
+step run=11 ms=1514 merges=0 END COMPLETE RUN_LIMIT
+step total ms=32372
+
+Full launches: before 5m59s, now 3m36s; both end in F7, NO_DEMAND_EDGE, 2,633 confirmed, 0 provisional, same 2,633 locations.

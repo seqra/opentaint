@@ -1,0 +1,99 @@
+Stirling-PDF, runs 5 to 11 from one F5 state. old = C2 before RT1; new = both rules; grouped = both rules with grouping. All three have the new hand-off cover.
+'not covered' = items of one chain that no item of the other chain covers.
+new run=5 ms=3066 merges=0 
+new run=6 ms=69675 merges=0 
+new run=7 ms=11802 merges=0 
+new run=8 ms=2660 merges=0 
+new run=9 ms=5557 merges=0 
+new run=10 ms=3921 merges=0 
+new run=11 ms=12873 merges=0 END COMPLETE RUN_LIMIT
+new total ms=109558
+grouped run=5 ms=2817 merges=1647 
+grouped run=6 ms=4202 merges=3953 
+grouped run=7 ms=2937 merges=4867 
+grouped run=8 ms=2193 merges=5201 
+grouped run=9 ms=5466 merges=5728 
+grouped run=10 ms=3748 merges=6231 
+grouped run=11 ms=12213 merges=6756 END COMPLETE RUN_LIMIT
+grouped total ms=33580
+old run=5 ms=2495 merges=0 
+old run=6 ms=70211 merges=0 
+old run=7 ms=8399 merges=0 
+old run=8 ms=2213 merges=0 
+old run=9 ms=5468 merges=0 
+old run=10 ms=3517 merges=0 
+old run=11 ms=11588 merges=0 END COMPLETE RUN_LIMIT
+old total ms=103895
+
+run  5 start     old= 1051 new= 1051 | only old    0, not covered    0 | only new    0, not covered    0
+run  5 fact      old= 1708 new= 1708 | only old    0, not covered    0 | only new    0, not covered    0
+run  5 row       old=  939 new=  939 | only old    0, not covered    0 | only new    0, not covered    0
+run  5 reached   old=   22 new=   22 | only old    0, not covered    0 | only new    0, not covered    0
+run  5 confirmed old=   33 new=   33 | only old    0, not covered    0 | only new    0, not covered    0
+run  6 start     old=  474 new=  481 | only old    0, not covered    0 | only new    7, not covered    0
+run  6 fact      old= 1511 new= 1518 | only old    0, not covered    0 | only new    7, not covered    0
+run  6 row       old= 1139 new= 1146 | only old    0, not covered    0 | only new    7, not covered    0
+run  6 reached   old=    0 new=    0 | only old    0, not covered    0 | only new    0, not covered    0
+run  6 confirmed old=    0 new=    0 | only old    0, not covered    0 | only new    0, not covered    0
+run  7 start     old= 1353 new= 1372 | only old    0, not covered    0 | only new   19, not covered    0
+run  7 fact      old= 1842 new= 1868 | only old    0, not covered    0 | only new   26, not covered    0
+run  7 row       old= 1288 new= 1313 | only old    0, not covered    0 | only new   25, not covered    0
+run  7 reached   old=   11 new=   11 | only old    0, not covered    0 | only new    0, not covered    0
+run  7 confirmed old=   33 new=   33 | only old    0, not covered    0 | only new    0, not covered    0
+run  8 start     old=  432 new=  447 | only old    0, not covered    0 | only new   15, not covered    0
+run  8 fact      old= 1479 new= 1494 | only old    0, not covered    0 | only new   15, not covered    0
+run  8 row       old= 1060 new= 1075 | only old    0, not covered    0 | only new   15, not covered    0
+run  8 reached   old=    0 new=    0 | only old    0, not covered    0 | only new    0, not covered    0
+run  8 confirmed old=    0 new=    0 | only old    0, not covered    0 | only new    0, not covered    0
+run  9 start     old= 2072 new= 2068 | only old    4, not covered    0 | only new    0, not covered    0
+run  9 fact      old= 3060 new= 3055 | only old    5, not covered    0 | only new    0, not covered    0
+run  9 row       old= 2054 new= 2049 | only old    5, not covered    0 | only new    0, not covered    0
+run  9 reached   old=   10 new=   10 | only old    0, not covered    0 | only new    0, not covered    0
+run  9 confirmed old=   33 new=   33 | only old    0, not covered    0 | only new    0, not covered    0
+run 10 start     old=  673 new=  679 | only old    0, not covered    0 | only new    6, not covered    0
+run 10 fact      old= 2879 new= 2897 | only old    0, not covered    0 | only new   18, not covered    0
+run 10 row       old= 2152 new= 2170 | only old    0, not covered    0 | only new   18, not covered    0
+run 10 reached   old=    0 new=    0 | only old    0, not covered    0 | only new    0, not covered    0
+run 10 confirmed old=    0 new=    0 | only old    0, not covered    0 | only new    0, not covered    0
+run 11 start     old= 3999 new= 3999 | only old    0, not covered    0 | only new    0, not covered    0
+run 11 fact      old= 7850 new= 7850 | only old    0, not covered    0 | only new    0, not covered    0
+run 11 row       old= 4671 new= 4671 | only old    0, not covered    0 | only new    0, not covered    0
+run 11 reached   old=    9 new=    9 | only old    0, not covered    0 | only new    0, not covered    0
+run 11 confirmed old=   33 new=   33 | only old    0, not covered    0 | only new    0, not covered    0
+
+run  5 start     old= 1051 grouped= 1051 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  5 fact      old= 1708 grouped= 1708 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  5 row       old=  939 grouped=  939 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  5 reached   old=   22 grouped=   22 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  5 confirmed old=   33 grouped=   33 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  6 start     old=  474 grouped=  475 | only old    3, not covered    0 | only grouped    4, not covered    0
+run  6 fact      old= 1511 grouped= 1512 | only old    3, not covered    0 | only grouped    4, not covered    0
+run  6 row       old= 1139 grouped= 1140 | only old    3, not covered    0 | only grouped    4, not covered    0
+run  6 reached   old=    0 grouped=    0 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  6 confirmed old=    0 grouped=    0 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  7 start     old= 1353 grouped= 1353 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  7 fact      old= 1842 grouped= 1842 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  7 row       old= 1288 grouped= 1288 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  7 reached   old=   11 grouped=   11 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  7 confirmed old=   33 grouped=   33 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  8 start     old=  432 grouped=  432 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  8 fact      old= 1479 grouped= 1479 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  8 row       old= 1060 grouped= 1060 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  8 reached   old=    0 grouped=    0 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  8 confirmed old=    0 grouped=    0 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  9 start     old= 2072 grouped= 2068 | only old    4, not covered    0 | only grouped    0, not covered    0
+run  9 fact      old= 3060 grouped= 3055 | only old    5, not covered    0 | only grouped    0, not covered    0
+run  9 row       old= 2054 grouped= 2049 | only old    5, not covered    0 | only grouped    0, not covered    0
+run  9 reached   old=   10 grouped=   10 | only old    0, not covered    0 | only grouped    0, not covered    0
+run  9 confirmed old=   33 grouped=   33 | only old    0, not covered    0 | only grouped    0, not covered    0
+run 10 start     old=  673 grouped=  679 | only old    0, not covered    0 | only grouped    6, not covered    0
+run 10 fact      old= 2879 grouped= 2897 | only old    0, not covered    0 | only grouped   18, not covered    0
+run 10 row       old= 2152 grouped= 2170 | only old    0, not covered    0 | only grouped   18, not covered    0
+run 10 reached   old=    0 grouped=    0 | only old    0, not covered    0 | only grouped    0, not covered    0
+run 10 confirmed old=    0 grouped=    0 | only old    0, not covered    0 | only grouped    0, not covered    0
+run 11 start     old= 3999 grouped= 3999 | only old    0, not covered    0 | only grouped    0, not covered    0
+run 11 fact      old= 7850 grouped= 7850 | only old    0, not covered    0 | only grouped    0, not covered    0
+run 11 row       old= 4671 grouped= 4671 | only old    0, not covered    0 | only grouped    0, not covered    0
+run 11 reached   old=    9 grouped=    9 | only old    0, not covered    0 | only grouped    0, not covered    0
+run 11 confirmed old=   33 grouped=   33 | only old    0, not covered    0 | only grouped    0, not covered    0
+

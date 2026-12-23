@@ -1,0 +1,663 @@
+Loop with an exit, 5 fields, engine before the fix
+==== D depth=5
+F1 limit 1 pairs=0 c2=0
+    btarget (block=(2), entry=(1)) x=(-2) Z -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-2) Z -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-2) v0.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(1)) x=(-2) Z -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) Z -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.*(FLOW) -> N v0.*(FLOW)
+    n2 v0.*(T) -> D v0.*(T)
+    n3 v0.*(FLOW) -> N v0.*(FLOW)
+    n3 v0.*(T) -> D v0.*(T)
+    n4 Z -> D v0.f.[any](T)
+    n4 v0.*(FLOW) -> N v0.*(FLOW)
+    n4 v0.*(T) -> D v0.*(T)
+    n5 Z -> D v0.[any](T)
+    n5 v0.*(FLOW) -> D v0.[any](FLOW)
+    n5 v0.*(T) -> D v0.[any](T)
+    n6 v0.*(FLOW) -> N v0.*(FLOW)
+B2 limit 1 pairs=0 c2=0
+    bpair (block=(2), entry=(5)) (5): v0.[any](FLOW) -> v0.*(FLOW)
+    bpair (block=(2), entry=(5)) (5): v0.[any](T) -> v0.*(T)
+    bpair (block=(2), entry=(7)) (5): v0.[any](FLOW) -> v0.*(FLOW)
+    bpair (block=(2), entry=(7)) (5): v0.[any](T) -> v0.*(T)
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(7)) ((1), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(7)) ((5), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((1), (entry=Target, exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[], tail=STAR))))
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.$(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.$(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.$(FLOW) -> N v0.f.$(FLOW)
+    n2 v0.f.$(T) -> D v0.f.[any](T)
+    n2 v0.f.*(T) -> D v0.f.[any](T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.$(FLOW) -> N v0.f.$(FLOW)
+    n3 v0.f.$(T) -> D v0.f.[any](T)
+    n3 v0.f.*(T) -> D v0.f.[any](T)
+    n4 Z -> N v0.$(T)
+    n4 v0.$(FLOW) -> N v0.$(FLOW)
+    n4 v0.f.$(T) -> N v0.f.$(T)
+    n4 v0.f.*(T) -> D v0.f.*(T)
+    n5 v0.$(FLOW) -> N v0.$(FLOW)
+    n5 v0.f.$(T) -> N v0.f.$(T)
+    n5 v0.f.*(T) -> D v0.f.*(T)
+F3 limit 2 pairs=1 c2=0
+    pair Z -> Z
+    bpair (block=(2), entry=(5)) (5): v0.f.[any](T) -> v0.f.$(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.[any](T) -> v0.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0], tail=EXACT))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0], tail=EXACT))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((7), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Zero, exit=Zero)
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n2 v0.f.*(T) -> D v0.f.*(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.*(T) -> D v0.f.*(T)
+    n4 Z -> D v0.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n4 v0.f.*(T) -> D v0.f.*(T)
+    n5 Z -> D v0.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+    n5 v0.f.*(T) -> D v0.*(T)
+B4 limit 3 pairs=0 c2=0
+    bpair (block=(2), entry=(5)) (5): v0.*(T) -> v0.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.f.$(T) -> N v0.f.f.$(T)
+    n2 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n2 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.f.$(T) -> N v0.f.f.$(T)
+    n3 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n3 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n4 Z -> N v0.$(T)
+    n4 v0.f.$(T) -> N v0.f.$(T)
+    n4 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n4 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n5 v0.f.$(T) -> N v0.f.$(T)
+    n5 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n5 v0.f.f.*(T) -> D v0.f.f.*(T)
+F5 limit 4 pairs=1 c2=0
+    pair Z -> Z
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0], tail=STAR))))
+    control (entry=Zero, exit=Zero)
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n4 Z -> D v0.f.f.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n5 Z -> D v0.f.f.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+B6 limit 5 pairs=0 c2=0
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Target, exit=Zero)
+    n2 Z -> N v0.f.$(T)
+    n3 Z -> N v0.f.$(T)
+    n4 Z -> N v0.$(T)
+F7 limit 6 pairs=1 c2=0
+    pair Z -> Z
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    control (entry=Zero, exit=Zero)
+END D depth=5 COMPLETE/NO_DEMAND_EDGE run=7 confirmed=0 provisional=0
+
+Loop with an exit, 9 fields, RT1
+==== DP depth=9
+F1 limit 1 pairs=0 c2=0
+    btarget (block=(2), entry=(1)) x=(-2) Z -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-2) Z -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-2) v0.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(1)) x=(-2) Z -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) Z -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.*(FLOW) -> N v0.*(FLOW)
+    n2 v0.*(T) -> D v0.*(T)
+    n3 v0.*(FLOW) -> N v0.*(FLOW)
+    n3 v0.*(T) -> D v0.*(T)
+    n4 Z -> D v0.f.[any](T)
+    n4 v0.*(FLOW) -> N v0.*(FLOW)
+    n4 v0.*(T) -> D v0.*(T)
+    n5 Z -> D v0.[any](T)
+    n5 v0.*(FLOW) -> D v0.[any](FLOW)
+    n5 v0.*(T) -> D v0.[any](T)
+    n6 v0.*(FLOW) -> N v0.*(FLOW)
+B2 limit 1 pairs=0 c2=0
+    bpair (block=(2), entry=(5)) (5): v0.[any](FLOW) -> v0.*(FLOW)
+    bpair (block=(2), entry=(5)) (5): v0.[any](T) -> v0.*(T)
+    bpair (block=(2), entry=(7)) (5): v0.[any](FLOW) -> v0.*(FLOW)
+    bpair (block=(2), entry=(7)) (5): v0.[any](T) -> v0.*(T)
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(7)) ((1), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(7)) ((5), (entry=Data((path=[], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((1), (entry=Target, exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[], tail=STAR))))
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.$(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.$(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.$(FLOW) -> N v0.f.$(FLOW)
+    n2 v0.f.$(T) -> D v0.f.[any](T)
+    n2 v0.f.*(T) -> D v0.f.[any](T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.$(FLOW) -> N v0.f.$(FLOW)
+    n3 v0.f.$(T) -> D v0.f.[any](T)
+    n3 v0.f.*(T) -> D v0.f.[any](T)
+    n4 Z -> N v0.$(T)
+    n4 v0.$(FLOW) -> N v0.$(FLOW)
+    n4 v0.f.$(T) -> N v0.f.$(T)
+    n4 v0.f.*(T) -> D v0.f.*(T)
+    n5 v0.$(FLOW) -> N v0.$(FLOW)
+    n5 v0.f.$(T) -> N v0.f.$(T)
+    n5 v0.f.*(T) -> D v0.f.*(T)
+F3 limit 2 pairs=1 c2=0
+    pair Z -> Z
+    bpair (block=(2), entry=(5)) (5): v0.f.[any](T) -> v0.f.$(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.[any](T) -> v0.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0], tail=EXACT))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0], tail=EXACT))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((7), (entry=Zero, exit=Zero))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Zero, exit=Zero)
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n2 v0.f.*(T) -> D v0.f.*(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.*(T) -> D v0.f.*(T)
+    n4 Z -> D v0.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n4 v0.f.*(T) -> D v0.f.*(T)
+    n5 Z -> D v0.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+    n5 v0.f.*(T) -> D v0.*(T)
+B4 limit 3 pairs=0 c2=0
+    bpair (block=(2), entry=(5)) (5): v0.*(T) -> v0.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.*(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.f.$(T) -> N v0.f.f.$(T)
+    n2 v0.f.*(T) -> D v0.f.f.*(T)
+    n2 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n2 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.f.$(T) -> N v0.f.f.$(T)
+    n3 v0.f.*(T) -> D v0.f.f.*(T)
+    n3 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n3 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n4 Z -> N v0.$(T)
+    n4 v0.f.$(T) -> N v0.f.$(T)
+    n4 v0.f.*(T) -> D v0.f.*(T)
+    n4 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n4 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n5 v0.f.$(T) -> N v0.f.$(T)
+    n5 v0.f.*(T) -> D v0.f.*(T)
+    n5 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n5 v0.f.f.*(T) -> D v0.f.f.*(T)
+F5 limit 4 pairs=1 c2=0
+    pair Z -> Z
+    bpair (block=(2), entry=(5)) (5): v0.f.f.*(T) -> v0.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0], tail=STAR))))
+    control (entry=Zero, exit=Zero)
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n2 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n2 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n3 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n4 Z -> D v0.f.f.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n4 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n4 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n5 Z -> D v0.f.f.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+    n5 v0.f.f.*(T) -> D v0.f.*(T)
+    n5 v0.f.f.f.*(T) -> D v0.f.f.*(T)
+B6 limit 5 pairs=0 c2=0
+    bpair (block=(2), entry=(5)) (5): v0.f.*(T) -> v0.f.f.*(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.*(T) -> v0.f.f.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.*(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.f.*(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.f.$(T) -> N v0.f.f.$(T)
+    n2 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n2 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n2 v0.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n2 v0.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n2 v0.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n2 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.f.$(T) -> N v0.f.f.$(T)
+    n3 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n3 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n3 v0.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n3 v0.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n3 v0.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n3 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n4 Z -> N v0.$(T)
+    n4 v0.f.$(T) -> N v0.f.$(T)
+    n4 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n4 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n4 v0.f.f.f.$(T) -> D v0.f.f.f.$(T)
+    n4 v0.f.f.f.$(T) -> N v0.f.f.f.$(T)
+    n4 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n4 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n5 v0.f.$(T) -> N v0.f.$(T)
+    n5 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n5 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n5 v0.f.f.f.$(T) -> D v0.f.f.f.$(T)
+    n5 v0.f.f.f.$(T) -> N v0.f.f.f.$(T)
+    n5 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n5 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n5 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+F7 limit 6 pairs=1 c2=0
+    pair Z -> Z
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.*(T) -> v0.f.f.*(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.f.$(T) -> v0.f.f.f.$(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.f.*(T) -> v0.f.f.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0, 0, 0], tail=STAR))))
+    control (entry=Zero, exit=Zero)
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n2 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n2 v0.f.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n3 v0.f.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n4 Z -> D v0.f.f.f.f.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n4 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n4 v0.f.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n5 Z -> D v0.f.f.f.f.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+    n5 v0.f.f.f.*(T) -> D v0.f.f.*(T)
+    n5 v0.f.f.f.f.$(T) -> D v0.f.f.f.$(T)
+    n5 v0.f.f.f.f.*(T) -> D v0.f.f.f.*(T)
+B8 limit 7 pairs=0 c2=0
+    bpair (block=(2), entry=(5)) (5): v0.f.f.*(T) -> v0.f.f.f.*(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.$(T) -> v0.f.f.f.f.$(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.*(T) -> v0.f.f.f.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.f.f.*(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.f.*(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.*(T) -> DemandTarget
+    btarget (block=(2), entry=(5)) x=(-1) v0.f.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.f.f.*(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-1) v0.f.f.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n2 v0.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n2 v0.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n2 v0.f.f.f.f.$(T) -> D v0.f.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n2 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.f.*(T)
+    n2 v0.f.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.f.f.*(T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n3 v0.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n3 v0.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n3 v0.f.f.f.f.$(T) -> D v0.f.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n3 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.f.*(T)
+    n3 v0.f.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.f.f.*(T)
+    n4 Z -> N v0.$(T)
+    n4 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n4 v0.f.f.f.$(T) -> N v0.f.f.f.$(T)
+    n4 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n4 v0.f.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n4 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n4 v0.f.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.f.*(T)
+    n5 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n5 v0.f.f.f.$(T) -> N v0.f.f.f.$(T)
+    n5 v0.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n5 v0.f.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n5 v0.f.f.f.f.$(T) -> N v0.f.f.f.f.$(T)
+    n5 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n5 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.f.$(T)
+    n5 v0.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.$(T)
+    n5 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n5 v0.f.f.f.f.f.f.$(T) -> N v0.f.f.f.f.f.f.$(T)
+    n5 v0.f.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.f.*(T)
+F9 limit 8 pairs=1 c2=0
+    pair Z -> Z
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.f.*(T) -> v0.f.f.f.*(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.f.f.$(T) -> v0.f.f.f.f.$(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.f.f.*(T) -> v0.f.f.f.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(1)) ((5), (entry=Zero, exit=Data((path=[0, 0, 0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0, 0, 0, 0], tail=STAR))))
+    bcontrol (block=(2), entry=(-1)) ((5), (entry=Target, exit=Data((path=[0, 0, 0, 0, 0, 0], tail=STAR))))
+    control (entry=Zero, exit=Zero)
+    control (entry=Target, exit=Zero)
+    btarget (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    boutgoing (block=(2), entry=(5)) x=(-2) v0.f.$(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n2 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n2 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.f.$(T)
+    n2 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n3 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.f.$(T)
+    n3 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n4 Z -> D v0.f.f.f.f.f.f.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n4 v0.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+    n4 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.f.$(T)
+    n4 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.f.*(T)
+    n5 Z -> D v0.f.f.f.f.f.f.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+    n5 v0.f.f.f.f.*(T) -> D v0.f.f.f.*(T)
+    n5 v0.f.f.f.f.f.$(T) -> D v0.f.f.f.f.$(T)
+    n5 v0.f.f.f.f.f.*(T) -> D v0.f.f.f.f.*(T)
+B10 limit 9 pairs=0 c2=0
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.*(T) -> v0.f.f.f.f.*(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.f.$(T) -> v0.f.f.f.f.f.$(T)
+    bpair (block=(2), entry=(5)) (5): v0.f.f.f.f.*(T) -> v0.f.f.f.f.f.*(T)
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((1), (entry=Data((path=[0, 0, 0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0, 0, 0, 0, 0, 0, 0], tail=ANY)), exit=Zero))
+    bcontrol (block=(2), entry=(-2)) ((5), (entry=Target, exit=Data((path=[0], tail=EXACT))))
+    control (entry=Target, exit=Zero)
+    n2 Z -> N v0.f.$(T)
+    n3 Z -> N v0.f.$(T)
+    n4 Z -> N v0.$(T)
+F11 limit 10 pairs=1 c2=0
+    pair Z -> Z
+    bcontrol (block=(2), entry=(5)) ((5), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    bcontrol (block=(2), entry=(5)) ((7), (entry=Data((path=[0], tail=EXACT)), exit=Zero))
+    control (entry=Zero, exit=Zero)
+END DP depth=9 COMPLETE/NO_DEMAND_EDGE run=11 confirmed=0 provisional=0
+
+Loop without an exit, 5 fields, engine before the fix
+==== D depth=5
+F1 limit 1 pairs=0 c2=0
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=1)) x=(ordinal=-2) Z -> DemandTarget
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) Z -> DemandTarget
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) v0.*(T) -> DemandTarget
+    boutgoing (block=BlockId(ordinal=2), entry=(ordinal=1)) x=(ordinal=-2) Z -> DemandTarget
+    boutgoing (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) Z -> DemandTarget
+    boutgoing (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) v0.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.*(FLOW) -> N v0.*(FLOW)
+    n2 v0.*(T) -> D v0.*(T)
+    n3 v0.*(FLOW) -> N v0.*(FLOW)
+    n3 v0.*(T) -> D v0.*(T)
+    n4 Z -> D v0.f.[any](T)
+    n4 v0.*(FLOW) -> N v0.*(FLOW)
+    n4 v0.*(T) -> D v0.*(T)
+    n5 Z -> D v0.[any](T)
+    n5 v0.*(FLOW) -> D v0.[any](FLOW)
+    n5 v0.*(T) -> D v0.[any](T)
+B2 limit 1 pairs=0 c2=0
+    bpair (block=BlockId(ordinal=2), entry=(ordinal=5)) (ordinal=5): v0.[any](FLOW) -> v0.*(FLOW)
+    bpair (block=BlockId(ordinal=2), entry=(ordinal=5)) (ordinal=5): v0.[any](T) -> v0.*(T)
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=1), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=-2)) ((ordinal=1), (entry=Target, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=-2)) ((ordinal=5), (entry=Target, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=-2)) ((ordinal=5), (entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    control (entry=Target, exit=Zero)
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-1) v0.f.$(T) -> DemandTarget
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-1) v0.f.*(T) -> DemandTarget
+    boutgoing (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-1) v0.f.$(T) -> DemandTarget
+    boutgoing (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-1) v0.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.$(FLOW) -> N v0.f.$(FLOW)
+    n2 v0.f.$(T) -> D v0.f.[any](T)
+    n2 v0.f.*(T) -> D v0.f.[any](T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.$(FLOW) -> N v0.f.$(FLOW)
+    n3 v0.f.$(T) -> D v0.f.[any](T)
+    n3 v0.f.*(T) -> D v0.f.[any](T)
+    n4 Z -> N v0.$(T)
+    n4 v0.$(FLOW) -> N v0.$(FLOW)
+    n4 v0.f.$(T) -> N v0.f.$(T)
+    n4 v0.f.*(T) -> D v0.f.*(T)
+    n5 v0.$(FLOW) -> N v0.$(FLOW)
+    n5 v0.f.$(T) -> N v0.f.$(T)
+    n5 v0.f.*(T) -> D v0.f.*(T)
+F3 limit 2 pairs=1 c2=0
+    pair Z -> Z
+    bpair (block=BlockId(ordinal=2), entry=(ordinal=5)) (ordinal=5): v0.f.[any](T) -> v0.f.$(T)
+    bpair (block=BlockId(ordinal=2), entry=(ordinal=5)) (ordinal=5): v0.f.[any](T) -> v0.f.*(T)
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=8), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=9), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=10), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=11), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=11), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=5), (entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=5), (entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=5), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=8), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=9), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=10), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=11), (entry=Zero, exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=-1)) ((ordinal=5), (entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=-1)) ((ordinal=5), (entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    control (entry=Zero, exit=Zero)
+    control (entry=Target, exit=Zero)
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) v0.f.$(T) -> DemandTarget
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) v0.f.*(T) -> DemandTarget
+    boutgoing (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) v0.f.$(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n2 v0.f.*(T) -> D v0.f.*(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.*(T) -> D v0.f.*(T)
+    n4 Z -> D v0.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n4 v0.f.*(T) -> D v0.f.*(T)
+    n5 Z -> D v0.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+    n5 v0.f.*(T) -> D v0.*(T)
+B4 limit 3 pairs=0 c2=0
+    bpair (block=BlockId(ordinal=2), entry=(ordinal=5)) (ordinal=5): v0.*(T) -> v0.f.*(T)
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=1), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=-2)) ((ordinal=5), (entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    control (entry=Target, exit=Zero)
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-1) v0.f.f.*(T) -> DemandTarget
+    boutgoing (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-1) v0.f.f.*(T) -> DemandTarget
+    target Z -> DemandTarget
+    outgoing Z -> DemandTarget
+    n2 Z -> N v0.f.$(T)
+    n2 v0.f.$(T) -> N v0.f.f.$(T)
+    n2 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n2 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n3 Z -> N v0.f.$(T)
+    n3 v0.f.$(T) -> N v0.f.f.$(T)
+    n3 v0.f.f.$(T) -> N v0.f.f.f.$(T)
+    n3 v0.f.f.*(T) -> D v0.f.f.f.*(T)
+    n4 Z -> N v0.$(T)
+    n4 v0.f.$(T) -> N v0.f.$(T)
+    n4 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n4 v0.f.f.*(T) -> D v0.f.f.*(T)
+    n5 v0.f.$(T) -> N v0.f.$(T)
+    n5 v0.f.f.$(T) -> N v0.f.f.$(T)
+    n5 v0.f.f.*(T) -> D v0.f.f.*(T)
+F5 limit 4 pairs=0 c2=0
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=11), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=1)) ((ordinal=5), (entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=-1)) ((ordinal=5), (entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+    control (entry=Target, exit=Zero)
+    btarget (block=BlockId(ordinal=2), entry=(ordinal=5)) x=(ordinal=-2) v0.f.$(T) -> DemandTarget
+    n2 v0.f.$(T) -> D v0.f.$(T)
+    n3 v0.f.$(T) -> D v0.f.$(T)
+    n4 Z -> D v0.f.f.f.f.[any](T)
+    n4 v0.f.$(T) -> D v0.f.$(T)
+    n5 Z -> D v0.f.f.f.[any](T)
+    n5 v0.f.$(T) -> D v0.$(T)
+B6 limit 5 pairs=0 c2=0
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=1), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+    bcontrol (block=BlockId(ordinal=2), entry=(ordinal=5)) ((ordinal=5), (entry=Data(pattern=Pattern(fact=PathFact(base=var(0), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+F7 limit 6 pairs=0 c2=0
+END D depth=5 COMPLETE/NO_DEMAND_EDGE run=7 confirmed=0 provisional=0
