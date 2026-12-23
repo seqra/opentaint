@@ -1,0 +1,167 @@
+# Can we group dataflow facts safely?
+
+23 December 2026 · Evidence through `241117de6`
+
+**Keep grouping off.** In a Stirling-PDF replay, grouping cut the
+sixth run from 107.50 to 29.20 seconds. It also changed the input
+to the seventh run. A separate driver test lost a confirmed result.
+The open question is which groups, if any, preserve all observations
+through the configured stop.
+
+## 1. Why we need grouping
+
+The goal is to **process several paths together and preserve the
+result of sending each path separately**. A pass, an alias operation
+or a summary can produce several facts for one input. When consecutive
+results share the same premise, fact header and next operation, grouping
+puts their annotated paths in one tree. The next operation can then
+process the tree once. The [reference engine](../../spec/tree-invariance-and-pass-grouping.md)
+uses the corrected path rules with grouping off. The [local proof](../../spec/tree-invariance-and-pass-grouping-implementation.md#7-proofs-and-implementation-obligations)
+shows that the tree retains every annotated path. For the whole
+analysis, each later operation must also preserve the effects of
+separate delivery.
+
+The largest measured opportunity is in Stirling-PDF. F and B denote
+forward and backward runs. In [one trace](bidirectional-stirling-amplification-20261221.md#what-demand-restricts),
+`SettingsController.updateConnectionsSettings` received two demand
+rows in both B4 and B6. Work grew from **608 to 2,089,432 steps** as
+the field limit grew from three to five. This method accounted for
+78.8% of B6 steps.
+
+The [getter trace](bidirectional-stirling-get-boundary-20261221.md#where-the-seven-fields-come-from)
+explains why. In reverse, one `Map.get` can prepend seven different
+fields to the same suffix. Aliases carry the alternatives to earlier
+getters, which can each add seven more. Grouping at one getter
+reduces repeated work along the rest of the chain.
+
+The [paired B6 measurements](bidirectional-tree-invariance-20261222.md#stirling-pdf-replay)
+used the same input from F5. The last column counts changes to the
+demand rows for F7 relative to the first replay. A change to a row's
+payload counts as a removal and an addition.
+
+| B6 delivery | Controller steps | Total B6 steps | B6 seconds | F7 rows lost / gained |
+| --- | ---: | ---: | ---: | ---: |
+| Separate | 2,089,432 | 2,651,419 | 107.50 | 0 / 0 |
+| Separate, repeated | 2,089,432 | 2,651,201 | 108.18 | 0 / 0 |
+| Combine equal packets only | 2,089,432 | 2,651,696 | 108.04 | 0 / 0 |
+| Group unresolved passes only | 2,930 | 300,159 | 31.44 | 43 / 2 |
+| Group at all buffered sites | 2,604 | 283,079 | 29.20 | 37 / 2 |
+
+Most of the saving came from grouping **distinct paths** at unresolved
+passes. All 491 final controller cells and all 102 project targets
+matched. The timers cover instrumented B6 replays in a shared JVM.
+Whole-project time and peak memory with safe grouping remain unmeasured.
+[F7 has a separate loop cost](bidirectional-tree-causes-20261222.md#stirling-pdf-has-two-different-late-workloads).
+
+## 2. What blocks grouping
+
+### A caller can miss a published FLOW result
+
+FLOW rows carry all marks except those explicitly excluded.
+During summary compaction, the engine can combine two trees and
+change their mark exclusions. It discards pending updates with the
+old exclusions. It can then send no update for the new row. In the
+[sibling test](bidirectional-star-grouping-20261223.md#where-the-caller-loses-the-update),
+both runs stored the same final summary. Only the direct run notified
+the existing caller and confirmed the observation in F5.
+
+The [FLOW publication prototype](../../spec/flow-publication-implementation.md#6-prototype-results-and-acceptance)
+adds the newly eligible members missing from a batch. It restored
+this observation and matched the reference on 5,040 batches.
+Production integration and acceptance tests are pending. Publication
+cannot recover a fact that never reached the summary store.
+
+### The same paths can produce different work
+
+At a program point, a parent fact can cover a child. If the child
+arrives first, it can leave the point before the parent arrives.
+If both arrive together, the store can keep and send only the parent.
+Even [disjoint siblings](bidirectional-subsumption-across-runs-20261223.md#3-a-merge-of-disjoint-siblings-can-change-a-later-cover)
+can become a parent and child at the next statement. In another
+[FLOW test](bidirectional-tree-causes-20261222.md#whole-tree-equality-can-change-a-stored-header),
+packet boundaries changed the stored exclusions even with fixed path order.
+
+Two further Stirling-PDF experiments isolated the effect. Each
+launch used a different F5 state, so the counts apply to that launch.
+
+- [One grouped call](bidirectional-tree-causes-20261222.md#the-first-different-effect)
+  to `String.getBytes` kept all three paths. The point sent only
+  the receiver root to the next call. The separate run also sent
+  the byte field. B6 lost 42 email demand rows. Reversing the
+  separate deliveries also lost those rows.
+- [Another launch](bidirectional-grouping-safety-20261222.md#what-changed-when-only-those-rows-were-removed)
+  isolated 37 missing rows at that call. Removing only those rows
+  from the F7 input removed eight starts, four summary facts and one
+  B8 demand row in seven methods. Both inputs gave the same 33
+  confirmed report IDs through F7. Only the full input ran through F11.
+
+### A parent can cover the copy and still fail to start the next run
+
+The [local subsumption proof](bidirectional-subsumption-across-runs-20261223.md#1-which-invariant-fails)
+holds for the tested parent and child. The parent copies every suffix
+the child copies, including `.value`. The [B4 caller](bidirectional-sibling-order-trace-20261223/pick-order.md#can-the-parent-replace-the-child-summary)
+gets no extra fact from the child. The separate [obligation across runs, P8](../../spec/guide/subsumption-invariant.md#31-the-proof-obligations)
+asks whether a later run can still complete the same match.
+
+In the [five-run trace](bidirectional-sibling-order-trace-20261223/star-admission.md#where-the-suffix-goes),
+`R` means `ret.outer.inner`, `$` means EXACT and `*` means STAR.
+The table omits an exclusion that permits `value`. All facts carry T.
+
+| B4 demand summary | Entry and exit sent to F5 | Can F5 start on `arg.value.$`? |
+| --- | --- | --- |
+| Parent `R.* → arg.*` | `arg.* → R.*` | No |
+| Child `R.value.* → arg.value.*` | `arg.value.* → R.value.*` | Yes |
+
+B4 received a request for the exact exit `arg.value.$`. The parent
+passes that check. The handoff reverses the two STAR ends of the
+summary, so the F5 entry no longer names `value`. After B2, a
+STAR entry for a concrete mark rejects a strict descendant at
+admission (C2). The publication check (C5) also rejects a result
+with that starting premise. Neither demand
+row supplies a saved NORMAL record. With only the parent, F5 stops
+with no demand and an empty report. The FLOW prototype gives the
+[same outcome](bidirectional-subsumption-across-runs-20261223.md#controls).
+
+## 3. Where the investigation stands
+
+**Production.** The [admission, row and field-cut fixes](bidirectional-tree-invariance-20261222.md#what-changed)
+(A, R and C) are active. Commit `0679dcccf` withdrew the grouping
+collector (G) from `85a03bf69`.
+The [proposal to send covered children](../../spec/order-independent-propagation.md)
+is deferred. Point subsumption is unchanged.
+
+**What the controls established.** Swapping the arms of [`pick` and
+negating the condition](bidirectional-sibling-order-trace-20261223/pick-order.md)
+preserves the selected values. The final observation changes even
+with grouping off. A [single call](bidirectional-sibling-order-trace-20261223/star-admission.md#one-copy-in-three-runs)
+also loses the result with no branch or competing fact. In that case
+the B2 caller reads the exact field. In the five-run case the incoming
+B4 demand names it. [Adding the exact entry](bidirectional-sibling-order-trace-20261223/star-admission.md#which-end-of-the-pair-matters)
+restored the five-run result. Adding only an exact exit failed.
+
+**What remains open.** Both reductions use a synthetic operation
+that copies an entire subtree for the single mark T. The [ordinary all-mark move and exact-field controls](bidirectional-sibling-order-trace-20261223/star-admission.md#which-copies-show-the-loss)
+confirmed the observation in both orders and both grouping modes.
+The next question is whether the JVM interpreter can produce the
+failing demand pair without another usable pair or saved record.
+The Stirling-PDF traces establish a change in demand. They do not
+establish that this specific STAR case caused a lost confirmation.
+
+**Why the experimental fix is still open.** Allowing exact descendants
+at C2 and C5 required [separate handoff keys for STAR and EXACT](bidirectional-star-grouping-20261223.md#can-the-parent-alone-serve-the-original-example).
+With all three changes, both modes agreed on 240 synthetic cases.
+The ungrouped control itself went from 80 to 208 confirmations.
+In a [second set of 240 cases](bidirectional-star-grouping-20261223.md#a-field-limit-can-still-change-the-report),
+C5 allowed fewer fields for the shorter parent exit. At F11, 12
+results confirmed by separate delivery were still provisional with
+grouping. A replacement must preserve enough output precision to
+confirm the observation within the configured run limit.
+
+**Next steps.** Trace the missing starts through the JVM-generated
+summaries and saved records. For each one, identify the replacement
+that serves the same observation or isolate the first lost result.
+Test the FLOW fix independently. Then repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
+against corrected separate delivery, including demand payloads,
+report identities and multiplicity, wall time and peak memory.
+An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)
+can share pure computations while keeping the original delivery order.

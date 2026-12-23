@@ -1,5 +1,12 @@
 # Tree invariance and conclusion grouping
 
+## 23 December 2026
+
+The [grouping status report](../../reports/bidirectional-grouping-status-20261223.md)
+summarizes the B6 measurements, the reasons for withdrawal and the
+open questions about publication and demand across runs. A, R and C
+are active. G remains off.
+
 ## 22 December 2026
 
 The [tree investigation](../../reports/bidirectional-stirling-tree-invariance-20261221.md)
@@ -10,7 +17,7 @@ optimization on the current analyzer. The user selected independent
 path delivery as the reference. The earlier packet boundary proposal
 is superseded.
 
-Use the [proof guide](../../../spec/proof-guide.md). Model the fixes
+Use the [proof guide](../../../spec/guide/proof-guide.md). Model the fixes
 before the optimization. Compare the fixes with independent path
 delivery. Compare grouping with the corrected engine. Scope this
 work to the specification, executable models and proof checks.

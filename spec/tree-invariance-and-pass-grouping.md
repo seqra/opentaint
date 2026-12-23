@@ -12,6 +12,8 @@ This document specifies the change and its acceptance tests. The
 maps each rule to Kotlin and checks the local algorithms in Lean.
 The [native checks and project results](../docs/reports/bidirectional-tree-invariance-20261222.md)
 cover the implementation of A, R and C and the withdrawal of G.
+The [grouping status report](../docs/reports/bidirectional-grouping-status-20261223.md)
+explains the measured savings, current blockers and remaining checks.
 No rule has WI status.
 
 ## 1. Evidence and decision
@@ -498,7 +500,7 @@ report multiplicity with the existing data classes.
 
 ### Project gates
 
-1. Use the [design guide](design-guide.md) for isolated, flagged
+1. Use the [design guide](guide/design-guide.md) for isolated, flagged
    prototypes. Shadow each decision where possible. Test A, R and C
    separately against singleton delivery, then together with G off.
    Compare the simple scalar implementation and the optimized tree
