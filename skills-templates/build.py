@@ -3,6 +3,7 @@ Compile the skills-templates/ structured sources into a standard skills/ tree.
 Run inside this uv project: `cd skills-templates && uv run build.py --out ../skills` (or `uv run --project skills-templates skills-templates/build.py --out skills`).
 """
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -56,7 +57,19 @@ def build_skill(skill_dir, src_root, out_root, context):
     # references: render *.md.j2 -> *.md (so a reference can pull shared/ partials and version),
     # copy everything else verbatim.
     render_references(skill_dir, out / "references", env, context)
+    if name == "create-rule":
+        bundle_rule_docs(src_root.resolve().parent / "docs" / "rules", out / "references" / "rules")
     return name
+
+
+def bundle_rule_docs(src, dst):
+    dst.mkdir(parents=True, exist_ok=True)
+    for doc in src.iterdir():
+        if doc.suffix == ".md":
+            text = doc.read_text(encoding="utf-8")
+            # Keep link text for guides outside the standalone skill.
+            text = re.sub(r"\[([^\]\n]+)\]\(\.\./[^)\n]+\)", r"\1", text)
+            (dst / doc.name).write_text(text, encoding="utf-8")
 
 
 def copy_verbatim(src, dst):
