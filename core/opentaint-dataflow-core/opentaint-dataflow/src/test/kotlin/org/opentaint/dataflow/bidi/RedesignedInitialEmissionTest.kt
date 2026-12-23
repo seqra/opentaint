@@ -77,7 +77,10 @@ class RedesignedInitialEmissionTest {
         assertEquals(listOf(admission(pat(listOf(a)),Layer.DEMAND)),q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(),Layer.NORMAL))
         assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),pat(e=ExclusionSet.of(a)),Layer.NORMAL).isEmpty())   // PJe (EA1d)
         assertTrue(q.emitAdmissions(pat(tail=Tail.ANY,mark=u),pat(listOf(a),Tail.EXACT),Layer.NORMAL).isEmpty())
-        assertTrue(q.emitAdmissions(pat(),pat(listOf(a),Tail.EXACT),Layer.NORMAL).isEmpty())
+        assertTrue(q.emitAdmissions(pat(mark=MarkSlot.STAR),pat(listOf(a),Tail.EXACT),Layer.NORMAL).isEmpty())
+        // RT1: a concrete STAR entry gives the added position, without a companion.
+        assertEquals(listOf(admission(pat(listOf(a),Tail.EXACT),Layer.NORMAL)),
+            q.emitAdmissions(pat(),pat(listOf(a),Tail.EXACT),Layer.NORMAL))
         assertTrue(q.emitAdmissions(pat(listOf(a),Tail.ANY),
             pat(tail=Tail.ANY_TAINT,e=ExclusionSet.of(a)),Layer.NORMAL).isEmpty())
     }

@@ -40,7 +40,7 @@ class PjCellTest {
     private class Cell(val entry: Pattern, val kind: AnyKind, val expected: (Layer) -> Set<InitialEmission>)
 
     /** The §2.2 table for the entry path `p` and the entry mark [mark]. */
-    private fun cells(p: List<Int>, mark: MarkSlot): List<Cell> {
+    private fun cells(p: List<Int>, mark: MarkSlot, run: Int): List<Cell> {
         val flow = mark is MarkSlot.Star
         fun s(tail: Tail, layer: Layer) = setOf(InitialEmission(pat(p, tail, mark), layer))
         return buildList {
@@ -48,15 +48,19 @@ class PjCellTest {
             add(Cell(pat(p, Tail.ANY, mark), AnyKind.RO) { l -> s(Tail.EXACT, if (flow) N else l) })
             // [wo-any], [rw-any]: `x.p.*/∅`, FLOW N, TAINT D (NF1 at equal paths).
             for (k in listOf(AnyKind.WO, AnyKind.RW)) add(Cell(pat(p, Tail.ANY, mark), k) { _ -> s(Tail.STAR, if (flow) N else D) })
-            // `x.p.*/demandExcl` and `x.p.$`: `x.p.$`, FLOW N, TAINT in the layer of the added fact.
-            add(Cell(pat(p, Tail.STAR, mark, ex(h)), AnyKind.RW) { l -> s(Tail.EXACT, if (flow) N else l) })
+            // `x.p.*/demandExcl` and `x.p.$`: `x.p.$`, FLOW N, TAINT in the layer of the added fact. RT1: after run 2 a
+            // TAINT STAR entry gives `x.p.*/demandExcl` D.
+            add(Cell(pat(p, Tail.STAR, mark, ex(h)), AnyKind.RW) { l ->
+                if (!flow && run > 2) setOf(InitialEmission(pat(p, Tail.STAR, mark, ex(h)), D))
+                else s(Tail.EXACT, if (flow) N else l)
+            })
             add(Cell(pat(p, Tail.EXACT, mark), AnyKind.RW) { l -> s(Tail.EXACT, if (flow) N else l) })
         }
     }
 
     private fun check(run: Int, p: List<Int>, entryMark: MarkSlot, added: Pattern, layer: Layer) {
         val policy = policy(run)
-        for (cell in cells(p, entryMark)) {
+        for (cell in cells(p, entryMark, run)) {
             val info = EntryInfo.of(cell.kind, none)
             val what = "run $run: entry ${cell.entry} (${cell.kind}), added $added $layer"
             assertTrue(policy.pjApplies(cell.entry, added), "EA1 cell: $what")
@@ -113,7 +117,7 @@ class PjCellTest {
                 star to pat(emptyList(), Tail.EXACT),            // PJd: a `$` added fact
                 star to pat(emptyList(), Tail.STAR, star, ex(f)), // PJe: the exclusion has first(p)
                 t to pat(emptyList(), Tail.STAR, star),           // PJf: markSub fails
-            )) for (cell in cells(p, entryMark)) {
+            )) for (cell in cells(p, entryMark, run)) {
                 assertFalse(policy.pjApplies(cell.entry, added), "run $run: ${cell.entry} $added")
                 assertEquals(emptyList(), policy.emitAdmissions(cell.entry, added, N, EntryInfo.of(cell.kind, none)),
                     "run $run: ${cell.entry} (${cell.kind}) $added")
@@ -128,7 +132,7 @@ class PjCellTest {
         val addeds = listOf(pat(p, Tail.STAR), pat(p, Tail.EXACT), pat(p, Tail.ANY), pat(listOf(f, g), Tail.STAR),
             pat(listOf(f, g), Tail.EXACT, t), pat(emptyList(), Tail.ANY), pat(emptyList(), Tail.ANY_TAINT, star, ex(g)),
             pat(p, Tail.STAR, t), pat(emptyList(), Tail.ANY, t))
-        for (run in listOf(2, 3)) for (mark in listOf(star, t)) for (cell in cells(p, mark)) for (added in addeds)
+        for (run in listOf(2, 3)) for (mark in listOf(star, t)) for (cell in cells(p, mark, run)) for (added in addeds)
             for (layer in listOf(N, D)) {
                 val policy = policy(run)
                 val info = EntryInfo.of(cell.kind, none)

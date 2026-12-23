@@ -222,6 +222,7 @@ import ApSpec.SubsumptionInvariant
 import ApSpec.SubsumptionDelay
 import ApSpec.PjPr
 import ApSpec.PjPrOps
+import ApSpec.RegionEntry
 import ApSpec.SappExamples
 import ApSpec.SappImpl
 import ApSpec.FocusedTaintGroup

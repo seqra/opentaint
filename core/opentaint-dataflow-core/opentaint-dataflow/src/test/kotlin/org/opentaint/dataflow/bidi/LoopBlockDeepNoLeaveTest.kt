@@ -2,6 +2,7 @@ package org.opentaint.dataflow.bidi
 
 import org.opentaint.dataflow.ap.ifds.AccessPathBase
 import org.opentaint.dataflow.bidi.ap.*
+import org.opentaint.dataflow.bidi.driver.EndReason
 import org.opentaint.dataflow.bidi.driver.FixedLimits
 import org.opentaint.dataflow.bidi.engine.Target
 import org.opentaint.dataflow.bidi.fixtures.DriverFixtures
@@ -49,7 +50,9 @@ class LoopBlockDeepNoLeaveTest {
             val fifth = f.results.single { it.runIndex == 5 }.analyzers.single { it.key == b }
             assertTrue(fifth.targets.any { it.premise.isZero && it.target is Target.NormalTarget },
                 "The own-ZERO local source must reach the real sink through saved shrinking repeats")
-            assertEquals(5, result.end.run)
+            // RT1 starts at the first field below a STAR entry, so the last demand is served in F7.
+            assertEquals(EndReason.NO_DEMAND_EDGE, result.end.reason)
+            assertEquals(7, result.end.run)
             assertEquals(1, result.entries.size)
             assertTrue(result.entries.any { it.descriptor.key.ruleId == "deep-loop-root-sink" })
             assertTrue(f.processed.none { it.run % 2 == 1 && it.delta.node.location.index in listOf(6, 7) })

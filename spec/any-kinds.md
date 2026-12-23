@@ -1,7 +1,7 @@
 # `[any]` kinds: `[ro-any]`, `[wo-any]`, `[rw-any]`
 
 Status: SPEC, 7 Dec 2026 (round 41: LF9 keeps the join; round 42: DM1 of round 41 reverted; round 43: LJ11 is the
-diagonal half of LJ4), branch
+diagonal half of LJ4; round 44, 23 Dec 2026: RT1, §4.7, implemented), branch
 `saloed/bidirectional`. No engine change. Lean: `spec/lean/ApSpec/AnyKinds.lean` (namespace `ApSpec.AnyKinds`, on top
 of `ApSpec.RoAny`; 164 theorems) and `spec/lean/ApSpec/AnyKindsEmission.lean` (the C2 starts and the C5 image of the NEW
 rules; 47 theorems); the executable operations `ApSpec.AnyKindsOps` and their example checks
@@ -638,6 +638,7 @@ emitNEW(entry = x.p.tail(markE), added = x.q.tail'(markA)) :=     -- markSub(mar
   x.q.*(boundMark)/∅                   EA1  tail' = */excl, q a strict prefix of p, excl admits first(p after q),
                                             tail ≠ [any-taint]                                              (§4.4)
   none                                 EE1  tail = */demandExcl, added below x.p, first(q after p) ∈ entryExcl     (§4.5)
+  emitCURRENT(x.p.[any](markE), added) RT1  tail = */demandExcl, markE concrete, run > 2; inside demandExcl       (§4.7)
   emitCURRENT(x.p.*(markE), added)     ES2  tail = [ro-any], markE concrete, entryKind = ro, added at or above x.p
     = x.p.$(boundMark)
   none                                 ES2  tail = [ro-any], markE concrete, entryKind = ro, added below x.p   (§4.2)
@@ -656,7 +657,7 @@ Laws of the NEW starts (PROVED in Lean; `ApSpec.AnyKindsEmission` has one base a
 
 | # | Law | Statement | Lean |
 | --- | --- | --- | --- |
-| C2K | the C2 contract | for an added fact whose mark the entry admits (`markSub`), every location that the added fact and the entry region share lies in a start, or a `$` start at a moved entry serves it by object identity: at a STAR entry (CURRENT, `:37`; ap.md "an EXACT/FLOW/NORMAL identity at the demand prefix") and at a FLOW `[ro-any]` entry (ES1; moved by INV-M, served by NZ1, `dollar_serves_moved`). Exceptions: the locations strictly below a TAINT `[ro-any]` entry, which the FLOW side serves (ES2, E2-S2, §4.2.2), and one CURRENT cell: a STAR entry gives a start below it in run 2 only (`:43`). The cell `:22` (a FLOW `$` entry with an `[any]` added fact: none) would break it, and it does not occur in a run (INV-F$, §4.6). ap.md §6.3 states only the literal cover (B25) | `c2_contract_new` (`Exempt` holds `:22` and `:43`); VECTOR `c2_contract_current_gap`: CURRENT misses it for a STAR added fact above an entry (EA-S5) |
+| C2K | the C2 contract | for an added fact whose mark the entry admits (`markSub`), every location that the added fact and the entry region share lies in a start, or a `$` start at a moved entry serves it by object identity: at a FLOW STAR entry (CURRENT, `:37`; ap.md "an EXACT/FLOW/NORMAL identity at the demand prefix") and at a FLOW `[ro-any]` entry (ES1; moved by INV-M, served by NZ1, `dollar_serves_moved`). Exceptions: the locations strictly below a TAINT `[ro-any]` entry, which the FLOW side serves (ES2, E2-S2, §4.2.2), and one CURRENT cell: a FLOW STAR entry gives a start below it in run 2 only (`:43`). A concrete STAR entry needs no exception: it gives the starts of an `[any]` entry, which hold every shared location (RT1, §4.7). The cell `:22` (a FLOW `$` entry with an `[any]` added fact: none) would break it, and it does not occur in a run (INV-F$, §4.6). ap.md §6.3 states only the literal cover (B25) | `c2_contract_new` (`Exempt` holds `:22` and `:43`); RT1: `region_contract`, `region_inside`; VECTOR `c2_contract_current_gap`: CURRENT misses it for a STAR added fact above an entry (EA-S5) |
 | EM1 | the starts grow with the kind | for every added fact and position, every location of a start of an `ro` or a `wo` entry lies in a start of the `rw` entry of the same pattern (locations only; the layer may be D): a pattern whose pairs join to `rw` (PD5) serves each pair, and a change `ro → rw` or `wo → rw` only adds starts | `em1`, `em1_join` |
 | DK1 | a kind alone removes no location | every kind holds when every location is connected, so a start goes only where the starts that stay cover or serve each common location (C2K) and no route of the added fact is lost. `ro`: the root start serves the moved region (INV-M, ES-S3); TAINT: the FLOW pair serves the value flow (E2-S2, PO-E2-4, PO-E2-8), and the events that only a TAINT fact meets have their own demand edges (E2-S3, PO-E2-6). `wo`: the start at the first field end covers the added fact (E3-S1), and the companion never stands alone (E3-S2). `rw`: E3-S1 and E3-S2 alone would allow dropping the companion; EM1 keeps it at a FLOW entry, and CP1 drops it at a TAINT entry, where no pair of the entry stores its rows (CP-S2) and EM1 still holds (none ⊆ primary ⊆ primary) | `every_kind_allows_full_conn`, `c2_contract_new`, `em1` |
 | DK2 | a narrower start only at an `ro` entry | `x.$` for `x.*/∅` or for a must start (ES1b-ES1e, ES2b-ES2e); never `x.*/{g}` or `x.f.*/∅`. A `$` start leaves out no location of a moved region (ES-S3, PO-E2-3) | `dollar_serves_moved` |
@@ -686,9 +687,9 @@ an N added fact, D for a D one.
 | Added fact ↓ \ demand entry → | `x.$(markT)` | `x.[ro-any](markT)` (ES2) | `x.[wo-any](markT)` | `x.[rw-any](markT)` | `x.*(markT)/demandExcl` |
 | --- | --- | --- | --- | --- | --- |
 | `a.$(markT)` (N or D) | `x.$(markT)`, layer of the added fact | `x.$(markT)`, layer of the added fact (ES2a) | `x.$(markT)` | `x.$(markT)` | `x.$(markT)` |
-| `a.*(markT)/excl` | `x.$(markT)`, layer of the added fact | `x.*(markT)/∅` D and its FLOW form `x.*/∅` N → **`x.$(markT)`, layer of the added fact** (ES2b) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.$(markT)`, layer of the added fact |
-| `a.[ro-any](markT)`, `a.[wo-any](markT)`, `a.[rw-any](markT)` (D) | `x.$(markT)` D (`:22` is for mark `*` only; D: an `[any]` added fact gives a D `$` start) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.$(markT)` D** (ES2c) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.$(markT)` D |
-| `a.[any-taint](markT)/excl` (F) | `x.$(markT)`, layer of the added fact | must start `x.[any-taint](markT)/excl` → **`x.$(markT)`, layer of the added fact** (ES2d; the must result: §4.2.1) | must start `x.[any-taint](markT)/excl` | must start `x.[any-taint](markT)/excl` | `x.$(markT)`, layer of the added fact |
+| `a.*(markT)/excl` | `x.$(markT)`, layer of the added fact | `x.*(markT)/∅` D and its FLOW form `x.*/∅` N → **`x.$(markT)`, layer of the added fact** (ES2b) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.$(markT)`, layer of the added fact → **`x.*(markT)/demandExcl` D** (RT1) |
+| `a.[ro-any](markT)`, `a.[wo-any](markT)`, `a.[rw-any](markT)` (D) | `x.$(markT)` D (`:22` is for mark `*` only; D: an `[any]` added fact gives a D `$` start) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.$(markT)` D** (ES2c) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.*(markT)/∅` D and `x.*/∅` N → **`x.*(markT)/∅` D** (NF1) | `x.$(markT)` D → **`x.*(markT)/demandExcl` D** (RT1) |
+| `a.[any-taint](markT)/excl` (F) | `x.$(markT)`, layer of the added fact | must start `x.[any-taint](markT)/excl` → **`x.$(markT)`, layer of the added fact** (ES2d; the must result: §4.2.1) | must start `x.[any-taint](markT)/excl` | must start `x.[any-taint](markT)/excl` | `x.$(markT)`, layer of the added fact → **must start `x.[any-taint](markT)/(excl ∪ demandExcl)`** (RT1) |
 
 Other positions, FLOW demand entries (mark `*`):
 
@@ -706,10 +707,10 @@ Other positions, TAINT demand entries (mark `markT`):
 
 | Position | Demand `x.p.[ro-any](markT)` (ES2) | Demand `x.p.[wo-any](markT)` (ES3) | Demand `x.p.[rw-any](markT)` | Demand `x.p.*(markT)/demandExcl` | Demand `x.p.$(markT)` |
 | --- | --- | --- | --- | --- | --- |
-| above: added fact at `x`, tail `[any]` or `[any-taint]` that admits `first(p)` (`:53-61`) | `[any](markT)` D: `x.p.*(markT)/∅` D and its FLOW form `x.p.*/∅` N → **`x.p.$(markT)` D** (ES2e); `[any-taint](markT)/excl`: must start `x.p.[any-taint](markT)/∅` → **`x.p.$(markT)`, layer of the added fact** (ES2d) | `[any](markT)` D: `x.p.*(markT)/∅` D and `x.p.*/∅` N → **`x.p.*(markT)/∅` D** (NF1); `[any-taint](markT)/excl`: must start `x.p.[any-taint](markT)/∅` | as `[wo-any](markT)` | `x.p.$(markT)` | `x.p.$(markT)` |
+| above: added fact at `x`, tail `[any]` or `[any-taint]` that admits `first(p)` (`:53-61`) | `[any](markT)` D: `x.p.*(markT)/∅` D and its FLOW form `x.p.*/∅` N → **`x.p.$(markT)` D** (ES2e); `[any-taint](markT)/excl`: must start `x.p.[any-taint](markT)/∅` → **`x.p.$(markT)`, layer of the added fact** (ES2d) | `[any](markT)` D: `x.p.*(markT)/∅` D and `x.p.*/∅` N → **`x.p.*(markT)/∅` D** (NF1); `[any-taint](markT)/excl`: must start `x.p.[any-taint](markT)/∅` | as `[wo-any](markT)` | `x.p.$(markT)` → **`[any]`: `x.p.*(markT)/demandExcl` D; `[any-taint]/excl`: must start `x.p.[any-taint](markT)/demandExcl`** (RT1) | `x.p.$(markT)` |
 | above: added fact at `x`, tail `*(markT)/excl` that admits `first(p)` (EA1, §4.4) | none → **`x.*(markT)/∅` D** (EA1b) | none → **`x.*(markT)/∅` D** | none → **`x.*(markT)/∅` D** | none → **`x.*(markT)/∅` D** (EA1c) | none → **`x.*(markT)/∅` D** (EA1c) |
 | above: added tail `$` (EA1e), or `*/excl` with `first(p) ∈ excl` (EA1d), or the mark `*` (EA1f) | none | none | none | none | none |
-| below: added fact at `x.p.q` (`:40-51`) | `x.p.f.*(markT)/∅` D at the first field end and its FLOW form `x.p.f.*/∅` N, or `x.p.f.$(markT)` (a `$` added fact whose path ends there); the companion `x.p.$` N → **none** (ES2f) | `x.p.f.*(markT)/∅` D and its FLOW form `x.p.f.*/∅` N, or `x.p.f.$(markT)`; the companion `x.p.$` N → **`x.p.f.*(markT)/∅` D, or `x.p.f.$(markT)`; no companion** (ES3b, ES3c, NF1) | `x.p.f.*(markT)/∅` D and its FLOW form `x.p.f.*/∅` N, or `x.p.f.$(markT)`; the companion `x.p.$` N → **`x.p.f.*(markT)/∅` D, or `x.p.f.$(markT)`; no companion** (NF1, CP1) | run 2 only: `x.p.*(markT)/demandExcl` D and its FLOW form `x.p.*/demandExcl` N → **`x.p.*(markT)/demandExcl` D** (NF1); through a field of `demandExcl`: none (CURRENT; EE1 the same); later runs: none | none |
+| below: added fact at `x.p.q` (`:40-51`) | `x.p.f.*(markT)/∅` D at the first field end and its FLOW form `x.p.f.*/∅` N, or `x.p.f.$(markT)` (a `$` added fact whose path ends there); the companion `x.p.$` N → **none** (ES2f) | `x.p.f.*(markT)/∅` D and its FLOW form `x.p.f.*/∅` N, or `x.p.f.$(markT)`; the companion `x.p.$` N → **`x.p.f.*(markT)/∅` D, or `x.p.f.$(markT)`; no companion** (ES3b, ES3c, NF1) | `x.p.f.*(markT)/∅` D and its FLOW form `x.p.f.*/∅` N, or `x.p.f.$(markT)`; the companion `x.p.$` N → **`x.p.f.*(markT)/∅` D, or `x.p.f.$(markT)`; no companion** (NF1, CP1) | run 2 only: `x.p.*(markT)/demandExcl` D and its FLOW form `x.p.*/demandExcl` N → **`x.p.*(markT)/demandExcl` D** (NF1); through a field of `demandExcl`: none (CURRENT; EE1 the same); later runs: none → **as `[any]`: `x.p.f.*(markT)/∅` D, or `x.p.f.$(markT)`** (RT1) | none |
 | another base, apart | none | none | none | none | none |
 
 A demand entry with a concrete mark emits the bound mark (`boundMark`). A start is a premise: it has no kind.
@@ -1273,6 +1274,63 @@ C2K for a FLOW `$` entry too (`x.p.$` N; no change in a run).
 
 Lean: `flow_above_any` (the `emit` value), `flow_above_must`, `flow_dollar_entry_life` (XF2-XF7); `Exempt` in
 `c2_contract_new`.
+
+### 4.7 A concrete STAR entry (RT1)
+
+Blurb: after run 2 a concrete STAR entry gives the starts of an `[any]` entry, inside its own exclusion. CURRENT gave
+`x.p.$(markT)` at or above the entry and no start below it, and left the rest of the region to the FLOW pair of the same
+entry. That FLOW pair can exclude the mark. Then no start carried the mark below the entry, and a true flow was lost.
+
+```
+RT1: entry = x.p.*(markT)/demandExcl, run > 2, markSub(markT, markA), added = x.q.tail'(markA)/excl
+  at x.p, or above it if the added fact admits first(p after q):
+    x.p.$(boundMark)                                   tail' = $, at x.p only
+    x.p.*(boundMark)/demandExcl                  D     tail' = * or [any]; above the entry PJ gives the * case
+    x.p.[any-taint](boundMark)/(demandExcl ∪ excl)     tail' = [any-taint], F (above: demandExcl); in B the * case
+  below x.p, first field f = firstFieldEnd, f ∉ demandExcl:
+    x.p.f.$(boundMark)                                 tail' = $ and q = p.f
+    x.p.f.*(boundMark)/∅                         D     otherwise; the next runs refine it
+```
+
+Who removes the mark from the FLOW row (`CleanReach.EXACT` at `x`, `Clean.kt`):
+
+| # | Maker | Rule | Example |
+| --- | --- | --- | --- |
+| RT1a | a cleaner of the value itself | `RemoveMark(markT, arg(0))` without `[*]` | `clean(x); return x;` |
+| RT1b | the reset of a user rule that assigns the mark | `rewriterSteps` (`JIRCallPlanBuilder.kt`): each `AssignMark(markT, result)` first removes `markT` at `result` | the propagator `$RES = (Object $*OBJ).toString()` |
+
+```java
+// rule: AssignMark(markT, result) if ContainsMark(markT, arg(0).[*])       -- a user rule: markT is reset at result
+static Box pass(Box x) { return x; }
+static Box render(Box x) { return pass(x); }
+static void rendered() { Box r = render(sourceDeep()); observe(r.value); }   // sourceDeep: result.value.value has markT
+```
+
+| Run | CURRENT | RT1 |
+| --- | --- | --- |
+| F1, B2 | the FLOW row of `render` excludes `markT`; the pair `arg.value.*(markT) → ret.value.*(markT)` | same |
+| F3, added `arg.value.value.$(markT)` N | no start in `render` | `arg.value.value.$(markT)` N |
+| End | no result, `NO_DEMAND_EDGE` | confirmed in F3 |
+
+* **Why the first field only.** A start at the added position (`x.p.q.$`) is also sound, but it is not bounded. In a loop
+  each iteration can add one field in front of the path. `PathTraversalServletSamples.UnsafeFileUploadServlet#doPost`
+  then had 1,717 starts in B6 and did not end F9. With RT1 an entry has at most two starts below it for each field
+  (`below_two`). A path of `n` fields below the entry needs up to `n - 1` more pairs of runs.
+* ES2 stays: an `[ro-any]` entry keeps the `$` start. The survivor of an exact cleaner is `[rw-any]` (`Results.taint`
+  has the default kind `rw`), so its entry gives the STAR start. PO-E2-4 stays an obligation. INFERENCE: no exact
+  cleaner gives an `ro` leaf without a FLOW pair (no counterexample in the generated programs of the report).
+* A FLOW STAR entry keeps the `$` start: each mark that its row excludes has its own TAINT pair.
+* The STAR start is D. A TAINT STAR fact is always D, so no N fact of this form loses its layer. A must fact below the
+  entry gives a D start, as at an `[any]` entry.
+* Hand-off: a concrete STAR entry and a `$` entry no longer have the same C2 image. They keep separate keys
+  (`HandoffServiceKeys`), and an `[any]` entry does not replace a STAR one.
+* Convergence needs HZ1 to compare protected rows ([must-cover-apply-implementation.md](must-cover-apply-implementation.md)
+  II.2, 23 Dec 2026). The STAR start below the entry is D. It repeats a flow that a must start of the same callee gives in
+  N. After the reset RT1b both results are protected. If HZ1 skips protected rows, the caller hands the D row off in each
+  round (`Thing2#doSomething` of OWASP Benchmark; test `ResetHandoffConvergenceTest`).
+* Lean: `ApSpec.RegionEntry` (`region_contract`, `region_inside`, `below_two`, vectors `old_gap_below`, `old_gap_at`;
+  `emitRt` gives the oracle values).
+* Report: `docs/reports/bidirectional-star-entry-region-20261223.md`.
 
 ## 5. Summary with demand intersection
 
@@ -2252,7 +2310,7 @@ applied X3 (INV-F$), X7 (CP1) and X8. Every theorem states the spec value:
 | B18 | XR2, DC13: a run-1 S1 static `[any]` premise with a non-static target reaches a run-2 hand-off (INFERENCE) | trace one such row on the proto branch |
 | B20 | DC7: the kind of a multi-premise row relative to one member (the model has one premise instance, M1) | extend the model with premise sets, or keep `ro → rw` per member |
 | B22 | INV-M (§4.1): the rows marked INFERENCE (TR4, BR1, BR5, BR7, the calls, the restriction, HN2, HN5) | a moved-leaf invariant for the step machine (Lean §6) and the call induction |
-| B23 | ES1: (1) does a same-direction must record give an `ro` leaf (ESE5, ES-S5)? (2) does a TAINT `$` start at a STAR entry serve a moved TAINT region (not needed by ES2: the FLOW side serves it, PO-E2-4)? | (1) trace the kind of a record read as a row (§2.4) on a proto branch; (2) read `applySummaryPart` for a TAINT `$` premise and a STAR caller fact |
+| B23 | ES1: (1) does a same-direction must record give an `ro` leaf (ESE5, ES-S5)? (2) CLOSED (round 44): a TAINT `$` start at a STAR entry does **not** serve the region below it when the FLOW row excludes the mark (RT1, §4.7) | (1) trace the kind of a record read as a row (§2.4) on a proto branch |
 | B24 | ES2 (§4.2): the proof obligations PO-E2-1, PO-E2-2, PO-E2-4 (§4.2.2: PO4-2, PO4-3; the cover step with EA1 is PROVED, `taint_added_flow_cover`; left: that a FLOW entry exists under each TAINT `ro` leaf), PO-E2-5, PO-E2-6, PO-E2-8 | the discharge column of the PO-E2 table; for the EA1 cover: on a proto branch with EA1, count the TAINT STAR starts made from a TAINT `[ro-any]` pair without a FLOW pair at or above its entry that get no FLOW start from the same added fact (expect 0) |
 | B25 | ap.md §6.3 C2 states a literal location cover; CURRENT at a STAR entry and ES1/ES2 at an `ro` entry serve the locations below a `$` start through object identity (NZ1, ES-S3), ES2f through the FLOW pair; this spec states and proves the contract as "covered or served" (§4, C2K; `c2_contract_new`) | restate C2 in ap.md as C2K, with the identity argument |
 | B27 | EA1 + IA (§4.4, §5.2, DV-A) on real code: extra starts, rows and demand; findings that CURRENT loses | proto branch (`-Dopentaint.protoAbove=1`): the gate projects (reports, time, memory, solo runs) and the analysis tests; count EA1 starts per run |

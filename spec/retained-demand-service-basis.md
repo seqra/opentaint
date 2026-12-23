@@ -108,6 +108,11 @@ the real row, submitted fact, stored premise or raw result.
 
 ### Concrete point entry key
 
+> **Changed on 23 Dec 2026 (RT1, [any-kinds §4.7](any-kinds.md)).** After run
+> 2 a concrete STAR entry gives the starts of an `[any]` entry. It no longer has
+> the image of the `$` entry, so the two keep separate keys. The key law below
+> now holds for the `$` entry only. The output selector law did not change.
+
 At run-3 and later in FULL mode, these legal DATA entries share one point
 key:
 

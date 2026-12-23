@@ -14,7 +14,7 @@ class HandoffCompactorTest {
     private val q = AccessPathBase.Argument(1)
     private val ret = AccessPathBase.Return
 
-    @Test fun `R1 and R2 select one final service basis in either arrival order`() {
+    @Test fun `a concrete STAR entry and the point entry keep separate services`() {
         HandOffFixtures(3).use { f ->
             val t = MarkSlot.Concrete(f.mark("T"))
             val a = f.field("a")
@@ -27,10 +27,8 @@ class HandoffCompactorTest {
             )
             for (offered in listOf(rows, rows.reversed())) {
                 val selected = HandoffCompactor(f.manager).select(offered)
-                assertEquals(1, selected.kept.size)
-                assertEquals(1, selected.certificates.size)
-                assertTrue(selected.certificates.values.flatten().all { it.provider in selected.kept })
-                assertEquals("star", selected.kept.single().orderKey)
+                assertEquals(rows.toSet(), selected.kept.toSet())
+                assertTrue(selected.certificates.isEmpty())
             }
         }
     }
@@ -91,25 +89,28 @@ class HandoffCompactorTest {
             assertEquals(setOf(x,y),HandoffCompactor(f.manager).select(listOf(x,y)).kept.toSet())
         }
     }
-    @Test fun `native late FULL point services equal canonical keys including exclusions and companions`() {
+    @Test fun `a concrete STAR entry serves a deeper start and the point entry does not`() {
         HandOffFixtures(3).use { f ->
             val t = MarkSlot.Concrete(f.mark("T")); val u = MarkSlot.Concrete(f.mark("U"))
             val field=f.field("a"); val excluded=ExclusionSet.of(f.field("b"))
-            val keys=HandoffServiceKeys(f.manager)
             for (run in listOf(3,4,7)) {
                 val policy=RestrictedInitialPolicy(run,4,if (run%2==0) Direction.BACKWARD else Direction.FORWARD)
                 for (base in listOf(p,ret,AccessPathBase.This,AccessPathBase.LocalVar(8),AccessPathBase.Exception)) {
                     val exact=f.pattern(base,listOf(field),Tail.EXACT,t)
                     for (e in listOf(ExclusionSet.Empty,excluded)) {
                         val star=f.pattern(base,listOf(field),Tail.STAR,t,e)
-                        assertEquals(keys.entry(DemandEntry.Data(exact)),keys.entry(DemandEntry.Data(star)))
+                        val deeper=f.pattern(base,listOf(field,field),Tail.EXACT,t)
+                        for (layer in Layer.entries) {
+                            assertTrue(policy.emitAdmissions(exact,deeper,layer).isEmpty())
+                            assertEquals(listOf(InitialEmission(deeper,layer)),policy.emitAdmissions(star,deeper,layer))
+                        }
+                        assertFalse(policy.canStoreInitial(exact,deeper))
+                        assertTrue(policy.canStoreInitial(star,deeper))
+                        // Each emitted start is in the C5 image of its entry.
                         for (path in listOf(emptyList(),listOf(field),listOf(field,field)))
-                            for (tail in Tail.entries) for (mark in listOf(t,u,MarkSlot.STAR))
-                                for (layer in Layer.entries) {
-                                    val actual=f.pattern(base,path,tail,mark)
-                                    assertEquals(policy.emitAdmissions(exact,actual,layer),policy.emitAdmissions(star,actual,layer))
-                                    assertEquals(policy.canStoreInitial(exact,actual),policy.canStoreInitial(star,actual))
-                                }
+                            for (tail in Tail.entries) for (mark in listOf(t,u,MarkSlot.STAR)) for (entry in listOf(exact,star))
+                                for (start in policy.emitAdmissions(entry,f.pattern(base,path,tail,mark),Layer.DEMAND))
+                                    assertTrue(policy.canStoreInitial(entry,start.pattern),"run=$run $entry $start")
                     }
                 }
             }
@@ -131,7 +132,7 @@ class HandoffCompactorTest {
         }
     }
 
-    @Test fun `real late handoff compacts point outputs and preserves frozen summaries`() {
+    @Test fun `real late handoff keeps the concrete STAR pair and preserves frozen summaries`() {
         HandOffFixtures(3).use { f ->
             val key=f.key(); val original=f.initial(p)
             f.summary(key,original,f.fact(ret,tail=Tail.EXACT,layer=Layer.DEMAND))
@@ -139,9 +140,9 @@ class HandoffCompactorTest {
             val result=f.result()
             val before=result.analyzers.single().summaries.all().toList()
             val handoff=HandOff.of(f.config,result,f.shared)
-            assertEquals(1,handoff.demandEdges.getValue(key))
+            assertEquals(2,handoff.demandEdges.getValue(key))
             assertEquals(before,result.analyzers.single().summaries.all().toList())
-            assertEquals(1,handoff.demand.near(key,f.pattern(ret,tail=Tail.ANY,mark=MarkSlot.STAR)).size)
+            assertEquals(2,handoff.demand.near(key,f.pattern(ret,tail=Tail.ANY,mark=MarkSlot.STAR)).size)
         }
     }
 
@@ -153,7 +154,7 @@ class HandoffCompactorTest {
                 DemandEntry.Data(f.pattern(ret,listOf(a),mark=t)),
                 DemandExit.Data(f.pattern(p,tail=Tail.STAR,mark=t)))),"0-x")
             val z=HandoffOrigin(owner,false,listOf(PairedDemand(
-                DemandEntry.Data(f.pattern(ret,listOf(a),tail=Tail.STAR,mark=t)),
+                DemandEntry.Data(f.pattern(ret,listOf(a),mark=t)),
                 DemandExit.Data(f.pattern(q,tail=Tail.STAR,mark=t)))),"1-z")
             val y=HandoffOrigin(owner,false,listOf(PairedDemand(
                 DemandEntry.Data(f.pattern(ret,tail=Tail.ANY,mark=t)),
