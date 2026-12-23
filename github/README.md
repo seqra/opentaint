@@ -1,19 +1,17 @@
 # OpenTaint GitHub Action
 
-Run [OpenTaint](https://github.com/seqra/opentaint) static analysis in your CI, generate a SARIF report, and optionally upload it to GitHub Code Scanning.
+Scan Java, Kotlin, and Go projects with [OpenTaint](https://github.com/seqra/opentaint) and optionally upload the SARIF report to GitHub code scanning.
 
 
 ## Usage
 
-> **Note:** The action expects **Linux** runners.
+> **Note:** The action expects a Linux runner with Bash, GNU coreutils, and jq 1.6 or later.
 
 ### Prerequisites
 
-OpenTaint analyzes compiled bytecode of your project. Before running this action, ensure your CI environment is configured to compile the project.
+Set up the runner to build the project before running OpenTaint. For Go, make sure Go 1.25 or later is on `PATH` and the runner can download Go modules for the project and the built-in models. Allow access to private dependencies when needed.
 
 ### Quick Start
-
-### Scan
 
 ```yaml
 name: OpenTaint Analysis
@@ -58,6 +56,29 @@ jobs:
           artifact-name: 'sarif'
 ```
 
+
+### Scan a Go module in a subdirectory
+
+Choose a toolchain that supports the Go version in the module's `go.mod`. Paths in the report include the `services/api/` prefix.
+
+```yaml
+name: OpenTaint Go Analysis
+on:
+    workflow_dispatch
+
+jobs:
+  opentaint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.x"
+          cache-dependency-path: services/api/go.sum
+      - uses: seqra/opentaint/github@github/v0
+        with:
+          project-root: services/api
+```
 
 ### Scan with a specific Java version
 
@@ -141,10 +162,10 @@ jobs:
 
 ## Artifacts
 
-After the job completes, you’ll find:
+The action builds the sources at `project-root` on each invocation. It reports paths relative to the repository root and combines results from all detected projects into one SARIF run.
 
-* A SARIF artifact named `sarif` (configurable) will be uploaded to the workflow run.
-* If `upload-sarif: 'true'`, the SARIF is also sent to **Security → Code scanning alerts** in your repo.
+* By default, the workflow uploads an artifact named `opentaint.sarif`. Set `artifact-name` to change the name or `upload-artifact: 'false'` to skip this step.
+* Set `upload-sarif: 'true'` to send the same report to **Security → Code scanning alerts** in your repository.
 
 
 ## Version Selection
@@ -196,7 +217,7 @@ with:
 
 ## Troubleshooting
 
-* **"Compilation has failed:"** OpenTaint automatically downloads the required JDK for compilation. If your project requires a specific Java version, set the `java-version` input (e.g., `java-version: '17'`).
+* **Java builds:** OpenTaint can download a JDK for compilation. If your project requires a specific Java version, set the `java-version` input (e.g., `java-version: '17'`).
 * **Monorepos:** You can analyze only the project you need using `project-root`.
 * **Timeouts:** If the scan times out, increase `timeout` (e.g., `30m`).
 
