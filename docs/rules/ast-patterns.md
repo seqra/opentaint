@@ -36,7 +36,7 @@ $CLIENT  the receiver
 $URL     the first argument
 ```
 
-If the same name appears again in the same formula, it refers to the same logical value.
+Use the same name to follow a value across events in a formula.
 
 ## Metavariables
 
@@ -46,13 +46,13 @@ An ordinary metavariable begins with `$`:
 pattern: dangerous($VALUE)
 ```
 
-Repeated names assert identity:
+In a single Java call, repeating a name does not enforce equality between the result and an argument.
 
 ```yaml
 pattern: $RESULT = replace($RESULT, $OLD, $NEW)
 ```
 
-This does not mean “any assignment and any `replace` call.” The assignment destination and the first call argument must be represented by the same `$RESULT` fact.
+This pattern matches a three-argument `replace` call even when the result is assigned to a different variable.
 
 Use distinct names when positions are independent:
 
@@ -84,7 +84,7 @@ pattern: $RESULT = decode($INPUT)
 A declaration can also produce a value in an enclosing context:
 
 ```java
-void $METHOD(..., Request $REQUEST, ...) { ... }
+$RETURN $METHOD(..., Request $REQUEST, ...) { ... }
 ```
 
 An observer occurrence finds a value at a use site. When the metavariable was
@@ -99,10 +99,8 @@ pattern: consume($VALUE)
 pattern: $CLIENT.connect($URL)
 ```
 
-Both kinds participate in metavariable matching. The producer/observer
-distinction becomes important for negative clauses: a negative metavariable
-needs a finite positively produced mark domain. See [Negative clauses and
-metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains).
+For exclusions that refer to an earlier event, the point where a value was
+first bound matters. See [Negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains).
 
 ## Dataflow normal form
 
@@ -376,24 +374,10 @@ execute(cmd, env, dir);  // matches: $COMMAND = cmd, ellipsis covers the rest
 execute();               // does not match: argument zero is required
 ```
 
-An ellipsis before a metavariable means the metavariable may occur at a later argument position:
+A metavariable after an argument ellipsis can match any argument, including a position already constrained by the pattern. In this Go example, the first argument must be `"sh"`. The pattern does not require a second argument.
 
 ```yaml
 pattern: exec.Command("sh", ..., $UNTRUSTED, ...)
-```
-
-Normal positional reading:
-
-```text
-argument 0 is the literal "sh"
-one later argument is $UNTRUSTED
-all other arguments are unrestricted
-```
-
-```go
-exec.Command("sh", "-c", script)   // matches: $UNTRUSTED can bind "-c" or script
-exec.Command("sh")                 // does not match: no later argument exists
-exec.Command("bash", "-c", script) // does not match: argument 0 is not "sh"
 ```
 
 Current Java and Go conversion supports one constrained any-position argument after the first argument ellipsis. This is supported:
@@ -416,9 +400,7 @@ Use concrete positions or enumerate complete call shapes instead.
 pattern: setPassword("...")
 ```
 
-### In a method or function body
-
-Java/JVM:
+### In a Java/JVM method body
 
 ```yaml
 pattern-inside: |
@@ -427,18 +409,7 @@ pattern-inside: |
   }
 ```
 
-Go:
-
-```yaml
-pattern-inside: |
-  func $HANDLER($REQUEST $TYPE, ...) {
-    ...
-  }
-```
-
 The ellipses independently leave parameters and body events unconstrained.
-
-For the Java/JVM form above:
 
 ```java
 // Matches: a Request parameter exists at some position.
@@ -467,12 +438,12 @@ pattern-either:
       $STEP.toString();
 ```
 
-It matches zero or one intermediate invocation, not an arbitrary-length chain:
+The expansion covers zero or one intermediate call from `$BASE`. If the pattern leaves `$BASE` unbound, it can also match the end of a longer chain.
 
 ```java
 base.toString();                     // matches: zero intermediate calls
 base.normalize().toString();         // matches: one intermediate call
-base.normalize().trim().toString();  // does not match: two intermediate calls
+base.normalize().trim().toString();  // $BASE can match the result of trim()
 ```
 
 Spell out longer supported shapes explicitly.
@@ -524,14 +495,7 @@ Typed value:
 pattern: 'util.Use(($VALUE : string))'
 ```
 
-Function declaration context:
-
-```yaml
-pattern-inside: |
-  func $HANDLER($REQUEST *http.Request, ...) {
-    ...
-  }
-```
+Go parses function declarations in `pattern-inside`, but the analyzer cannot use the declaration to bind a parameter at function entry.
 
 Go pointer and value receiver types are distinct constraints. Test the call-site form used by the supported API.
 
@@ -588,7 +552,7 @@ pattern: $RESULT := parser.Parse($INPUT)
 pattern: $RESULT = parser.Parse($INPUT)
 
 # Composite literal
-pattern: 'tls.Config{InsecureSkipVerify: true, ...}'
+pattern: 'http.Client{...}'
 
 # Pointer composite literal
 pattern: '$CLIENT := &http.Client{...}'
@@ -596,6 +560,8 @@ pattern: '$CLIENT := &http.Client{...}'
 # Deferred call
 pattern: defer $FILE.Close()
 ```
+
+Go accepts composite literal syntax, but matching a specific field by name is not supported.
 
 `$X := call()`, `$X = call()`, and `var $X = call()` are distinct source shapes, but the rule conversion treats each as the same assignment event: a pattern written with any one of these spellings matches code written with any of them. Use the spelling that matches the idiomatic code you target — `:=` in most Go examples in these guides.
 
@@ -619,7 +585,7 @@ patterns:
   - pattern: command.Command($NAME, ...)
 ```
 
-Multi-value assignments are not currently converted as one AST pattern: a shape such as `$A, $B := call()` fails conversion, for `:=` and `=` alike. Match the call itself or the single-result shape the API supports.
+For a multi-value assignment, the converter accepts one named result alongside blank identifiers, as in `$A, _ := call()`. It rejects two named results such as `$A, $B := call()`. The same restriction applies to `=`.
 
 ## AST-pattern review checklist
 

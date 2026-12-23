@@ -81,7 +81,7 @@ public Object transform(@ArgumentTypeContext Function fn) {
 }
 ```
 
-`@ArgumentTypeContext` preserves the call-site functional type context needed to analyze lambdas and method references. It is not necessary on ordinary values that the model only copies or passes through without invoking.
+This follows the convention used by the built-in Java models. Omit `@ArgumentTypeContext` on values that the model only copies or passes through.
 
 ## Modeling patterns
 
@@ -268,7 +268,7 @@ opentaint test model run \
 
 The command supplies its own fixed rule automatically — a built-in `Taint.source()`-to-`Taint.sink(...)` harness reported under the id `model-rule.yaml#model-rule` — so you never write that rule file yourself. A positive remains in `falseNegative` until the model exposes the path.
 
-Add negatives when state must remain separated—for example, different keys, fields, channels, or alternate values. A `falsePositive` means the model introduced a propagation path the real API does not have.
+Add negatives when state must remain separated—for example, different keys, fields, channels, or alternate values. A `falsePositive` means the analyzer reported a path that the test expected to be absent.
 
 Test at least:
 

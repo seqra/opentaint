@@ -17,7 +17,7 @@ This guide is the practical starting point. The rule format is divided into four
 3. [The whole-object star operator](star-operator.md) chooses between a value's base and its nested fields.
 4. [Rule metadata and lifecycle](rule-metadata.md) controls identity, reporting, reuse, and activation.
 
-The YAML composition language is shared by Java/JVM and Go. Only the source-shaped text inside an AST pattern is language-specific. Each reference explains the common behavior first and then calls out Java and Go syntax where they differ. This guide follows the same convention: the workflow and the quality criteria are language-agnostic, and every code sample is labeled Java/JVM or Go.
+Java/JVM and Go share the YAML structure. The [AST patterns](ast-patterns.md) and some [metavariable constraints](rule-pattern-clauses.md#metavariable-pattern) differ by language.
 
 ## Read metavariables as marks
 
@@ -126,18 +126,16 @@ matching is taint-based, the mark follows the value through assignments,
 aliases, and calls whose bodies are available — the two events do not have to
 touch the same variable name.
 
-When the whole relationship is a single structure, the pattern is one event
-and reports as soon as it matches — the degenerate case with no marks to
-carry:
+A single call can also be a complete search pattern. This Go rule matches calls to `strings.ToLower`.
 
 ```yaml
 # Go
 rules:
-  - id: insecure-tls-verification
+  - id: lowercase-conversion
     languages: [go]
-    message: TLS certificate verification is disabled
-    severity: ERROR
-    pattern: 'tls.Config{InsecureSkipVerify: true, ...}'
+    message: String converted to lowercase
+    severity: NOTE
+    pattern: strings.ToLower($TEXT)
 ```
 
 The name `search` describes the rule format, not a separate non-taint
@@ -146,8 +144,8 @@ automaton paths can reach acceptance.
 
 Start its test matrix with one matching structure and one nearby structure
 that must not match: for the multi-event rule above, a sample with the events
-in the wrong order; for the one-event rule, a config without the insecure
-field. Add a separate negative for each structural distinction the rule
+in the wrong order. For the one-event rule, try `strings.ToUpper(text)`.
+Add a separate negative for each structural distinction the rule
 relies on, such as argument position, type, annotation, enclosing
 configuration, or constant value.
 
@@ -165,7 +163,7 @@ rules:
     severity: ERROR
     pattern-sources:
       - patterns:
-          - pattern: $INPUT = request.getParameter(...)
+          - pattern: $INPUT = $REQUEST.getParameter(...)
           - focus-metavariable: $INPUT
     pattern-sinks:
       - patterns:
@@ -202,7 +200,8 @@ pattern-sinks:
 ### Join rule
 
 Use a join when the patterns that select marking and expectation boundaries
-are useful independently. A join is a reusable way to construct a taint rule:
+are useful independently. This example assumes a custom `interpreter-sink`
+component in `java/lib/example/interpreter-sinks.yaml` that binds `$VALUE`.
 
 ```yaml
 rules:
@@ -333,8 +332,8 @@ Suppose two source APIs produce the same logical value:
 pattern-sources:
   - patterns:
       - pattern-either:
-          - pattern: $INPUT = request.getParameter(...)
-          - pattern: $INPUT = request.getHeader(...)
+          - pattern: $INPUT = $REQUEST.getParameter(...)
+          - pattern: $INPUT = $REQUEST.getHeader(...)
       - focus-metavariable: $INPUT
 ```
 
@@ -345,8 +344,8 @@ Avoid an alternative that does not bind the required value:
 ```yaml
 # Wrong: the second branch does not produce $INPUT.
 pattern-either:
-  - pattern: $INPUT = request.getParameter(...)
-  - pattern: request.hasParameters()
+  - pattern: $INPUT = $REQUEST.getParameter(...)
+  - pattern: $REQUEST.hasParameters()
 ```
 
 If two overloads have different dangerous positions, use two complete sink alternatives with their own focus rather than one unfocused call pattern.
@@ -393,7 +392,7 @@ pattern-sanitizers:
 
 Choose by scope. A structural negative filters this rule's own matches: it subtracts a specific shape you can point at. A sanitizer clause changes the rule's taint semantics wherever the flow goes, so it also covers paths this rule's patterns never spell out.
 
-Negative metavariables need special care. Every metavariable used by a negative pattern must be introduced by a positive pattern in a producing position—defined, as by a factory result assignment or a parameter declaration, not merely observed at a use site. The detailed rules and correct builder examples are in [Negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains).
+For exclusions that depend on an earlier event, prefer a positive pattern that binds the value before that event, such as a factory assignment or a parameter declaration. See [Negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains).
 
 ## Put ordinary data movement in models
 
@@ -412,7 +411,7 @@ mapper result -> returned container
 
 write a dataflow model.
 
-A rule propagator is appropriate only when the movement has meaning inside that specific security rule, such as changing label `RAW` into label `PARSED`. It is not a replacement for a general library model.
+Use a propagator when the movement matters only to one rule. It copies an existing label between values. Use a model for general library behavior.
 
 ## Reusable rule design
 
@@ -430,6 +429,8 @@ membership:
 rules:
   - id: servlet-parameter-source
     languages: [java]
+    message: Servlet parameter source
+    severity: NOTE
     options:
       lib: true
     tags: [servlet-untrusted-data-source]
@@ -437,8 +438,8 @@ rules:
 ```
 
 A join that references `tag: servlet-untrusted-data-source` picks up every
-active rule carrying the tag, so adding a new tagged rule extends every join
-that consumes the family. The ruleset names families by role: source families
+active rule with that tag in the same language unless explicitly excluded.
+Examples of role-based tags include source families
 such as `servlet-untrusted-data-source` and `spring-untrusted-data-source`,
 and sink families such as `sqli-sink`, `ssrf-sink`, `path-traversal-sink`, and
 `format-string-sink`. Use an explicit `rule:` reference when automatic
@@ -512,7 +513,7 @@ opentaint test rule reachability \
   -o .opentaint/rule-doc-validation/reachability.sarif
 ```
 
-For external calls, also run `opentaint scan` with `--track-external-methods` and inspect `dropped-external-methods.yaml`; the flag is available on `scan` only, not on the `test rule` commands.
+For external calls, use `--track-external-methods` with `opentaint scan` or `opentaint test rule reachability` and inspect `dropped-external-methods.yaml`.
 
 ## Minimum review matrix
 
@@ -521,7 +522,7 @@ For external calls, also run `opentaint scan` with `--track-external-methods` an
 - Every sanitizer has a negative and an unsafe near-miss.
 - Every `pattern-not` or `pattern-not-inside` has an excluded case and a nearby retained case.
 - Shared metavariables identify the same logical value in every clause.
-- Negative metavariables are introduced by positive producer patterns.
+- Values used to exclude earlier events have a clear binding in the positive context.
 - Direct, interprocedural, field, alias, and modeled-library flows are covered where relevant.
 - Each join fan-in and fan-out edge is covered.
 - `$*VAR` rules cover base and nested-field behavior separately.

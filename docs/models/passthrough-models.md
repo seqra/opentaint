@@ -8,7 +8,7 @@ The format is language-agnostic. The core of every model is a set of copy relati
 copy(from position, to position[, one taint kind])
 ```
 
-Java/JVM and Go specialize only the way a callable and its positions are named. The copy semantics are shared, so this guide describes the common model once and then the per-language specializations.
+Java/JVM and Go share the same copy semantics. They differ in how they match callables, arguments, and fields.
 
 Three properties define the semantics:
 
@@ -81,9 +81,7 @@ By default a copy preserves every taint mark and the access-path structure:
   to: result
 ```
 
-The action can restrict the relation to one mark kind with `taintKind`. This is useful for generated, security-specific configurations, but ordinary library models should omit it: a general library conversion should work for every security rule, including rules added later.
-
-`taintKind` is a JVM capability. Hand-written Go models read `from` and `to` only.
+Both JVM and Go copy actions accept `taintKind` to restrict copying to one mark kind. Omit it in general library models so they work for every rule, including rules added later.
 
 ## Common envelope
 
@@ -98,7 +96,7 @@ passThrough:
         to: result
 ```
 
-A file whose top-level `language` key is absent, or names a different language than the scan, is silently ignored. Built-in JVM files may also contain `library` and `dependencies`; those are packaging metadata, not copy semantics.
+For files supplied with `--passthrough-models`, OpenTaint reports a missing or unknown `language` as a file error. It skips files for supported languages absent from the project. Built-in JVM files may also contain `library` and `dependencies` as packaging metadata.
 
 Conceptually, each entry has:
 
@@ -115,7 +113,7 @@ The position vocabulary shared by both languages is:
 | `this` | Instance receiver |
 | `arg(0)`, `arg(1)`, ... | Zero-based explicit arguments |
 | `arg(*)` | Every argument; expands to one copy per actual argument of the matched callable |
-| `any(name)` | An any-argument position with a stable classifier |
+| `any(name)` | Any argument. The JVM uses the name to bind repeated positions to the same argument. Go ignores the name. |
 | `result` | Return value, or the whole result |
 
 A `result` position on a `void` method and a `this` position on a static function match nothing; the action is silently skipped for that callable.
@@ -133,13 +131,14 @@ to:
 
 The common accessor modifiers are:
 
-- `.<declaring type>#<field or virtual slot>#<field type>` — one field or named channel;
-- `'[*]'` — the element accessor;
+- `.<declaring type>#<field or virtual slot>#<field type>` — a JVM field or named channel
+- `.<declaring type>#<field or virtual slot>` — a Go field or named channel
+- `'[*]'` — the element accessor
 - `.*` — the any-field accessor.
 
 Quote `'[*]'` because an unquoted `*` has YAML alias syntax. Use `.*` only when the real API loses all field identity: it deliberately widens the access path to any nested field.
 
-Virtual slots do not have to be real fields. They are named channels. A writer and reader connect only when the declaring type, slot name, and slot type are identical:
+Virtual slots are named channels. A writer and reader must agree on the declaring type and slot name. On the JVM they must also agree on the slot type.
 
 ```yaml
 # writer
@@ -340,7 +339,7 @@ Multi-result functions use `result(0)`, `result(1)`, and so on. Each is a tuple 
 
 Go accessors include pseudo-fields such as `.<type>#<element>`, `.<type>#<key>`, and `.<type>#<value>`. They all collapse to the common element accessor. `.<pointer>#<deref>` is an identity accessor and is removed. Ordinary struct fields keep their field name, with an unspecified field type.
 
-Hand-written Go models support exactly the callable fields and `copy` list shown above. JVM-style signatures, conditions, `overrides`, and `taintKind` are not read, and entries without a usable function or copy action are silently dropped. A scan that starts successfully is therefore not proof that the model loaded — always validate behaviorally.
+A Go entry accepts `function` and `copy`. Extra keys such as `signature`, `condition`, or `overrides` cause OpenTaint to skip the entry and report a diagnostic. Other entries in the same file can still load.
 
 ## Validation workflow
 
@@ -363,7 +362,7 @@ For repository rule tests, pass the same model to `opentaint test rule run`. Ver
 4. Every direct movement works without depending on another action in the same entry.
 5. Writer/reader slots connect across separate calls.
 6. Unrelated overloads, receiver types, keys, or state channels remain negative.
-7. The method disappears from `dropped-external-methods.yaml` in an `opentaint scan` run with `--track-external-methods` (the flag is available on `scan` only, not on `opentaint test rule run`).
+7. The method disappears from `dropped-external-methods.yaml` when you use `--track-external-methods` with `opentaint scan` or `opentaint test rule reachability`.
 
 Inspect the SARIF flow, not only the test summary. If matching succeeds but taint stops, compare the exact `from`/`to` bases and every accessor component. If behavior crosses user code, replace the model with a dataflow model.
 
@@ -374,7 +373,7 @@ Inspect the SARIF flow, not only the test summary. If matching succeeds but tain
 - Every real movement is explicit; no action relies on rule order or same-call chaining.
 - Field-sensitive suffixes are preserved, broadened, or remapped intentionally.
 - Every influencing input is included and unrelated inputs are excluded.
-- Stateful channels use precise, identical writer/reader slot triples.
-- Arrays/elements, map keys, and map values use the appropriate distinct channels.
+- Writers and readers use matching slots.
+- Tests account for Go using the same accessor for map keys and values.
 - JVM overload and hierarchy matching are deliberate.
 - Positives and negatives validate base, nested-field, overload, and state-separation behavior in real scan artifacts.

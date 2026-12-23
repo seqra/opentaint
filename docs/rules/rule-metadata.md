@@ -255,7 +255,7 @@ tags: [servlet-untrusted-data-source]
 
 Other family tags follow the same convention: `spring-untrusted-data-source`, `ssrf-sink`, `sqli-sink`, `path-traversal-sink`, `command-injection-sink`, `format-string-sink`.
 
-Adding a rule to a tag intentionally extends every join that consumes that tag. Use an explicit `rule:` reference when that open expansion is undesirable.
+A join includes active rules with the requested tag in its language, subject to any exclusions. Use an explicit `rule:` reference to select a single rule.
 
 ## `options`
 
@@ -306,16 +306,11 @@ options:
   primitive-tracking: true
 ```
 
-This generates the primitive-tracking mode variant for cases where primitive values must participate in taint flow. Enable it only with positive and negative samples that require primitive behavior; it expands analysis scope.
+On the JVM this expands analysis to track primitive values. Enable it only with positive and negative samples that require primitive behavior.
 
 ## Unknown properties
 
-An unknown YAML property produces a non-blocking diagnostic and is ignored during permissive parsing. A typo may therefore allow the scan to start while silently removing the intended constraint.
-
-```yaml
-# Typo: not the supported field.
-severty: ERROR
-```
+The parser reports unknown YAML properties and ignores them. A misspelled optional property has no effect. If a typo leaves a required field such as `severity` missing, the file fails to load.
 
 Always inspect rule-load diagnostics and execute behavioral tests. Successful YAML loading is not proof that every field affected analysis.
 
@@ -330,10 +325,9 @@ Some Semgrep-compatible fields can be represented in YAML but are not currently 
 | Source `by-side-effect` | Parsed, not used by current JVM generation |
 | Propagator `by-side-effect` | Parsed, not used by current JVM generation |
 | Sanitizer `exact` | Parsed, not used by current JVM generation |
-| Sanitizer focus on arbitrary argument | Does not redirect current JVM cleaning |
 | `metavariable-comparison` | Not implemented |
 | Rule-level `pattern-regex`/`pattern-not-regex` | Not implemented |
-| Sink `requires` with metavariable map | Diagnosed and treated as unconditional |
+| Sink `requires` with a metavariable map | Emits a diagnostic and accepts any source label from the rule |
 
 Do not document or ship a semantic dependency on an accepted-but-inactive field.
 

@@ -476,8 +476,8 @@ Set scope explicitly in every branch:
 pattern-sources:
   - patterns:
       - pattern-either:
-          - pattern: $*INPUT = request.bodyObject()
-          - pattern: $*INPUT = request.jsonObject()
+          - pattern: $*INPUT = $REQUEST.bodyObject()
+          - pattern: $*INPUT = $REQUEST.jsonObject()
       - focus-metavariable: $INPUT
 ```
 
@@ -485,8 +485,8 @@ Branches are independent alternatives, so a star in one branch does not carry to
 
 ```yaml
 pattern-either:
-  - pattern: $*INPUT = request.bodyObject()
-  - pattern: $INPUT = request.queryString()
+  - pattern: $*INPUT = $REQUEST.bodyObject()
+  - pattern: $INPUT = $REQUEST.queryString()
 ```
 
 ### `pattern-inside`
@@ -507,11 +507,11 @@ The producer occurrence inside the enclosing context carries the star; the focus
 
 ### `metavariable-pattern` and regex constraints
 
-Constraints refer to the plain identity:
+Constraints use plain metavariable names. In the Java example above, the type is captured by `$REQUEST_TYPE`.
 
 ```yaml
 metavariable-pattern:
-  metavariable: $REQUEST
+  metavariable: $REQUEST_TYPE
   pattern: Request
 ```
 
@@ -521,7 +521,7 @@ metavariable-regex:
   regex: ^(receive|read)$
 ```
 
-Do not write `$*REQUEST` in the `metavariable:` field. The constraint restricts which values the name can bind; the star on an occurrence elsewhere in the formula still controls taint scope for that occurrence.
+Keep the star on the value occurrence in the AST pattern. A type constraint applies to `$REQUEST_TYPE`, while `$*REQUEST` sets the scope of the mark.
 
 ### `focus-metavariable`
 
@@ -552,7 +552,7 @@ The sink keeps its whole-object expectation — the any-field check is still gen
 
 ### Coinciding positive and negative occurrences
 
-When a positive and a negative pattern select the same position, the result depends on the scope of each occurrence.
+For a focused JVM sink, the result depends on the scope of the positive and negative occurrences at the same argument position.
 
 | Positive | Negative | Result |
 |---|---|---|
@@ -560,31 +560,25 @@ When a positive and a negative pattern select the same position, the result depe
 | `$*X` | `$*X` | full structural exclusion |
 | `$*X` | `$X` | exclude the base value, keep the nested-field scope |
 
-Example of the third row:
+The third row matches a nested-field mark only when the base is unmarked.
 
 ```yaml
-patterns:
-  - pattern: |
-      @$ANNOTATION(...)
-      $RET $METHOD(..., $TYPE $*INPUT, ...) {
-        ...
-      }
-  - pattern-not: |
-      @$ANNOTATION(...)
-      $RET $METHOD(..., @PathVariable $TYPE $INPUT, ...) {
-        ...
-      }
+pattern-sinks:
+  - patterns:
+      - pattern: store($*X)
+      - pattern-not: store($X)
+      - focus-metavariable: $X
 ```
 
-For a parameter annotated with `@PathVariable`, the negative pattern excludes the base value of `$INPUT` and leaves the nested-field scope in place. To exclude both, write `$*INPUT` in the negative pattern too.
+For a source declared on a method parameter, use the same scope in both patterns to exclude the parameter. Mixing `$*X` and `$X` there does not produce a field-only source.
 
-The ordinary rule for negatives is unchanged: they constrain the surrounding positive matches. A fresh metavariable may narrow a re-description of the producing events; a separate event must use a value bound by the producer. Star does not introduce a new metavariable domain. See [negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains).
+See [Negative clauses and metavariable domains](rule-pattern-clauses.md#negative-clauses-and-metavariable-domains) for the binding rules.
 
 ## Star and joins
 
-The star is written in the reusable component's AST pattern, not in the `join.on` string. `on` names select bound captures; scope was already decided at the component occurrence.
+Write the star in the reusable component’s AST pattern. In the example below, `join.on` connects the source label `$INPUT` to the focused sink value `$VALUE`.
 
-Whole-object left source component:
+The whole-object source in `java/lib/example/object-source.yaml` marks the result with the label `$INPUT`.
 
 ```yaml
 rules:
@@ -596,11 +590,12 @@ rules:
     severity: NOTE
     pattern-sources:
       - patterns:
-          - pattern: $*INPUT = request.bodyObject()
+          - pattern: $*INPUT = $REQUEST.bodyObject()
           - focus-metavariable: $INPUT
+        label: $INPUT
 ```
 
-Whole-object right sink component:
+The sink in `java/lib/example/object-store-sink.yaml` focuses on `$VALUE`.
 
 ```yaml
 rules:
@@ -677,6 +672,6 @@ Use `$*VAR` for security-rule scope such as "any part of this request object". U
 - Propagator tests cover the exact `from`/`to` star combination used.
 - Every OR branch declares its intended scope.
 - Focus, constraint, propagator `from`/`to`, and join `on` fields use the plain metavariable name.
-- Coinciding positive and negative occurrences use the same scope.
+- Coinciding positive and negative occurrences use the same scope for a full exclusion.
 - Join stars live in component AST patterns, not `join.on` names.
 - Pass-through models are used when exact field-path structure matters.

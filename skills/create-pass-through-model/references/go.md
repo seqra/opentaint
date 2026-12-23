@@ -8,7 +8,7 @@
 
 ### 2. Write the config
 
-Each file opens with a `language: go` header line above `passThrough:`. Below it, one entry per `function` with its `copy` edges. Go reads only `function` and `copy`: `signature`, `overrides`, and `condition` are ignored.
+Each file opens with a `language: go` header line above `passThrough:`. Each entry contains `function` and `copy`. Extra keys such as `signature`, `overrides`, or `condition` cause the loader to skip the entry and report a diagnostic.
 
 Function matching — `function` is a map:
 - `package` — the import path

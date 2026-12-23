@@ -7,7 +7,7 @@ marks, and join edges export and expect selected component marks to construct
 a composed taint rule. Method names do not have an inherent source or sink
 meaning.
 
-These YAML semantics are language agnostic. Java/JVM and Go differ only in the [AST pattern](ast-patterns.md) written inside each clause.
+Java/JVM and Go share the YAML structure. [AST patterns](ast-patterns.md) and support for some constraints vary by language.
 
 ## A reliable reading order
 
@@ -65,15 +65,10 @@ The join works in any occurrence position. Two conjuncts that observe the
 shared value as a call argument — `register($X)` in one, `activate($X)` in
 the other — unify the same way.
 
-Note the shape: when a conjunction contains more than one positive `pattern`,
-each conjunct must be a statement sequence wrapped in **both** a leading and a
-trailing `...`, as above. Each conjunct is turned into its own matching
-automaton and the conjuncts are intersected; the two ellipses give a conjunct
-the open boundaries that make the intersection possible. Dropping either
-ellipsis — or writing a bare expression conjunct such as
-`- pattern: $CLIENT.connect($URL)` — makes the rule fail to load. The bare
-expression form is supported only when the conjunction has a single positive
-pattern beside its `pattern-inside`, negative, and constraint clauses.
+For separate events that can occur in either order, wrap each `pattern` in
+leading and trailing `...` as above. This lets the other event occur on
+either side. Two patterns that constrain the same event can also be bare
+expressions.
 
 This conjunction does not require the builder call to occur before `connect`. If order is required, write one ordered pattern:
 
@@ -115,7 +110,7 @@ patterns:
       ...
 ```
 
-Adding unused metavariables makes matching broader and creates more fact combinations:
+Unused metavariables make it harder to see which values matter. This example also requires exactly three arguments.
 
 ```yaml
 # Harder to reason about if $MODE and $LOGGER are never reused.
@@ -124,7 +119,7 @@ pattern: $RESULT = $CLIENT.convert($INPUT, $MODE, $LOGGER)
 
 Prefer literals, types, `...`, or `$_` for positions whose identity is not part of the security relationship.
 
-A wide fact schema also constrains where the pattern can be used later: a many-metavariable pattern placed in a negative clause needs every one of those metavariables introduced positively. See [Negative clauses and metavariable domains](#negative-clauses-and-metavariable-domains).
+Keep the set of named values small when you reuse a pattern in a negative clause. See [Negative clauses and metavariable domains](#negative-clauses-and-metavariable-domains).
 
 ### `pattern-either`: any complete alternative may hold
 
@@ -132,8 +127,8 @@ A wide fact schema also constrains where the pattern can be used later: a many-m
 
 ```yaml
 pattern-either:
-  - pattern: $INPUT = request.getParameter(...)
-  - pattern: $INPUT = request.getHeader(...)
+  - pattern: $INPUT = $REQUEST.getParameter(...)
+  - pattern: $INPUT = $REQUEST.getHeader(...)
 ```
 
 Each branch produces the same `$INPUT` schema. That makes it safe to focus or reuse outside the OR:
@@ -141,8 +136,8 @@ Each branch produces the same `$INPUT` schema. That makes it safe to focus or re
 ```yaml
 patterns:
   - pattern-either:
-      - pattern: $INPUT = request.getParameter(...)
-      - pattern: $INPUT = request.getHeader(...)
+      - pattern: $INPUT = $REQUEST.getParameter(...)
+      - pattern: $INPUT = $REQUEST.getHeader(...)
   - focus-metavariable: $INPUT
 ```
 
@@ -182,22 +177,18 @@ The inside pattern does three jobs:
 - it requires unsafe configuration on that same client;
 - its explicit `...` preserves the required order.
 
-The ellipses are load-bearing in two ways. First, the shape: an inside
-context must end with `...` (a method-declaration context's `{ ... }` body
-plays the same role) — a bare expression or a statement without a trailing
-ellipsis makes the rule fail to load. Second, the leading ellipsis is a
-semantic switch:
+The position of `...` determines where the main event can occur relative to the context.
 
 - **Trailing `...` only** — the context starts at its first event, so the
   main pattern must match **after** it. `pattern-inside: $X.prepare();\n...`
   with `pattern: $X.fire()` matches `prepare` then `fire`, and does not match
   `fire` then `prepare`.
+- **Leading `...` only** — the main event comes before the context event.
 - **Leading and trailing `...`** — the context is any method that contains
   the event, so the main pattern may match anywhere, before or after it.
-  `pattern-inside: ...\n$X.prepare();\n...` accepts both orders. The
-  same-value join still holds in both forms: `prepare` on one object and
-  `fire` on another never matches, and a method with no `prepare` never
-  matches.
+  `pattern-inside: ...\n$X.prepare();\n...` accepts both orders.
+
+In all three cases, `prepare` and `fire` must refer to the same object.
 
 Go import and receiver example:
 
@@ -356,16 +347,9 @@ client.allowHost("trusted.example");
 
 A negative clause subtracts values from the domain established by the positive formula. It cannot search an unbounded universe for values that were never introduced positively.
 
-Introduction must be **producing**, not expecting. A metavariable is introduced only where a positive pattern defines its value:
+For an exclusion that refers to an earlier event, prefer a positive pattern that binds the value before that event. A factory assignment such as `$CLIENT = Client.builder()`, a typed declaration, or a method parameter can provide that binding.
 
-- an assignment or declaration result: `$CLIENT = Client.builder()`;
-- a typed declaration: `Client $CLIENT = ...`;
-- a formal parameter in a positive declaration context;
-- another positive result-producing event.
-
-A use-site occurrence — a call argument, or a receiver observed at an expected event — only expects an already produced value. It does not introduce the value, and it cannot support a complex negative relation over that name.
-
-This is a temporal restriction of the current rule representation. The workaround is always the same: add positive `pattern`/`pattern-inside` clauses that produce every metavariable the negative needs — provided those producers are genuinely part of the unsafe shape being detected.
+A call argument can bind a value for an exclusion that follows the call. If the excluded event comes first, binding the value only at the later call can leave the exclusion ineffective.
 
 ### Invalid: negative-only metavariables
 
@@ -381,7 +365,7 @@ patterns:
 
 The failure is silent: the rule loads without an error, but the negative clause never excludes anything, and the rule reports even when the supposedly excluded context is present. Test every negative with a sample that the negative must suppress; over-reporting is the only visible symptom.
 
-### Invalid: expecting occurrence used as an introduction
+### Binding a value too late
 
 ```yaml
 patterns:
@@ -391,7 +375,7 @@ patterns:
       ...
 ```
 
-`$CLIENT` does appear positively — but only as the receiver of the expected `connect` event. That occurrence expects a value; it never produces the builder/factory identity the negative reasons about. `$HOST` is negative-only. Neither metavariable is properly introduced.
+The positive pattern first sees `$CLIENT` at `connect`, after the `allowHost` call that should exclude it. `$HOST` appears only in the negative.
 
 ### Workaround: produce the identity, then subtract
 
@@ -417,13 +401,13 @@ rules:
 
 The `pattern-inside` clause produces `$CLIENT` at the factory result; the terminal pattern and the negative reuse that produced identity. The safe host is a concrete literal, so the negative introduces no new metavariable.
 
-Repeating the producing event inside the negative is optional: the rule excludes the same samples when the negative contains only `$CLIENT.allowHost("trusted.example"); ...`. Keep the repetition when you want the exclusion visibly anchored to the creation-to-use span; it does not change which clients are excluded. What is not optional is the positive producer itself — moving `$CLIENT = Client.builder()` out of the positive formula and into the negative alone silently disables the exclusion.
+The negative can repeat the factory call to make the scope of the exclusion explicit. Keep the factory call in the positive context so that `$CLIENT` is bound before `allowHost`.
 
 Test it with the four-sample matrix shown under [`pattern-not-inside`](#pattern-not-inside): unsafe client, safely configured client, safe configuration on a different client, and configuration after the dangerous call.
 
 ### Workaround: produce every negative metavariable
 
-Sometimes the exclusion genuinely needs two identities. Both must be produced by the positive context:
+When an exclusion depends on two identities, bind both in the positive context.
 
 ```yaml
 rules:
@@ -471,12 +455,10 @@ any occurrence position:
 | `pattern-not`: repeated sequence plus one on-path event using the produced value (producer repetition or leading `...`) | Excludes (trace filter) |
 | `pattern-not-inside`: produced value used in the excluded call | Excludes |
 | `pattern-not-inside`: narrowed re-description of the producing events | Excludes |
-| Any negative with a metavariable that is not positively produced | Silently no effect |
+| `pattern-not-inside` relying on an earlier event before a value is bound | May fail to exclude the match |
 | Safety that must span the whole rule rather than one structural match | Use `pattern-sanitizers` |
 
-A negative whose metavariables are not positively produced loads without
-diagnostics and over-reports. Give each negative a test sample that it must
-suppress; a failing negative is invisible any other way.
+An ineffective exclusion can load without diagnostics. Give each negative a test sample that it must suppress.
 
 ### When there is no workaround
 
@@ -545,7 +527,7 @@ patterns:
         - pattern: PostMapping
 ```
 
-Current support is limited to constraints reducible to concrete or regex conditions on the captured metavariable. Do not place arbitrary event sequences, inside clauses, focus, or comparisons inside it.
+Java/JVM supports nested AST patterns that reduce to concrete or regex conditions on a captured name, type, or other supported syntax. Go does not support nested AST patterns here.
 
 `metavariable-comparison` and rule-level `pattern-regex`/`pattern-not-regex` are not currently executable rule features. A `pattern-regex` nested inside a reducible `metavariable-pattern` may become a local regex constraint, but `metavariable-regex` is clearer.
 
@@ -569,7 +551,7 @@ Focus uses the plain metavariable name even when its AST occurrence is starred:
 - focus-metavariable: $VALUE
 ```
 
-Negated focus is unsupported. Sanitizer focus does not currently redirect cleaning to an arbitrary argument; sanitizer behavior is described below.
+Negated focus is unsupported. For sanitizer focus, see [`pattern-sanitizers`](#pattern-sanitizers).
 
 ## Rewrites that do not preserve meaning
 
@@ -670,7 +652,7 @@ For example:
 ```yaml
 pattern-sources:
   - patterns:
-      - pattern: $INPUT = request.getParameter(...)
+      - pattern: $INPUT = $REQUEST.getParameter(...)
       - focus-metavariable: $INPUT
 pattern-sinks:
   - patterns:
@@ -691,7 +673,7 @@ A source marks the focused or inferred value:
 ```yaml
 pattern-sources:
   - patterns:
-      - pattern: $INPUT = request.getParameter(...)
+      - pattern: $INPUT = $REQUEST.getParameter(...)
       - focus-metavariable: $INPUT
     label: HTTP_INPUT
 ```
@@ -747,7 +729,7 @@ pattern-sanitizers:
 
 This makes the result safe for this rule. It does not declare the operation safe for unrelated vulnerability classes.
 
-With `by-side-effect: true`, current JVM conversion also cleans the receiver:
+With `by-side-effect: true`, JVM conversion also cleans the receiver and arguments.
 
 ```yaml
 pattern-sanitizers:
@@ -755,7 +737,7 @@ pattern-sanitizers:
     by-side-effect: true
 ```
 
-Focus does not currently redirect a sanitizer to an arbitrary argument. `exact` is parsed but does not change cleaning.
+On the JVM, the sanitizer also cleans the positions bound by its pattern on the flow through the call. Use `focus-metavariable` to limit this to the selected position. Other uses of the variable remain unaffected. `exact` is parsed but does not change cleaning.
 
 Always use vulnerability-specific sanitizers. HTML escaping is not SQL parameterization; URL encoding is not SSRF allow-listing; path normalization is not containment validation.
 
@@ -826,7 +808,7 @@ rules:
     pattern: $UNTRUSTED = $REQUEST.getParameter(...)
 ```
 
-A join composes that source with a sink component:
+The following join assumes a custom `interpreter-sink` component in `java/lib/example/interpreter-sinks.yaml` that binds `$VALUE`.
 
 ```yaml
 rules:
@@ -870,7 +852,9 @@ A tag is an open, language-scoped union:
 - aliases must be unique;
 - a join cannot reference another join.
 
-The built-in ruleset organizes tags into role families following the `<framework>-untrusted-data-source` and `<vulnerability>-sink` convention — for example `servlet-untrusted-data-source`, `spring-untrusted-data-source`, `sqli-sink`, `ssrf-sink`, `path-traversal-sink`, and `command-injection-sink`. Tagging your own rule with a family name extends every join that consumes that family.
+A tag reference can list rule IDs under `exclude`. If exclusions remove all matches, the loader skips the join.
+
+Tags can group related sources and sinks by role. Examples include `servlet-untrusted-data-source`, `spring-untrusted-data-source`, `sqli-sink`, `ssrf-sink`, `path-traversal-sink`, and `command-injection-sink`.
 
 Use a tag only when a new tagged member should intentionally extend every consumer.
 
@@ -929,7 +913,7 @@ A taint rule on the left:
 - must not define sinks;
 - must join on a simple metavariable whose exact spelling equals a source label, for example `$TAINTED` with `label: $TAINTED`.
 
-A taint rule on the right must not define sources; it inherits sources from the left.
+A taint rule on the right inherits sources from the left and must not define its own. In each sink branch, the selected name must match either a single `requires` label or a `focus-metavariable`.
 
 Sanitizers and propagators apply only on the `from`/`to` edges of the composed rule — they remain on the component and edge side where they are defined:
 
