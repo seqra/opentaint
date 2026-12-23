@@ -26,11 +26,10 @@ package com.example.approximations;
 
 import java.util.function.Function;
 import org.opentaint.ir.approximation.annotation.Approximate;
-import org.opentaint.jvm.dataflow.approximations.ArgumentTypeContext;
 
 @Approximate(com.example.lib.Box.class)
 public class Box {
-    public Object map(@ArgumentTypeContext Function mapper) {
+    public Object map(Function mapper) {
         com.example.lib.Box self =
             (com.example.lib.Box) (Object) this;
         Object input = self.get();
@@ -71,24 +70,12 @@ Generics may be erased in the signature, but a concrete wrapper return type stil
 
 One model class may model many methods of one target class. Each target class may have only one model class in a run. A second custom model for the same target, or a custom model colliding with a built-in dataflow model, is logged and rejected during indexing; the already registered mapping remains. Never rely on classpath order to choose between them.
 
-## Callback parameters
-
-Annotate every functional-interface parameter that the model invokes:
-
-```java
-public Object transform(@ArgumentTypeContext Function fn) {
-    return fn.apply(readInput());
-}
-```
-
-This follows the convention used by the built-in Java models. Omit `@ArgumentTypeContext` on values that the model only copies or passes through.
-
 ## Modeling patterns
 
 ### Value through a mapper
 
 ```java
-public java.util.Optional map(@ArgumentTypeContext Function mapper) {
+public java.util.Optional map(Function mapper) {
     java.util.Optional self =
         (java.util.Optional) (Object) this;
     if (self.isPresent()) {
@@ -104,7 +91,7 @@ Extract the wrapped value, invoke the mapper, and re-wrap the mapper result. Ret
 ### Flat map
 
 ```java
-public java.util.Optional flatMap(@ArgumentTypeContext Function mapper) {
+public java.util.Optional flatMap(Function mapper) {
     java.util.Optional self =
         (java.util.Optional) (Object) this;
     if (self.isPresent()) {
@@ -119,7 +106,7 @@ Do not wrap an already wrapped callback result.
 ### Consumer or terminal callback
 
 ```java
-public void forEach(@ArgumentTypeContext java.util.function.Consumer action) {
+public void forEach(java.util.function.Consumer action) {
     java.util.stream.Stream self =
         (java.util.stream.Stream) (Object) this;
     java.util.Iterator it = self.iterator();
@@ -135,7 +122,7 @@ One representative element is enough to expose the flow; iterating the entire ab
 
 ```java
 public static java.util.concurrent.CompletableFuture supplyAsync(
-        @ArgumentTypeContext java.util.function.Supplier supplier) {
+        java.util.function.Supplier supplier) {
     Object value = supplier.get();
     return java.util.concurrent.CompletableFuture.completedFuture(value);
 }
@@ -147,7 +134,7 @@ Invoke the supplier and return a real wrapper carrying its result so later stage
 
 ```java
 public java.util.concurrent.CompletableFuture thenApply(
-        @ArgumentTypeContext java.util.function.Function fn) throws Throwable {
+        java.util.function.Function fn) throws Throwable {
     java.util.concurrent.CompletableFuture self =
         (java.util.concurrent.CompletableFuture) (Object) this;
     Object mapped = fn.apply(self.get());
@@ -162,7 +149,7 @@ Executor arguments normally affect scheduling, not value propagation. Preserve t
 ```java
 public java.util.concurrent.CompletableFuture thenCombine(
         java.util.concurrent.CompletionStage other,
-        @ArgumentTypeContext java.util.function.BiFunction fn) throws Throwable {
+        java.util.function.BiFunction fn) throws Throwable {
     java.util.concurrent.CompletableFuture self =
         (java.util.concurrent.CompletableFuture) (Object) this;
     java.util.concurrent.CompletableFuture rhs =
@@ -177,7 +164,7 @@ Feed every value that the real callback can observe. Omitting one side creates a
 ### Runnable or callback with side effects
 
 ```java
-public void execute(@ArgumentTypeContext Runnable command) {
+public void execute(Runnable command) {
     command.run();
 }
 ```
@@ -192,7 +179,7 @@ Use `OpentaintNdUtil.nextBool()` when the analyzer must consider a path that may
 import org.opentaint.jvm.dataflow.approximations.OpentaintNdUtil;
 
 public java.util.concurrent.CompletableFuture completeAsync(
-        @ArgumentTypeContext java.util.function.Supplier supplier) {
+        java.util.function.Supplier supplier) {
     java.util.concurrent.CompletableFuture self =
         (java.util.concurrent.CompletableFuture) (Object) this;
     if (OpentaintNdUtil.nextBool()) {
@@ -296,10 +283,9 @@ If the sample still fails:
 
 1. compare the dropped FQN with the `@Approximate` target;
 2. compare the real JVM descriptor with the model method;
-3. confirm every invoked functional parameter has `@ArgumentTypeContext`;
-4. walk the body from wrapped input to callback and from callback result to returned wrapper;
-5. confirm the model is loaded and does not collide with another target model;
-6. run rule reachability with the same `--dataflow-models` directory and inspect `debug-ifds-fact-reachability.sarif`.
+3. walk the body from wrapped input to callback and from callback result to returned wrapper;
+4. confirm the model is loaded and does not collide with another target model;
+5. run rule reachability with the same `--dataflow-models` directory and inspect `debug-ifds-fact-reachability.sarif`.
 
 A successfully installed dataflow model makes the call analyzable, while pass-through rules are applied to unresolved calls. A pass-through for that same method therefore does not supplement the dataflow model. Remove the stale pass-through once behavior is modeled in code. Built-in dataflow models cannot currently be replaced locally because the target-class mapping is one-to-one; report a missing or incorrect built-in behavior upstream.
 
@@ -308,7 +294,6 @@ A successfully installed dataflow model makes the call analyzable, while pass-th
 - The behavior truly needs callback or control-flow modeling.
 - The annotation targets the exact class resolved in the dropped-method report.
 - Method descriptors, staticness, return types, overloads, and generated bridges match.
-- Every invoked functional parameter has `@ArgumentTypeContext`.
 - Mapper inputs enter callbacks and callback results re-enter the correct wrapper.
 - Consumers and runnables are actually invoked.
 - Combining methods include every relevant operand.

@@ -19,13 +19,12 @@ opentaint model init .opentaint/dataflow/<batch> --language java \
 
 When a model needs a library the project doesn't pin yet, add it to the project's `build.gradle.kts`.
 
-Create Java files under `.opentaint/dataflow/<batch>/src/main/java` — one `@Approximate` class per target class. `@Approximate(TargetClass.class)` binds a model to exactly that class, so target the EXACT class the analyzer dropped — the dropped FQN reflects how the call resolved: an interface-typed receiver (`Map m = ...; m.computeIfAbsent(...)`) drops `java.util.Map#computeIfAbsent`, a concrete one (`new HashMap<>()`) drops `java.util.HashMap#computeIfAbsent`. An interface is a valid target — write `@Approximate` on it exactly as on a concrete class, modelling whichever FQN the analyzer dropped. Reach the real object with `(TargetClass) (Object) this`, put functional-interface parameters behind `@ArgumentTypeContext`, and branch with `OpentaintNdUtil.nextBool()` so the analyzer walks both paths. Never leave a body empty.
+Create Java files under `.opentaint/dataflow/<batch>/src/main/java` — one `@Approximate` class per target class. `@Approximate(TargetClass.class)` binds a model to exactly that class, so target the EXACT class the analyzer dropped — the dropped FQN reflects how the call resolved: an interface-typed receiver (`Map m = ...; m.computeIfAbsent(...)`) drops `java.util.Map#computeIfAbsent`, a concrete one (`new HashMap<>()`) drops `java.util.HashMap#computeIfAbsent`. An interface is a valid target — write `@Approximate` on it exactly as on a concrete class, modelling whichever FQN the analyzer dropped. Reach the real object with `(TargetClass) (Object) this` and branch with `OpentaintNdUtil.nextBool()` so the analyzer walks both paths. Never leave a body empty.
 
 ```java
 package com.example.models.batchpkg;   // per-batch package (e.g. ...models.cn_hutool_001) — see the globally-unique rule below
 
 import org.opentaint.ir.approximation.annotation.Approximate;
-import org.opentaint.jvm.dataflow.approximations.ArgumentTypeContext;
 import org.opentaint.jvm.dataflow.approximations.OpentaintNdUtil;
 
 import java.util.function.Function;
@@ -34,7 +33,7 @@ import java.util.function.Function;
 public class ReactiveProcessor {
 
     // Model: taint on this flows through the function to the result
-    public Object transform(@ArgumentTypeContext Function fn) throws Throwable {
+    public Object transform(Function fn) throws Throwable {
         com.example.lib.ReactiveProcessor self =
             (com.example.lib.ReactiveProcessor) (Object) this;
         if (OpentaintNdUtil.nextBool()) return null;
@@ -43,7 +42,7 @@ public class ReactiveProcessor {
     }
 
     // Model: taint on this flows to the consumer argument
-    public void subscribe(@ArgumentTypeContext java.util.function.Consumer consumer) {
+    public void subscribe(java.util.function.Consumer consumer) {
         com.example.lib.ReactiveProcessor self =
             (com.example.lib.ReactiveProcessor) (Object) this;
         if (OpentaintNdUtil.nextBool()) {
@@ -58,7 +57,7 @@ Wrapper-returning operators (a `Mono`/`Flux`, `Optional`, `Stream`, a builder �
 ```java
 @Approximate(reactor.core.publisher.Mono.class)
 public class Mono {
-    public reactor.core.publisher.Mono map(@ArgumentTypeContext Function fn) throws Throwable {
+    public reactor.core.publisher.Mono map(Function fn) throws Throwable {
         reactor.core.publisher.Mono self = (reactor.core.publisher.Mono) (Object) this;
         if (OpentaintNdUtil.nextBool()) return self;
         Object up = self.block();                                  // extract upstream element
@@ -94,7 +93,6 @@ Fix by the verdict it reports:
 |---|---|
 | `@Approximate(TargetClass.class)` | Link the model to its target class. Must be on the compile classpath (a pinned dependency or a JDK type) |
 | `(TargetClass) (Object) this` | Cast to reach the real object's methods |
-| `@ArgumentTypeContext` | On lambda / functional-interface parameters |
 | `OpentaintNdUtil.nextBool()` | Non-deterministic branch — the analyzer considers both paths |
 
 ## Constraints
