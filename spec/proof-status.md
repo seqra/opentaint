@@ -12,8 +12,14 @@ the full comparison under the stated store conditions.
 [FlowPublicationWitness](lean/ApSpec/FlowPublicationWitness.lean)
 checks the sibling trace and three batch splits. A direct index
 test reproduced the loss with grouping off on both FLOW layers.
-Kotlin implementation and acceptance tests remain open. The proposal
-keeps point subsumption and the current STAR policy unchanged.
+The [implementation proposal](flow-publication-implementation.md)
+proves that the two identity sets, root table and trie subtraction
+preserve the ordered result, including interleaved non-FLOW packets.
+The isolated Kotlin prototype agreed with a full scan on 5,040
+synthetic batches. It restored the grouped sibling result. The
+separate grouped STAR case still fails. Production integration and
+acceptance tests remain open. Keep point subsumption, the current
+STAR policy and grouping settings unchanged.
 
 ## Grouping and summary publication, 23 December 2026
 

@@ -6,8 +6,9 @@ append the new FLOW members that the final summary retains and that
 the batch missed. Use the existing eligibility check. Keep point
 subsumption unchanged and pass grouping off.
 
-The Lean model and finite checks are complete for the scope below.
-Kotlin implementation and native acceptance tests are pending.
+The [implementation proposal](flow-publication-implementation.md)
+gives the Kotlin edits, refinement proofs and isolated prototype
+results. Production integration and native acceptance tests are pending.
 
 ## 1. Failure and scope
 
@@ -378,8 +379,9 @@ the harness. For the single FLOW key I used `retainedPart` before
 and after each batch, then subtracted old and live roots by header.
 Appending the residual gave `control + expected` in all 12 cases.
 It preserved the first batch and added nothing on repeat. This checks
-the difference on native trees. The indexed implementation and caller
-delivery still require tests.
+the difference on native trees. The
+[prototype results](flow-publication-implementation.md#6-prototype-results-and-acceptance)
+also cover the indexed comparison and the sibling driver.
 
 ### Development order
 
