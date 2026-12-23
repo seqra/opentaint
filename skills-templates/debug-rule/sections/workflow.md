@@ -6,6 +6,7 @@ Reproduce the exact run that showed the problem — same `model`, rulesets, and 
 opentaint test rule reachability <rule> \
   --project-model <model> \
   -o <results-dir>/reachability.sarif \
+  --semgrep-compatibility-sarif=false \
   --ruleset builtin --ruleset .opentaint/rules \
   --passthrough-models .opentaint/pass-through \
   --dataflow-models .opentaint/dataflow

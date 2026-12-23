@@ -16,7 +16,7 @@ Diagnose why a rule or model behaves unexpectedly on a model by tracing where ta
 Provided by the caller, fall back to the default value when omitted. Ask back only when a required input is missing and has no sensible default
 
 - `project-root` (optional) — root of the target project. Opentaint keeps all analysis artifacts under the fixed `<project-root>/.opentaint/` directory, so every `.opentaint/...` path below resolves there. Default: current directory
-- `rule` (required) — the one rule whose sample or flow routes taint through the code under test, as `<ruleSetRelativePath>.yaml:<shortId>` or the dotted ID of the SARIF report. For a model, the rule whose sample routes taint through the modeled method
+- `rule` (required) — the one rule whose sample or flow routes taint through the code under test, as `<ruleSetRelativePath>.yaml:<shortId>`. For a model, the rule whose sample routes taint through the modeled method
 - `model` (required) — the project model where the behavior shows up
 
 ## Workflow
@@ -29,6 +29,7 @@ Reproduce the exact run that showed the problem — same `model`, rulesets, and 
 opentaint test rule reachability <rule> \
   --project-model <model> \
   -o <results-dir>/reachability.sarif \
+  --semgrep-compatibility-sarif=false \
   --ruleset builtin --ruleset .opentaint/rules \
   --passthrough-models .opentaint/pass-through \
   --dataflow-models .opentaint/dataflow

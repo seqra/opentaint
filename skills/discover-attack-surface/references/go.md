@@ -10,7 +10,3 @@
 ### 3. Write the source units
 
 - `dependencies` is the module and its version from `go.mod`, `module/path@version` (e.g. `github.com/gin-gonic/gin@v1.10.0`)
-
-## Constraints
-
-- For a Go project the analyzer starts from every function and method with a body in the project's own packages, exported or not; closures are not entry points

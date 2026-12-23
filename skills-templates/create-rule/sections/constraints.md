@@ -3,7 +3,8 @@
 - The test joins MUST have `metadata.cwe` and `metadata.short-description`
 - In test joins, metavariable names must match across `refs` and `on` clauses or the join won't connect. Bind the tainted value to `$UNTRUSTED` in every lib source/sink rule
 - Test-join `rule` paths are relative to a ruleset root: marker rules resolve under the test project's rules, lib rules under the built-in or custom scanned rules tree
-- Write `$*` only on a value in pattern text (an argument, a receiver, an assignment target, a returned value, a Java parameter), never on a method name or a type. In `focus-metavariable` and the `metavariable` of `metavariable-regex` / `metavariable-pattern` a star loads silently and breaks the rule; in join `on` it has no effect. A `pattern-not` at the position of a starred occurrence is starred too
+- Use `$*X` only for a value in an AST pattern. Keep method names and types unstarred. Refer to the binding as `$X` in `focus-metavariable`, `metavariable` and join `on`
+- For a full exclusion in `pattern-not`, use the same scope as the positive pattern at the same position
 - Rule IDs must be globally unique
 - The custom lib rules go in the scanned rules tree; the test joins go only in the test project's marker rules
 - Never scan the main project model

@@ -66,7 +66,7 @@ This skill writes only the finding's `poc` (`confirmed` / `failed`) and the outc
 
 ```yaml
 sarif_hashes: [aNU1msXpp8fqmyiS, ENslnE8T+kLIXGRN]
-rule_id: <language>.security.sql-injection
+rule_id: <language>/security/sql-injection.yaml:sql-injection
 verdict: TP
 notes: |
   <analyzer report for these results — seeded from the scan>

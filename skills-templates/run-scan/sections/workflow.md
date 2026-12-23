@@ -5,6 +5,7 @@ Scan the pre-built model at `.opentaint/project`. Write the report to `.opentain
 ```bash
 opentaint scan --project-model .opentaint/project \
   -o .opentaint/results/report.sarif \
+  --semgrep-compatibility-sarif=false \
   --ruleset builtin --ruleset .opentaint/rules \
   --track-external-methods
 ```
@@ -13,7 +14,7 @@ Omit `--ruleset .opentaint/rules` if that directory is missing.
 
 Resolve report paths against the run's `%SRCROOT%`, the model directory. For example, `go_0/main.go` points to `.opentaint/project/go_0/main.go`.
 
-- `--rule-id <id>` — restrict to specific executable rules by full ID (`<path>.yaml:<id>`) or Semgrep-style ID (repeatable, one per input rule ID); referenced library rules remain available without listing their IDs separately. Omit to run all loaded rules
+- `--rule-id <full-id>` — restrict to specific executable rules (repeatable, one per input rule ID); referenced library rules remain available without listing their IDs separately. Omit to run all loaded rules
 - `--passthrough-models .opentaint/pass-through` — add when that directory exists: passThrough configs override built-ins at the rule level, a provided rule overriding a built-in only when it matches one
 - `--dataflow-models .opentaint/dataflow` — add when that directory exists: code-based models, one project per batch
 
