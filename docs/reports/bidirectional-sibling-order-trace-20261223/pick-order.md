@@ -6,6 +6,11 @@ both cases. The order determines whether the child leaves the point
 before the parent covers it. The [summary analysis](#can-the-parent-replace-the-child-summary)
 and [annotated runs](#per-run-fact-trace) show why this changes F5.
 
+The [one-call reduction](star-admission.md) shows the same failure
+without a choice or a competing row. Both tests use a synthetic
+subtree copy for T alone. The [all-mark and exact-field controls](star-admission.md#which-copies-show-the-loss)
+confirm `result` in both orders.
+
 ## Two equivalent choices
 
 Use the [same emitter, copy and observer](README.md#code-and-mark-rules).
@@ -395,9 +400,10 @@ expressions to the same order.
 ## Reproduce the comparison
 
 Run from the repository root. The [Gradle script](pick-order.gradle)
-loads the two tests for this command only. Both tests require one
-confirmed observation. On this revision, `rightThenLeft` passes and
-`leftThenRight` fails the final assertion with an empty list.
+loads the tests for this command only. Each test requires one
+confirmed observation per run. On this revision, `rightThenLeft`
+and the three controls pass. `leftThenRight` fails the final
+assertion with an empty list.
 
 ```sh
 example=docs/reports/bidirectional-sibling-order-trace-20261223

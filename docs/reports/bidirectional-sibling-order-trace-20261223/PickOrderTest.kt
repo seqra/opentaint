@@ -20,7 +20,25 @@ class PickOrderTest {
     @Test
     fun leftThenRight() = checkOrder(rightFirst = false)
 
-    private fun checkOrder(rightFirst: Boolean) = DriverFixtures().use { f ->
+    @Test
+    fun allMarksWithOriginalExclusions() = checkBothOrders(Copy.ALL_MARKS, excludeField = true)
+
+    @Test
+    fun allMarksWithoutExclusions() = checkBothOrders(Copy.ALL_MARKS, excludeField = false)
+
+    @Test
+    fun exactValueWithoutExclusions() = checkBothOrders(Copy.VALUE_T, excludeField = false)
+
+    private enum class Copy { SUBTREE_T, ALL_MARKS, VALUE_T }
+
+    private fun checkBothOrders(copyKind: Copy, excludeField: Boolean) {
+        checkOrder(true, copyKind, excludeField)
+        checkOrder(false, copyKind, excludeField)
+    }
+
+    private fun checkOrder(
+        rightFirst: Boolean, copyKind: Copy = Copy.SUBTREE_T, excludeField: Boolean = true
+    ) = DriverFixtures().use { f ->
         val p = f.program
         val graph = listOf(listOf(1), listOf(2), listOf(3), listOf(4, 5), listOf(6), listOf(6), emptyList())
         val root = p.method("main", graph, 6).key()
@@ -32,7 +50,7 @@ class PickOrderTest {
         val ret = AccessPathBase.Return
         val value = p.field("value")
         val path = listOf(p.field("outer"), p.field("inner"))
-        val exclude = ExclusionSet.of(p.field("unrelated"))
+        val exclude = if (excludeField) ExclusionSet.of(p.field("unrelated")) else ExclusionSet.Empty
         val source = PathEdge(ZERO_FACT, p.pattern(input, listOf(value)).fact, ExclusionSet.Empty)
         p.entry(root, RuleStatement(f.summary(ZERO_KEEP, source), emptyList()))
         p.call(root, 1, CallPlan(setOf(input, wrapped), listOf(
@@ -43,7 +61,11 @@ class PickOrderTest {
             CallStage.Edges(REWRITTEN, AFTER, BIND_BACK, f.summary(starEdge(ret, emptyList(), wrapped, emptyList()), ZERO_KEEP))
         ), emptyList(), BEFORE, AFTER))
 
-        val copy = PathEdge(p.pattern(arg, tail = Tail.STAR).fact, p.pattern(ret, path, Tail.STAR).fact, exclude)
+        val copy = when (copyKind) {
+            Copy.SUBTREE_T -> PathEdge(p.pattern(arg, tail = Tail.STAR).fact, p.pattern(ret, path, Tail.STAR).fact, exclude)
+            Copy.ALL_MARKS -> starEdge(arg, emptyList(), ret, path).copy(exclusion = exclude)
+            Copy.VALUE_T -> PathEdge(p.pattern(arg, listOf(value)).fact, p.pattern(ret, path + value).fact, ExclusionSet.Empty)
+        }
         p.statement(wrap, 1, f.summary(copy, ZERO_KEEP))
         val tmp = AccessPathBase.LocalVar(3)
         val left = p.field("left")

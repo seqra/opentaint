@@ -9,6 +9,11 @@ Only the direct run starts `wrap`.
 the arms of `pick` and negating its condition gives the same values
 and a different final report. See the [two branch orders](pick-order.md).
 
+**Scope of the result.** The fixture copies a whole subtree for T
+alone. The [one-call trace](star-admission.md) isolates the loss at
+the next run's entry check. With an ordinary all-mark copy, both
+the direct and grouped tests confirm the observation.
+
 [Runnable Java example](SiblingOrder.java) · [Direct fact trace](direct.txt) ·
 [Grouped fact trace](grouped.txt) · [Analyzer test](../../../core/opentaint-dataflow-core/opentaint-dataflow/src/test/kotlin/org/opentaint/dataflow/bidi/PassGroupingSiblingOrderTest.kt)
 
@@ -47,7 +52,7 @@ model.
 | --- | --- |
 | `main.0` | Emitter creates `ZERO → input.value EXACT T` on entry. |
 | `main.1` | Bind `input` to `arg`, call `wrap`, bind `ret` to `wrapped`. |
-| `wrap.1` | Copy `arg` to `ret.outer.inner` with its suffix. |
+| `wrap.1` | Copy T alone from `arg` to `ret.outer.inner` with the same suffix. |
 | `main.2` | One statement has two moves. Copy the parent to `tmp.right` first and the child to `tmp.left` second. |
 | `main.3` | One unresolved call stage models both choices of `pick`. Copy `tmp.right` to `result`, then `tmp.left` to `result`. |
 | `main.4` | Observer `result` requires `result ANY T` on exit. |

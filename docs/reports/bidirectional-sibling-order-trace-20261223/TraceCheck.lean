@@ -76,4 +76,58 @@ theorem nextRun :
 #print axioms alignedSuffix
 #print axioms bothReads
 #print axioms nextRun
+
+/-- In branch B, B4 already has the exact exit. The correlated STAR
+    conclusion stays whole. Test each end of the extra pair separately. -/
+theorem whichEnd :
+    let exactRow := row actual.toPat needed
+    let withEntry := [parentPair, pair actual.toPat parentPair.exit .rw]
+    let withExit := [parentPair, pair parentPair.entry needed.toPat .rw]
+    restrictNew b4.cat parentRow.concl (pE a [h] T) = some parentRow.concl ∧
+    c2Pj f5 withEntry actual = [actual] ∧
+    publishPj f5 withEntry exactRow = [exactRow] ∧
+    c2Pj f5 withExit actual = [] ∧ publishPj f5 withExit exactRow = [] := by decide
+#print axioms whichEnd
+
+/-- In the all-mark control, F3 saves this NORMAL row. The F5
+    caller can read it with no new start for the callee. -/
+theorem savedCopy :
+    let saved := row (pS a []) (pS ret [f,g] [fr]).n
+    c2Pj f5 [] actual = [] ∧
+    applyNew ⟨pZ, false, .F, f5.fieldLimit⟩ .savedDirect actual saved = [needed] := by decide
+#print axioms savedCopy
+
+namespace SingleCopy
+def runB2 : Policy := ⟨2, 1, .B, Catalog.plain⟩
+def runF3 : Policy := ⟨3, 2, .F, Catalog.plain⟩
+def toB2 := pair (pS ret [] [] T) (pS a [] [] T) .rw
+def toF3 := pair toB2.exit toB2.entry .rw
+def copyT := summaryEdge toF3.entry toF3.exit
+def observed := pE ret [h] T
+def backwardRow := row toB2.entry toB2.exit.d
+def forwardRow := row actual.toPat observed.n
+
+/-- One backward row. The caller reads an exact field, but the
+    handoff uses only the two STAR ends of the published row. -/
+theorem oneRow :
+    c2Pj runB2 [toB2] observed.d = [toB2.entry.d] ∧
+    backwards toB2.entry.d copyT = [toB2.exit.d] ∧
+    publishPj runB2 [toB2] backwardRow = [backwardRow] ∧
+    applyNew ⟨pZ, false, .B, 1⟩ .current observed.d backwardRow = [actual.toPat.d] ∧
+    (buildNew (handoffNew .B [backwardRow.premise] backwardRow.concl.layer
+      [backwardRow.concl])).filterMap HPair.toPair = [toF3] := by decide
+
+/-- Both tests reject the descendant. Add only the pair from the read
+    and keep the same run policies. -/
+theorem exactRead :
+    let extra := pair actual.toPat observed .rw
+    insideDemand runF3.cat actual.toPat toF3.entry = true ∧
+    applyEdge actual copyT = [observed.n] ∧
+    c2Pj runF3 [toF3] actual = [] ∧
+    publishPj runF3 [toF3] forwardRow = [] ∧
+    c2Pj runF3 [toF3, extra] actual = [actual] ∧
+    publishPj runF3 [toF3, extra] forwardRow = [forwardRow] := by decide
+#print axioms oneRow
+#print axioms exactRead
+end SingleCopy
 end ApSpec.SubsumptionAcrossRuns.Trace

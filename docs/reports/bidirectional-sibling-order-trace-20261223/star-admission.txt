@@ -1,0 +1,210 @@
+Single copy of T. Selected method boundaries and caller facts.
+RUN 1 FORWARD limit=1
+main emitted ZERO -> NORMAL ZERO
+wrap link ZERO -> NORMAL ZERO
+wrap emitted ZERO -> NORMAL ZERO
+wrap publish ZERO -> NORMAL ZERO
+wrap read ZERO -> NORMAL ZERO on ZERO -> NORMAL ZERO => [ZERO -> NORMAL ZERO]
+main.0 take ZERO -> NORMAL input.value EXACT T
+main.1 take ZERO -> NORMAL input.value EXACT T
+main publish ZERO -> NORMAL ZERO
+wrap link ZERO -> NORMAL arg.value EXACT T
+wrap emitted arg STAR FLOW -> NORMAL arg STAR FLOW
+wrap emitted arg STAR T -> DEMAND arg STAR T
+wrap publish arg STAR T -> DEMAND ret STAR T
+wrap read arg STAR T -> DEMAND ret STAR T on ZERO -> NORMAL arg.value EXACT T => [ZERO -> DEMAND ret.value EXACT T]
+main.2 take ZERO -> DEMAND wrapped.value EXACT T
+main rawTarget ZERO DemandTarget
+main persist ZERO -> NORMAL ZERO
+wrap persist ZERO -> NORMAL ZERO
+wrap pair ret STAR T -> arg STAR T
+main pair TARGET -> ZERO
+END 1 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 2 BACKWARD limit=1
+main C2 ZERO -> NORMAL ZERO -> [NORMAL ZERO]
+main emitted ZERO -> NORMAL ZERO
+wrap C2 ZERO -> NORMAL ZERO -> []
+main.2 take ZERO -> DEMAND wrapped.value EXACT T
+main.1 take ZERO -> DEMAND wrapped.value EXACT T
+wrap C2 ZERO -> DEMAND ret.value EXACT T -> [DEMAND ret STAR T]
+wrap C2 ZERO -> DEMAND wrapped.value EXACT T -> []
+main publish ZERO -> NORMAL ZERO
+wrap emitted ret STAR T -> DEMAND ret STAR T
+wrap publish ret STAR T -> DEMAND arg STAR T
+wrap read ret STAR T -> DEMAND arg STAR T on ZERO -> DEMAND ret.value EXACT T => [ZERO -> DEMAND arg.value EXACT T]
+main.0 take ZERO -> DEMAND arg.value EXACT T
+main.0 take ZERO -> DEMAND input.value EXACT T
+main rawTarget ZERO DemandTarget
+main publish ZERO -> DEMAND ZERO
+main pair ZERO -> ZERO
+main pair TARGET -> ZERO
+wrap pair arg STAR T -> ret STAR T
+END 2 outgoingSeeds=1 nextDemand=[main=2, wrap=1] confirmed=[]
+RUN 3 FORWARD limit=2
+main C2 ZERO -> NORMAL ZERO -> [NORMAL ZERO]
+main emitted ZERO -> NORMAL ZERO
+wrap C2 ZERO -> NORMAL ZERO -> []
+main.0 take ZERO -> NORMAL input.value EXACT T
+main.1 take ZERO -> NORMAL input.value EXACT T
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> []
+main publish ZERO -> NORMAL ZERO
+main persist ZERO -> NORMAL ZERO
+END 3 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+STOP 3 COMPLETE NO_DEMAND_EDGE
+
+Single copy of all marks. Same graph.
+RUN 1 FORWARD limit=1
+wrap emitted ZERO -> NORMAL ZERO
+wrap publish ZERO -> NORMAL ZERO
+wrap read ZERO -> NORMAL ZERO on ZERO -> NORMAL ZERO => [ZERO -> NORMAL ZERO]
+wrap emitted arg STAR FLOW -> NORMAL arg STAR FLOW
+wrap publish arg STAR FLOW -> NORMAL ret STAR FLOW
+wrap read arg STAR FLOW -> NORMAL ret STAR FLOW on ZERO -> NORMAL arg.value EXACT T => [ZERO -> NORMAL ret.value EXACT T]
+main.2 take ZERO -> NORMAL wrapped.value EXACT T
+wrap persist ZERO -> NORMAL ZERO
+wrap persist arg STAR FLOW -> NORMAL ret STAR FLOW
+END 1 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+STOP 1 COMPLETE NO_DEMAND_EDGE
+
+Single copy of T. Add the pair from the B2 caller read.
+wrap C2 ZERO -> NORMAL ZERO -> []
+main.2 take ZERO -> DEMAND wrapped.value EXACT T
+wrap C2 ZERO -> DEMAND ret.value EXACT T -> [DEMAND ret STAR T]
+wrap C2 ZERO -> DEMAND wrapped.value EXACT T -> []
+wrap publish ret STAR T -> DEMAND arg STAR T
+wrap read ret STAR T -> DEMAND arg STAR T on ZERO -> DEMAND ret.value EXACT T => [ZERO -> DEMAND arg.value EXACT T]
+ADDED from read arg.value EXACT T -> ret.value EXACT T
+wrap pair arg STAR T -> ret STAR T
+END 2 outgoingSeeds=1 nextDemand=[main=2, wrap=2] confirmed=[]
+RUN 3 FORWARD limit=2
+wrap C2 ZERO -> NORMAL ZERO -> []
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap publish arg.value EXACT T -> NORMAL ret.value EXACT T
+wrap read arg.value EXACT T -> NORMAL ret.value EXACT T on ZERO -> NORMAL arg.value EXACT T => [ZERO -> NORMAL ret.value EXACT T]
+main.2 take ZERO -> NORMAL wrapped.value EXACT T
+wrap persist arg.value EXACT T -> NORMAL ret.value EXACT T
+END 3 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+STOP 3 COMPLETE NO_DEMAND_EDGE
+
+Single copy of T. C2 only.
+RUN 3 FORWARD limit=2
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap.2 take arg.value EXACT T -> NORMAL ret.value EXACT T
+END 3 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+
+Single copy of T. C5 only.
+RUN 3 FORWARD limit=2
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> []
+END 3 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+
+Single copy of T. C2 and C5.
+RUN 3 FORWARD limit=2
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap.2 take arg.value EXACT T -> NORMAL ret.value EXACT T
+wrap publish arg.value EXACT T -> NORMAL ret.value EXACT T
+END 3 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+
+Pick B. C2 only.
+RUN 5 FORWARD limit=4
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap.2 take arg.value EXACT T -> NORMAL ret.outer.inner.value EXACT T
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+
+Pick B. C5 only.
+RUN 5 FORWARD limit=4
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> []
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+
+Pick B. C2 and C5.
+RUN 5 FORWARD limit=4
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap.2 take arg.value EXACT T -> NORMAL ret.outer.inner.value EXACT T
+wrap publish arg.value EXACT T -> NORMAL ret.outer.inner.value EXACT T
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+
+Pick B. Add a pair with an exact entry.
+ALIGN ret.outer.inner ANY T -> arg.value EXACT T on ret.outer.inner STAR T -> arg STAR T except .unrelated
+ADDED arg.value EXACT T -> ret.outer.inner STAR T
+wrap pair arg STAR T except .unrelated -> ret.outer.inner STAR T
+END 4 outgoingSeeds=1 nextDemand=[main=2, wrap=2] confirmed=[]
+RUN 5 FORWARD limit=4
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap publish arg.value EXACT T -> NORMAL ret.outer.inner.value EXACT T
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+
+Pick B. Add a pair with an exact exit.
+ALIGN ret.outer.inner ANY T -> arg.value EXACT T on ret.outer.inner STAR T -> arg STAR T except .unrelated
+ADDED arg STAR T except .unrelated -> ret.outer.inner.value EXACT T
+wrap pair arg STAR T except .unrelated -> ret.outer.inner STAR T
+END 4 outgoingSeeds=1 nextDemand=[main=2, wrap=2] confirmed=[]
+RUN 5 FORWARD limit=4
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> []
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[] reached=[]
+
+Pick B. Add a pair with an exact entry and exit.
+ALIGN ret.outer.inner ANY T -> arg.value EXACT T on ret.outer.inner STAR T -> arg STAR T except .unrelated
+ADDED arg.value EXACT T -> ret.outer.inner.value EXACT T
+wrap pair arg STAR T except .unrelated -> ret.outer.inner STAR T
+END 4 outgoingSeeds=1 nextDemand=[main=2, wrap=2] confirmed=[]
+RUN 5 FORWARD limit=4
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap publish arg.value EXACT T -> NORMAL ret.outer.inner.value EXACT T
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+
+Grouped siblings. Add a pair with an exact entry.
+ALIGN ret.outer.inner ANY T -> arg.value EXACT T on ret.outer.inner STAR T -> arg STAR T except .unrelated
+ADDED arg.value EXACT T -> ret.outer.inner STAR T
+wrap pair arg STAR T except .unrelated -> ret.outer.inner STAR T
+END 4 outgoingSeeds=1 nextDemand=[main=2, wrap=2] confirmed=[]
+RUN 5 FORWARD limit=4
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value EXACT T]
+wrap publish arg.value EXACT T -> NORMAL ret.outer.inner.value EXACT T
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+
+Pick B. All marks with the original field exclusions.
+RUN 3 FORWARD limit=2
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> [NORMAL arg.value STAR FLOW, NORMAL arg EXACT FLOW]
+wrap persist arg STAR FLOW -> NORMAL ret.outer.inner STAR FLOW except .unrelated
+END 3 outgoingSeeds=1 nextDemand=[main=1, wrap=1] confirmed=[] reached=[result]
+RUN 4 BACKWARD limit=3
+wrap persist ret.outer.inner STAR FLOW -> NORMAL arg STAR FLOW except .unrelated
+END 4 outgoingSeeds=1 nextDemand=[main=2] confirmed=[]
+RUN 5 FORWARD limit=4
+main.1 sent ZERO -> NORMAL wrapped.outer.inner.value EXACT T
+wrap C2 ZERO -> NORMAL arg.value EXACT T -> []
+END 5 outgoingSeeds=0 nextDemand=[] confirmed=[result] reached=[result]
+
+Driver comparisons. T = subtree for T, F = subtree for all marks, E = exact value for T.
+yes = original field exclusions, no = empty exclusions.
+direct
+T yes siblingsInOneStageReachTheChild F5 [(result, false)]
+T yes rightThenLeft F5 [(result, false)]
+T yes leftThenRight F5 []
+T no siblingsInOneStageReachTheChild F3 []
+T no rightThenLeft F3 []
+T no leftThenRight F3 []
+F yes siblingsInOneStageReachTheChild F5 [(result, false)]
+F yes rightThenLeft F5 [(result, false)]
+F yes leftThenRight F5 [(result, false)]
+F no siblingsInOneStageReachTheChild F5 [(result, false)]
+F no rightThenLeft F5 [(result, false)]
+F no leftThenRight F5 [(result, false)]
+E no siblingsInOneStageReachTheChild F5 [(result, false)]
+E no rightThenLeft F5 [(result, false)]
+E no leftThenRight F5 [(result, false)]
+grouped
+T yes siblingsInOneStageReachTheChild F5 []
+T yes rightThenLeft F5 [(result, false)]
+T yes leftThenRight F5 []
+T no siblingsInOneStageReachTheChild F3 []
+T no rightThenLeft F3 []
+T no leftThenRight F3 []
+F yes siblingsInOneStageReachTheChild F5 [(result, false)]
+F yes rightThenLeft F5 [(result, false)]
+F yes leftThenRight F5 [(result, false)]
+F no siblingsInOneStageReachTheChild F5 [(result, false)]
+F no rightThenLeft F5 [(result, false)]
+F no leftThenRight F5 [(result, false)]
+E no siblingsInOneStageReachTheChild F5 [(result, false)]
+E no rightThenLeft F5 [(result, false)]
+E no leftThenRight F5 [(result, false)]
