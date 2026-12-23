@@ -1,0 +1,185 @@
+m0() {
+  v0 = source();            // Result.value.value = T
+  v1 = wrap(v0);
+  v2 = ext(v1);            // arg0.outer.inner.value.value -> Result.left; arg0.outer -> Result.right
+  v3 = pick(v2);
+  v3.other = v8;
+  observe(v3);            // s0: arg.* has T
+}
+wrap(arg) {
+  clean(arg);            // remove T EXACT at arg
+  v3.inner = arg;
+  v4.outer = v3;
+  return v4;
+}
+pick(arg) {
+  if (?) {
+    v1 = arg.left;
+  } else {
+    v1 = arg.right;
+  }
+  return v1;
+}
+
+==== current, separate delivery
+F1 limit 1
+    row  wrap arg.*(FLOW) -> D ret.outer.[any](FLOW\[T])
+    row  wrap arg.*(FLOW) -> N arg.*(FLOW\[T])
+    row  wrap arg.*(T) -> D ret.outer.[any](T)
+    row  wrap arg.*(T) -> D arg.[any](T)
+    row  pick arg.*(FLOW) -> D ret.[any](FLOW)
+    row  pick arg.*(FLOW) -> N arg.*(FLOW)
+B2 limit 1
+    pair wrap ret.outer.[any](FLOW) -> arg.*(FLOW)
+    pair wrap ret.outer.[any](T) -> arg.*(T)
+    pair wrap arg.[any](T) -> arg.*(T)
+    pair pick ret.[any](FLOW) -> arg.*(FLOW)
+    C2 pick added D ret.[any](T) -> [N ret.$(FLOW)]
+    C2 wrap added D ret.outer.[any](T) -> [N ret.outer.*(FLOW), D ret.outer.*(T)]
+    row  pick ret.*(FLOW) -> N arg.left.*(FLOW)
+    row  pick ret.*(FLOW) -> N arg.right.*(FLOW)
+    row  wrap ret.outer.*(FLOW) -> D arg.[any](FLOW\[T])
+    row  wrap ret.outer.*(T) -> D arg.[any](T)
+F3 limit 2
+    pair wrap arg.[any](FLOW) -> ret.outer.*(FLOW)
+    pair wrap arg.[any](T) -> ret.outer.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.*(FLOW), N arg.$(FLOW), D arg.value.*(T)]
+    C2 pick added D arg.right.inner.[any](T) -> []
+    C2 pick added D arg.left.[any](T) -> []
+    row  wrap arg.*(FLOW) -> N ret.outer.inner.*(FLOW\[T])
+    row  wrap arg.value.*(FLOW) -> D ret.outer.inner.[any](FLOW\[T])
+    row  wrap arg.value.*(T) -> D ret.outer.inner.[any](T)
+B4 limit 3
+    pair wrap ret.outer.inner.[any](FLOW) -> arg.value.*(FLOW)
+    pair wrap ret.outer.inner.[any](T) -> arg.value.*(T)
+    C2 pick added D ret.[any](T) -> []
+    C2 wrap added D ret.outer.[any](T) -> [N ret.outer.inner.*(FLOW), D ret.outer.inner.*(T)]
+    C2 wrap added D ret.outer.inner.value.[any](T) -> [N ret.outer.inner.value.*(FLOW), N ret.outer.inner.$(FLOW), D ret.outer.inner.value.*(T)]
+    row  wrap ret.outer.inner.*(FLOW) -> N arg.*(FLOW\[T])
+    row  wrap ret.outer.inner.value.*(T) -> D arg.value.*(T)
+    row  wrap ret.outer.inner.*(T) -> D arg.value.[any](T)
+F5 limit 4
+    pair wrap arg.value.[any](T) -> ret.outer.inner.*(T)
+    pair wrap arg.value.*(T) -> ret.outer.inner.value.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.value.$(T)]
+    C2 pick added D arg.right.inner.value.[any](T) -> []
+    C2 pick added D arg.left.[any](T) -> []
+    row  wrap arg.value.value.$(T) -> D ret.outer.inner.value.[any](T)
+B6 limit 5
+    pair wrap ret.outer.inner.value.[any](T) -> arg.value.value.$(T)
+    C2 pick added D ret.[any](T) -> []
+    C2 wrap added D ret.outer.[any](T) -> [D ret.outer.inner.value.*(T)]
+    C2 wrap added D ret.outer.inner.value.value.[any](T) -> [D ret.outer.inner.value.value.*(T)]
+    row  wrap ret.outer.inner.value.value.*(T) -> D arg.value.value.*(T)
+    row  wrap ret.outer.inner.value.*(T) -> D arg.value.*(T)
+F7 limit 6
+    pair wrap arg.value.*(T) -> ret.outer.inner.value.*(T)
+    pair wrap arg.value.value.*(T) -> ret.outer.inner.value.value.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.value.$(T)]
+    C2 pick added N arg.right.inner.value.value.$(T) -> []
+    C2 pick added N arg.left.$(T) -> []
+    row  wrap arg.value.value.$(T) -> N ret.outer.inner.value.value.$(T)
+confirmed=[s0] provisional=[] COMPLETE/NO_DEMAND_EDGE F7
+==== current, grouped
+F1 limit 1
+    row  wrap arg.*(FLOW) -> D ret.outer.[any](FLOW\[T])
+    row  wrap arg.*(FLOW) -> N arg.*(FLOW\[T])
+    row  wrap arg.*(T) -> D ret.outer.[any](T)
+    row  wrap arg.*(T) -> D arg.[any](T)
+    row  pick arg.*(FLOW) -> D ret.[any](FLOW)
+    row  pick arg.*(FLOW) -> N arg.*(FLOW)
+B2 limit 1
+    pair wrap ret.outer.[any](FLOW) -> arg.*(FLOW)
+    pair wrap ret.outer.[any](T) -> arg.*(T)
+    pair wrap arg.[any](T) -> arg.*(T)
+    pair pick ret.[any](FLOW) -> arg.*(FLOW)
+    C2 pick added D ret.[any](T) -> [N ret.$(FLOW)]
+    C2 wrap added D ret.outer.[any](T) -> [N ret.outer.*(FLOW), D ret.outer.*(T)]
+    row  pick ret.*(FLOW) -> N arg.left.*(FLOW)
+    row  pick ret.*(FLOW) -> N arg.right.*(FLOW)
+    row  wrap ret.outer.*(FLOW) -> D arg.[any](FLOW\[T])
+    row  wrap ret.outer.*(T) -> D arg.[any](T)
+F3 limit 2
+    pair wrap arg.[any](FLOW) -> ret.outer.*(FLOW)
+    pair wrap arg.[any](T) -> ret.outer.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.*(FLOW), N arg.$(FLOW), D arg.value.*(T)]
+    C2 pick added D arg.right.inner.[any](T) -> []
+    C2 pick added D arg.left.[any](T) -> []
+    row  wrap arg.value.*(FLOW) -> D ret.outer.inner.[any](FLOW\[T])
+    row  wrap arg.*(FLOW) -> N ret.outer.inner.*(FLOW\[T])
+    row  wrap arg.value.*(T) -> D ret.outer.inner.[any](T)
+B4 limit 3
+    pair wrap ret.outer.inner.[any](FLOW) -> arg.value.*(FLOW)
+    pair wrap ret.outer.inner.[any](T) -> arg.value.*(T)
+    C2 pick added D ret.[any](T) -> []
+    C2 wrap added D ret.outer.[any](T) -> [N ret.outer.inner.*(FLOW), D ret.outer.inner.*(T)]
+    row  wrap ret.outer.inner.*(FLOW) -> N arg.*(FLOW\[T])
+    row  wrap ret.outer.inner.*(T) -> D arg.value.[any](T)
+F5 limit 4
+    pair wrap arg.value.[any](T) -> ret.outer.inner.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.value.$(T)]
+    C2 pick added D arg.right.inner.value.[any](T) -> []
+    C2 pick added D arg.left.[any](T) -> []
+    row  wrap arg.value.value.$(T) -> D ret.outer.inner.value.[any](T)
+B6 limit 5
+    pair wrap ret.outer.inner.value.[any](T) -> arg.value.value.$(T)
+    C2 pick added D ret.[any](T) -> []
+    C2 wrap added D ret.outer.[any](T) -> [D ret.outer.inner.value.*(T)]
+    row  wrap ret.outer.inner.value.*(T) -> D arg.value.*(T)
+F7 limit 6
+    pair wrap arg.value.*(T) -> ret.outer.inner.value.*(T)
+    C2 wrap added N arg.value.value.$(T) -> []
+confirmed=[] provisional=[] COMPLETE/NO_DEMAND_EDGE F7
+==== star admission, grouped
+F1 limit 1
+    row  wrap arg.*(FLOW) -> D ret.outer.[any](FLOW\[T])
+    row  wrap arg.*(FLOW) -> N arg.*(FLOW\[T])
+    row  wrap arg.*(T) -> D ret.outer.[any](T)
+    row  wrap arg.*(T) -> D arg.[any](T)
+    row  pick arg.*(FLOW) -> D ret.[any](FLOW)
+    row  pick arg.*(FLOW) -> N arg.*(FLOW)
+B2 limit 1
+    pair wrap ret.outer.[any](FLOW) -> arg.*(FLOW)
+    pair wrap ret.outer.[any](T) -> arg.*(T)
+    pair wrap arg.[any](T) -> arg.*(T)
+    pair pick ret.[any](FLOW) -> arg.*(FLOW)
+    C2 pick added D ret.[any](T) -> [N ret.$(FLOW)]
+    C2 wrap added D ret.outer.[any](T) -> [N ret.outer.*(FLOW), D ret.outer.*(T)]
+    row  pick ret.*(FLOW) -> N arg.left.*(FLOW)
+    row  pick ret.*(FLOW) -> N arg.right.*(FLOW)
+    row  wrap ret.outer.*(FLOW) -> D arg.[any](FLOW\[T])
+    row  wrap ret.outer.*(T) -> D arg.[any](T)
+F3 limit 2
+    pair wrap arg.[any](FLOW) -> ret.outer.*(FLOW)
+    pair wrap arg.[any](T) -> ret.outer.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.*(FLOW), N arg.$(FLOW), D arg.value.*(T)]
+    C2 pick added D arg.right.inner.[any](T) -> []
+    C2 pick added D arg.left.[any](T) -> []
+    row  wrap arg.*(FLOW) -> N ret.outer.inner.*(FLOW\[T])
+    row  wrap arg.value.*(FLOW) -> D ret.outer.inner.[any](FLOW\[T])
+    row  wrap arg.value.*(T) -> D ret.outer.inner.[any](T)
+B4 limit 3
+    pair wrap ret.outer.inner.[any](FLOW) -> arg.value.*(FLOW)
+    pair wrap ret.outer.inner.[any](T) -> arg.value.*(T)
+    C2 pick added D ret.[any](T) -> []
+    C2 wrap added D ret.outer.[any](T) -> [N ret.outer.inner.*(FLOW), D ret.outer.inner.*(T)]
+    row  wrap ret.outer.inner.*(FLOW) -> N arg.*(FLOW\[T])
+    row  wrap ret.outer.inner.*(T) -> D arg.value.[any](T)
+F5 limit 4
+    pair wrap arg.value.[any](T) -> ret.outer.inner.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.value.$(T)]
+    C2 pick added D arg.right.inner.value.[any](T) -> []
+    C2 pick added D arg.left.[any](T) -> []
+    row  wrap arg.value.value.$(T) -> D ret.outer.inner.value.[any](T)
+B6 limit 5
+    pair wrap ret.outer.inner.value.[any](T) -> arg.value.value.$(T)
+    C2 pick added D ret.[any](T) -> []
+    C2 wrap added D ret.outer.[any](T) -> [D ret.outer.inner.value.*(T)]
+    row  wrap ret.outer.inner.value.*(T) -> D arg.value.*(T)
+F7 limit 6
+    pair wrap arg.value.*(T) -> ret.outer.inner.value.*(T)
+    C2 wrap added N arg.value.value.$(T) -> [N arg.value.value.$(T)]
+    C2 pick added N arg.right.inner.value.value.$(T) -> []
+    C2 pick added N arg.left.$(T) -> []
+    row  wrap arg.value.value.$(T) -> N ret.outer.inner.value.value.$(T)
+confirmed=[s0] provisional=[] COMPLETE/NO_DEMAND_EDGE F7

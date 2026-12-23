@@ -1,0 +1,68 @@
+m0() {
+  v0 = source();            // Result.value.inner.value = T
+  v1 = scrubInto(v0);
+  v2 = v1.inner;
+  observe(v2);            // s0: arg.* has T
+}
+scrubInto(arg) {
+  clean(arg);            // remove T EXACT at arg
+  v3.inner = arg;
+  return v3;
+}
+
+==== current, separate delivery
+F1 limit 1
+    row  scrubInto arg.*(FLOW) -> N ret.inner.*(FLOW\[T])
+    row  scrubInto arg.*(FLOW) -> N arg.*(FLOW\[T])
+    row  scrubInto arg.*(T) -> D ret.inner.[any](T)
+    row  scrubInto arg.*(T) -> D arg.[any](T)
+B2 limit 1
+    pair scrubInto ret.inner.[any](T) -> arg.*(T)
+    pair scrubInto arg.[any](T) -> arg.*(T)
+    C2 scrubInto added D ret.inner.[any](T) -> [D ret.inner.*(T)]
+    C2 scrubInto added N ret.inner.$(T) -> [N ret.inner.$(T)]
+    row  scrubInto ret.inner.*(T) -> D arg.[any](T)
+F3 limit 2
+    pair scrubInto arg.[any](T) -> ret.inner.*(T)
+    C2 scrubInto added D arg.value.inner.[any](T) -> [D arg.value.*(T)]
+    row  scrubInto arg.value.*(T) -> D ret.inner.value.*(T)
+B4 limit 3
+    pair scrubInto ret.inner.value.*(T) -> arg.value.*(T)
+    C2 scrubInto added D ret.inner.value.[any](T) -> [D ret.inner.value.$(T)]
+    row  scrubInto ret.inner.value.$(T) -> D arg.value.$(T)
+F5 limit 4
+    pair scrubInto arg.value.$(T) -> ret.inner.value.$(T)
+confirmed=[] provisional=[] COMPLETE/NO_DEMAND_EDGE F5
+==== star and wide admission, separate delivery
+F1 limit 1
+    row  scrubInto arg.*(FLOW) -> N ret.inner.*(FLOW\[T])
+    row  scrubInto arg.*(FLOW) -> N arg.*(FLOW\[T])
+    row  scrubInto arg.*(T) -> D ret.inner.[any](T)
+    row  scrubInto arg.*(T) -> D arg.[any](T)
+B2 limit 1
+    pair scrubInto ret.inner.[any](T) -> arg.*(T)
+    pair scrubInto arg.[any](T) -> arg.*(T)
+    C2 scrubInto added D ret.inner.[any](T) -> [D ret.inner.*(T)]
+    C2 scrubInto added N ret.inner.$(T) -> [N ret.inner.$(T)]
+    row  scrubInto ret.inner.*(T) -> D arg.[any](T)
+F3 limit 2
+    pair scrubInto arg.[any](T) -> ret.inner.*(T)
+    C2 scrubInto added D arg.value.inner.[any](T) -> [D arg.value.*(T)]
+    row  scrubInto arg.value.*(T) -> D ret.inner.value.*(T)
+B4 limit 3
+    pair scrubInto ret.inner.value.*(T) -> arg.value.*(T)
+    C2 scrubInto added D ret.inner.value.[any](T) -> [D ret.inner.value.*(T)]
+    row  scrubInto ret.inner.value.*(T) -> D arg.value.*(T)
+F5 limit 4
+    pair scrubInto arg.value.*(T) -> ret.inner.value.*(T)
+    C2 scrubInto added N arg.value.inner.value.$(T) -> [N arg.value.inner.value.$(T)]
+    row  scrubInto arg.value.inner.value.$(T) -> D ret.inner.value.inner.[any](T)
+B6 limit 5
+    pair scrubInto ret.inner.value.inner.[any](T) -> arg.value.inner.value.$(T)
+    C2 scrubInto added D ret.inner.value.inner.[any](T) -> [D ret.inner.value.inner.*(T)]
+    row  scrubInto ret.inner.value.inner.*(T) -> D arg.value.inner.*(T)
+F7 limit 6
+    pair scrubInto arg.value.inner.*(T) -> ret.inner.value.inner.*(T)
+    C2 scrubInto added N arg.value.inner.value.$(T) -> [N arg.value.inner.value.$(T)]
+    row  scrubInto arg.value.inner.value.$(T) -> N ret.inner.value.inner.value.$(T)
+confirmed=[s0] provisional=[] COMPLETE/NO_DEMAND_EDGE F7

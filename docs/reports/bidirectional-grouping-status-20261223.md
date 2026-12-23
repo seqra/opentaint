@@ -1,12 +1,18 @@
 # Can we group dataflow facts safely?
 
-23 December 2026 · Evidence through `241117de6`
+23 December 2026 · Evidence through `4cb0c079b`
 
 **Keep grouping off.** In a Stirling-PDF replay, grouping cut the
-sixth run from 107.50 to 29.20 seconds. It also changed the input
-to the seventh run. A separate driver test lost a confirmed result.
-The open question is which groups, if any, preserve all observations
-through the configured stop.
+sixth run from 107.50 to 29.20 seconds. It also loses confirmed
+results. The [counterexample](bidirectional-grouping-jvm-20261223/README.md)
+is now a compiled Java program with legal rules, analyzed through the
+real JVM interpreter.
+
+**Fix concrete STAR admission first.** Behind this counterexample is a
+known defect of the current engine. After an exact cleaner, it can miss a
+true flow with grouping off. Grouping then removes the extra rows that
+sometimes hide the defect. The repair selected in November closes only
+part of it and makes the grouping loss more frequent.
 
 ## 1. Why we need grouping
 
@@ -139,13 +145,37 @@ the B2 caller reads the exact field. In the five-run case the incoming
 B4 demand names it. [Adding the exact entry](bidirectional-sibling-order-trace-20261223/star-admission.md#which-end-of-the-pair-matters)
 restored the five-run result. Adding only an exact exit failed.
 
-**What remains open.** Both reductions use a synthetic operation
-that copies an entire subtree for the single mark T. The [ordinary all-mark move and exact-field controls](bidirectional-sibling-order-trace-20261223/star-admission.md#which-copies-show-the-loss)
-confirmed the observation in both orders and both grouping modes.
-The next question is whether the JVM interpreter can produce the
-failing demand pair without another usable pair or saved record.
-The Stirling-PDF traces establish a change in demand. They do not
-establish that this specific STAR case caused a lost confirmation.
+**The JVM question is answered.** The earlier reductions used a synthetic
+operation that copies a subtree for the single mark T. The question was
+if the JVM interpreter can produce the failing pair without another
+usable pair or saved record. [It can](bidirectional-grouping-jvm-20261223/README.md#1-the-smallest-case-with-grouping-off).
+An exact cleaner removes T from the FLOW row. Then only the concrete
+STAR row carries T in the fields of the cleaned value.
+
+| Compiled Java program | Separate delivery | Grouped |
+| --- | --- | --- |
+| Clean a value, return it, observe a deeper field | **Lost**, F3 | **Lost**, F3 |
+| Clean, wrap, copy child and parent in one rule | Confirmed, F7 | **Lost**, F7 |
+| The same rule with the two copies in the other order | **Lost**, F7 | **Lost**, F7 |
+| The last two programs without the cleaner | Confirmed, F5 | Confirmed, F5 |
+
+The first row is the [root cleaner gap](bidirectional-cleaner-getter-soundness-gap-20261117.md)
+of 17 November. An exact cleaner is the usual form of a converted
+sanitizer. The second row needs an observer with only the `[*]` position.
+The converter writes two positions. With both, I found no permanent
+grouping loss in the current engine.
+
+**How often.** In [generated programs around an exact cleaner](bidirectional-grouping-jvm-20261223/README.md#4-search-over-jvm-rule-forms),
+the current engine missed 848 of 1,524 true flows with separate delivery
+and 853 with grouping. The November repair reduced this to 625 with
+separate delivery, but to only 690 with grouping. The programs are
+artificial. These numbers are not a rate for real projects.
+
+**Stirling-PDF is a different class.** Of the [37 rows that grouping removed](bidirectional-grouping-jvm-20261223/README.md#6-stirling-pdf-a-different-class),
+35 have a remaining row that covers both ends. Where the entry is wider
+it is an `[any]` entry, and C2 can start below it. The other two are FLOW
+rows of one loop block. I checked the recorded rows only. I did not trace
+the replacements through F7.
 
 **Why the experimental fix is still open.** Allowing exact descendants
 at C2 and C5 required [separate handoff keys for STAR and EXACT](bidirectional-star-grouping-20261223.md#can-the-parent-alone-serve-the-original-example).
@@ -157,11 +187,35 @@ results confirmed by separate delivery were still provisional with
 grouping. A replacement must preserve enough output precision to
 confirm the observation within the configured run limit.
 
-**Next steps.** Trace the missing starts through the JVM-generated
-summaries and saved records. For each one, identify the replacement
-that serves the same observation or isolate the first lost result.
-Test the FLOW fix independently. Then repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
-against corrected separate delivery, including demand payloads,
-report identities and multiplicity, wall time and peak memory.
+The experiment covers only one of [three places](bidirectional-grouping-jvm-20261223/README.md#2-c2-narrows-the-same-entry-in-two-more-places)
+where C2 narrows a concrete STAR entry. A change of all three confirmed
+every true flow in the four measured families, in both modes, when the
+last run was F21. Two programs of another family still miss a flow in
+every mode, without a cleaner. They are not traced.
+It is [not a fix](bidirectional-grouping-jvm-20261223/README.md#5-the-wide-rule-is-a-diagnosis-not-a-fix):
+two small acyclic tests no longer converge.
+
+**The FLOW publication fix is independent.** It restores its own sibling
+test. It changed no report in the search, including 546 programs with the
+shape of that test. I found no program with JVM rule forms that needs it.
+
+**Next steps.**
+
+1. **Select a rule for a concrete STAR entry whose FLOW row excludes the
+   mark.** It must start the deeper fact and keep acyclic code convergent.
+   Two directions are open. One changes C2 for exact facts and narrows
+   the MAY case. The other extends the November cleaner repair to a cleaner
+   at the value itself. Use `scrubbed`, `stored`, `fields` and
+   `CleanerGetterAdmissionSoundnessTest` as the first tests.
+2. **Do not land the November repair together with grouping.**
+3. Repeat the search and the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
+   on the corrected engine, including demand payloads, report identities
+   and multiplicity, wall time and peak memory. Add `[any-taint]` sources,
+   loops and recursion to the search.
+4. Decide if a result that moves from confirmed to provisional at F11 is
+   acceptable. All 21 differences that remained with the changed
+   admission were of this kind.
+
 An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)
 can share pure computations while keeping the original delivery order.
+It does not depend on step 1.

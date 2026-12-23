@@ -1,0 +1,46 @@
+m0() {
+  v0 = source();            // Result.value.value = T
+  v1 = scrub(v0);
+  v2 = v1.value;
+  observe(v2);            // s0: arg.* has T
+}
+scrub(arg) {
+  clean(arg);            // remove T EXACT at arg
+  return arg;
+}
+
+==== current, separate delivery
+F1 limit 1
+    row  scrub arg.*(FLOW) -> N ret.*(FLOW\[T])
+    row  scrub arg.*(FLOW) -> N arg.*(FLOW\[T])
+    row  scrub arg.*(T) -> D ret.[any](T)
+    row  scrub arg.*(T) -> D arg.[any](T)
+B2 limit 1
+    pair scrub ret.[any](T) -> arg.*(T)
+    pair scrub arg.[any](T) -> arg.*(T)
+    C2 scrub added D ret.value.[any](T) -> [D ret.value.*(T)]
+    C2 scrub added N ret.value.$(T) -> [N ret.value.$(T)]
+    row  scrub ret.value.$(T) -> N arg.value.$(T)
+    row  scrub ret.value.*(T) -> D arg.value.*(T)
+F3 limit 2
+    pair scrub arg.value.*(T) -> ret.value.*(T)
+    C2 scrub added N arg.value.value.$(T) -> []
+confirmed=[] provisional=[] COMPLETE/NO_DEMAND_EDGE F3
+==== star admission, separate delivery
+F1 limit 1
+    row  scrub arg.*(FLOW) -> N ret.*(FLOW\[T])
+    row  scrub arg.*(FLOW) -> N arg.*(FLOW\[T])
+    row  scrub arg.*(T) -> D ret.[any](T)
+    row  scrub arg.*(T) -> D arg.[any](T)
+B2 limit 1
+    pair scrub ret.[any](T) -> arg.*(T)
+    pair scrub arg.[any](T) -> arg.*(T)
+    C2 scrub added D ret.value.[any](T) -> [D ret.value.*(T)]
+    C2 scrub added N ret.value.$(T) -> [N ret.value.$(T)]
+    row  scrub ret.value.$(T) -> N arg.value.$(T)
+    row  scrub ret.value.*(T) -> D arg.value.*(T)
+F3 limit 2
+    pair scrub arg.value.*(T) -> ret.value.*(T)
+    C2 scrub added N arg.value.value.$(T) -> [N arg.value.value.$(T)]
+    row  scrub arg.value.value.$(T) -> N ret.value.value.$(T)
+confirmed=[s0] provisional=[] COMPLETE/NO_DEMAND_EDGE F3

@@ -1,0 +1,14 @@
+Programs whose true flow is not confirmed. Seeds 30000-30519 per family. S = separate delivery, G = grouped.
+run = programs with a true flow. merge = programs where grouping merged packets in at least one mode of the batch.
+current: no change. repair: 17 November cleaner repair, EXACT only. star: C2, C5 and handoff keys for exact facts.
+wide: star, and the STAR start for MAY facts. All modes except current-S and current-G include the FLOW fix.
+
+last run family    run merge |  current S/G  repair S/G  star S/G  wide S/G | false
+      11 joined    520   512 |      328/333           -     76/83     10/16 | 0
+      11 joined2   520   512 |      319/319           -     72/73       6/7 | 0
+      11 clean2    484   183 |      203/204           -     93/95       3/5 | 0
+      11 write2    490   263 |          3/3           -       3/3       3/3 | 0
+      21 joined    520   512 |      328/333     258/317     63/63       0/0 | 0
+      21 joined2   520   512 |      319/319     225/230     63/63       0/0 | 0
+      21 clean2    484   206 |      201/201     142/143     90/90       0/0 | 0
+      21 write2    490   263 |          0/0         0/0       0/0       0/0 | 0

@@ -7,6 +7,15 @@ summarizes the B6 measurements, the reasons for withdrawal and the
 open questions about publication and demand across runs. A, R and C
 are active. G remains off.
 
+The [JVM check](../../reports/bidirectional-grouping-jvm-20261223/README.md)
+answers the question about generated demand. A compiled Java program
+with legal rules loses a confirmed result with G. The cause is concrete
+STAR admission after an exact cleaner, a known gap that also loses
+results without G. The November cleaner repair does not close it.
+The FLOW publication fix changed no report in the JVM search. The
+prototype is on `proto/grouping-jvm-20261223`. A rule for this entry must
+be selected before G is considered again.
+
 ## 22 December 2026
 
 The [tree investigation](../../reports/bidirectional-stirling-tree-invariance-20261221.md)
