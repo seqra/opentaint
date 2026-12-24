@@ -1366,7 +1366,7 @@ So own answers does not bring a new kind of explosion, but it removes a brake th
 | Dataflow, without the published join | 53 failed: the 49, and 4 that [§11.5](#115-tests-that-change) explains |
 | JVM dataflow | 2 failed, the same 2 |
 | Rule suite, 786 tests | 0 failed |
-| OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places, no demand after F5. Peak memory 9.5 GiB, the same as without grouping |
+| OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places, no demand after F5. Highest heap after a collection 6.5 GiB, without grouping 6.1 GiB |
 | Stirling-PDF, one launch | the same findings as without grouping. Table below |
 | Conductor, one launch | the same 7 confirmed findings. Table below |
 
@@ -1383,7 +1383,7 @@ The host was overloaded, so I give times only for the two projects with pairs. O
 | provisional | – | 3 | the same 3 |
 | load of the host | 18 to 41 | 26 to 45 | 41 to 55 |
 
-- **Grouping makes B6 15 times faster**, as in the replay of [§6.1](#61-why). It had the most loaded host, so the other runs look slower.
+- **Grouping makes B6 15 times faster** in this pair. In the older replay of [§6.1](#61-why) it was 3.7 times. The launch with grouping had the most loaded host, so its other runs look slower.
 - **F7 is not a gain that I can claim.** This run varies from launch to launch: an engine of 22 December without these rules finished it in 3.7 seconds once, and met the time limit in other launches.
 - The 3 provisional findings are not new. Four earlier launches that reached F11 have the same 36 findings. A launch that meets the time limit does not report provisional findings.
 
