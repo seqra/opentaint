@@ -26,6 +26,10 @@ It must land together with [own answers](../../spec/known-defect-fixes.md#1-own-
 | 13 compiled Java programs, F15 | 4 | 5 | 0 | 0 |
 | 2,044 generated programs, F9 | 390 | 394 | 13 | 13, the same |
 
+**The gain depends on the project.** With all rules of the proposal, the sixth run of Stirling-PDF went from
+113.8 to 7.3 seconds in a whole launch, with the same findings. Conductor has [no clear
+gain](../../spec/known-defect-fixes.md#114-suites-and-projects), and it does not complete in any mode.
+
 With the proposal, grouping can still [delay a flow by one pair of
 runs](../../spec/known-defect-fixes.md#66-limits): 2 of the 2,044 programs need F7 in place of F5.
 
@@ -80,8 +84,8 @@ payload counts as a removal and an addition.
 
 Most of the saving came from grouping **distinct paths** at unresolved
 passes. All 491 final controller cells and all 102 project targets
-matched. The timers cover instrumented B6 replays in a shared JVM.
-Whole-project time and peak memory with safe grouping remain unmeasured.
+matched. The timers cover instrumented B6 replays in a shared JVM. Whole launches are in the
+[proposal](../../spec/known-defect-fixes.md#114-suites-and-projects).
 [F7 has a separate loop cost](bidirectional-tree-causes-20261222.md#stirling-pdf-has-two-different-late-workloads).
 
 ## 2. What blocks grouping

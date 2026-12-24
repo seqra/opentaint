@@ -845,7 +845,7 @@ A backward run goes from `x3` to `m`. Each call puts one of 7 fields before the 
 | all steps of B4 | | 407 | **11** |
 
 The facts are the same. Only the number of deliveries is not. In Stirling-PDF one controller method went from 2,089,432 steps to 2,604 in a replay of B6, and the run from 107.5 to 29.2 seconds (old
-measurement, CURRENT rules). In a whole launch with all rules, B6 went from 113.8 to 7.3 seconds ([§11.4](#114-suites-and-projects)).
+measurement, CURRENT rules). In a whole launch with all rules, B6 went from 113.8 to 7.3 seconds. **Conductor has no clear gain** ([§11.4](#114-suites-and-projects)).
 
 ### 6.2 The rule
 
@@ -1358,7 +1358,7 @@ So own answers does not bring a new kind of explosion, but it removes a brake th
 | Rule suite, 786 tests | 0 failed |
 | OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places. No demand after **F5**, CURRENT needs F7 |
 | Stirling-PDF, one launch | the same 33 confirmed findings. Table below |
-| Conductor | no result yet, the run is not finished |
+| Conductor, one launch | the same 7 confirmed findings. Table below |
 | ThingsBoard, Go tests | **not run** |
 
 | Check | All rules and grouping |
@@ -1368,9 +1368,9 @@ So own answers does not bring a new kind of explosion, but it removes a brake th
 | Rule suite, 786 tests | 0 failed |
 | OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places, no demand after F5. Peak memory 9.5 GiB, the same as without grouping |
 | Stirling-PDF, one launch | the same findings as without grouping. Table below |
-| Conductor | no result yet, the run is not finished |
+| Conductor, one launch | the same 7 confirmed findings. Table below |
 
-The host was overloaded, so I give times only for Stirling-PDF, where the difference is large. One launch for each column:
+The host was overloaded, so I give times only for the two projects with pairs. One launch for each column:
 
 | Stirling-PDF | CURRENT | All rules | All rules and grouping |
 | --- | ---: | ---: | ---: |
@@ -1386,6 +1386,20 @@ The host was overloaded, so I give times only for Stirling-PDF, where the differ
 - **Grouping makes B6 15 times faster**, as in the replay of [§6.1](#61-why). It had the most loaded host, so the other runs look slower.
 - **F7 is not a gain that I can claim.** This run varies from launch to launch: an engine of 22 December without these rules finished it in 3.7 seconds once, and met the time limit in other launches.
 - The 3 provisional findings are not new. Four earlier launches that reached F11 have the same 36 findings. A launch that meets the time limit does not report provisional findings.
+
+| Conductor | CURRENT | All rules | All rules and grouping |
+| --- | ---: | ---: | ---: |
+| F1, B2, F3 | 126 s | 131 s | 152 s |
+| B4 | 442 s | **539 s** | 478 s |
+| F5 | 92 s | 58 s | 65 s |
+| B6 | time limit | time limit | time limit |
+| highest heap after a collection | 6.4 GiB | 6.7 GiB | 6.4 GiB |
+| confirmed | 7 | the same 7 | the same 7 |
+
+- **Grouping has no clear gain on Conductor.** B4 is 11% faster and the other runs are 15% slower. One launch cannot separate this from the load of the host.
+- **Conductor does not complete in any mode.** It reaches the time limit in B6, as on 22 December.
+- **B4 can be slower with all rules.** It took 422 and 447 seconds in the CURRENT launches of 22 December, and 442 now. Both launches with all rules are above this. This can be noise, or a cost of the other
+  rules. The landing gate must repeat it on a free host.
 
 ### 11.5 Tests that change
 
@@ -1443,7 +1457,7 @@ Gates for grouping, after the other rules are in the engine:
 | The order | the generated programs in three orders: separate, reversed, grouped. The same confirmed flows in F9 |
 | Projects, one at a time, on a free host | Stirling-PDF, Conductor, OWASP Benchmark. Pairs with and without grouping: time, steps and peak memory of each run |
 | Results | the same confirmed and provisional results. **Each confirmed result that becomes provisional in F11 must be shown to you** |
-| Gain | Stirling-PDF B6 gets faster. If the whole project does not, I report it and do not land |
+| Gain | Stirling-PDF B6 gets faster, and no other project gets slower. If not, I report it and do not land |
 
 ## 13. Questions for the review
 
