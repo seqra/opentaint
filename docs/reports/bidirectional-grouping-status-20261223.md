@@ -2,25 +2,37 @@
 
 23 December 2026 · Updated on 24 December
 
-**Keep grouping off.** In a Stirling-PDF replay, grouping cut the
-sixth run from 107.50 to 29.20 seconds. It also loses confirmed
-results. The [counterexample](bidirectional-grouping-jvm-20261223/README.md)
-is now a compiled Java program with legal rules, analyzed through the
+**Keep grouping off in the current engine. It is now part of the
+[proposal](../../spec/known-defect-fixes.md#6-grouping), and it lands last.** In a Stirling-PDF
+replay, grouping cut the sixth run from 107.50 to 29.20 seconds. In the current engine it also
+loses confirmed results. The [counterexample](bidirectional-grouping-jvm-20261223/README.md)
+is a compiled Java program with legal rules, analyzed through the
 real JVM interpreter.
 
-**The cause of the known losses is known, and it is not fixed.** Behind this
-counterexample is a defect of the engine that does not need grouping. After
-an exact cleaner, C2 does not start facts below a concrete STAR entry.
-Grouping removes the extra rows that sometimes hide the defect. The
-[proposal for review](../../spec/known-defect-fixes.md#4-mark-kinds) repairs the FLOW row:
-an exact reset excludes the mark at the root location only. C2 does not
-change. Alone it makes [more analyses endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end).
-So it belongs together with [own answers](../../spec/known-defect-fixes.md#1-own-answers), a rule
-that ends most of these analyses.
-With its prototype, grouping lost no result in the 13 compiled Java
-programs, this counterexample included, and in 1,527 generated programs.
-With all rules of the proposal it lost none in the same 13 and in 2,044 new generated programs. An
-earlier proposal, RT1, changed C2. It was in the branch for one
+**The answer to the title.** In the model, [grouping is one order of separate
+delivery](../../spec/known-defect-fixes.md#64-grouping-is-one-order-of-separate-delivery): it does what separate
+delivery does when the widest facts arrive first. So a flow that grouping loses is a flow that
+the engine without grouping loses too, in some order. The counterexample shows it: with grouping off and
+the results in the opposite order, it is lost as well.
+
+**The cause of the known losses is known, and it is not fixed.** After
+an exact cleaner, the FLOW row excludes the mark at all locations, not at one. Then only the
+extra rows of one order carry it. The proposal [repairs the FLOW row](../../spec/known-defect-fixes.md#4-mark-kinds).
+It must land together with [own answers](../../spec/known-defect-fixes.md#1-own-answers), because alone it makes
+[more analyses endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end).
+
+| Lost flows, run limit | Current engine: separate | Grouping | Proposal: separate | Grouping |
+| --- | ---: | ---: | ---: | ---: |
+| 13 compiled Java programs, F15 | 4 | 5 | 0 | 0 |
+| 2,044 generated programs, F9 | 390 | 394 | 13 | 13, the same |
+
+With the proposal, grouping can still [delay a flow by one pair of
+runs](../../spec/known-defect-fixes.md#66-limits): 2 of the 2,044 programs need F7 in place of F5.
+
+> **Correction, 24 December.** An earlier version of this page said that grouping lost nothing in the 2,044 programs. That measurement was wrong:
+> the test program switched grouping off before each run. The table has the new numbers, with a count that shows that trees were joined.
+
+An earlier proposal, RT1, changed C2. It was in the branch for one
 day, without approval, and is withdrawn. RT1 is also incomplete.
 The [remaining steps](#next-steps) are open.
 
@@ -202,7 +214,7 @@ FLOW row, not the start rule. It adds no start and no hand-off cover.
 Alone it does not converge on OWASP Benchmark, so it needs a [second
 rule](bidirectional-star-entry-region-20261223.md#rule-2-the-hand-off-cover-for-protected-rows)
 at the hand-off. It covered all cases of the first search. A later search
-found programs that it [still loses](../../spec/known-defect-fixes.md#82-new-starts-below-a-star-entry).
+found programs that it [still loses](../../spec/known-defect-fixes.md#92-new-starts-below-a-star-entry).
 
 **The earlier experiments.** Allowing exact descendants
 at C2 and C5 required [separate handoff keys for STAR and EXACT](bidirectional-star-grouping-20261223.md#can-the-parent-alone-serve-the-original-example).
@@ -222,28 +234,18 @@ every mode, without a cleaner. They come from [another defect](bidirectional-sta
 It is [not a fix](bidirectional-grouping-jvm-20261223/README.md#5-the-wide-rule-is-a-diagnosis-not-a-fix):
 two small acyclic tests no longer converge.
 
-**The FLOW publication fix is independent.** It restores its own sibling
+**The FLOW publication fix is a [companion of grouping](../../spec/known-defect-fixes.md#63-publish-the-joined-row).** It restores its own sibling
 test. It changed no report in the search, including 546 programs with the
 shape of that test. I found no program with JVM rule forms that needs it.
 
 ### Next steps
 
-1. **Decide on the [proposal for the FLOW row](../../spec/known-defect-fixes.md#4-mark-kinds).**
-   Until this defect is fixed, grouping can lose a confirmed result. I recommend
-   to land it together with [own answers](../../spec/known-defect-fixes.md#1-own-answers), because alone it makes
-   [more analyses endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end).
-2. If it is fixed, repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
-   on the corrected engine: demand payloads, report identities and
-   multiplicity, wall time and peak memory. Whole-project time and memory with
-   grouping are not measured.
-3. The FLOW publication fix is independent of this proposal. It belongs to a proposal for
-   grouping. The November cleaner repair does not close all cases of the defect.
-4. Decide if a result that moves from confirmed to provisional at F11 is
-   acceptable. Grouping can still delay a result.
-5. Decide on the [other known defects](../design/known-defects-trace-20261224.md). A
-   [proposal](../../spec/known-defect-fixes.md) has rules for six of the eight. Two rules can
-   come first, and the others land together.
-   All occur without grouping.
+1. **Decide on the [proposal](../../spec/known-defect-fixes.md).** It has the rules for six of the
+   [eight known defects](../design/known-defects-trace-20261224.md), and grouping with the FLOW publication fix as the last landing.
+   Until mark kinds and own answers are in the engine, grouping can lose a confirmed result.
+2. Decide if a result that comes one pair of runs later is acceptable. If F11 is the last run, it can stay provisional.
+3. After the other rules are in the engine, run the [gates for grouping](../../spec/known-defect-fixes.md#12-if-it-is-approved) on whole projects:
+   the same results, time and peak memory of each run.
 
 An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)
 can share pure computations while keeping the original delivery order.

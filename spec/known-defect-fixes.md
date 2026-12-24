@@ -1,17 +1,24 @@
-# PROPOSED: fixes for the known defects of the bidirectional engine
+# PROPOSED: fixes for the known defects of the bidirectional engine, and grouping
 
-24 December 2026, version 3, after the review of version 2 · Status: **proposal. The engine has none of these rules.** This is the one spec file for all proposed changes of
+24 December 2026, version 4: version 3 and [grouping](#6-grouping) · Status: **proposal. The engine has none of these rules.** This is the one spec file for all proposed changes of
 this round.
 
 | Item | Where |
 | --- | --- |
 | Defects, with traces run by run | [known-defects-trace-20261224.md](../docs/design/known-defects-trace-20261224.md) |
-| Lean models | [`OwnAnswers.lean`](lean/ApSpec/OwnAnswers.lean) for §1, [`FlowRootExclusion.lean`](lean/ApSpec/FlowRootExclusion.lean) for §4, [`KnownDefectFixes.lean`](lean/ApSpec/KnownDefectFixes.lean) for the other rules. Constructive, axioms `propext` and `Quot.sound` only |
-| Prototype, for measurements only | `proto/demand-renewal-20261224`. All rules: `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe`. `rootx`: mark kinds, X: exit rows, T: target ports, P: mark-copy protection, `v d o e y`: the five rules of §1 |
+| Lean models | [`OwnAnswers.lean`](lean/ApSpec/OwnAnswers.lean) for §1, [`FlowRootExclusion.lean`](lean/ApSpec/FlowRootExclusion.lean) for §4, [`GroupingOrder.lean`](lean/ApSpec/GroupingOrder.lean) for §6, [`KnownDefectFixes.lean`](lean/ApSpec/KnownDefectFixes.lean) for the other rules. Constructive, axioms `propext` and `Quot.sound` only |
+| Prototype, for measurements only | `proto/demand-renewal-20261224`. All rules: `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe`. `rootx`: mark kinds, X: exit rows, T: target ports, P: mark-copy protection, `v d o e y`: the five rules of §1. Grouping: `-Dprobe.group=true`, publish the joined row: `-Dprobe.flowFix=true` |
 
-## What the review changed
+## What is new in version 4
 
-| Review | This version |
+- **Grouping is a rule of this proposal** ([§6](#6-grouping)). It is not a defect fix. It makes the engine faster, and it is safe only after mark kinds.
+- **The main result: grouping is one order of separate delivery.** This is a theorem of the model. So grouping brings no new kind of loss: if it loses a flow, the engine without grouping loses it too in some order.
+- **A correction.** Version 3 said that grouping and separate delivery agree in 2,044 generated programs. **That measurement was wrong**: the test program switched grouping off before each run. I measured again with
+  a count of the merged trees. With all rules the result is the same, no flow is lost. In CURRENT it is not: grouping loses 4 flows more ([§11.2](#112-generated-programs)).
+
+## What the review of version 2 changed
+
+| Review | Version 3 and this version |
 | --- | --- |
 | **1. Precise start.** "`x.f` is already a valid refinement. The key issue is somewhere else" | **You are right. Precise start is withdrawn.** The fault is a demand edge too many: a precise fact also reads the DEMAND row of another fact. [§1](#1-own-answers) is new |
 | **2. Exit rows.** OK | accepted, no change ([§2](#2-exit-rows)) |
@@ -28,7 +35,8 @@ this round.
 | **together** | [Mark kinds](#4-mark-kinds) | defect 1: `rendered` is lost | after an exact cleaner a FLOW row excludes T at **all** locations. The code removes T from **one** | each excluded mark has a kind: this only, below only, this and below |
 | **together** | [Own answers](#1-own-answers) | defects 5, 6, 7: `twoSteps`, `twoInspects`, `boxedTwice` never end | a precise fact gets a DEMAND copy of an answer that is known, or that belongs to another fact | five rules that do not make this copy |
 | **together** | [Mark-copy protection](#5-mark-copy-protection) | defect 4: `copied` is lost | a FLOW row covers a T row that has one route more | a copy of one mark protects its result |
-| no | [Loop readers](#6-loop-readers-not-proposed) | defect 2: `loop5` is lost | a loop drops a fact that its own saved row can still use | not ready: the work explodes |
+| **last** | [Grouping](#6-grouping) | none: it is for speed | one operation gives many results, and each goes on alone | results with the same header go on in one tree. A joined row is published |
+| no | [Loop readers](#7-loop-readers-not-proposed) | defect 2: `loop5` is lost | a loop drops a fact that its own saved row can still use | not ready: the work explodes |
 
 **My recommendation.** Land exit rows and target ports first: they need nothing else. Land the other three together:
 
@@ -36,12 +44,14 @@ this round.
 - Own answers without mark kinds loses 2 flows in 66 programs with cleaners ([§1.9](#19-limits-and-hidden-changes)).
 - Mark-copy protection without mark kinds loses flows too ([§5.3](#53-why-it-comes-after-mark-kinds)).
 
+Land grouping last and alone. It needs mark kinds ([§6.5](#65-why-fields-was-lost-and-is-not-now)), and its gate is time and memory on whole projects, which the other rules change too.
+
 **The decision that I need from you.** One of the five rules, [saved answer](#16-saved-answer), uses saved rows as a cover outside SA. You rejected such a cover before (DM1). §1.6 says why this one is different.
 
 **Parts.** [Notation](#notation) · [Semantic scope](#semantic-scope) · Rules: [1. Own answers](#1-own-answers), [2. Exit rows](#2-exit-rows), [3. Target ports](#3-target-ports),
-[4. Mark kinds](#4-mark-kinds), [5. Mark-copy protection](#5-mark-copy-protection) · Not proposed: [6. Loop readers](#6-loop-readers-not-proposed), [7. Still open](#7-still-open),
-[8. Rejected alternatives](#8-rejected-alternatives) · Evidence: [9. Proofs](#9-proofs), [10. Measurements](#10-measurements) ·
-[11. If it is approved](#11-if-it-is-approved) · [12. Questions](#12-questions-for-the-review)
+[4. Mark kinds](#4-mark-kinds), [5. Mark-copy protection](#5-mark-copy-protection), [6. Grouping](#6-grouping) · Not proposed: [7. Loop readers](#7-loop-readers-not-proposed), [8. Still open](#8-still-open),
+[9. Rejected alternatives](#9-rejected-alternatives) · Evidence: [10. Proofs](#10-proofs), [11. Measurements](#11-measurements) ·
+[12. If it is approved](#12-if-it-is-approved) · [13. Questions](#13-questions-for-the-review)
 
 ## Notation
 
@@ -66,6 +76,8 @@ this round.
 | C5 | the check of a result against the pairs, before it is stored |
 | row, record | a result `premise → conclusion`; a saved N row that later runs apply |
 | target | an observer, or a source in a backward run, that a premise reaches |
+| tree | facts that differ only in the path and the mark, as one object. One delivery carries one tree |
+| cover | a point has a wider fact already, so it drops the new one. `x.[any] (T)` D covers `x.f.[any] (T)` D |
 | hand off | a run gives its D rows to the next run, which reads them as pairs |
 | SA | the cover at a call: a D result is dropped if a saved row gives the same fact an N result that contains it. Forward, ZERO premise of the caller |
 | protected | a T row that no FLOW row covers |
@@ -97,6 +109,9 @@ of `x`.
 | 4 | Mark kinds: the call | a T fact gets no result from a row that excludes T | it gets the result of the cleaner in the callee | yes | yes |
 | 5 | Mark-copy protection | only an assignment and a cleaner protect their result | also an edge with the **same concrete mark** on both sides, `CopyMark(T, …)` | yes | yes |
 
+| 6 | Grouping | each result of an operation goes to the next operation alone | results of one operation for one input with the same header go on in one tree | yes, F1 too | yes. Not B2 with inherited entries |
+| 6 | Publish the joined row | the updates of a batch are filtered by their old header, so a join in the batch can send nothing | … and the final rows that the batch did not send are sent | yes | yes |
+
 ### Unchanged
 
 - **The C2 table.** `x.f.[any-taint] (T)` at the entry `x.[any] (T)` still starts as `x.f.* (T)` D.
@@ -107,14 +122,15 @@ of `x`.
 - Facts and starts for all marks (FLOW), static bases, runs F1 and B2, all backward runs: not in §1.
 - Cleaners with the reach `at and below`, cleaners for all marks, cleaners on static bases, a cleaner on a leaf `[any]` or `[any-taint]`, and a cleaner on a T fact.
 - The mark requests of run 1.
+- Grouping changes no cover, no start, no cut and no layer. ZERO, targets, sources and rule steps with sources are never grouped. Trees that already exist in CURRENT stay as they are.
 
 ### Hidden changes that I looked for
 
 | Rule | Possible hidden change | Result |
 | --- | --- | --- |
-| Own answers | a **provisional** result disappears | **possible.** A flow that has only a DEMAND copy as evidence is not reported any more. In 2,044 generated programs no true flow disappeared from a report ([§10.2](#102-generated-programs)) |
+| Own answers | a **provisional** result disappears | **possible.** A flow that has only a DEMAND copy as evidence is not reported any more. In 2,044 generated programs no true flow disappeared from a report ([§11.2](#112-generated-programs)) |
 | Own answers | C5 must accept the start that stays, at the entry that lost its start | yes. The C5 image gets this case. A unit test found that the prototype did not do it for a `*` entry at the same path. It is repaired |
-| Own answers | more demand in a loop with branches | **yes, in 1 loop of 103.** The removed edge was a brake by accident ([§10.3](#103-the-cost-in-one-run)) |
+| Own answers | more demand in a loop with branches | **yes, in 1 loop of 103.** The removed edge was a brake by accident ([§11.3](#113-the-cost-in-one-run)) |
 | Own answers | a new cover | **yes**: saved answer ([§1.6](#16-saved-answer)) |
 | Target ports | a pair of another block matches | no. The question is asked in the demand of this block and this entry |
 | Target ports | a loop without an exit runs longer | yes, as long as the same loop with an exit does in CURRENT ([§3.6](#36-the-price)) |
@@ -123,6 +139,9 @@ of `x`.
 | Mark kinds | confirmed results that are not real | a few, with cleaners of mixed reaches. They follow from the CURRENT rule R2: an exact cleaner does not change a MUST fact. If you do not want them, R2 must change |
 | Mark kinds | `$` rows, MUST leaves | found by tests: the conditions of [§4.6](#46-three-conditions-for-below-only) |
 | Mark-copy protection | a flow of CURRENT is lost | **yes, without mark kinds** ([§5.3](#53-why-it-comes-after-mark-kinds)). With mark kinds: none |
+| Grouping | the order of covers changes, so other pairs are handed off | **yes, this is the main effect.** Safe by [§6.4](#64-grouping-is-one-order-of-separate-delivery), and a flow can come two runs later ([§6.6](#66-limits)) |
+| Grouping | a rule that decides for one fact decides for the tree | possible in own starts, one precise start, SA and saved answer. Each asks for one fact ([§6.6](#66-limits)) |
+| Grouping | a rule form that copies a region of one mark | loses flows. No JVM rule form does it. It needs a check ([§6.6](#66-limits)) |
 | Mark-copy protection | more rows | yes, one for each such copy. A copy of **all** marks is not changed |
 
 # The rules
@@ -353,7 +372,7 @@ The same for the 66 chains with a cleaner of [§4.8](#48-why-programs-did-not-en
 - **Not before mark kinds.** Without mark kinds, 2 of the 66 chains with cleaners lose a flow that CURRENT confirms. The smallest one:
   `step(x) { r = b ? x.f : {f: {f: x}}; clean(r); return r; }`, three calls. The FLOW record excludes T after `clean(r)`. This is defect 1. CURRENT finds the flow only because the D start `x.f.*` beside the
   N start `x.f.f.$` makes one more, less precise pair. With mark kinds the record is right, and the flow is confirmed in F7.
-- **More paths in some loops.** The edge too many also stops the refinement of other edges. Without it, one loop of 103 grows 12 times by F13 ([§10.3](#103-the-cost-in-one-run)).
+- **More paths in some loops.** The edge too many also stops the refinement of other edges. Without it, one loop of 103 grows 12 times by F13 ([§11.3](#113-the-cost-in-one-run)).
 - **Nothing new is started.** The rules add no start and no tail. Four of them only leave rows out. One precise start also stores the results of the dropped start under the start that stays.
 
 ## 2. Exit rows
@@ -474,8 +493,8 @@ Data rows do not change: for them the port has a meaning.
 
 ### 3.4 What it repairs
 
-It repairs 12 of the 14 generated loops without an exit that lose a flow ([§10.2](#102-generated-programs)). **`forever5` itself stays lost**: it also has defect 2, so it needs
-[loop readers](#6-loop-readers-not-proposed) too. `forever4`, one field less, is confirmed in both engines.
+It repairs 12 of the 14 generated loops without an exit that lose a flow ([§11.2](#112-generated-programs)). **`forever5` itself stays lost**: it also has defect 2, so it needs
+[loop readers](#7-loop-readers-not-proposed) too. `forever4`, one field less, is confirmed in both engines.
 
 `method-owned-loop-blocks.md` §3.1 has a "narrow compatibility hack" for ZERO in the backward direction. This rule does not replace it.
 
@@ -800,13 +819,199 @@ with protection  B4   pair                                      ret.g.g.* (T) �
 
 CURRENT finds this flow only because it has one more, less precise pair.
 
+## 6. Grouping
+
+> Speed, not findings. Several results of one operation go on in one tree. All runs, both directions. It needs mark kinds.
+> Background: [grouping report](../docs/reports/bidirectional-grouping-status-20261223.md).
+
+### 6.1 Why
+
+```java
+void readChain(Map m) {              // source: T at m.a.a.a
+    Obj x1 = get(m);                 // rule: result = arg.a, or arg.b, … or arg.g     (7 fields, as Map.get in Stirling-PDF)
+    Obj x2 = get(x1);
+    Obj x3 = get(x2);
+    observe(x3);                     // T at x3
+}
+```
+
+A backward run goes from `x3` to `m`. Each call puts one of 7 fields before the path. Deliveries to the next statement in B4:
+
+| After, in B4 | Facts | CURRENT: deliveries | NEW: deliveries |
+| --- | ---: | ---: | ---: |
+| `x3 = get(x2)` | 7: `x2.a.$`, `x2.b.$`, … | 7 | **1** tree with 7 paths |
+| `x2 = get(x1)` | 49 | 49 | **1** tree with 49 paths |
+| `x1 = get(m)` | 343 | 343 | **1** tree with 343 paths |
+| all steps of B4 | | 407 | **11** |
+
+The facts are the same. Only the number of deliveries is not. In Stirling-PDF one controller method went from 2,089,432 steps to 2,604 in a replay of B6, and the run from 107.5 to 29.2 seconds (old
+measurement, CURRENT rules). Whole projects are in [§11.4](#114-suites-and-projects).
+
+### 6.2 The rule
+
+**The results that one operation makes for one input go on in one tree if they have the same header.** The header is everything but the path and the mark: the premise, FLOW or T, the variable, the layer, the tail, the kind of
+`[any]`, the field exclusion, the mark exclusion with its kinds, and the protection.
+
+One operation gives these results, in this order, for a variable `x1`:
+
+| Results | CURRENT delivers | NEW delivers | Why |
+| --- | --- | --- | --- |
+| `x1.a.$ (T)` N, `x1.b.$ (T)` N | two trees | **one tree** | same header |
+| `x1.a.$ (T)` N, `x1.b.c.$ (U)` N | two trees | **one tree**. T stays at `a`, U at `b.c` | a mark belongs to its path |
+| `x1.a.$ (T)` N, `x1.b.$ (T)` D | two trees | same | the layer |
+| `x1.a.* (FLOW)` N, `x1.b.* (FLOW\this T)` N | two trees | same | the mark exclusion |
+| `x1.a.$ (T)` N, `x1.b.$ (T)` N, protected | two trees | same | the protection |
+| `x1.a.$ (T)` N, a target, `x1.b.$ (T)` N | in this order | same | nothing passes a target, a source or ZERO |
+
+| Where | What is one operation |
+| --- | --- |
+| a rule or an alias step at a call | all copies of the step for one input. Not a step with sources |
+| a cleaner step | the results of one cleaner for one input |
+| a row at a call | the results of **one** row, of this run or saved, for one input |
+
+Not in B2 at a caller that inherits entries (`hasStaticCompletion`): there the selection of starts depends on the size of a delivery.
+
+The union of two trees is exact: no path and no mark is added or lost (`packed_membership`, `collect_refines` of the [grouping spec](tree-invariance-and-pass-grouping.md)).
+
+### 6.3 Publish the joined row
+
+Grouping makes larger batches of rows, and CURRENT can lose a notification in a batch. The store joins two FLOW rows with the same paths, and the joined row has a new header:
+
+| Step of one batch, premise `x.*` | Stored | CURRENT: to send | NEW: to send |
+| --- | --- | --- | --- |
+| `x.f (FLOW\U)`, then `x.f, x.g (FLOW\T)`, then `x.g (FLOW\U)` | `x.f, x.g (FLOW\U)` and `x.f, x.g (FLOW\T)` | three updates | same |
+| the store joins the two rows | `x.f, x.g (FLOW)` | the three updates have an old header: **nothing** | **`x.f, x.g (FLOW)`** |
+
+So a caller that waits for the row never gets it. The rule and its proof are in [`flow-publication.md`](flow-publication.md). It becomes a part of this proposal:
+
+| Test `PassGroupingSiblingTest` | Separate delivery | Grouping | Grouping and publish |
+| --- | --- | --- | --- |
+| CURRENT | confirmed | **lost** | confirmed |
+| all rules | confirmed | **lost** | confirmed |
+
+No generated program and no Java program needs this rule. I include it, because a lost notification is silent.
+
+### 6.4 Grouping is one order of separate delivery
+
+**This is the main argument.** A point drops a fact if it has a wider one already. So with separate delivery, the order decides what goes on:
+
+| `x.v.[any]` and `x.[any]` arrive at one point | The point sends |
+| --- | --- |
+| separate, `x.v.[any]` first | both |
+| separate, `x.[any]` first | `x.[any]` |
+| in one tree | `x.[any]` |
+
+**`grouped_is_separate`: each state that grouping can reach is a state that separate delivery reaches in some order.** The proof needs no assumption on the operations. In the model it follows that:
+
+- Grouping cannot confirm a flow that separate delivery cannot confirm in any order.
+- **If grouping loses a flow, separate delivery loses it too in some order.** So a grouping loss is always a defect that is there without grouping.
+
+The order inside one operation comes from the order of the copies in a rule. So a different order is a legal program, not only a theoretical case.
+
+The two programs of the [grouping report](../docs/reports/bidirectional-grouping-jvm-20261223/README.md) differ in the order of two copies in one rule. Reversed means: the results of each operation in the opposite order.
+
+| Program | Engine | Separate | Separate, reversed | Grouping |
+| --- | --- | --- | --- | --- |
+| `fields` | CURRENT | confirmed | **lost** | **lost** |
+| `fieldsSwapped` | CURRENT | **lost** | confirmed | **lost** |
+| `fields`, `fieldsSwapped` | all rules | confirmed | confirmed | confirmed |
+
+So "grouping is safe" is the same question as "the order has no effect on the findings":
+
+| Step | Claim | Status |
+| --- | --- | --- |
+| in one run | all orders reach the same observers, if a wider fact makes wider results | PROVED: `finished_has_all`, `same_reports`. The condition for each store and call: `no_loss` of the [subsumption proof](subsumption-invariant-proof.md) |
+| the next run, a dropped pair with a STAR entry | the pair is not necessary: the FLOW row at the wider entry gives each result | PROVED with mark kinds: `child_pair_not_needed`. **False in CURRENT**: `fields` |
+| the next run, a dropped pair with an `[any]` entry | the wider pair asks for one field less. The flow comes, but later ([§6.6](#66-limits)) | the class is PROVED (`classification`), that it is only later is ASSUMED and measured |
+
+### 6.5 Why `fields` was lost, and is not now
+
+```java
+Obj wrap(Obj a) {
+    clean(a);                          // RemoveMark(T, a)
+    Obj w = new Obj(); w.inner = a;
+    Obj r = new Obj(); r.outer = w;
+    return r;
+}
+void fields(boolean b) {
+    Obj s = sourceVV();                // T at s.value.value
+    Obj p = split(wrap(s));            // rule: result.left = arg.outer.inner.value.value,  result.right = arg.outer
+    Obj q = b ? p.left : p.right;
+    observe(q);                        // at a field of q, or below it
+}
+```
+
+`i` is `ret.outer.inner` in this table. T facts of `wrap`:
+
+| Run | CURRENT, separate | CURRENT, grouping | All rules, both |
+| --- | --- | --- | --- |
+| F3, saved FLOW row | `a.* → i.* (FLOW\T)` | same | `a.* → i.* (FLOW\this T)` |
+| B4, added D | `ret.outer.[any]` and `i.value.[any]` | **`ret.outer.[any]`** | as in CURRENT |
+| B4, pairs for F5 | `a.value.[any] → i.*` and `a.value.* → i.value.*` | **the first one** | as in CURRENT |
+| F5, added N | `a.value.value.$` | same | same |
+| F5, result | `i.value.[any]` D: one field below the exit | same | **`i.value.value.$` N, by the FLOW row. Confirmed** |
+| F7, pairs | `a.value.* → i.value.*` and `a.value.value.* → i.value.value.*` | **the first one** | – |
+| F7, start for `a.value.value.$` | `a.value.value.$` N. **Confirmed** | **none**: the fact is below the STAR entry | – |
+| End | F7, confirmed | F7, empty report | F5, confirmed |
+
+The FLOW row in CURRENT excludes T at each location, because of `clean(a)`. So only the second pair could bring T. Which pair is made depends on the order. With mark kinds the row brings T, and no pair is necessary.
+
+### 6.6 Limits
+
+**1. A flow can be confirmed two runs later.**
+
+```java
+Obj deep(Obj a) { … }                  // rule: result.h.f.f.f = arg.f.f, mark T only
+void later() {
+    Obj r = deep(sourceFF());          // T at s.f.f
+    Obj v = pick(r);                   // rule: result = arg.h.f.f.f, or arg.h.f
+    v.u = null;
+    observe(v);                        // and below
+}
+```
+
+| Run | Separate | Grouping |
+| --- | --- | --- |
+| B4, added D to `deep` | `ret.h.f.[any]` and `ret.h.f.f.[any]` | `ret.h.f.[any]` |
+| F5, pairs | `a.f.f.$ → ret.h.f.*` and `a.f.f.$ → ret.h.f.f.*` | the first one |
+| F5, result | `ret.h.f.f.f.$` N. **Confirmed in F5** | `ret.h.f.f.[any]` D: the exit cut allows one field below the exit |
+| F7 | the end | the pair `a.f.f.$ → ret.h.f.f.*`. **Confirmed in F7** |
+
+Separate delivery in the reversed order is also confirmed in F7 only. In the 2,044 programs of [§11.2](#112-generated-programs), 2 flows come in F7 and not in F5, and 8 programs end one pair of runs later. In F9 there is
+no difference. In a real project the last run is F11. A flow that needs exactly F11 can then stay **provisional**.
+
+**2. No operation may copy a region of one mark.** Two old engine tests lose a flow with grouping, also with all rules: `PassGroupingSiblingOrderTest` and `PassGroupingReportTest`. They use an edge
+`a.* (T) → ret.outer.inner.* (T)`, for T only. No FLOW row exists beside it, so the pair of the dropped child was the only way.
+
+| Edge | Can a JVM rule make it? |
+| --- | --- |
+| `$ (T) → $ (T)` and `$ (T) → [any] (T)`, `CopyMark` | yes. The premise is one location, not a region |
+| `* → *` and `* → [any]` for all marks, `CopyAllMarks` | yes. This is a FLOW row |
+| `* (T) → * (T)`, `[any] (T) → [any] (T)` | **no.** `JIRRuleForms.pass` stops with `check(!from.any)`, and `RulePos.fact` never makes `*` |
+
+This is the same condition as in [§4.7](#47-why-a-star-entry-needs-no-other-start). The two tests must change with grouping: they describe a program that the JVM analyzer cannot get. **A new language or a new rule form
+must keep this condition.**
+
+**3. The rules of this file decide for one fact, not for one tree.** A tree must not mix answers:
+
+| Rule | Two facts in one tree |
+| --- | --- |
+| Own starts | each fact reads the rows of its own starts only |
+| One precise start | a start is dropped because of another start of the **same fact** |
+| SA, protected cover | a D result is dropped because of a saved answer for the **same fact** |
+| Saved answer | it compares results of one start. The facts of the caller have no part in it |
+
+The prototype does this. At a call, own starts divides a tree again into its facts, so some of the gain is lost there.
+
+**4. Joins and the scheduler.** The model of §6.4 has covers, no joins of rows. A join is where §6.3 is necessary. Grouping also does not make the engine independent of the order: it fixes the order in one operation only.
+
 # Not proposed, open and rejected
 
-## 6. Loop readers (not proposed)
+## 7. Loop readers (not proposed)
 
 > Defect 2. When a loop can drop a value. The rule finds the flow, but it costs too much. The cause and the rule are here as input for the work on loops.
 
-### 6.1 Root cause
+### 7.1 Root cause
 
 ```java
 void loop5(int n) {
@@ -835,7 +1040,7 @@ B6   demand of the loop:                          x.f^3.[any]
 
 A shallower source (`loop4`) is found, because no value falls between two demanded depths.
 
-### 6.2 Rule
+### 7.2 Rule
 
 The demand of the loop is `x.f^3.[any]`, the record of the loop is `x.* → x.f.*`. One grown value at the head in each row:
 
@@ -850,39 +1055,39 @@ chain brings a dropped value to a reader (`drop_safe`). The field limit makes th
 
 With the rule B6 keeps `x.f.f.$ (T)`, F7 starts with `x.f^5.$ (T)` N, and the flow is confirmed.
 
-### 6.3 Why it is not ready
+### 7.3 Why it is not ready
 
 A chain that ends at a reader is a good reason to keep **one** value. But a loop that writes one of several fields makes many values, and each of them has such a chain when the demand
 is wide.
 
 - In 37 such loops, **8 do not end within 20 seconds.** CURRENT needs less than 7 seconds for each.
 - 4 loops with an exit become endless. Of 31 loops without an exit, 12 still have demand in F19. Without loop readers 2 have.
-- It repairs all 4 loops of [§10.2](#102-generated-programs) that have defect 2.
+- It repairs all 4 loops of [§11.2](#112-generated-programs) that have defect 2.
 
 The first two points were measured with version 2.
 
 It needs a bound that says how many values a reader can keep.
 
-## 7. Still open
+## 8. Still open
 
 > What no rule of this file repairs.
 
 - **A `*` fact at an exact cleaner.** Cause 2 of [§4.8](#48-why-programs-did-not-end). 14 of 66 chains with a cleaner do not end by F25. All of them have demand there in CURRENT too. It is my proposal for the next round.
-- **Loop readers.** `loop5`, `forever5`, `thrown5` ([§6](#6-loop-readers-not-proposed)).
+- **Loop readers.** `loop5`, `forever5`, `thrown5` ([§7](#7-loop-readers-not-proposed)).
 - **More programs without an end.** The [November catalogue](../docs/reports/bidirectional-termination-baseline-run101-20261118.md) has more programs without a loop. The ones that are unit tests are in
-  [§10.5](#105-tests-that-change). I did not trace the others.
+  [§11.5](#115-tests-that-change). I did not trace the others.
 - **Slow convergence.** Some programs without a loop end only in F11 to F15. A method wraps its own result and calls the same method again, and each pair of runs refines one field.
-- **Branches in a loop or a recursion.** With `k` branches the demand can refine `k` times more paths in each pair of runs. Both engines do this, and own answers in one more loop of 103 ([§10.3](#103-the-cost-in-one-run)). The field limit stops a
+- **Branches in a loop or a recursion.** With `k` branches the demand can refine `k` times more paths in each pair of runs. Both engines do this, and own answers in one more loop of 103 ([§11.3](#113-the-cost-in-one-run)). The field limit stops a
   single run, but nothing stops the growth from run to run.
 - **Loops.** Many generated loops do not end within 9 runs in any mode. This is the known behavior of loops with a growing fact.
 - **Static fields.** The mark kinds keep the CURRENT rule for a cleaner on a static base. The same loss is possible there. I did not look for an example, and no generated program uses a static field.
-- **Grouping.** With all rules, grouping and separate delivery confirm the same flows in all 2,044 generated programs of [§10.2](#102-generated-programs) and in 13 Java programs
-  ([§10.1](#101-known-programs)). This is evidence, not the proof that grouping is safe. The rules remove the known cause of a grouping loss.
+- **The order of delivery.** With all rules no order lost a flow in my tests, but there is no proof for all runs of the engine ([§6.4](#64-grouping-is-one-order-of-separate-delivery)). A test that runs the same program in random orders
+  would check this without grouping.
 - **The `$` start of C2 at a STAR entry.** With three kinds the FLOW record also carries the location of the entry. So this start could be redundant. I did not test it, and it is not part of the proposal.
 
-## 8. Rejected alternatives
+## 9. Rejected alternatives
 
-### 8.1 Precise start
+### 9.1 Precise start
 
 > Withdrawn. Version 2 proposed it for defects 5 and 6: `x.f.[any-taint] (T)` starts as itself at the entry `x.[any] (T)`, and not as `x.f.* (T)` D.
 
@@ -907,14 +1112,14 @@ starts, at each depth:             one for each path                            
 
 | Form | Loops: facts | Largest run of one program | Recursion: facts | `twoInspectsDeep` |
 | --- | ---: | ---: | ---: | --- |
-| **own answers** | **0%** | 3.4 times ([one loop](#103-the-cost-in-one-run)) | **−1%** | **F5** |
+| **own answers** | **0%** | 3.4 times ([one loop](#113-the-cost-in-one-run)) | **−1%** | **F5** |
 | precise start, one field | +5% | 1.4 times | +7% | endless |
 | precise start, each depth | 6.5 times | 24 times | – | F5 |
 | … and one field at the head of a loop | +4% | 4.6 times | **5.7 times** | F5 |
 
-The lines for precise start are from version 2, with another baseline ([§10](#10-measurements)).
+The lines for precise start are from version 2, with another baseline ([§11](#11-measurements)).
 
-### 8.2 New starts below a STAR entry
+### 9.2 New starts below a STAR entry
 
 > For defect 1. My first proposal of 23 December: RT1 gives starts below a STAR entry, and HZ1-P lets protected N rows cover protected D rows at the hand-off.
 
@@ -939,7 +1144,7 @@ static Obj m(Obj a) {
 
 Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 
-### 8.3 Other forms
+### 9.3 Other forms
 
 | Alternative | For | Judgment |
 | --- | --- | --- |
@@ -953,20 +1158,23 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | The kind *this only* alone | defect 1 | It repairs the same 1,527 programs equally and does not need the conditions of §4.6. But a below cleaner stays inexact, and the rule is not the same for each reach. **The smaller change, if you prefer it** |
 | Apply the pair `x.f.* (T) → ret.f.* (T)` as a record | defect 1 | The pair is precise, but it is D: a start for T with the tail `*` is always D. An N start would confirm wrong results. The row needs a separate bit "this row is exact". Not modeled, not measured |
 | No change | defect 1 | loses real flows without a warning |
-| Loop readers for each grown value | defect 2 | finds nothing more than §6, takes nearly twice the time, and 3 programs have fewer results at the time limit |
-| Loop readers for concrete marks only | defect 2 | the same results as §6. An extra condition without a gain |
+| Grouping, but the point sends the dropped child too | §6 | [covered children](order-independent-propagation.md) go on although they add nothing in the run. It brings back a part of the work, and it is not necessary with mark kinds |
+| Grouping of equal results only | §6 | safe, but no gain: 108.0 seconds in place of 107.5 in the replay of Stirling-PDF B6 |
+| Grouping with starts below a STAR entry | §6 | the experiment `star` of the grouping report. It is RT1 again ([§9.2](#92-new-starts-below-a-star-entry)) |
+| Loop readers for each grown value | defect 2 | finds nothing more than §7, takes nearly twice the time, and 3 programs have fewer results at the time limit |
+| Loop readers for concrete marks only | defect 2 | the same results as §7. An extra condition without a gain |
 | Protect each T row | defect 4 | not built. It ends the cover of T rows by the FLOW row, so it costs rows for no reason |
 
 # Evidence
 
-## 9. Proofs
+## 10. Proofs
 
 > PROVED: a kernel theorem for all inputs of the model. ARGUED: a text argument. ASSUMED: neither. No model has the runs of the engine, so **convergence is measured only.**
 
 | Rule | Claim | Status | Where |
 | --- | --- | --- | --- |
 | Own answers | the own starts of a fact give each demanded result of the fact | PROVED, if C2 gives a start for each location that leads to a demanded result | `own_starts_complete`, `answer_mono` |
-| | C2 does this | **ASSUMED**, measured in §10 | `Started` is the assumption |
+| | C2 does this | **ASSUMED**, measured in §11 | `Started` is the assumption |
 | Own starts | the row of another start adds nothing true | PROVED under the same assumption | `foreign_start_adds_nothing` |
 | Own records | a saved MUST row is right for a fact that has all of its premise | PROVED | `own_record_true` |
 | | for a smaller fact the result can be false, and its true part is in the own answers | PROVED | `smaller_fact_wrong_result`, `smaller_fact_adds_nothing` |
@@ -988,9 +1196,15 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | | the rows of the tables in §4.2 to §4.5 | PROVED, computed | `spec_cleaner`, `spec_join`, `spec_flow_at_call`, `spec_fact_at_call` |
 | | many routes in one tree, group marks, field limits, the record store | ASSUMED: not in the model | – |
 | Mark-copy protection | a row without protection has only routes that the FLOW row has too | PROVED, if the FLOW row is right (§5.3) | `cover_safe`, `copied` |
-| Loop readers | the claims of §6.2 | PROVED | `keep_extends`, `keep_reason`, `drop_safe`, `closed_complete`, `loop5` |
+| Grouping | the union of two trees has the facts of both | PROVED (22 December) | `packed_membership`, `collect_refines` |
+| | grouping reaches only states that separate delivery reaches in some order | PROVED, no assumption on the operations. Covers only, no joins of rows | `grouped_is_separate` |
+| | in one run, a grouped and a separate run reach the same observers | PROVED, if a wider fact makes wider results | `finished_has_all`, `same_reports` |
+| | with a STAR entry, the pair of a dropped fact is not necessary | PROVED with mark kinds, for a route of value moves and cleaners. A counterexample with the CURRENT row | `child_pair_not_needed`, `fields` |
+| | with an `[any]` entry, the flow comes later | the class is PROVED, the end is **ASSUMED**, measured | `classification`, `StarGrouping.delay` |
+| | a joined row is sent once to each caller | PROVED | `delivered`, `once` in `FlowPublication.lean` |
+| Loop readers | the claims of §7.2 | PROVED | `keep_extends`, `keep_reason`, `drop_safe`, `closed_complete`, `loop5` |
 
-**Obligations of the [subsumption guide](guide/subsumption-invariant.md).** Three rules change what covers what: mark kinds (the relation), saved answer (a new application point), and protected cover (SA on more rows).
+**Obligations of the [subsumption guide](guide/subsumption-invariant.md).** Grouping changes no cover, only the order: P2, P3 and P8 are the obligations of §6.4. Three rules change what covers what: mark kinds (the relation), saved answer (a new application point), and protected cover (SA on more rows).
 
 | # | Obligation | Mark kinds | Saved answer | Protected cover |
 | --- | --- | --- | --- | --- |
@@ -1000,16 +1214,16 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | P5 | one fact with its starts is sound | PROVED for one route: `star_entry_needs_no_start` | PROVED under `Started` | – |
 | P6 | kinds are true | the rule makes no fact kind | no fact kind | no fact kind |
 | P7 | no call site is LOSS | **not run**: the census has no mark exclusion (assumption M3 of `any-kinds.md`) | **not run** | **not run** |
-| P8 | no source and sink pair is lost across runs | ARGUED: "a FLOW row covers more T rows". Measured in §10.2 | measured in §10.2 | measured in §10.2 |
+| P8 | no source and sink pair is lost across runs | ARGUED: "a FLOW row covers more T rows". Measured in §11.2 | measured in §11.2 | measured in §11.2 |
 
-## 10. Measurements
+## 11. Measurements
 
 > All on the prototype. "Endless" is a program that still has demand in the last allowed run, so each number has its run limit. **All rules** is each rule of this file except loop readers.
 
 > **A correction of version 2.** Its generated numbers for CURRENT were not CURRENT. They had the withdrawn hand-off cover for protected rows, by a mistake in the prototype jar. All tables here are measured again
 > with the real CURRENT, except where a line says "version 2".
 
-### 10.1 Known programs
+### 11.1 Known programs
 
 Compiled Java in the normal analyzer, run limit F15.
 
@@ -1035,7 +1249,15 @@ Compiled Java in the normal analyzer, run limit F15.
 | separate delivery | 4 | **0** |
 | grouping | 5 | **0** |
 
-### 10.2 Generated programs
+Steps of B4 for the program of [§6.1](#61-why). CURRENT and all rules have the same numbers, and all programs are confirmed in F5:
+
+| Fields × calls | Separate | Grouping |
+| --- | ---: | ---: |
+| 2 × 3 | 22 | 11 |
+| 7 × 3 | 407 | **11** |
+| 7 × 4 | 752 | **14** |
+
+### 11.2 Generated programs
 
 > Each family is built to hit one defect, so the numbers are not a rate for real projects. "Lost" is a program with a true flow that the engine does not confirm. Last run F9, 2,044 programs with a flow, new seeds.
 
@@ -1061,7 +1283,22 @@ Compiled Java in the normal analyzer, run limit F15.
 - **False flows.** I compared each result with an exact evaluator. 9 programs in CURRENT, 10 with all rules. The 9 are methods called twice: the evaluator samples 3 fields below a source. The new one has cleaners of mixed
   reaches and follows from rule R2.
 
-### 10.3 The cost in one run
+**Grouping.** The same 2,044 programs, each with separate delivery and with grouping. *Merged* is a program where grouping joined at least one pair of trees. So the switch was on.
+
+| | Last run | Merged | Lost: separate | Lost: grouping | Endless: separate | Endless: grouping |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| All rules | F3 | 830 | 1,459 | 1,459 | 1,587 | 1,587 |
+| All rules | F5 | 937 | 578 | **580** | 744 | **747** |
+| All rules | F7 | 938 | 83 | 83 | 175 | **180** |
+| All rules | F9 | 938 | 13 | 13 | 51 | 51 |
+| CURRENT | F9 | 1,199 | 390 | **394** | 64 | 64 |
+
+- **All rules: no flow is lost, 2 flows and 8 ends come one pair of runs later.** This is limit 1 of [§6.6](#66-limits). The 13 lost programs are the same.
+- **CURRENT: 4 flows more are lost**, each from confirmed to an empty report. All 4 have the form of `fields`.
+- To publish the joined row changes no result here. Demand rows: less than 1% fewer with grouping.
+- The programs of §11.3 say little about grouping: their rules copy one field, so only 31 of 386 programs with all rules had something to join. No result differs there.
+
+### 11.3 The cost in one run
 
 Programs that make many paths, last run F9.
 
@@ -1108,22 +1345,30 @@ while (more) { v = wrap(v);   observe(v.g); }          // source: T at v.g and b
   loop endless.
 - The opposite occurs too: with the source at `v` and below, CURRENT is endless and the new engine ends in F9.
 
-So own answers does not bring a new kind of explosion, but it removes a brake that worked by accident. The real brake for branches in a loop does not exist in either engine ([§7](#7-still-open)).
+So own answers does not bring a new kind of explosion, but it removes a brake that worked by accident. The real brake for branches in a loop does not exist in either engine ([§8](#8-still-open)).
 
-### 10.4 Suites and projects
+### 11.4 Suites and projects
 
 | Check | All rules |
 | --- | --- |
-| Dataflow, 3,062 tests | 49 failed, all explained in [§10.5](#105-tests-that-change) |
+| Dataflow, 3,062 tests | 49 failed, all explained in [§11.5](#115-tests-that-change) |
 | JVM dataflow, 460 tests | 2 failed: they describe the CURRENT cleaner |
 | Rule conversion, 277 tests | 0 failed |
 | Rule suite, 786 tests | 0 failed |
 | OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places. No demand after **F5**, CURRENT needs F7 |
 | Conductor, Stirling-PDF, ThingsBoard, Go tests | **not run** |
 
-The host was overloaded, so I give no times.
+| Check | All rules and grouping |
+| --- | --- |
+| Dataflow, without the published join | 53 failed: the 49, and 4 that [§11.5](#115-tests-that-change) explains |
+| JVM dataflow | 2 failed, the same 2 |
+| Rule suite, 786 tests | no result yet, the run is not finished |
+| OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places, no demand after F5. Peak memory 9.5 GiB, the same as without grouping |
+| Stirling-PDF, Conductor | no result yet, the runs are not finished |
 
-### 10.5 Tests that change
+The host was overloaded, so I give no times. The numbers of steps do not depend on the host.
+
+### 11.5 Tests that change
 
 Each of these tests describes the CURRENT rule. They change together with the spec.
 
@@ -1136,10 +1381,11 @@ Each of these tests describes the CURRENT rule. They change together with the sp
 | 1 | Protected cover | `MustCoverApplyTest`: SA leaves out a protected D reply |
 | 7 | Mark kinds | `CleanerTest`, `ReturnFullCleanupTest`, `ReturnFullCleanupEngineTest`, `JIRCallTransferTest`, `JIRLoweredCleanerEffectTest`: T is out *here and below* after an exact cleaner. `CleanerGetterAdmissionSoundnessTest`: a missing result, "documents the unfixed gap, not correct concrete behavior". `SelectedStarCleanerRepairTest`: the finding comes in F3, and with the rule in F1 |
 | 4 | Mark-copy protection | an edge with one mark on both sides does not protect its result |
+| 4 | Grouping | `PassGroupingSiblingTest`: passes with the published join ([§6.3](#63-publish-the-joined-row)). `PassGroupingSiblingOrderTest`, `PassGroupingReportTest`: an edge that no JVM rule makes ([§6.6](#66-limits)). `DemandRelativeWorkloadControlsTest`: it counts one delivery for each alias field, and now there is **one for all** |
 
 A first form of *one precise start* also failed `HandoffCompactorTest`. That was a real gap: the start that stays did not get the exits of a `*` entry. It is repaired, and the test passes.
 
-## 11. If it is approved
+## 12. If it is approved
 
 > A plan for a possible next iteration, not a decision. Nothing here is started.
 
@@ -1154,23 +1400,39 @@ A first form of *one precise start* also failed `HandoffCompactorTest`. That was
 | together | Saved answer | the exit cut of C5 for method results | `any-kinds.md`: C5, with the conditions of §1.6 |
 | together | Protected cover | `CrossLayerCover`, one condition goes away | `any-kinds.md`: SA |
 | together | Mark-copy protection | `ApOps.applyEdge`, one condition | `ap.md`: the protected results |
+| **last** | Grouping | `ConclusionGrouping.kt`, called by `RunMethodCallServices` at the places of [§6.2](#62-the-rule) | `tree-invariance-and-pass-grouping.md`: §5 becomes the engine rule |
+| **last** | Publish the joined row | the compaction of summaries, `PublicationIndex` | `flow-publication.md`: from proposed to landed |
 
 No switch would stay in the code.
+
+Gates for the first two landings:
 
 | Gate | First | Together |
 | --- | --- | --- |
 | New tests | `loop4Throw`, `loop4Tail`, `loop4Mixed`; `forever4`, a generated loop that target ports alone repairs; `recursion5`, `recursionExit5` | each program of §1.8 with its last run; `boxedTwice`; `rendered`, `scrubbed`, `stored`, `getter`, the three controls of §4.1; one test for each condition of §4.6; `copied`, and a copy of all marks that keeps its cover; a static example |
 | Against the model | – | the operations of §4 and the conditions of §1 with the Lean model as an oracle |
-| Work in one run | – | the loop of [§8.1](#81-precise-start) keeps two starts |
+| Work in one run | – | the loop of [§9.1](#91-precise-start) keeps two starts |
 | Convergence | no program without a loop in our suites gets endless | each program without a loop that ends in CURRENT ends, with a limit of F25 |
 | Projects, one at a time, with peak memory | OWASP Benchmark, Conductor, Stirling-PDF, ThingsBoard | the same |
 | Results | the same confirmed **and** provisional results, except for the flows that are lost or provisional today | the same. A provisional result can disappear ([§1.9](#19-limits-and-hidden-changes)): each one must be explained |
 
-## 12. Questions for the review
+Gates for grouping, after the other rules are in the engine:
+
+| Gate | Condition |
+| --- | --- |
+| New tests | `fields`, `fieldsSwapped` and the reversed delivery: confirmed in F5. `later`: confirmed by F7. `getters`: 11 steps in B4. `PassGroupingSiblingTest` |
+| The order | the generated programs in three orders: separate, reversed, grouped. The same confirmed flows in F9 |
+| Projects, one at a time, on a free host | Stirling-PDF, Conductor, OWASP Benchmark. Pairs with and without grouping: time, steps and peak memory of each run |
+| Results | the same confirmed and provisional results. **Each confirmed result that becomes provisional in F11 must be shown to you** |
+| Gain | Stirling-PDF B6 gets faster. If the whole project does not, I report it and do not land |
+
+## 13. Questions for the review
 
 1. **Own answers.** Do you agree with the principle of [§1.2](#12-the-idea) in place of precise start?
 2. **Saved answer.** It is a cover by saved rows outside SA ([§1.6](#16-saved-answer)). Do you accept it with the condition "the same start, and only the facts that made it"? Without it the other rules still work, but
    more chains with cleaners stay endless.
 3. **Target ports.** Is the explanation in [§3](#3-target-ports) sufficient, and do you accept the price of [§3.6](#36-the-price)?
-4. **The order.** Exit rows and target ports first, and the other three together?
-5. **What is next?** I suggest the open cause of [§4.8](#48-why-programs-did-not-end): a T fact `*` that keeps its precision at an exact cleaner.
+4. **The order.** Exit rows and target ports first, the other three together, and grouping last?
+5. **Grouping can delay a flow.** Do you accept that a confirmed result can come one pair of runs later, and can be provisional if F11 is the last run ([§6.6](#66-limits))? Separate delivery has the same delay in
+   some orders.
+6. **What is next?** I suggest the open cause of [§4.8](#48-why-programs-did-not-end): a T fact `*` that keeps its precision at an exact cleaner.

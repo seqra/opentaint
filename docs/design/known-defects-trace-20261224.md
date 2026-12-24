@@ -31,7 +31,7 @@ The traces with the proposed rules are in the [raw files](known-defects-trace-20
 | Defect | Proposal | Root cause in one sentence |
 | --- | --- | --- |
 | 1 | [mark kinds](../../spec/known-defect-fixes.md#4-mark-kinds): a kind for each excluded mark | a FLOW row excludes T in all locations, where the code removes T from one |
-| 2 | [loop readers](../../spec/known-defect-fixes.md#6-loop-readers-not-proposed) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
+| 2 | [loop readers](../../spec/known-defect-fixes.md#7-loop-readers-not-proposed) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
 | 3 | [target ports](../../spec/known-defect-fixes.md#3-target-ports) | the demand of an observer is asked at the normal exits, but the observer is inside the block |
 | 4 | [mark-copy protection](../../spec/known-defect-fixes.md#5-mark-copy-protection) | a rule that copies one mark makes a route that the FLOW row does not have |
 | 5, 6, [7](#8-a-record-that-is-applied-to-a-smaller-fact) | [own answers](../../spec/known-defect-fixes.md#1-own-answers) | a precise fact gets a DEMAND copy of an answer that is known, or that belongs to another fact: from the start of another fact (6), or from a saved row with a wider premise (5, 7) |
@@ -535,7 +535,7 @@ static void deep(Obj w) { observeHFF(w); }
 
 ## 7. What rule 1 adds
 
-> Rule 1 (RT1) is no longer proposed. It is an [alternative](../../spec/known-defect-fixes.md#82-new-starts-below-a-star-entry) in the spec.
+> Rule 1 (RT1) is no longer proposed. It is an [alternative](../../spec/known-defect-fixes.md#92-new-starts-below-a-star-entry) in the spec.
 
 Rule 1 gives a concrete STAR entry the starts of an `[any]` entry.
 It confirms `rendered` in F3:

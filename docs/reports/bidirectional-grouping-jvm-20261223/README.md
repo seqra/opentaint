@@ -219,7 +219,7 @@ traces them to a copy of one mark.
 
 ## 5. The wide rule is a diagnosis, not a fix
 
-The [withdrawn rule RT1](../../../spec/known-defect-fixes.md#82-new-starts-below-a-star-entry) gives
+The [withdrawn rule RT1](../../../spec/known-defect-fixes.md#92-new-starts-below-a-star-entry) gives
 starts in the same region, but only at STAR entries, inside their exclusion,
 and at the first field below the entry. It does not have the problems below.
 
