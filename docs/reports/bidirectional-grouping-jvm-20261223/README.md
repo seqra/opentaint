@@ -17,7 +17,8 @@ pins it. Grouping removes the extra child row that sometimes hides it.
 **Update, 24 December: the defect is open.** Rule RT1 changes C2 for concrete
 STAR entries. With the prototype, all 12 programs confirm the flow, with and
 without grouping. The rule was landed for one day without approval and is
-withdrawn. It is now a [proposal](../../../spec/star-entry-region.md). The
+withdrawn. The [proposal](../../../spec/star-entry-region.md) now repairs the
+FLOW row and does not change C2. The
 [prototype report](../bidirectional-star-entry-region-20261223.md) also
 corrects section 6: Stirling-PDF has the same trigger.
 
@@ -218,7 +219,7 @@ traces them to a copy of one mark.
 
 ## 5. The wide rule is a diagnosis, not a fix
 
-The [proposed rule RT1](../../../spec/star-entry-region.md) gives
+The [withdrawn rule RT1](../../../spec/star-entry-region.md#8-alternatives) gives
 starts in the same region, but only at STAR entries, inside their exclusion,
 and at the first field below the entry. It does not have the problems below.
 

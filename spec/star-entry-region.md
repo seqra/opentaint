@@ -1,37 +1,33 @@
-# PROPOSED: the starts of a concrete STAR entry, and the hand-off cover of protected rows
+# PROPOSED: an exact reset excludes the mark at the root of a FLOW leaf only
 
-24 December 2026 · Status: **proposal for review. The engine does not have these rules.**
+24 December 2026 · Status: **proposal for review. The engine does not have this rule.**
+This text replaces the first version of the same day (rules RT1 and HZ1-P). [Section 8](#8-alternatives) compares them.
 
 | Item | Where |
 | --- | --- |
-| Defect, with traces | [known-defects-trace-20261224.md](../docs/design/known-defects-trace-20261224.md), sections 1 and 7 |
-| Lean model | [`StarEntry.lean`](lean/ApSpec/StarEntry.lean): constructive, axioms `propext` and `Quot.sound` only |
-| Prototype | `proto/star-entry-region-20261223`. It was landed on 23 December without a spec and without approval, and it is withdrawn (`7678afb0f`) |
-| Measurements | [report of 23 December](../docs/reports/bidirectional-star-entry-region-20261223.md), all on the prototype |
+| Defect, with traces | [known-defects-trace-20261224.md](../docs/design/known-defects-trace-20261224.md), section 1 |
+| Lean model | [`FlowRootExclusion.lean`](lean/ApSpec/FlowRootExclusion.lean): constructive, axioms `propext` and `Quot.sound` only |
+| Prototype, for measurements only | `proto/flow-root-exclusion-20261224` (switch), `proto/flow-root-exclusion-gate-20261224` (always on) |
+| First version, with the full text of RT1 and HZ1-P | `git show de1962cb1:spec/star-entry-region.md` |
 
-**The problem.** C2 gives no start below a concrete STAR entry. It assumes that the FLOW row of the same object carries
-the mark there. After an exact reset of the mark, the FLOW row does not carry it, and a real flow is lost. The engine
-adds such a reset for each user rule that assigns a mark. The loss does not need grouping. Grouping only makes it more
-frequent.
+**The problem.** The engine gives no start below a concrete STAR entry. The reason is good: a STAR row is precise, so the
+FLOW row of the same route already carries each deeper field. One operation breaks this. After an exact reset of the
+mark T, the FLOW row excludes T in **all** locations, but the code removes T from **one** location. A real flow is lost.
 
-**The proposal** has two rules:
+**The proposal.** A concrete FLOW leaf gets two mark exclusions: one for its root location, one for the locations below.
+An exact reset adds T to the root only.
 
-1. **RT1.** After run 2, a concrete STAR entry gives the starts that an `[any]` entry gives, inside the exclusion of
-   the STAR entry.
-2. **HZ1-P.** At the hand-off of a forward run, a protected N row covers a protected D row of the same premise. Now
-   the hand-off skips protected rows.
+**What this gives.** The assumption behind the STAR entry becomes a theorem of the model (§4). The start rule C2 does not
+change, and no start and no hand-off cover is added.
 
-**Why two rules.** RT1 finds the lost flows. It does not need HZ1-P to be sound. But with RT1 alone, OWASP
-Benchmark and small acyclic programs repeat a demand up to the run limit. HZ1-P stops these repeats.
-
-**The weak point.** The model proves that no flow of one call is lost. It does **not** prove that acyclic code
-converges with RT1. This rests on measurements only (§6).
+**The weak points.** The model has one route at a time. It does not prove that the FLOW record exists when a later run
+needs it (§4), or that acyclic code converges (§7). Static fields keep the old rule (§9).
 
 **Parts.** [Notation](#notation) · [1. The broken assumption](#1-the-broken-assumption) ·
-[2. Semantic scope](#2-semantic-scope) · [3. Rule RT1](#3-rule-rt1-the-starts-of-a-concrete-star-entry) ·
-[4. Rule HZ1-P](#4-rule-hz1-p-the-hand-off-cover-of-protected-rows) · [5. Proofs](#5-proofs) ·
-[6. Convergence](#6-convergence-not-proved) · [7. Cost](#7-cost) · [8. Alternatives](#8-alternatives) ·
-[9. If the proposal is approved](#9-if-the-proposal-is-approved) · [10. Questions](#10-questions-for-the-review)
+[2. Semantic scope](#2-semantic-scope) · [3. The rule](#3-the-rule) · [4. Why C2 can stay](#4-why-c2-can-stay) ·
+[5. Proofs](#5-proofs) · [6. Measurements](#6-measurements) · [7. Convergence and cost](#7-convergence-and-cost) ·
+[8. Alternatives](#8-alternatives) · [9. What stays open](#9-what-stays-open) ·
+[10. If the proposal is approved](#10-if-the-proposal-is-approved) · [11. Questions](#11-questions-for-the-review)
 
 ## Notation
 
@@ -39,52 +35,65 @@ converges with RT1. This rests on measurements only (§6).
 
 | Term | Meaning |
 | --- | --- |
-| `$`, `*`, `[any]`, `[any-taint]` | EXACT, STAR, MAY and MUST tails. `*/{g}`: not through the field `g` |
-| `(T)`, `(FLOW)`, `(FLOW\T)` | a fact for the mark T, for all marks, for all marks except T |
+| `$`, `*`, `[any]`, `[any-taint]` | EXACT, STAR, MAY and MUST tails |
+| `(T)`, `(FLOW)` | a fact for the mark T, a fact for all marks |
+| `(FLOW\T)` | for all marks except T, at each location of the leaf |
+| `(FLOW\root T)` | NEW: for all marks, but not for T at the root location. Below the root it is also for T |
+| root of the leaf `y.q.*` | the location `y.q`. The other locations of the leaf are below the root |
+| `below`, `root` | the two mark exclusions of a leaf. `below ⊆ root` always holds |
 | N, D | NORMAL and DEMAND layers |
-| F1, B2, F3 | forward and backward runs. "After run 2" is F3 and each later run, in both directions |
+| F1, B2, F3 | forward and backward runs |
 | pair `entry → exit` | a demand row that a run receives |
-| added fact | a fact that a caller delivers to a method |
-| start | a fact that C2 selects for an added fact at an entry. The method is analyzed for each start |
+| start | a fact that C2 selects at an entry. The method is analyzed for each start |
 | record | an N row that is saved and applied at calls in later runs |
-| protected row | a row for T beside a FLOW row that excludes T. The FLOW row must not remove it (`nonSubsumable`) |
-| exact reset | `RemoveMark(T, result)`: removes T from the value `result`, not from its fields |
+| exact reset | `RemoveMark(T, x)`: removes T from the value `x`, not from its fields |
+| protected | a T fact that a cleaner of T touched. No FLOW row covers it (`nonSubsumable`) |
 | CURRENT, NEW | the engine at `7678afb0f`, this proposal |
 
 ## 1. The broken assumption
 
-> Why C2 has the gap, and why no check found it.
+> The assumption, where it is right, and the one operation that breaks it.
+
+**The assumption.** An entry `x.f.* (T)` is precise: no field chain is hidden in an `[any]`. A deeper fact such as
+`x.f.g.$ (T)` moves with the object, so a deeper start cannot find anything new.
+
+This is right for the **value**. For the **mark** the engine needs a second fact: some row must carry T at `x.f.g`. That
+row is the FLOW record of the same route.
 
 ```java
-static Obj pass(Obj x) { return x; }     // RemoveMark(T, result)                                 generated reset
-                                         // AssignMark(T, result) if ContainsMark(T, arg(0).[*])  user rule
+static Obj pass(Obj x) { return x; }     // RemoveMark(T, result)                                 the engine adds this reset
+                                         // AssignMark(T, result) if ContainsMark(T, arg(0).[*])  the user rule
 static Obj render(Obj x) { return pass(x); }
+
+static void rendered() {
+    Obj s = sourceFG();                  // T at s.f.g
+    Obj r = render(s);
+    observeBelow(r.f);                   // T at r.f or below: a real flow
+}
 ```
 
-In F3 the caller adds N `x.f.g.$ (T)` to `render`, and the only pair for T is `x.f.* (T) → ret.f.* (T)`.
+| Run | CURRENT | NEW |
+| --- | --- | --- |
+| F1, record of `render` | `x.* (FLOW) → ret.* (FLOW\T)` | `x.* (FLOW) → ret.* (FLOW\root T)` |
+| B2, pair for F3 | `x.f.* (T) → ret.f.* (T)` | same |
+| F3, added fact | N `x.f.g.$ (T)` | same |
+| F3, C2 | no start: the fact is below the STAR entry | same |
+| F3, the F1 record | T is excluded: **no result** | N `ret.f.g.$ (T)` |
+| End | F3, empty report. **The flow is lost** | F3, confirmed |
 
-| Carrier of T to `ret.f.g` | CURRENT |
-| --- | --- |
-| a start at the pair | none. `RestrictedInitialPolicy.kt:43` gives a start below a STAR entry in run 2 only |
-| the record of F1 | `x.* (FLOW) → ret.* (FLOW\T)`. It excludes T at each location, also at `f.g`, where the reset does nothing |
+The wrong row is the F1 record. It says that T does not pass at `f.g`. The code does not touch `f.g`.
 
-The contract C2K of [any-kinds.md](any-kinds.md) permits this gap. It says that each common location of the added
-fact and the entry "lies in a start, or a `$` start at a moved entry **serves it by object identity**". Object identity
-is right for a value: when `x` moves, `x.f.g` moves with it. For a mark it is right only if the FLOW row keeps the mark.
+**Three controls on compiled Java** show that the reset at the root is the exact condition (source at `f.g`, CURRENT):
 
-| Check of 2026 | Why it did not find the gap |
-| --- | --- |
-| `c2_contract_new`, `dollar_serves_moved` (Lean) | the model has no marks at `Serves`. It is an assumption of the theorem, not a result |
-| `Exempt` in the same theorem | excludes the cell "below a STAR entry after run 2" from the contract |
-| the census of `SubsumptionDelay.lean` | its entries are `[rw-any]` only ("the widest entries"), so it never met a STAR entry |
+| Cleaner in the method | FLOW record | Result |
+| --- | --- | --- |
+| none | `x.* → ret.*` | confirmed in F3, without a start |
+| at `x.g`, a sibling field | `x.* → ret.*/{g}` | confirmed in F3, without a start |
+| at `x`, the root | `x.* → ret.* (FLOW\T)` | **lost** |
 
-`StarEntry.lean` closes this hole in the model:
-
-| Result | Statement |
-| --- | --- |
-| `current_loses`, `current_loses_at` | two witnesses with a reset: a real flow, and CURRENT carries nothing. Below the entry (`rendered`) and at the entry (`[any]` gives `$`) |
-| `current_serves_without_reset` | without a reset the FLOW row carries every location. This is why the gap is hidden |
-| `#guard` checks, §4 of the file | a STAR entry `x.*(T)`, 1,736 forward and 1,064 backward cases (a caller fact and a flow of the callee). **Without a FLOW row for T, CURRENT loses 1,041 and 633. With the FLOW row it loses 0.** The FLOW row is the exact condition |
+`ap.md` gives the reason for the CURRENT rule (F75): "The selected T flow therefore uses a concrete answer in run 1, then
+a concrete demand or record." For a location below a STAR entry there is no concrete record, and C2 makes no demand for
+one. Each of the two rules trusts the other.
 
 ## 2. Semantic scope
 
@@ -94,257 +103,306 @@ is right for a value: when `x` moves, `x.f.g` moves with it. For a mark it is ri
 
 | # | Change | CURRENT | NEW |
 | --- | --- | --- | --- |
-| S1 | C2 at a concrete STAR entry, after run 2 | `x.p.$` at or above the entry; nothing below it | the starts of an `[any]` entry inside the exclusion of the entry (§3) |
-| S2 | the service key of the hand-off | the entries `x.p.*(T)` and `x.p.$(T)` have one key, so one of two pairs is dropped | two keys (§3.3) |
-| S3 | the hand-off cover, forward runs | a protected D row is always handed off | a protected N row of the same premise covers it (§4) |
+| S1 | the mark exclusion of a FLOW leaf with the tail `*` or `$` | one set | two sets, `below` and `root` |
+| S2 | an exact reset of one mark at the root of a base that is not static | T out in each leaf, "before any path or reach test" | T out at the root of the leaf at that position. Deeper leaves do not change |
+| S3 | a FLOW row applied to a fact strictly below its premise | reads the one set | reads `below` |
+| S4 | a FLOW row applied to a T fact at its premise, with T in `root` only | no result | the table of the exact cleaner (§3.4) |
 
-S2 is not an independent choice. It must change with S1, and it was not named in the landed version.
+S2 is the change. S1, S3 and S4 are what S2 needs.
 
 ### Unchanged
 
-- FLOW entries, `$`, `[any]` and `[ro-any]` entries, and group marks: the same starts (`emitRt_off`).
-- Run 1 and run 2, sources, observers, transfer rules, summary application, the summary stores.
-- SA. It has the same cover function for TAINT rows, but S3 is in the hand-off read only (`RunSummaries.demandEdges`).
-- Rows with premise ZERO, targets, seeds, premise sets: HZ1-P does not compare them.
-- The field limit and the caps of the field index. No switch, no new flag, no new field in a data class.
+- C2: the starts of all entries, in all runs. The hand-off, its covers and its service keys. SA.
+- The cleaners with the reach `below` and `at and below`, the cleaners for all marks, and cleaners on static bases.
+- A cleaner on a FLOW leaf with an `[any]` or `[any-taint]` tail, and on each T fact, with rule R2.
+- The mark requests of run 1: the reset still asks for T.
+- Protection. A T fact that the reset touches is protected, whatever the FLOW row says.
+- Field limits, field exclusions, kinds, premises. A restricted start has no mark exclusion, as now.
 
 ### Hidden changes that I looked for
 
 | Possible change | Result |
 | --- | --- |
-| Equality and hashing | `HandoffC2Key` and `HandoffC5Key` have the same fields. Their values differ for a concrete STAR entry (S2). No other key changes |
-| Premise matching | no change. But new premises appear: `x.p.f.*(T)`, `x.p.f.$(T)`, `x.p.*(T)`, `x.p.[any-taint](T)` for a STAR entry |
-| Layers | no change in the rule. A TAINT STAR start is always D. So an N fact two or more fields below the entry gives a **D** start, and its result can be provisional for some runs |
-| C5 (the filter of the published rows) | it must admit the new starts as premises. `canEmitInitial` changes with `emit`; otherwise the rows are dropped |
-| Reports | HZ1 and HZ1-P remove requests. A request can be the only reason for a **provisional** entry (class B in [htp-handoff-cover.md](htp-handoff-cover.md)). HZ1-P has no proof for provisional entries (§5) |
+| Equality and hashing | `MarkExclusions` compares both sets. Two rows that differ in `root` only are two rows until rule LJ2 joins them. After a reset, one tree with a root leaf and deeper leaves becomes two trees |
+| New covers of a FLOW row over a T row (LJ4) | possible in one case. A leaf `*` with T in `root` only can become `[any]` later (a field read, the field limit). The `[any]` row then no longer excludes T, so it can cover T rows. The T row of the same route passed the same reset, so it is protected and stays. The programs of §6.2 aim at this case: 0 flows lost against CURRENT |
+| New confirmed results | yes, this is the purpose. All new results in the checks are true flows |
+| Premise matching, layers | no change |
+| Provisional results | no difference in the checks. Not proved |
 
-## 3. Rule RT1: the starts of a concrete STAR entry
+## 3. The rule
 
-> Entry `x.p.*(T)/E` with a concrete mark, after run 2. Added fact with a mark that the entry admits.
+> The two sets, and each operation that reads them. Forward and backward runs use the same tables: a cleaner is its own
+> reverse.
 
-`f` is the first counted field after `x.p`, and `q` is a longer rest. An added fact through a field of `E` gives no
-start, as now. A fact above the entry must admit the first field of the rest of the path, as now. The build of
-`StarEntry.lean` checks these cells on the entry `x.f.*(T)/{h}` (`cellsExpected`).
+### 3.1 The reset
 
-### 3.1 Forward runs
+FLOW leaf `y.q.*` with the exclusions `below`, `root`. The cleaner removes T at `y`.
 
-| Added fact | CURRENT | NEW | Layer |
-| --- | --- | --- | --- |
-| `x.p.$(T)` | `x.p.$(T)` | same | of the added fact |
-| `x.p.*(T)`, `x.p.[any](T)` | `x.p.$(T)` | **`x.p.*(T)/E`** | D |
-| `x.p.[any-taint](T)/G` | `x.p.$(T)` | **`x.p.[any-taint](T)/(E ∪ G)`** | of the added fact |
-| above the entry, `[any]` | `x.p.$(T)` | **`x.p.*(T)/E`** | D |
-| above the entry, `[any-taint]` | `x.p.$(T)` | **`x.p.[any-taint](T)/E`** | of the added fact |
-| above the entry, `*` (PJ projects it to the entry) | `x.p.$(T)` | **`x.p.*(T)/E`** | D |
-| above the entry, `$` | none | same | — |
-| `x.p.f.$(T)` | none | **`x.p.f.$(T)`** | of the added fact |
-| `x.p.f.q` with each tail; `x.p.f` with a tail other than `$` | none | **`x.p.f.*(T)`** | D |
-
-### 3.2 Backward runs
-
-| Added fact | CURRENT | NEW |
+| Reach | Leaf at `y` (q is empty) | Leaf below `y` |
 | --- | --- | --- |
-| `[any-taint]`, at or above the entry | `x.p.$(T)` | **`x.p.*(T)/E`**: a backward run has no MUST start |
-| each other row | as 3.1 | as 3.1 |
+| exact, CURRENT | `below + T`, `root + T` | `below + T`, `root + T` |
+| **exact, NEW** | **`below`, `root + T`** | **no change** |
+| `below`, `at and below`: CURRENT and NEW | `below + T`, `root + T` | `below + T`, `root + T` |
 
-### 3.3 The service key
+A cleaner on a field `y.f` needs no other row. The engine lowers it to `tmp = y.f; clean(tmp); y.f = tmp` (F74).
 
-> The hand-off removes one of two pairs that ask for the same starts.
+The `below` row also excludes T at the root, where the code keeps it. This is not a loss: the root location of an entry has
+its own `$` start in C2 (§4).
 
-CURRENT gives `x.p.*(T)` and `x.p.$(T)` one key. This is correct today: the two entries give the same starts for every
-added fact (`point_key_current`; [retained-demand-service-basis.md](retained-demand-service-basis.md) §4). With RT1
-they do not (`point_key_region`). NEW: only `x.p.$(T)` is a point. A STAR entry has its literal key.
+### 3.2 Join and covers
 
-### 3.4 Why the first field only
+| Operation | NEW | Exact? |
+| --- | --- | --- |
+| two rows that differ in the mark exclusion only (LJ2, T2') | intersect `below` with `below`, and `root` with `root` | yes: `join_exact` |
+| cover at the same location | `below ⊆ below` and `root ⊆ root` | yes: `sub_exact` |
+| cover of a deeper leaf | the same test | sound (`sub_deeper`). It can keep a row that is redundant (`sub_stricter`). The exact test reads only `below` of the upper leaf (`subDeeper_exact`) |
+| the leaf becomes `[any]` or `[any-taint]` | one set: `below` | the largest sound claim: `widen_sound`, `widen_least` |
+| a FLOW row covers a row for T | T must not be in `root` | as CURRENT |
 
-A start could keep the full path `x.p.f.q.$(T)`. It is more precise, and it confirms earlier. But in a loop each
-iteration can put one more field in front of the path. The prototype with full paths had 1,717 starts in B6 of one
-sample servlet, against 4 today and 19 with the first field. With the first field, one field gives at most two starts
-below an entry (`below_two`), and one run adds at most one field to the path (`region_depth`).
+### 3.3 A FLOW fact at a call
 
-## 4. Rule HZ1-P: the hand-off cover of protected rows
+The callee has the row `x.p.* (FLOW) → ret.r.*` with the exclusions `below'`, `root'`.
 
-> Forward runs after run 1, at the hand-off. It replaces the words "and not protected" in HZ1 of
-> [must-cover-apply-implementation.md](must-cover-apply-implementation.md) II.2.
+| Caller leaf | Result `below` | Result `root` |
+| --- | --- | --- |
+| at `x.p` | `below ∪ below'` | `root ∪ root'` |
+| below `x.p` | `below ∪ below'` | **`root ∪ below'`** |
+| above `x.p` | the result is `[any]` D, as CURRENT | — |
 
-For a D row and the N rows with the same store and the same premise (not ZERO):
+CURRENT adds the one set of the row in each case.
 
-| D row | N row | CURRENT | NEW |
-| --- | --- | --- | --- |
-| not protected | not protected | the N row covers it by the law N.6 | same |
-| protected | protected | no cover | **the N row covers it by the same law N.6** |
-| protected | not protected | no cover | no cover |
-| not protected | protected | no cover | no cover |
-| a tree with protected and other leaves | each | no cover | no cover. For an N tree of this form, only its protected leaves can cover |
+### 3.4 A fact for T at a call
 
-`ap.md` already states the principle for the other covers: "Subsumption uses equal protection flags." Protection
-keeps a row for T beside a FLOW row that excludes T. Two rows for T with the same premise do not need it against each
-other.
+The same row. T is in `root'` and not in `below'`: the callee resets T at the root only.
 
-HZ1-P is the rule CL-P of [must-subsumption-points-20261129.md](../docs/design/must-subsumption-points-20261129.md) §7.
-It was proposed on 29 November and not prototyped then.
+| Caller fact | CURRENT | NEW |
+| --- | --- | --- |
+| below `x.p`, each tail | nothing | the fact moves, in its layer |
+| `x.p.$ (T)` | nothing | nothing: the reset removes it |
+| `x.p.* (T)`, `x.p.[any] (T)` | nothing | `ret.r.[any] (T)` D |
+| `x.p.[any-taint] (T)` | nothing | `ret.r.[any-taint] (T)`, in its layer (rule R2: an exact cleaner does not change a MUST fact) |
 
-**"No cover beyond SA".** This is a new instance of HZ1, not a new cover point. HZ1 is accepted, and its comparison stays:
-one store, one premise, the same law. But it does extend a cover outside SA, so it is question 2 for the review.
+This is the table of the exact cleaner in `ap.md` §4.7. The row now gives the same result as the code of the callee.
 
-### The case that needs it
+## 4. Why C2 can stay
 
-```java
-static native Obj hold(Obj x);                     // result = x,  result.c = x,  AssignMark(T, result) if T at x
-static Obj wrap(Obj x) { return hold(x); }
-static Obj mid(Obj x)  { return wrap(x); }
-```
+> The assumption of §1 as a theorem, and its two conditions.
 
-With RT1, `wrap` has two starts for one added fact `x.c.[any-taint]` N: `x.c.[any-taint]` N at the entry `x.c.*`, and
-`x.c.*` D below the entry `x.*`. So `mid` has two equal rows:
+**`star_entry_needs_no_start`.** Take an entry `x.p.* (T)` and a FLOW row of the same route, with its premise at the entry or
+above it. For each location strictly below `x.p`, the row carries T exactly as the code does. A deeper start can add nothing.
 
-```text
-x.[any-taint] (T) → ret.c.[any-taint] (T)    N, protected
-x.[any-taint] (T) → ret.c.[any-taint] (T)    D, protected      handed off in each forward run
-```
+Each part of the entry has a carrier:
 
-F9, F11 and F13 are equal; the program ends at the run limit. With HZ1-P it ends in F5, as today. In OWASP Benchmark
-48 methods with `new StringBuilder(i).toString()` have this form.
+| Location | Carrier |
+| --- | --- |
+| `x.p`, the root of the entry | the `$` start of C2, as now |
+| below `x.p` | the FLOW record |
+
+The theorem uses two conditions:
+
+| Condition | Status |
+| --- | --- |
+| A STAR row for T comes from value moves only. So the FLOW leaf makes the same moves | `same_route` for the model. In the engine: no JVM rule form copies one mark as a region. A concrete mark has a `$` or an `[any]` tail (`JIRRuleForms.RulePos.fact`) |
+| The FLOW row of this route is a saved record when the later run needs it | **ASSUMED**. Measured in §6 |
+
+If a future rule form copies a whole region for one mark, the first condition is false and C2 needs a new check.
 
 ## 5. Proofs
 
-> PROVED: a kernel theorem for all inputs of the model. CHECKED: evaluated on a finite set. ASSUMED: neither.
+> PROVED: a kernel theorem for all inputs of the model. ARGUED: a text argument. ASSUMED: neither.
 
-### RT1
-
-| Claim | Status | Where |
-| --- | --- | --- |
-| Each location that the added fact and the entry share lies in a start. No "serves", no exemption | PROVED | `region_contract` |
-| With a reset at any location: each kept common location is carried | PROVED | `region_serves` |
-| A start has no location outside the entry | PROVED | `region_inside` |
-| RT1 is the CURRENT rule of an `[any]` entry (the cell of a `*` fact above the entry is not in this theorem) | PROVED | `region_eq_any` |
-| Each entry other than a concrete STAR entry after run 2 keeps its starts | PROVED | `emitRt_off` |
-| At most two starts for each field; at most one new field in each run | PROVED | `below_two`, `region_depth` |
-| The two service keys: equal starts today, different starts with RT1 | PROVED | `point_key_current`, `point_key_region` |
-| The cells of §3.1 and §3.2, with `E` | CHECKED | `#guard` on `cellsOf` |
-| One call, STAR entry, no FLOW row for T: no loss | CHECKED, 2,800 cases, 0 losses | `#guard`, §4 of `StarEntry.lean` |
-| The contract with the exclusion `E` of the entry, field limits, group marks, static anchors | ASSUMED: the theorems have no `E`. The executable `emitRt` has it. The prototype used `emitRt` as the test oracle for the engine | — |
-
-### HZ1-P
+The model has one route: a list of value moves and cleaners, each path and each mark, and calls to any depth.
 
 | Claim | Status | Where |
 | --- | --- | --- |
-| Each CURRENT cover stays | PROVED | `hzp_extends` |
-| Only rows with the same flag cover each other | PROVED | `hzp_same_class` |
-| Each location of a removed row is in the covering row | PROVED from the law N.6 | `hzp_sound`, `Leaves.xcov_sound` |
-| No new demand; a D location is handed off or an N row of the same premise has it | PROVED | `hzp_sub`, `hzp_covers` |
-| If N rows cover all D rows, the method gives no demand | PROVED | `hzp_ends`; the trace: `repeat_current`, `repeat_new` |
-| Which rows are protected | ASSUMED: the flag is an input of the model | `FlowBackedProtection.lean` has its algebra |
+| Below its premise a FLOW row says what the code does, for each mark. Not more, not less | PROVED | `route_exact` |
+| At its premise a FLOW row says nothing false | PROVED | `route_sound` |
+| A FLOW leaf through a FLOW row is exact again (§3.3) | PROVED | `call_exact` |
+| NEW keeps all that CURRENT keeps, and nothing that the cleaner removes | PROVED | `clean_extends`, `clean_sound` |
+| `below ⊆ root` holds after each operation | PROVED | `clean_wf`, `join_wf`, `after_wf` |
+| Join, covers and the change to `[any]` (§3.2) | PROVED | the names in §3.2 |
+| A T fact through the row: no kept location is lost, and no N result is false except the MUST root of rule R2 (§3.4) | PROVED | `tails_cover`, `tails_normal_true` |
+| The assumption of the STAR entry | PROVED for the model | `star_entry_needs_no_start` |
+| Without a reset NEW and CURRENT are equal | PROVED | `no_reset_equal` |
+| CURRENT loses `rendered`, NEW keeps it | PROVED | `rendered`, `cleanCur_gap` |
+| Many routes in one tree, group marks, field limits, the record store | ASSUMED: not in the model | — |
 
-### Obligations of the [subsumption guide](guide/subsumption-invariant.md)
+**Obligations of the [subsumption guide](guide/subsumption-invariant.md).** The rule changes the relation "covers" for FLOW
+rows, because it changes the exclusion that the relation reads.
 
-| # | Obligation | RT1 (a change of the emission) | HZ1-P (a cover between layers) |
-| --- | --- | --- | --- |
-| P1 | the cover keeps the claims | not applicable | PROVED: `hzp_sound` |
-| P2 | an insert keeps every edge | not applicable: no store change | not applicable: the store keeps the row; only the hand-off read changes |
-| P3 | no order dependence | not applicable | the read is after the end of the run, and each D row is compared with all final N rows |
-| P4 | a dominated row adds no claim | not applicable | as P2 |
-| P5 | the composition is monotone, one fact is sound | CHECKED for one fact (H3). Monotone (hF) is a property of the callee flows and does not change | not applicable |
-| P6 | kinds are true | no kind is made | no kind is made |
-| P7 | no call site is LOSS | **not run**: the census of families I and II has no STAR entry. Only H3 was run | not applicable to one call |
-| P8 | no source/sink pair is lost across runs | no edge is dropped | ARGUED: the same argument as HZ1. The covering row has the same premise, thus the same sources (`hz_same_origin`, relative to A-ORIGIN), and all locations. The next backward run needs demand only for what is not precise yet |
+| # | Obligation | Status |
+| --- | --- | --- |
+| P1 | a cover keeps the claims | PROVED: `sub_exact`, `sub_deeper` |
+| P2, P3 | an insert keeps each claim; the order does not matter | PROVED for the join of two rows (`join_exact`: the join is the union of the claims). The full insert law was not checked again |
+| P4 | a covered row adds nothing to a call | follows from P1 and `call_exact` for one route |
+| P5 | one fact with its starts is sound | PROVED for one route: §4 |
+| P6 | kinds are true | no kind is made |
+| P7 | no call site is LOSS | **not run**: the census has no mark exclusion (assumption M3 of `any-kinds.md`) |
+| P8 | no source and sink pair is lost across runs | ARGUED: §2, "New covers". Measured in §6.2 |
 
-**Not proved for both rules:** provisional entries, and the end of the analysis (§6).
+## 6. Measurements
 
-## 6. Convergence: not proved
+> All on the prototype. RT1 is the first version of this proposal, always with its second rule HZ1-P.
 
-> The main acceptance criterion: acyclic code must reach zero demand. This is the risk of the proposal.
+### 6.1 Generated programs
 
-RT1 makes more D starts. A D start beside an N start of the same fact can repeat the demand. This is not a theory: it is
-defect 6 of the [trace document](../docs/design/known-defects-trace-20261224.md#6-the-same-end-with-two-entries), and it
-occurs today with `[any]` entries. RT1 gives STAR entries the same behaviour.
+"Lost" is the number of programs with a true flow that the engine does not confirm. No mode confirmed a false flow.
+The programs are built around cleaners, so the numbers are not a rate for real projects.
 
-HZ1-P stops the repeat only when both copies meet in one summary store with one premise. It does not act on:
+| Set | Programs | CURRENT | RT1 | **NEW** | NEW with grouping |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 9 families, up to F21 | 1,527 | 349 | 2 | **2** | 2 |
+| the same, up to F11 | 1,527 | 351 | 10 | **4** | 4 |
+| — programs that still have demand at F11 | | 5 | 23 | **5** | 5 |
 
-- a D start whose rows have their own premise, such as `x.c.*` in `wrap`;
-- a D target of such a start (defect 6);
-- a D copy of a call result (defect 5).
+The 2 programs at F21 have the form of [defect 4](../docs/design/known-defects-trace-20261224.md#4-a-copy-of-one-mark): one more
+copy of T beside a copy of the value. All modes lose them. The other 2 programs at F11 need more runs, as CURRENT.
 
-| Evidence (prototype, both rules) | Result |
-| --- | --- |
-| 1,037 generated programs, run limit F21 | 2 at the run limit, with C2 of today also 2 |
-| 697 generated programs, run limit F11 | **13 still have demand at F11, today 4.** All end by F21 |
-| Rule suite, 585 analyses | each ends in the same run as today |
-| OWASP Benchmark | ends in F7, as today. With RT1 alone: run limit |
-| Stirling-PDF, replay of runs 5 to 11 | run limit, as today. F11 has the same starts and facts |
-| Conductor | time limit in B6, as today |
-| ThingsBoard | not run |
-| KI1 (the Stirling stall) | not changed |
+NEW and CURRENT differ only in the 347 programs that NEW repairs. In each other program they have the same confirmed and
+provisional results.
 
-So the measured programs do not get a new repeat, but some converge later. A proof would need a measure that decreases
-with each round for D starts beside N starts. I do not have one. It would also be the proof for defects 5 and 6.
+### 6.2 Programs that look for a new loss
 
-## 7. Cost
+Each program has a value copy, one or two more copies of T, and exact resets. This is the "New covers" case of §2.
 
-> Where the rules run, how often, and what they add.
+| Set | Programs | CURRENT | RT1 | **NEW** | CURRENT finds, NEW loses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| each copy passes the first reset, F15 | 800 | 369 | 62 | **3** | **0** |
+| one copy bypasses the reset, F11 | 750 | 265 | 39 | **1** | **0** |
 
-| Rule | Site | How often | Added work |
-| --- | --- | --- | --- |
-| RT1 | `RestrictedInitialPolicy.emit`, `canEmitInitial` | for each added fact and entry | a constant test. The cost is the new starts, each with its own analysis of the method |
-| S2 | `HandoffServiceKeys` | for each pair at the hand-off | none; more pairs stay |
-| HZ1-P | `crossLayerRemainingAny` | for each protected D row at a forward hand-off | one tree subtraction for each protected N row of the same premise |
+I shrank the 4 programs that NEW loses. None of the small programs has a reset. They all have the form of defect 4.
 
-| Measured on the prototype | Today | Both rules |
+### 6.3 Known defects and Java samples
+
+The 13 compiled Java programs of the [grouping report](../docs/reports/bidirectional-grouping-jvm-20261223/README.md) include
+`fields`, the counterexample to grouping:
+
+| 13 Java programs | CURRENT | NEW |
 | --- | ---: | ---: |
-| `UnsafeFileUploadServlet#doPost` (a loop), starts in F11 | 50 | 466 |
-| `PathTraversalServletSamples#doPost` (a loop), starts B4 / B6 / B8 | 5 / 4 / 4 | 13 / 19 / 63 |
-| the same sample, runs 3 to 11 | 1.5 s | 3.9 s |
-| Stirling-PDF replay | 104 s | 110 s |
-| OWASP Benchmark, one launch each | 5m59s | 3m36s |
+| lost with separate delivery | 4 | **0** |
+| lost with grouping | 5 | **0** |
 
-The times are single launches on a shared machine. They are not a speed comparison. **Peak memory was not measured.**
-RT1 costs most in loops that already run to the limit.
+Grouping also ends in the same run as separate delivery in each of them.
+
+| Program | CURRENT | NEW |
+| --- | --- | --- |
+| `rendered`; `scrubbed`, `getter` | lost | confirmed, F3 |
+| `stored` | lost | confirmed, F5 (RT1: F7) |
+| `wrapped`, the program that needed HZ1-P | confirmed, F5 | the same |
+| `loop5`, `forever5`, `copied` (defects 2, 3, 4) | lost | lost |
+| `twoSteps`, `twoInspects` (defects 5, 6) | run limit | run limit |
+
+### 6.4 Suites and projects
+
+| Check | Result |
+| --- | --- |
+| Rule suite, 786 tests | 0 failed. The end runs and the numbers of findings are the same as before |
+| Dataflow, 3,062 tests | 5 failed. Each one pins the CURRENT rule (§10) |
+| JVM dataflow, 460 tests | 2 failed. The same |
+| Rule conversion, 276 tests | 0 failed |
+| Root packages, 1,115 tests | 79 failed: 22 fail also without the rule. The other 57 are Go tests that could not start, because I did not build the Go server |
+| OWASP Benchmark, one launch | ends in F7 with no demand, as CURRENT. The same 2,633 findings at the same places. RT1 without HZ1-P reached the run limit |
+| Conductor, Stirling-PDF, ThingsBoard | not run |
+
+The OWASP launch took 7m19s, and an earlier launch of CURRENT 5m59s. The host had a load of 60 on 20 cores, so this says
+nothing about speed.
+
+## 7. Convergence and cost
+
+> The main acceptance criterion is that acyclic code reaches zero demand.
+
+**No new start.** C2 and the hand-off are CURRENT. This is the main difference to RT1, which made new D starts and needed
+HZ1-P to end.
+
+**One new D result.** A saved row now gives `ret.r.[any] (T)` D for a fact `x.p.* (T)` or `x.p.[any] (T)` at its premise (§3.4). CURRENT
+gives this result only when the callee has a start for T in the same run. The new D result can ask for the flow again.
+
+**Convergence is measured, not proved.** 5 programs have demand at F11, as CURRENT; RT1 had 23. OWASP Benchmark ends in F7. Defects
+5 and 6 stay.
+
+| Part | Cost |
+| --- | --- |
+| an exact reset | up to two FLOW trees in place of one, if the tree has a root leaf and deeper leaves |
+| a mark exclusion | one more reference. It is empty when the two sets are equal, which is always the case without an exact reset |
+| join, cover, call | two set operations in place of one, only when a `root` set is present |
+| a T fact at a call | more N results: the flows that are lost today |
+
+Peak memory was not measured. The prototype changes about 90 lines in 10 files.
 
 ## 8. Alternatives
 
-> Each one was run on 697 generated programs up to F21 and on OWASP Benchmark, without HZ1-P.
+> Why the row is repaired, and not the starts.
 
-| Alternative | Programs with a lost flow | OWASP | Judgment |
-| --- | ---: | --- | --- |
-| No change | 223 | F7 | loses real flows |
-| RT1 | 0 | run limit | complete; needs HZ1-P |
-| RT1 only if no saved FLOW row keeps the mark | 0 | run limit | complete, but depends on the saved rows, and it does not avoid HZ1-P |
-| RT1, but `[any]` at the entry still gives `$` | 38 | run limit | loses flows |
-| the cleaner repair of November | not in this set | — | does not close `scrubbed`, `stored`, `rendered` |
+| Alternative | Judgment |
+| --- | --- |
+| **RT1 and HZ1-P**: C2 gives starts below a STAR entry, and protected N rows cover protected D rows at the hand-off | **Incomplete and larger.** It treats the effect: C2 starts again what the FLOW row should carry. It needs a new hand-off cover outside SA, and more programs converge late (§6.1). It also has a hole, see below |
+| **Apply the pair `x.f.* (T) → ret.f.* (T)` as a record** | The pair is precise, but it is D: a start for T with the tail `*` is always D. An N start would confirm wrong results. The row needs a separate bit "this row is exact". Not modeled, not measured |
+| **Two independent sets**, so that a `below` cleaner keeps T at the root | Exact for all three cleaners. But §4 shows that the root has its own start, so it finds nothing new. The invariant `below ⊆ root` is then lost, and `[any]` needs an intersection |
+| **An `[any]` leaf keeps `root`, not `below`** | Then `[any]` rows are the same as in CURRENT, and no new LJ4 cover is possible. It excludes more than the code removes. See question 2 |
+| **No change** | loses real flows without a warning |
 
-Two more designs are possible, and I did not build them:
+**The hole in RT1.** RT1 starts after run 2, so B2 keeps the CURRENT rule at the entry. RT1 with HZ1-P loses the flow of this
+program:
 
-- **A FLOW row with a mark exclusion for each location.** The reset is exact, but `ret.* (FLOW\T)` excludes T everywhere.
-  The exact row would be `ret.$ (FLOW\T)` and `ret.f.* (FLOW)` for each field, or a new form for "T is excluded at the
-  root only". This removes the cause, not the effect, and C2 could stay. But it changes the FLOW representation, its
-  joins and its keys, so it is a much larger change.
-- **RT1 with the full path below the entry.** Rejected: it explodes in loops (§3.4).
+```java
+static Obj m(Obj a) {
+    Obj v = ext(a);          // result.f = a
+    reset(v);                // RemoveMark(T, v)
+    return v;
+}
+// caller: T at s.f.g.f;  r = m(s);  observe(r.f.f.g.f)
+```
 
-## 9. If the proposal is approved
+| Run | RT1 |
+| --- | --- |
+| B2, pair | `ret.f.* (T) → a.* (T)` |
+| B2, added fact | D `ret.f.[any] (T)` |
+| B2, C2 | `ret.f.$ (T)` only. **The fields below `ret.f` get no start** |
+| F3 | the only pair is `a.$ (T)`. The analysis ends with an empty report |
+
+Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean). My earlier claim "RT1 is complete" was true only for the
+programs that I had then.
+
+I also wrote in the first version that a mark exclusion for each location is "a much larger change". That was a guess, and it
+was wrong.
+
+## 9. What stays open
+
+> Limits of the rule. None of them is hidden by the rule.
+
+1. **Static fields.** The prototype keeps the CURRENT rule for a reset on a static base. The same loss is possible there. I
+   did not look for an example, and no generated program uses a static field.
+2. **Defects 2 to 6** of the trace document. The rule does not change them.
+3. **The record condition of §4.** It is measured, not proved.
+4. **Grouping.** With this rule, grouping gives the same confirmed results as separate delivery in the 1,527 generated and the
+   13 Java programs. This is evidence, not the proof that grouping is safe. The rule removes the known cause of a grouping loss.
+
+## 10. If the proposal is approved
 
 > What would change, and what must be shown before a landing. Nothing here is started.
 
-Edits of the specs: any-kinds.md (C2K without "serves" for a concrete STAR entry; the column `x.p.*(markT)/demandExcl` of
-the two TAINT matrices; DK3, IM1, EM1; EE1 for a concrete entry; B23 (2) answered: no), ap.md (C2),
-must-cover-apply-implementation.md (HZ1), must-cover-rules.md (N.6 and the word "protected"),
-retained-demand-service-basis.md §4. In Lean: `Serves` and `Exempt` without the concrete STAR cells after run 2.
+**Spec.** `ap.md`: rule 2 of the primitive dispatch (F75), the sentence "The mark exclusion is not tied to a position", merge
+rule 2 for marks and T2'. `any-kinds.md`: C2K names the FLOW record as the carrier, and the LJ2 row.
 
-An implementation proposal would come next, for its own review. The gates I would put in it:
+**Tests that pin the CURRENT rule.** They change with the spec, one case in each:
 
-1. The census of families I and II with STAR entries (P7), before code.
-2. `rendered`, `wrapped` and the 13 programs of the [grouping report](../docs/reports/bidirectional-grouping-jvm-20261223/README.md)
-   as tests, and `emitRt` as the oracle.
-3. All suites; OWASP, Conductor, Stirling-PDF and ThingsBoard, solo, with peak memory.
-4. Equal confirmed **and** provisional results, except for the flows that are lost today.
+| Test | It pins | With NEW |
+| --- | --- | --- |
+| `CleanerTest`, `ReturnFullCleanupTest`, `ReturnFullCleanupEngineTest`, `JIRCallTransferTest`, `JIRLoweredCleanerEffectTest` | T is excluded in the whole leaf | T is excluded at the root |
+| `CleanerGetterAdmissionSoundnessTest` | the missing result: "documents the unfixed gap, not correct concrete behavior" | confirmed, F3 |
+| `SelectedStarCleanerRepairTest`, E31 | the finding is confirmed by a target in F3 | confirmed in F1. The analysis still ends in F3 |
 
-## 10. Questions for the review
+An implementation proposal would come next, for its own review. The gates that I would put in it:
 
-1. **RT1: accept it with the open convergence question of §6?** My recommendation is yes: a lost real flow without any
-   warning is worse than a late end, and no measured program gets a new repeat. The other choice is to solve the repeated D copies
-   (defects 5 and 6) first, because one rule for all of them could replace HZ1-P.
-2. **HZ1-P: is it inside your rule "no cover beyond SA"?** I read it as a correction of HZ1, which you accepted. If you
-   do not accept it, RT1 cannot land alone.
-3. **The later end at F11** (13 programs against 4) and the later confirmation of facts two or more fields below an
-   entry: is this acceptable?
-4. **The other five defects** have traces and no proposal. I would take defect 2 next: it is a plain loop, without a
-   reset or a special rule.
+1. The operations of §3 against the Lean model as an oracle.
+2. `rendered`, `scrubbed`, `stored`, `getter` and the three controls of §1 as tests.
+3. A static example, before the scope is final.
+4. All suites. OWASP Benchmark, Conductor, Stirling-PDF and ThingsBoard, one at a time, with peak memory.
+5. The same confirmed **and** provisional results, except for the flows that are lost today.
+
+## 11. Questions for the review
+
+1. **Do you accept the repair of the FLOW row in place of RT1 and HZ1-P?** I recommend yes. It repairs the row that is wrong,
+   your assumption about STAR entries holds again, and C2 and the hand-off stay as they are.
+2. **`[any]` rows after a reset: `below` (as the prototype) or `root` (as CURRENT)?** I recommend `below`. It is the largest true claim, and
+   1,550 programs that aim at a loss found none. `root` is the careful choice: it makes a new LJ4 cover impossible.

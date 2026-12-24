@@ -15,11 +15,12 @@ Field limits: `1, 1, 2, 3, …, 14` for F1, B2, F3, B4, …, F15.
 | [5](#5-an-acyclic-program-that-repeats-a-demand) | `twoSteps` | run limit, confirmed | confirmed, no demand left | a DEMAND copy of a NORMAL fact at a call |
 | [6](#6-the-same-end-with-two-entries) | `twoInspects` | run limit, confirmed | confirmed, no demand left | a DEMAND start beside a NORMAL start |
 
-[Section 7](#7-what-rule-1-adds) traces `wrapped`. This program converges now. It repeats a demand only with the
-proposed rule 1 for defect 1. It shows why the proposal has a second rule.
+[Section 7](#7-what-rule-1-adds) traces `wrapped`. This program converges now. It repeats a demand only with rule 1,
+the first idea for defect 1.
 
 A fix is proposed for defect 1 only: [`spec/star-entry-region.md`](../../spec/star-entry-region.md). It is not
-approved and not in the engine. The other five defects have no proposal.
+approved and not in the engine. The proposal changed on 24 December: it now repairs the FLOW row and has no rule 1.
+With it `rendered` is confirmed in F3 and `wrapped` ends in F5, as now. The other five defects have no proposal.
 
 Defects 5, 6 and section 7 have one common form: **a DEMAND copy of a fact that a NORMAL fact covers stays alive and
 asks for the same flow again.** The copy is made at three different places: a call result, a start, a summary row.
@@ -518,7 +519,9 @@ static void deep(Obj w) { observeHFF(w); }
 
 ## 7. What rule 1 adds
 
-Rule 1 of the [proposal](../../spec/star-entry-region.md) gives a concrete STAR entry the starts of an `[any]` entry.
+> Rule 1 (RT1) is no longer proposed. It is an [alternative](../../spec/star-entry-region.md#8-alternatives) in the spec.
+
+Rule 1 gives a concrete STAR entry the starts of an `[any]` entry.
 It confirms `rendered` in F3:
 
 ```java

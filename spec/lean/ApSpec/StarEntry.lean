@@ -3,9 +3,12 @@ import ApSpec.PjPrOps
 import ApSpec.SubsumptionDelay
 import ApSpec.MustCoverApply
 
-/-! # PROPOSED: the starts of a concrete STAR entry (RT1) and the hand-off cover of protected rows (HZ1-P)
+/-! # ALTERNATIVE: the starts of a concrete STAR entry (RT1) and the hand-off cover of protected rows (HZ1-P)
 
-  The model of spec/star-entry-region.md. The engine does not have these rules.
+  The first version of spec/star-entry-region.md proposed these two rules. The spec now proposes a repair of the FLOW row
+  (`FlowRootExclusion.lean`) and keeps these rules as an alternative. The engine does not have them.
+
+  RT1 IS INCOMPLETE: it starts after run 2, but B2 has the same hole at the entry (`region_misses_run2`).
 
   THE HOLE. `AnyKindsEmission.c2_contract_new` says: each location that the added fact and the entry share lies in a
   start, or a `$` start at a STAR entry SERVES it. `Serves` is an assumption: the FLOW row of the same object carries
@@ -382,7 +385,14 @@ theorem h3_star_case : soundS false false rcF deepFact (.copy [] [] [] false) = 
     soundS false true rcF deepFact (.copy [] [] [] false) = true ∧
     soundS true false rcF deepFact (.copy [] [] [] false) = true := by decide +kernel
 
-/-! The cells of spec/star-entry-region.md §3: entry `x.f.*(T)/{h}`, run 3, field limit 4. Each line: the added fact, the CURRENT
+/-- WITNESS: in B2 the fact `x.[any](T)` D at the entry `x.*(T)` still gives the start `x.$(T)` only. A reset in the callee then
+    loses each field below `x`. The program is in spec/star-entry-region.md §8. -/
+theorem region_misses_run2 :
+    let policy : Policy := ⟨2, 1, .B, Catalog.plain⟩
+    let added : Fact := ⟨⟨bX, [], .any (some .rw), .conc mT, []⟩, .D⟩
+    emitRt policy entryS .rw added = [⟨⟨bX, [], .exact, .conc mT, []⟩, .D⟩] := by decide +kernel
+
+/-! The cells of RT1: entry `x.f.*(T)/{h}`, run 3, field limit 4. Each line: the added fact, the CURRENT
     starts, the RT1 starts. -/
 
 def cellFacts : List Fact :=

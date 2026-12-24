@@ -3,8 +3,9 @@
 23 December 2026 · Corrected on 24 December
 
 > **The two rules of this report are not in the engine.** I landed them on 23 December without a spec and without
-> approval, and withdrew them on 24 December (`7678afb0f`). The defects are open. The rules are now a
-> [proposal for review](../../spec/star-entry-region.md) with a formal model. The [trace document](../design/known-defects-trace-20261224.md)
+> approval, and withdrew them on 24 December (`7678afb0f`). The defects are open. The
+> [proposal for review](../../spec/star-entry-region.md) now has another rule, and RT1 is an
+> [incomplete alternative](../../spec/star-entry-region.md#8-alternatives). The [trace document](../design/known-defects-trace-20261224.md)
 > shows all known defects. This report keeps the measurements of the prototype `proto/star-entry-region-20261223`:
 > "now" and "with RT1" mean this prototype, and "before" means the engine of today.
 
