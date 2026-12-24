@@ -1,57 +1,58 @@
 # PROPOSED: fixes for the known defects of the bidirectional engine, and grouping
 
-24 December 2026, version 4: version 3 and [grouping](#6-grouping) · Status: **proposal. The engine has none of these rules.** This is the one spec file for all proposed changes of
+24 December 2026, version 5: after your review of version 4 · Status: **proposal. The engine has none of these rules.** This is the one spec file for all proposed changes of
 this round.
 
 | Item | Where |
 | --- | --- |
 | Defects, with traces run by run | [known-defects-trace-20261224.md](../docs/design/known-defects-trace-20261224.md) |
-| Lean models | [`OwnAnswers.lean`](lean/ApSpec/OwnAnswers.lean) for §1, [`FlowRootExclusion.lean`](lean/ApSpec/FlowRootExclusion.lean) for §4, [`GroupingOrder.lean`](lean/ApSpec/GroupingOrder.lean) for §6, [`KnownDefectFixes.lean`](lean/ApSpec/KnownDefectFixes.lean) for the other rules. Constructive, axioms `propext` and `Quot.sound` only |
-| Prototype, for measurements only | `proto/demand-renewal-20261224`. All rules: `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe`. `rootx`: mark kinds, X: exit rows, T: target ports, P: mark-copy protection, `v d o e y`: the five rules of §1. Grouping: `-Dprobe.group=true`, publish the joined row: `-Dprobe.flowFix=true` |
+| Lean models | [`OwnAnswers.lean`](lean/ApSpec/OwnAnswers.lean) and [`OpenQuestions.lean`](lean/ApSpec/OpenQuestions.lean) for §1, [`OneGraph.lean`](lean/ApSpec/OneGraph.lean) for §3 and §7, [`FlowRootExclusion.lean`](lean/ApSpec/FlowRootExclusion.lean) for §4, [`GroupingOrder.lean`](lean/ApSpec/GroupingOrder.lean) for §6, [`KnownDefectFixes.lean`](lean/ApSpec/KnownDefectFixes.lean) for the other rules. Constructive, axioms `propext` and `Quot.sound` only |
+| Prototype, for measurements only | `proto/demand-renewal-20261224`. All rules: `-Dprobe.rootx=true -Dprobe.fix=XPvdyoe123 -Dprobe.graph=one -Dprobe.deadExit=true -Dprobe.plainHandoff=true`. `rootx`: mark kinds, X: exit rows, P: mark-copy protection, `v d o e y`: the five rules of §1, `1 2`: region boundaries, the rest: one graph. Grouping: `-Dprobe.group=true`, publish the joined row: `-Dprobe.flowFix=true` |
 
-## What is new in version 4
+## What is new in version 5
 
-- **Grouping is a rule of this proposal** ([§6](#6-grouping)). It is not a defect fix. It makes the engine faster, and it is safe only after mark kinds.
-- **The main result: grouping is one order of separate delivery.** This is a theorem of the model. So grouping brings no new kind of loss: if it loses a flow, the engine without grouping loses it too in some order.
-- **A correction.** Version 3 said that grouping and separate delivery agree in 2,044 generated programs. **That measurement was wrong**: the test program switched grouping off before each run. I measured again with
-  a count of the merged trees. With all rules the result is the same, no flow is lost. In CURRENT it is not: grouping loses 4 flows more ([§11.2](#112-generated-programs)).
-
-## What the review of version 2 changed
-
-| Review | Version 3 and this version |
+| Your review of version 4 | This version |
 | --- | --- |
-| **1. Precise start.** "`x.f` is already a valid refinement. The key issue is somewhere else" | **You are right. Precise start is withdrawn.** The fault is a demand edge too many: a precise fact also reads the DEMAND row of another fact. [§1](#1-own-answers) is new |
-| **2. Exit rows.** OK | accepted, no change ([§2](#2-exit-rows)) |
-| **3. Target ports.** Explain more. What does recursion do? | [§3](#3-target-ports) is written again. With recursion in place of the loop, **CURRENT finds the flow** ([§3.5](#35-the-same-program-with-recursion)) |
-| **4. Mark kinds.** OK, but why do programs not end? | accepted. The cause is the same as in point 1. With §1, **no chain that ends in CURRENT becomes endless**: 0 in place of 8. One cause is open ([§4.8](#48-why-programs-did-not-end)) |
-| **5. Mark-copy protection.** OK | accepted, no change ([§5](#5-mark-copy-protection)) |
+| **1.3, 1.5** Own starts, one precise start: OK | accepted, no change |
+| **1.4 Own records.** "We must clarify and pin the invariants": either an edge for `a.g.f` or the demand `a.g.[any]` exists | **Your invariant is true.** [§1.8](#18-the-invariants) states it with four others, proves it for all runs of the model, and measures it. The fallback that you proposed is not necessary. The assumption `Started` of version 4 now follows from invariants 2, 3 and 5 |
+| **2. Exit rows.** OK | accepted, no change |
+| **3. Target ports.** Patch the graph, and use it for both directions | **Done, it is better.** [§3](#3-one-graph) is new, target ports is withdrawn. A loop without an exit now behaves like the same loop with an exit. One point is different from your text: a forward fact must not go on over the new edge ([§3.2](#32-rule)) |
+| **4, 5.** Mark kinds, mark-copy protection: OK | accepted, no change |
+| **6. Grouping.** OK, after the other rules | accepted, no change |
+| – | **New, please review: [region boundaries](#7-region-boundaries).** One graph needs it, and it repairs two defects of CURRENT that lose flows in ordinary nested loops |
+
+**Two points of version 4 have no answer yet**: [saved answer](#16-saved-answer) as a cover outside SA, and the delay by grouping ([§14](#14-questions-for-the-review)).
+
+**Earlier versions.** Version 3 withdrew *precise start* ([§10.1](#101-precise-start)). Version 4 made [grouping](#6-grouping) a part of the proposal: it is one order of separate delivery.
 
 ## The proposal in one table
 
 | Land | Rule | Repairs | Root cause | Change |
 | --- | --- | --- | --- | --- |
 | **first** | [Exit rows](#2-exit-rows) | defect 8: `loop4Throw` is lost | a saved row of the exceptional exit is searched at the wrong port | search at the logical exit too |
-| **first** | [Target ports](#3-target-ports) | defect 3, one of the two causes of `forever5` | the demand of an observer is asked at the exits of a block, but an observer is inside the block | ask at each port |
+| **first** | [Region boundaries](#7-region-boundaries), NEW | defects 9, 10: `nestedDirect`, `continueBeforeLoop` are lost | the engine forgets that the repeat edge of a loop enters each region inside the loop | the repeat edge is an exit and an entry of each region inside the loop |
+| **first** | [One graph](#3-one-graph), NEW | defect 3: loops without an exit | the backward graph has artificial edges, and the forward graph does not | one graph for both, with one artificial edge for each closed part |
 | **together** | [Mark kinds](#4-mark-kinds) | defect 1: `rendered` is lost | after an exact cleaner a FLOW row excludes T at **all** locations. The code removes T from **one** | each excluded mark has a kind: this only, below only, this and below |
 | **together** | [Own answers](#1-own-answers) | defects 5, 6, 7: `twoSteps`, `twoInspects`, `boxedTwice` never end | a precise fact gets a DEMAND copy of an answer that is known, or that belongs to another fact | five rules that do not make this copy |
 | **together** | [Mark-copy protection](#5-mark-copy-protection) | defect 4: `copied` is lost | a FLOW row covers a T row that has one route more | a copy of one mark protects its result |
 | **last** | [Grouping](#6-grouping) | none: it is for speed | one operation gives many results, and each goes on alone | results with the same header go on in one tree. A joined row is published |
-| no | [Loop readers](#7-loop-readers-not-proposed) | defect 2: `loop5` is lost | a loop drops a fact that its own saved row can still use | not ready: the work explodes |
+| no | [Loop readers](#8-loop-readers-not-proposed) | defect 2: `loop5` is lost | a loop drops a fact that its own saved row can still use | not ready: the work explodes |
 
-**My recommendation.** Land exit rows and target ports first: they need nothing else. Land the other three together:
+**My recommendation.** Land exit rows, region boundaries and one graph first, in this order. The first two need nothing else. One graph needs region boundaries ([§7.4](#74-why-one-graph-needs-this-rule)).
+Land the next three together:
 
 - Mark kinds without own answers makes programs endless ([§4.8](#48-why-programs-did-not-end)).
-- Own answers without mark kinds loses 2 flows in 66 programs with cleaners ([§1.9](#19-limits-and-hidden-changes)).
+- Own answers without mark kinds loses 2 flows in 66 programs with cleaners ([§1.10](#110-limits-and-hidden-changes)).
 - Mark-copy protection without mark kinds loses flows too ([§5.3](#53-why-it-comes-after-mark-kinds)).
 
 Land grouping last and alone. It needs mark kinds ([§6.5](#65-why-fields-was-lost-and-is-not-now)), and its gate is time and memory on whole projects, which the other rules change too.
 
 **The decision that I need from you.** One of the five rules, [saved answer](#16-saved-answer), uses saved rows as a cover outside SA. You rejected such a cover before (DM1). §1.6 says why this one is different.
 
-**Parts.** [Notation](#notation) · [Semantic scope](#semantic-scope) · Rules: [1. Own answers](#1-own-answers), [2. Exit rows](#2-exit-rows), [3. Target ports](#3-target-ports),
-[4. Mark kinds](#4-mark-kinds), [5. Mark-copy protection](#5-mark-copy-protection), [6. Grouping](#6-grouping) · Not proposed: [7. Loop readers](#7-loop-readers-not-proposed), [8. Still open](#8-still-open),
-[9. Rejected alternatives](#9-rejected-alternatives) · Evidence: [10. Proofs](#10-proofs), [11. Measurements](#11-measurements) ·
-[12. If it is approved](#12-if-it-is-approved) · [13. Questions](#13-questions-for-the-review)
+**Parts.** [Notation](#notation) · [Semantic scope](#semantic-scope) · Rules: [1. Own answers](#1-own-answers), [2. Exit rows](#2-exit-rows), [3. One graph](#3-one-graph),
+[4. Mark kinds](#4-mark-kinds), [5. Mark-copy protection](#5-mark-copy-protection), [6. Grouping](#6-grouping), [7. Region boundaries](#7-region-boundaries) · Not proposed: [8. Loop readers](#8-loop-readers-not-proposed), [9. Still open](#9-still-open),
+[10. Rejected alternatives](#10-rejected-alternatives) · Evidence: [11. Proofs](#11-proofs), [12. Measurements](#12-measurements) ·
+[13. If it is approved](#13-if-it-is-approved) · [14. Questions](#14-questions-for-the-review)
 
 ## Notation
 
@@ -79,6 +80,10 @@ Land grouping last and alone. It needs mark kinds ([§6.5](#65-why-fields-was-lo
 | tree | facts that differ only in the path and the mark, as one object. One delivery carries one tree |
 | cover | a point has a wider fact already, so it drops the new one. `x.[any] (T)` D covers `x.f.[any] (T)` D |
 | hand off | a run gives its D rows to the next run, which reads them as pairs |
+| block, region | a loop is a block of its own. An inner loop divides the block into the regions *before*, *inner loop* and *after* |
+| port | an edge that goes into or out of a block or a region. A row and a pair of a block have a port at each end |
+| repeat edge | the edge from the end of an iteration to the head of the loop |
+| artificial edge | an edge from a statement that reaches no exit to the exceptional exit. No execution uses it |
 | SA | the cover at a call: a D result is dropped if a saved row gives the same fact an N result that contains it. Forward, ZERO premise of the caller |
 | protected | a T row that no FLOW row covers |
 | exact cleaner | `RemoveMark(T, x)`: removes T from the value `x`, not from its fields |
@@ -103,7 +108,9 @@ of `x`.
 | 1 | Saved answer | a result that is too long for its pair gives a DEMAND row, always | … only if no saved row of the method gives this result for the same start | from F3 | no |
 | 1 | Protected cover | SA does not look at a protected D result | SA treats it like any other D result | from F3 | no: SA is forward only |
 | 2 | Exit rows | ZERO enters a block from the exceptional exit: it reads the saved rows at the port of its edge | … and the saved rows at the logical exceptional exit | no | yes |
-| 3 | Target ports | a target of a block is handed off if its premise has demand at a **real** port or at the method exit | … at **any** port of this block | yes | yes |
+| 3 | One graph | the backward graph has an artificial edge from each closed statement. The forward graph and the block layout have none | one graph for all three, with one artificial edge for each closed part | yes: a fact leaves the loop block there, and ends | yes: ZERO enters there |
+| 7 | Region boundaries: the entry | the repeat edge of an outer loop is not an exit or an entry of a region if both ends are in this region | it is | yes | yes |
+| 7 | Region boundaries: the empty region | a value that comes over the repeat edge and passes an empty first region leaves the loop | it goes on in the loop | does not occur | yes |
 | 4 | Mark kinds: the row | the mark exclusion of a FLOW leaf `*` or `$` is a set of marks | a set of marks with a kind each | yes | yes |
 | 4 | Mark kinds: the cleaner | T is out in each leaf | the leaf at the cleaned position gets the kind of the reach | yes | yes |
 | 4 | Mark kinds: the call | a T fact gets no result from a row that excludes T | it gets the result of the cleaner in the callee | yes | yes |
@@ -119,6 +126,8 @@ of `x`.
 - The conditions of SA: a ZERO premise of the caller, and the same input fact.
 - What a FLOW row covers. Mark-copy protection changes only which rows are protected.
 - The loop restriction. The rules of §1 do not change the exit cut of a loop block.
+- ZERO at the exceptional exit also reads the demand of the normal exit, as in CURRENT.
+- A method in which each statement reaches an exit keeps its graph and its layout.
 - Facts and starts for all marks (FLOW), static bases, runs F1 and B2, all backward runs: not in §1.
 - Cleaners with the reach `at and below`, cleaners for all marks, cleaners on static bases, a cleaner on a leaf `[any]` or `[any-taint]`, and a cleaner on a T fact.
 - The mark requests of run 1.
@@ -128,12 +137,15 @@ of `x`.
 
 | Rule | Possible hidden change | Result |
 | --- | --- | --- |
-| Own answers | a **provisional** result disappears | **possible.** A flow that has only a DEMAND copy as evidence is not reported any more. In 2,044 generated programs no true flow disappeared from a report ([§11.2](#112-generated-programs)) |
+| Own answers | a **provisional** result disappears | **possible.** A flow that has only a DEMAND copy as evidence is not reported any more. In 2,044 generated programs no true flow disappeared from a report ([§12.2](#122-generated-programs)) |
 | Own answers | C5 must accept the start that stays, at the entry that lost its start | yes. The C5 image gets this case. A unit test found that the prototype did not do it for a `*` entry at the same path. It is repaired |
-| Own answers | more demand in a loop with branches | **yes, in 1 loop of 103.** The removed edge was a brake by accident ([§11.3](#113-the-cost-in-one-run)) |
+| Own answers | more demand in a loop with branches | **yes, in 1 loop of 103.** The removed edge was a brake by accident ([§12.3](#123-the-cost-in-one-run)) |
 | Own answers | a new cover | **yes**: saved answer ([§1.6](#16-saved-answer)) |
-| Target ports | a pair of another block matches | no. The question is asked in the demand of this block and this entry |
-| Target ports | a loop without an exit runs longer | yes, as long as the same loop with an exit does in CURRENT ([§3.6](#36-the-price)) |
+| One graph | a rule "at the end of the method" reports an end that no execution reaches | **yes, if the forward fact goes on.** So it ends at the edge ([§3.2](#32-rule)) |
+| One graph | another block layout | only in a method with a closed part. No method of the rule suite has one |
+| One graph | a loop without an exit runs longer | yes, exactly as long as the same loop with an exit ([§3.3](#33-what-it-repairs)) |
+| Region boundaries | more confirmed findings in real projects | possible, and then they are real flows of the kind of [§7.1](#71-two-programs). In OWASP and Stirling-PDF no finding changed, although 23 methods of Stirling-PDF have the shape |
+| Region boundaries | more demand in nested loops | yes: flows that were lost are followed now ([§7.6](#76-the-price)) |
 | Mark kinds | equality and hashing | two rows that differ in a kind only are two rows until the join. After a cleaner, a tree with a root leaf and deeper leaves becomes two trees |
 | Mark kinds | a FLOW row covers more T rows | possible when a leaf `*` with a kind becomes `[any]` later. The T row of the same route passed the same cleaner, so it is protected. 1,188 programs aim at this: no flow of CURRENT is lost |
 | Mark kinds | confirmed results that are not real | a few, with cleaners of mixed reaches. They follow from the CURRENT rule R2: an exact cleaner does not change a MUST fact. If you do not want them, R2 must change |
@@ -199,7 +211,7 @@ Precise start did not repair this. It removed the good question, so the bad edge
 
 **A precise fact gets its answer once, from its own starts. A DEMAND copy of an answer that is known, or that belongs to another fact, must not ask again.**
 
-CURRENT makes such a copy in five places. Each needs one rule:
+CURRENT makes such a copy in five places. Each needs one rule. [§1.8](#18-the-invariants) says why no question is forgotten:
 
 | Rule | CURRENT makes the copy when | Smallest program |
 | --- | --- | --- |
@@ -249,7 +261,7 @@ The saved row of `step` is `a.g.[any-taint] (T) → ret.g.[any-taint] (T)`. It s
 | `a.g.f.[any-taint] (T)` N, smaller than the premise | `ret.g.[any-taint] (T)` **D** | **no result** |
 
 The D result is not a question that a later run can answer. A saved row makes no demand pair for the callee, so the callee never gets a better start. And the result can be false
-(`smaller_fact_wrong_result`). The true part comes from the own starts of the fact and from the other saved rows (`smaller_fact_adds_nothing`): here `ret.[any-taint] (T)` N.
+(`smaller_fact_wrong_result`). The true part comes from the own starts of the fact and from the other saved rows (`smaller_fact_adds_nothing`): here `ret.[any-taint] (T)` N. [§1.8](#18-the-invariants) shows that the location `a.g.f` is always asked or answered.
 
 ```text
 F5   twoSteps, after the first call:   r.[any-taint] (T) N              precise
@@ -343,7 +355,68 @@ F3, second call, added fact `x.[any-taint] (T)` N:
 *Protected* means: a **FLOW** row must not cover this T row. SA compares T results with T results for the same fact, and no FLOW row has a ZERO premise. So the flag has no job there
 (`protection_not_read`). This is not the withdrawn hand-off cover for protected rows.
 
-### 1.8 Each rule is necessary
+### 1.8 The invariants
+
+> Why no question is forgotten when a fact does not read a row. This section answers your comment on §1.4.
+
+Own starts and own records leave rows out. This is safe only if somebody else asks the question. Five invariants say who. CURRENT already keeps 1 to 3. The rules of §1 add 4 and 5.
+
+| # | Invariant | Kept by |
+| --- | --- | --- |
+| 1. A start has a maker | If a callee has the start `x.f.*`, a caller has a fact at `x.f`. If it has the start `x.[any-taint]`, a caller has a fact with **all** of `x`. So the engine can tell the two callers apart, and each one reads the rows of its own starts | own starts |
+| 2. Each location is asked | a fact has a start for each of its locations that is in an entry | C2 |
+| 3. **The whole region goes back** | the row is `P.[any-taint] → Q.[any-taint]`, and one location of `Q` is demanded. Then the backward run demands **all of `P`**, not only the matching location | CURRENT: law RV1 of [`any-kinds.md`](any-kinds.md) |
+| 4. A region row is read in full | only a fact that has all of `P` reads the row | own records |
+| 5. After the first DEMAND answer no region row is read | from there each location is followed alone: by a start, or by a row that answers each location (`$`, `*`, FLOW) | own records |
+
+**Your invariant follows, and it is always true.** You wrote: *"we have a.g.f edge or the a.g.[any] exists (seem to be always true)"*. In the words of the engine:
+
+> **Read or asked.** In each forward run from F3, at each call on the way of an open flow, one of these holds:
+> **(a)** the fact has all of `a.g`, and it reads the saved row `a.g.[any-taint] → …` in full, in N. Or
+> **(b)** the location of the flow is in an entry of this run: `a.g.f…` or `a.g.[any]`. So the fact has its own start for it.
+
+**Example for (b): `twoSteps`.** The second call of `step` in F5, all rules:
+
+| Fact at the call | Row or entry | Result |
+| --- | --- | --- |
+| `a.g.f.[any-taint] (T)` N | saved `a.g.[any-taint] (T) → ret.g.[any-taint] (T)`: the fact is smaller than the premise | not read |
+| | saved `a.g.f.* → ret.* (FLOW)`: the edge for `a.g.f` | `ret.[any-taint] (T)` N |
+| | entry `a.g.f.h.[any] (T) → observer`: asked | start `a.g.f.h.[any-taint] (T)` N, confirmed |
+
+**Example for (a): the callee has no entry at all.** This is the case that looks dangerous.
+
+```java
+Obj inner(Obj b) { return unbox(box2(b.g)); }        // two boxes around b.g, and both removed again
+void outer(Obj a) { Obj v = inner(a); deep(box2(v)); }    // deep(c): observer at c.k.k.f
+void again() { outer(source()); }                    // source: T at s and in every field below it
+```
+
+The rows of `inner` are for all marks (FLOW). The same law holds for them.
+
+| Run | `inner` | `outer` |
+| --- | --- | --- |
+| F3 | entry `b.g.[any]`. New row `b.g.[any-taint] → ret.[any-taint]` N. It is complete, so **no pair is handed off** | start `a.g.[any-taint] (T)` N → observer in `deep`, D |
+| B4 | – | the demand `v.f.$` crosses the row of `inner`. **Invariant 3: it comes back as `a.g.[any]`**, not as `a.g.f.$` |
+| F5 | **no entry, no start.** The row is read in full | start `a.g.[any-taint] (T)` N again → `v.[any-taint] (T)` N → **confirmed** |
+
+I broke invariant 3 on purpose: B4 then gives `a.g.f.$`. In F5 the start of `outer` is `a.g.f.$`, `inner` has no entry for it and does not read the row, and **the flow is lost**. It is lost in CURRENT too. So this law
+carries both engines, and it needs its own test (`without_the_law`).
+
+**Why your fallback is not necessary.** You proposed: treat `a.g.[any-taint]` of the saved row as an entry `a.g.[any]`, if no other entry exists. With invariant 3 the entry exists in each case in which a flow is
+open. There is a third case, with no row and no entry: **the question was asked before, and the answer was empty.** An empty answer leaves no row. For example, the code returns `a.g.f`, and the fact is `a.g.$`. The
+fallback would ask such questions again in each run.
+
+**Measured.** At each call I compared each fact that does not read a region row with an exact evaluator: is a flow there that nobody asks?
+
+| Programs with a flow | CURRENT | All rules | All rules, invariant 3 broken |
+| --- | ---: | ---: | ---: |
+| 2,582 programs, 15 families, F9 | 2 | **0** | not run |
+| 412 programs made for this question, F11 | 3 | **0** | at least 30 |
+| … of these, the flow is lost | 4 | **0** | 44 |
+
+With all rules, 28 of the 412 programs have a question that nobody asks and nobody answers. In each of them the evaluator says that no flow is there: the empty answer.
+
+### 1.9 Each rule is necessary
 
 Mark kinds and all five rules, then without one of them. Run limit F25. A cell is the last run. Each program without a note is confirmed.
 
@@ -354,7 +427,7 @@ Mark kinds and all five rules, then without one of them. Run limit F25. A cell i
 | `twoInspectsIn` (the calls in one helper) | endless | **F5** | F5 | F5 | **endless** | F5 | F5 |
 | `readBelow` | F5 | **F3** | F3 | F3 | **endless** | F3 | F3 |
 | `twoWraps` | F7 | **F3** | F3 | F3 | F5 | F5 | F9 |
-| `lastClean3` (§1.9) | endless | **F7** | F7 | F7 | **endless** | **endless** | **endless** |
+| `lastClean3` (§1.10) | endless | **F7** | F7 | F7 | **endless** | **endless** | **endless** |
 | `skipStep3` | F3 | **F7** | **endless** | **endless** | **endless** | **endless** | **endless** |
 
 `skipStep3` needs all five. `twoInspects` itself needs own starts **or** one precise start. The programs without a cleaner end in the same run without mark kinds.
@@ -365,14 +438,15 @@ The same for the 66 chains with a cleaner of [§4.8](#48-why-programs-did-not-en
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | still demand after F9 | 51 | **21** | 27 | 44 | 34 | 42 | 48 |
 
-### 1.9 Limits and hidden changes
+### 1.10 Limits and hidden changes
 
-- **The assumption.** "The own starts and the saved rows have each true result" is a law of C2 in the model (`Started`). For the engine it is ASSUMED and measured, not proved.
+- **The assumption.** Version 4 assumed that the own starts and the saved rows have each true result (`Started`). The model now proves it from the invariants of [§1.8](#18-the-invariants). It remains
+  ASSUMED that the engine keeps these invariants for many marks in one tree and at the field limit. That is measured.
 - **Provisional results.** A D copy without an N answer can be the only evidence of a flow. It is dropped now, so such a flow is no longer reported as provisional.
 - **Not before mark kinds.** Without mark kinds, 2 of the 66 chains with cleaners lose a flow that CURRENT confirms. The smallest one:
   `step(x) { r = b ? x.f : {f: {f: x}}; clean(r); return r; }`, three calls. The FLOW record excludes T after `clean(r)`. This is defect 1. CURRENT finds the flow only because the D start `x.f.*` beside the
   N start `x.f.f.$` makes one more, less precise pair. With mark kinds the record is right, and the flow is confirmed in F7.
-- **More paths in some loops.** The edge too many also stops the refinement of other edges. Without it, one loop of 103 grows 12 times by F13 ([§11.3](#113-the-cost-in-one-run)).
+- **More paths in some loops.** The edge too many also stops the refinement of other edges. Without it, one loop of 103 grows 12 times by F13 ([§12.3](#123-the-cost-in-one-run)).
 - **Nothing new is started.** The rules add no start and no tail. Four of them only leave rows out. One precise start also stores the results of the dropped start under the start that stays.
 
 ## 2. Exit rows
@@ -419,86 +493,112 @@ confirms the flow (`loop4Mixed`).
 
 After the fix `loop4Throw` is confirmed in F5, like the loop with `return`.
 
-## 3. Target ports
+## 3. One graph
 
-> Defect 3. Which demand a target inside a block needs. With the two questions of the review: what an artificial port is, and what recursion does.
+> Defect 3. A loop without an exit gets a way to the exceptional exit, in **one** graph for both directions. Your idea from the review. It replaces the rule *target ports* of version 4.
 
 ```java
-void loop5(int n) {                          void forever5() {
-    Obj x = new Obj();                           Obj x = new Obj();
-    for (int i = 0; i < n; i++) {                while (true) {
-        fill5(x);     // T at x.f.f.f.f.f            fill5(x);
-        x = x.f;                                     x = x.f;
-        observe(x);                                  observe(x);
-    }                                            }
-}                                            }
+void forever4() {
+    Obj x = new Obj();
+    while (true) {
+        fill4(x);        // T at x.f.f.f.f
+        x = x.f;
+        observe(x);
+    }
+}
 ```
 
-### 3.1 What a port is
+### 3.1 Root cause
 
-A loop is a block of its own. A **port** is one edge that goes into or out of a block. A row or a pair of a block has a port at each end, so the engine knows which edge the fact uses.
+A backward run starts with ZERO at the exits of the method and walks back. From `while (true)` no path reaches an exit. So the engine adds artificial edges, but **only to the backward graph**, and to **each** statement of the
+loop (`JIRExitWiredGraph`). The forward graph does not have them. This makes two different loops:
 
-| Port | Edge | In the forward graph | In the backward graph |
+| | Forward graph | Backward graph |
+| --- | --- | --- |
+| exits of the loop block | none | one for each statement |
+| the pair of an observer is stored at | – | the artificial port where ZERO came in |
+| the forward run searches this pair at | the ports of the forward graph | – |
+| so the pair is | **not found, and the target is dropped** | |
+
+[Section 3.1 of `method-owned-loop-blocks.md`](method-owned-loop-blocks.md) has a "narrow compatibility hack" that repairs a part of this. Target ports would be one more repair of the same difference.
+
+### 3.2 Rule
+
+**1. Find the statements from which no path reaches an exit. They form closed parts of the graph. 2. Add one edge to each closed part: from its loop head to the exceptional exit. 3. Use this graph for the block layout,
+the forward run and the backward run.**
+
+The edge is a conditional jump whose condition is never true:
+
+```java
+    while (true) {
+        if (NEVER) throw …;      // the artificial edge
+        fill4(x);  x = x.f;  observe(x);
+    }
+```
+
+| | CURRENT | NEW |
+| --- | --- | --- |
+| graph of the backward run | source graph and one edge from **each** closed statement | source graph and **one edge for each closed part** |
+| graph of the forward run and of the block layout | source graph | **the same graph** |
+| ZERO in a backward run | goes over the artificial edges | same |
+| a fact in a forward run | – | leaves the loop block by the artificial edge, so the block has a row and a pair there. **It ends there** |
+| a target of the block | demanded at a real port or at the method exit | … the artificial edge is a port like the others |
+| a method in which each statement reaches an exit | no change | no change |
+
+The choice of the edges was tested on 200,000 random graphs: each statement reaches an exit, and each closed part has exactly one edge.
+
+**Why the forward fact ends at the edge.** Some rules act at the end of a method: *"at the exit, the argument has T"*. They act at the exceptional exit too. If the fact goes on, such a rule reports an end that no execution
+reaches:
+
+```java
+void server() { serve(open()); }                 // open(): T. Rule: at the exit of serve, a has T
+void serve(Obj a) { while (true) { use(a); } }   // it never ends
+```
+
+| Program | CURRENT | One graph, the fact goes on | One graph, NEW |
 | --- | --- | --- | --- |
-| **real** | an edge of the control flow: into the loop, back to its head, out of the loop | yes | yes, reversed |
-| method exit | the end of the method: normal or exceptional | yes | yes |
-| **artificial** | exceptional exit → a statement from which **no path reaches an exit** | **no** | yes |
+| `server`: nothing leaves the loop | no report | **report** | no report |
+| the loop can throw | report | report | same |
+| the loop has an exit | report | report | same |
 
-**Why the artificial edges exist.** A backward run starts with ZERO at the exits of the method and walks back. From `while (true)` no path reaches an exit. So ZERO never enters this loop, and no observer in it
-starts. For this the engine adds one edge from the exceptional exit to each such statement (`JIRExitWiredGraph`). `forever5` has five of them, the ports 14 to 18. No execution uses these edges.
-They only say: *the backward run can begin here*.
+### 3.3 What it repairs
 
-### 3.2 Why the row `x → observer` does not reach a normal exit
+90 generated loops without an exit, last run F9. For the last line I gave each loop an exit and changed nothing else:
 
-**Because an observer is not an exit.** It is a statement inside the block, and the row ends there:
+| 90 loop bodies | Flow lost | Still demand after F9 | Steps |
+| --- | ---: | ---: | ---: |
+| CURRENT | 14 | 6 | 57,329 |
+| all other rules, no rule for these loops | 14 | 6 | – |
+| … and target ports (version 4) | 2 | 15 | 71,026 |
+| … and one graph, an edge from each statement | 2 | 15 | 75,996 |
+| **… and one graph, NEW** | **2** | 16 | **56,638** |
+| the same bodies in a loop **with an exit** | 2 | 16 | 56,657 |
 
-| Row | Where it ends | Port at its end |
-| --- | --- | --- |
-| data, `x.f.$ → x.f.f.$` | the value goes on, over an edge out of the block or back to its head | the port of this edge |
-| target, `x.f.$ → observer` | **at the statement `observe(x)`**. Nothing goes on | none |
+**The last two lines are the point.** A loop without an exit now behaves like the same loop with an exit. It finds the same flows as target ports, with 20% less work.
 
-But the engine stores each pair at a port. For a pair `x.f.$ → observer` it takes the port where the **backward ZERO came in** that found this observer. So this port says how the
-backward run arrived. It says nothing about the observer.
+In a second family only a part of the method reaches no exit: the endless loop is in a branch, inside a loop that ends, or after one.
 
-F5, the same demand in both programs, `x.f.$ (T) → observer`:
+| 159 programs | CURRENT | Target ports | One graph |
+| --- | ---: | ---: | ---: |
+| flow lost | 44 | 6 | 6 |
+| steps | 117,660 | 152,820 | **125,253** |
 
-| | `loop5` | `forever5` |
-| --- | --- | --- |
-| ZERO came in by | the edge back to the head of the loop: real | the artificial edges to `observe(x)` and to the two statements after it |
-| the pair is stored at | port 15 | ports 16, 17 and 18 |
-| CURRENT asks | the real ports and the method exit | the same |
-| the pair is | found: the target is handed off | **not found: the target is dropped** |
+Both columns have [region boundaries](#7-region-boundaries). **One graph needs that rule.** Without it, 14 flows of CURRENT are lost ([§7.4](#74-why-one-graph-needs-this-rule)).
 
-In F3 `forever5` has the pair at its real port 8 too, because ZERO also went once around the loop. So F3 still hands it off. In B4 a saved row takes ZERO around the loop, and the pair stays only at the
-artificial ports.
+`forever5` stays lost. It has defect 2 too, like `loop5`, so it needs [loop readers](#8-loop-readers-not-proposed).
 
-```text
-F5   demand of the loop block:  x.f.$ (T) → observer, at the ports 16, 17, 18
-     the loop finds the target: x.f.$ (T) → observer, D
-     is x.f.$ → observer demanded at a real port or at the method exit?   no   <-- not handed off
-F7   ends, empty report
-```
+### 3.4 What goes away
 
-### 3.3 Rule
+- **Target ports.** In 1,444 generated programs of 17 families one graph gives the same results as target ports. On top of one graph, target ports changes no result in 569 programs with such loops.
+- **The change of address at the hand-off**, the second half of the hack in §3.1 of `method-owned-loop-blocks.md`. It translated a port of the backward graph for the forward graph. Now both have the port. Without it the
+  results of the 569 programs are the same.
+- **The first half of the hack stays**: ZERO at the exceptional exit also reads the demand of the normal exit. A real `throw` needs it too.
 
-The block found the target `x.f.$ (T) → observer`. One demand of this block in each row:
-
-| Demand | CURRENT | NEW |
-| --- | --- | --- |
-| `x.f.$ (T) → observer`, at a real port | handed off | same |
-| `x.f.$ (T) → observer`, at an artificial port | dropped | **handed off** |
-| no pair with the premise `x.f.$ (T)`, at any port | dropped | same |
-
-Data rows do not change: for them the port has a meaning.
-
-### 3.4 What it repairs
-
-It repairs 12 of the 14 generated loops without an exit that lose a flow ([§11.2](#112-generated-programs)). **`forever5` itself stays lost**: it also has defect 2, so it needs
-[loop readers](#7-loop-readers-not-proposed) too. `forever4`, one field less, is confirmed in both engines.
-
-`method-owned-loop-blocks.md` §3.1 has a "narrow compatibility hack" for ZERO in the backward direction. This rule does not replace it.
+A loop that only a real `throw` leaves does not need this section. It needs [exit rows](#2-exit-rows): without them 88 of 90 such loops lose the flow, with them 2.
 
 ### 3.5 The same program with recursion
+
+The review of version 2 asked for this. **CURRENT finds the flow with recursion**, because the next iteration is a call and not an edge of a loop:
 
 ```java
 void step5(Obj x) {                    // recursion in place of the loop
@@ -510,53 +610,19 @@ void step5(Obj x) {                    // recursion in place of the loop
 void recursion5() { step5(new Obj()); }
 ```
 
-**CURRENT finds this flow, in F7.** So does the form with an exit, `if (n > 0) step5(x, n - 1)`. Neither defect 3 nor defect 2 can occur, because the next iteration is a **call** and not an edge of a loop:
-
-| | `while (true)` | Recursion |
+| | `while (true)`, CURRENT | Recursion |
 | --- | --- | --- |
-| the next iteration | an edge back to the head, in the same method | a normal call of `step5` |
-| how backward ZERO comes in | artificial edges: the loop has no exit | the method has a `return`, and ZERO comes in there. That the `return` never runs does not matter: the graph has the edge |
-| a pair with a target | stored at a **port** of the block | a pair of the **method**. It has no port, so defect 3 cannot occur |
-| a value that grows | the loop restriction: it goes to the head only if something there reads it. `loop5` loses the value here (defect 2) | the call adds the fact to the callee, and C2 selects the start from the demand. No restriction |
-| result | lost | confirmed |
-
-```text
-     forward: the fact for the next call          its start       backward: T here reaches an observer later
-F1   x.[any] D                                    x.* D
-B2                                                                x.f.$ N ,  x.f.[any] D
-F3   x.f.[any] D                                  x.f.* D
-B4                                                                x.f.$ , x.f.f.$ N ,  x.f.f.[any] D
-F5   x.f.f.f.[any] D                              x.f.f.f.* D
-B6                                                                x.f.$ , x.f.f.$ , x.f.f.f.$ , x.f.f.f.f.$ N
-F7   x.f.f.f.f.$ N,  and from call to call  x.f.f.f.$ , x.f.f.$ , x.f.$ N  → observer: confirmed, no demand left
-```
-
-Each pair of runs goes deeper, and each depth is a normal pair of the method ([raw trace](../docs/design/known-defects-trace-20261224/current/recursion5.txt)).
-
-I also tested other depths:
+| how backward ZERO comes in | artificial edges, only in the backward graph | the method has a `return`. That it never runs does not matter: the graph has the edge |
+| a pair with a target | stored at a port of the block | a pair of the method. It has no port, so defect 3 cannot occur |
+| a value that grows | the loop restriction can drop it (defect 2) | the call adds the fact, and C2 selects the start from the demand. No restriction |
 
 | Fields between the source and the observer | 4 | 5 | 9 |
 | --- | --- | --- | --- |
-| loop with an exit | F5 | **lost** | **lost** |
-| loop without an exit | F5 | **lost** | **lost** |
+| loop, with or without an exit | F5 | **lost** | **lost** |
 | recursion, CURRENT | F5 | F7 | F15 |
 | recursion, all rules | F5 | F7 | F11 |
 
-This gives a direction for defect 2: a loop needs what a call has already. The next iteration must see the demand that its value can reach, and not only the next reader.
-
-### 3.6 The price
-
-A loop without an exit can run longer now, because its demand is not lost any more. To see if this is normal, I ran 90 generated loops twice: with `while (true)`, and the **same body** in a loop that can end.
-
-| 90 loop bodies, last run F9 | With an exit, CURRENT | Without an exit, CURRENT | Without an exit, all rules |
-| --- | ---: | ---: | ---: |
-| the flow is lost | 2 | **14** | 2 |
-| still demand after F9 | 18 | **6** | 15 |
-
-In 9 of the 90, CURRENT ends by F9 without an exit and the new engine does not. For these I raised the limit to F25: **with all rules, each of the 9 ends in the same run and with the same result as its body in a loop
-with an exit.** 8 end in F11 to F17. One still has demand in F25, in both forms, and in CURRENT with an exit too. In 3 of the 9 CURRENT loses the flow, and now it is confirmed.
-
-So the rule does not add a new kind of work. It removes the difference between the two loops.
+One graph gives the loop the first two lines of the recursion. The third line is defect 2. [Raw trace](../docs/design/known-defects-trace-20261224/current/recursion5.txt).
 
 ## 4. Mark kinds
 
@@ -845,7 +911,7 @@ A backward run goes from `x3` to `m`. Each call puts one of 7 fields before the 
 | all steps of B4 | | 407 | **11** |
 
 The facts are the same. Only the number of deliveries is not. In Stirling-PDF one controller method went from 2,089,432 steps to 2,604 in a replay of B6, and the run from 107.5 to 29.2 seconds (old
-measurement, CURRENT rules). In a whole launch with all rules, B6 went from 113.8 to 7.3 seconds. **Conductor has no clear gain** ([§11.4](#114-suites-and-projects)).
+measurement, CURRENT rules). In a whole launch with all rules, B6 went from 113.8 to 7.3 seconds. **Conductor has no clear gain** ([§12.4](#124-suites-and-projects)).
 
 ### 6.2 The rule
 
@@ -977,7 +1043,7 @@ void later() {
 | F5, result | `ret.h.f.f.f.$` N. **Confirmed in F5** | `ret.h.f.f.[any]` D: the exit cut allows one field below the exit |
 | F7 | the end | the pair `a.f.f.$ → ret.h.f.f.*`. **Confirmed in F7** |
 
-Separate delivery in the reversed order is also confirmed in F7 only. In the 2,044 programs of [§11.2](#112-generated-programs), 2 flows come in F7 and not in F5, and 8 programs end one pair of runs later. In F9 there is
+Separate delivery in the reversed order is also confirmed in F7 only. In the 2,044 programs of [§12.2](#122-generated-programs), 2 flows come in F7 and not in F5, and 8 programs end one pair of runs later. In F9 there is
 no difference. In a real project the last run is F11. A flow that needs exactly F11 can then stay **provisional**.
 
 **2. No operation may copy a region of one mark.** Two old engine tests lose a flow with grouping, also with all rules: `PassGroupingSiblingOrderTest` and `PassGroupingReportTest`. They use an edge
@@ -1005,13 +1071,130 @@ The prototype does this. At a call, own starts divides a tree again into its fac
 
 **4. Joins and the scheduler.** The model of §6.4 has covers, no joins of rows. A join is where §6.3 is necessary. Grouping also does not make the engine independent of the order: it fixes the order in one operation only.
 
+## 7. Region boundaries
+
+> **New in this version, for your review.** Defects 9 and 10: loops inside loops. Two places where the engine forgets that the repeat edge of a loop enters each region inside this loop.
+
+I found them because one graph made some programs worse. But they are defects of CURRENT, and **they hide flows in ordinary Java.**
+
+### 7.1 Two programs
+
+```java
+void nestedDirect(int n) {                            void continueBeforeLoop(int n) {
+    Obj x = new Obj();                                    while (other(n) > 5) {
+    fill4(x);          // T at x.f.f.f.f                      if (other(n) > 4) {
+    while (other(n) > 5)                                          Obj x = sourceHF();      // T at x.h.f
+        while (other(n) > 3)                                      observeH(x);             // at x.h and below
+            observe(x);          // and below                     continue;
+}                                                             }
+                                                              while (other(n) > 3) other(n);
+                                                          }
+                                                      }
+```
+
+Compiled Java, run limit F15. The control programs differ from them in one statement:
+
+| Program | CURRENT | NEW |
+| --- | --- | --- |
+| `nestedDirect` | **lost** | confirmed, F9 |
+| … with a statement after the inner loop | confirmed, F9 | same |
+| `continueBeforeLoop` | **lost** | confirmed, F3 |
+| … without the inner loop | confirmed, F3 | same |
+| … with the source before both loops | **lost** | confirmed, F9 |
+| `thenThrow` ([§7.4](#74-why-one-graph-needs-this-rule)) | **lost** | confirmed, F3 |
+
+**These are not strange programs.** In the second one the source and the observer stand beside each other. The loop after them has nothing to do with the flow.
+
+**How often the shape occurs.** Methods that the engine analyzed in one launch:
+
+| Project | With a loop | With a loop inside a loop block | Shape of defect 9 | Shape of defect 10 | A loop without an exit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OWASP Benchmark | 1,090 | 260 | 0 | 0 | 0 |
+| Stirling-PDF | 512 | 92 | 0 | **23** | 0 |
+| Conductor | *running* | | | | |
+
+The shape is not yet a lost flow: the method must also have an observer or a source in the region. In OWASP and Stirling-PDF no finding changed ([§12.4](#124-suites-and-projects)).
+
+### 7.2 Root cause
+
+The engine divides a loop with an inner loop into three regions: *before* the inner loop, the *inner loop*, and *after* it. A region is entered through a **port**, that is, an edge. At an entry the backward ZERO reads the
+demand of the region, and so it finds the observers in it.
+
+**Defect 9, `nestedDirect`: the empty region.** After the inner loop there is no statement, so the region *after* is empty. A backward run comes over the repeat edge of the outer loop and passes *after* first:
+
+```text
+B2   ZERO at the head of the outer loop. It goes back over the repeat edge
+     → region "after": empty, passes it
+     → its edge is the repeat edge, so the engine says: this iteration is finished      <-- wrong. It has just begun
+     The inner loop is never entered. No observer in it starts
+F3   no demand. The report is empty
+```
+
+**Defect 10, `continueBeforeLoop`: both ends in one region.** The edge of `continue` goes from the region *before* to the head of the loop, which is in the region *before* too:
+
+```text
+B2   ZERO at the head of the outer loop. It goes back over the edge of continue, to line "continue"
+     is this an entry of the region "before"?   from: in "before".  to: in "before".
+     the engine says: no, the middle of a region      <-- wrong. The edge starts another iteration
+     So ZERO does not read the demand of the region. The observer and the source in the branch do not start
+F3   no demand. The report is empty
+```
+
+### 7.3 Rule
+
+**The repeat edge of a loop leaves, and enters, each region inside this loop.**
+
+| Backward ZERO goes over the repeat edge of the outer loop | CURRENT | NEW |
+| --- | --- | --- |
+| the first region of the iteration is empty | passes it, and **leaves the loop** | passes it, and goes on **to the inner loop** |
+| the edge goes from the region *before* to the region *before* | the middle of the region | **an exit and an entry** of the region |
+| the edge goes to another region | an entry | same |
+| the edge is the repeat edge of the region itself | an entry | same |
+
+The rule holds for ZERO and for data, in both directions. The case with the empty region can occur only backward: a forward iteration begins at the head, and the head of a loop with one head is a statement of the region *before*.
+
+With this rule each arrival at a region is one of two things: it continues the iteration in the region, or it is an entry (`inside_or_entry`). In CURRENT the edge of `continue` was neither
+(`a_repeat_edge_was_not_an_entry`).
+
+### 7.4 Why one graph needs this rule
+
+A loop from which no path returns keeps the code after it in its own block. So here the second loop is **inside** the block of the first one:
+
+```java
+void thenForever(int n) {
+    while (hasNext()) { Obj x = sourceHF(); observeH(x); }
+    while (true) other(n);
+}
+```
+
+This is the form of `continueBeforeLoop`. CURRENT confirms this flow only because its backward graph has an artificial edge to **each** statement, the statement `observeH(x)` included. With one edge for each closed part ZERO takes the
+normal way, and it meets defect 10. With a `throw` in the second loop (`thenThrow`) CURRENT has no artificial edge, and it loses the flow today.
+
+### 7.5 What it repairs
+
+Generated programs with a loop inside a loop, or a loop after a loop. Last run F9. The three rows have the same bodies. Only the inner or the last loop is different:
+
+| Flow lost | Programs | CURRENT | Exit rows | Region boundaries | Both | Both and one graph |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| each loop has an exit | 161 | **75** | 75 | **5** | 5 | 5 |
+| a `throw` leaves that loop | 159 | 143 | 21 | 134 | **6** | 6 |
+| nothing leaves that loop | 159 | 44 | 44 | 29 | 29 | **6** |
+
+Each row needs its own rule, and together they lose nearly the same in each form.
+
+### 7.6 The price
+
+More flows are followed, so more programs still have demand at the run limit. In the first row of the table 15 programs have demand after F9 in CURRENT, and 44 to 47 with the new rules. The number varies by a few
+programs with the time limit of the test. In F13, 23 are left. **Each program that is new at the limit loses its flow in CURRENT**: it ended because nobody asked. The rest is the known behavior of loops with a growing fact
+([§9](#9-still-open)).
+
 # Not proposed, open and rejected
 
-## 7. Loop readers (not proposed)
+## 8. Loop readers (not proposed)
 
 > Defect 2. When a loop can drop a value. The rule finds the flow, but it costs too much. The cause and the rule are here as input for the work on loops.
 
-### 7.1 Root cause
+### 8.1 Root cause
 
 ```java
 void loop5(int n) {
@@ -1040,7 +1223,7 @@ B6   demand of the loop:                          x.f^3.[any]
 
 A shallower source (`loop4`) is found, because no value falls between two demanded depths.
 
-### 7.2 Rule
+### 8.2 Rule
 
 The demand of the loop is `x.f^3.[any]`, the record of the loop is `x.* → x.f.*`. One grown value at the head in each row:
 
@@ -1055,29 +1238,31 @@ chain brings a dropped value to a reader (`drop_safe`). The field limit makes th
 
 With the rule B6 keeps `x.f.f.$ (T)`, F7 starts with `x.f^5.$ (T)` N, and the flow is confirmed.
 
-### 7.3 Why it is not ready
+### 8.3 Why it is not ready
 
 A chain that ends at a reader is a good reason to keep **one** value. But a loop that writes one of several fields makes many values, and each of them has such a chain when the demand
 is wide.
 
 - In 37 such loops, **8 do not end within 20 seconds.** CURRENT needs less than 7 seconds for each.
 - 4 loops with an exit become endless. Of 31 loops without an exit, 12 still have demand in F19. Without loop readers 2 have.
-- It repairs all 4 loops of [§11.2](#112-generated-programs) that have defect 2.
+- It repairs all 4 loops of [§12.2](#122-generated-programs) that have defect 2.
 
 The first two points were measured with version 2.
 
 It needs a bound that says how many values a reader can keep.
 
-## 8. Still open
+## 9. Still open
 
 > What no rule of this file repairs.
 
 - **A `*` fact at an exact cleaner.** Cause 2 of [§4.8](#48-why-programs-did-not-end). 14 of 66 chains with a cleaner do not end by F25. All of them have demand there in CURRENT too. It is my proposal for the next round.
-- **Loop readers.** `loop5`, `forever5`, `thrown5` ([§7](#7-loop-readers-not-proposed)).
+- **Loop readers.** `loop5`, `forever5`, `thrown5` ([§8](#8-loop-readers-not-proposed)).
+- **ZERO at the exceptional exit reads the demand of the normal exit.** This is the first half of the hack in `method-owned-loop-blocks.md` §3.1. One graph does not need the second half any more. A cleaner form of
+  the first half is possible: an observer without a port in its pair. I did not work on it.
 - **More programs without an end.** The [November catalogue](../docs/reports/bidirectional-termination-baseline-run101-20261118.md) has more programs without a loop. The ones that are unit tests are in
-  [§11.5](#115-tests-that-change). I did not trace the others.
+  [§12.5](#125-tests-that-change). I did not trace the others.
 - **Slow convergence.** Some programs without a loop end only in F11 to F15. A method wraps its own result and calls the same method again, and each pair of runs refines one field.
-- **Branches in a loop or a recursion.** With `k` branches the demand can refine `k` times more paths in each pair of runs. Both engines do this, and own answers in one more loop of 103 ([§11.3](#113-the-cost-in-one-run)). The field limit stops a
+- **Branches in a loop or a recursion.** With `k` branches the demand can refine `k` times more paths in each pair of runs. Both engines do this, and own answers in one more loop of 103 ([§12.3](#123-the-cost-in-one-run)). The field limit stops a
   single run, but nothing stops the growth from run to run.
 - **Loops.** Many generated loops do not end within 9 runs in any mode. This is the known behavior of loops with a growing fact.
 - **Static fields.** The mark kinds keep the CURRENT rule for a cleaner on a static base. The same loss is possible there. I did not look for an example, and no generated program uses a static field.
@@ -1085,9 +1270,9 @@ It needs a bound that says how many values a reader can keep.
   would check this without grouping.
 - **The `$` start of C2 at a STAR entry.** With three kinds the FLOW record also carries the location of the entry. So this start could be redundant. I did not test it, and it is not part of the proposal.
 
-## 9. Rejected alternatives
+## 10. Rejected alternatives
 
-### 9.1 Precise start
+### 10.1 Precise start
 
 > Withdrawn. Version 2 proposed it for defects 5 and 6: `x.f.[any-taint] (T)` starts as itself at the entry `x.[any] (T)`, and not as `x.f.* (T)` D.
 
@@ -1112,14 +1297,14 @@ starts, at each depth:             one for each path                            
 
 | Form | Loops: facts | Largest run of one program | Recursion: facts | `twoInspectsDeep` |
 | --- | ---: | ---: | ---: | --- |
-| **own answers** | **0%** | 3.4 times ([one loop](#113-the-cost-in-one-run)) | **−1%** | **F5** |
+| **own answers** | **0%** | 3.4 times ([one loop](#123-the-cost-in-one-run)) | **−1%** | **F5** |
 | precise start, one field | +5% | 1.4 times | +7% | endless |
 | precise start, each depth | 6.5 times | 24 times | – | F5 |
 | … and one field at the head of a loop | +4% | 4.6 times | **5.7 times** | F5 |
 
-The lines for precise start are from version 2, with another baseline ([§11](#11-measurements)).
+The lines for precise start are from version 2, with another baseline ([§12](#12-measurements)).
 
-### 9.2 New starts below a STAR entry
+### 10.2 New starts below a STAR entry
 
 > For defect 1. My first proposal of 23 December: RT1 gives starts below a STAR entry, and HZ1-P lets protected N rows cover protected D rows at the hand-off.
 
@@ -1144,10 +1329,21 @@ static Obj m(Obj a) {
 
 Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 
-### 9.3 Other forms
+### 10.3 Target ports
+
+> Withdrawn. Version 4 proposed it for defect 3: a target is handed off if its premise has demand at **any** port of the block, artificial ports included.
+
+It finds the same flows as [one graph](#3-one-graph), but it keeps two different graphs and adds a second repair on top of the hack of `method-owned-loop-blocks.md` §3.1. It also needs 20% more steps for a loop without an exit
+([§3.3](#33-what-it-repairs)).
+
+### 10.4 Other forms
 
 | Alternative | For | Judgment |
 | --- | --- | --- |
+| The premise of a saved `[any-taint]` row as an entry `[any]`, if no other entry exists | §1.4 | your fallback. Not necessary: the entry exists in each case in which a flow is open. It would ask the questions with an empty answer again in each run ([§1.8](#18-the-invariants)) |
+| One graph, and the forward fact goes on over the artificial edge | defect 3 | a rule for the end of a method reports an end that no execution reaches ([§3.2](#32-rule)) |
+| One graph with an edge from each statement | defect 3 | the same flows, a third more steps |
+| One graph without region boundaries | defect 3 | loses 14 flows of CURRENT in 159 programs |
 | Own starts for N facts and D rows only | defect 6 | the first form. The general rule is simpler and repairs more |
 | One precise start without the exits of the dropped entry | defect 6 | loses flows (`exits_of_both_needed`) |
 | The demand cut once, at the deepest exit of all pairs | §4.8 | no effect on the endless chains |
@@ -1160,21 +1356,24 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | No change | defect 1 | loses real flows without a warning |
 | Grouping, but the point sends the dropped child too | §6 | [covered children](order-independent-propagation.md) go on although they add nothing in the run. It brings back a part of the work, and it is not necessary with mark kinds |
 | Grouping of equal results only | §6 | safe, but no gain: 108.0 seconds in place of 107.5 in the replay of Stirling-PDF B6 |
-| Grouping with starts below a STAR entry | §6 | the experiment `star` of the grouping report. It is RT1 again ([§9.2](#92-new-starts-below-a-star-entry)) |
-| Loop readers for each grown value | defect 2 | finds nothing more than §7, takes nearly twice the time, and 3 programs have fewer results at the time limit |
-| Loop readers for concrete marks only | defect 2 | the same results as §7. An extra condition without a gain |
+| Grouping with starts below a STAR entry | §6 | the experiment `star` of the grouping report. It is RT1 again ([§10.2](#102-new-starts-below-a-star-entry)) |
+| Loop readers for each grown value | defect 2 | finds nothing more than §8, takes nearly twice the time, and 3 programs have fewer results at the time limit |
+| Loop readers for concrete marks only | defect 2 | the same results as §8. An extra condition without a gain |
 | Protect each T row | defect 4 | not built. It ends the cover of T rows by the FLOW row, so it costs rows for no reason |
 
 # Evidence
 
-## 10. Proofs
+## 11. Proofs
 
 > PROVED: a kernel theorem for all inputs of the model. ARGUED: a text argument. ASSUMED: neither. No model has the runs of the engine, so **convergence is measured only.**
 
 | Rule | Claim | Status | Where |
 | --- | --- | --- | --- |
 | Own answers | the own starts of a fact give each demanded result of the fact | PROVED, if C2 gives a start for each location that leads to a demanded result | `own_starts_complete`, `answer_mono` |
-| | C2 does this | **ASSUMED**, measured in §11 | `Started` is the assumption |
+| | the location of an open flow has a start or a full answer, in **each** run (§1.8) | **PROVED** from invariants 2, 3 and 5, for one mark and one flow. The source makes the same fact in each run | `read_or_asked`, `followed_in_each_run` |
+| | a precise fact that read a region row brings the whole premise again in the next run | PROVED from invariant 3 | `whole_region_demanded` |
+| | without invariant 3 a flow is lost | PROVED by a counterexample | `without_the_law`, `with_the_law` |
+| | the engine keeps invariants 2, 3 and 5 for many marks in one tree and at the field limit | ASSUMED, measured in §1.8 | – |
 | Own starts | the row of another start adds nothing true | PROVED under the same assumption | `foreign_start_adds_nothing` |
 | Own records | a saved MUST row is right for a fact that has all of its premise | PROVED | `own_record_true` |
 | | for a smaller fact the result can be false, and its true part is in the own answers | PROVED | `smaller_fact_wrong_result`, `smaller_fact_adds_nothing` |
@@ -1184,7 +1383,13 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | | FLOW rows: the same route is sufficient | PROVED | `same_route_enough` |
 | Protected cover | the flag does not change which locations a row has | PROVED | `protection_not_read` |
 | Exit rows | all rows of CURRENT stay, and each row of the logical exit is read | PROVED | `exit_extends`, `exit_complete`, `thrown` |
-| Target ports | a target is handed off exactly if its premise has demand at some port of the block | PROVED | `target_exact`, `target_extends` |
+| One graph | on the patched graph a backward run reaches each statement | PROVED | `every_statement_reaches_an_exit`, `backward_reaches_every_statement` |
+| | a method in which each statement reaches an exit keeps its graph | PROVED | `nothing_to_patch` |
+| | the forward facts of the statements are the same as on the source graph | PROVED | `forward_unchanged` |
+| | without the end of the forward fact, an exit rule sees an end that no execution reaches | PROVED by a counterexample | `an_exit_rule_needs_this` |
+| Region boundaries | an arrival at a region continues the iteration, or it is an entry. Never both | PROVED | `inside_or_entry`, `not_both` |
+| | CURRENT misses the repeat edge with both ends in one region | PROVED by a counterexample | `a_repeat_edge_was_not_an_entry` |
+| | the empty region | ARGUED (§7.2), measured | – |
 | Mark kinds | a FLOW row says what the code does: each mark, reach and location. Not more, not less | PROVED | `route_exact` |
 | | a FLOW leaf through a FLOW row is exact again, for each call depth | PROVED | `call_exact`, `afterAbove_exact` |
 | | the kind of a cleaned leaf is the reach, and the leaf loses exactly what the cleaner removes | PROVED | `clean_kind`, `clean_exact` |
@@ -1202,7 +1407,7 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | | with a STAR entry, the pair of a dropped fact is not necessary | PROVED with mark kinds, for a route of value moves and cleaners. A counterexample with the CURRENT row | `child_pair_not_needed`, `fields` |
 | | with an `[any]` entry, the flow comes later | the class is PROVED, the end is **ASSUMED**, measured | `classification`, `StarGrouping.delay` |
 | | a joined row is sent once to each caller | PROVED | `delivered`, `once` in `FlowPublication.lean` |
-| Loop readers | the claims of §7.2 | PROVED | `keep_extends`, `keep_reason`, `drop_safe`, `closed_complete`, `loop5` |
+| Loop readers | the claims of §8.2 | PROVED | `keep_extends`, `keep_reason`, `drop_safe`, `closed_complete`, `loop5` |
 
 **Obligations of the [subsumption guide](guide/subsumption-invariant.md).** Grouping changes no cover, only the order: P2, P3 and P8 are the obligations of §6.4. Three rules change what covers what: mark kinds (the relation), saved answer (a new application point), and protected cover (SA on more rows).
 
@@ -1214,16 +1419,19 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | P5 | one fact with its starts is sound | PROVED for one route: `star_entry_needs_no_start` | PROVED under `Started` | – |
 | P6 | kinds are true | the rule makes no fact kind | no fact kind | no fact kind |
 | P7 | no call site is LOSS | **not run**: the census has no mark exclusion (assumption M3 of `any-kinds.md`) | **not run** | **not run** |
-| P8 | no source and sink pair is lost across runs | ARGUED: "a FLOW row covers more T rows". Measured in §11.2 | measured in §11.2 | measured in §11.2 |
+| P8 | no source and sink pair is lost across runs | ARGUED: "a FLOW row covers more T rows". Measured in §12.2 | measured in §12.2 | measured in §12.2 |
 
-## 11. Measurements
+## 12. Measurements
 
 > All on the prototype. "Endless" is a program that still has demand in the last allowed run, so each number has its run limit. **All rules** is each rule of this file except loop readers.
+
+> **Which prototype.** The tables that say *target ports* or *version 4* were measured with target ports in place of one graph and region boundaries. The new set was compared with it on 1,444 programs of 17 families, new
+> seeds, F9: **25 lost and 115 with demand in both sets, and the same numbers in each family.** CURRENT loses 285 of them. These families have no loop inside a loop. The families with such loops are in [§7.5](#75-what-it-repairs).
 
 > **A correction of version 2.** Its generated numbers for CURRENT were not CURRENT. They had the withdrawn hand-off cover for protected rows, by a mistake in the prototype jar. All tables here are measured again
 > with the real CURRENT, except where a line says "version 2".
 
-### 11.1 Known programs
+### 12.1 Known programs
 
 Compiled Java in the normal analyzer, run limit F15.
 
@@ -1233,12 +1441,15 @@ Compiled Java in the normal analyzer, run limit F15.
 | `twoInspectsDeep` (6, one more box) | confirmed, run limit | **confirmed, F5** |
 | `boxedTwice` (7) | confirmed, run limit | **confirmed, F7** |
 | `loop4Throw` (8) | lost | **confirmed, F5** |
+| `nestedDirect` (9) | lost | **confirmed, F9** |
+| `continueBeforeLoop` (10) | lost | **confirmed, F3** |
+| `nestedForever`, `thenThrow` ([§3](#3-one-graph), [§7.4](#74-why-one-graph-needs-this-rule)) | lost | **confirmed, F9 and F3** |
 | `rendered`, `rootCleaned` (1) | lost | **confirmed, F3** |
 | `copied` (4) | lost | **confirmed, F5** |
 | `loop5`, `loop5Tail`, `forever5`, `thrown5`, `thrown5Branch` (2) | lost | lost: they need loop readers |
 | `recursion5`, `recursionExit5` ([§3.5](#35-the-same-program-with-recursion)) | confirmed, F7 | confirmed, F7 |
 | `wrapped` | confirmed, F5 | confirmed, F3 |
-| 11 control programs | confirmed | confirmed, the same end |
+| 17 control programs | confirmed | confirmed, the same end |
 
 **Each known program without a loop ends now, with its flows confirmed.** The exception in the model is `deepStep2` ([§4.8](#48-why-programs-did-not-end)).
 
@@ -1257,7 +1468,7 @@ Steps of B4 for the program of [§6.1](#61-why). CURRENT and all rules have the 
 | 7 × 3 | 407 | **11** |
 | 7 × 4 | 752 | **14** |
 
-### 11.2 Generated programs
+### 12.2 Generated programs
 
 > Each family is built to hit one defect, so the numbers are not a rate for real projects. "Lost" is a program with a true flow that the engine does not confirm. Last run F9, 2,044 programs with a flow, new seeds.
 
@@ -1274,10 +1485,10 @@ Steps of B4 for the program of [§6.1](#61-why). CURRENT and all rules have the 
 | loops with an exit | 101 | 5 | 5 | **5** | 25 | 23 | 23 |
 | **all** | 2,044 | 390 | 377 | **13** | 64 | 61 | 51 |
 
-*Own answers alone* has exit rows and target ports too.
+*Own answers alone* has exit rows and target ports too. *All rules* in this table is the set of version 4.
 
 - **The 13 lost programs.** 9 of them are only slow: F9 is too early for them, and they are confirmed in F11 to F15. The other 4 are loops with defect 2. CURRENT also loses all 13 in F9.
-- **New endless programs.** 9, all loops without an exit, all from target ports ([§3.6](#36-the-price)).
+- **New endless programs.** 9, all loops without an exit. The same loops with an exit behave in the same way ([§3.3](#33-what-it-repairs)).
 - **Demand rows**: 18,062 in CURRENT, −2% with own answers alone, −3% with all rules.
 - **Provisional results.** In CURRENT 371 programs have a true flow that is not even provisional. With all rules 4 have one, and the same 4 have it in CURRENT. So no true flow disappeared from a report
 - **False flows.** I compared each result with an exact evaluator. 9 programs in CURRENT, 10 with all rules. The 9 are methods called twice: the evaluator samples 3 fields below a source. The new one has cleaners of mixed
@@ -1296,10 +1507,10 @@ Steps of B4 for the program of [§6.1](#61-why). CURRENT and all rules have the 
 - **All rules: no flow is lost, 2 flows and 8 ends come one pair of runs later.** This is limit 1 of [§6.6](#66-limits). The 13 lost programs are the same.
 - **CURRENT: 4 flows more are lost**, each from confirmed to an empty report. All 4 have the form of `fields`.
 - To publish the joined row changes no result here. Demand rows: less than 1% fewer with grouping.
-- The programs of §11.3 say little about grouping: their rules copy one field, so only 34 of 411 programs with all rules had something to join. No
+- The programs of §12.3 say little about grouping: their rules copy one field, so only 34 of 411 programs with all rules had something to join. No
   finding differs there, and the 66 chains with a cleaner have the same 14 endless programs in F25. In 3 programs one of the two modes met the time limit, on the overloaded host.
 
-### 11.3 The cost in one run
+### 12.3 The cost in one run
 
 Programs that make many paths, last run F9.
 
@@ -1346,13 +1557,13 @@ while (more) { v = wrap(v);   observe(v.g); }          // source: T at v.g and b
   loop endless.
 - The opposite occurs too: with the source at `v` and below, CURRENT is endless and the new engine ends in F9.
 
-So own answers does not bring a new kind of explosion, but it removes a brake that worked by accident. The real brake for branches in a loop does not exist in either engine ([§8](#8-still-open)).
+So own answers does not bring a new kind of explosion, but it removes a brake that worked by accident. The real brake for branches in a loop does not exist in either engine ([§9](#9-still-open)).
 
-### 11.4 Suites and projects
+### 12.4 Suites and projects
 
-| Check | All rules |
+| Check | All rules, version 4 |
 | --- | --- |
-| Dataflow, 3,062 tests | 49 failed, all explained in [§11.5](#115-tests-that-change) |
+| Dataflow, 3,062 tests | 49 failed, all explained in [§12.5](#125-tests-that-change) |
 | JVM dataflow, 460 tests | 2 failed: they describe the CURRENT cleaner |
 | Rule conversion, 277 tests | 0 failed |
 | Rule suite, 786 tests | 0 failed |
@@ -1361,9 +1572,20 @@ So own answers does not bring a new kind of explosion, but it removes a brake th
 | Conductor, one launch | the same 7 confirmed findings. Table below |
 | ThingsBoard, Go tests | **not run** |
 
-| Check | All rules and grouping |
+| Check | All rules of this version |
 | --- | --- |
-| Dataflow, without the published join | 53 failed: the 49, and 4 that [§11.5](#115-tests-that-change) explains |
+| Dataflow, 3,062 tests | 51 failed: the 49, and 2 for one graph ([§12.5](#125-tests-that-change)) |
+| JVM dataflow, 460 tests | 4 failed: the 2, and 2 for one graph |
+| Rule suite, 786 tests, with grouping | 0 failed. No method in it has a loop without an exit, so it does not test one graph |
+| OWASP Benchmark, with grouping | the same 2,633 confirmed findings at the same places, no demand after F5. 6 min 26 s, version 4: 6 min 55 s |
+| Stirling-PDF, with grouping | the same 33 confirmed and 3 provisional findings. B6 8.8 s, all runs 3 min 52 s, version 4: 7.3 s and 3 min 25 s. Highest heap after a collection 5.5 GiB, version 4: 5.4 GiB |
+| Conductor, with grouping | *running* |
+
+One launch each, on a loaded host. The differences in time are not a result.
+
+| Check | All rules and grouping, version 4 |
+| --- | --- |
+| Dataflow, without the published join | 53 failed: the 49, and 4 that [§12.5](#125-tests-that-change) explains |
 | JVM dataflow | 2 failed, the same 2 |
 | Rule suite, 786 tests | 0 failed |
 | OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places, no demand after F5. Highest heap after a collection 6.5 GiB, without grouping 6.1 GiB |
@@ -1403,7 +1625,7 @@ The host was overloaded, so I give times only for the two projects with pairs. O
 - **B4 can be slower with all rules.** It took 422 and 447 seconds in the CURRENT launches of 22 December, and 442 now. Both launches with all rules are above this. This can be noise, or a cost of the other
   rules. The landing gate must repeat it on a free host.
 
-### 11.5 Tests that change
+### 12.5 Tests that change
 
 Each of these tests describes the CURRENT rule. They change together with the spec.
 
@@ -1416,18 +1638,20 @@ Each of these tests describes the CURRENT rule. They change together with the sp
 | 1 | Protected cover | `MustCoverApplyTest`: SA leaves out a protected D reply |
 | 7 | Mark kinds | `CleanerTest`, `ReturnFullCleanupTest`, `ReturnFullCleanupEngineTest`, `JIRCallTransferTest`, `JIRLoweredCleanerEffectTest`: T is out *here and below* after an exact cleaner. `CleanerGetterAdmissionSoundnessTest`: a missing result, "documents the unfixed gap, not correct concrete behavior". `SelectedStarCleanerRepairTest`: the finding comes in F3, and with the rule in F1 |
 | 4 | Mark-copy protection | an edge with one mark on both sides does not protect its result |
+| 4 | One graph | `BackwardDiscoveryGraphTest`, two `JIRExitWiredGraphTest`: they expect an artificial edge from **each** statement. `BlockBoundaryDemandViewTest`: the change of address at the hand-off. No test of region boundaries changes |
 | 4 | Grouping | `PassGroupingSiblingTest`: passes with the published join ([§6.3](#63-publish-the-joined-row)). `PassGroupingSiblingOrderTest`, `PassGroupingReportTest`: an edge that no JVM rule makes ([§6.6](#66-limits)). `DemandRelativeWorkloadControlsTest`: it counts one delivery for each alias field, and now there is **one for all** |
 
 A first form of *one precise start* also failed `HandoffCompactorTest`. That was a real gap: the start that stays did not get the exits of a `*` entry. It is repaired, and the test passes.
 
-## 12. If it is approved
+## 13. If it is approved
 
 > A plan for a possible next iteration, not a decision. Nothing here is started.
 
 | Land | Rule | Code | Spec text to change |
 | --- | --- | --- | --- |
 | first | Exit rows | `MethodBlockRuntime.replaySaved` | `method-owned-loop-blocks.md` §3.1: saved rows, not only demand |
-| first | Target ports | `BlockBoundaryDemandView.acceptsTarget`, `DemandStore`: one question without a port | `method-owned-loop-blocks.md` §3.1 |
+| first | Region boundaries | `MethodBlockRuntime`: `routeCompleted` (the empty region), `entryRole` and `normalOutputs` (the repeat edge) | `method-owned-loop-blocks.md` §3 and §6: the entries of a region |
+| first | One graph | `JIRExitWiredGraph`: one edge for each closed part. `JIRMethodEntry`: one graph for the layout and both directions. `MethodInstGraph` marks the artificial edges. `BlockCfgDeliveryCache`, `MethodBlockRuntime`: a forward fact ends there. `normalOutputs`: an edge directly to the exceptional exit is an exit of the block. `BlockBoundaryDemandView.targetHandoffScope` goes away | `method-owned-loop-blocks.md` §3, §3.1 (the "continuation law" goes away), `interpreter.md` I11(e) |
 | together | Mark kinds | the mark exclusion of a FLOW leaf: cleaner, join, cover, call | `ap.md`: rule 2 of the primitive dispatch (F75), the sentence "The mark exclusion is not tied to a position", merge rule 2 for marks, T2'. `any-kinds.md`: C2K names the FLOW record as the carrier, and the LJ2 row |
 | together | Own starts | `RunMethodCallServices.applySummary` and `bindTarget`: one question, "did this fact make this start?" | `any-kinds.md`: the delivery of rows at a call |
 | together | Own records | `LocalRelationApplication.nativeRecordLanes`: the pending lane goes away for a T record | `any-kinds.md`, `pj-pr.md`: the pending demotion |
@@ -1440,16 +1664,16 @@ A first form of *one precise start* also failed `HandoffCompactorTest`. That was
 
 No switch would stay in the code.
 
-Gates for the first two landings:
+Gates for the first landings:
 
 | Gate | First | Together |
 | --- | --- | --- |
-| New tests | `loop4Throw`, `loop4Tail`, `loop4Mixed`; `forever4`, a generated loop that target ports alone repairs; `recursion5`, `recursionExit5` | each program of §1.8 with its last run; `boxedTwice`; `rendered`, `scrubbed`, `stored`, `getter`, the three controls of §4.1; one test for each condition of §4.6; `copied`, and a copy of all marks that keeps its cover; a static example |
+| New tests | `loop4Throw`, `loop4Tail`, `loop4Mixed`; `forever4`, `server` and its two controls, a generated loop that one graph alone repairs; `nestedDirect`, `continueBeforeLoop`, `continueObserve`, `thenForever`, `thenThrow`, `nestedForever` and their controls; `recursion5`, `recursionExit5` | each program of §1.9 with its last run; `boxedTwice`; `rendered`, `scrubbed`, `stored`, `getter`, the three controls of §4.1; one test for each condition of §4.6; `copied`, and a copy of all marks that keeps its cover; a static example |
 | Against the model | – | the operations of §4 and the conditions of §1 with the Lean model as an oracle |
-| Work in one run | – | the loop of [§9.1](#91-precise-start) keeps two starts |
+| Work in one run | – | the loop of [§10.1](#101-precise-start) keeps two starts |
 | Convergence | no program without a loop in our suites gets endless | each program without a loop that ends in CURRENT ends, with a limit of F25 |
 | Projects, one at a time, with peak memory | OWASP Benchmark, Conductor, Stirling-PDF, ThingsBoard | the same |
-| Results | the same confirmed **and** provisional results, except for the flows that are lost or provisional today | the same. A provisional result can disappear ([§1.9](#19-limits-and-hidden-changes)): each one must be explained |
+| Results | the same confirmed **and** provisional results, except for the flows that are lost or provisional today | the same. A provisional result can disappear ([§1.10](#110-limits-and-hidden-changes)): each one must be explained |
 
 Gates for grouping, after the other rules are in the engine:
 
@@ -1461,13 +1685,12 @@ Gates for grouping, after the other rules are in the engine:
 | Results | the same confirmed and provisional results. **Each confirmed result that becomes provisional in F11 must be shown to you** |
 | Gain | Stirling-PDF B6 gets faster, and no other project gets slower. If not, I report it and do not land |
 
-## 13. Questions for the review
+## 14. Questions for the review
 
-1. **Own answers.** Do you agree with the principle of [§1.2](#12-the-idea) in place of precise start?
-2. **Saved answer.** It is a cover by saved rows outside SA ([§1.6](#16-saved-answer)). Do you accept it with the condition "the same start, and only the facts that made it"? Without it the other rules still work, but
-   more chains with cleaners stay endless.
-3. **Target ports.** Is the explanation in [§3](#3-target-ports) sufficient, and do you accept the price of [§3.6](#36-the-price)?
-4. **The order.** Exit rows and target ports first, the other three together, and grouping last?
-5. **Grouping can delay a flow.** Do you accept that a confirmed result can come one pair of runs later, and can be provisional if F11 is the last run ([§6.6](#66-limits))? Separate delivery has the same delay in
-   some orders.
-6. **What is next?** I suggest the open cause of [§4.8](#48-why-programs-did-not-end): a T fact `*` that keeps its precision at an exact cleaner.
+1. **Region boundaries** ([§7](#7-region-boundaries)) is new. Do you accept the rule, and that it lands in the first group? It repairs flows that CURRENT loses in nested loops, so a real project can get **new** confirmed
+   findings. Each of them would be shown to you.
+2. **One graph** ([§3](#3-one-graph)). A forward fact ends at the artificial edge, because of the rules for the end of a method. Is this what you want?
+3. **The invariants** ([§1.8](#18-the-invariants)). Are they what you asked for? Should invariant 3 become a named law with its own test in `any-kinds.md`? I recommend it: both engines depend on it.
+4. **Saved answer** ([§1.6](#16-saved-answer)). Still open from version 4: it is a cover by saved rows outside SA. Do you accept it with the condition "the same start, and only the facts that made it"? Without it the other
+   rules still work, but more chains with cleaners stay endless.
+5. **Grouping can delay a flow** ([§6.6](#66-limits)). Still open from version 4: a confirmed result can come one pair of runs later, and can be provisional if F11 is the last run. Do you accept it?

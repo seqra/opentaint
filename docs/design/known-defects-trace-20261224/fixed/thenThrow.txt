@@ -1,0 +1,203 @@
+RESULT thenThrow end=NO_DEMAND_EDGE run=3 status=COMPLETE report=[observeH:confirmed]
+
+== run 1 FORWARD limit=1
+BLOCK_START thenThrow in=-1 ZERO
+BLOCK_START thenThrow in=10 ZERO
+BLOCK_START thenThrow in=10 v8.* (FLOW)
+BLOCK_START thenThrow in=12 ZERO
+BLOCK_START thenThrow in=13 ZERO
+BLOCK_START thenThrow in=3 ZERO
+BLOCK_START thenThrow in=5 ZERO
+ADDED observeH D/D arg0.h.[any] (T)   from thenThrow:439 ZERO
+ADDED observeH N/N ZERO   from thenThrow:439 ZERO
+ADDED other N/N ZERO   from thenThrow:440 ZERO
+ADDED sourceHF N/N ZERO   from thenThrow:439 ZERO
+ADDED <init> N/N ZERO   from sourceHF:110 ZERO
+START <init> ZERO
+START observeH ZERO
+START observeH arg0.* (FLOW)
+START other ZERO
+START sourceHF ZERO
+START thenThrow ZERO
+-- facts in thenThrow
+  [0 L439] i = 0
+      ZERO -> N ZERO
+  [1 L439] %1 = n
+      ZERO -> N ZERO
+  [2 L439] i = i
+      ZERO -> N ZERO
+  [3 L439] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+  [4 L439] if (%2 >= %1)
+      ZERO -> N ZERO
+  [5 L439] x = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+      v8.* (FLOW) -> N v8.* (FLOW)
+  [6 L439] test.samples.bidi.KnownDefectsSample.observeH(x)
+      ZERO -> D v8.h.[any] (T)
+      ZERO -> N ZERO
+  [7 L439] i = %2 + 1
+      ZERO -> N ZERO
+  [8 L439] i = %10
+      ZERO -> N ZERO
+  [9 L439] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+  [10 L440] %5 = test.samples.bidi.KnownDefectsSample.other(%1)
+      ZERO -> N ZERO
+  [11 L440] if (%5 <= 5)
+      ZERO -> N ZERO
+  [12 L440] %6 = new java.lang.IllegalStateException
+      ZERO -> N ZERO
+  [13 L440] %6.<init>()
+      ZERO -> N ZERO
+  [14 L440] throw %6
+      ZERO -> N ZERO
+  [15 L-1] method enter
+      ZERO -> N ZERO
+  [17 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in other
+  [0 L334] return n
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+  [2 L-1] method exit
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in sourceHF
+  [0 L110] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L110] %0.<init>()
+      ZERO -> N ZERO
+  [2 L110] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observeH
+  [0 L221] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW <init> ZERO -> N ZERO
+ROW observeH ZERO -> N ZERO
+ROW observeH arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW other ZERO -> N ZERO
+ROW sourceHF ZERO -> N ZERO
+TARGET thenThrow ZERO -> observer (DEMAND)
+BLOCK_HANDOFF thenThrow in=10 port=-2 ZERO -> DemandTarget
+BLOCK_HANDOFF thenThrow in=3 port=-2 ZERO -> DemandTarget
+BLOCK_ROW thenThrow in=-1 out=3 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=10 out=10 ZERO -> D v8.h.[any] (T)
+BLOCK_ROW thenThrow in=10 out=10 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=10 out=10 v8.* (FLOW) -> N v8.* (FLOW)
+BLOCK_ROW thenThrow in=10 out=13 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=10 out=5 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=12 out=12 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=12 out=13 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=13 out=-4 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=13 out=13 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=3 out=10 ZERO -> D v8.h.[any] (T)
+BLOCK_ROW thenThrow in=3 out=10 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=3 out=13 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=3 out=5 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=5 out=12 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=5 out=13 ZERO -> N ZERO
+BLOCK_TARGET thenThrow in=10 ZERO -> DemandTarget
+BLOCK_TARGET thenThrow in=3 ZERO -> DemandTarget
+APPLY thenThrow current observeH: input D arg0.h.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.[any] (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@4e68a5bc, method=test.samples.bidi.KnownDefectsSample#thenThrow(int), context=test.samples.bidi.KnownDefectsSample#thenThrow(int) [{}], statement=test.samples.bidi.KnownD
+
+== run 2 BACKWARD limit=1
+BLOCK_CONTROL thenThrow in=-2 (PortId(ordinal=10), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL thenThrow in=-2 (PortId(ordinal=3), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL thenThrow in=10 (PortId(ordinal=10), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(8), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL thenThrow in=10 (PortId(ordinal=3), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(8), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START thenThrow in=10 ZERO
+BLOCK_START thenThrow in=13 ZERO
+BLOCK_START thenThrow in=5 ZERO
+START thenThrow ZERO
+-- facts in thenThrow
+  [4 L439] if (%2 >= %1)
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [5 L439] x = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> D v8.h.[any] (T)
+      ZERO -> N ZERO
+  [6 L439] test.samples.bidi.KnownDefectsSample.observeH(x)
+      ZERO -> N ZERO
+  [7 L439] i = %2 + 1
+      ZERO -> N ZERO
+  [8 L439] i = %10
+      ZERO -> N ZERO
+  [9 L439] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+  [17 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW thenThrow ZERO -> D ZERO
+ROW thenThrow ZERO -> N ZERO
+TARGET thenThrow ZERO -> observer (DEMAND)
+HANDOFF thenThrow ZERO -> D ZERO
+HANDOFF thenThrow ZERO -> N ZERO
+BLOCK_HANDOFF thenThrow in=10 port=-1 ZERO -> DemandTarget
+BLOCK_ROW thenThrow in=10 out=10 ZERO -> D ZERO
+BLOCK_ROW thenThrow in=10 out=10 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=10 out=3 ZERO -> D ZERO
+BLOCK_ROW thenThrow in=10 out=3 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=13 out=10 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=13 out=3 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=5 out=10 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=5 out=3 ZERO -> N ZERO
+BLOCK_TARGET thenThrow in=10 ZERO -> DemandTarget
+SOURCE_HIT thenThrow:439 ZERO -> ret.h.f.$ (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#thenThrow(int) [{}], statement=x = test.samples.bidi.KnownDefectsSample.sourceHF(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[0, 4], tail=EXACT, m
+
+== run 3 FORWARD limit=2
+BLOCK_CONTROL thenThrow in=-1 (PortId(ordinal=10), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL thenThrow in=10 (PortId(ordinal=10), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL thenThrow in=10 (PortId(ordinal=13), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL thenThrow in=10 (PortId(ordinal=5), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL thenThrow in=3 (PortId(ordinal=10), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL thenThrow in=3 (PortId(ordinal=13), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL thenThrow in=3 (PortId(ordinal=5), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_START thenThrow in=10 ZERO
+BLOCK_START thenThrow in=3 ZERO
+START thenThrow ZERO
+-- facts in thenThrow
+  [4 L439] if (%2 >= %1)
+      ZERO -> N ZERO
+  [5 L439] x = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [6 L439] test.samples.bidi.KnownDefectsSample.observeH(x)
+      ZERO -> N ZERO
+      ZERO -> N v8.h.f.$ (T)
+  [7 L439] i = %2 + 1
+      ZERO -> N ZERO
+  [8 L439] i = %10
+      ZERO -> N ZERO
+  [9 L439] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+TARGET thenThrow ZERO -> observeH
+BLOCK_ROW thenThrow in=10 out=10 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=10 out=13 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=10 out=5 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=3 out=10 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=3 out=13 ZERO -> N ZERO
+BLOCK_ROW thenThrow in=3 out=5 ZERO -> N ZERO
+BLOCK_TARGET thenThrow in=10 ZERO -> NormalTarget
+BLOCK_TARGET thenThrow in=3 ZERO -> NormalTarget
+APPLY thenThrow same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+NO_EXIT_DEMAND thenThrow ZERO -> N v8.h.f.$ (T)

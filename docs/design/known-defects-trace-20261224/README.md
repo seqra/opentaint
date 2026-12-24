@@ -4,8 +4,8 @@ One file per program. [The trace document](../known-defects-trace-20261224.md) e
 
 | Folder | Engine |
 | --- | --- |
-| `current/` | `saloed/bidirectional` at `7678afb0f`. The files `boxedTwice`, `loop4Throw`, `thrown5` and `twoInspectsDeep` come from `proto/defect-fixes-20261224` without flags, which has the same rules. `recursion5` comes from `proto/demand-renewal-20261224` without flags |
-| `fixed/` | `proto/demand-renewal-20261224` with all rules of the [proposal](../../../spec/known-defect-fixes.md) except loop readers: `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe`. `loop5`, `forever5` and `thrown5` stay lost there |
+| `current/` | `saloed/bidirectional` at `7678afb0f`. The files `boxedTwice`, `loop4Throw`, `thrown5` and `twoInspectsDeep` come from `proto/defect-fixes-20261224` without flags, which has the same rules. `recursion5`, `nestedDirect`, `continueBeforeLoop`, `thenThrow` and `nestedForever` come from `proto/demand-renewal-20261224`, also without flags without flags |
+| `fixed/` | `proto/demand-renewal-20261224` with all rules of the [proposal](../../../spec/known-defect-fixes.md) except loop readers: `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe`. `loop5`, `forever5` and `thrown5` stay lost there. `nestedDirect`, `continueBeforeLoop`, `thenThrow` and `nestedForever` have the flags of version 5: `-Dprobe.rootx=true -Dprobe.fix=XPvdyoe123 -Dprobe.graph=one -Dprobe.deadExit=true -Dprobe.plainHandoff=true` |
 | `rule1/` | the withdrawn prototype with rule 1 (STAR entry starts) and the old hand-off cover |
 
 ## Reproduce

@@ -5,7 +5,7 @@
 > **The two rules of this report are not in the engine.** I landed them on 23 December without a spec and without
 > approval, and withdrew them on 24 December (`7678afb0f`). The defects are open. The
 > [proposal for review](../../spec/known-defect-fixes.md#4-mark-kinds) now has another rule, and RT1 is an
-> [incomplete alternative](../../spec/known-defect-fixes.md#92-new-starts-below-a-star-entry). The [trace document](../design/known-defects-trace-20261224.md)
+> [incomplete alternative](../../spec/known-defect-fixes.md#102-new-starts-below-a-star-entry). The [trace document](../design/known-defects-trace-20261224.md)
 > shows all known defects. This report keeps the measurements of the prototype `proto/star-entry-region-20261223`:
 > "now" and "with RT1" mean this prototype, and "before" means the engine of today.
 

@@ -5,7 +5,7 @@
 
   * §1 defect 4, mark-copy protection: a row that used a copy of ONE mark is protected. `cover_safe`: an unprotected row has
     only routes that the FLOW row has too. Witness `copied`.
-  * §2 defect 3, target ports: a target is found INSIDE a block, so its demand is asked at each port. `target_exact`,
+  * §10.3 defect 3, target ports (withdrawn, "one graph" of OneGraph.lean replaces it): a target is found INSIDE a block, so its demand is asked at each port. `target_exact`,
     `target_extends`. Witness `forever5`.
   * §3 defect 2, loop readers (NOT proposed): a loop drops a value only if no chain of its saved rows brings it to a reader.
     `drop_safe`, `keep_extends`. Witness `loop5`.

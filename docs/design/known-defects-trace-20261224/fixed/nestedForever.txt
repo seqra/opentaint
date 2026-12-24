@@ -1,0 +1,549 @@
+RESULT nestedForever end=NO_DEMAND_EDGE run=9 status=COMPLETE report=[observeBelow:confirmed]
+
+== run 1 FORWARD limit=1
+BLOCK_START nestedForever in=-1 ZERO
+BLOCK_START nestedForever in=10 ZERO
+BLOCK_START nestedForever in=10 v10.* (FLOW)
+BLOCK_START nestedForever in=10 v10.* (T)
+BLOCK_START nestedForever in=11 ZERO
+BLOCK_START nestedForever in=11 v10.* (FLOW)
+BLOCK_START nestedForever in=14 ZERO
+BLOCK_START nestedForever in=14 v10.* (FLOW)
+BLOCK_START nestedForever in=14 v10.* (T)
+BLOCK_START nestedForever in=17 ZERO
+BLOCK_START nestedForever in=17 v10.* (FLOW)
+BLOCK_START nestedForever in=17 v10.* (T)
+BLOCK_START nestedForever in=20 ZERO
+BLOCK_START nestedForever in=6 ZERO
+BLOCK_START nestedForever in=6 v10.* (FLOW)
+BLOCK_START nestedForever in=6 v10.* (T)
+ADDED fill4 N/N ZERO   from nestedForever:427 ZERO
+ADDED observeBelow N/N ZERO   from nestedForever:428 ZERO
+ADDED observeBelow N/N arg0.* (FLOW)   from nestedForever:428 v10.* (FLOW)
+ADDED observeBelow D/D arg0.* (T)   from nestedForever:428 v10.* (T)
+ADDED other N/N ZERO   from nestedForever:428 ZERO
+ADDED <init> N/N ZERO   from nestedForever:426 ZERO
+START <init> ZERO
+START fill4 ZERO
+START nestedForever ZERO
+START observeBelow ZERO
+START observeBelow arg0.* (FLOW)
+START other ZERO
+-- facts in nestedForever
+  [0 L426] x = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L426] x.<init>()
+      ZERO -> N ZERO
+  [2 L427] test.samples.bidi.KnownDefectsSample.fill4(x)
+      ZERO -> N ZERO
+  [3 L428] i = 0
+      ZERO -> N ZERO
+  [4 L428] %3 = n
+      ZERO -> N ZERO
+  [5 L428] i = i
+      ZERO -> N ZERO
+  [6 L428] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [7 L428] if (%5 >= %3)
+      ZERO -> N ZERO
+  [8 L428] %6 = test.samples.bidi.KnownDefectsSample.other(%5)
+      ZERO -> N ZERO
+  [9 L428] if (%6 <= 5)
+      ZERO -> N ZERO
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      ZERO -> N ZERO
+      v10.* (FLOW) -> N v10.* (FLOW)
+      v10.* (T) -> D v10.* (T)
+  [11 L428] goto JIRInstRef(index=10)
+      ZERO -> N ZERO
+  [12 L428] i = %5 + 1
+      ZERO -> N ZERO
+  [13 L428] i = %8
+      ZERO -> N ZERO
+  [14 L428] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [15 L429] return
+      ZERO -> N ZERO
+  [16 L-1] method enter
+      ZERO -> N ZERO
+  [17 L-1] method exit
+      ZERO -> N ZERO
+-- facts in other
+  [0 L334] return n
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+  [2 L-1] method exit
+      ZERO -> N ZERO
+-- facts in fill4
+  [0 L67] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+  [2 L-1] method exit
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observeBelow
+  [0 L215] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW <init> ZERO -> N ZERO
+ROW fill4 ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+ROW observeBelow ZERO -> N ZERO
+ROW observeBelow arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW other ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+BLOCK_HANDOFF nestedForever in=10 port=-2 v10.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=14 port=-2 v10.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=17 port=-2 v10.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=6 port=-2 v10.* (T) -> DemandTarget
+BLOCK_ROW nestedForever in=-1 out=6 ZERO -> D v10.f.[any] (T)
+BLOCK_ROW nestedForever in=-1 out=6 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=10 out=13 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=10 out=13 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=10 out=14 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=10 out=14 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=11 out=17 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=11 out=17 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=14 out=13 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=14 out=13 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=14 out=14 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=14 out=14 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=17 out=10 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=17 out=10 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=17 out=11 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=17 out=11 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=17 out=13 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=17 out=13 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=17 out=17 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=17 out=17 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=17 out=20 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=20 out=-2 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=6 out=10 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=6 out=10 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=6 out=11 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=6 out=11 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=6 out=13 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=6 out=13 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=6 out=17 ZERO -> N ZERO
+BLOCK_ROW nestedForever in=6 out=17 v10.* (FLOW) -> N v10.* (FLOW)
+BLOCK_ROW nestedForever in=6 out=20 ZERO -> N ZERO
+BLOCK_TARGET nestedForever in=10 v10.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=14 v10.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=17 v10.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=6 v10.* (T) -> DemandTarget
+APPLY nestedForever current observeBelow: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY nestedForever current observeBelow: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
+COVERED nestedForever v10.* (T) -> D v10.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@13411a1, method=test.samples.bidi.KnownDefectsSample#nestedForever(int), context=test.samples.bidi.KnownDefectsSample#nestedForever(int) [{}], statement=test.samples.bidi
+
+== run 2 BACKWARD limit=1
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=10), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=14), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=17), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=-1), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedForever in=13 ZERO
+BLOCK_START nestedForever in=14 ZERO
+BLOCK_START nestedForever in=17 ZERO
+BLOCK_START nestedForever in=20 ZERO
+BLOCK_START nestedForever in=6 v10.f.* (T)
+START nestedForever ZERO
+-- facts in nestedForever
+  [0 L426] x = new test.samples.bidi.KnownDefectsSample.Obj
+      v10.f.* (T) -> D ZERO
+  [1 L426] x.<init>()
+      v10.f.* (T) -> D ZERO
+  [2 L427] test.samples.bidi.KnownDefectsSample.fill4(x)
+      v10.f.* (T) -> D v10.f.* (T)
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      ZERO -> N ZERO
+  [11 L428] goto JIRInstRef(index=10)
+      ZERO -> N ZERO
+  [16 L-1] method enter
+      v10.f.* (T) -> D ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+HANDOFF nestedForever ZERO -> N ZERO
+BLOCK_HANDOFF nestedForever in=6 port=-1 v10.f.* (T) -> DemandTarget
+BLOCK_ROW nestedForever in=13 out=10 ZERO -> D v10.[any] (T)
+BLOCK_ROW nestedForever in=13 out=10 ZERO -> N v10.$ (T)
+BLOCK_ROW nestedForever in=13 out=14 ZERO -> D v10.[any] (T)
+BLOCK_ROW nestedForever in=13 out=14 ZERO -> N v10.$ (T)
+BLOCK_ROW nestedForever in=13 out=17 ZERO -> D v10.[any] (T)
+BLOCK_ROW nestedForever in=13 out=17 ZERO -> N v10.$ (T)
+BLOCK_ROW nestedForever in=13 out=6 ZERO -> D v10.[any] (T)
+BLOCK_ROW nestedForever in=13 out=6 ZERO -> N v10.$ (T)
+BLOCK_ROW nestedForever in=14 out=10 ZERO -> D v10.[any] (T)
+BLOCK_ROW nestedForever in=14 out=10 ZERO -> N v10.$ (T)
+BLOCK_ROW nestedForever in=14 out=14 ZERO -> D v10.[any] (T)
+BLOCK_ROW nestedForever in=14 out=14 ZERO -> N v10.$ (T)
+BLOCK_ROW nestedForever in=6 out=-1 v10.f.* (T) -> D ZERO
+BLOCK_TARGET nestedForever in=6 v10.f.* (T) -> DemandTarget
+NO_EXIT_DEMAND nestedForever ZERO -> N ZERO
+SOURCE_HIT nestedForever:427 ZERO -> arg0.f.f.f.f.$ (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#nestedForever(int) [{}], statement=test.samples.bidi.KnownDefectsSample.fill4(x), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=arg(0), path=[0, 0, 0, 0], tail=E
+
+== run 3 FORWARD limit=2
+BLOCK_CONTROL nestedForever in=-1 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-1 (PortId(ordinal=6), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=17 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=17 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedForever in=-1 ZERO
+BLOCK_START nestedForever in=10 v10.f.* (T)
+BLOCK_START nestedForever in=14 v10.f.* (T)
+BLOCK_START nestedForever in=17 v10.f.* (T)
+BLOCK_START nestedForever in=6 v10.f.* (T)
+START nestedForever ZERO
+-- facts in nestedForever
+  [0 L426] x = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L426] x.<init>()
+      ZERO -> N ZERO
+  [2 L427] test.samples.bidi.KnownDefectsSample.fill4(x)
+      ZERO -> N ZERO
+  [3 L428] i = 0
+      ZERO -> N ZERO
+  [4 L428] %3 = n
+      ZERO -> N ZERO
+  [5 L428] i = i
+      ZERO -> N ZERO
+  [6 L428] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      v10.f.* (T) -> D v10.f.* (T)
+  [16 L-1] method enter
+      ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+BLOCK_HANDOFF nestedForever in=10 port=-2 v10.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=14 port=-2 v10.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=17 port=-2 v10.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=6 port=-2 v10.f.* (T) -> DemandTarget
+BLOCK_ROW nestedForever in=-1 out=6 ZERO -> D v10.f.f.[any] (T)
+BLOCK_TARGET nestedForever in=10 v10.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=14 v10.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=17 v10.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=6 v10.f.* (T) -> DemandTarget
+APPLY nestedForever block-same in=10 out=13: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=10 out=14: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=11 out=17: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=13: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=14: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=10: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=11: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=13: input D v10.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=17: input D v10.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=10: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=11: input D v10.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=13: input D v10.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=17: input D v10.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever same observeBelow: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+NO_EXIT_DEMAND nestedForever ZERO -> N ZERO
+NO_EXIT_DEMAND nestedForever v10.f.* (T) -> D v10.f.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@13411a1, method=test.samples.bidi.KnownDefectsSample#nestedForever(int), context=test.samples.bidi.KnownDefectsSample#nestedForever(int) [{}], statement=test.samples.bidi
+
+== run 4 BACKWARD limit=3
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=10), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=14), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=17), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=-1), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedForever in=13 ZERO
+BLOCK_START nestedForever in=14 ZERO
+BLOCK_START nestedForever in=17 ZERO
+BLOCK_START nestedForever in=20 ZERO
+BLOCK_START nestedForever in=6 v10.f.f.* (T)
+START nestedForever ZERO
+-- facts in nestedForever
+  [0 L426] x = new test.samples.bidi.KnownDefectsSample.Obj
+      v10.f.f.* (T) -> D ZERO
+  [1 L426] x.<init>()
+      v10.f.f.* (T) -> D ZERO
+  [2 L427] test.samples.bidi.KnownDefectsSample.fill4(x)
+      v10.f.f.* (T) -> D v10.f.f.* (T)
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      ZERO -> N ZERO
+  [11 L428] goto JIRInstRef(index=10)
+      ZERO -> N ZERO
+  [16 L-1] method enter
+      v10.f.f.* (T) -> D ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+HANDOFF nestedForever ZERO -> N ZERO
+BLOCK_HANDOFF nestedForever in=6 port=-1 v10.f.f.* (T) -> DemandTarget
+BLOCK_ROW nestedForever in=13 out=10 ZERO -> D v10.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=14 ZERO -> D v10.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=17 ZERO -> D v10.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=6 ZERO -> D v10.f.[any] (T)
+BLOCK_ROW nestedForever in=14 out=10 ZERO -> D v10.f.[any] (T)
+BLOCK_ROW nestedForever in=14 out=14 ZERO -> D v10.f.[any] (T)
+BLOCK_ROW nestedForever in=6 out=-1 v10.f.f.* (T) -> D ZERO
+BLOCK_TARGET nestedForever in=6 v10.f.f.* (T) -> DemandTarget
+NO_EXIT_DEMAND nestedForever ZERO -> N ZERO
+NO_EXIT_DEMAND nestedForever ZERO -> N v10.$ (T)
+SOURCE_HIT nestedForever:427 ZERO -> arg0.f.f.f.f.$ (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#nestedForever(int) [{}], statement=test.samples.bidi.KnownDefectsSample.fill4(x), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=arg(0), path=[0, 0, 0, 0], tail=E
+
+== run 5 FORWARD limit=4
+BLOCK_CONTROL nestedForever in=-1 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-1 (PortId(ordinal=6), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=17 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedForever in=-1 ZERO
+BLOCK_START nestedForever in=10 v10.f.f.* (T)
+BLOCK_START nestedForever in=14 v10.f.f.* (T)
+BLOCK_START nestedForever in=17 v10.f.f.* (T)
+BLOCK_START nestedForever in=6 v10.f.f.* (T)
+START nestedForever ZERO
+-- facts in nestedForever
+  [0 L426] x = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L426] x.<init>()
+      ZERO -> N ZERO
+  [2 L427] test.samples.bidi.KnownDefectsSample.fill4(x)
+      ZERO -> N ZERO
+  [3 L428] i = 0
+      ZERO -> N ZERO
+  [4 L428] %3 = n
+      ZERO -> N ZERO
+  [5 L428] i = i
+      ZERO -> N ZERO
+  [6 L428] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      v10.f.f.* (T) -> D v10.f.f.* (T)
+  [16 L-1] method enter
+      ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+BLOCK_HANDOFF nestedForever in=10 port=-2 v10.f.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=14 port=-2 v10.f.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=17 port=-2 v10.f.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=6 port=-2 v10.f.f.* (T) -> DemandTarget
+BLOCK_ROW nestedForever in=-1 out=6 ZERO -> D v10.f.f.f.[any] (T)
+BLOCK_TARGET nestedForever in=10 v10.f.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=14 v10.f.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=17 v10.f.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=6 v10.f.f.* (T) -> DemandTarget
+APPLY nestedForever block-same in=10 out=13: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=10 out=14: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=11 out=17: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=13: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=14: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=10: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=11: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=13: input D v10.f.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=17: input D v10.f.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=10: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=11: input D v10.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=13: input D v10.f.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=17: input D v10.f.f.f.[any] (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever same observeBelow: input D arg0.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.* (T)
+NO_EXIT_DEMAND nestedForever ZERO -> N ZERO
+NO_EXIT_DEMAND nestedForever v10.f.f.* (T) -> D v10.f.f.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@13411a1, method=test.samples.bidi.KnownDefectsSample#nestedForever(int), context=test.samples.bidi.KnownDefectsSample#nestedForever(int) [{}], statement=test.samples.bidi
+
+== run 6 BACKWARD limit=5
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=10), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=14), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=17), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=-1), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedForever in=13 ZERO
+BLOCK_START nestedForever in=14 ZERO
+BLOCK_START nestedForever in=17 ZERO
+BLOCK_START nestedForever in=20 ZERO
+BLOCK_START nestedForever in=6 v10.f.f.f.* (T)
+START nestedForever ZERO
+-- facts in nestedForever
+  [0 L426] x = new test.samples.bidi.KnownDefectsSample.Obj
+      v10.f.f.f.* (T) -> D ZERO
+  [1 L426] x.<init>()
+      v10.f.f.f.* (T) -> D ZERO
+  [2 L427] test.samples.bidi.KnownDefectsSample.fill4(x)
+      v10.f.f.f.* (T) -> D v10.f.f.f.* (T)
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      ZERO -> N ZERO
+  [11 L428] goto JIRInstRef(index=10)
+      ZERO -> N ZERO
+  [16 L-1] method enter
+      v10.f.f.f.* (T) -> D ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+HANDOFF nestedForever ZERO -> N ZERO
+BLOCK_HANDOFF nestedForever in=6 port=-1 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_ROW nestedForever in=13 out=10 ZERO -> D v10.f.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=14 ZERO -> D v10.f.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=17 ZERO -> D v10.f.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=6 ZERO -> D v10.f.f.[any] (T)
+BLOCK_ROW nestedForever in=14 out=10 ZERO -> D v10.f.f.[any] (T)
+BLOCK_ROW nestedForever in=14 out=14 ZERO -> D v10.f.f.[any] (T)
+BLOCK_ROW nestedForever in=6 out=-1 v10.f.f.f.* (T) -> D ZERO
+BLOCK_TARGET nestedForever in=6 v10.f.f.f.* (T) -> DemandTarget
+NO_EXIT_DEMAND nestedForever ZERO -> N ZERO
+NO_EXIT_DEMAND nestedForever ZERO -> N v10.$ (T)
+SOURCE_HIT nestedForever:427 ZERO -> arg0.f.f.f.f.$ (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#nestedForever(int) [{}], statement=test.samples.bidi.KnownDefectsSample.fill4(x), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=arg(0), path=[0, 0, 0, 0], tail=E
+
+== run 7 FORWARD limit=6
+BLOCK_CONTROL nestedForever in=-1 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-1 (PortId(ordinal=6), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=17 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedForever in=-1 ZERO
+BLOCK_START nestedForever in=10 v10.f.f.f.* (T)
+BLOCK_START nestedForever in=14 v10.f.f.f.* (T)
+BLOCK_START nestedForever in=17 v10.f.f.f.* (T)
+BLOCK_START nestedForever in=6 v10.f.f.f.* (T)
+START nestedForever ZERO
+-- facts in nestedForever
+  [0 L426] x = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L426] x.<init>()
+      ZERO -> N ZERO
+  [2 L427] test.samples.bidi.KnownDefectsSample.fill4(x)
+      ZERO -> N ZERO
+  [3 L428] i = 0
+      ZERO -> N ZERO
+  [4 L428] %3 = n
+      ZERO -> N ZERO
+  [5 L428] i = i
+      ZERO -> N ZERO
+  [6 L428] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      v10.f.f.f.* (T) -> D v10.f.f.f.* (T)
+  [16 L-1] method enter
+      ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+BLOCK_HANDOFF nestedForever in=10 port=-2 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=14 port=-2 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=17 port=-2 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedForever in=6 port=-2 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_ROW nestedForever in=-1 out=6 ZERO -> N v10.f.f.f.f.$ (T)
+BLOCK_TARGET nestedForever in=10 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=14 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=17 v10.f.f.f.* (T) -> DemandTarget
+BLOCK_TARGET nestedForever in=6 v10.f.f.f.* (T) -> DemandTarget
+APPLY nestedForever block-same in=10 out=13: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=10 out=14: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=11 out=17: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=13: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=14: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=10: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=11: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=13: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=17: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=10: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=11: input D v10.f.f.f.* (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=13: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=17: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever same observeBelow: input D arg0.f.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.* (T)
+NO_EXIT_DEMAND nestedForever ZERO -> N ZERO
+NO_EXIT_DEMAND nestedForever v10.f.f.f.* (T) -> D v10.f.f.f.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@13411a1, method=test.samples.bidi.KnownDefectsSample#nestedForever(int), context=test.samples.bidi.KnownDefectsSample#nestedForever(int) [{}], statement=test.samples.bidi
+
+== run 8 BACKWARD limit=7
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=10), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=14), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=17), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedForever in=-2 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_START nestedForever in=13 ZERO
+BLOCK_START nestedForever in=14 ZERO
+BLOCK_START nestedForever in=17 ZERO
+BLOCK_START nestedForever in=20 ZERO
+START nestedForever ZERO
+-- facts in nestedForever
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      ZERO -> N ZERO
+  [11 L428] goto JIRInstRef(index=10)
+      ZERO -> N ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observer (DEMAND)
+HANDOFF nestedForever ZERO -> N ZERO
+BLOCK_ROW nestedForever in=13 out=10 ZERO -> D v10.f.f.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=14 ZERO -> D v10.f.f.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=17 ZERO -> D v10.f.f.f.[any] (T)
+BLOCK_ROW nestedForever in=13 out=6 ZERO -> D v10.f.f.f.[any] (T)
+BLOCK_ROW nestedForever in=14 out=10 ZERO -> D v10.f.f.f.[any] (T)
+BLOCK_ROW nestedForever in=14 out=14 ZERO -> D v10.f.f.f.[any] (T)
+NO_EXIT_DEMAND nestedForever ZERO -> N ZERO
+NO_EXIT_DEMAND nestedForever ZERO -> N v10.$ (T)
+
+== run 9 FORWARD limit=8
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=10 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=14 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=17 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL nestedForever in=6 (PortId(ordinal=13), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(10), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedForever in=10 v10.f.f.f.f.$ (T)
+BLOCK_START nestedForever in=14 v10.f.f.f.f.$ (T)
+BLOCK_START nestedForever in=17 v10.f.f.f.f.$ (T)
+BLOCK_START nestedForever in=6 v10.f.f.f.f.$ (T)
+START nestedForever ZERO
+-- facts in nestedForever
+  [10 L428] test.samples.bidi.KnownDefectsSample.observeBelow(%10)
+      v10.f.f.f.f.$ (T) -> N v10.f.f.f.f.$ (T)
+ROW nestedForever ZERO -> N ZERO
+TARGET nestedForever ZERO -> observeBelow
+BLOCK_TARGET nestedForever in=10 v10.f.f.f.f.$ (T) -> NormalTarget
+BLOCK_TARGET nestedForever in=14 v10.f.f.f.f.$ (T) -> NormalTarget
+BLOCK_TARGET nestedForever in=17 v10.f.f.f.f.$ (T) -> NormalTarget
+BLOCK_TARGET nestedForever in=6 v10.f.f.f.f.$ (T) -> NormalTarget
+APPLY nestedForever block-same in=-1 out=6: input N ZERO, row ZERO => N v10.f.f.f.f.$ (T)
+APPLY nestedForever block-same in=10 out=13: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=10 out=14: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=11 out=17: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=13: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=14 out=14: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=10: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=11: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=13: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=17 out=17: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=10: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=11: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=13: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever block-same in=6 out=17: input N v10.f.f.f.f.$ (T), row v10.* (FLOW) => N v10.* (FLOW)
+APPLY nestedForever same observeBelow: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
+NO_EXIT_DEMAND nestedForever v10.f.f.f.f.$ (T) -> N v10.f.f.f.f.$ (T)

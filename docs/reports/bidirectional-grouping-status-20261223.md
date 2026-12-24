@@ -28,7 +28,7 @@ It must land together with [own answers](../../spec/known-defect-fixes.md#1-own-
 
 **The gain depends on the project.** With all rules of the proposal, the sixth run of Stirling-PDF went from
 113.8 to 7.3 seconds in a whole launch, with the same findings. Conductor has [no clear
-gain](../../spec/known-defect-fixes.md#114-suites-and-projects), and it does not complete in any mode.
+gain](../../spec/known-defect-fixes.md#124-suites-and-projects), and it does not complete in any mode.
 
 With the proposal, grouping can still [delay a flow by one pair of
 runs](../../spec/known-defect-fixes.md#66-limits): 2 of the 2,044 programs need F7 in place of F5.
@@ -85,7 +85,7 @@ payload counts as a removal and an addition.
 Most of the saving came from grouping **distinct paths** at unresolved
 passes. All 491 final controller cells and all 102 project targets
 matched. The timers cover instrumented B6 replays in a shared JVM. Whole launches are in the
-[proposal](../../spec/known-defect-fixes.md#114-suites-and-projects).
+[proposal](../../spec/known-defect-fixes.md#124-suites-and-projects).
 [F7 has a separate loop cost](bidirectional-tree-causes-20261222.md#stirling-pdf-has-two-different-late-workloads).
 
 ## 2. What blocks grouping
@@ -218,7 +218,7 @@ FLOW row, not the start rule. It adds no start and no hand-off cover.
 Alone it does not converge on OWASP Benchmark, so it needs a [second
 rule](bidirectional-star-entry-region-20261223.md#rule-2-the-hand-off-cover-for-protected-rows)
 at the hand-off. It covered all cases of the first search. A later search
-found programs that it [still loses](../../spec/known-defect-fixes.md#92-new-starts-below-a-star-entry).
+found programs that it [still loses](../../spec/known-defect-fixes.md#102-new-starts-below-a-star-entry).
 
 **The earlier experiments.** Allowing exact descendants
 at C2 and C5 required [separate handoff keys for STAR and EXACT](bidirectional-star-grouping-20261223.md#can-the-parent-alone-serve-the-original-example).
@@ -248,7 +248,7 @@ shape of that test. I found no program with JVM rule forms that needs it.
    [eight known defects](../design/known-defects-trace-20261224.md), and grouping with the FLOW publication fix as the last landing.
    Until mark kinds and own answers are in the engine, grouping can lose a confirmed result.
 2. Decide if a result that comes one pair of runs later is acceptable. If F11 is the last run, it can stay provisional.
-3. After the other rules are in the engine, run the [gates for grouping](../../spec/known-defect-fixes.md#12-if-it-is-approved) on whole projects:
+3. After the other rules are in the engine, run the [gates for grouping](../../spec/known-defect-fixes.md#13-if-it-is-approved) on whole projects:
    the same results, time and peak memory of each run.
 
 An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)

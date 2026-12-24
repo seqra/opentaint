@@ -6,7 +6,7 @@ import ApSpec.MustCoverApply
 /-! # ALTERNATIVE: the starts of a concrete STAR entry (RT1) and the hand-off cover of protected rows (HZ1-P)
 
   The first proposal for defect 1 had these two rules. spec/known-defect-fixes.md now repairs the FLOW row (§4,
-  `FlowRootExclusion.lean`) and keeps these rules as a rejected alternative (§8.2). The engine does not have them.
+  `FlowRootExclusion.lean`) and keeps these rules as a rejected alternative (§10.2). The engine does not have them.
 
   RT1 IS INCOMPLETE: it starts after run 2, but B2 has the same hole at the entry (`region_misses_run2`).
 
@@ -386,7 +386,7 @@ theorem h3_star_case : soundS false false rcF deepFact (.copy [] [] [] false) = 
     soundS true false rcF deepFact (.copy [] [] [] false) = true := by decide +kernel
 
 /-- WITNESS: in B2 the fact `x.[any](T)` D at the entry `x.*(T)` still gives the start `x.$(T)` only. A reset in the callee then
-    loses each field below `x`. The program is in spec/known-defect-fixes.md §8.2. -/
+    loses each field below `x`. The program is in spec/known-defect-fixes.md §10.2. -/
 theorem region_misses_run2 :
     let policy : Policy := ⟨2, 1, .B, Catalog.plain⟩
     let added : Fact := ⟨⟨bX, [], .any (some .rw), .conc mT, []⟩, .D⟩

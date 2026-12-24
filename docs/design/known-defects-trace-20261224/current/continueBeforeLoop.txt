@@ -1,0 +1,220 @@
+RESULT continueBeforeLoop end=NO_DEMAND_EDGE run=3 status=COMPLETE report=[]
+
+== run 1 FORWARD limit=1
+BLOCK_START continueBeforeLoop in=-1 ZERO
+BLOCK_START continueBeforeLoop in=1 ZERO
+BLOCK_START continueBeforeLoop in=11 ZERO
+BLOCK_START continueBeforeLoop in=11 v7.* (FLOW)
+BLOCK_START continueBeforeLoop in=14 ZERO
+BLOCK_START continueBeforeLoop in=14 v7.* (FLOW)
+BLOCK_START continueBeforeLoop in=17 ZERO
+BLOCK_START continueBeforeLoop in=17 v7.* (FLOW)
+BLOCK_START continueBeforeLoop in=20 ZERO
+BLOCK_START continueBeforeLoop in=21 ZERO
+BLOCK_START continueBeforeLoop in=21 v7.* (FLOW)
+BLOCK_START continueBeforeLoop in=8 ZERO
+BLOCK_START continueBeforeLoop in=8 v7.* (FLOW)
+ADDED observeH D/D arg0.h.[any] (T)   from continueBeforeLoop:394 ZERO
+ADDED observeH N/N ZERO   from continueBeforeLoop:394 ZERO
+ADDED other N/N ZERO   from continueBeforeLoop:393 ZERO
+ADDED other N/N ZERO   from continueBeforeLoop:394 ZERO
+ADDED other N/N ZERO   from continueBeforeLoop:395 ZERO
+ADDED other N/N ZERO   from continueBeforeLoop:395 ZERO
+ADDED sourceHF N/N ZERO   from continueBeforeLoop:394 ZERO
+ADDED <init> N/N ZERO   from sourceHF:110 ZERO
+START <init> ZERO
+START continueBeforeLoop ZERO
+START observeH ZERO
+START observeH arg0.* (FLOW)
+START other ZERO
+START sourceHF ZERO
+-- facts in continueBeforeLoop
+  [0 L393] %0 = n
+      ZERO -> N ZERO
+  [1 L393] goto JIRInstRef(index=2)
+      ZERO -> N ZERO
+  [2 L393] %1 = test.samples.bidi.KnownDefectsSample.other(%0)
+      ZERO -> N ZERO
+  [3 L393] if (%1 <= 5)
+      ZERO -> N ZERO
+  [4 L394] %2 = test.samples.bidi.KnownDefectsSample.other(%0)
+      ZERO -> N ZERO
+  [5 L394] %3 = %0
+      ZERO -> N ZERO
+  [6 L394] if (%2 <= 4)
+      ZERO -> N ZERO
+  [7 L394] x = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+      v7.* (FLOW) -> N v7.* (FLOW)
+  [8 L394] test.samples.bidi.KnownDefectsSample.observeH(x)
+      ZERO -> D v7.h.[any] (T)
+      ZERO -> N ZERO
+  [9 L394] goto JIRInstRef(index=2)
+      ZERO -> N ZERO
+  [10 L395] %4 = test.samples.bidi.KnownDefectsSample.other(%3)
+      ZERO -> N ZERO
+  [11 L395] %0 = %3
+      ZERO -> N ZERO
+  [12 L395] if (%4 <= 3)
+      ZERO -> N ZERO
+  [13 L395] %5 = test.samples.bidi.KnownDefectsSample.other(%3)
+      ZERO -> N ZERO
+  [14 L395] goto JIRInstRef(index=10)
+      ZERO -> N ZERO
+  [15 L397] return
+      ZERO -> N ZERO
+  [16 L-1] method enter
+      ZERO -> N ZERO
+  [17 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observeH
+  [0 L221] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in sourceHF
+  [0 L110] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L110] %0.<init>()
+      ZERO -> N ZERO
+  [2 L110] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in other
+  [0 L334] return n
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+  [2 L-1] method exit
+      ZERO -> N ZERO
+ROW <init> ZERO -> N ZERO
+ROW continueBeforeLoop ZERO -> N ZERO
+ROW observeH ZERO -> N ZERO
+ROW observeH arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW other ZERO -> N ZERO
+ROW sourceHF ZERO -> N ZERO
+TARGET continueBeforeLoop ZERO -> observer (DEMAND)
+BLOCK_HANDOFF continueBeforeLoop in=1 port=-2 ZERO -> DemandTarget
+BLOCK_HANDOFF continueBeforeLoop in=11 port=-2 ZERO -> DemandTarget
+BLOCK_HANDOFF continueBeforeLoop in=14 port=-2 ZERO -> DemandTarget
+BLOCK_ROW continueBeforeLoop in=-1 out=1 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=1 out=11 ZERO -> D v7.h.[any] (T)
+BLOCK_ROW continueBeforeLoop in=1 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=1 out=14 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=1 out=20 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=1 out=8 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=11 ZERO -> D v7.h.[any] (T)
+BLOCK_ROW continueBeforeLoop in=11 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=11 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=11 out=14 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=14 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=11 out=20 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=8 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=8 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=14 out=11 ZERO -> D v7.h.[any] (T)
+BLOCK_ROW continueBeforeLoop in=14 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=14 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=14 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=14 out=20 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=8 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=8 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=17 out=17 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=17 out=17 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=17 out=21 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=17 out=21 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=20 out=-2 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=20 out=20 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=21 out=21 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=21 out=21 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=8 out=17 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=8 out=17 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_ROW continueBeforeLoop in=8 out=21 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=8 out=21 v7.* (FLOW) -> N v7.* (FLOW)
+BLOCK_TARGET continueBeforeLoop in=1 ZERO -> DemandTarget
+BLOCK_TARGET continueBeforeLoop in=11 ZERO -> DemandTarget
+BLOCK_TARGET continueBeforeLoop in=14 ZERO -> DemandTarget
+APPLY continueBeforeLoop current observeH: input D arg0.h.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.[any] (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@1bb2641e, method=test.samples.bidi.KnownDefectsSample#continueBeforeLoop(int), context=test.samples.bidi.KnownDefectsSample#continueBeforeLoop(int) [{}], statement=test.s
+
+== run 2 BACKWARD limit=1
+BLOCK_CONTROL continueBeforeLoop in=-2 (PortId(ordinal=1), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=-2 (PortId(ordinal=11), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=-2 (PortId(ordinal=14), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=11 (PortId(ordinal=1), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(7), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=11 (PortId(ordinal=11), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(7), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=11 (PortId(ordinal=14), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(7), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START continueBeforeLoop in=11 ZERO
+BLOCK_START continueBeforeLoop in=14 ZERO
+BLOCK_START continueBeforeLoop in=20 ZERO
+START continueBeforeLoop ZERO
+-- facts in continueBeforeLoop
+  [2 L393] %1 = test.samples.bidi.KnownDefectsSample.other(%0)
+      ZERO -> N ZERO
+  [3 L393] if (%1 <= 5)
+      ZERO -> N ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW continueBeforeLoop ZERO -> N ZERO
+HANDOFF continueBeforeLoop ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=1 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=14 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=14 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=20 out=1 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=20 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=20 out=14 ZERO -> N ZERO
+
+== run 3 FORWARD limit=2
+BLOCK_CONTROL continueBeforeLoop in=1 (PortId(ordinal=11), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=1 (PortId(ordinal=20), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=11 (PortId(ordinal=11), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=11 (PortId(ordinal=20), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=14 (PortId(ordinal=11), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=14 (PortId(ordinal=14), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL continueBeforeLoop in=14 (PortId(ordinal=20), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_START continueBeforeLoop in=1 ZERO
+BLOCK_START continueBeforeLoop in=11 ZERO
+BLOCK_START continueBeforeLoop in=14 ZERO
+START continueBeforeLoop ZERO
+-- facts in continueBeforeLoop
+  [2 L393] %1 = test.samples.bidi.KnownDefectsSample.other(%0)
+      ZERO -> N ZERO
+  [3 L393] if (%1 <= 5)
+      ZERO -> N ZERO
+  [4 L394] %2 = test.samples.bidi.KnownDefectsSample.other(%0)
+      ZERO -> N ZERO
+  [5 L394] %3 = %0
+      ZERO -> N ZERO
+  [6 L394] if (%2 <= 4)
+      ZERO -> N ZERO
+  [7 L394] x = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [8 L394] test.samples.bidi.KnownDefectsSample.observeH(x)
+      ZERO -> N ZERO
+  [9 L394] goto JIRInstRef(index=2)
+      ZERO -> N ZERO
+ROW continueBeforeLoop ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=1 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=1 out=20 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=11 out=20 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=11 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=14 ZERO -> N ZERO
+BLOCK_ROW continueBeforeLoop in=14 out=20 ZERO -> N ZERO
+NO_EXIT_DEMAND continueBeforeLoop ZERO -> N ZERO

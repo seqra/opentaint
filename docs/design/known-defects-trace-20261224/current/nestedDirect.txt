@@ -1,0 +1,174 @@
+RESULT nestedDirect end=NO_DEMAND_EDGE run=3 status=COMPLETE report=[]
+
+== run 1 FORWARD limit=1
+BLOCK_START nestedDirect in=-1 ZERO
+BLOCK_START nestedDirect in=14 ZERO
+BLOCK_START nestedDirect in=14 v3.* (FLOW)
+BLOCK_START nestedDirect in=14 v3.* (T)
+BLOCK_START nestedDirect in=17 ZERO
+BLOCK_START nestedDirect in=17 v6.* (FLOW)
+BLOCK_START nestedDirect in=17 v6.* (T)
+BLOCK_START nestedDirect in=20 ZERO
+BLOCK_START nestedDirect in=21 ZERO
+BLOCK_START nestedDirect in=21 v3.* (FLOW)
+BLOCK_START nestedDirect in=5 ZERO
+BLOCK_START nestedDirect in=5 v3.* (FLOW)
+BLOCK_START nestedDirect in=5 v3.* (T)
+BLOCK_START nestedDirect in=9 ZERO
+BLOCK_START nestedDirect in=9 v6.* (FLOW)
+BLOCK_START nestedDirect in=9 v6.* (T)
+ADDED fill4 N/N ZERO   from nestedDirect:370 ZERO
+ADDED observeBelow N/N ZERO   from nestedDirect:371 ZERO
+ADDED observeBelow N/N arg0.* (FLOW)   from nestedDirect:371 v6.* (FLOW)
+ADDED observeBelow D/D arg0.* (T)   from nestedDirect:371 v6.* (T)
+ADDED other N/N ZERO   from nestedDirect:371 ZERO
+ADDED other N/N ZERO   from nestedDirect:371 ZERO
+ADDED <init> N/N ZERO   from nestedDirect:369 ZERO
+START <init> ZERO
+START fill4 ZERO
+START nestedDirect ZERO
+START observeBelow ZERO
+START observeBelow arg0.* (FLOW)
+START other ZERO
+-- facts in nestedDirect
+  [0 L369] x = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L369] x.<init>()
+      ZERO -> N ZERO
+  [2 L370] test.samples.bidi.KnownDefectsSample.fill4(x)
+      ZERO -> N ZERO
+  [3 L370] %2 = n
+      ZERO -> N ZERO
+  [4 L370] x = x
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [5 L370] goto JIRInstRef(index=6)
+      ZERO -> N ZERO
+  [6 L371] %4 = test.samples.bidi.KnownDefectsSample.other(%2)
+      ZERO -> N ZERO
+  [7 L371] %5 = %2
+      ZERO -> N ZERO
+  [8 L371] x = %3
+      ZERO -> N ZERO
+      v3.* (FLOW) -> N v3.* (FLOW)
+  [9 L371] if (%4 <= 5)
+      ZERO -> N ZERO
+  [10 L371] %7 = test.samples.bidi.KnownDefectsSample.other(%5)
+      ZERO -> N ZERO
+  [11 L371] %2 = %5
+      ZERO -> N ZERO
+  [12 L371] x = %6
+      ZERO -> N ZERO
+      v6.* (FLOW) -> N v6.* (FLOW)
+      v6.* (T) -> D v6.* (T)
+  [13 L371] if (%7 <= 3)
+      ZERO -> N ZERO
+  [14 L371] test.samples.bidi.KnownDefectsSample.observeBelow(%6)
+      ZERO -> N ZERO
+      v6.* (FLOW) -> N v6.* (FLOW)
+      v6.* (T) -> D v6.* (T)
+  [15 L371] goto JIRInstRef(index=10)
+      ZERO -> N ZERO
+  [16 L372] return
+      ZERO -> N ZERO
+  [17 L-1] method enter
+      ZERO -> N ZERO
+  [18 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observeBelow
+  [0 L215] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in fill4
+  [0 L67] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+  [2 L-1] method exit
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in other
+  [0 L334] return n
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+  [2 L-1] method exit
+      ZERO -> N ZERO
+ROW <init> ZERO -> N ZERO
+ROW fill4 ZERO -> N ZERO
+ROW nestedDirect ZERO -> N ZERO
+ROW observeBelow ZERO -> N ZERO
+ROW observeBelow arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW other ZERO -> N ZERO
+TARGET nestedDirect ZERO -> observer (DEMAND)
+BLOCK_HANDOFF nestedDirect in=14 port=-2 v3.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedDirect in=17 port=-2 v6.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedDirect in=5 port=-2 v3.* (T) -> DemandTarget
+BLOCK_HANDOFF nestedDirect in=9 port=-2 v6.* (T) -> DemandTarget
+BLOCK_ROW nestedDirect in=-1 out=5 ZERO -> D v3.f.[any] (T)
+BLOCK_ROW nestedDirect in=-1 out=5 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=14 out=14 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=14 out=14 v3.* (FLOW) -> N v3.* (FLOW)
+BLOCK_ROW nestedDirect in=14 out=20 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=14 out=9 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=14 out=9 v3.* (FLOW) -> N v6.* (FLOW)
+BLOCK_ROW nestedDirect in=17 out=17 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=17 out=17 v6.* (FLOW) -> N v6.* (FLOW)
+BLOCK_ROW nestedDirect in=17 out=21 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=17 out=21 v6.* (FLOW) -> N v3.* (FLOW)
+BLOCK_ROW nestedDirect in=20 out=-2 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=20 out=20 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=21 out=21 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=21 out=21 v3.* (FLOW) -> N v3.* (FLOW)
+BLOCK_ROW nestedDirect in=5 out=14 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=5 out=14 v3.* (FLOW) -> N v3.* (FLOW)
+BLOCK_ROW nestedDirect in=5 out=20 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=5 out=9 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=5 out=9 v3.* (FLOW) -> N v6.* (FLOW)
+BLOCK_ROW nestedDirect in=9 out=17 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=9 out=17 v6.* (FLOW) -> N v6.* (FLOW)
+BLOCK_ROW nestedDirect in=9 out=21 ZERO -> N ZERO
+BLOCK_ROW nestedDirect in=9 out=21 v6.* (FLOW) -> N v3.* (FLOW)
+BLOCK_TARGET nestedDirect in=14 v3.* (T) -> DemandTarget
+BLOCK_TARGET nestedDirect in=17 v6.* (T) -> DemandTarget
+BLOCK_TARGET nestedDirect in=5 v3.* (T) -> DemandTarget
+BLOCK_TARGET nestedDirect in=9 v6.* (T) -> DemandTarget
+APPLY nestedDirect current observeBelow: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY nestedDirect current observeBelow: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
+COVERED nestedDirect v3.* (T) -> D v3.* (T)
+COVERED nestedDirect v6.* (T) -> D v3.* (T)
+COVERED nestedDirect v6.* (T) -> D v6.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@450d7a83, method=test.samples.bidi.KnownDefectsSample#nestedDirect(int), context=test.samples.bidi.KnownDefectsSample#nestedDirect(int) [{}], statement=test.samples.bidi.
+
+== run 2 BACKWARD limit=1
+BLOCK_CONTROL nestedDirect in=-2 (PortId(ordinal=14), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(3), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedDirect in=-2 (PortId(ordinal=17), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(6), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedDirect in=-2 (PortId(ordinal=5), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(3), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedDirect in=-2 (PortId(ordinal=9), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(6), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL nestedDirect in=5 (PortId(ordinal=-1), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(3), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START nestedDirect in=14 ZERO
+BLOCK_START nestedDirect in=20 ZERO
+START nestedDirect ZERO
+-- facts in nestedDirect
+  [19 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW nestedDirect ZERO -> N ZERO
+HANDOFF nestedDirect ZERO -> N ZERO
+NO_EXIT_DEMAND nestedDirect ZERO -> N ZERO
+
+== run 3 FORWARD limit=2
+START nestedDirect ZERO
+ROW nestedDirect ZERO -> N ZERO

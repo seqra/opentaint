@@ -1,10 +1,10 @@
-# Eight known defects of the bidirectional engine: facts inside the code
+# Ten known defects of the bidirectional engine: facts inside the code
 
 Date: 24 December 2026. Engine: `saloed/bidirectional` at `7678afb0f` (the two rules of 23 December are withdrawn).
 All programs are compiled Java, analyzed by the real JVM interpreter. No program uses pass grouping.
 Field limits: `1, 1, 2, 3, …, 14` for F1, B2, F3, B4, …, F15.
 
-**Result.** Five defects lose a real flow. Three defects repeat a demand forever in code without loops.
+**Result.** Seven defects lose a real flow. Three defects repeat a demand forever in code without loops.
 
 | # | Program | The engine now | Correct | What fails |
 | --- | --- | --- | --- | --- |
@@ -16,26 +16,29 @@ Field limits: `1, 1, 2, 3, …, 14` for F1, B2, F3, B4, …, F15.
 | [6](#6-the-same-end-with-two-entries) | `twoInspects` | run limit, confirmed | confirmed, no demand left | a DEMAND start beside a NORMAL start |
 | [7](#8-a-record-that-is-applied-to-a-smaller-fact) | `boxedTwice` | run limit, confirmed | confirmed, no demand left | a DEMAND result of a saved row beside a NORMAL result |
 | [8](#9-a-loop-before-an-exception) | `loop4Throw` | ends in F3, empty report | confirmed | the backward run does not enter the loop |
+| [9](#10-an-inner-loop-at-the-end-of-a-loop) | `nestedDirect` | ends in F3, empty report | confirmed | the backward run passes the empty region after the inner loop and leaves the outer loop |
+| [10](#11-a-continue-before-an-inner-loop) | `continueBeforeLoop` | ends in F3, empty report | confirmed | the backward run does not take the edge of `continue` as an entry |
 
 [Section 7](#7-what-rule-1-adds) traces `wrapped`. This program converges now. It repeats a demand only with rule 1,
 the first idea for defect 1.
 
-Defects 7 and 8 were found while the fixes for the others were tested.
+Defects 7 to 10 were found while the fixes for the others were tested.
 
-**Proposed fixes.** None of them is approved to land or in the engine. All of them are in [one proposal](../../spec/known-defect-fixes.md). It repairs the defects 1, 4, 5, 6, 7 and 8 as traced here.
-The rule for defect 2 (loop readers) finds the flow, but its cost explodes in some loops, so it is not proposed. `forever5` needs target ports and loop readers.
-Exit rows and target ports need nothing else. The other three belong together: mark kinds without own answers [makes programs endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end), and
+**Proposed fixes.** None of them is approved to land or in the engine. All of them are in [one proposal](../../spec/known-defect-fixes.md). It repairs the defects 1 and 4 to 10 as traced here.
+The rule for defect 2 (loop readers) finds the flow, but its cost explodes in some loops, so it is not proposed. `forever5` needs one graph and loop readers.
+Exit rows, region boundaries and one graph land first. The next three belong together: mark kinds without own answers [makes programs endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end), and
 own answers or mark-copy protection without mark kinds [loses other flows](../../spec/known-defect-fixes.md#53-why-it-comes-after-mark-kinds).
 The traces with the proposed rules are in the [raw files](known-defects-trace-20261224/README.md), folder `fixed`.
 
 | Defect | Proposal | Root cause in one sentence |
 | --- | --- | --- |
 | 1 | [mark kinds](../../spec/known-defect-fixes.md#4-mark-kinds): a kind for each excluded mark | a FLOW row excludes T in all locations, where the code removes T from one |
-| 2 | [loop readers](../../spec/known-defect-fixes.md#7-loop-readers-not-proposed) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
-| 3 | [target ports](../../spec/known-defect-fixes.md#3-target-ports) | the demand of an observer is asked at the normal exits, but the observer is inside the block |
+| 2 | [loop readers](../../spec/known-defect-fixes.md#8-loop-readers-not-proposed) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
+| 3 | [one graph](../../spec/known-defect-fixes.md#3-one-graph) | the backward graph has artificial edges from the loop to the exceptional exit, and the forward graph does not |
 | 4 | [mark-copy protection](../../spec/known-defect-fixes.md#5-mark-copy-protection) | a rule that copies one mark makes a route that the FLOW row does not have |
 | 5, 6, [7](#8-a-record-that-is-applied-to-a-smaller-fact) | [own answers](../../spec/known-defect-fixes.md#1-own-answers) | a precise fact gets a DEMAND copy of an answer that is known, or that belongs to another fact: from the start of another fact (6), or from a saved row with a wider premise (5, 7) |
 | [8](#9-a-loop-before-an-exception) | [exit rows](../../spec/known-defect-fixes.md#2-exit-rows) | the saved row of the block after the loop is stored at one port of the exceptional exit and searched at another |
+| [9](#10-an-inner-loop-at-the-end-of-a-loop), [10](#11-a-continue-before-an-inner-loop) | [region boundaries](../../spec/known-defect-fixes.md#7-region-boundaries) | the engine forgets that the repeat edge of a loop enters each region inside the loop |
 
 Defects 5, 6 and 7 have one common form: **a DEMAND copy of a fact that a NORMAL fact covers stays alive and asks for the
 same flow again.** In 6 a start makes the copy, in 5 and 7 a saved row. The program `wrapped` of
@@ -535,7 +538,7 @@ static void deep(Obj w) { observeHFF(w); }
 
 ## 7. What rule 1 adds
 
-> Rule 1 (RT1) is no longer proposed. It is an [alternative](../../spec/known-defect-fixes.md#92-new-starts-below-a-star-entry) in the spec.
+> Rule 1 (RT1) is no longer proposed. It is an [alternative](../../spec/known-defect-fixes.md#102-new-starts-below-a-star-entry) in the spec.
 
 Rule 1 gives a concrete STAR entry the starts of an `[any]` entry.
 It confirms `rendered` in F3:
@@ -709,13 +712,102 @@ throw new IllegalStateException(); // entered at port 18 (the edge from the exit
 
 For a normal exit the record is at port -2 and the backward run enters at port -2. So ZERO passes the block.
 
+## 10. An inner loop at the end of a loop
+
+```java
+static void nestedDirect(int n) {
+    Obj x = new Obj();
+    fill4(x);                      // emitter: T at x.f^4
+    while (other(n) > 5)
+        while (other(n) > 3)
+            observeBelow(x);       // observer: T at x or below
+}
+```
+
+With a statement after the inner loop (`nested`, `nestedTail`) the flow is confirmed in F9. The outer loop has three regions: *before* (`other(n) > 5`), the inner loop, and *after*, which is empty here.
+
+### F1 · forward · field limit 1
+
+```java
+while (other(n) > 5)
+    { inner loop }                 // target x.* (T): D
+// Demand out   target x.* (T)     of the outer and of the inner loop
+```
+
+### B2 · backward · field limit 1
+
+```java
+// ZERO starts at the exits. It is at the head of the outer loop, and goes back over the repeat edge (port 14).
+{ after }                          // empty. ZERO passes it. Its edge is the repeat edge: the engine takes this as the end of the iteration   <-- lost
+{ inner loop }                     // not reached: no start
+// Record       none.  F3 has no demand. The report is empty.
+```
+
+The same run with [region boundaries](../../spec/known-defect-fixes.md#7-region-boundaries):
+
+```java
+{ after }                          // empty. ZERO passes it and goes on inside the loop
+{ inner loop }                     // entered at port 17
+    observeBelow(x);               // Emitted   x.$ (T) N,  x.[any] (T) D
+fill4(x);                          // pair of the outer loop from F1:  x.f.* (T).  source hit at x.f^4
+// Demand out   target x.f.* (T)   F9 confirms the flow
+```
+
+## 11. A continue before an inner loop
+
+```java
+static void continueBeforeLoop(int n) {
+    while (other(n) > 5) {
+        if (other(n) > 4) {
+            Obj x = sourceHF();    // emitter: T at x.h.f
+            observeH(x);           // observer: T at x.h or below
+            continue;
+        }
+        while (other(n) > 3) other(n);
+    }
+}
+```
+
+Without the inner loop (`continueNoLoop`) the flow is confirmed in F3. With it, the lines from the head to `continue` are the region *before* the inner loop. The edge of `continue` (port 11) goes from this region to the head, which is in the
+same region.
+
+### F1 · forward · field limit 1
+
+```java
+x = sourceHF();
+observeH(x);                       // added x.h.[any] (T) D, target ZERO: D
+// Demand out   target ZERO        of the outer loop and of the region "before"
+```
+
+### B2 · backward · field limit 1
+
+```java
+// ZERO is at the head of the outer loop.
+{ inner loop }                     // entered at ports 14 and 20. No observer in it
+if (other(n) > 5)                  // reached from the inner loop
+continue;                          // the edge port 11: both ends are in the region "before", so the engine says "not an entry"
+                                   //   the demand "target ZERO" is not read                    <-- lost
+observeH(x); x = sourceHF();       // not reached
+// Record       ZERO → ZERO.  No target for F3. The report is empty.
+```
+
+The same run with region boundaries:
+
+```java
+continue;                          // port 11 is an entry: ZERO reads the demand "target ZERO"
+observeH(x);                       // Emitted   x.h.[any] (T) D
+x = sourceHF();                    // source hit at x.h.f
+// Demand out   target ZERO        F3: x.h.f.$ (T) N → observer. Confirmed
+```
+
 ## Validation
 
 | Item | Value |
 | --- | --- |
 | Programs and rules | [`KnownDefectsSample.java`, `KnownDefectsTraceTest.kt`](known-defects-trace-20261224/README.md) on the branch `proto/known-defects-20261224` (`17db55f49`) |
 | Defects 7 and 8 | the branch `proto/defect-fixes-bounded-20261224` (`d93c749c1`), without flags |
-| The folder `fixed` | the branch `proto/demand-renewal-20261224`, flags `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe` |
+| The folder `fixed` | the branch `proto/demand-renewal-20261224`, flags `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe` (version 4 of the proposal) |
+| Defects 9 and 10 | the same branch (`8a57623bf`): `current` without flags, `fixed` with the flags of version 5: `-Dprobe.rootx=true -Dprobe.fix=XPvdyoe123 -Dprobe.graph=one -Dprobe.deadExit=true -Dprobe.plainHandoff=true` |
 | Rule 1 alone | the branch `proto/star-entry-region-trace-20261224` (`ff4d6174e`) with the old hand-off cover |
 | Command | see the [README](known-defects-trace-20261224/README.md) of the raw files |
 | Printed by the engine | each fact, start, row, pair, source hit, dropped row (`COVERED`), restriction drop (`LOOP_DROP`), application (`APPLY`) |
