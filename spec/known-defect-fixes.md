@@ -845,7 +845,7 @@ A backward run goes from `x3` to `m`. Each call puts one of 7 fields before the 
 | all steps of B4 | | 407 | **11** |
 
 The facts are the same. Only the number of deliveries is not. In Stirling-PDF one controller method went from 2,089,432 steps to 2,604 in a replay of B6, and the run from 107.5 to 29.2 seconds (old
-measurement, CURRENT rules). Whole projects are in [§11.4](#114-suites-and-projects).
+measurement, CURRENT rules). In a whole launch with all rules, B6 went from 113.8 to 7.3 seconds ([§11.4](#114-suites-and-projects)).
 
 ### 6.2 The rule
 
@@ -1296,7 +1296,8 @@ Steps of B4 for the program of [§6.1](#61-why). CURRENT and all rules have the 
 - **All rules: no flow is lost, 2 flows and 8 ends come one pair of runs later.** This is limit 1 of [§6.6](#66-limits). The 13 lost programs are the same.
 - **CURRENT: 4 flows more are lost**, each from confirmed to an empty report. All 4 have the form of `fields`.
 - To publish the joined row changes no result here. Demand rows: less than 1% fewer with grouping.
-- The programs of §11.3 say little about grouping: their rules copy one field, so only 31 of 386 programs with all rules had something to join. No result differs there.
+- The programs of §11.3 say little about grouping: their rules copy one field, so only 34 of 411 programs with all rules had something to join. No
+  finding differs there, and the 66 chains with a cleaner have the same 14 endless programs in F25. In 3 programs one of the two modes met the time limit, on the overloaded host.
 
 ### 11.3 The cost in one run
 
@@ -1356,17 +1357,35 @@ So own answers does not bring a new kind of explosion, but it removes a brake th
 | Rule conversion, 277 tests | 0 failed |
 | Rule suite, 786 tests | 0 failed |
 | OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places. No demand after **F5**, CURRENT needs F7 |
-| Conductor, Stirling-PDF, ThingsBoard, Go tests | **not run** |
+| Stirling-PDF, one launch | the same 33 confirmed findings. Table below |
+| Conductor | no result yet, the run is not finished |
+| ThingsBoard, Go tests | **not run** |
 
 | Check | All rules and grouping |
 | --- | --- |
 | Dataflow, without the published join | 53 failed: the 49, and 4 that [§11.5](#115-tests-that-change) explains |
 | JVM dataflow | 2 failed, the same 2 |
-| Rule suite, 786 tests | no result yet, the run is not finished |
+| Rule suite, 786 tests | 0 failed |
 | OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places, no demand after F5. Peak memory 9.5 GiB, the same as without grouping |
-| Stirling-PDF, Conductor | no result yet, the runs are not finished |
+| Stirling-PDF, one launch | the same findings as without grouping. Table below |
+| Conductor | no result yet, the run is not finished |
 
-The host was overloaded, so I give no times. The numbers of steps do not depend on the host.
+The host was overloaded, so I give times only for Stirling-PDF, where the difference is large. One launch for each column:
+
+| Stirling-PDF | CURRENT | All rules | All rules and grouping |
+| --- | ---: | ---: | ---: |
+| B6 | 133.1 s | 113.8 s | **7.3 s** |
+| F7 | time limit after 786 s | 3.9 s | 5.0 s |
+| B8 to F11 | not reached | 31.0 s | 45.9 s |
+| all runs | 17 min 22 s, time limit | 4 min 55 s | **3 min 25 s** |
+| highest heap after a collection | 4.2 GiB, up to F7 | 5.7 GiB | 5.3 GiB |
+| confirmed | 33 | the same 33 | the same 33 |
+| provisional | – | 3 | the same 3 |
+| load of the host | 18 to 41 | 26 to 45 | 41 to 55 |
+
+- **Grouping makes B6 15 times faster**, as in the replay of [§6.1](#61-why). It had the most loaded host, so the other runs look slower.
+- **F7 is not a gain that I can claim.** This run varies from launch to launch: an engine of 22 December without these rules finished it in 3.7 seconds once, and met the time limit in other launches.
+- The 3 provisional findings are not new. Four earlier launches that reached F11 have the same 36 findings. A launch that meets the time limit does not report provisional findings.
 
 ### 11.5 Tests that change
 
