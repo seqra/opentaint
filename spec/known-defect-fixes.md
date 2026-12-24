@@ -1385,6 +1385,8 @@ The host was overloaded, so I give times only for the two projects with pairs. O
 
 - **Grouping makes B6 15 times faster** in this pair. In the older replay of [§6.1](#61-why) it was 3.7 times. The launch with grouping had the most loaded host, so its other runs look slower.
 - **F7 is not a gain that I can claim.** This run varies from launch to launch: an engine of 22 December without these rules finished it in 3.7 seconds once, and met the time limit in other launches.
+- **CURRENT with grouping, one launch:** B6 took 24.9 seconds, and F7 met the time limit again, after 932 seconds. The same 33 confirmed findings. So grouping alone does not help F7. Both launches of today without
+  the other rules stopped in F7, and both launches with them finished it in 5 seconds or less.
 - The 3 provisional findings are not new. Four earlier launches that reached F11 have the same 36 findings. A launch that meets the time limit does not report provisional findings.
 
 | Conductor | CURRENT | All rules | All rules and grouping |
