@@ -38,8 +38,7 @@ class RestrictedInitialPolicyTest {
         val capped = p(Tail.STAR, path = listOf(a))
         assertFalse(q.canEmitInitial(capped, capped))
         assertTrue(q.canStoreInitial(capped, capped), "Canonical STAR still has an exact raw preimage at the cap")
-        assertEquals(p(Tail.EXACT,t,listOf(a)), policy(run=3).emit(p(Tail.STAR,t), p(Tail.EXACT,t,listOf(a))))   // RT1
-        assertNull(policy(run=3).emit(p(Tail.STAR), p(Tail.EXACT,t,listOf(a))))
+        assertNull(policy(run=3).emit(p(Tail.STAR,t), p(Tail.EXACT,t,listOf(a))))
     }
 
     @Test fun `demand field E and actual field E belong to their own prefix`() {

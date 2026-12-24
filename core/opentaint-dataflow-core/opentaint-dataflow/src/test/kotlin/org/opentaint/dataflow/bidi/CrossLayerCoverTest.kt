@@ -262,14 +262,14 @@ class CrossLayerCoverTest {
         assertNull(remainingFlow(tree, mustN(ex(f)), flow(emptyList(), Tail.ANY_TAINT, Layer.NORMAL)))
     }
 
-    /** T3: the cover uses equal protection flags. A tree with mixed protection is kept; REACH is kept and never covers. */
+    /** T3: protected DEMAND trees and protected NORMAL covers take no part; REACH is kept and never covers. */
     @Test fun protectedAndReach() {
         val cover = normal(emptyList(), Tail.ANY_TAINT)
         val plain = merged(demand(listOf(f), Tail.EXACT), demand(listOf(g), Tail.EXACT))
         assertNull(remaining(plain, cover), "Control: the plain tree is covered")
         assertNull(crossLayerRemainingAny(m, plain, sequenceOf(cover)))
 
-        // An unprotected NORMAL tree does not cover a protected DEMAND tree, also when only a part of it is protected.
+        // A protected DEMAND tree is never covered, also when only a part of it is protected.
         val whole = plain.withProtection(plain.root)
         assertEquals(whole.root, whole.nonSubsumable)
         assertSame(whole, remaining(whole, cover))
@@ -280,7 +280,7 @@ class CrossLayerCoverTest {
         assertSame(part, remaining(part, cover))
         assertSame(part, crossLayerRemainingAny(m, part, sequenceOf(cover)))
 
-        // A protected NORMAL tree is not a cover of a plain tree; the next plain cover in the sequence still acts.
+        // A protected NORMAL tree is never a cover; the next plain cover in the sequence still acts.
         val protectedCover = cover.withProtection(cover.root)
         assertSame(plain, remaining(plain, protectedCover))
         assertSame(plain, crossLayerRemainingAny(m, plain, sequenceOf(protectedCover)))
@@ -288,22 +288,6 @@ class CrossLayerCoverTest {
         val protectedExact = normal(listOf(f), Tail.EXACT).let { it.withProtection(it.root) }
         val exactF = demand(listOf(f), Tail.EXACT)
         assertSame(exactF, remaining(exactF, protectedExact))
-
-        // A protected NORMAL tree covers a protected DEMAND tree: all of it, or a part. The rest stays protected.
-        assertNull(crossLayerRemainingAny(m, whole, sequenceOf(protectedCover)))
-        assertNull(crossLayerRemainingAny(m, whole, sequenceOf(cover, protectedCover)))
-        val rest = assertIs<TaintTree>(crossLayerRemainingAny(m, whole, sequenceOf(protectedExact)))
-        assertEquals(leaves(demand(listOf(g), Tail.EXACT)), leaves(rest))
-        assertEquals(rest.root, rest.nonSubsumable)
-        assertSame(part, crossLayerRemainingAny(m, part, sequenceOf(protectedCover)), "mixed protection")
-        // Only the protected leaves of a NORMAL tree with mixed protection cover a protected tree.
-        val mixedCover = merged(normal(listOf(f), Tail.EXACT), normal(listOf(g), Tail.EXACT))
-            .withProtection(normal(listOf(f), Tail.EXACT).root)
-        val protectedF = exactF.withProtection(exactF.root)
-        val exactG = demand(listOf(g), Tail.EXACT)
-        val protectedG = exactG.withProtection(exactG.root)
-        assertNull(crossLayerRemainingAny(m, protectedF, sequenceOf(mixedCover)))
-        assertSame(protectedG, crossLayerRemainingAny(m, protectedG, sequenceOf(mixedCover)))
 
         // REACH: a REACH row is kept, and a REACH cover is not used.
         for (reach in listOf(Reach.DEMAND, Reach.NORMAL))

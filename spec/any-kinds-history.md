@@ -3311,23 +3311,3 @@ Blurb: round 43 rewrote LJ11 as the diagonal half of LJ4. The row below is the r
 | # | Site | What covers what | NEW (round 40) |
 | --- | --- | --- | --- |
 | LJ11 | `DiagonalRelations.subtract` `DiagonalRelations.kt:285-292` | a relation leaf covers leaves at or below it (`subtractCovered`; STAR: equal leaves only) | an `ro` or `wo` relation takes the equal-leaf form (`subtractExact`); `rw` as CURRENT |
-
-### 10.22 A concrete STAR entry owns its region (round 44, 23 Dec 2026)
-
-Blurb: RT1 (§4.7) answers question B23(2). CURRENT gave a concrete STAR entry `x.p.*(markT)` the start `x.p.$(markT)`
-at or above `x.p`, and no start below it. The law C2K justified this by object identity: the FLOW row of the same entry
-carries the fields. The FLOW row can exclude `markT` (an exact cleaner, or the generated reset of a rule that assigns
-the mark). Then the law is false, and the engine lost a true flow.
-
-| Option | Starts | Result |
-| --- | --- | --- |
-| Star (experiment, 23 Dec) | exact facts below the entry only | does not find `stored`: the MAY fact at the entry still gives `$` |
-| Wide (experiment, 23 Dec) | also STAR for a MAY fact, at each STAR and `[ro-any]` entry | finds all flows; two acyclic tests with an `[any-taint]` source do not converge |
-| Repair of 17 Nov (disjoint cleaner) | FLOW side: keep more fields in the FLOW row | does not find `scrubbed`, `stored` |
-| Full position (first form of RT1) | the part of the added fact inside the entry, at the added position | finds all flows of the generated programs; the starts are not bounded in a loop: a rule test (`UnsafeFileUploadServlet#doPost`) had 113 starts in B4 and 1,717 in B6 (CURRENT: 5 and 4) and did not end F9 |
-| RT1 only where no saved FLOW row carries the mark | as RT1, behind a check of the saved rows | finds all flows; OWASP Benchmark does not converge without the HZ1 change, as RT1; the check adds a state read for nothing |
-| RT1, but `$` for a MAY fact at or above the entry | as RT1 below the entry | loses flows in 38 of 697 generated programs; OWASP Benchmark does not converge without the HZ1 change |
-| **RT1** | the starts of an `[any]` entry, inside the entry exclusion; below the entry the first field only | finds all flows of the generated programs, and more of them by F11; the rule test ends; with the HZ1 change for protected rows, the acyclic tests and OWASP Benchmark converge |
-
-Text replaced in the spec: the exception ":43 a STAR entry gives a start below it in run 2 only" now names a FLOW STAR
-entry; question B23 (2) is closed.

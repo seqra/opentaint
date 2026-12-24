@@ -164,8 +164,7 @@ covers(n, d), FLOW, markExclusion(n) ⊆ markExclusion(d):
   n = p.[any-taint]/E      d at p, each tail, if E ⊆ exclusion(d); d below p if admits(E, first step)
   n = p.$  or  n = p.*/E   d at p with the same tail, if E ⊆ exclusion(d)
 remaining(d, normals)      the part of tree d that no leaf of normals covers (none: fully covered);
-                           REACH and trees with mixed protection are never covered   crossLayerRemainingAny
-                           a protected tree needs a protected cover (23 Dec 2026)
+                           REACH and protected trees are never covered        crossLayerRemainingAny
 ```
 
 ### N.7 Backward navigation

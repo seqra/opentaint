@@ -62,7 +62,7 @@ pattern      base.path.tail(mark)
 E            exclusion: a set of fields;  admits(E, s) ⇔ s = [] ∨ first(s) ∉ E
 kind         TAINT (concrete mark) | FLOW (abstract mark, with a mark exclusion) | REACH
 layer        NORMAL | DEMAND;  NORMAL ⊔ NORMAL = NORMAL, otherwise DEMAND
-protected    nonSubsumable ≠ null. HZ: a cover needs equal protection (23 Dec 2026). SA: never covered, never a cover
+protected    nonSubsumable ≠ null: never covered, never a cover
 tree         a TaintTree or a FlowTree: a compact form of a SET of facts, one fact per leaf
 input leaf   NEW word: one leaf of an input tree, as a single-leaf tree.
              Split: annotatedLoopScalars (engine/LoopOutputRestriction.kt :60); the protection stays
@@ -121,8 +121,8 @@ In-layer law (CURRENT store law, `TaintGroup.subtractSubsumed`, ap/Groups.kt :37
 | R4 | any, t ∈ {MUST, STAR} | any, the same t | the same path, E_y ⊆ E_x |
 | R5 | any, t = MUST | any, t = MUST | x strictly below y, admits(E_y, first step) |
 
-Cross-layer cover N.6 (`covers(n, d)`: a NORMAL leaf n covers a DEMAND leaf d of the same base, with equal protection
-flags in HZ; in SA neither is protected):
+Cross-layer cover N.6 (`covers(n, d)`: a NORMAL leaf n covers a DEMAND leaf d of the same base; neither is
+protected):
 
 ```text
 TAINT, the same concrete mark:
@@ -134,7 +134,7 @@ FLOW, markExclusion(n) ⊆ markExclusion(d):
   n = p.[any-taint]/E :  d at p, each tail, if E ⊆ exclusion(d);   d strictly below p if admits(E, first step)
   n = p.$ or p.*/E    :  d at p with the same tail, if E ⊆ exclusion(d)
 remaining(d, C)          the part of tree d that no leaf of the trees C covers; null = all is covered;
-                         REACH and trees with mixed protection are never covered
+                         REACH and protected trees are never covered
 ```
 
 The difference that matters: in one layer, a MUST does not absorb a MAY leaf or an EXACT leaf below it (R5 needs
@@ -260,30 +260,12 @@ record §3). SA does not act there now, and HZ removes such rows. Under ZERO, HZ
 
 | # | Status | Rule |
 |---|---|---|
-| HZ1 | CHANGED (H0a) | A forward restricted run. For each DEMAND row `(premise, d)` of a store, with `premise` an `InitialAp` that is not ZERO, and `d` not REACH: give `remaining(d, N)`, with `N` = the NORMAL rows of the same store and premise (`borrow(premise)`). A protected `d` takes only the protected leaves of `N`; an unprotected `d` takes only unprotected trees; a `d` with mixed protection stays (changed 23 Dec 2026, see below). A null remainder leaves the row out. TAINT rows and FLOW rows. The root store and each block port store. |
+| HZ1 | CHANGED (H0a) | A forward restricted run. For each DEMAND row `(premise, d)` of a store, with `premise` an `InitialAp` that is not ZERO, and `d` not REACH and not protected: give `remaining(d, N)`, with `N` = the NORMAL rows of the same store and premise (`borrow(premise)`). A null remainder leaves the row out. TAINT rows and FLOW rows. The root store and each block port store. |
 | HZ2 | CURRENT | The store keeps each row. ZERO rows, `PremiseSet` rows, NORMAL rows, targets, seeds and capture trees do not change. Run 1 and the backward runs do not change. |
 
 HZ and the per-leaf view: the input of a summary row is one fact, its premise. All conclusion leaves of one premise
 come from that fact, so HZ compares them without a split. Under ZERO, the input is not one fact (many sources). HZ
 skips ZERO, and SA works per leaf there. HZ is rule H1 of HTP (must-cover-rules.md §I.4.1) without the ZERO premise.
-
-**Protected rows (23 Dec 2026).** The landed HZ of 1 Dec did not compare protected rows. Protection keeps a TAINT row
-beside a FLOW row that excludes its mark, so it says nothing against a NORMAL row of the same mark with the same flag
-([ap.md](ap.md): subsumption uses equal protection flags). Without this comparison an acyclic program does not converge
-after RT1 (any-kinds §4.7):
-
-```java
-// rule: AssignMark(markT, result) if ContainsMark(markT, this.[*])  on toString(): the reset protects ret.c.*(markT)
-static String wrap(String x) { return new StringBuilder(x).toString(); }
-static String mid(String x) { return wrap(x); }
-```
-
-| Row of `mid` after F3 | Hand-off before | Hand-off now |
-|---|---|---|
-| `x.[any-taint](markT) → ret.c.[any-taint](markT)` N, protected (the must start of `wrap`) | — | — |
-| `x.[any-taint](markT) → ret.c.[any-taint](markT)` D, protected (the RT1 start `x.c.*` of `wrap`) | demanded again in each round, up to the run limit | covered; the analysis ends |
-
-Test: `ResetHandoffConvergenceTest`. Real case: `Thing2#doSomething` of OWASP Benchmark, 48 methods.
 
 ### II.3 Rule H1S
 

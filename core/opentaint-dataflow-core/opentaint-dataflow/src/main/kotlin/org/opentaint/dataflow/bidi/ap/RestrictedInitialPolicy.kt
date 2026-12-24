@@ -27,19 +27,19 @@ class RestrictedInitialPolicy(
             val value = Pattern(PathFact(d.fact.base, path, tail, mark), e)
             return value.takeIf(::legalInitial)
         }
-        val entryTail = if (ownsRegion(d)) Tail.ANY else d.fact.tail
-        if (q == p) return when (entryTail) {
+        if (q == p) return when (d.fact.tail) {
             Tail.ANY -> when (actual.fact.tail) {
-                Tail.STAR, Tail.ANY -> result(p, Tail.STAR, d.exclusion)
+                Tail.STAR -> result(p, Tail.STAR)
                 Tail.EXACT -> result(p, Tail.EXACT)
-                Tail.ANY_TAINT -> must(d, d.exclusion.union(actual.exclusion), mark)
+                Tail.ANY -> result(p, Tail.STAR)
+                Tail.ANY_TAINT -> result(p, Tail.ANY_TAINT, actual.exclusion)
             }
             Tail.STAR, Tail.EXACT -> result(p, Tail.EXACT)
             Tail.ANY_TAINT -> null // A demand entry never has a MUST tail.
         }
         if (q.startsWith(p)) {
             if (!d.tailAdmits(q.drop(p.size))) return null
-            return when (entryTail) {
+            return when (d.fact.tail) {
                 Tail.STAR -> if (run == 2) result(p, Tail.STAR, d.exclusion) else null
                 Tail.ANY -> {
                     val end = firstFieldEnd(d.fact.base, p, q) ?: return null
@@ -51,25 +51,16 @@ class RestrictedInitialPolicy(
             }
         }
         if (p.startsWith(q) && actual.fact.tail in setOf(Tail.ANY, Tail.ANY_TAINT) &&
-            actual.tailAdmits(p.drop(q.size))) return when (entryTail) {
-            Tail.ANY -> if (actual.fact.tail == Tail.ANY) result(p, Tail.STAR, d.exclusion) else must(d, d.exclusion, mark)
+            actual.tailAdmits(p.drop(q.size))) return when (d.fact.tail) {
+            Tail.ANY -> when (actual.fact.tail) {
+                Tail.ANY -> result(p, Tail.STAR)
+                Tail.ANY_TAINT -> result(p, Tail.ANY_TAINT, d.exclusion)
+                else -> null
+            }
             Tail.STAR, Tail.EXACT -> result(p, Tail.EXACT)
             Tail.ANY_TAINT -> null
         }
         return null
-    }
-
-    /** RT1 (spec any-kinds §4.7): after run 2 a concrete STAR entry gives the starts of an `[any]` entry, inside its
-     * exclusion. A FLOW pair of the same entry does not always carry the region: an exact cleaner, or the reset of a rule
-     * that assigns the mark, removes the mark from the FLOW row. */
-    private fun ownsRegion(d: Pattern): Boolean =
-        run > 2 && d.fact.tail == Tail.STAR && d.fact.mark is MarkSlot.Concrete
-
-    /** The must start at the entry [d]. A backward run has no must start; a STAR entry gives the STAR start there. */
-    private fun must(d: Pattern, e: ExclusionSet, mark: MarkSlot): Pattern? {
-        val star = direction == Direction.BACKWARD && d.fact.tail == Tail.STAR
-        return Pattern(d.fact.copy(tail = if (star) Tail.STAR else Tail.ANY_TAINT, mark = mark), if (star) d.exclusion else e)
-            .takeIf(::legalInitial)
     }
 
     /** The scalar primary is kept for reference checks. Production uses the complete family. */
@@ -119,11 +110,10 @@ class RestrictedInitialPolicy(
             MarkSlot.STAR), ExclusionSet.Empty), Layer.NORMAL)
         if (demand.fact.tail == Tail.ANY && info.kind == AnyKind.RO) {
             // ES1, ES2 (spec any-kinds §4.1, §4.2): an `[ro-any]` entry is the region of its exit. At or above the
-            // entry the start is the `$` start; below it only the companion of a FLOW entry (ES1f), with the
+            // entry the start is the STAR start; below it only the companion of a FLOW entry (ES1f), with the
             // CURRENT primary as its condition; a concrete entry gives no start below (ES2f).
-            val point = if (demand.fact.mark is MarkSlot.Star) Tail.STAR else Tail.EXACT
             if (!below) return listOfNotNull(emitAdmission(
-                Pattern(demand.fact.copy(tail = point), ExclusionSet.Empty), actual, actualLayer))
+                Pattern(demand.fact.copy(tail = Tail.STAR), ExclusionSet.Empty), actual, actualLayer))
             if (demand.fact.mark !is MarkSlot.Star) return emptyList()
             return if (emitAdmission(demand, actual, actualLayer) != null) listOf(companion) else emptyList()
         }
@@ -145,17 +135,16 @@ class RestrictedInitialPolicy(
             !renderedMark(d.fact.mark, initial.fact.mark)) return false
         val p = d.fact.path
         val q = initial.fact.path
-        val region = d.fact.tail == Tail.ANY || ownsRegion(d)
         if (q == p) return when (initial.fact.tail) {
             Tail.EXACT -> initial.exclusion == ExclusionSet.Empty && d.fact.tail != Tail.ANY_TAINT
             Tail.ANY -> false
-            Tail.ANY_TAINT -> region && d.exclusion.isSubsetOf(initial.exclusion)
-            Tail.STAR -> region && initial.exclusion == d.exclusion ||
+            Tail.ANY_TAINT -> d.fact.tail == Tail.ANY
+            Tail.STAR -> initial.exclusion == ExclusionSet.Empty && d.fact.tail == Tail.ANY ||
                 run == 2 && d.fact.tail == Tail.STAR && initial.exclusion == d.exclusion &&
                 p.count { it.isCounted() } < fieldLimit &&
                 !(initial.fact.base == STATIC && p.size == 1)
         }
-        if (!region || !q.startsWith(p) || !d.tailAdmits(q.drop(p.size))) return false
+        if (d.fact.tail != Tail.ANY || !q.startsWith(p) || !d.tailAdmits(q.drop(p.size))) return false
         val end = firstFieldEnd(d.fact.base, p, q) ?: return false
         return end == q.size && initial.exclusion == ExclusionSet.Empty &&
             (initial.fact.tail == Tail.STAR || initial.fact.tail == Tail.EXACT && initial.fact.mark is MarkSlot.Concrete)

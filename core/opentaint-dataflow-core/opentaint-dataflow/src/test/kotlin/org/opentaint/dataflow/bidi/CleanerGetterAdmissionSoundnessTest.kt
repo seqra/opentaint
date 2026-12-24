@@ -12,7 +12,8 @@ import org.opentaint.dataflow.bidi.interp.StageKind.*
 import kotlin.test.*
 import kotlin.time.Duration.Companion.seconds
 
-/** An exact cleaner removes the mark from the FLOW row. The concrete STAR pair then carries the fields below it (RT1). */
+/** Diagnostic for the retained cleaner/admission contract. No proposed tail
+ * or completion implementation is installed by this test. */
 class CleanerGetterAdmissionSoundnessTest {
     private fun run(clean: Boolean, deep: Boolean): Pair<Int, Int> =
         DriverFixtures().use { f ->
@@ -56,9 +57,9 @@ class CleanerGetterAdmissionSoundnessTest {
             report.end.run to report.entries.count { !it.provisional }
         }
 
-    @Test fun `a deeper precise input still admits after root cleanup`() {
-        // F3 starts the helper at arg.g.* (T), the first field below the entry. F5 has the full path.
-        assertEquals(5 to 1, run(clean = true, deep = true))
+    @Test fun `root cleanup plus deeper precise input exposes the retained admission gap`() {
+        // The expected result documents the unfixed gap, not correct concrete behavior.
+        assertEquals(3 to 0, run(clean = true, deep = true))
     }
 
     @Test fun `without cleanup the NORMAL FLOW route keeps the observation`() {

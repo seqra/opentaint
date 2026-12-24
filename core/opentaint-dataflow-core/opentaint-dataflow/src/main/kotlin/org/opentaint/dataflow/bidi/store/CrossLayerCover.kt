@@ -60,20 +60,9 @@ internal fun crossLayerRemainingFlow(m: ApManager, d: FlowTree, covers: Sequence
     return if (root === d.root) d else d.withRoot(root)
 }
 
-/** One entry for both kinds. The cover uses equal protection flags (spec/ap.md): protected NORMAL leaves cover a protected
- * tree, and unprotected trees cover an unprotected one. A tree with mixed protection and REACH are never covered. */
+/** One entry for both kinds; protected TAINT trees and REACH are never covered. */
 internal fun crossLayerRemainingAny(m: ApManager, d: Facts, covers: Sequence<Facts>): Facts? = when (d) {
-    is TaintTree -> when (d.nonSubsumable) {
-        null -> crossLayerRemaining(m, d, covers)
-        d.root -> {
-            val plain = d.withoutProtection()
-            val left = crossLayerRemaining(m, plain, covers.mapNotNull { n ->
-                (n as? TaintTree)?.nonSubsumable?.let { n.withoutProtection().withRoot(it) }
-            })
-            if (left === plain) d else left?.withProtection(left.root)
-        }
-        else -> d
-    }
+    is TaintTree -> if (d.nonSubsumable != null) d else crossLayerRemaining(m, d, covers)
     is FlowTree -> crossLayerRemainingFlow(m, d, covers)
     is Reach -> d
 }

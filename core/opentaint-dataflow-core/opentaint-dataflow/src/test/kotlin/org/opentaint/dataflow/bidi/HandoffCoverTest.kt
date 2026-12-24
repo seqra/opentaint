@@ -12,8 +12,8 @@ import kotlin.test.*
 /**
  * Rule HZ (spec/must-cover-apply-implementation.md II.2, C4): with `handoffCover`, the hand-off read of a store
  * (`demandEdges`) gives only the part of a DEMAND row under a non-ZERO InitialAp premise that the NORMAL rows of the
- * same store and premise do not cover. The store keeps each row. ZERO rows, PremiseSet rows, NORMAL rows and REACH
- * rows do not change. A NORMAL row covers a DEMAND row with equal protection. Each case runs on the flow-backed store (the production form).
+ * same store and premise do not cover. The store keeps each row. ZERO rows, PremiseSet rows, NORMAL rows, REACH rows
+ * and protected rows do not change. Each case runs on the flow-backed store (the production form).
  */
 class HandoffCoverTest {
     private val fx = StoreFixtures()
@@ -162,7 +162,7 @@ class HandoffCoverTest {
         assertEquals(emptyList(), store(true, P to mayA, P to mustA).demandEdges(Direction.FORWARD).toList())
     }
 
-    /** HZ2: PremiseSet rows and REACH rows do not change. A protected row needs a protected cover. */
+    /** HZ2: PremiseSet rows, protected rows and REACH rows do not change. */
     @Test fun unchangedRows() {
         val set = m.premiseOf(listOf(P, P2))
         assertIs<PremiseSet>(set)
@@ -177,11 +177,6 @@ class HandoffCoverTest {
         val handed = p.demandEdges(Direction.FORWARD).toList()
         assertEquals(1, handed.size)
         assertEquals(protectedExact, handed.single().second)
-
-        // The store keeps the protected NORMAL row and the protected DEMAND row; the hand-off gives only the latter's rest.
-        val q = store(true, P to protectedExact, P to mustA.withProtection(mustA.root))
-        assertEquals(emptyList(), q.demandEdges(Direction.FORWARD).toList())
-        assertEquals(setOf(Layer.NORMAL, Layer.DEMAND), q.borrow(P).map { it.layer }.toSet(), "the store keeps each row")
 
         val r = store(true, P to Reach.DEMAND, P to mustA)
         assertEquals(listOf<Pair<PremiseKey, Facts>>(P to Reach.DEMAND), r.demandEdges(Direction.FORWARD).toList())

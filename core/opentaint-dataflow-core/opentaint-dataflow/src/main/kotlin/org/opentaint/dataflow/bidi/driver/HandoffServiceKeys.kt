@@ -29,17 +29,23 @@ internal data class HandoffC5Key(
 internal class HandoffServiceKeys(private val ap: ApManager) {
     private fun point(p: Pattern): Boolean {
         val mark = p.fact.mark as? MarkSlot.Concrete ?: return false
-        // Only `$` is a point. A concrete STAR entry serves its whole region (spec any-kinds §4.7, RT1).
-        if (!ap.marks.isFull(mark.mark) || p.fact.tail != Tail.EXACT || p.exclusion != ExclusionSet.Empty) return false
+        if (!ap.marks.isFull(mark.mark) || p.fact.tail !in setOf(Tail.STAR, Tail.EXACT)) return false
+        if (p.fact.tail == Tail.EXACT && p.exclusion != ExclusionSet.Empty) return false
         return when (p.fact.base) {
             AccessPathBase.This, AccessPathBase.Return, AccessPathBase.Exception,
             is AccessPathBase.Argument, is AccessPathBase.LocalVar -> true
             AccessPathBase.ClassStatic -> p.fact.path.let { path ->
-                path.size == 1 && path[0].isClass() ||
+                path.size == 1 && path[0].isClass() && p.fact.tail == Tail.EXACT ||
                     path.size >= 2 && path[0].isClass() && path[1].isFieldAccessor()
             }
             else -> false
         }
+    }
+
+    fun entry(entry: DemandEntry): DemandEntry {
+        val p = (entry as? DemandEntry.Data)?.pattern ?: return entry
+        return if (point(p)) DemandEntry.Data(p.copy(fact = p.fact.copy(tail = Tail.EXACT),
+            exclusion = ExclusionSet.Empty)) else entry
     }
 
     fun output(exit: DemandExit): DemandExit {
@@ -49,9 +55,9 @@ internal class HandoffServiceKeys(private val ap: ApManager) {
     }
 
     fun c2(origin: HandoffOrigin, row: PairedDemand) =
-        HandoffC2Key(origin.owner.entryOwner, origin.protected, row.entry)
+        HandoffC2Key(origin.owner.entryOwner, origin.protected, entry(row.entry))
     fun c5(origin: HandoffOrigin, row: PairedDemand) =
-        HandoffC5Key(origin.owner, origin.protected, row.entry, output(row.exit))
+        HandoffC5Key(origin.owner, origin.protected, entry(row.entry), output(row.exit))
 
     /** Exact C5 image containment, never C2 MAY coverage. Only the same point or
      * one final counted accessor (preceded by CLASS accessors) is admitted. */

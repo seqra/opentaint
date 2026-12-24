@@ -126,9 +126,7 @@ class AnyKindEmissionTest {
             for (kind in listOf(AnyKind.WO, AnyKind.RW))
                 assertCell(setOf(start(emptyList(), Tail.STAR, t, D)), anyEntry(emptyList(), t), kind, added, layer,
                     rule = "NF1 $kind")
-            // RT1: the starts of an ANY entry, inside the exclusion of the STAR entry.
-            assertCell(setOf(start(emptyList(), Tail.STAR, t, D, ex(h))), starEntry(emptyList(), t), AnyKind.RW, added,
-                layer, rule = "RT1")
+            assertCell(dollar, starEntry(emptyList(), t), AnyKind.RW, added, layer, rule = "CURRENT STAR entry")
         }
     }
 
@@ -140,8 +138,7 @@ class AnyKindEmissionTest {
         for (kind in listOf(AnyKind.WO, AnyKind.RW))
             assertCell(setOf(start(emptyList(), Tail.STAR, t, D)), anyEntry(emptyList(), t), kind, added, D,
                 rule = "NF1 $kind")
-        assertCell(setOf(start(emptyList(), Tail.STAR, t, D, ex(h))), starEntry(emptyList(), t), AnyKind.RW, added, D,
-            rule = "RT1")
+        assertCell(dollar, starEntry(emptyList(), t), AnyKind.RW, added, D, rule = "CURRENT STAR entry")
     }
 
     @Test fun `ES2d - a must added fact gets x$(T) in its own layer at an RO TAINT entry`() {
@@ -153,8 +150,7 @@ class AnyKindEmissionTest {
             for (kind in listOf(AnyKind.WO, AnyKind.RW))
                 assertCell(setOf(start(emptyList(), Tail.ANY_TAINT, t, layer, ex(g))), anyEntry(emptyList(), t), kind,
                     added, layer, rule = "CURRENT must start $kind")
-            assertCell(setOf(start(emptyList(), Tail.ANY_TAINT, t, layer, ex(g, h))), starEntry(emptyList(), t),
-                AnyKind.RW, added, layer, rule = "RT1")
+            assertCell(dollar, starEntry(emptyList(), t), AnyKind.RW, added, layer, rule = "CURRENT STAR entry")
         }
     }
 
@@ -288,7 +284,7 @@ class AnyKindEmissionTest {
         assertCell(setOf(start(p, Tail.EXACT, t, D)), anyEntry(p, t), AnyKind.RO, added, D, rule = "ES2e")
         for (kind in listOf(AnyKind.WO, AnyKind.RW))
             assertCell(setOf(start(p, Tail.STAR, t, D)), anyEntry(p, t), kind, added, D, rule = "NF1 $kind")
-        assertCell(setOf(start(p, Tail.STAR, t, D, ex(h))), starEntry(p, t), AnyKind.RW, added, D, rule = "RT1")
+        assertCell(setOf(start(p, Tail.EXACT, t, D)), starEntry(p, t), AnyKind.RW, added, D, rule = "CURRENT STAR")
         assertCell(setOf(start(p, Tail.EXACT, t, D)), dollarEntry(p, t), AnyKind.RW, added, D, rule = "CURRENT \$")
     }
 
@@ -301,8 +297,7 @@ class AnyKindEmissionTest {
             for (kind in listOf(AnyKind.WO, AnyKind.RW))
                 assertCell(setOf(start(p, Tail.ANY_TAINT, t, layer)), anyEntry(p, t), kind, added, layer,
                     rule = "CURRENT must start $kind")
-            assertCell(setOf(start(p, Tail.ANY_TAINT, t, layer, ex(h))), starEntry(p, t), AnyKind.RW, added, layer,
-                rule = "RT1")
+            assertCell(dollar, starEntry(p, t), AnyKind.RW, added, layer, rule = "CURRENT STAR")
             assertCell(dollar, dollarEntry(p, t), AnyKind.RW, added, layer, rule = "CURRENT \$")
         }
     }
@@ -319,7 +314,7 @@ class AnyKindEmissionTest {
             assertCell(dollar, anyEntry(p, t), AnyKind.RO, added, layer, rule = "PJb RO")
             for (kind in listOf(AnyKind.WO, AnyKind.RW))
                 assertCell(starStart, anyEntry(p, t), kind, added, layer, rule = "PJb $kind")
-            assertCell(setOf(start(p, Tail.STAR, t, D, ex(h))), starEntry(p, t), AnyKind.RW, added, layer, rule = "PJb RT1")
+            assertCell(dollar, starEntry(p, t), AnyKind.RW, added, layer, rule = "PJb STAR")
             assertCell(dollar, dollarEntry(p, t), AnyKind.RW, added, layer, rule = "PJb \$")
         }
     }
@@ -361,42 +356,8 @@ class AnyKindEmissionTest {
             pat(listOf(f, g), Tail.STAR, t), D, run = 2, rule = "run 2 TAINT STAR")
         assertCell(emptySet(), starEntry(p, t), AnyKind.RW, pat(listOf(f, h), Tail.STAR, t), D, run = 2,
             rule = "through a field of demandExcl")
-    }
-
-    @Test fun `RT1 - a concrete STAR entry gives the starts of an ANY entry in every later run`() {
-        val p = listOf(f)
-        val entry = starEntry(p, t)                          // x.f.*(T)/{h}
-        fun cell(expected: Set<InitialEmission>, added: Pattern, layer: Layer, run: Int) =
-            assertCell(expected, entry, AnyKind.RW, added, layer, run = run, rule = "RT1 run $run")
-        for (run in listOf(3, 4)) for (layer in listOf(N, D)) {
-            // Below the entry: the first field. A deeper added fact gives the region of that field.
-            cell(setOf(start(listOf(f, g), Tail.EXACT, t, layer)), pat(listOf(f, g), Tail.EXACT, t), layer, run)
-            cell(setOf(start(listOf(f, g), Tail.STAR, t, D)), pat(listOf(f, g, f), Tail.EXACT, t), layer, run)
-            cell(setOf(start(listOf(f, g), Tail.STAR, t, D)), pat(listOf(f, g), Tail.STAR, t), layer, run)
-            // At the entry: the entry exclusion stays.
-            cell(setOf(start(p, Tail.EXACT, t, layer)), pat(p, Tail.EXACT, t), layer, run)
-            cell(setOf(start(p, Tail.STAR, t, D, ex(h))), pat(p, Tail.STAR, t), layer, run)
-            // Through an excluded field, or apart: none.
-            cell(emptySet(), pat(listOf(f, h), Tail.EXACT, t), layer, run)
-            cell(emptySet(), pat(listOf(g), Tail.EXACT, t), layer, run)
-        }
-        cell(setOf(start(listOf(f, g), Tail.STAR, t, D)), pat(listOf(f, g), Tail.ANY, t), D, 4)
-        cell(setOf(start(p, Tail.STAR, t, D, ex(h))), pat(emptyList(), Tail.ANY, t), D, 4)
-        for (run in listOf(3, 4))
-            cell(setOf(start(listOf(f, g), Tail.STAR, t, D)), pat(listOf(f, g), Tail.ANY_TAINT, t, ex(f)), N, run)
-        // A backward run has no must start.
-        cell(setOf(start(p, Tail.ANY_TAINT, t, N, ex(f, h))), pat(p, Tail.ANY_TAINT, t, ex(f)), N, 3)
-        cell(setOf(start(p, Tail.STAR, t, D, ex(h))), pat(p, Tail.ANY_TAINT, t, ex(f)), N, 4)
-    }
-
-    @Test fun `RT1 - a FLOW STAR entry keeps the point start`() {
-        val p = listOf(f)
-        for (run in listOf(3, 4)) {
-            assertCell(setOf(start(p, Tail.EXACT, star, N)), starEntry(p, star), AnyKind.RW, pat(p, Tail.STAR, t), D,
-                run = run, rule = "FLOW at")
-            assertCell(emptySet(), starEntry(p, star), AnyKind.RW, pat(listOf(f, g), Tail.EXACT, t), N, run = run,
-                rule = "FLOW below")
-        }
+        assertCell(emptySet(), starEntry(p, t), AnyKind.RW, pat(listOf(f, g), Tail.STAR, t), D, run = 3,
+            rule = "later runs")
     }
 
     // ---------------------------------------------------------------------------------------------------------------

@@ -127,8 +127,7 @@ capture edge  (scope, premise, layer, sink, input): one input of a witness, unde
 ### N.6 The cover relation
 
 > One relation for the three rules. `n` is a NORMAL leaf and `d` a DEMAND
-> leaf with the same base. At the hand-off (HZ) both have equal protection flags (23 Dec 2026); in SA, MC and
-> MCT neither is protected. The rule fixes what else
+> leaf with the same base. Neither is protected. The rule fixes what else
 > must be equal (HTP: owner, scope, exit and premise; MC: the offer; MCT:
 > premise and sink). Code: `store/CrossLayerCover.kt` (HTP), `mustCovers`
 > (MC), `mustCoverLeaf` (MCT).
@@ -144,7 +143,7 @@ covers(n, d), FLOW, markExclusion(n) ⊆ markExclusion(d):
   n = p.[any-taint]/E      d at p, each tail, if E ⊆ exclusion(d);  d below p if admits(E, first step)
   n = p.$  or  n = p.*/E   d at p with the same tail, if E ⊆ exclusion(d)
 remaining(d, normals)      the part of tree d that no leaf of normals covers;  none = fully covered.
-                           REACH and trees with mixed protection are never covered   crossLayerRemainingAny
+                           REACH and protected trees are never covered        crossLayerRemainingAny
 ```
 
 So `p.[any-taint]/{}(T)` covers `p.[any](T)` and each leaf below `p`.
