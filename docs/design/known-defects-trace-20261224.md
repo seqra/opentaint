@@ -22,21 +22,21 @@ the first idea for defect 1.
 
 Defects 7 and 8 were found while the fixes for the others were tested.
 
-**Proposed fixes.** None of them is approved or in the engine. The rules P, T, M and X are proposed. They repair the defects 4, 5, 6 and 8 as traced here.
-Rule L for defect 2 finds the flow, but its cost explodes in some loops, so it is not proposed. `forever5` needs T and L. Defect 7 has no rule yet.
-The proposed order is M, X and T first. The rule of defect 1 waits, because [more programs do not end with it](../../spec/star-entry-region.md#7-convergence-and-cost).
-Rule P waits for the rule of defect 1: without it, P [loses other flows](../../spec/known-defect-fixes.md#65-without-the-rule-of-defect-1).
+**Proposed fixes.** None of them is approved or in the engine. All of them are in [one proposal](../../spec/known-defect-fixes.md). It repairs the defects 1, 4, 5, 6 and 8 as traced here.
+The rule for defect 2 (loop readers) finds the flow, but its cost explodes in some loops, so it is not proposed. `forever5` needs target ports and loop readers. Defect 7 has no rule yet.
+The proposed order is precise start, exit rows and target ports first. The rule of defect 1 waits, because [more programs do not end with it](../../spec/known-defect-fixes.md#48-the-open-problem-more-programs-do-not-end).
+Mark-copy protection waits for the rule of defect 1: without it, it [loses other flows](../../spec/known-defect-fixes.md#53-why-it-comes-after-mark-kinds).
 The traces with the proposed rules are in the [raw files](known-defects-trace-20261224/README.md), folder `fixed`.
 
 | Defect | Proposal | Root cause in one sentence |
 | --- | --- | --- |
-| 1 | [`star-entry-region.md`](../../spec/star-entry-region.md): a kind for each excluded mark | a FLOW row excludes T in all locations, where the code removes T from one |
-| 2 | [`known-defect-fixes.md`, rule L](../../spec/known-defect-fixes.md#3-defect-2-a-deep-source-in-a-loop) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
-| 3 | [rule T](../../spec/known-defect-fixes.md#2-defect-3-a-loop-without-an-exit) | the demand of an observer is asked at the normal exits, but the observer is inside the block |
-| 4 | [rule P](../../spec/known-defect-fixes.md#1-defect-4-a-copy-of-one-mark) | a rule that copies one mark makes a route that the FLOW row does not have |
-| 5, 6 | [rule M](../../spec/known-defect-fixes.md#4-defects-5-and-6-a-start-that-is-wider-than-the-fact) | the start of a MUST fact is wider than the fact, so it is DEMAND, in each run again |
+| 1 | [mark kinds](../../spec/known-defect-fixes.md#4-mark-kinds): a kind for each excluded mark | a FLOW row excludes T in all locations, where the code removes T from one |
+| 2 | [loop readers](../../spec/known-defect-fixes.md#6-loop-readers-not-proposed) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
+| 3 | [target ports](../../spec/known-defect-fixes.md#3-target-ports) | the demand of an observer is asked at the normal exits, but the observer is inside the block |
+| 4 | [mark-copy protection](../../spec/known-defect-fixes.md#5-mark-copy-protection) | a rule that copies one mark makes a route that the FLOW row does not have |
+| 5, 6 | [precise start](../../spec/known-defect-fixes.md#1-precise-start) | the start of a MUST fact is wider than the fact, so it is DEMAND, in each run again |
 | [7](#8-a-record-that-is-applied-to-a-smaller-fact) | **none** | a saved row with a wider premise gives a DEMAND copy of a precise answer, and no later run can refine it |
-| [8](#9-a-loop-before-an-exception) | [rule X](../../spec/known-defect-fixes.md#5-defect-8-a-loop-before-an-exception) | the saved row of the block after the loop is stored at one port of the exceptional exit and searched at another |
+| [8](#9-a-loop-before-an-exception) | [exit rows](../../spec/known-defect-fixes.md#2-exit-rows) | the saved row of the block after the loop is stored at one port of the exceptional exit and searched at another |
 
 Defects 5, 6 and 7 have one common form: **a DEMAND copy of a fact that a NORMAL fact covers stays alive and asks for the
 same flow again.** In 5 and 6 a start makes the copy, and in 7 a saved row. The program `wrapped` of
@@ -536,7 +536,7 @@ static void deep(Obj w) { observeHFF(w); }
 
 ## 7. What rule 1 adds
 
-> Rule 1 (RT1) is no longer proposed. It is an [alternative](../../spec/star-entry-region.md#8-alternatives) in the spec.
+> Rule 1 (RT1) is no longer proposed. It is an [alternative](../../spec/known-defect-fixes.md#82-new-starts-below-a-star-entry) in the spec.
 
 Rule 1 gives a concrete STAR entry the starts of an `[any]` entry.
 It confirms `rendered` in F3:

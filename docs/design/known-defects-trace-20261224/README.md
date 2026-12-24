@@ -5,7 +5,7 @@ One file per program. [The trace document](../known-defects-trace-20261224.md) e
 | Folder | Engine |
 | --- | --- |
 | `current/` | `saloed/bidirectional` at `7678afb0f`. The files `boxedTwice`, `loop4Throw`, `thrown5` and `twoInspectsDeep` come from `proto/defect-fixes-20261224` without flags, which has the same rules |
-| `fixed/` | `proto/defect-fixes-bounded-20261224` (`d93c749c1`) with the proposed rules P, T, M, X and the rule of defect 1: `-Dprobe.rootx=true -Dprobe.fix=PTSX`. `loop5`, `forever5` and `thrown5` stay lost there: they need rule L |
+| `fixed/` | `proto/defect-fixes-bounded-20261224` (`d93c749c1`) with the five rules of the [proposal](../../../spec/known-defect-fixes.md): `-Dprobe.rootx=true -Dprobe.fix=PTSX`. `loop5`, `forever5` and `thrown5` stay lost there: they need rule L |
 | `rule1/` | the withdrawn prototype with rule 1 (STAR entry starts) and the old hand-off cover |
 
 ## Reproduce

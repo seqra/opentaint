@@ -1,19 +1,19 @@
 /-! # PROPOSED: the fixes of the known defects 2 to 6 and 8
 
-  The model of spec/known-defect-fixes.md. The engine does not have these rules. Each section has the claim that the fix
-  needs and the CURRENT witness.
+  The model of spec/known-defect-fixes.md, without the rule "mark kinds" (FlowRootExclusion.lean). The engine does not have
+  these rules. Each section has the claim that the fix needs and the CURRENT witness.
 
-  * §1 defect 4, rule P: a row that used a copy of ONE mark is protected. `cover_safe`: an unprotected row has only routes
-    that the FLOW row has too. Witness `copied`.
-  * §2 defect 3, rule T: a target is found INSIDE a block, so its demand is asked at each port. `target_exact`,
+  * §1 defect 4, mark-copy protection: a row that used a copy of ONE mark is protected. `cover_safe`: an unprotected row has
+    only routes that the FLOW row has too. Witness `copied`.
+  * §2 defect 3, target ports: a target is found INSIDE a block, so its demand is asked at each port. `target_exact`,
     `target_extends`. Witness `forever5`.
-  * §3 defect 2, rule L: a loop drops a value only if no chain of its saved rows brings it to a reader. `drop_safe`,
-    `keep_extends`. Witness `loop5`.
-  * §4 defects 5 and 6, rule M: a MUST fact ONE field below an `[any]` entry starts as it is. `must_start_exact`,
+  * §3 defect 2, loop readers (NOT proposed): a loop drops a value only if no chain of its saved rows brings it to a reader.
+    `drop_safe`, `keep_extends`. Witness `loop5`.
+  * §4 defects 5 and 6, precise start: a MUST fact ONE field below an `[any]` entry starts as it is. `must_start_exact`,
     `coarse_start_more` (why the CURRENT start must be DEMAND), `start_path` (the number of starts does not grow),
     `deeper_same`. Witness `inspects`. Not repaired: `inspects_deep`. The deep form is rejected: `paths_count`,
-    `deep_injective`, `burst`.
-  * §5 defect 8, rule X: the saved rows of the exceptional exit. `exit_extends`, `exit_complete`. Witness `thrown`.
+    `deep_injective`, `burst`. `spec_starts`: the principal examples of the spec.
+  * §5 defect 8, exit rows: the saved rows of the exceptional exit. `exit_extends`, `exit_complete`. Witness `thrown`.
 
   Not modeled: the convergence of the runs (measured only), field limits, layers of a whole run, more than one mark.
 -/
@@ -22,7 +22,7 @@ namespace ApSpec.KnownDefectFixes
 
 abbrev Path := List Nat
 
-/-! ## 1. A copy of one mark (P) -/
+/-! ## 1. Mark-copy protection (defect 4) -/
 
 /-- An edge of a rule or of the code: it moves `src.rest` to `dst.rest`, for every mark or for one mark. -/
 structure Edge where
@@ -39,7 +39,7 @@ def Edge.speaks (e : Edge) (mark : Nat) : Bool :=
 /-- The FLOW row speaks for all marks, so it has the routes that use no edge of one mark. -/
 def isFlow (route : List Edge) : Bool := route.all fun e => e.only.isNone
 
-/-- P: a route that used an edge of one mark is protected. CURRENT protects the results of cleaners and assignments only. -/
+/-- NEW: a route that used an edge of one mark is protected. CURRENT protects the results of cleaners and assignments only. -/
 def isProtected (route : List Edge) : Bool := route.any fun e => e.only.isSome
 
 /-- The routes of the row for `mark`, and of the FLOW row. -/
@@ -72,7 +72,7 @@ def ext : List (List Edge) := [[⟨none, [1, 2], [3]⟩], [⟨some 7, [1, 2], [1
 theorem copied : (rowOf ext 7).length = 2 ∧ (flowRowOf ext).length = 1 ∧
     (rowOf ext 7).filter isProtected = [[⟨some 7, [1, 2], [1, 3]⟩]] := by decide
 
-/-! ## 2. A target has no output port (T) -/
+/-! ## 2. Target ports (defect 3) -/
 
 /-- A demand pair of a block: `entry → target` at one port of the block. -/
 structure Pair where
@@ -105,7 +105,7 @@ theorem target_extends (normal : List Nat) (pairs : List Pair) (entry : Nat) (h 
 theorem forever5 : acceptsCur [8] [⟨1, 16⟩, ⟨1, 17⟩, ⟨1, 18⟩] 1 = false ∧
     accepts [⟨1, 16⟩, ⟨1, 17⟩, ⟨1, 18⟩] 1 = true := by decide
 
-/-! ## 3. The readers of a value at the head of a loop (L) -/
+/-! ## 3. Loop readers (defect 2, not proposed) -/
 
 section Loop
 variable {V : Type} [DecidableEq V]
@@ -187,7 +187,7 @@ theorem loop5 :
 /-- WITNESS: the November boundary holds. The identity row `x.* → x.*` is not a reason to keep a value. -/
 theorem identity_is_no_reader : keep (fun _ : Nat => false) (search (fun n => [n]) 3 [2]) 2 = false := by decide
 
-/-! ## 4. The start of a MUST fact (M) -/
+/-! ## 4. Precise start (defects 5 and 6) -/
 
 /-- The first field below the path is not in `fields`. -/
 def admits (fields : List Nat) : Path → Bool
@@ -215,7 +215,7 @@ structure Start where
 /-- CURRENT, for the entry `entry.[any](T)` and the added fact `entry.f.more.[any-taint]/fields`: the first field and STAR. -/
 def startCur (entry : Path) (f : Nat) (_more : Path) (_fields : List Nat) : Start := ⟨entry ++ [f], [], false⟩
 
-/-- M: a MUST fact one field below the entry starts as it is. A deeper fact keeps the CURRENT start. -/
+/-- NEW: a MUST fact one field below the entry starts as it is. A deeper fact keeps the CURRENT start. -/
 def startNew (entry : Path) (f : Nat) (more : Path) (fields : List Nat) : Start :=
   match more with
   | [] => ⟨entry ++ [f], fields, true⟩
@@ -237,11 +237,11 @@ theorem restOf_eq : ∀ {path loc rest : Path}, restOf path loc = some rest → 
     · rename_i hab; subst hab; simp [restOf_eq h]
     · simp at h
 
-/-- M: the start has the locations of the fact, not more and not less. T is at each of them, so the start is NORMAL. -/
+/-- NEW: the start has the locations of the fact, not more and not less. T is at each of them, so the start is NORMAL. -/
 theorem must_start_exact (entry : Path) (f : Nat) (fields : List Nat) (loc : Path) :
     has (startNew entry f [] fields).path (startNew entry f [] fields).fields loc = has (entry ++ [f]) fields loc := rfl
 
-/-- M changes no start of a deeper fact. -/
+/-- The rule changes no start of a deeper fact. -/
 theorem deeper_same (entry : Path) (f g : Nat) (more : Path) (fields : List Nat) :
     startNew entry f (g :: more) fields = startCur entry f (g :: more) fields := rfl
 
@@ -278,7 +278,7 @@ theorem coarse_start_more (entry : Path) (f g : Nat) (more : Path) (fields : Lis
       | cons a entry ih => simpa [restOf] using ih
     simp only [has, this]
 
-/-- C5: a start gets the exits of an entry `entry.[any]/out` if it is at the entry or one field below. M needs no other path:
+/-- C5: a start gets the exits of an entry `entry.[any]/out` if it is at the entry or one field below. The rule needs no other path:
     only the MUST tail is new at the second place. -/
 def exits (entry : Path) (start : Path) : Bool :=
   match restOf entry start with
@@ -290,11 +290,17 @@ theorem must_start_exits (entry : Path) (f : Nat) (more : Path) (fields : List N
     exits entry (startNew entry f more fields).path = true := by
   rw [start_path]; simp [exits, restOf_append]
 
-/-- WITNESS, `twoInspects`: the entry `a.[any]`, the added fact `a.f.[any-taint]`. CURRENT: DEMAND. M: NORMAL. -/
+/-- WITNESS, `twoInspects`: the entry `a.[any]`, the added fact `a.f.[any-taint]`. CURRENT: DEMAND. NEW: NORMAL. -/
 theorem inspects : (startCur [0] 1 [] []).normal = false ∧ (startNew [0] 1 [] []).normal = true := by decide
 
-/-- WITNESS, `twoInspectsDeep`: one more box. M does not help: the start is DEMAND, as now. -/
+/-- WITNESS, `twoInspectsDeep`: one more box. The rule does not help: the start is DEMAND, as now. -/
 theorem inspects_deep : (startNew [0] 1 [1] []).normal = false := by decide
+
+/-- The principal examples of the spec, §1. Entry `x.[any] (T)`; `f = 1`, `g = 2`, `h = 3`. The facts `x.f.[any-taint]`,
+    `x.f.[any-taint]/{h}`, `x.f.g.[any-taint]`. -/
+theorem spec_starts :
+    startCur [0] 1 [] [] = ⟨[0, 1], [], false⟩ ∧ startNew [0] 1 [] [] = ⟨[0, 1], [], true⟩ ∧
+    startNew [0] 1 [] [3] = ⟨[0, 1], [3], true⟩ ∧ startNew [0] 1 [2] [] = ⟨[0, 1], [], false⟩ := by decide
 
 /-! ### Why not the deep form -/
 
@@ -316,12 +322,12 @@ theorem deep_injective (entry : Path) (f g : Nat) (more rest : Path)
 def startPaths (rule : Path → Nat → Path → List Nat → Start) (ps : List Path) : List Path :=
   (ps.filterMap fun p => match p with | [] => none | f :: more => some (rule [] f more []).path).eraseDups
 
-/-- WITNESS: 16 facts, four fields deep. The deep form has 16 start paths, M and CURRENT have 2. This is
+/-- WITNESS: 16 facts, four fields deep. The deep form has 16 start paths, NEW and CURRENT have 2. This is
     `LoopOutputRestrictionTest`, "binary path family has two retained first-field images". -/
 theorem burst : (startPaths startDeep (paths 4)).length = 16 ∧ (startPaths startNew (paths 4)).length = 2 ∧
     (startPaths startCur (paths 4)).length = 2 := by decide
 
-/-! ## 5. The saved rows of the exceptional exit (X) -/
+/-! ## 5. Exit rows (defect 8) -/
 
 /-- A saved row of a block: it goes from `src` to `dst`. A backward run enters the block at `dst`. -/
 structure Row where
@@ -332,7 +338,7 @@ structure Row where
 /-- CURRENT asks for the rows at the port of the edge that it follows. -/
 def rowsCur (rows : List Row) (port : Nat) : List Row := rows.filter fun r => r.dst == port
 
-/-- X: at the exceptional exit it asks for the rows of the logical exit port too. -/
+/-- NEW: at the exceptional exit it asks for the rows of the logical exit port too. -/
 def rowsNew (rows : List Row) (port exit : Nat) : List Row := rows.filter fun r => r.dst == port || r.dst == exit
 
 theorem exit_extends (rows : List Row) (port exit : Nat) (r : Row) (h : r ∈ rowsCur rows port) :
@@ -370,6 +376,7 @@ end ApSpec.KnownDefectFixes
 #print axioms ApSpec.KnownDefectFixes.must_start_exits
 #print axioms ApSpec.KnownDefectFixes.inspects
 #print axioms ApSpec.KnownDefectFixes.inspects_deep
+#print axioms ApSpec.KnownDefectFixes.spec_starts
 #print axioms ApSpec.KnownDefectFixes.paths_count
 #print axioms ApSpec.KnownDefectFixes.deep_injective
 #print axioms ApSpec.KnownDefectFixes.burst

@@ -1,6 +1,6 @@
 /-! # PROPOSED: a mark exclusion of a FLOW leaf has a kind: this only, below only, this and below (FX)
 
-  The model of spec/star-entry-region.md. The engine does not have this rule.
+  The model of the rule "mark kinds", spec/known-defect-fixes.md §4. The engine does not have this rule.
 
   A STAR leaf `y.q.*(FLOW\X)` speaks for the location `y.q` (the ROOT) and for all locations below it. CURRENT has one set
   `X` for both. An exact reset cleans the root only, but CURRENT then excludes the mark in the whole region, and the row no
@@ -20,6 +20,8 @@
     witnesses: `rendered`, `kept_here`.
   * §6 a fact for one mark through the FLOW row: no kept location is lost (`tails_cover`); an N result has no location
     that the cleaner removed, except the root of a MUST fact (`tails_normal_true`). The same above the premise.
+
+  * §7 the principal examples of the spec, row by row: `spec_cleaner`, `spec_join`, `spec_flow_at_call`, `spec_fact_at_call`.
 
   Not modeled: how a FLOW row gets into the record store (field limits, demand), more than one route in one tree, group
   marks, statics.
@@ -674,6 +676,45 @@ theorem tails_normal_true (x : Excl) (mark : Nat) (tail : Tail) (rest : Path) (r
   cases h1 : x.keeps [0] mark <;> cases h0 : x.keeps [] mark <;> rw [h0, h1] at hr <;> cases tail <;> cases rest <;>
     simp_all [tailsAt, Tail.locs]
 
+/-! ## 7. The principal examples of the spec
+
+  Field `f = 10`, `h = 12`; T = 7. `this`, `belowT`, `both` are the three kinds of T. -/
+
+private def this : Excl := ⟨[], [7]⟩
+private def belowT : Excl := ⟨[7], []⟩
+private def both : Excl := ⟨[7], [7]⟩
+
+/-- §4.2: the leaves `x.*` and `x.f.*` after `RemoveMark(T, x)` with each reach, NEW. CURRENT gives `both` in each case. -/
+theorem spec_cleaner :
+    clean .exact 7 [] .none = this ∧ clean .below 7 [] .none = belowT ∧ clean .atAndBelow 7 [] .none = both ∧
+    clean .exact 7 [10] .none = .none ∧ clean .below 7 [10] .none = both ∧ clean .atAndBelow 7 [10] .none = both ∧
+    (clean .below 7 [] this).kind 7 = some .thisAndBelow ∧
+    (∀ reach ∈ [Reach.exact, .below, .atAndBelow], ∀ depth ∈ [[], [10]], cleanCur reach 7 depth .none = both) := by decide
+
+/-- §4.3: the join of two rows. -/
+theorem spec_join :
+    this.join .none = .none ∧ this.join this = this ∧ this.join belowT = .none ∧ this.join both = this ∧
+    belowT.join both = belowT ∧ both.join both = both := by decide
+
+/-- §4.4: a FLOW leaf of the caller through the row `x.f.* → ret.g.*` with T *this only*, then *below only*. The leaf is
+    `x.f.*`, `x.f.h.*`, `x.[any]` (its tail takes `widen`), `x.[any-taint]` (`widenMust`). -/
+theorem spec_flow_at_call :
+    after this .none [] = this ∧ after this .none [12] = .none ∧
+    (afterAbove this .none).widen = [] ∧ (afterAbove this .none).widenMust = [7] ∧
+    after belowT .none [] = belowT ∧ after belowT .none [12] = both ∧
+    (afterAbove belowT .none).widen = [] ∧ (afterAbove belowT .none).widenMust = [7] := by decide
+
+/-- §4.5: a T fact at the premise `x.f` and above it. First the row with T *this only*, then *below only*. A fact below the
+    premise is `Excl.keeps` at `[12]`: it moves for *this only*, and not for *below only*. -/
+theorem spec_fact_at_call :
+    this.keeps [12] 7 = true ∧ belowT.keeps [12] 7 = false ∧
+    tailsAt false true .exact = [] ∧ tailsAt false true .star = [(.any, false)] ∧
+    tailsAt false true .any = [(.any, false)] ∧ tailsAt false true .must = [(.must, true)] ∧
+    tailsAbove false true .must = [(.must, true)] ∧ tailsAbove false true .any = [(.any, false)] ∧
+    tailsAt true false .exact = [(.exact, true)] ∧ tailsAt true false .star = [(.exact, true)] ∧
+    tailsAt true false .any = [(.exact, false)] ∧ tailsAt true false .must = [(.exact, true)] ∧
+    tailsAbove true false .must = [(.exact, true)] ∧ tailsAbove true false .any = [(.exact, false)] := by decide
+
 end ApSpec.FlowRootExclusion
 
 #print axioms ApSpec.FlowRootExclusion.join_exact
@@ -709,3 +750,7 @@ end ApSpec.FlowRootExclusion
 #print axioms ApSpec.FlowRootExclusion.tailsAbove_cover
 #print axioms ApSpec.FlowRootExclusion.tailsAbove_normal_true
 #print axioms ApSpec.FlowRootExclusion.tails_normal_true
+#print axioms ApSpec.FlowRootExclusion.spec_cleaner
+#print axioms ApSpec.FlowRootExclusion.spec_join
+#print axioms ApSpec.FlowRootExclusion.spec_flow_at_call
+#print axioms ApSpec.FlowRootExclusion.spec_fact_at_call

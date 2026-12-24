@@ -12,10 +12,10 @@ real JVM interpreter.
 counterexample is a defect of the engine that does not need grouping. After
 an exact cleaner, C2 does not start facts below a concrete STAR entry.
 Grouping removes the extra rows that sometimes hide the defect. The
-[proposal for review](../../spec/star-entry-region.md) repairs the FLOW row:
+[proposal for review](../../spec/known-defect-fixes.md#4-mark-kinds) repairs the FLOW row:
 an exact reset excludes the mark at the root location only. C2 does not
 change. The proposal has an open problem: with it, [more analyses do not
-end by themselves](../../spec/star-entry-region.md#7-convergence-and-cost).
+end by themselves](../../spec/known-defect-fixes.md#48-the-open-problem-more-programs-do-not-end).
 With its prototype, grouping lost no result in the 13 compiled Java
 programs, this counterexample included, and in 1,527 generated programs. An
 earlier proposal, RT1, changed C2. It was in the branch for one
@@ -114,7 +114,7 @@ launch used a different F5 state, so the counts apply to that launch.
 
 ### A parent can cover the copy and still fail to start the next run
 
-> **Open.** With the [proposed FLOW row](../../spec/star-entry-region.md), the
+> **Open.** With the [proposed FLOW row](../../spec/known-defect-fixes.md#4-mark-kinds), the
 > parent needs no start at `arg.value.$`: the FLOW record carries T there.
 > The engine does not have this rule.
 
@@ -193,14 +193,14 @@ That is an exact cleaner. A replay of runs 6 to 11 shows that each removed
 row is [inside a row that stays](bidirectional-star-entry-region-20261223.md#4-why-stirling-pdf-lost-no-finding).
 All chains end with the same 33 confirmed findings.
 
-**The proposal.** The [new proposal](../../spec/star-entry-region.md) repairs the
+**The proposal.** The [new proposal](../../spec/known-defect-fixes.md#4-mark-kinds) repairs the
 FLOW row, not the start rule. It adds no start and no hand-off cover.
 
 **The withdrawn proposal.** RT1 gives a concrete STAR entry the starts of an `[any]` entry.
 Alone it does not converge on OWASP Benchmark, so it needs a [second
 rule](bidirectional-star-entry-region-20261223.md#rule-2-the-hand-off-cover-for-protected-rows)
 at the hand-off. It covered all cases of the first search. A later search
-found programs that it [still loses](../../spec/star-entry-region.md#8-alternatives).
+found programs that it [still loses](../../spec/known-defect-fixes.md#82-new-starts-below-a-star-entry).
 
 **The earlier experiments.** Allowing exact descendants
 at C2 and C5 required [separate handoff keys for STAR and EXACT](bidirectional-star-grouping-20261223.md#can-the-parent-alone-serve-the-original-example).
@@ -226,9 +226,9 @@ shape of that test. I found no program with JVM rule forms that needs it.
 
 ### Next steps
 
-1. **Decide on the [proposal for the FLOW row](../../spec/star-entry-region.md).**
+1. **Decide on the [proposal for the FLOW row](../../spec/known-defect-fixes.md#4-mark-kinds).**
    Until this defect is fixed, grouping can lose a confirmed result. I recommend
-   to solve its [convergence problem](../../spec/star-entry-region.md#7-convergence-and-cost) first.
+   to solve its [convergence problem](../../spec/known-defect-fixes.md#48-the-open-problem-more-programs-do-not-end) first.
 2. If it is fixed, repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
    on the corrected engine: demand payloads, report identities and
    multiplicity, wall time and peak memory. Whole-project time and memory with

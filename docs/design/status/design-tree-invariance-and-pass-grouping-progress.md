@@ -18,7 +18,7 @@ prototype is on `proto/grouping-jvm-20261223`.
 Rule RT1 for the entry and a change of the hand-off cover HZ1 were landed on
 23 December without a spec and without approval. They are withdrawn
 (`7678afb0f`). The defect is open. A new
-[proposal for review](../../../spec/star-entry-region.md) with a formal model
+[proposal for review](../../../spec/known-defect-fixes.md#4-mark-kinds) with a formal model
 repairs the FLOW row and does not change C2.
 The [trace document](../known-defects-trace-20261224.md) shows all known
 defects. The [prototype report](../../reports/bidirectional-star-entry-region-20261223.md)
