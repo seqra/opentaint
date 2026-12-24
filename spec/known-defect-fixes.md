@@ -1,45 +1,47 @@
 # PROPOSED: fixes for the known defects of the bidirectional engine
 
-24 December 2026 · Status: **proposal for review. The engine has none of these rules.** This is the one spec file for all proposed changes of
-this round. It replaces `star-entry-region.md` and the first version of this file (both in commit `0ad994e07`).
+24 December 2026, version 3, after the review of version 2 · Status: **proposal. The engine has none of these rules.** This is the one spec file for all proposed changes of
+this round.
 
 | Item | Where |
 | --- | --- |
 | Defects, with traces run by run | [known-defects-trace-20261224.md](../docs/design/known-defects-trace-20261224.md) |
-| Lean models | [`FlowRootExclusion.lean`](lean/ApSpec/FlowRootExclusion.lean) for §4, [`KnownDefectFixes.lean`](lean/ApSpec/KnownDefectFixes.lean) for the other rules. Constructive, axioms `propext` and `Quot.sound` only |
-| Prototype, for measurements only | `proto/defect-fixes-bounded-20261224`. Step 1: `-Dprobe.fix=TSX`. Both steps: `-Dprobe.rootx=true -Dprobe.fix=PTSX`. S: precise start, X: exit rows, T: target ports, P: mark-copy protection, `rootx`: mark kinds |
+| Lean models | [`OwnAnswers.lean`](lean/ApSpec/OwnAnswers.lean) for §1, [`FlowRootExclusion.lean`](lean/ApSpec/FlowRootExclusion.lean) for §4, [`KnownDefectFixes.lean`](lean/ApSpec/KnownDefectFixes.lean) for the other rules. Constructive, axioms `propext` and `Quot.sound` only |
+| Prototype, for measurements only | `proto/demand-renewal-20261224`. All rules: `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe`. `rootx`: mark kinds, X: exit rows, T: target ports, P: mark-copy protection, `v d o e y`: the five rules of §1 |
+
+## What the review changed
+
+| Review | This version |
+| --- | --- |
+| **1. Precise start.** "`x.f` is already a valid refinement. The key issue is somewhere else" | **You are right. Precise start is withdrawn.** The fault is a demand edge too many: a precise fact also reads the DEMAND row of another fact. [§1](#1-own-answers) is new |
+| **2. Exit rows.** OK | accepted, no change ([§2](#2-exit-rows)) |
+| **3. Target ports.** Explain more. What does recursion do? | [§3](#3-target-ports) is written again. With recursion in place of the loop, **CURRENT finds the flow** ([§3.5](#35-the-same-program-with-recursion)) |
+| **4. Mark kinds.** OK, but why do programs not end? | accepted. The cause is the same as in point 1. With §1, **no chain that ends in CURRENT becomes endless**: 0 in place of 8. One cause is open ([§4.8](#48-why-programs-did-not-end)) |
+| **5. Mark-copy protection.** OK | accepted, no change ([§5](#5-mark-copy-protection)) |
 
 ## The proposal in one table
 
-| Step | Rule | Repairs | Root cause | Change |
+| Land | Rule | Repairs | Root cause | Change |
 | --- | --- | --- | --- | --- |
-| **1** | [Precise start](#1-precise-start) | defects 5, 6: `twoSteps`, `twoInspects` never end | the start of a precise fact is wider than the fact, so it is DEMAND, in each run again | a MUST fact one field below the entry starts as itself |
-| **1** | [Exit rows](#2-exit-rows) | defect 8: `loop4Throw` is lost | a saved row of the exceptional exit is searched at the wrong port | search at the logical exit too |
-| **1** | [Target ports](#3-target-ports) | defect 3, one of the two causes of `forever5` | the demand of an observer is asked at the exits of a block, but an observer is inside the block | ask at each port |
-| **2** | [Mark kinds](#4-mark-kinds) | defect 1: `rendered` is lost | after an exact cleaner a FLOW row excludes T at **all** locations. The code removes T from **one** | each excluded mark has a kind: this only, below only, this and below |
-| **2** | [Mark-copy protection](#5-mark-copy-protection) | defect 4: `copied` is lost | a FLOW row covers a T row that has one route more | a copy of one mark protects its result |
+| **first** | [Exit rows](#2-exit-rows) | defect 8: `loop4Throw` is lost | a saved row of the exceptional exit is searched at the wrong port | search at the logical exit too |
+| **first** | [Target ports](#3-target-ports) | defect 3, one of the two causes of `forever5` | the demand of an observer is asked at the exits of a block, but an observer is inside the block | ask at each port |
+| **together** | [Mark kinds](#4-mark-kinds) | defect 1: `rendered` is lost | after an exact cleaner a FLOW row excludes T at **all** locations. The code removes T from **one** | each excluded mark has a kind: this only, below only, this and below |
+| **together** | [Own answers](#1-own-answers) | defects 5, 6, 7: `twoSteps`, `twoInspects`, `boxedTwice` never end | a precise fact gets a DEMAND copy of an answer that is known, or that belongs to another fact | five rules that do not make this copy |
+| **together** | [Mark-copy protection](#5-mark-copy-protection) | defect 4: `copied` is lost | a FLOW row covers a T row that has one route more | a copy of one mark protects its result |
 | no | [Loop readers](#6-loop-readers-not-proposed) | defect 2: `loop5` is lost | a loop drops a fact that its own saved row can still use | not ready: the work explodes |
-| no | [Defect 7](#71-a-record-that-is-applied-to-a-smaller-fact) | `boxedTwice` never ends | a saved row with a wide premise gives a DEMAND copy of a precise answer | no rule yet |
 
-**My recommendation.** Take step 1 now. Its three rules do not depend on each other and not on step 2. Accept the meaning of the mark kinds, but do not land step 2
-before its [convergence problem](#48-the-open-problem-more-programs-do-not-end) has a rule.
+**My recommendation.** Land exit rows and target ports first: they need nothing else. Land the other three together:
 
-**Why this order**
+- Mark kinds without own answers makes programs endless ([§4.8](#48-why-programs-did-not-end)).
+- Own answers without mark kinds loses 2 flows in 66 programs with cleaners ([§1.9](#19-limits-and-hidden-changes)).
+- Mark-copy protection without mark kinds loses flows too ([§5.3](#53-why-it-comes-after-mark-kinds)).
 
-- **Mark kinds** repairs each known loss of defect 1. But 8 of 66 generated programs without a loop end in CURRENT and do not end with it. Code without loops must
-  converge.
-- **Mark-copy protection** is not safe before mark kinds. Alone it [loses flows](#53-why-it-comes-after-mark-kinds) that CURRENT finds.
+**The decision that I need from you.** One of the five rules, [saved answer](#16-saved-answer), uses saved rows as a cover outside SA. You rejected such a cover before (DM1). §1.6 says why this one is different.
 
-**Weak points of step 1**
-
-- Precise start works for one field only. `twoInspectsDeep`, with one more box, stays endless. The form for each depth [explodes](#81-precise-start-at-each-depth).
-- Precise start can also leave a program without an end: 1 of 235 and 2 of 66 programs without a loop ([§10.2](#102-generated-programs)).
-- Target ports makes more loops run longer ([§10.3](#103-the-cost-in-loops)), and `forever5` itself needs loop readers too.
-
-**Parts.** [Notation](#notation) · [Semantic scope](#semantic-scope) · Step 1: [1](#1-precise-start), [2](#2-exit-rows), [3](#3-target-ports) ·
-Step 2: [4](#4-mark-kinds), [5](#5-mark-copy-protection) · Not proposed: [6](#6-loop-readers-not-proposed), [7. Still open](#7-still-open),
+**Parts.** [Notation](#notation) · [Semantic scope](#semantic-scope) · Rules: [1. Own answers](#1-own-answers), [2. Exit rows](#2-exit-rows), [3. Target ports](#3-target-ports),
+[4. Mark kinds](#4-mark-kinds), [5. Mark-copy protection](#5-mark-copy-protection) · Not proposed: [6. Loop readers](#6-loop-readers-not-proposed), [7. Still open](#7-still-open),
 [8. Rejected alternatives](#8-rejected-alternatives) · Evidence: [9. Proofs](#9-proofs), [10. Measurements](#10-measurements) ·
-[11. If a step is approved](#11-if-a-step-is-approved) · [12. Questions](#12-questions-for-the-review)
+[11. If it is approved](#11-if-it-is-approved) · [12. Questions](#12-questions-for-the-review)
 
 ## Notation
 
@@ -64,10 +66,12 @@ Step 2: [4](#4-mark-kinds), [5](#5-mark-copy-protection) · Not proposed: [6](#6
 | C5 | the check of a result against the pairs, before it is stored |
 | row, record | a result `premise → conclusion`; a saved N row that later runs apply |
 | target | an observer, or a source in a backward run, that a premise reaches |
+| hand off | a run gives its D rows to the next run, which reads them as pairs |
+| SA | the cover at a call: a D result is dropped if a saved row gives the same fact an N result that contains it. Forward, ZERO premise of the caller |
 | protected | a T row that no FLOW row covers |
 | exact cleaner | `RemoveMark(T, x)`: removes T from the value `x`, not from its fields |
 | rule R2 | CURRENT, `ap.md` §4.7: an exact cleaner does not change a MUST fact |
-| endless | the analysis still has demand at the run limit |
+| endless | the analysis still has demand at the run limit. Each number says its limit |
 | CURRENT, NEW | the engine at `7678afb0f`; the engine with the rule of the section |
 
 `source()` and `observe(x)` have empty bodies. The comment gives their effect. The rules use the concrete paths `x.f` and `x.f.h`. For a longer path, read it in place
@@ -79,22 +83,28 @@ of `x`.
 
 ### Selected changes
 
-| Step | Rule | CURRENT | NEW | Forward | Backward |
+| § | Rule | CURRENT | NEW | Forward | Backward |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Precise start | entry `x.[any] (T)`, added `x.f.[any-taint] (T)` N: start `x.f.* (T)` D | start `x.f.[any-taint] (T)` N | yes | no such fact exists |
-| 1 | Exit rows | ZERO enters a block from the exceptional exit: it reads the saved rows at the port of its edge | … and the saved rows at the logical exceptional exit | no | yes |
-| 1 | Target ports | a target of a block is handed off if its premise has demand at a **normal** exit port | … at **any** port of this block | yes | yes |
-| 2 | Mark kinds: the row | the mark exclusion of a FLOW leaf `*` or `$` is a set of marks | a set of marks with a kind each | yes | yes |
-| 2 | Mark kinds: the cleaner | T is out in each leaf | the leaf at the cleaned position gets the kind of the reach | yes | yes |
-| 2 | Mark kinds: the call | a T fact gets no result from a row that excludes T | it gets the result of the cleaner in the callee | yes | yes |
-| 2 | Mark-copy protection | only an assignment and a cleaner protect their result | also an edge with the **same concrete mark** on both sides, `CopyMark(T, …)` | yes | yes |
+| 1 | Own starts | a T fact reads the rows of each start that it matches | … of the starts that it made. A fact without a start reads as in CURRENT | from F3 | no |
+| 1 | Own records | a saved MUST row gives a DEMAND result for a fact smaller than its premise | no result for this fact | from F3 | no such row exists |
+| 1 | One precise start | an N fact with a mark gets one start for each entry | a start is dropped if another N start of the same fact contains it. The start that stays gets the exits of both entries | from F3 | no |
+| 1 | Saved answer | a result that is too long for its pair gives a DEMAND row, always | … only if no saved row of the method gives this result for the same start | from F3 | no |
+| 1 | Protected cover | SA does not look at a protected D result | SA treats it like any other D result | from F3 | no: SA is forward only |
+| 2 | Exit rows | ZERO enters a block from the exceptional exit: it reads the saved rows at the port of its edge | … and the saved rows at the logical exceptional exit | no | yes |
+| 3 | Target ports | a target of a block is handed off if its premise has demand at a **real** port or at the method exit | … at **any** port of this block | yes | yes |
+| 4 | Mark kinds: the row | the mark exclusion of a FLOW leaf `*` or `$` is a set of marks | a set of marks with a kind each | yes | yes |
+| 4 | Mark kinds: the cleaner | T is out in each leaf | the leaf at the cleaned position gets the kind of the reach | yes | yes |
+| 4 | Mark kinds: the call | a T fact gets no result from a row that excludes T | it gets the result of the cleaner in the callee | yes | yes |
+| 5 | Mark-copy protection | only an assignment and a cleaner protect their result | also an edge with the **same concrete mark** on both sides, `CopyMark(T, …)` | yes | yes |
 
 ### Unchanged
 
-- Tails, layers, field limits, field exclusions, the hand-off and its covers, the order of runs, and the rule that ends the analysis.
-- All starts of C2 that the first line does not name: `$`, `*` and `[any]` facts, FLOW facts, MUST facts deeper than one field, and each start at a STAR or EXACT entry.
+- **The C2 table.** `x.f.[any-taint] (T)` at the entry `x.[any] (T)` still starts as `x.f.* (T)` D.
+- Tails, layers, field limits, field exclusions, the hand-off and its cover HZ, the order of runs, and the rule that ends the analysis.
+- The conditions of SA: a ZERO premise of the caller, and the same input fact.
 - What a FLOW row covers. Mark-copy protection changes only which rows are protected.
-- The loop restriction.
+- The loop restriction. The rules of §1 do not change the exit cut of a loop block.
+- Facts and starts for all marks (FLOW), static bases, runs F1 and B2, all backward runs: not in §1.
 - Cleaners with the reach `at and below`, cleaners for all marks, cleaners on static bases, a cleaner on a leaf `[any]` or `[any-taint]`, and a cleaner on a T fact.
 - The mark requests of run 1.
 
@@ -102,87 +112,249 @@ of `x`.
 
 | Rule | Possible hidden change | Result |
 | --- | --- | --- |
-| Precise start | C5 must accept the new start | yes. C5 accepts one field below an `[any]` entry already, but not with a MUST tail |
-| Precise start | more start paths, so an explosion | no. The path is the entry and one field, as now (`start_path`) |
-| Precise start | new confirmed results | **yes.** 2 test programs without a loop have a provisional finding in CURRENT, in each run. It is confirmed now ([§10.5](#105-tests-that-change)). I checked these flows by hand: they are real |
-| Precise start | a D result disappears | yes. All its flows are also flows of the N start (`coarse_start_covers`, `must_start_exact`) |
+| Own answers | a **provisional** result disappears | **possible.** A flow that has only a DEMAND copy as evidence is not reported any more. In 2,044 generated programs no true flow disappeared from a report ([§10.2](#102-generated-programs)) |
+| Own answers | C5 must accept the start that stays, at the entry that lost its start | yes. The C5 image gets this case. A unit test found that the prototype did not do it for a `*` entry at the same path. It is repaired |
+| Own answers | more demand in a loop with branches | **yes, in 1 loop of 103.** The removed edge was a brake by accident ([§10.3](#103-the-cost-in-one-run)) |
+| Own answers | a new cover | **yes**: saved answer ([§1.6](#16-saved-answer)) |
 | Target ports | a pair of another block matches | no. The question is asked in the demand of this block and this entry |
+| Target ports | a loop without an exit runs longer | yes, as long as the same loop with an exit does in CURRENT ([§3.6](#36-the-price)) |
 | Mark kinds | equality and hashing | two rows that differ in a kind only are two rows until the join. After a cleaner, a tree with a root leaf and deeper leaves becomes two trees |
 | Mark kinds | a FLOW row covers more T rows | possible when a leaf `*` with a kind becomes `[any]` later. The T row of the same route passed the same cleaner, so it is protected. 1,188 programs aim at this: no flow of CURRENT is lost |
-| Mark kinds | confirmed results that are not real | **2 more in 341 programs** with mixed cleaners (CURRENT has 2). They follow from the CURRENT rule R2: an exact cleaner does not change a MUST fact. If you do not want them, R2 must change |
+| Mark kinds | confirmed results that are not real | a few, with cleaners of mixed reaches. They follow from the CURRENT rule R2: an exact cleaner does not change a MUST fact. If you do not want them, R2 must change |
 | Mark kinds | `$` rows, MUST leaves | found by tests: the conditions of [§4.6](#46-three-conditions-for-below-only) |
 | Mark-copy protection | a flow of CURRENT is lost | **yes, without mark kinds** ([§5.3](#53-why-it-comes-after-mark-kinds)). With mark kinds: none |
-| Mark-copy protection | more rows | yes, one for each such copy: +5% demand rows in the programs built for it. A copy of **all** marks is not changed |
+| Mark-copy protection | more rows | yes, one for each such copy. A copy of **all** marks is not changed |
 
-# Step 1
+# The rules
 
-## 1. Precise start
+## 1. Own answers
 
-> Defects 5 and 6. The start of a MUST fact one field below an `[any]` entry. One row of the C2 table in `any-kinds.md` §4. Forward only.
+> Defects 5, 6 and 7, and the programs without an end of the mark kinds. Five small rules with one idea. Forward runs from F3 on, facts with a mark only. It replaces "precise start".
 
-### 1.1 Root cause
+### 1.1 What really goes wrong
+
+**`x.f.*` is a sufficient refinement. You are right.** No demand edge is lost. There is one demand edge **too many**, and this edge can never make progress.
 
 ```java
 void inspect(Obj a, boolean b) {
     Obj w = new Obj();
     w.h = a;
-    if (b) deep(w);                 // observer at w.h.f.f and below
+    if (b) deep(w);                 // deep: observer at w.h.f.f and below
     else   observe(w.h);            // and below
 }
 void twoInspects(boolean b) {
     Obj s = source();               // T at s and in every field below it:  s.[any-taint] (T) N
-    inspect(s, b);
+    inspect(s, b);                  // call 1
     Obj o = new Obj();
     o.f = s;                        // o.f.[any-taint] (T) N
-    inspect(o, b);
+    inspect(o, b);                  // call 2
 }
 ```
 
-Both flows are confirmed in F3. But the analysis never ends: each run hands off the same demand.
+F3. The demand of `inspect` is `a.[any] (T) → source`, the demand of `deep` is `w.h.[any] (T) → source`:
 
-```text
-F3   demand of inspect:   a.[any] (T) → source
-     added  a.[any-taint]   N   →  start  a.[any-taint]  N       good
-     added  a.f.[any-taint] N   →  start  a.f.*          D       <-- wider than the fact, so it is DEMAND
-     a.f.* → observer, D        →  handed off
-B4   the source matches at a.[any] again
-F5   demand of inspect:   a.[any] (T) → source                   the same question as in F3
-```
+| Call | Added to `inspect` | Its start | Added to `deep` | Its start |
+| --- | --- | --- | --- | --- |
+| 1 | `a.[any-taint]` N | `a.[any-taint]` N | `w.h.[any-taint]` N | `w.h.[any-taint]` N |
+| 2 | `a.f.[any-taint]` N | `a.f.*` D | `w.h.f.*` D | `w.h.f.*` D |
 
-For a fact `a.f.g.$` the start `a.f.*` is a good first step: the next backward run finds the source location and gives a deeper entry. For a MUST fact it is not a step.
-The source has T at **each** location, so the backward run finds `a.[any]` each time.
+Call 1 is precise. It needs no other run. Call 2 asks one good question. But at the call of `deep` CURRENT mixes the two:
 
-`twoSteps` (defect 5) is the same. There the D start is in the first call, and its D result arrives at the second call beside the precise N result.
-
-This is not against the idea "an entry with `*` is precise". The entry here is `[any]`. The `*` is in the **start**: C2 made it from a narrower fact. That is why it has to be D.
-
-### 1.2 Rule
-
-Entry `x.[any] (T)`. One added fact in each row.
-
-| Added fact | Start, CURRENT | Start, NEW |
+| Row of `deep` | Fact that reads it | Row of `inspect` that follows |
 | --- | --- | --- |
-| `x.[any-taint] (T)` N | `x.[any-taint] (T)` N | same |
-| `x.f.[any-taint] (T)` N | `x.f.* (T)` D | **`x.f.[any-taint] (T)` N** |
-| `x.f.[any-taint] (T)` D | `x.f.* (T)` D | **`x.f.[any-taint] (T)` D** |
-| `x.f.[any-taint]/{h} (T)` N | `x.f.* (T)` D | **`x.f.[any-taint]/{h} (T)` N** |
-| `x.f.$ (T)` N | `x.f.$ (T)` N | same |
-| `x.f.* (T)` D, `x.f.[any] (T)` D | `x.f.* (T)` D | same: the fact is not precise |
-| `x.f.g.[any-taint] (T)` N, `x.f.g.$ (T)` N | `x.f.* (T)` D | same ([§8.1](#81-precise-start-at-each-depth)) |
+| `w.h.f.* → observer`, D | `w.h.f.*` D, the fact that made this start | `a.f.* → observer`, D: **the good question** |
+| `w.h.f.* → observer`, D | `w.h.[any-taint]` N, **from call 1** | `a.[any-taint] → observer`, D: **the edge too many** |
 
-C5 gets the same case:
+The second line exists because `w.h.[any-taint]` has all locations of `w.h.f.*`. But call 1 has its answer already, in N. And `a.[any-taint]` is as fine as this fact can get, so no later run can refine it:
 
-| Start of the row | Entry of the pair | CURRENT | NEW |
+| | CURRENT | NEW |
+| --- | --- | --- |
+| F3 hands off | `a.f.* → observer`, **`a.[any-taint] → observer`** | `a.f.* → observer` |
+| B4 finds the source at | `a.f.[any]`, **`a.[any]`** | `a.f.[any]`, `a.f.f.[any]`: progress |
+| F5, start of `a.f.[any-taint]` N | N, and at the entry `a.[any]` again `a.f.*` D | `a.f.[any-taint]` N |
+| F5 hands off | the edges of F3 again, and so in each later run | nothing. **The analysis ends** |
+
+Precise start did not repair this. It removed the good question, so the bad edge did not appear. With one more box (`twoInspectsDeep`) the bad edge came back.
+
+### 1.2 The idea
+
+**A precise fact gets its answer once, from its own starts. A DEMAND copy of an answer that is known, or that belongs to another fact, must not ask again.**
+
+CURRENT makes such a copy in five places. Each needs one rule:
+
+| Rule | CURRENT makes the copy when | Smallest program |
+| --- | --- | --- |
+| [Own starts](#13-own-starts) | a fact reads the row of a start that another fact made | `twoInspects2` |
+| [Own records](#14-own-records) | a saved MUST row is applied to a fact that is smaller than its premise | `twoSteps` (defect 5), `boxedTwice` (defect 7) |
+| [One precise start](#15-one-precise-start) | one fact makes two starts, one inside the other | `readBelow` |
+| [Saved answer](#16-saved-answer) | the exit cut shortens a precise result that a saved row gives in full | `skipStep3` |
+| [Protected cover](#17-protected-cover) | SA does not look at a protected D result | `twoWraps` |
+
+In the first two the answer belongs to another fact. In the last three the answer is known.
+
+### 1.3 Own starts
+
+**A fact reads only the rows of the starts that it made.** This holds for data rows and target rows, N and D.
+
+A callee has the demand `x.[any] (T)`. Two facts arrive: `x.[any-taint] (T)` N with the start `x.[any-taint]` N, and `x.f.[any-taint] (T)` N with the start `x.f.*` D.
+
+| Reader | Row of the start | CURRENT | NEW |
 | --- | --- | --- | --- |
-| `x.f.[any-taint] (T)` | `x.[any] (T)` | no exits | **the exits of the pair** |
+| `x.[any-taint] (T)` N | `x.[any-taint] (T)` N, its own | read | same |
+| `x.[any-taint] (T)` N | `x.f.* (T)` D, of the other fact | read, the result is D | **not read** |
+| `x.f.[any-taint] (T)` N | `x.f.* (T)` D, its own | read | same |
+| `x.f.g.$ (T)` N at the entry `x.f.* (T)`: it has no start | any row that it matches | read | same |
+| any fact | a FLOW row | read | same: its premise is a common form, not a start |
 
-### 1.3 After the fix
+No result is lost: C2 gives a fact a start for each location that leads to a demanded result (`own_starts_complete`). So the row of another start has nothing true to add
+(`foreign_start_adds_nothing`).
+
+### 1.4 Own records
+
+**A saved MUST row answers only a fact that has all of its premise.**
+
+```java
+Obj step(Obj a, boolean b) {
+    Obj v = null;
+    if (b) v = a.g; else observe(a.g.f.h.h.h);
+    return readF(v);                 // v.f
+}
+void twoSteps(boolean b) { step(step(sourceGF(), b), b); }      // source: T at s.g.f and in every field below it
+```
+
+The saved row of `step` is `a.g.[any-taint] (T) → ret.g.[any-taint] (T)`. It says: *if T is at `a.g` and at **each** location below it, then T is at `ret.g` and below.*
+
+| Fact at the call | CURRENT | NEW |
+| --- | --- | --- |
+| `a.g.[any-taint] (T)` N | `ret.g.[any-taint] (T)` N | same |
+| `a.g.f.[any-taint] (T)` N, smaller than the premise | `ret.g.[any-taint] (T)` **D** | **no result** |
+
+The D result is not a question that a later run can answer. A saved row makes no demand pair for the callee, so the callee never gets a better start. And the result can be false
+(`smaller_fact_wrong_result`). The true part comes from the own starts of the fact and from the other saved rows (`smaller_fact_adds_nothing`): here `ret.[any-taint] (T)` N.
 
 ```text
-F3   added  a.[any-taint]   N   →  start  a.[any-taint]    N  →  observers, N
-     added  a.f.[any-taint] N   →  start  a.f.[any-taint]  N  →  observers, N
-     no D row is handed off: the analysis ends in F3
+F5   twoSteps, after the first call:   r.[any-taint] (T) N              precise
+     CURRENT also:                     r.g.[any-taint] (T) D            <-- the copy. The second call reads it: observer, D, handed off
+B6   finds the source at the same place again. The later runs repeat this
 ```
+
+`boxedTwice` (defect 7) is the same: the record `x.[any-taint] (T) → ret.f.f.[any-taint] (T)` meets the fact `x.f.f.[any-taint]`.
+
+### 1.5 One precise start
+
+**An N fact does not get two starts when one N start contains the other. The start that stays gets the exits of both entries.**
+
+```java
+Obj seen(Obj x) { observe(x); return x; }          // and below
+Obj both(Obj a) { Obj v = seen(a); return seen(v.g); }
+void readBelow() { both(source()); }               // T at each location
+```
+
+| Added to `both` | Entries of `both` | CURRENT: starts | NEW: starts |
+| --- | --- | --- | --- |
+| `a.[any-taint] (T)` N | `a.[any]`, `a.g.[any]` | `a.[any-taint]` N, `a.g.[any-taint]` N | **`a.[any-taint]` N**, with the exits of both entries |
+| `a.f.[any-taint] (T)` N | `a.[any]`, `a.f.[any]` | `a.f.*` D, `a.f.[any-taint]` N | **`a.f.[any-taint]` N**, with the exits of both entries |
+| `a.f.[any-taint] (T)` N | `a.[any]` only | `a.f.*` D | same: there is no N start |
+| `a.[any] (T)` D | `a.[any]`, `a.g.[any]` | `a.*` D, `a.g.*` D | same: the fact is not precise |
+| a FLOW start beside them | – | stays | same |
+
+This rule is necessary because of own starts. The start `a.g.[any-taint]` asks a new question in `seen`, although `a.[any-taint]` answers everything. With own starts and without this rule `readBelow`,
+which ends in F5 today, becomes endless.
+
+**The exits are necessary too.** A first form dropped the second start and forgot its exits. It lost flows (`exits_of_both_needed`).
+
+### 1.6 Saved answer
+
+**A complete result that a saved row of the method gives for the same start is not cut into a question.**
+
+The exit cut of C5: a result ends one field below the exit of its pair. The rest is cut, and the short form is D. This asks for a finer pair. The question is good if the answer is
+not known.
+
+```java
+Obj step(Obj x, boolean b) {
+    clean(x);                        // RemoveMark(T, x)
+    if (b) return x.f.f;
+    Obj r = new Obj(); r.f = x; return r;
+}
+void skipStep3() { observe(step(step(step(source())))); }     // source: T at each location. observer: at the object and below
+```
+
+F5 of `step`. The start is `x.f.f.$ (T)` N, the body gives `ret.f.f.f.$ (T)` N, and one pair has the exit `ret.* (T)`:
+
+| What the saved rows give for `x.f.f.$ (T)` | CURRENT | NEW |
+| --- | --- | --- |
+| nothing | `ret.f.[any] (T)` D | same |
+| `ret.f.f.f.$ (T)` N, by the saved row `x.* → ret.f.* (FLOW\this T)` | `ret.f.[any] (T)` D | **no D row** |
+
+Each caller that reads the row applies the same saved row to its own fact, so it has the full answer in N (`saved_answer_not_cut`).
+
+| Condition | Why |
+| --- | --- |
+| own starts must be there | a caller with a smaller fact would read the row and get neither the question nor the saved answer (`own_needed`) |
+| for a FLOW result, only a saved FLOW row of the same route counts. An `[any-taint]` FLOW row does not say which route it is | the route decides where each field goes (`same_route_enough`) |
+| only starts of methods, not of loop blocks | for loop blocks it changed nothing in 82 loops with cleaners |
+
+> **Your decision.** This is a cover by saved rows **outside SA**. You rejected DM1 on 7 December because SA has that job, and covers outside SA can lose a pair. SA cannot do this job: it works at the call,
+> under a ZERO premise. Here the D row leaves the callee by the hand-off, with the premise of the callee. The difference to DM1: the covering answer and the covered question have the **same start**, and only the
+> facts that made this start read the row. Without the rule, 21 more of the 66 chains in §4.8 have demand after 9 runs.
+
+### 1.7 Protected cover
+
+**SA does not ask if a D result is protected.**
+
+SA (`any-kinds.md`) drops a D result at a call when the saved rows give the same fact an N result that contains it. It does this under a ZERO premise only. CURRENT leaves out each D result that is protected.
+Mark kinds let more T facts through cleaners, and each of them is protected.
+
+```java
+Obj step(Obj x, boolean b) {
+    clean(x);
+    if (b) return x.f;
+    Obj r = new Obj(); r.g = new Obj(); r.g.g = x; return r;
+}
+void twoWraps() { observe(step(step(source()))); }            // source: T at each location
+```
+
+F3, second call, added fact `x.[any-taint] (T)` N:
+
+| Result | From | SA, CURRENT | SA, NEW |
+| --- | --- | --- | --- |
+| `ret.[any-taint] (T)` N, protected | a saved row | delivered | same |
+| `ret.g.[any] (T)` D, protected | this run | delivered, handed off | **dropped by SA** |
+
+*Protected* means: a **FLOW** row must not cover this T row. SA compares T results with T results for the same fact, and no FLOW row has a ZERO premise. So the flag has no job there
+(`protection_not_read`). This is not the withdrawn hand-off cover for protected rows.
+
+### 1.8 Each rule is necessary
+
+Mark kinds and all five rules, then without one of them. Run limit F25. A cell is the last run. Each program without a note is confirmed.
+
+| Program | CURRENT | All five | without own starts | without own records | without one precise start | without saved answer | without protected cover |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `twoSteps` (defect 5) | endless | **F5** | F5 | **endless** | F5 | F5 | F5 |
+| `twoInspects2` (two boxes) | endless | **F5** | **endless** | F5 | F7 | F5 | F5 |
+| `twoInspectsIn` (the calls in one helper) | endless | **F5** | F5 | F5 | **endless** | F5 | F5 |
+| `readBelow` | F5 | **F3** | F3 | F3 | **endless** | F3 | F3 |
+| `twoWraps` | F7 | **F3** | F3 | F3 | F5 | F5 | F9 |
+| `lastClean3` (§1.9) | endless | **F7** | F7 | F7 | **endless** | **endless** | **endless** |
+| `skipStep3` | F3 | **F7** | **endless** | **endless** | **endless** | **endless** | **endless** |
+
+`skipStep3` needs all five. `twoInspects` itself needs own starts **or** one precise start. The programs without a cleaner end in the same run without mark kinds.
+
+The same for the 66 chains with a cleaner of [§4.8](#48-why-programs-did-not-end), run limit F9:
+
+| 66 chains | CURRENT | All five | without own starts | without own records | without one precise start | without saved answer | without protected cover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| still demand after F9 | 51 | **21** | 27 | 44 | 34 | 42 | 48 |
+
+### 1.9 Limits and hidden changes
+
+- **The assumption.** "The own starts and the saved rows have each true result" is a law of C2 in the model (`Started`). For the engine it is ASSUMED and measured, not proved.
+- **Provisional results.** A D copy without an N answer can be the only evidence of a flow. It is dropped now, so such a flow is no longer reported as provisional.
+- **Not before mark kinds.** Without mark kinds, 2 of the 66 chains with cleaners lose a flow that CURRENT confirms. The smallest one:
+  `step(x) { r = b ? x.f : {f: {f: x}}; clean(r); return r; }`, three calls. The FLOW record excludes T after `clean(r)`. This is defect 1. CURRENT finds the flow only because the D start `x.f.*` beside the
+  N start `x.f.f.$` makes one more, less precise pair. With mark kinds the record is right, and the flow is confirmed in F7.
+- **More paths in some loops.** The edge too many also stops the refinement of other edges. Without it, one loop of 103 grows 12 times by F13 ([§10.3](#103-the-cost-in-one-run)).
+- **Nothing new is started.** The rules add no start and no tail. Four of them only leave rows out. One precise start also stores the results of the dropped start under the start that stays.
 
 ## 2. Exit rows
 
@@ -230,47 +402,142 @@ After the fix `loop4Throw` is confirmed in F5, like the loop with `return`.
 
 ## 3. Target ports
 
-> Defect 3. Which demand a target inside a block needs.
-
-### 3.1 Root cause
+> Defect 3. Which demand a target inside a block needs. With the two questions of the review: what an artificial port is, and what recursion does.
 
 ```java
-void forever5() {
-    Obj x = new Obj();
-    while (true) {
-        fill5(x);        // T at x.f.f.f.f.f
-        x = x.f;
-        observe(x);
-    }
-}
+void loop5(int n) {                          void forever5() {
+    Obj x = new Obj();                           Obj x = new Obj();
+    for (int i = 0; i < n; i++) {                while (true) {
+        fill5(x);     // T at x.f.f.f.f.f            fill5(x);
+        x = x.f;                                     x = x.f;
+        observe(x);                                  observe(x);
+    }                                            }
+}                                            }
 ```
 
-A pair of a block is stored at one exit port. For a pair with a target as its exit, this port has no meaning: the target is **inside** the block. CURRENT still reads
-it, and it asks the **normal** exits only. This loop has none.
+### 3.1 What a port is
+
+A loop is a block of its own. A **port** is one edge that goes into or out of a block. A row or a pair of a block has a port at each end, so the engine knows which edge the fact uses.
+
+| Port | Edge | In the forward graph | In the backward graph |
+| --- | --- | --- | --- |
+| **real** | an edge of the control flow: into the loop, back to its head, out of the loop | yes | yes, reversed |
+| method exit | the end of the method: normal or exceptional | yes | yes |
+| **artificial** | exceptional exit → a statement from which **no path reaches an exit** | **no** | yes |
+
+**Why the artificial edges exist.** A backward run starts with ZERO at the exits of the method and walks back. From `while (true)` no path reaches an exit. So ZERO never enters this loop, and no observer in it
+starts. For this the engine adds one edge from the exceptional exit to each such statement (`JIRExitWiredGraph`). `forever5` has five of them, the ports 14 to 18. No execution uses these edges.
+They only say: *the backward run can begin here*.
+
+### 3.2 Why the row `x → observer` does not reach a normal exit
+
+**Because an observer is not an exit.** It is a statement inside the block, and the row ends there:
+
+| Row | Where it ends | Port at its end |
+| --- | --- | --- |
+| data, `x.f.$ → x.f.f.$` | the value goes on, over an edge out of the block or back to its head | the port of this edge |
+| target, `x.f.$ → observer` | **at the statement `observe(x)`**. Nothing goes on | none |
+
+But the engine stores each pair at a port. For a pair `x.f.$ → observer` it takes the port where the **backward ZERO came in** that found this observer. So this port says how the
+backward run arrived. It says nothing about the observer.
+
+F5, the same demand in both programs, `x.f.$ (T) → observer`:
+
+| | `loop5` | `forever5` |
+| --- | --- | --- |
+| ZERO came in by | the edge back to the head of the loop: real | the artificial edges to `observe(x)` and to the two statements after it |
+| the pair is stored at | port 15 | ports 16, 17 and 18 |
+| CURRENT asks | the real ports and the method exit | the same |
+| the pair is | found: the target is handed off | **not found: the target is dropped** |
+
+In F3 `forever5` has the pair at its real port 8 too, because ZERO also went once around the loop. So F3 still hands it off. In B4 a saved row takes ZERO around the loop, and the pair stays only at the
+artificial ports.
 
 ```text
-F5   demand of the loop block:  x.f.$ (T) → observer, at the artificial ports 16, 17, 18
+F5   demand of the loop block:  x.f.$ (T) → observer, at the ports 16, 17, 18
      the loop finds the target: x.f.$ (T) → observer, D
-     is x.f.$ → observer demanded at a normal port?   no   <-- the target is not handed off
+     is x.f.$ → observer demanded at a real port or at the method exit?   no   <-- not handed off
 F7   ends, empty report
 ```
 
-### 3.2 Rule
+### 3.3 Rule
 
-The loop block found the target `x.f.$ (T) → observer`. One demand in each row.
+The block found the target `x.f.$ (T) → observer`. One demand of this block in each row:
 
-| Demand of this block | CURRENT | NEW |
+| Demand | CURRENT | NEW |
 | --- | --- | --- |
-| `x.f.$ (T) → observer`, at a normal exit port | handed off | same |
-| `x.f.$ (T) → observer`, at another port of the block | dropped | **handed off** |
+| `x.f.$ (T) → observer`, at a real port | handed off | same |
+| `x.f.$ (T) → observer`, at an artificial port | dropped | **handed off** |
 | no pair with the premise `x.f.$ (T)`, at any port | dropped | same |
 
-The rule repairs 24 of the 27 lost programs of this form ([§10.2](#102-generated-programs)). **`forever5` itself stays lost**: it also has defect 2, so it needs
-[loop readers](#6-loop-readers-not-proposed) too.
+Data rows do not change: for them the port has a meaning.
+
+### 3.4 What it repairs
+
+It repairs 12 of the 14 generated loops without an exit that lose a flow ([§10.2](#102-generated-programs)). **`forever5` itself stays lost**: it also has defect 2, so it needs
+[loop readers](#6-loop-readers-not-proposed) too. `forever4`, one field less, is confirmed in both engines.
 
 `method-owned-loop-blocks.md` §3.1 has a "narrow compatibility hack" for ZERO in the backward direction. This rule does not replace it.
 
-# Step 2
+### 3.5 The same program with recursion
+
+```java
+void step5(Obj x) {                    // recursion in place of the loop
+    fill5(x);                          // T at x.f.f.f.f.f
+    x = x.f;
+    observe(x);
+    step5(x);
+}
+void recursion5() { step5(new Obj()); }
+```
+
+**CURRENT finds this flow, in F7.** So does the form with an exit, `if (n > 0) step5(x, n - 1)`. Neither defect 3 nor defect 2 can occur, because the next iteration is a **call** and not an edge of a loop:
+
+| | `while (true)` | Recursion |
+| --- | --- | --- |
+| the next iteration | an edge back to the head, in the same method | a normal call of `step5` |
+| how backward ZERO comes in | artificial edges: the loop has no exit | the method has a `return`, and ZERO comes in there. That the `return` never runs does not matter: the graph has the edge |
+| a pair with a target | stored at a **port** of the block | a pair of the **method**. It has no port, so defect 3 cannot occur |
+| a value that grows | the loop restriction: it goes to the head only if something there reads it. `loop5` loses the value here (defect 2) | the call adds the fact to the callee, and C2 selects the start from the demand. No restriction |
+| result | lost | confirmed |
+
+```text
+     forward: the fact for the next call          its start       backward: T here reaches an observer later
+F1   x.[any] D                                    x.* D
+B2                                                                x.f.$ N ,  x.f.[any] D
+F3   x.f.[any] D                                  x.f.* D
+B4                                                                x.f.$ , x.f.f.$ N ,  x.f.f.[any] D
+F5   x.f.f.f.[any] D                              x.f.f.f.* D
+B6                                                                x.f.$ , x.f.f.$ , x.f.f.f.$ , x.f.f.f.f.$ N
+F7   x.f.f.f.f.$ N,  and from call to call  x.f.f.f.$ , x.f.f.$ , x.f.$ N  → observer: confirmed, no demand left
+```
+
+Each pair of runs goes deeper, and each depth is a normal pair of the method ([raw trace](../docs/design/known-defects-trace-20261224/current/recursion5.txt)).
+
+I also tested other depths:
+
+| Fields between the source and the observer | 4 | 5 | 9 |
+| --- | --- | --- | --- |
+| loop with an exit | F5 | **lost** | **lost** |
+| loop without an exit | F5 | **lost** | **lost** |
+| recursion, CURRENT | F5 | F7 | F15 |
+| recursion, all rules | F5 | F7 | F11 |
+
+This gives a direction for defect 2: a loop needs what a call has already. The next iteration must see the demand that its value can reach, and not only the next reader.
+
+### 3.6 The price
+
+A loop without an exit can run longer now, because its demand is not lost any more. To see if this is normal, I ran 90 generated loops twice: with `while (true)`, and the **same body** in a loop that can end.
+
+| 90 loop bodies, last run F9 | With an exit, CURRENT | Without an exit, CURRENT | Without an exit, all rules |
+| --- | ---: | ---: | ---: |
+| the flow is lost | 2 | **14** | 2 |
+| still demand after F9 | 18 | **6** | 15 |
+
+In 9 of the 90, CURRENT ends by F9 without an exit and the new engine does not. For these I raised the limit to F25: **with all rules, each of the 9 ends in the same run and with the same result as its body in a loop
+with an exit.** 8 end in F11 to F17. One still has demand in F25, in both forms, and in CURRENT with an exit too. In 3 of the 9 CURRENT loses the flow, and now it is confirmed.
+
+So the rule does not add a new kind of work. It removes the difference between the two loops.
 
 ## 4. Mark kinds
 
@@ -404,56 +671,59 @@ above the entry. At each location of the entry the row carries T exactly as the 
 | a STAR row for T comes from value moves only, so the FLOW leaf makes the same moves | PROVED for the model (`same_route`). In the engine: no JVM rule form copies one mark as a region (`JIRRuleForms.RulePos.fact`). A future rule form that does it needs a new check |
 | the FLOW row of the route is a saved record when a later run needs it | **ASSUMED**, and measured |
 
-### 4.8 The open problem: more programs do not end
+### 4.8 Why programs did not end
 
-> The main acceptance criterion is that code without loops reaches zero demand.
+> The main acceptance criterion is that code without loops reaches zero demand. Version 2 of this file could not say why some programs do not. Now the cause is known.
 
-| 66 generated chains of 2 or 3 calls with a cleaner, **no loop**, F9 | CURRENT | Mark kinds |
-| --- | ---: | ---: |
-| lost | 20 | **0** |
-| endless | 50 | **57** |
-| facts | 233,942 | 307,977 |
+66 generated chains of 2 or 3 calls with a cleaner, **no loop**. Mark kinds alone, and with [own answers](#1-own-answers):
 
-**8 chains end in CURRENT with the right result and do not end with mark kinds**, with up to 15 times the facts in one run. The work grows, but it does not explode: from
-F9 to F17 the largest runs grow by 1.7 times (CURRENT: 1.8 times).
+| | CURRENT | Mark kinds alone | Mark kinds and own answers |
+| --- | ---: | ---: | ---: |
+| have demand after F9 | 51 | 58 | **21** |
+| have demand after F25 | 50 | 58 | **14** |
+| end in CURRENT by F25, and not here | – | **8** | **0** |
+| lose a flow, F9 | 19 | 0 | **0** |
+| facts of all runs, F9 | 254,144 | +36% | −34% |
 
-**The smallest program:**
+**Cause 1: DEMAND copies of known answers. Repaired by §1.** An exact cleaner excludes T everywhere in CURRENT, so many T facts do not arrive at the next call. CURRENT ends for a bad reason: it has lost
+the fact. With mark kinds the fact arrives, precise and in N. Then CURRENT makes DEMAND copies of its answer, in the five places of [§1.2](#12-the-idea). `skipStep3` shows it: it ends in F3 in CURRENT, never with mark kinds
+alone, and in F7 with own answers. A test of the present suite shows it too: `protectedGlobalCutGrowth` is endless in CURRENT, and ends now.
+
+**Cause 2: open. A `*` fact loses its precision at an exact cleaner.** The smallest program, `deepStep2`:
 
 ```java
-static Obj step(Obj x) {
-    clean(x);                       // RemoveMark(T, x)
-    if (b) return x.f;
-    Obj r = new Obj(); r.f = x; return r;
+Obj step(Obj x, boolean b) {
+    Obj r;
+    if (b) r = x.f; else { r = new Obj(); r.f = x; }
+    clean(r);                                     // RemoveMark(T, r)
+    return r;
 }
-void run() { observe(step(step(source()))); }       // source: T at the object and at each field
+void deepStep2() { observe(step(step(source()))); }       // source: T at s.f.f and in every field below it
 ```
 
-| Body of `step` | Cleaner | CURRENT | Mark kinds |
+| T fact before `clean(r)` | T after it, in the code | Fact after it | Exact? |
 | --- | --- | --- | --- |
-| read or wrap | none | F3 | F3 |
-| read or wrap | first, as above | F3 | **endless** |
-| wrap only | first | **endless** | endless |
-| read or wrap | last | **endless** | endless |
-| read only | first or last | F3 | F3 |
-| wrap only | last | F3, **flow lost** | F3, confirmed |
+| `r.$` | nowhere | none | yes |
+| `r.f.*` | the same | `r.f.*` | yes |
+| `r.*` D | each location of the fact, but not `r` | `r.[any]` D: *some* location at or below `r` | **no** |
 
-So the problem is in CURRENT too. In the second line CURRENT ends for a bad reason: its row excludes T below `x`, so no T fact reaches the second call by this row. With mark kinds the fact
-arrives, and two CURRENT rules make a DEMAND copy of it:
+```text
+F5   start x.f.* D, a good refinement   →  r.* D   →  clean(r)   →  ret.[any] D       <-- the refinement is gone
+     the second call gets x.[any] D     →  start x.* D  →  ret.[any] D  →  observer, D, handed off
+B6   the pair ret.[any] (T) → x.f.* (T)   →   x.[any] again.    F7 is like F5, with longer paths beside it
+```
 
-| CURRENT rule | In the trace of the second line |
-| --- | --- |
-| C2, the problem of [§1](#1-precise-start) | F3: `x.f.[any-taint] (T)` N at the entry `x.[any] (T)` starts as `x.f.* (T)` D |
-| the exit cut of C5: a result ends one field below the exit of its pair | F5: the pair `x.f.[any] → ret.f.*` cuts `ret.f.f.f.$ (T)` N to `ret.f.f.[any] (T)` D |
+This is defect 1 again, now on a T fact. A FLOW row can say *below only* since mark kinds. A T fact cannot. **A lead, not measured:** give the T leaf `*` the kind *below only* too. Then `r.*` stays
+precise at the cleaner. Without the cleaner all 66 chains end, in CURRENT too. I traced this cause in `deepStep2` only, not in each of the 14 chains.
 
-Each DEMAND row asks for the flow again, one field deeper, in each run. With precise start **and** without the exit cut this program ends in F3. One of the two is not sufficient.
+**Loops.** 16 of 82 loops with a cleaner end in CURRENT by F9 and not with all rules. This is not a defect of the rules:
 
-**This is not the full cause.** With both changes 51 of the 66 chains are still endless. I did not find the other cause. No rule of this file ends the 8 chains.
+| These 16 loops, run limit F15 | |
+| --- | ---: |
+| end with all rules | 7 |
+| do not end, and do not end in CURRENT either when their cleaner is removed | 9 |
 
-**A lead.** Without the exit cut, the same 66 chains **without** a cleaner need half of the facts, and all of them end. With the cut, 13 are endless in F9. But the cut is also a guard against
-long facts. I did not measure recursion without it.
-
-A test of the present suite shows the problem too: `protectedGlobalCutGrowth`. It is endless in both engines. CURRENT keeps 8 demand rows in each run. Mark kinds has 10 in B4, 31 in B10 and
-380 in B76, so its 101 runs need more than the limit of 60 s.
+4 of the 9 stop at the time limit of 20 seconds and not at F15. The loops build a growing structure such as `v = {f: v}`. In CURRENT the wrong exclusion of T hides this growth.
 
 ### 4.9 Cost in one run
 
@@ -586,67 +856,38 @@ A chain that ends at a reader is a good reason to keep **one** value. But a loop
 is wide.
 
 - In 37 such loops, **8 do not end within 20 seconds.** CURRENT needs less than 7 seconds for each.
-- 4 loops with an exit become endless. Of the 31 loops in [§10.3](#103-the-cost-in-loops), 12 still have demand in F19, and not 2.
-- It repairs 4 more programs of the two loop families in [§10.2](#102-generated-programs) (11 → 9 and 3 → 1).
+- 4 loops with an exit become endless. Of 31 loops without an exit, 12 still have demand in F19. Without loop readers 2 have.
+- It repairs all 4 loops of [§10.2](#102-generated-programs) that have defect 2.
+
+The first two points were measured with version 2.
 
 It needs a bound that says how many values a reader can keep.
 
 ## 7. Still open
 
-> What no rule of this file repairs. The convergence problem of the mark kinds is in [§4.8](#48-the-open-problem-more-programs-do-not-end).
+> What no rule of this file repairs.
 
-### 7.1 A record that is applied to a smaller fact
-
-Defect 7, `boxedTwice`: [the trace](../docs/design/known-defects-trace-20261224.md#8-a-record-that-is-applied-to-a-smaller-fact).
-**A program without a loop that repeats a demand, in CURRENT and with all rules.**
-
-```text
-records of boxSome:   x.* (FLOW) → N ret.f.f.* (FLOW)         x.[any-taint] (T) → N ret.f.f.[any-taint] (T)
-
-F9   boxTwice: v.f.f.[any-taint] (T) N  goes to the second call
-     the FLOW record gives   r.f.f.f.f.[any-taint]   N       precise
-     the T record gives      r.f.f.[any-taint]       D       <-- its premise is wider than the fact
-     r.f.f.[any-taint] D → observer, D → handed off
-B10  the source matches at a.[any]
-F11  the same as F9
-```
-
-The premise of the T record holds if T is at **each** location of `x`. The fact says this for `x.f.f` and below only. So the engine gives the result as D and wants a later run to
-answer it. No later run can: a record makes no demand pair for the callee, so `boxSome` gets no better start.
-
-A repair must say when the N results of the other records answer the D result. That is a cover question, and the November and December rounds show how easily a cover loses a
-pair. The simple form, an N call result covers the equal D result, does not repair this program.
-
-Precise start can uncover this defect. In one generated program (`twice 105`) CURRENT ends and precise start does not. It gives a precise start, so a precise fact arrives at a call where a DEMAND
-fact arrived before, and a record with a wider premise is applied to it.
-
-### 7.2 The common form
-
-**Defect 6 with more boxes, defect 7 and the 8 chains of §4.8 have the same form: a DEMAND copy beside a precise NORMAL answer, in code without loops.** Each has another rule that makes the copy:
-
-| Program | The DEMAND copy comes from |
-| --- | --- |
-| `twoInspectsDeep` | the first-field start for a fact two fields deep ([§8.1](#81-precise-start-at-each-depth)) |
-| `boxedTwice` | a record with a premise wider than the fact |
-| `step(step(source()))` with a cleaner | the first-field start and the exit cut of C5, and a cause that I did not find |
-
-This is my proposal for the next design round: **when does a precise NORMAL answer make the DEMAND copy beside it unnecessary?**
-
-### 7.3 Smaller points
-
-- **More programs without an end.** The [November catalogue](../docs/reports/bidirectional-termination-baseline-run101-20261118.md) has more programs without a loop that no rule here ends. I did not trace them in this round.
-- **Slow convergence.** Four generated programs without a loop end only in F11, in each mode. A method wraps its own result and calls the same method again, and each pair of runs refines one field.
+- **A `*` fact at an exact cleaner.** Cause 2 of [§4.8](#48-why-programs-did-not-end). 14 of 66 chains with a cleaner do not end by F25. All of them have demand there in CURRENT too. It is my proposal for the next round.
+- **Loop readers.** `loop5`, `forever5`, `thrown5` ([§6](#6-loop-readers-not-proposed)).
+- **More programs without an end.** The [November catalogue](../docs/reports/bidirectional-termination-baseline-run101-20261118.md) has more programs without a loop. The ones that are unit tests are in
+  [§10.5](#105-tests-that-change). I did not trace the others.
+- **Slow convergence.** Some programs without a loop end only in F11 to F15. A method wraps its own result and calls the same method again, and each pair of runs refines one field.
+- **Branches in a loop or a recursion.** With `k` branches the demand can refine `k` times more paths in each pair of runs. Both engines do this, and own answers in one more loop of 103 ([§10.3](#103-the-cost-in-one-run)). The field limit stops a
+  single run, but nothing stops the growth from run to run.
 - **Loops.** Many generated loops do not end within 9 runs in any mode. This is the known behavior of loops with a growing fact.
 - **Static fields.** The mark kinds keep the CURRENT rule for a cleaner on a static base. The same loss is possible there. I did not look for an example, and no generated program uses a static field.
-- **Grouping.** With mark kinds, grouping gives the same confirmed results as separate delivery in 1,527 generated and 13 Java programs. This is evidence, not the proof that grouping is safe. The
-  rule removes the known cause of a grouping loss.
+- **Grouping.** With all rules, grouping and separate delivery confirm the same flows in all 2,044 generated programs of [§10.2](#102-generated-programs) and in 13 Java programs
+  ([§10.1](#101-known-programs)). This is evidence, not the proof that grouping is safe. The rules remove the known cause of a grouping loss.
 - **The `$` start of C2 at a STAR entry.** With three kinds the FLOW record also carries the location of the entry. So this start could be redundant. I did not test it, and it is not part of the proposal.
 
 ## 8. Rejected alternatives
 
-### 8.1 Precise start at each depth
+### 8.1 Precise start
 
-> For defects 5 and 6. Each `$` and each MUST fact starts as itself, at each depth. It is exact too, and it ends `twoInspectsDeep` in F5. But the first field is not only a coarse start: **it is a guard.**
+> Withdrawn. Version 2 proposed it for defects 5 and 6: `x.f.[any-taint] (T)` starts as itself at the entry `x.[any] (T)`, and not as `x.f.* (T)` D.
+
+It repaired the wrong place ([§1.1](#11-what-really-goes-wrong)). It worked for one box only, and it made 2 of 66 programs without a loop endless. The form for each depth ends `twoInspectsDeep`, but the first field is
+also **a guard**:
 
 ```java
 while (more) {
@@ -660,25 +901,18 @@ while (more) {
 ```text
 entry of the loop:   x.[any] (T)
 facts, 4 fields deep:   x.f.f.f.f   x.f.f.f.g   x.f.f.g.f   …   x.g.g.g.g                16 paths
-starts, CURRENT and the proposed form:   x.f.*   x.g.*                                    2
-starts, at each depth:                   one for each path                                16, and 2^d for d fields
+starts, CURRENT and own answers:   x.f.*   x.g.*                                          2
+starts, at each depth:             one for each path                                      16, and 2^d for d fields
 ```
 
-The existing test `LoopOutputRestrictionTest`, "binary path family has two retained first-field images", states the guard. It failed with the deep form: 16 instead of 2. The rule suite (786 tests)
-and OWASP Benchmark did **not** show the explosion. So I made programs for this case. All with the last run F9, against the engine with mark kinds:
+| Form | Loops: facts | Largest run of one program | Recursion: facts | `twoInspectsDeep` |
+| --- | ---: | ---: | ---: | --- |
+| **own answers** | **0%** | 3.4 times ([one loop](#103-the-cost-in-one-run)) | **−1%** | **F5** |
+| precise start, one field | +5% | 1.4 times | +7% | endless |
+| precise start, each depth | 6.5 times | 24 times | – | F5 |
+| … and one field at the head of a loop | +4% | 4.6 times | **5.7 times** | F5 |
 
-| Form of the rule | Loops, 107 programs: facts | Largest run of one program | Recursion, 72 programs: facts | Largest run | `twoInspectsDeep` |
-| --- | ---: | ---: | ---: | ---: | --- |
-| **proposed: one field, MUST only** | **+5%** | **1.4 times** | **+7%** | **1.4 times** | endless |
-| each depth, MUST only | 2.8 times | 9.8 times | – | – | endless: `$` facts |
-| each depth, MUST and `$` (57 programs) | 6.5 times | 24 times | – | – | F5 |
-| … at most half of the field limit below the entry | 3.2 times | 12.5 times | – | – | F5 |
-| … and one field at the head of a loop | +4% | 4.6 times | **5.7 times** | **277 times** | F5 |
-| one field, and only the start of the finest entry | 0% | 1.4 times | – | – | F5, but by luck |
-
-- **The head of a loop.** An exception for loops is sufficient for loops. But a recursive method has no loop head, and the engine does not know which methods are recursive.
-- **The finest entry.** The backward run gives the entries `a.[any]` and `a.f.[any]`. With the finer one only, one field for each entry is sufficient. But the store drops the finer entry when the wider
-  one arrives first. For two boxes the order is good, for three boxes it is not. This is the better start for a next round: how can a finer demand stay beside a wider one, without the same explosion in the demand?
+The lines for precise start are from version 2, with another baseline ([§10](#10-measurements)).
 
 ### 8.2 New starts below a STAR entry
 
@@ -709,12 +943,18 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 
 | Alternative | For | Judgment |
 | --- | --- | --- |
+| Own starts for N facts and D rows only | defect 6 | the first form. The general rule is simpler and repairs more |
+| One precise start without the exits of the dropped entry | defect 6 | loses flows (`exits_of_both_needed`) |
+| The demand cut once, at the deepest exit of all pairs | §4.8 | no effect on the endless chains |
+| No exit cut at all | §4.8 | the cut is a guard against long facts |
+| Saved answer for loop blocks too | §4.8 | no effect in 82 loops |
+| Saved answer for T rows only | §4.8 | 13 chains without a cleaner stay as slow as in CURRENT |
+| An N call result covers the equal D call result | defects 5, 7 | a new cover, and it repairs no program of defect 7 |
 | The kind *this only* alone | defect 1 | It repairs the same 1,527 programs equally and does not need the conditions of §4.6. But a below cleaner stays inexact, and the rule is not the same for each reach. **The smaller change, if you prefer it** |
 | Apply the pair `x.f.* (T) → ret.f.* (T)` as a record | defect 1 | The pair is precise, but it is D: a start for T with the tail `*` is always D. An N start would confirm wrong results. The row needs a separate bit "this row is exact". Not modeled, not measured |
 | No change | defect 1 | loses real flows without a warning |
 | Loop readers for each grown value | defect 2 | finds nothing more than §6, takes nearly twice the time, and 3 programs have fewer results at the time limit |
 | Loop readers for concrete marks only | defect 2 | the same results as §6. An extra condition without a gain |
-| An N call result covers the equal D call result | defects 5, 7 | nothing on top of precise start, and it repairs no program of defect 7. It is also a new cover |
 | Protect each T row | defect 4 | not built. It ends the cover of T rows by the FLOW row, so it costs rows for no reason |
 
 # Evidence
@@ -725,10 +965,16 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 
 | Rule | Claim | Status | Where |
 | --- | --- | --- | --- |
-| Precise start | the N start has the locations of the fact, not more and not less | PROVED | `must_start_exact` |
-| | it replaces the D start: all its locations are locations of the D start, and not the reverse | PROVED | `coarse_start_covers`, `coarse_start_more` |
-| | the number of start paths does not grow; a deeper fact keeps its start | PROVED | `start_path`, `deeper_same` |
-| | the rows of the table in §1.2 | PROVED, computed | `spec_starts` |
+| Own answers | the own starts of a fact give each demanded result of the fact | PROVED, if C2 gives a start for each location that leads to a demanded result | `own_starts_complete`, `answer_mono` |
+| | C2 does this | **ASSUMED**, measured in §10 | `Started` is the assumption |
+| Own starts | the row of another start adds nothing true | PROVED under the same assumption | `foreign_start_adds_nothing` |
+| Own records | a saved MUST row is right for a fact that has all of its premise | PROVED | `own_record_true` |
+| | for a smaller fact the result can be false, and its true part is in the own answers | PROVED | `smaller_fact_wrong_result`, `smaller_fact_adds_nothing` |
+| One precise start | the wider start gives all results of the start inside it, **with the exits of both entries**. Without them a result is lost | PROVED | `one_precise_start`, `exits_of_both_needed` |
+| Saved answer | each caller that made the start still gets the answer | PROVED | `saved_answer_not_cut` |
+| | own starts are necessary for this rule | PROVED by a counterexample | `own_needed` |
+| | FLOW rows: the same route is sufficient | PROVED | `same_route_enough` |
+| Protected cover | the flag does not change which locations a row has | PROVED | `protection_not_read` |
 | Exit rows | all rows of CURRENT stay, and each row of the logical exit is read | PROVED | `exit_extends`, `exit_complete`, `thrown` |
 | Target ports | a target is handed off exactly if its premise has demand at some port of the block | PROVED | `target_exact`, `target_extends` |
 | Mark kinds | a FLOW row says what the code does: each mark, reach and location. Not more, not less | PROVED | `route_exact` |
@@ -744,161 +990,187 @@ Lean: `region_misses_run2` in [`StarEntry.lean`](lean/ApSpec/StarEntry.lean).
 | Mark-copy protection | a row without protection has only routes that the FLOW row has too | PROVED, if the FLOW row is right (§5.3) | `cover_safe`, `copied` |
 | Loop readers | the claims of §6.2 | PROVED | `keep_extends`, `keep_reason`, `drop_safe`, `closed_complete`, `loop5` |
 
-**Obligations of the [subsumption guide](guide/subsumption-invariant.md).** Only the mark kinds change the relation "covers", because they change the exclusion that the relation reads.
+**Obligations of the [subsumption guide](guide/subsumption-invariant.md).** Three rules change what covers what: mark kinds (the relation), saved answer (a new application point), and protected cover (SA on more rows).
 
-| # | Obligation | Status |
-| --- | --- | --- |
-| P1 | a cover keeps the claims | PROVED: `sub_exact`, `subDeeper_exact` |
-| P2, P3 | an insert keeps each claim; the order does not matter | PROVED for the join of two rows (`join_exact`). The full insert law was not checked again |
-| P4 | a covered row adds nothing to a call | follows from P1 and `call_exact`, for one route |
-| P5 | one fact with its starts is sound | PROVED for one route: `star_entry_needs_no_start` |
-| P6 | kinds are true | the rule makes no fact kind |
-| P7 | no call site is LOSS | **not run**: the census has no mark exclusion (assumption M3 of `any-kinds.md`) |
-| P8 | no source and sink pair is lost across runs | ARGUED: the hidden change "a FLOW row covers more T rows". Measured in §10.2 |
+| # | Obligation | Mark kinds | Saved answer | Protected cover |
+| --- | --- | --- | --- | --- |
+| P1 | a cover keeps the claims | PROVED: `sub_exact`, `subDeeper_exact` | PROVED: `saved_answer_not_cut`, for the readers of own starts | PROVED: `protection_not_read`. The rest is the present law of SA |
+| P2, P3 | an insert keeps each claim; the order does not matter | PROVED for the join of two rows (`join_exact`). The full insert law was not checked again | saved rows do not change in a run, so the order in a run has no effect: ARGUED | the same as SA |
+| P4 | a covered row adds nothing to a call | from P1 and `call_exact`, for one route | the same theorem: the caller applies the saved row itself | the same as SA |
+| P5 | one fact with its starts is sound | PROVED for one route: `star_entry_needs_no_start` | PROVED under `Started` | – |
+| P6 | kinds are true | the rule makes no fact kind | no fact kind | no fact kind |
+| P7 | no call site is LOSS | **not run**: the census has no mark exclusion (assumption M3 of `any-kinds.md`) | **not run** | **not run** |
+| P8 | no source and sink pair is lost across runs | ARGUED: "a FLOW row covers more T rows". Measured in §10.2 | measured in §10.2 | measured in §10.2 |
 
 ## 10. Measurements
 
-> All on the prototype. **Step 1**: precise start, exit rows and target ports only. **Both steps**: these three, mark kinds and mark-copy protection. "Endless" is a program that still has demand in the last allowed run.
+> All on the prototype. "Endless" is a program that still has demand in the last allowed run, so each number has its run limit. **All rules** is each rule of this file except loop readers.
+
+> **A correction of version 2.** Its generated numbers for CURRENT were not CURRENT. They had the withdrawn hand-off cover for protected rows, by a mistake in the prototype jar. All tables here are measured again
+> with the real CURRENT, except where a line says "version 2".
 
 ### 10.1 Known programs
 
 Compiled Java in the normal analyzer, run limit F15.
 
-| Program (defect) | CURRENT | Step 1 | Both steps |
-| --- | --- | --- | --- |
-| `twoSteps`, `twoInspects` (5, 6) | confirmed, run limit | **confirmed, F3** | confirmed, F3 |
-| `loop4Throw` (8) | lost | **confirmed, F5** | confirmed, F5 |
-| `rendered`, `rootCleaned` (1) | lost | lost | **confirmed, F3** |
-| `copied` (4) | lost | lost | **confirmed, F5** |
-| `loop5`, `forever5`, `thrown5` (2) | lost | lost | lost: they need loop readers |
-| `twoInspectsDeep` (6, one more box), `boxedTwice` (7) | confirmed, run limit | run limit | run limit |
-| 11 control programs | confirmed | confirmed, the same end | confirmed, the same end |
+| Program (defect) | CURRENT | All rules |
+| --- | --- | --- |
+| `twoSteps`, `twoInspects` (5, 6) | confirmed, run limit | **confirmed, F5** |
+| `twoInspectsDeep` (6, one more box) | confirmed, run limit | **confirmed, F5** |
+| `boxedTwice` (7) | confirmed, run limit | **confirmed, F7** |
+| `loop4Throw` (8) | lost | **confirmed, F5** |
+| `rendered`, `rootCleaned` (1) | lost | **confirmed, F3** |
+| `copied` (4) | lost | **confirmed, F5** |
+| `loop5`, `loop5Tail`, `forever5`, `thrown5`, `thrown5Branch` (2) | lost | lost: they need loop readers |
+| `recursion5`, `recursionExit5` ([§3.5](#35-the-same-program-with-recursion)) | confirmed, F7 | confirmed, F7 |
+| `wrapped` | confirmed, F5 | confirmed, F3 |
+| 11 control programs | confirmed | confirmed, the same end |
 
-The 13 Java programs of the [grouping report](../docs/reports/bidirectional-grouping-jvm-20261223/README.md) include `fields`, the counterexample to grouping. With mark kinds alone:
+**Each known program without a loop ends now, with its flows confirmed.** The exception in the model is `deepStep2` ([§4.8](#48-why-programs-did-not-end)).
 
-| Lost, 13 programs | CURRENT | Mark kinds |
+**Grouping.** The 13 Java programs of the [grouping report](../docs/reports/bidirectional-grouping-jvm-20261223/README.md) include `fields`, the counterexample to grouping:
+
+| Lost, 13 programs | CURRENT | All rules |
 | --- | ---: | ---: |
 | separate delivery | 4 | **0** |
 | grouping | 5 | **0** |
 
 ### 10.2 Generated programs
 
-> Each family is built to hit one defect, so the numbers are not a rate for real projects. "Lost" is a program with a true flow that the engine does not confirm.
+> Each family is built to hit one defect, so the numbers are not a rate for real projects. "Lost" is a program with a true flow that the engine does not confirm. Last run F9, 2,044 programs with a flow, new seeds.
 
-**No program of this section loses a flow that CURRENT finds**, in any column. All columns are one new launch with one baseline.
+**No program loses a flow that CURRENT confirms.**
 
-| Family, last run | Programs | Lost: CURRENT | Step 1 | Both steps | Endless: CURRENT | Step 1 | Both steps |
+| Family | Programs | Lost: CURRENT | Own answers alone | All rules | Endless: CURRENT | Own answers alone | All rules |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| copies of one mark, F9 | 594 | 42 | 42 | **0** | 0 | 0 | 0 |
-| copies of one mark and exact cleaners, F9 | 594 | 254 | 254 | **0** | 0 | 0 | 0 |
-| cleaners with mixed reaches, F9 | 341 | 38 | 38 | **0** | 1 | 1 | 1 |
-| 9 families with cleaners, no loop, F9 | 1,421 | 369 | 369 | **2** | 39 | 39 | 39 |
-| methods called twice, no loop, F21 | 235 | 0 | 0 | 0 | 3 | **2** | 2 |
-| loops without an exit, F9 | 232 | 27 | **3** | 3 | 16 | **47** | 47 |
-| loops with an exit, F9 | 265 | 11 | 11 | 11 | 62 | 62 | 62 |
+| copies of one mark | 239 | 12 | 12 | **0** | 0 | 0 | 0 |
+| copies of one mark and exact cleaners | 239 | 98 | 97 | **0** | 0 | 0 | 0 |
+| cleaners with mixed reaches | 133 | 15 | 15 | **0** | 0 | 0 | 0 |
+| cleaners, no loop, 5 families | 1,152 | 243 | 243 | **3** | 23 | 16 | 6 |
+| methods called twice, no loop | 90 | 3 | 3 | **3** | 10 | 7 | 7 |
+| loops without an exit | 90 | 14 | 2 | **2** | 6 | 15 | 15 |
+| loops with an exit | 101 | 5 | 5 | **5** | 25 | 23 | 23 |
+| **all** | 2,044 | 390 | 377 | **13** | 64 | 61 | 51 |
 
-- **9 families.** An earlier launch had 1,527 programs of these families and the limit F21: 349 are lost in CURRENT, 2 with mark kinds, **0 with both steps**. So the 2 programs in the table need more runs. Grouping gave
-  the same results.
-- **Methods called twice.** Precise start ends 2 programs, and 1 program that ends in CURRENT gets no end ([§7.1](#71-a-record-that-is-applied-to-a-smaller-fact)).
-- **Demand rows.** Step 1: −16% for the methods called twice. Both steps: +5% for the copies of one mark. In the other families between −5% and +1%.
+*Own answers alone* has exit rows and target ports too.
 
-**False flows.** I compared each result with an exact evaluator.
+- **The 13 lost programs.** 9 of them are only slow: F9 is too early for them, and they are confirmed in F11 to F15. The other 4 are loops with defect 2. CURRENT also loses all 13 in F9.
+- **New endless programs.** 9, all loops without an exit, all from target ports ([§3.6](#36-the-price)).
+- **Demand rows**: 18,062 in CURRENT, −2% with own answers alone, −3% with all rules.
+- **Provisional results.** In CURRENT 371 programs have a true flow that is not even provisional. With all rules 4 have one, and the same 4 have it in CURRENT. So no true flow disappeared from a report
+- **False flows.** I compared each result with an exact evaluator. 9 programs in CURRENT, 10 with all rules. The 9 are methods called twice: the evaluator samples 3 fields below a source. The new one has cleaners of mixed
+  reaches and follows from rule R2.
 
-| Set | More than the evaluator finds: CURRENT | Step 1 | Both steps | Cause |
-| --- | ---: | ---: | ---: | --- |
-| cleaners with mixed reaches | 2 | 2 | **4** | rule R2 of CURRENT: an exact cleaner does not change a MUST fact. With R2 in the evaluator: 0 in each column |
-| methods called twice | 24 | 24 | 24 | the evaluator samples 3 fields below a source. With 8 fields: 0 |
-| loops, 2 programs | 2 | 2 | 2 | the same results in each column. I did not check them by hand. The evaluator stops at 7 fields |
+### 10.3 The cost in one run
 
-### 10.3 The cost in loops
+Programs that make many paths, last run F9.
 
-Programs that make many paths, last run F9. The first two lines write one of several fields.
+| Programs | | CURRENT | Own answers alone | All rules |
+| --- | --- | ---: | ---: | ---: |
+| 103 loops, no cleaner | endless | 34 | 32 | 32 |
+| | facts | 201,369 | 0% | 0% |
+| | largest growth of one run | | 3.4 times | 3.4 times |
+| 78 recursions, no cleaner | endless | 42 | 41 | 41 |
+| | facts | 1,150,965 | −1% | −1% |
+| 66 chains with a cleaner, **no loop** | lost | 19 | **21** | **0** |
+| | endless | 51 | 38 | **21** |
+| | ends in CURRENT, endless now | | 0 | **0** |
+| | facts | 254,144 | −40% | −34% |
+| | largest growth of one run | | none | 4.1 times |
+| 82 loops with a cleaner | lost | 15 | 15 | **5** |
+| | endless | 12 | 10 | **26** |
+| | ends in CURRENT, endless now | | 1 | 16 |
+| | facts | 92,613 | −9% | +85% |
+| | largest growth of one run | | 1.4 times | 40 times |
+| 78 recursions with a cleaner | endless | 33 | 33 | 33 |
+| | facts | 1,015,877 | 0% | +13% |
 
-| Programs | | CURRENT | Step 1 | Mark kinds | Both steps |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 116 loops, no cleaner | endless | 36 | 34 | 36 | 34 |
-| | facts | 236,144 | +6% | 0% | +6% |
-| 71 recursions, no cleaner | endless | 39 | 39 | 39 | 39 |
-| | facts | 649,380 | +9% | 0% | +9% |
-| 66 chains with a cleaner, **no loop** | lost | 20 | 18 | **0** | 0 |
-| | endless | 50 | 52 | **57** | 57 |
-| | ends in CURRENT, endless now | | 2 | **8** | 8 |
-| | facts | 233,942 | −4% | +32% | +28% |
-| | largest growth of one run | | 1.8 times | 15 times | 16 times |
-| 82 loops with a cleaner | lost | 15 | 15 | **5** | 5 |
-| | endless | 13 | 14 | **30** | 33 |
-| | ends in CURRENT, endless now | | 2 | 18 | 20 |
-| | facts | 91,294 | +10% | 2.0 times | 2.3 times |
-| | largest growth of one run | | 5.4 times | 46 times | 74 times |
-| 99 recursions with a cleaner | endless | 41 | 41 | 41 | 41 |
-| | facts | 1,333,185 | +11% | +28% | +40% |
+- **Chains with a cleaner** are the subject of [§4.8](#48-why-programs-did-not-end). *Own answers alone* loses 2 flows more than CURRENT there, so it must not land alone.
+- **Loops with a cleaner.** I ran the 6 loops with the largest growth again **without their cleaner in CURRENT**. 5 of them then have nearly the same size (within 1.5 times). So this growth is the price of the
+  repair: in CURRENT the cleaner hides it. The sixth is the loop of the next table.
 
-- Two recursions are not in the table: both reach the time limit of 20 seconds in CURRENT.
-- **One part of the cost of mark kinds is the price of the repair**: a flow that is not lost makes facts. Without its cleaners, the same set of loops had 28 endless programs in CURRENT. The other part is the
-  problem of [§4.8](#48-the-open-problem-more-programs-do-not-end).
-- **Target ports.** 31 of the 232 loops without an exit are endless in F9 only with this rule. CURRENT drops the target there, so it ends early. With the limit F19, **2 of the 31 still have demand.** In 27 of
-  the 31 CURRENT had confirmed the flow already, so there the rule costs runs and gives nothing.
+**One loop grows faster with own starts.** This is the one loop with 3.4 times in the table. In F13 it has 12 times more facts than CURRENT, the other 102 loops at most 1.24 times, and all 103 loops together +4%. I reduced it:
+
+```java
+Obj wrap(Obj x) { Obj n = new Obj(); if (a) n.f = x; else if (b) n.g = x; else n.h = x;   observe(x.g);   return n; }
+while (more) { v = wrap(v);   observe(v.g); }          // source: T at v.g and below. Both observers: and below
+```
+
+| Facts in one run | F9 | F11 | F13 |
+| --- | ---: | ---: | ---: |
+| observer in the loop only: CURRENT | 1,248 | 3,792 | 11,472 |
+| observer in the loop only: own answers | 1,086 | 3,306 | 10,014 |
+| both observers: CURRENT | 1,222 | 1,810 | 3,058 |
+| both observers: own answers | 4,128 | 12,432 | 37,392 |
+
+- **The growth is not new.** Each pair of runs asks one field deeper, and with 3 branches this makes 3 times more paths. CURRENT does the same with **one** observer, and in most loops and recursions of this form.
+- **Why CURRENT is small with two observers.** The edge too many, `v.g.[any-taint] → observer`, is so wide that it covers each finer demand edge at the hand-off. So it stops the refinement, and it also keeps the
+  loop endless.
+- The opposite occurs too: with the source at `v` and below, CURRENT is endless and the new engine ends in F9.
+
+So own answers does not bring a new kind of explosion, but it removes a brake that worked by accident. The real brake for branches in a loop does not exist in either engine ([§7](#7-still-open)).
 
 ### 10.4 Suites and projects
 
-| Check | Step 1 | Both steps |
-| --- | --- | --- |
-| Rule suite, 786 tests | 0 failed | 0 failed |
-| Dataflow, 3,062 tests | 16 failed, all from precise start | 26 failed: 25 describe a CURRENT rule, 1 is the time-out of `protectedGlobalCutGrowth` (§4.8) |
-| JVM dataflow, 460 tests | 0 failed | 2 failed: they describe the CURRENT cleaner |
-| Rule conversion, 277 tests | 1 failed: `BidiPropagatorFieldsTest`. It exists on the prototype branch only and shows defect 1 | 0 failed |
-| OWASP Benchmark, one launch | the same 2,633 findings at the same places, no demand after F7, as CURRENT | the same |
-| Conductor, Stirling-PDF, ThingsBoard, Go tests | **not run** | **not run** |
+| Check | All rules |
+| --- | --- |
+| Dataflow, 3,062 tests | 49 failed, all explained in [§10.5](#105-tests-that-change) |
+| JVM dataflow, 460 tests | 2 failed: they describe the CURRENT cleaner |
+| Rule conversion, 277 tests | 0 failed |
+| Rule suite, 786 tests | 0 failed |
+| OWASP Benchmark, one launch | the same 2,633 confirmed findings at the same places. No demand after **F5**, CURRENT needs F7 |
+| Conductor, Stirling-PDF, ThingsBoard, Go tests | **not run** |
 
-The host was overloaded, so I give no times. The root package was run only with the first prototype of mark kinds: 22 of its 1,115 tests fail also without the rule, and 57 Go tests could not start.
+The host was overloaded, so I give no times.
 
 ### 10.5 Tests that change
 
 Each of these tests describes the CURRENT rule. They change together with the spec.
 
-| Rule | Tests that fail | What they say |
-| --- | ---: | --- |
-| Exit rows, target ports | 0 | |
-| Precise start | 16 | 5 compare the C2 table with the Lean model of `any-kinds.md`; 5 check single starts or a reference closure with the present C2; 6 show a repeated demand |
-| Mark kinds | 5 + 2 | `CleanerTest`, `ReturnFullCleanupTest`, `ReturnFullCleanupEngineTest`, `JIRCallTransferTest`, `JIRLoweredCleanerEffectTest`: T is out *here and below* after an exact cleaner. `CleanerGetterAdmissionSoundnessTest`: a missing result, "documents the unfixed gap, not correct concrete behavior". `SelectedStarCleanerRepairTest`: the finding comes in F3, and with the rule in F1 |
-| Mark-copy protection | 4 | an edge with one mark on both sides does not protect its result |
+| Tests | Rule | What they say |
+| ---: | --- | --- |
+| 21 | Own answers | the program **ends earlier** than the test says. 12 `PjAcyclicEndVariantsTest`: F11 to F29 become F7 to F15. 3 `AcyclicTerminationBaselineTest`: for example `nestedSavedReplay` F19 becomes F9, and `protectedGlobalCutGrowth` ends for the first time. 3 programs of the [November catalogue](../docs/reports/bidirectional-termination-baseline-run101-20261118.md) end in F5 and not at the limit of 101 runs. 2 `LoopMarkOriginServiceTest`, and `HiddenRenameDemandGuideTest`, whose helper has no demand rows any more |
+| 14 | Own records | a saved MUST row gives a D result for a smaller fact: 7 `RecordDemotionTest`, 2 `LocalRelationApplicationTest`, and 5 comparisons with a reference model that has this law |
+| 1 | Own starts | `NaiveClosureFanoutTest`: in the reference model a caller with T at each location also reads the D rows of 17 other callers. The N answers are the same |
+| 3 | One precise start | `ModesTest`, `RedesignedInitialEmissionTest`, `RestrictedInitialPolicyTest`: two starts for one fact, and the C5 image |
+| 1 | Protected cover | `MustCoverApplyTest`: SA leaves out a protected D reply |
+| 7 | Mark kinds | `CleanerTest`, `ReturnFullCleanupTest`, `ReturnFullCleanupEngineTest`, `JIRCallTransferTest`, `JIRLoweredCleanerEffectTest`: T is out *here and below* after an exact cleaner. `CleanerGetterAdmissionSoundnessTest`: a missing result, "documents the unfixed gap, not correct concrete behavior". `SelectedStarCleanerRepairTest`: the finding comes in F3, and with the rule in F1 |
+| 4 | Mark-copy protection | an edge with one mark on both sides does not protect its result |
 
-**The 6 tests with a repeated demand** make three calls in a row, without a loop. Most of them are in the [November catalogue](../docs/reports/bidirectional-termination-baseline-run101-20261118.md) of programs without an end:
+A first form of *one precise start* also failed `HandoffCompactorTest`. That was a real gap: the start that stays did not get the exits of a `*` entry. It is repaired, and the test passes.
 
-| Test | CURRENT | Precise start |
-| --- | --- | --- |
-| `AlternatingConditionalCycleTest`, `ExcludedGuardCycleTest` | run 101, the finding is provisional | **F3, confirmed** |
-| `DifferentUniformReplyCycleTest`, `ProvisionalMustReplayCycleTest`, `ProvisionalUniformReplayCycleTest` | run 101 | **F3** |
-| `ConditionalMarkMayCycleTest` | F5 | F3 |
-
-## 11. If a step is approved
+## 11. If it is approved
 
 > A plan for a possible next iteration, not a decision. Nothing here is started.
 
-| Step | Rule | Code | Spec text to change |
+| Land | Rule | Code | Spec text to change |
 | --- | --- | --- | --- |
-| 1 | Precise start | `RestrictedInitialPolicy.emit` and `canEmitInitial`, in forward runs only. The prototype has no condition on the direction, because a backward run has no MUST fact | `any-kinds.md` §4: one row of the C2 table, and the C5 image |
-| 1 | Exit rows | `MethodBlockRuntime.replaySaved` | `method-owned-loop-blocks.md` §3.1: saved rows, not only demand |
-| 1 | Target ports | `BlockBoundaryDemandView.acceptsTarget`, `DemandStore`: one question without a port | `method-owned-loop-blocks.md` §3.1 |
-| 2 | Mark kinds | the mark exclusion of a FLOW leaf: cleaner, join, cover, call | `ap.md`: rule 2 of the primitive dispatch (F75), the sentence "The mark exclusion is not tied to a position", merge rule 2 for marks, T2'. `any-kinds.md`: C2K names the FLOW record as the carrier, and the LJ2 row |
-| 2 | Mark-copy protection | `ApOps.applyEdge`, one condition | `ap.md`: the protected results |
+| first | Exit rows | `MethodBlockRuntime.replaySaved` | `method-owned-loop-blocks.md` §3.1: saved rows, not only demand |
+| first | Target ports | `BlockBoundaryDemandView.acceptsTarget`, `DemandStore`: one question without a port | `method-owned-loop-blocks.md` §3.1 |
+| together | Mark kinds | the mark exclusion of a FLOW leaf: cleaner, join, cover, call | `ap.md`: rule 2 of the primitive dispatch (F75), the sentence "The mark exclusion is not tied to a position", merge rule 2 for marks, T2'. `any-kinds.md`: C2K names the FLOW record as the carrier, and the LJ2 row |
+| together | Own starts | `RunMethodCallServices.applySummary` and `bindTarget`: one question, "did this fact make this start?" | `any-kinds.md`: the delivery of rows at a call |
+| together | Own records | `LocalRelationApplication.nativeRecordLanes`: the pending lane goes away for a T record | `any-kinds.md`, `pj-pr.md`: the pending demotion |
+| together | One precise start | `RestrictedInitialPolicy.emit`, `canStoreInitial`, `canEmitInitial` | `any-kinds.md` §4: one sentence after the C2 table, and the C5 image |
+| together | Saved answer | the exit cut of C5 for method results | `any-kinds.md`: C5, with the conditions of §1.6 |
+| together | Protected cover | `CrossLayerCover`, one condition goes away | `any-kinds.md`: SA |
+| together | Mark-copy protection | `ApOps.applyEdge`, one condition | `ap.md`: the protected results |
 
 No switch would stay in the code.
 
-| Gate | Step 1 | Step 2 |
+| Gate | First | Together |
 | --- | --- | --- |
-| New tests | `twoSteps`, `twoInspects`; the loop of §8.1 keeps two starts; `loop4Throw`, `loop4Tail`, `loop4Mixed`; `forever4` and a generated loop that target ports alone repairs | `rendered`, `scrubbed`, `stored`, `getter`, the three controls of §4.1; one test for each condition of §4.6; `copied`, and a copy of all marks that keeps its cover; a static example |
-| Against the model | – | the operations of §4 with the Lean model as an oracle |
-| Work in one run | the programs of §8.1 as a permanent test. No other test or project showed the explosion | the same |
-| Convergence | no program without a loop in our suites gets endless | **each program of §4.8 that ends in CURRENT ends** |
+| New tests | `loop4Throw`, `loop4Tail`, `loop4Mixed`; `forever4`, a generated loop that target ports alone repairs; `recursion5`, `recursionExit5` | each program of §1.8 with its last run; `boxedTwice`; `rendered`, `scrubbed`, `stored`, `getter`, the three controls of §4.1; one test for each condition of §4.6; `copied`, and a copy of all marks that keeps its cover; a static example |
+| Against the model | – | the operations of §4 and the conditions of §1 with the Lean model as an oracle |
+| Work in one run | – | the loop of [§8.1](#81-precise-start) keeps two starts |
+| Convergence | no program without a loop in our suites gets endless | each program without a loop that ends in CURRENT ends, with a limit of F25 |
 | Projects, one at a time, with peak memory | OWASP Benchmark, Conductor, Stirling-PDF, ThingsBoard | the same |
-| Results | the same confirmed **and** provisional results, except for the flows that are lost or provisional today | the same |
+| Results | the same confirmed **and** provisional results, except for the flows that are lost or provisional today | the same. A provisional result can disappear ([§1.9](#19-limits-and-hidden-changes)): each one must be explained |
 
 ## 12. Questions for the review
 
-1. **The order.** Do you agree to take step 1 first, and to let step 2 wait for a rule for its convergence problem?
-2. **Precise start.** Do you accept the small form? It repairs `twoSteps` and `twoInspects`, but not one more box, and 3 generated programs without a loop get no end.
-3. **Target ports.** I recommend it, because a target without a row is a lost flow without a warning. The price is more runs for loops without an exit. Do you accept it?
-4. **Mark kinds.** Three kinds, or *this only* alone? I recommend three: "the kind is the reach of the cleaner" is one sentence, and the FLOW row is exact for each of them.
-5. **Loop readers.** I recommend not to take it in this form. Is `loop5` important enough for a design round of its own?
-6. **What is next?** I suggest one design round for the question of [§7.2](#72-the-common-form). It decides step 2.
+1. **Own answers.** Do you agree with the principle of [§1.2](#12-the-idea) in place of precise start?
+2. **Saved answer.** It is a cover by saved rows outside SA ([§1.6](#16-saved-answer)). Do you accept it with the condition "the same start, and only the facts that made it"? Without it the other rules still work, but
+   more chains with cleaners stay endless.
+3. **Target ports.** Is the explanation in [§3](#3-target-ports) sufficient, and do you accept the price of [§3.6](#36-the-price)?
+4. **The order.** Exit rows and target ports first, and the other three together?
+5. **What is next?** I suggest the open cause of [§4.8](#48-why-programs-did-not-end): a T fact `*` that keeps its precision at an exact cleaner.

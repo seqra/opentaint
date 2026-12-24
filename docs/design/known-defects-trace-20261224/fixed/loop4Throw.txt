@@ -22,15 +22,6 @@ START fill4 arg0.* (FLOW)
 START loop4Throw ZERO
 START observe ZERO
 START observe arg0.* (FLOW)
--- facts in <init>
-  [0 L5] this.<init>()
-      ZERO -> N ZERO
-  [1 L5] return
-      ZERO -> N ZERO
-  [2 L-1] method enter
-      ZERO -> N ZERO
-  [3 L-1] method exit
-      ZERO -> N ZERO
 -- facts in loop4Throw
   [0 L349] x = new test.samples.bidi.KnownDefectsSample.Obj
       ZERO -> N ZERO
@@ -87,8 +78,17 @@ START observe arg0.* (FLOW)
       ZERO -> N ZERO
   [20 L-1] method exit (exceptional)
       ZERO -> N ZERO
--- facts in fill4
-  [0 L67] return
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observe
+  [0 L213] return
       ZERO -> N ZERO
   [1 L-1] method enter
       ZERO -> N ZERO
@@ -96,8 +96,8 @@ START observe arg0.* (FLOW)
   [2 L-1] method exit
       ZERO -> N ZERO
       arg0.* (FLOW) -> N arg0.* (FLOW)
--- facts in observe
-  [0 L213] return
+-- facts in fill4
+  [0 L67] return
       ZERO -> N ZERO
   [1 L-1] method enter
       ZERO -> N ZERO
@@ -135,7 +135,7 @@ APPLY loop4Throw current fill4: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.
 APPLY loop4Throw current fill4: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
 APPLY loop4Throw current observe: input D arg0.[any] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (FLOW)
 APPLY loop4Throw current observe: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@7ed780d5, method=test.samples.bidi.KnownDefectsSample#loop4Throw(int), context=test.samples.bidi.KnownDefectsSample#loop4Throw(int) [{}], statement=test.samples.bidi.Know
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@f798574, method=test.samples.bidi.KnownDefectsSample#loop4Throw(int), context=test.samples.bidi.KnownDefectsSample#loop4Throw(int) [{}], statement=test.samples.bidi.Known
 
 == run 2 BACKWARD limit=1
 BLOCK_CONTROL loop4Throw in=-2 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
@@ -294,7 +294,7 @@ NO_EXIT_DEMAND loop4Throw ZERO -> D v8.f.[any] (T)
 NO_EXIT_DEMAND loop4Throw v4.f.$ (T) -> D v4.$ (T)
 NO_EXIT_DEMAND loop4Throw v4.f.$ (T) -> D v8.$ (T)
 NO_EXIT_DEMAND loop4Throw v4.f.* (T) -> D v8.* (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@7ed780d5, method=test.samples.bidi.KnownDefectsSample#loop4Throw(int), context=test.samples.bidi.KnownDefectsSample#loop4Throw(int) [{}], statement=test.samples.bidi.Know
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@f798574, method=test.samples.bidi.KnownDefectsSample#loop4Throw(int), context=test.samples.bidi.KnownDefectsSample#loop4Throw(int) [{}], statement=test.samples.bidi.Known
 
 == run 4 BACKWARD limit=3
 BLOCK_CONTROL loop4Throw in=-2 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))

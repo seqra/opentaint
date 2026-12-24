@@ -1,4 +1,4 @@
-RESULT twoSteps end=NO_DEMAND_EDGE run=3 status=COMPLETE report=[observeGFHHH:confirmed]
+RESULT twoSteps end=NO_DEMAND_EDGE run=5 status=COMPLETE report=[observeGFHHH:confirmed]
 
 == run 1 FORWARD limit=1
 ADDED observeGFHHH N/N ZERO   from step:157 ZERO
@@ -23,57 +23,6 @@ START step ZERO
 START step arg0.* (FLOW)
 START step arg0.* (T)
 START twoSteps ZERO
--- facts in observeGFHHH
-  [0 L219] return
-      ZERO -> N ZERO
-  [1 L-1] method enter
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> N arg0.* (FLOW)
-  [2 L-1] method exit
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> N arg0.* (FLOW)
--- facts in twoSteps
-  [0 L162] s = test.samples.bidi.KnownDefectsSample.sourceGFany()
-      ZERO -> N ZERO
-  [1 L163] r = test.samples.bidi.KnownDefectsSample.step(s, b)
-      ZERO -> D v1.g.[any] (T)
-      ZERO -> N ZERO
-  [2 L164] %4 = test.samples.bidi.KnownDefectsSample.step(r, b)
-      ZERO -> D v3.[any] (T)
-      ZERO -> N ZERO
-  [3 L165] return
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> D v1.g.[any] (T)
-      ZERO -> D v3.[any] (T)
-      ZERO -> D v4.[any] (T)
-      ZERO -> N ZERO
--- facts in <init>
-  [0 L5] this.<init>()
-      ZERO -> N ZERO
-  [1 L5] return
-      ZERO -> N ZERO
-  [2 L-1] method enter
-      ZERO -> N ZERO
-  [3 L-1] method exit
-      ZERO -> N ZERO
--- facts in readF
-  [0 L151] %0 = a.f
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> N arg0.* (FLOW)
-  [1 L151] return %0
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> D v0.[any] (FLOW)
-  [2 L-1] method enter
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> N arg0.* (FLOW)
-  [3 L-1] method exit
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> D ret.[any] (FLOW)
-      arg0.* (FLOW) -> D v0.[any] (FLOW)
-      arg0.* (FLOW) -> N arg0.* (FLOW)
 -- facts in step
   [0 L155] v = null
       ZERO -> N ZERO
@@ -124,6 +73,57 @@ START twoSteps ZERO
       ZERO -> N ZERO
   [4 L-1] method exit
       ZERO -> N ZERO
+-- facts in observeGFHHH
+  [0 L219] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in readF
+  [0 L151] %0 = a.f
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [1 L151] return %0
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D v0.[any] (FLOW)
+  [2 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [3 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D ret.[any] (FLOW)
+      arg0.* (FLOW) -> D v0.[any] (FLOW)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in twoSteps
+  [0 L162] s = test.samples.bidi.KnownDefectsSample.sourceGFany()
+      ZERO -> N ZERO
+  [1 L163] r = test.samples.bidi.KnownDefectsSample.step(s, b)
+      ZERO -> D v1.g.[any] (T)
+      ZERO -> N ZERO
+  [2 L164] %4 = test.samples.bidi.KnownDefectsSample.step(r, b)
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L165] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> D v1.g.[any] (T)
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v4.[any] (T)
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
 ROW <init> ZERO -> N ZERO
 ROW observeGFHHH ZERO -> N ZERO
 ROW observeGFHHH arg0.* (FLOW) -> N arg0.* (FLOW)
@@ -157,7 +157,7 @@ COVERED step arg0.* (T) -> D arg0.* (T)
 NEXT_PAIR readF (entry ret.[any] (FLOW); exit arg0.* (FLOW))
 NEXT_PAIR step (entry ret.[any] (FLOW); exit arg0.* (FLOW))
 NEXT_PAIR step (entry ret.[any] (T); exit arg0.* (T))
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@79bed1b9, method=test.samples.bidi.KnownDefectsSample#step(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#step(test.samp
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@6a36caeb, method=test.samples.bidi.KnownDefectsSample#step(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#step(test.samp
 
 == run 2 BACKWARD limit=1
 ADDED readF N/N ret.$ (FLOW)   from step:158 ret.$ (FLOW)
@@ -260,14 +260,13 @@ NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#twoSteps(boo
 
 == run 3 FORWARD limit=2
 ADDED step N/N arg0.[any-taint] (T)   from twoSteps:164 ZERO
-ADDED step N/N arg0.g.[any-taint] (T)   from twoSteps:164 ZERO
 ADDED step N/N arg0.g.f.[any-taint] (T)   from twoSteps:163 ZERO
 ADDED step N/N arg0.g.f.$ (T)   from twoSteps:163 ZERO
 START step arg0.g.[any-taint] (FLOW)
 START step arg0.g.[any-taint] (T)
 START step arg0.g.f.$ (T)
 START step arg0.g.f.* (FLOW)
-START step arg0.g.f.[any-taint] (T)
+START step arg0.g.f.* (T)
 START twoSteps ZERO
 -- facts in step
   [2 L156] v = a.g
@@ -275,31 +274,31 @@ START twoSteps ZERO
       arg0.g.[any-taint] (T) -> N arg0.g.[any-taint] (T)
       arg0.g.f.$ (T) -> N arg0.g.f.$ (T)
       arg0.g.f.* (FLOW) -> N arg0.g.f.* (FLOW)
-      arg0.g.f.[any-taint] (T) -> N arg0.g.f.[any-taint] (T)
+      arg0.g.f.* (T) -> D arg0.g.f.* (T)
   [4 L157] test.samples.bidi.KnownDefectsSample.observeGFHHH(a)
       arg0.g.[any-taint] (FLOW) -> N arg0.g.[any-taint] (FLOW)
       arg0.g.[any-taint] (T) -> N arg0.g.[any-taint] (T)
       arg0.g.f.$ (T) -> N arg0.g.f.$ (T)
       arg0.g.f.* (FLOW) -> N arg0.g.f.* (FLOW)
-      arg0.g.f.[any-taint] (T) -> N arg0.g.f.[any-taint] (T)
+      arg0.g.f.* (T) -> D arg0.g.f.* (T)
   [6 L158] %2 = test.samples.bidi.KnownDefectsSample.readF(v)
       arg0.g.[any-taint] (FLOW) -> N v0.[any-taint] (FLOW)
       arg0.g.[any-taint] (T) -> N v0.[any-taint] (T)
       arg0.g.f.$ (T) -> N v0.f.$ (T)
       arg0.g.f.* (FLOW) -> N v0.f.* (FLOW)
-      arg0.g.f.[any-taint] (T) -> N v0.f.[any-taint] (T)
+      arg0.g.f.* (T) -> D v0.f.* (T)
   [7 L158] return %2
       arg0.g.[any-taint] (FLOW) -> N v2.[any-taint] (FLOW)
       arg0.g.[any-taint] (T) -> N v2.[any-taint] (T)
       arg0.g.f.$ (T) -> N v2.$ (T)
       arg0.g.f.* (FLOW) -> N v2.* (FLOW)
-      arg0.g.f.[any-taint] (T) -> N v2.[any-taint] (T)
+      arg0.g.f.* (T) -> D v2.* (T)
   [8 L-1] method enter
       arg0.g.[any-taint] (FLOW) -> N arg0.g.[any-taint] (FLOW)
       arg0.g.[any-taint] (T) -> N arg0.g.[any-taint] (T)
       arg0.g.f.$ (T) -> N arg0.g.f.$ (T)
       arg0.g.f.* (FLOW) -> N arg0.g.f.* (FLOW)
-      arg0.g.f.[any-taint] (T) -> N arg0.g.f.[any-taint] (T)
+      arg0.g.f.* (T) -> D arg0.g.f.* (T)
   [9 L-1] method exit
       arg0.g.[any-taint] (FLOW) -> N arg0.g.[any-taint] (FLOW)
       arg0.g.[any-taint] (FLOW) -> N ret.[any-taint] (FLOW)
@@ -317,10 +316,10 @@ START twoSteps ZERO
       arg0.g.f.* (FLOW) -> N ret.* (FLOW)
       arg0.g.f.* (FLOW) -> N v0.f.* (FLOW)
       arg0.g.f.* (FLOW) -> N v2.* (FLOW)
-      arg0.g.f.[any-taint] (T) -> N arg0.g.f.[any-taint] (T)
-      arg0.g.f.[any-taint] (T) -> N ret.[any-taint] (T)
-      arg0.g.f.[any-taint] (T) -> N v0.f.[any-taint] (T)
-      arg0.g.f.[any-taint] (T) -> N v2.[any-taint] (T)
+      arg0.g.f.* (T) -> D arg0.g.f.* (T)
+      arg0.g.f.* (T) -> D ret.* (T)
+      arg0.g.f.* (T) -> D v0.f.* (T)
+      arg0.g.f.* (T) -> D v2.* (T)
 -- facts in twoSteps
   [0 L162] s = test.samples.bidi.KnownDefectsSample.sourceGFany()
       ZERO -> N ZERO
@@ -332,7 +331,139 @@ START twoSteps ZERO
       ZERO -> N ZERO
       ZERO -> N v3.$ (T)
       ZERO -> N v3.[any-taint] (T)
-      ZERO -> N v3.g.[any-taint] (T)
+  [3 L165] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.g.f.$ (T)
+      ZERO -> N v1.g.f.[any-taint] (T)
+      ZERO -> N v3.$ (T)
+      ZERO -> N v3.[any-taint] (T)
+      ZERO -> N v4.[any-taint] (T)
+ROW step arg0.g.[any-taint] (FLOW) -> N ret.[any-taint] (FLOW)
+ROW step arg0.g.[any-taint] (T) -> N ret.g.[any-taint] (T)
+ROW step arg0.g.f.* (FLOW) -> N ret.* (FLOW)
+ROW twoSteps ZERO -> N ZERO
+TARGET step arg0.g.[any-taint] (T) -> observeGFHHH
+TARGET step arg0.g.f.* (T) -> observer (DEMAND)
+TARGET twoSteps ZERO -> observeGFHHH
+TARGET twoSteps ZERO -> observer (DEMAND)
+APPLY step opposite readF: input D arg0.f.* (T), row arg0.f.* (FLOW) -> ret.* (FLOW) => D ret.* (T)
+APPLY step opposite readF: input N arg0.[any-taint] (FLOW), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.[any-taint] (FLOW)
+APPLY step opposite readF: input N arg0.[any-taint] (T), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.[any-taint] (T)
+APPLY step opposite readF: input N arg0.f.$ (T), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.$ (T)
+APPLY step opposite readF: input N arg0.f.* (FLOW), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.* (FLOW)
+APPLY step same observeGFHHH: input D arg0.g.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.g.f.* (T)
+APPLY step same observeGFHHH: input N arg0.g.[any-taint] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.[any-taint] (FLOW)
+APPLY step same observeGFHHH: input N arg0.g.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.[any-taint] (T)
+APPLY step same observeGFHHH: input N arg0.g.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.$ (T)
+APPLY step same observeGFHHH: input N arg0.g.f.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.* (FLOW)
+APPLY step same readF: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+APPLY step same readF: input N arg0.[any-taint] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (FLOW)
+APPLY step same readF: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY step same readF: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step same readF: input N arg0.f.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.* (FLOW)
+APPLY twoSteps current step: input N arg0.[any-taint] (T), row arg0.g.[any-taint] (FLOW) -> N ret.[any-taint] (FLOW) => N ret.[any-taint] (T)
+APPLY twoSteps current step: input N arg0.[any-taint] (T), row arg0.g.[any-taint] (T) -> N ret.g.[any-taint] (T) => N ret.g.[any-taint] (T)
+APPLY twoSteps current step: input N arg0.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
+APPLY twoSteps current step: input N arg0.g.f.$ (T), N arg0.g.f.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.$ (T)
+APPLY twoSteps current step: input N arg0.g.f.$ (T), N arg0.g.f.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
+APPLY twoSteps same step: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoSteps same step: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoSteps same step: input N arg0.g.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.$ (T)
+APPLY twoSteps same step: input N arg0.g.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.[any-taint] (T)
+NO_EXIT_DEMAND step arg0.g.[any-taint] (FLOW) -> N arg0.g.[any-taint] (FLOW)
+NO_EXIT_DEMAND step arg0.g.[any-taint] (T) -> N arg0.g.[any-taint] (T)
+NO_EXIT_DEMAND step arg0.g.f.$ (T) -> N arg0.g.f.$ (T)
+NO_EXIT_DEMAND step arg0.g.f.$ (T) -> N ret.$ (T)
+NO_EXIT_DEMAND step arg0.g.f.* (FLOW) -> N arg0.g.f.* (FLOW)
+NO_EXIT_DEMAND step arg0.g.f.* (T) -> D arg0.g.f.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@6a36caeb, method=test.samples.bidi.KnownDefectsSample#step(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#step(test.samp
+
+== run 4 BACKWARD limit=3
+ADDED step N/N ZERO   from twoSteps:164 ZERO
+ADDED step N/N ZERO   from twoSteps:163 ZERO
+START step ZERO
+START twoSteps ZERO
+-- facts in twoSteps
+  [0 L162] s = test.samples.bidi.KnownDefectsSample.sourceGFany()
+      ZERO -> D v1.g.[any] (T)
+      ZERO -> D v1.g.f.g.[any] (T)
+      ZERO -> D v1.g.f.h.[any] (T)
+      ZERO -> N ZERO
+  [1 L163] r = test.samples.bidi.KnownDefectsSample.step(s, b)
+      ZERO -> D v3.g.f.h.[any] (T)
+      ZERO -> N ZERO
+  [2 L164] %4 = test.samples.bidi.KnownDefectsSample.step(r, b)
+      ZERO -> N ZERO
+  [3 L165] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+  [6 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in step
+  [0 L155] v = null
+      ZERO -> N ZERO
+  [1 L156] if (b == false)
+      ZERO -> N ZERO
+  [2 L156] v = a.g
+      ZERO -> N ZERO
+  [3 L156] goto JIRInstRef(index=6)
+      ZERO -> N ZERO
+  [4 L157] test.samples.bidi.KnownDefectsSample.observeGFHHH(a)
+      ZERO -> N ZERO
+  [5 L157] goto JIRInstRef(index=6)
+      ZERO -> N ZERO
+  [6 L158] %2 = test.samples.bidi.KnownDefectsSample.readF(v)
+      ZERO -> N ZERO
+  [7 L158] return %2
+      ZERO -> N ZERO
+  [8 L-1] method enter
+      ZERO -> D arg0.g.f.h.[any] (T)
+      ZERO -> N ZERO
+  [9 L-1] method exit
+      ZERO -> N ZERO
+  [10 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW step ZERO -> D arg0.g.f.h.[any] (T)
+ROW twoSteps ZERO -> D ZERO
+ROW twoSteps ZERO -> N ZERO
+TARGET twoSteps ZERO -> observer (DEMAND)
+HANDOFF step ZERO -> D arg0.g.f.h.[any] (T)
+HANDOFF twoSteps ZERO -> D ZERO
+HANDOFF twoSteps ZERO -> N ZERO
+APPLY twoSteps current step: input N ZERO, row ZERO -> D arg0.g.f.h.[any] (T) => D arg0.g.f.h.[any] (T)
+APPLY twoSteps opposite step: input D ret.g.f.h.[any] (T), row ret.* (FLOW) -> arg0.g.[any] (FLOW) => D arg0.g.[any] (T)
+APPLY twoSteps opposite step: input D ret.g.f.h.[any] (T), row ret.* (FLOW) -> arg0.g.f.* (FLOW) => D arg0.g.f.g.f.h.[any] (T)
+APPLY twoSteps opposite step: input D ret.g.f.h.[any] (T), row ret.g.* (T) -> arg0.g.[any] (T) => D arg0.g.[any] (T)
+NO_EXIT_DEMAND step ZERO -> N ZERO
+SOURCE_HIT twoSteps:162 ZERO -> ret.g.f.$ (T)
+SOURCE_HIT twoSteps:162 ZERO -> ret.g.f.[any-taint] (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#twoSteps(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceGFany(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[0, 4], tail=AN
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#twoSteps(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceGFany(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[0, 4], tail=EX
+
+== run 5 FORWARD limit=4
+ADDED step N/N arg0.[any-taint] (T)   from twoSteps:164 ZERO
+ADDED step N/N arg0.g.f.[any-taint] (T)   from twoSteps:163 ZERO
+START step arg0.g.f.h.[any-taint] (T)
+START twoSteps ZERO
+-- facts in twoSteps
+  [0 L162] s = test.samples.bidi.KnownDefectsSample.sourceGFany()
+      ZERO -> N ZERO
+  [1 L163] r = test.samples.bidi.KnownDefectsSample.step(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.g.f.$ (T)
+      ZERO -> N v1.g.f.[any-taint] (T)
+  [2 L164] %4 = test.samples.bidi.KnownDefectsSample.step(r, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.$ (T)
+      ZERO -> N v3.[any-taint] (T)
   [3 L165] return
       ZERO -> N ZERO
   [4 L-1] method enter
@@ -345,46 +476,35 @@ START twoSteps ZERO
       ZERO -> N v3.[any-taint] (T)
       ZERO -> N v4.[any-taint] (T)
       ZERO -> N v4.g.[any-taint] (T)
-ROW step arg0.g.[any-taint] (FLOW) -> N ret.[any-taint] (FLOW)
-ROW step arg0.g.[any-taint] (T) -> N ret.g.[any-taint] (T)
-ROW step arg0.g.f.* (FLOW) -> N ret.* (FLOW)
-ROW step arg0.g.f.[any-taint] (T) -> N ret.g.[any-taint] (T)
+-- facts in step
+  [2 L156] v = a.g
+      arg0.g.f.h.[any-taint] (T) -> N arg0.g.f.h.[any-taint] (T)
+  [4 L157] test.samples.bidi.KnownDefectsSample.observeGFHHH(a)
+      arg0.g.f.h.[any-taint] (T) -> N arg0.g.f.h.[any-taint] (T)
+  [6 L158] %2 = test.samples.bidi.KnownDefectsSample.readF(v)
+      arg0.g.f.h.[any-taint] (T) -> N v0.f.h.[any-taint] (T)
+  [7 L158] return %2
+      arg0.g.f.h.[any-taint] (T) -> N v2.h.[any-taint] (T)
+  [8 L-1] method enter
+      arg0.g.f.h.[any-taint] (T) -> N arg0.g.f.h.[any-taint] (T)
+  [9 L-1] method exit
+      arg0.g.f.h.[any-taint] (T) -> N arg0.g.f.h.[any-taint] (T)
+      arg0.g.f.h.[any-taint] (T) -> N ret.h.[any-taint] (T)
+      arg0.g.f.h.[any-taint] (T) -> N v0.f.h.[any-taint] (T)
+      arg0.g.f.h.[any-taint] (T) -> N v2.h.[any-taint] (T)
 ROW twoSteps ZERO -> N ZERO
-TARGET step arg0.g.[any-taint] (T) -> observeGFHHH
-TARGET step arg0.g.f.[any-taint] (T) -> observeGFHHH
-TARGET twoSteps ZERO -> observeGFHHH
-APPLY step opposite readF: input N arg0.[any-taint] (FLOW), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.[any-taint] (FLOW)
-APPLY step opposite readF: input N arg0.[any-taint] (T), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.[any-taint] (T)
-APPLY step opposite readF: input N arg0.f.$ (T), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.$ (T)
-APPLY step opposite readF: input N arg0.f.* (FLOW), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.* (FLOW)
-APPLY step opposite readF: input N arg0.f.[any-taint] (T), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.[any-taint] (T)
-APPLY step same observeGFHHH: input N arg0.g.[any-taint] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.[any-taint] (FLOW)
-APPLY step same observeGFHHH: input N arg0.g.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.[any-taint] (T)
-APPLY step same observeGFHHH: input N arg0.g.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.$ (T)
-APPLY step same observeGFHHH: input N arg0.g.f.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.* (FLOW)
-APPLY step same observeGFHHH: input N arg0.g.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.[any-taint] (T)
-APPLY step same readF: input N arg0.[any-taint] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (FLOW)
-APPLY step same readF: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY step same readF: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
-APPLY step same readF: input N arg0.f.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.* (FLOW)
-APPLY step same readF: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.[any-taint] (T), N arg0.g.[any-taint] (T), row arg0.g.[any-taint] (FLOW) -> N ret.[any-taint] (FLOW) => N ret.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.[any-taint] (T), N arg0.g.[any-taint] (T), row arg0.g.[any-taint] (T) -> N ret.g.[any-taint] (T) => N ret.g.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.[any-taint] (T), row arg0.g.f.[any-taint] (T) -> N ret.g.[any-taint] (T) => N ret.g.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.g.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.g.[any-taint] (T), row arg0.g.f.[any-taint] (T) -> N ret.g.[any-taint] (T) => N ret.g.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.g.f.$ (T), N arg0.g.f.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.$ (T)
-APPLY twoSteps current step: input N arg0.g.f.$ (T), N arg0.g.f.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
-APPLY twoSteps current step: input N arg0.g.f.[any-taint] (T), row arg0.g.f.[any-taint] (T) -> N ret.g.[any-taint] (T) => N ret.g.[any-taint] (T)
-APPLY twoSteps same step: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY twoSteps same step: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY twoSteps same step: input N arg0.g.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.[any-taint] (T)
+TARGET step arg0.g.f.h.[any-taint] (T) -> observeGFHHH
+APPLY step opposite readF: input N arg0.f.h.[any-taint] (T), row arg0.f.* (FLOW) -> ret.* (FLOW) => N ret.h.[any-taint] (T)
+APPLY step same observeGFHHH: input N arg0.g.f.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.h.[any-taint] (T)
+APPLY step same readF: input N arg0.f.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.h.[any-taint] (T)
+APPLY twoSteps same step: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoSteps same step: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoSteps same step: input N arg0.[any-taint] (T), row arg0.g.[any-taint] (FLOW) -> N ret.[any-taint] (FLOW) => N ret.[any-taint] (T)
+APPLY twoSteps same step: input N arg0.[any-taint] (T), row arg0.g.[any-taint] (T) -> N ret.g.[any-taint] (T) => N ret.g.[any-taint] (T)
+APPLY twoSteps same step: input N arg0.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
 APPLY twoSteps same step: input N arg0.g.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.$ (T)
+APPLY twoSteps same step: input N arg0.g.f.$ (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.$ (T)
 APPLY twoSteps same step: input N arg0.g.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.f.[any-taint] (T)
-NO_EXIT_DEMAND step arg0.g.[any-taint] (FLOW) -> N arg0.g.[any-taint] (FLOW)
-NO_EXIT_DEMAND step arg0.g.[any-taint] (T) -> N arg0.g.[any-taint] (T)
-NO_EXIT_DEMAND step arg0.g.f.$ (T) -> N arg0.g.f.$ (T)
-NO_EXIT_DEMAND step arg0.g.f.$ (T) -> N ret.$ (T)
-NO_EXIT_DEMAND step arg0.g.f.* (FLOW) -> N arg0.g.f.* (FLOW)
-NO_EXIT_DEMAND step arg0.g.f.[any-taint] (T) -> N arg0.g.f.[any-taint] (T)
+APPLY twoSteps same step: input N arg0.g.f.[any-taint] (T), row arg0.g.f.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
+NO_EXIT_DEMAND step arg0.g.f.h.[any-taint] (T) -> N arg0.g.f.h.[any-taint] (T)
+NO_EXIT_DEMAND step arg0.g.f.h.[any-taint] (T) -> N ret.h.[any-taint] (T)

@@ -1,4 +1,4 @@
-RESULT boxedTwice end=POLICY run=15 status=COMPLETE report=[observeBelow:confirmed, observeBelow:confirmed]
+RESULT boxedTwice end=NO_DEMAND_EDGE run=7 status=COMPLETE report=[observeBelow:confirmed, observeBelow:confirmed]
 
 == run 1 FORWARD limit=1
 ADDED box N/N ZERO   from boxSome:261 ZERO
@@ -43,6 +43,47 @@ START boxedTwice ZERO
 START observeBelow ZERO
 START observeBelow arg0.* (FLOW)
 START sourceAny ZERO
+-- facts in boxTwice
+  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
+      ZERO -> N ZERO
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
+      ZERO -> N ZERO
+      arg0.$ (T) -> D v1.f.[any] (T)
+      arg0.* (FLOW) -> D v1.f.[any] (FLOW)
+      arg0.* (T) -> D v1.f.[any] (T)
+  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
+      ZERO -> N ZERO
+      arg0.$ (T) -> D v3.f.[any] (T)
+      arg0.* (FLOW) -> D v3.f.[any] (FLOW)
+      arg0.* (T) -> D v3.f.[any] (T)
+  [3 L270] return r
+      ZERO -> N ZERO
+      arg0.$ (T) -> D v3.f.[any] (T)
+      arg0.* (FLOW) -> D v3.f.[any] (FLOW)
+      arg0.* (T) -> D v3.f.[any] (T)
+  [4 L-1] method enter
+      ZERO -> N ZERO
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [5 L-1] method exit
+      ZERO -> N ZERO
+      arg0.$ (T) -> D ret.f.[any] (T)
+      arg0.$ (T) -> D v1.f.[any] (T)
+      arg0.$ (T) -> D v3.f.[any] (T)
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.* (FLOW) -> D ret.f.[any] (FLOW)
+      arg0.* (FLOW) -> D v1.f.[any] (FLOW)
+      arg0.* (FLOW) -> D v3.f.[any] (FLOW)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.$ (T)
+      arg0.* (T) -> D arg0.* (T)
+      arg0.* (T) -> D ret.f.[any] (T)
+      arg0.* (T) -> D v1.f.[any] (T)
+      arg0.* (T) -> D v3.f.[any] (T)
 -- facts in boxSome
   [0 L258] v = new test.samples.bidi.KnownDefectsSample.Obj
       ZERO -> N ZERO
@@ -95,47 +136,6 @@ START sourceAny ZERO
       arg0.* (T) -> D ret.f.[any] (T)
       arg0.* (T) -> D v1.f.* (T)
       arg0.* (T) -> D v2.f.[any] (T)
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> N ZERO
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.* (FLOW) -> N arg0.* (FLOW)
-      arg0.* (T) -> D arg0.* (T)
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> N ZERO
-      arg0.$ (T) -> D v1.f.[any] (T)
-      arg0.* (FLOW) -> D v1.f.[any] (FLOW)
-      arg0.* (T) -> D v1.f.[any] (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-      arg0.$ (T) -> D v3.f.[any] (T)
-      arg0.* (FLOW) -> D v3.f.[any] (FLOW)
-      arg0.* (T) -> D v3.f.[any] (T)
-  [3 L270] return r
-      ZERO -> N ZERO
-      arg0.$ (T) -> D v3.f.[any] (T)
-      arg0.* (FLOW) -> D v3.f.[any] (FLOW)
-      arg0.* (T) -> D v3.f.[any] (T)
-  [4 L-1] method enter
-      ZERO -> N ZERO
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.* (FLOW) -> N arg0.* (FLOW)
-      arg0.* (T) -> D arg0.* (T)
-  [5 L-1] method exit
-      ZERO -> N ZERO
-      arg0.$ (T) -> D ret.f.[any] (T)
-      arg0.$ (T) -> D v1.f.[any] (T)
-      arg0.$ (T) -> D v3.f.[any] (T)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.* (FLOW) -> D ret.f.[any] (FLOW)
-      arg0.* (FLOW) -> D v1.f.[any] (FLOW)
-      arg0.* (FLOW) -> D v3.f.[any] (FLOW)
-      arg0.* (FLOW) -> N arg0.* (FLOW)
-      arg0.* (T) -> D arg0.$ (T)
-      arg0.* (T) -> D arg0.* (T)
-      arg0.* (T) -> D ret.f.[any] (T)
-      arg0.* (T) -> D v1.f.[any] (T)
-      arg0.* (T) -> D v3.f.[any] (T)
 -- facts in box
   [0 L252] v = new test.samples.bidi.KnownDefectsSample.Obj
       ZERO -> N ZERO
@@ -172,17 +172,6 @@ START sourceAny ZERO
       ZERO -> N ZERO
       ZERO -> N v1.$ (T)
       ZERO -> N v1.[any-taint] (T)
--- facts in sourceAny
-  [0 L170] %0 = new test.samples.bidi.KnownDefectsSample.Obj
-      ZERO -> N ZERO
-  [1 L170] %0.<init>()
-      ZERO -> N ZERO
-  [2 L170] return %0
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
 -- facts in observeBelow
   [0 L215] return
       ZERO -> N ZERO
@@ -200,6 +189,17 @@ START sourceAny ZERO
   [2 L-1] method enter
       ZERO -> N ZERO
   [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in sourceAny
+  [0 L170] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L170] %0.<init>()
+      ZERO -> N ZERO
+  [2 L170] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
       ZERO -> N ZERO
 ROW <init> ZERO -> N ZERO
 ROW box ZERO -> N ZERO
@@ -280,8 +280,8 @@ NEXT_PAIR boxTwice (entry arg0.$ (T); exit arg0.* (T))
 NEXT_PAIR boxTwice (entry ret.f.[any] (FLOW); exit arg0.* (FLOW))
 NEXT_PAIR boxTwice (entry ret.f.[any] (T); exit arg0.$ (T))
 NEXT_PAIR boxTwice (entry ret.f.[any] (T); exit arg0.* (T))
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxSome(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxSome(test
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@542e6a4, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@542e6a4, method=test.samples.bidi.KnownDefectsSample#boxSome(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxSome(test
 
 == run 2 BACKWARD limit=1
 ADDED boxSome D/D ret.f.[any] (T)   from boxTwice:268 ZERO
@@ -294,6 +294,27 @@ START boxSome ret.f.* (FLOW)
 START boxSome ret.f.* (T)
 START boxTwice ZERO
 START boxedTwice ZERO
+-- facts in boxTwice
+  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v3.$ (T)
+  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
+      ZERO -> N ZERO
+  [3 L270] return r
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> D arg0.$ (T)
+      ZERO -> D arg0.[any] (T)
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+  [6 L-1] method exit (exceptional)
+      ZERO -> N ZERO
 -- facts in boxSome
   [0 L258] v = new test.samples.bidi.KnownDefectsSample.Obj
       ZERO -> N ZERO
@@ -341,27 +362,6 @@ START boxedTwice ZERO
       ret.f.* (FLOW) -> N ret.f.* (FLOW)
       ret.f.* (T) -> D ret.f.* (T)
   [12 L-1] method exit (exceptional)
-      ZERO -> N ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> D v3.f.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-  [3 L270] return r
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> D arg0.$ (T)
-      ZERO -> D arg0.[any] (T)
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-  [6 L-1] method exit (exceptional)
       ZERO -> N ZERO
 -- facts in boxedTwice
   [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
@@ -419,9 +419,7 @@ NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(b
 NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=ANY_TA
 
 == run 3 FORWARD limit=2
-ADDED boxSome D/D arg0.f.f.[any] (T)   from boxTwice:268 arg0.[any-taint] (T)
 ADDED boxSome N/N arg0.f.f.[any-taint] (T)   from boxTwice:268 arg0.[any-taint] (T)
-ADDED boxSome N/N arg0.f.f.$ (T)   from boxTwice:268 arg0.[any-taint] (T)
 ADDED boxSome N/N arg0.f.f.$ (T)   from boxTwice:268 arg0.$ (T)
 ADDED boxSome N/N arg0.[any-taint] (T)   from boxTwice:267 arg0.[any-taint] (T)
 ADDED boxSome N/N arg0.$ (T)   from boxTwice:267 arg0.$ (T)
@@ -434,36 +432,6 @@ START boxSome arg0.f.* (T)
 START boxTwice arg0.$ (T)
 START boxTwice arg0.[any-taint] (T)
 START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v1.f.f.[any] (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      arg0.$ (T) -> D v3.f.f.[any] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any] (T)
-  [3 L270] return r
-      arg0.$ (T) -> D v3.f.f.[any] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any] (T)
-  [4 L-1] method enter
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [5 L-1] method exit
-      arg0.$ (T) -> D ret.f.f.[any] (T)
-      arg0.$ (T) -> D v3.f.f.[any] (T)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> D ret.f.f.[any] (T)
-      arg0.[any-taint] (T) -> D v1.f.f.[any] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any] (T)
-      arg0.[any-taint] (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
 -- facts in boxSome
   [2 L259] v.f = a
       arg0.$ (FLOW) -> N arg0.$ (FLOW)
@@ -507,6 +475,32 @@ START boxedTwice ZERO
       arg0.f.* (T) -> D ret.f.f.[any] (T)
       arg0.f.* (T) -> D v1.f.f.* (T)
       arg0.f.* (T) -> D v2.f.f.[any] (T)
+-- facts in boxTwice
+  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
+      arg0.$ (T) -> N v1.f.f.$ (T)
+      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
+  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
+      arg0.$ (T) -> D v3.f.f.[any] (T)
+      arg0.[any-taint] (T) -> D v3.f.f.[any] (T)
+  [3 L270] return r
+      arg0.$ (T) -> D v3.f.f.[any] (T)
+      arg0.[any-taint] (T) -> D v3.f.f.[any] (T)
+  [4 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+  [5 L-1] method exit
+      arg0.$ (T) -> D ret.f.f.[any] (T)
+      arg0.$ (T) -> D v3.f.f.[any] (T)
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.f.f.$ (T)
+      arg0.[any-taint] (T) -> D ret.f.f.[any] (T)
+      arg0.[any-taint] (T) -> D v3.f.f.[any] (T)
+      arg0.[any-taint] (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
 -- facts in boxedTwice
   [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
       ZERO -> N ZERO
@@ -546,19 +540,14 @@ APPLY boxSome same observeBelow: input D arg0.f.f.* (T), row arg0.* (FLOW) -> N 
 APPLY boxSome same observeBelow: input N arg0.f.$ (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (FLOW)
 APPLY boxSome same observeBelow: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
 APPLY boxSome same observeBelow: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
-APPLY boxTwice current boxSome: input D arg0.f.f.[any] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => D ret.f.f.f.f.[any] (T)
-APPLY boxTwice current boxSome: input D arg0.f.f.[any] (T), row arg0.f.* (T) -> D ret.f.f.[any] (T) => D ret.f.f.[any] (T)
 APPLY boxTwice current boxSome: input N arg0.$ (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
 APPLY boxTwice current boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.$ (T)
-APPLY boxTwice current boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
 APPLY boxTwice current boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.[any-taint] (T)
 APPLY boxTwice current boxSome: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice current boxSome: input N arg0.[any-taint] (T), row arg0.f.* (T) -> D ret.f.f.[any] (T) => D ret.f.f.[any] (T)
-APPLY boxTwice current boxSome: input N arg0.f.f.$ (T), N arg0.f.f.[any-taint] (T), row arg0.f.* (T) -> D ret.f.f.[any] (T) => D ret.f.f.[any] (T)
 APPLY boxTwice current boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.$ (T)
 APPLY boxTwice current boxSome: input N arg0.f.f.$ (T), row arg0.f.* (T) -> D ret.f.f.[any] (T) => D ret.f.f.[any] (T)
 APPLY boxTwice current boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input D arg0.f.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.[any] (T)
+APPLY boxTwice current boxSome: input N arg0.f.f.[any-taint] (T), row arg0.f.* (T) -> D ret.f.f.[any] (T) => D ret.f.f.[any] (T)
 APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
 APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
 APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
@@ -580,8 +569,8 @@ NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> D ret.f.f.[any] (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
 NEXT_PAIR boxSome (entry ret.f.f.[any] (T); exit arg0.f.* (T))
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxSome(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxSome(test
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@542e6a4, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@542e6a4, method=test.samples.bidi.KnownDefectsSample#boxSome(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxSome(test
 
 == run 4 BACKWARD limit=3
 ADDED boxSome D/D ret.f.f.[any] (T)   from boxTwice:268 ZERO
@@ -593,6 +582,26 @@ START boxSome ZERO
 START boxSome ret.f.f.* (T)
 START boxTwice ZERO
 START boxedTwice ZERO
+-- facts in boxTwice
+  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
+      ZERO -> D v3.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v3.$ (T)
+  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
+      ZERO -> N ZERO
+  [3 L270] return r
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+  [6 L-1] method exit (exceptional)
+      ZERO -> N ZERO
 -- facts in boxSome
   [0 L258] v = new test.samples.bidi.KnownDefectsSample.Obj
       ZERO -> N ZERO
@@ -630,27 +639,6 @@ START boxedTwice ZERO
       ZERO -> N ZERO
       ret.f.f.* (T) -> D ret.f.f.* (T)
   [12 L-1] method exit (exceptional)
-      ZERO -> N ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> D v3.f.f.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-  [3 L270] return r
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> D arg0.$ (T)
-      ZERO -> D arg0.[any] (T)
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-  [6 L-1] method exit (exceptional)
       ZERO -> N ZERO
 -- facts in boxedTwice
   [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
@@ -708,7 +696,7 @@ ADDED boxTwice N/N arg0.$ (T)   from boxedTwice:276 ZERO
 START boxSome arg0.$ (T)
 START boxSome arg0.f.[any-taint] (T)
 START boxSome arg0.f.f.$ (T)
-START boxSome arg0.f.f.[any-taint] (T)
+START boxSome arg0.f.f.* (T)
 START boxTwice arg0.$ (T)
 START boxTwice arg0.[any-taint] (T)
 START boxedTwice ZERO
@@ -717,27 +705,27 @@ START boxedTwice ZERO
       arg0.$ (T) -> N arg0.$ (T)
       arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
       arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
-      arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
+      arg0.f.f.* (T) -> D arg0.f.f.* (T)
   [5 L261] r = test.samples.bidi.KnownDefectsSample.box(v)
       arg0.$ (T) -> N v1.f.$ (T)
       arg0.f.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
       arg0.f.f.$ (T) -> N v1.f.f.f.$ (T)
-      arg0.f.f.[any-taint] (T) -> N v1.f.f.f.[any-taint] (T)
+      arg0.f.f.* (T) -> D v1.f.f.f.* (T)
   [7 L262] test.samples.bidi.KnownDefectsSample.observeBelow(v)
       arg0.$ (T) -> N v1.f.$ (T)
       arg0.f.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
       arg0.f.f.$ (T) -> N v1.f.f.f.$ (T)
-      arg0.f.f.[any-taint] (T) -> N v1.f.f.f.[any-taint] (T)
+      arg0.f.f.* (T) -> D v1.f.f.f.* (T)
   [9 L263] return r
       arg0.$ (T) -> N v2.f.f.$ (T)
       arg0.f.[any-taint] (T) -> N v2.f.f.f.[any-taint] (T)
       arg0.f.f.$ (T) -> N v2.f.f.f.f.$ (T)
-      arg0.f.f.[any-taint] (T) -> N v2.f.f.f.f.[any-taint] (T)
+      arg0.f.f.* (T) -> D v2.f.f.f.f.* (T)
   [10 L-1] method enter
       arg0.$ (T) -> N arg0.$ (T)
       arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
       arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
-      arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
+      arg0.f.f.* (T) -> D arg0.f.f.* (T)
   [11 L-1] method exit
       arg0.$ (T) -> N arg0.$ (T)
       arg0.$ (T) -> N ret.f.f.$ (T)
@@ -751,10 +739,10 @@ START boxedTwice ZERO
       arg0.f.f.$ (T) -> N ret.f.f.f.f.$ (T)
       arg0.f.f.$ (T) -> N v1.f.f.f.$ (T)
       arg0.f.f.$ (T) -> N v2.f.f.f.f.$ (T)
-      arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
-      arg0.f.f.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-      arg0.f.f.[any-taint] (T) -> N v1.f.f.f.[any-taint] (T)
-      arg0.f.f.[any-taint] (T) -> N v2.f.f.f.f.[any-taint] (T)
+      arg0.f.f.* (T) -> D arg0.f.f.* (T)
+      arg0.f.f.* (T) -> D ret.f.f.f.f.* (T)
+      arg0.f.f.* (T) -> D v1.f.f.f.* (T)
+      arg0.f.f.* (T) -> D v2.f.f.f.f.* (T)
 -- facts in boxTwice
   [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
       arg0.$ (T) -> N arg0.$ (T)
@@ -765,12 +753,10 @@ START boxedTwice ZERO
       arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
   [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
       arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
   [3 L270] return r
       arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
   [4 L-1] method enter
@@ -781,8 +767,6 @@ START boxedTwice ZERO
       arg0.$ (T) -> N ret.f.f.f.f.$ (T)
       arg0.$ (T) -> N v1.f.f.$ (T)
       arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
       arg0.[any-taint] (T) -> N arg0.$ (T)
       arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
       arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
@@ -810,24 +794,24 @@ ROW boxSome arg0.$ (T) -> N ret.f.f.$ (T)
 ROW boxedTwice ZERO -> N ZERO
 TARGET boxSome arg0.f.[any-taint] (T) -> observeBelow
 TARGET boxSome arg0.f.f.$ (T) -> observeBelow
-TARGET boxSome arg0.f.f.[any-taint] (T) -> observeBelow
+TARGET boxSome arg0.f.f.* (T) -> observer (DEMAND)
 TARGET boxTwice arg0.$ (T) -> observeBelow
 TARGET boxTwice arg0.[any-taint] (T) -> observeBelow
 TARGET boxTwice arg0.[any-taint] (T) -> observer (DEMAND)
 TARGET boxedTwice ZERO -> observeBelow
 TARGET boxedTwice ZERO -> observer (DEMAND)
+APPLY boxSome same box: input D arg0.f.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.* (T)
+APPLY boxSome same box: input D arg0.f.f.f.* (T), row arg0.* (FLOW) -> N ret.f.* (FLOW) => D ret.f.f.f.f.* (T)
 APPLY boxSome same box: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
 APPLY boxSome same box: input N arg0.f.$ (T), row arg0.* (FLOW) -> N ret.f.* (FLOW) => N ret.f.f.$ (T)
 APPLY boxSome same box: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
 APPLY boxSome same box: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.* (FLOW) => N ret.f.f.f.[any-taint] (T)
 APPLY boxSome same box: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.$ (T)
 APPLY boxSome same box: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.* (FLOW) => N ret.f.f.f.f.$ (T)
-APPLY boxSome same box: input N arg0.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.[any-taint] (T)
-APPLY boxSome same box: input N arg0.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
+APPLY boxSome same observeBelow: input D arg0.f.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.* (T)
 APPLY boxSome same observeBelow: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
 APPLY boxSome same observeBelow: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
 APPLY boxSome same observeBelow: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.$ (T)
-APPLY boxSome same observeBelow: input N arg0.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.[any-taint] (T)
 APPLY boxTwice current boxSome: input N arg0.$ (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
 APPLY boxTwice current boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
 APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
@@ -843,8 +827,6 @@ APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0
 APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.$ (T)
 APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
 APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input D arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.[any-taint] (T)
 APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
 APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.[any-taint] (T)
 APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
@@ -856,30 +838,29 @@ NO_EXIT_DEMAND boxSome arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
 NO_EXIT_DEMAND boxSome arg0.f.[any-taint] (T) -> N ret.f.f.f.[any-taint] (T)
 NO_EXIT_DEMAND boxSome arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
 NO_EXIT_DEMAND boxSome arg0.f.f.$ (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxSome arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
-NO_EXIT_DEMAND boxSome arg0.f.f.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
+NO_EXIT_DEMAND boxSome arg0.f.f.* (T) -> D arg0.f.f.* (T)
+NO_EXIT_DEMAND boxSome arg0.f.f.* (T) -> D ret.f.f.f.f.* (T)
 NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@542e6a4, method=test.samples.bidi.KnownDefectsSample#boxSome(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxSome(test
 
 == run 6 BACKWARD limit=5
+ADDED boxSome N/N ZERO   from boxTwice:268 ZERO
+ADDED boxSome N/N ZERO   from boxTwice:267 ZERO
 ADDED boxTwice N/N ZERO   from boxedTwice:276 ZERO
+START boxSome ZERO
 START boxTwice ZERO
 START boxedTwice ZERO
 -- facts in boxTwice
   [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
+      ZERO -> D v1.f.f.[any] (T)
       ZERO -> N ZERO
   [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> D v3.f.f.[any] (T)
       ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
   [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
       ZERO -> N ZERO
   [3 L270] return r
@@ -887,10 +868,45 @@ START boxedTwice ZERO
   [4 L-1] method enter
       ZERO -> D arg0.$ (T)
       ZERO -> D arg0.[any] (T)
+      ZERO -> D arg0.f.f.[any] (T)
       ZERO -> N ZERO
   [5 L-1] method exit
       ZERO -> N ZERO
   [6 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in boxSome
+  [0 L258] v = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+  [1 L258] v.<init>()
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+  [2 L259] v.f = a
+      ZERO -> D v1.f.$ (T)
+      ZERO -> D v1.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+  [3 L260] r = null
+      ZERO -> N ZERO
+  [4 L261] if (b == false)
+      ZERO -> N ZERO
+  [5 L261] r = test.samples.bidi.KnownDefectsSample.box(v)
+      ZERO -> N ZERO
+  [6 L261] goto JIRInstRef(index=9)
+      ZERO -> N ZERO
+  [7 L262] test.samples.bidi.KnownDefectsSample.observeBelow(v)
+      ZERO -> N ZERO
+  [8 L262] goto JIRInstRef(index=9)
+      ZERO -> N ZERO
+  [9 L263] return r
+      ZERO -> N ZERO
+  [10 L-1] method enter
+      ZERO -> D arg0.$ (T)
+      ZERO -> D arg0.f.[any] (T)
+      ZERO -> N ZERO
+  [11 L-1] method exit
+      ZERO -> N ZERO
+  [12 L-1] method exit (exceptional)
       ZERO -> N ZERO
 -- facts in boxedTwice
   [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
@@ -907,20 +923,22 @@ START boxedTwice ZERO
       ZERO -> N ZERO
   [5 L-1] method exit (exceptional)
       ZERO -> N ZERO
+ROW boxSome ZERO -> D arg0.f.f.[any] (T)
 ROW boxTwice ZERO -> D arg0.[any] (T)
 ROW boxedTwice ZERO -> D ZERO
 ROW boxedTwice ZERO -> N ZERO
 TARGET boxedTwice ZERO -> observer (DEMAND)
+HANDOFF boxSome ZERO -> D arg0.f.f.[any] (T)
 HANDOFF boxTwice ZERO -> D arg0.[any] (T)
 HANDOFF boxedTwice ZERO -> D ZERO
 HANDOFF boxedTwice ZERO -> N ZERO
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
+APPLY boxTwice current boxSome: input N ZERO, row ZERO -> D arg0.f.f.[any] (T) => D arg0.f.f.[any] (T)
 APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
 APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
 APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
 APPLY boxedTwice current boxTwice: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+NO_EXIT_DEMAND boxSome ZERO -> D arg0.$ (T)
+NO_EXIT_DEMAND boxSome ZERO -> N ZERO
 NO_EXIT_DEMAND boxTwice ZERO -> N ZERO
 SOURCE_HIT boxedTwice:275 ZERO -> ret.$ (T)
 SOURCE_HIT boxedTwice:275 ZERO -> ret.[any-taint] (T)
@@ -928,8 +946,14 @@ NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(b
 NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=ANY_TA
 
 == run 7 FORWARD limit=6
+ADDED boxSome N/N arg0.f.f.[any-taint] (T)   from boxTwice:268 arg0.[any-taint] (T)
+ADDED boxSome N/N arg0.f.f.$ (T)   from boxTwice:268 arg0.[any-taint] (T)
+ADDED boxSome N/N arg0.f.f.$ (T)   from boxTwice:268 arg0.$ (T)
+ADDED boxSome N/N arg0.[any-taint] (T)   from boxTwice:267 arg0.[any-taint] (T)
 ADDED boxTwice N/N arg0.[any-taint] (T)   from boxedTwice:276 ZERO
 ADDED boxTwice N/N arg0.$ (T)   from boxedTwice:276 ZERO
+START boxSome arg0.f.f.$ (T)
+START boxSome arg0.f.f.[any-taint] (T)
 START boxTwice arg0.$ (T)
 START boxTwice arg0.[any-taint] (T)
 START boxedTwice ZERO
@@ -943,12 +967,10 @@ START boxedTwice ZERO
       arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
   [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
       arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
   [3 L270] return r
       arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
   [4 L-1] method enter
@@ -959,8 +981,6 @@ START boxedTwice ZERO
       arg0.$ (T) -> N ret.f.f.f.f.$ (T)
       arg0.$ (T) -> N v1.f.f.$ (T)
       arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
       arg0.[any-taint] (T) -> N arg0.$ (T)
       arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
       arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
@@ -969,6 +989,31 @@ START boxedTwice ZERO
       arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
       arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
+-- facts in boxSome
+  [2 L259] v.f = a
+      arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+      arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
+  [5 L261] r = test.samples.bidi.KnownDefectsSample.box(v)
+      arg0.f.f.$ (T) -> N v1.f.f.f.$ (T)
+      arg0.f.f.[any-taint] (T) -> N v1.f.f.f.[any-taint] (T)
+  [7 L262] test.samples.bidi.KnownDefectsSample.observeBelow(v)
+      arg0.f.f.$ (T) -> N v1.f.f.f.$ (T)
+      arg0.f.f.[any-taint] (T) -> N v1.f.f.f.[any-taint] (T)
+  [9 L263] return r
+      arg0.f.f.$ (T) -> N v2.f.f.f.f.$ (T)
+      arg0.f.f.[any-taint] (T) -> N v2.f.f.f.f.[any-taint] (T)
+  [10 L-1] method enter
+      arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+      arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
+  [11 L-1] method exit
+      arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+      arg0.f.f.$ (T) -> N ret.f.f.f.f.$ (T)
+      arg0.f.f.$ (T) -> N v1.f.f.f.$ (T)
+      arg0.f.f.$ (T) -> N v2.f.f.f.f.$ (T)
+      arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
+      arg0.f.f.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
+      arg0.f.f.[any-taint] (T) -> N v1.f.f.f.[any-taint] (T)
+      arg0.f.f.[any-taint] (T) -> N v2.f.f.f.f.[any-taint] (T)
 -- facts in boxedTwice
   [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
       ZERO -> N ZERO
@@ -985,8 +1030,13 @@ START boxedTwice ZERO
       ZERO -> N v1.$ (T)
       ZERO -> N v1.[any-taint] (T)
 ROW boxedTwice ZERO -> N ZERO
-TARGET boxTwice arg0.[any-taint] (T) -> observer (DEMAND)
-TARGET boxedTwice ZERO -> observer (DEMAND)
+TARGET boxSome arg0.f.f.[any-taint] (T) -> observeBelow
+APPLY boxSome same box: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY boxSome same box: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.* (FLOW) => N ret.f.f.f.f.$ (T)
+APPLY boxSome same box: input N arg0.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.[any-taint] (T)
+APPLY boxSome same box: input N arg0.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
+APPLY boxSome same observeBelow: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY boxSome same observeBelow: input N arg0.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.[any-taint] (T)
 APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
 APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
 APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
@@ -1000,617 +1050,18 @@ APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0
 APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.$ (T)
 APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
 APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input D arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.[any-taint] (T)
 APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
 APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.[any-taint] (T)
 APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
 APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
 APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
 APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+NO_EXIT_DEMAND boxSome arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+NO_EXIT_DEMAND boxSome arg0.f.f.$ (T) -> N ret.f.f.f.f.$ (T)
+NO_EXIT_DEMAND boxSome arg0.f.f.[any-taint] (T) -> N arg0.f.f.[any-taint] (T)
+NO_EXIT_DEMAND boxSome arg0.f.f.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
 NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
-
-== run 8 BACKWARD limit=7
-ADDED boxTwice N/N ZERO   from boxedTwice:276 ZERO
-START boxTwice ZERO
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> D v3.f.f.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-  [3 L270] return r
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> D arg0.$ (T)
-      ZERO -> D arg0.[any] (T)
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-  [6 L-1] method exit (exceptional)
-      ZERO -> N ZERO
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> D ZERO
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-  [5 L-1] method exit (exceptional)
-      ZERO -> N ZERO
-ROW boxTwice ZERO -> D arg0.[any] (T)
-ROW boxedTwice ZERO -> D ZERO
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxedTwice ZERO -> observer (DEMAND)
-HANDOFF boxTwice ZERO -> D arg0.[any] (T)
-HANDOFF boxedTwice ZERO -> D ZERO
-HANDOFF boxedTwice ZERO -> N ZERO
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxedTwice current boxTwice: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
-NO_EXIT_DEMAND boxTwice ZERO -> N ZERO
-SOURCE_HIT boxedTwice:275 ZERO -> ret.$ (T)
-SOURCE_HIT boxedTwice:275 ZERO -> ret.[any-taint] (T)
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=EXACT,
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=ANY_TA
-
-== run 9 FORWARD limit=8
-ADDED boxTwice N/N arg0.[any-taint] (T)   from boxedTwice:276 ZERO
-ADDED boxTwice N/N arg0.$ (T)   from boxedTwice:276 ZERO
-START boxTwice arg0.$ (T)
-START boxTwice arg0.[any-taint] (T)
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [3 L270] return r
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [4 L-1] method enter
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [5 L-1] method exit
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxTwice arg0.[any-taint] (T) -> observer (DEMAND)
-TARGET boxedTwice ZERO -> observer (DEMAND)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input D arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.[any-taint] (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
-
-== run 10 BACKWARD limit=9
-ADDED boxTwice N/N ZERO   from boxedTwice:276 ZERO
-START boxTwice ZERO
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> D v3.f.f.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-  [3 L270] return r
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> D arg0.$ (T)
-      ZERO -> D arg0.[any] (T)
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-  [6 L-1] method exit (exceptional)
-      ZERO -> N ZERO
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> D ZERO
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-  [5 L-1] method exit (exceptional)
-      ZERO -> N ZERO
-ROW boxTwice ZERO -> D arg0.[any] (T)
-ROW boxedTwice ZERO -> D ZERO
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxedTwice ZERO -> observer (DEMAND)
-HANDOFF boxTwice ZERO -> D arg0.[any] (T)
-HANDOFF boxedTwice ZERO -> D ZERO
-HANDOFF boxedTwice ZERO -> N ZERO
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxedTwice current boxTwice: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
-NO_EXIT_DEMAND boxTwice ZERO -> N ZERO
-SOURCE_HIT boxedTwice:275 ZERO -> ret.$ (T)
-SOURCE_HIT boxedTwice:275 ZERO -> ret.[any-taint] (T)
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=EXACT,
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=ANY_TA
-
-== run 11 FORWARD limit=10
-ADDED boxTwice N/N arg0.[any-taint] (T)   from boxedTwice:276 ZERO
-ADDED boxTwice N/N arg0.$ (T)   from boxedTwice:276 ZERO
-START boxTwice arg0.$ (T)
-START boxTwice arg0.[any-taint] (T)
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [3 L270] return r
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [4 L-1] method enter
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [5 L-1] method exit
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxTwice arg0.[any-taint] (T) -> observer (DEMAND)
-TARGET boxedTwice ZERO -> observer (DEMAND)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input D arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.[any-taint] (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
-
-== run 12 BACKWARD limit=11
-ADDED boxTwice N/N ZERO   from boxedTwice:276 ZERO
-START boxTwice ZERO
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> D v3.f.f.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-  [3 L270] return r
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> D arg0.$ (T)
-      ZERO -> D arg0.[any] (T)
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-  [6 L-1] method exit (exceptional)
-      ZERO -> N ZERO
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> D ZERO
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-  [5 L-1] method exit (exceptional)
-      ZERO -> N ZERO
-ROW boxTwice ZERO -> D arg0.[any] (T)
-ROW boxedTwice ZERO -> D ZERO
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxedTwice ZERO -> observer (DEMAND)
-HANDOFF boxTwice ZERO -> D arg0.[any] (T)
-HANDOFF boxedTwice ZERO -> D ZERO
-HANDOFF boxedTwice ZERO -> N ZERO
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxedTwice current boxTwice: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
-NO_EXIT_DEMAND boxTwice ZERO -> N ZERO
-SOURCE_HIT boxedTwice:275 ZERO -> ret.$ (T)
-SOURCE_HIT boxedTwice:275 ZERO -> ret.[any-taint] (T)
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=EXACT,
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=ANY_TA
-
-== run 13 FORWARD limit=12
-ADDED boxTwice N/N arg0.[any-taint] (T)   from boxedTwice:276 ZERO
-ADDED boxTwice N/N arg0.$ (T)   from boxedTwice:276 ZERO
-START boxTwice arg0.$ (T)
-START boxTwice arg0.[any-taint] (T)
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [3 L270] return r
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [4 L-1] method enter
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [5 L-1] method exit
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxTwice arg0.[any-taint] (T) -> observer (DEMAND)
-TARGET boxedTwice ZERO -> observer (DEMAND)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input D arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.[any-taint] (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@cb883e8, method=test.samples.bidi.KnownDefectsSample#boxTwice(test.samples.bidi.KnownDefectsSample$Obj, boolean), context=test.samples.bidi.KnownDefectsSample#boxTwice(te
-
-== run 14 BACKWARD limit=13
-ADDED boxTwice N/N ZERO   from boxedTwice:276 ZERO
-START boxTwice ZERO
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      ZERO -> D v3.f.f.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-  [3 L270] return r
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> D arg0.$ (T)
-      ZERO -> D arg0.[any] (T)
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-  [6 L-1] method exit (exceptional)
-      ZERO -> N ZERO
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> D ZERO
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-  [5 L-1] method exit (exceptional)
-      ZERO -> N ZERO
-ROW boxTwice ZERO -> D arg0.[any] (T)
-ROW boxedTwice ZERO -> D ZERO
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxedTwice ZERO -> observer (DEMAND)
-HANDOFF boxTwice ZERO -> D arg0.[any] (T)
-HANDOFF boxedTwice ZERO -> D ZERO
-HANDOFF boxedTwice ZERO -> N ZERO
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY boxTwice opposite boxSome: input D ret.f.f.[any] (T), row ret.f.f.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY boxedTwice current boxTwice: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
-NO_EXIT_DEMAND boxTwice ZERO -> N ZERO
-SOURCE_HIT boxedTwice:275 ZERO -> ret.$ (T)
-SOURCE_HIT boxedTwice:275 ZERO -> ret.[any-taint] (T)
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=EXACT,
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#boxedTwice(boolean) [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=ANY_TA
-
-== run 15 FORWARD limit=14
-ADDED boxTwice N/N arg0.[any-taint] (T)   from boxedTwice:276 ZERO
-ADDED boxTwice N/N arg0.$ (T)   from boxedTwice:276 ZERO
-START boxTwice arg0.$ (T)
-START boxTwice arg0.[any-taint] (T)
-START boxedTwice ZERO
--- facts in boxTwice
-  [0 L267] v = test.samples.bidi.KnownDefectsSample.boxSome(a, b)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [1 L268] r = test.samples.bidi.KnownDefectsSample.boxSome(v, b)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-  [2 L269] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [3 L270] return r
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
-  [4 L-1] method enter
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-  [5 L-1] method exit
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-      arg0.$ (T) -> N v1.f.f.$ (T)
-      arg0.$ (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> D v3.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N arg0.$ (T)
-      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N ret.f.f.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v1.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v1.f.f.[any-taint] (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.$ (T)
-      arg0.[any-taint] (T) -> N v3.f.f.f.f.[any-taint] (T)
--- facts in boxedTwice
-  [0 L275] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> N ZERO
-  [1 L276] %2 = test.samples.bidi.KnownDefectsSample.boxTwice(s, b)
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-  [2 L277] return
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-ROW boxedTwice ZERO -> N ZERO
-TARGET boxTwice arg0.[any-taint] (T) -> observer (DEMAND)
-TARGET boxedTwice ZERO -> observer (DEMAND)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.f.f.$ (T) => N ret.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.$ (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N ret.f.f.* (FLOW) => N ret.f.f.f.f.[any-taint] (T)
-APPLY boxTwice same boxSome: input N arg0.f.f.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.f.f.[any-taint] (T) => N ret.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input D arg0.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.[any-taint] (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
-APPLY boxTwice same observeBelow: input N arg0.f.f.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.[any-taint] (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY boxedTwice same boxTwice: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.$ (T) -> N ret.f.f.f.f.$ (T)
-NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> D ret.f.f.[any-taint] (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
 NO_EXIT_DEMAND boxTwice arg0.[any-taint] (T) -> N ret.f.f.f.f.$ (T)

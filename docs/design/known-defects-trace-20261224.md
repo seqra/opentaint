@@ -22,10 +22,10 @@ the first idea for defect 1.
 
 Defects 7 and 8 were found while the fixes for the others were tested.
 
-**Proposed fixes.** None of them is approved or in the engine. All of them are in [one proposal](../../spec/known-defect-fixes.md). It repairs the defects 1, 4, 5, 6 and 8 as traced here.
-The rule for defect 2 (loop readers) finds the flow, but its cost explodes in some loops, so it is not proposed. `forever5` needs target ports and loop readers. Defect 7 has no rule yet.
-The proposed order is precise start, exit rows and target ports first. The rule of defect 1 waits, because [more programs do not end with it](../../spec/known-defect-fixes.md#48-the-open-problem-more-programs-do-not-end).
-Mark-copy protection waits for the rule of defect 1: without it, it [loses other flows](../../spec/known-defect-fixes.md#53-why-it-comes-after-mark-kinds).
+**Proposed fixes.** None of them is approved to land or in the engine. All of them are in [one proposal](../../spec/known-defect-fixes.md). It repairs the defects 1, 4, 5, 6, 7 and 8 as traced here.
+The rule for defect 2 (loop readers) finds the flow, but its cost explodes in some loops, so it is not proposed. `forever5` needs target ports and loop readers.
+Exit rows and target ports need nothing else. The other three belong together: mark kinds without own answers [makes programs endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end), and
+own answers or mark-copy protection without mark kinds [loses other flows](../../spec/known-defect-fixes.md#53-why-it-comes-after-mark-kinds).
 The traces with the proposed rules are in the [raw files](known-defects-trace-20261224/README.md), folder `fixed`.
 
 | Defect | Proposal | Root cause in one sentence |
@@ -34,12 +34,11 @@ The traces with the proposed rules are in the [raw files](known-defects-trace-20
 | 2 | [loop readers](../../spec/known-defect-fixes.md#6-loop-readers-not-proposed) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
 | 3 | [target ports](../../spec/known-defect-fixes.md#3-target-ports) | the demand of an observer is asked at the normal exits, but the observer is inside the block |
 | 4 | [mark-copy protection](../../spec/known-defect-fixes.md#5-mark-copy-protection) | a rule that copies one mark makes a route that the FLOW row does not have |
-| 5, 6 | [precise start](../../spec/known-defect-fixes.md#1-precise-start) | the start of a MUST fact is wider than the fact, so it is DEMAND, in each run again |
-| [7](#8-a-record-that-is-applied-to-a-smaller-fact) | **none** | a saved row with a wider premise gives a DEMAND copy of a precise answer, and no later run can refine it |
+| 5, 6, [7](#8-a-record-that-is-applied-to-a-smaller-fact) | [own answers](../../spec/known-defect-fixes.md#1-own-answers) | a precise fact gets a DEMAND copy of an answer that is known, or that belongs to another fact: from the start of another fact (6), or from a saved row with a wider premise (5, 7) |
 | [8](#9-a-loop-before-an-exception) | [exit rows](../../spec/known-defect-fixes.md#2-exit-rows) | the saved row of the block after the loop is stored at one port of the exceptional exit and searched at another |
 
 Defects 5, 6 and 7 have one common form: **a DEMAND copy of a fact that a NORMAL fact covers stays alive and asks for the
-same flow again.** In 5 and 6 a start makes the copy, and in 7 a saved row. The program `wrapped` of
+same flow again.** In 6 a start makes the copy, in 5 and 7 a saved row. The program `wrapped` of
 [section 7](#7-what-rule-1-adds) has this form too, but only with rule 1.
 
 ## Notation
@@ -715,7 +714,8 @@ For a normal exit the record is at port -2 and the backward run enters at port -
 | Item | Value |
 | --- | --- |
 | Programs and rules | [`KnownDefectsSample.java`, `KnownDefectsTraceTest.kt`](known-defects-trace-20261224/README.md) on the branch `proto/known-defects-20261224` (`17db55f49`) |
-| Defects 7 and 8, and the folder `fixed` | the branch `proto/defect-fixes-bounded-20261224` (`d93c749c1`), flags `-Dprobe.rootx=true -Dprobe.fix=PTSX` for `fixed`, none for `current` |
+| Defects 7 and 8 | the branch `proto/defect-fixes-bounded-20261224` (`d93c749c1`), without flags |
+| The folder `fixed` | the branch `proto/demand-renewal-20261224`, flags `-Dprobe.rootx=true -Dprobe.fix=XTPvdyoe` |
 | Rule 1 alone | the branch `proto/star-entry-region-trace-20261224` (`ff4d6174e`) with the old hand-off cover |
 | Command | see the [README](known-defects-trace-20261224/README.md) of the raw files |
 | Printed by the engine | each fact, start, row, pair, source hit, dropped row (`COVERED`), restriction drop (`LOOP_DROP`), application (`APPLY`) |

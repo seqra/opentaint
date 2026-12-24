@@ -16,45 +16,6 @@ START nest arg0.* (T)
 START observeHG ZERO
 START observeHG arg0.* (FLOW)
 START sourceHF ZERO
--- facts in <init>
-  [0 L5] this.<init>()
-      ZERO -> N ZERO
-  [1 L5] return
-      ZERO -> N ZERO
-  [2 L-1] method enter
-      ZERO -> N ZERO
-  [3 L-1] method exit
-      ZERO -> N ZERO
--- facts in observeHG
-  [0 L217] return
-      ZERO -> N ZERO
-  [1 L-1] method enter
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> N arg0.* (FLOW)
-  [2 L-1] method exit
-      ZERO -> N ZERO
-      arg0.* (FLOW) -> N arg0.* (FLOW)
--- facts in copied
-  [0 L122] s = test.samples.bidi.KnownDefectsSample.sourceHF()
-      ZERO -> N ZERO
-  [1 L123] r = test.samples.bidi.KnownDefectsSample.nest(s)
-      ZERO -> D v1.h.[any] (T)
-      ZERO -> N ZERO
-  [2 L124] part = r.g
-      ZERO -> D v3.g.[any] (T)
-      ZERO -> N ZERO
-  [3 L125] test.samples.bidi.KnownDefectsSample.observeHG(part)
-      ZERO -> D v5.[any] (T)
-      ZERO -> N ZERO
-  [4 L126] return
-      ZERO -> N ZERO
-  [5 L-1] method enter
-      ZERO -> N ZERO
-  [6 L-1] method exit
-      ZERO -> D v1.h.[any] (T)
-      ZERO -> D v3.g.[any] (T)
-      ZERO -> D v5.[any] (T)
-      ZERO -> N ZERO
 -- facts in nest
   [0 L115] v = test.samples.bidi.KnownDefectsSample.ext(a)
       ZERO -> N ZERO
@@ -88,6 +49,27 @@ START sourceHF ZERO
       arg0.* (T) -> D v1.g.[any] (T)
       arg0.* (T) -> D v1.h.[any] (T)
       arg0.* (T) -> D v3.g.[any] (T)
+-- facts in copied
+  [0 L122] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [1 L123] r = test.samples.bidi.KnownDefectsSample.nest(s)
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> N ZERO
+  [2 L124] part = r.g
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> N ZERO
+  [3 L125] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+  [4 L126] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
 -- facts in sourceHF
   [0 L110] %0 = new test.samples.bidi.KnownDefectsSample.Obj
       ZERO -> N ZERO
@@ -99,6 +81,24 @@ START sourceHF ZERO
       ZERO -> N ZERO
   [4 L-1] method exit
       ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observeHG
+  [0 L217] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
 ROW <init> ZERO -> N ZERO
 ROW copied ZERO -> N ZERO
 ROW nest ZERO -> N ZERO
@@ -120,7 +120,7 @@ COVERED nest arg0.* (T) -> D arg0.* (T)
 COVERED nest arg0.* (T) -> D ret.g.[any] (T)
 NEXT_PAIR nest (entry ret.g.[any] (FLOW); exit arg0.* (FLOW))
 NEXT_PAIR nest (entry ret.g.[any] (T); exit arg0.* (T))
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@1d2ac83a, method=test.samples.bidi.KnownDefectsSample#copied(), context=test.samples.bidi.KnownDefectsSample#copied() [{}], statement=test.samples.bidi.KnownDefectsSample
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3058a499, method=test.samples.bidi.KnownDefectsSample#copied(), context=test.samples.bidi.KnownDefectsSample#copied() [{}], statement=test.samples.bidi.KnownDefectsSample
 
 == run 2 BACKWARD limit=1
 ADDED nest D/D ret.g.[any] (T)   from copied:123 ZERO
@@ -186,31 +186,6 @@ START copied ZERO
 START nest arg0.h.$ (FLOW)
 START nest arg0.h.f.$ (T)
 START nest arg0.h.f.* (FLOW)
--- facts in copied
-  [0 L122] s = test.samples.bidi.KnownDefectsSample.sourceHF()
-      ZERO -> N ZERO
-  [1 L123] r = test.samples.bidi.KnownDefectsSample.nest(s)
-      ZERO -> N ZERO
-      ZERO -> N v1.h.f.$ (T)
-  [2 L124] part = r.g
-      ZERO -> D v3.g.h.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.g.g.$ (T)
-  [3 L125] test.samples.bidi.KnownDefectsSample.observeHG(part)
-      ZERO -> D v5.h.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v5.g.$ (T)
-  [4 L126] return
-      ZERO -> N ZERO
-  [5 L-1] method enter
-      ZERO -> N ZERO
-  [6 L-1] method exit
-      ZERO -> D v3.g.h.[any] (T)
-      ZERO -> D v5.h.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v1.h.f.$ (T)
-      ZERO -> N v3.g.g.$ (T)
-      ZERO -> N v5.g.$ (T)
 -- facts in nest
   [0 L115] v = test.samples.bidi.KnownDefectsSample.ext(a)
       arg0.h.$ (FLOW) -> N arg0.h.$ (FLOW)
@@ -241,6 +216,31 @@ START nest arg0.h.f.* (FLOW)
       arg0.h.f.* (FLOW) -> N ret.g.g.* (FLOW)
       arg0.h.f.* (FLOW) -> N v1.g.* (FLOW)
       arg0.h.f.* (FLOW) -> N v3.g.g.* (FLOW)
+-- facts in copied
+  [0 L122] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [1 L123] r = test.samples.bidi.KnownDefectsSample.nest(s)
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+  [2 L124] part = r.g
+      ZERO -> D v3.g.h.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v3.g.g.$ (T)
+  [3 L125] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> D v5.h.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v5.g.$ (T)
+  [4 L126] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> D v3.g.h.[any] (T)
+      ZERO -> D v5.h.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+      ZERO -> N v3.g.g.$ (T)
+      ZERO -> N v5.g.$ (T)
 ROW copied ZERO -> N ZERO
 ROW nest arg0.h.f.$ (T) -> D ret.g.h.[any] (T)
 ROW nest arg0.h.f.$ (T) -> N ret.g.g.$ (T)
@@ -257,7 +257,7 @@ NO_EXIT_DEMAND nest arg0.h.* (FLOW) -> N arg0.h.* (FLOW)
 NO_EXIT_DEMAND nest arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
 NO_EXIT_DEMAND nest arg0.h.f.* (FLOW) -> N arg0.h.f.* (FLOW)
 NEXT_PAIR nest (entry ret.g.h.[any] (T); exit arg0.h.f.$ (T))
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@1d2ac83a, method=test.samples.bidi.KnownDefectsSample#copied(), context=test.samples.bidi.KnownDefectsSample#copied() [{}], statement=test.samples.bidi.KnownDefectsSample
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3058a499, method=test.samples.bidi.KnownDefectsSample#copied(), context=test.samples.bidi.KnownDefectsSample#copied() [{}], statement=test.samples.bidi.KnownDefectsSample
 
 == run 4 BACKWARD limit=3
 ADDED nest N/N ret.g.h.g.$ (T)   from copied:123 ZERO

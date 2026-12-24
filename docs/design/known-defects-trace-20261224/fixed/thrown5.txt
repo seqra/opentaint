@@ -22,15 +22,6 @@ START fill5 arg0.* (FLOW)
 START observe ZERO
 START observe arg0.* (FLOW)
 START thrown5 ZERO
--- facts in <init>
-  [0 L5] this.<init>()
-      ZERO -> N ZERO
-  [1 L5] return
-      ZERO -> N ZERO
-  [2 L-1] method enter
-      ZERO -> N ZERO
-  [3 L-1] method exit
-      ZERO -> N ZERO
 -- facts in thrown5
   [0 L229] x = new test.samples.bidi.KnownDefectsSample.Obj
       ZERO -> N ZERO
@@ -94,6 +85,15 @@ START thrown5 ZERO
   [2 L-1] method exit
       ZERO -> N ZERO
       arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
 -- facts in observe
   [0 L213] return
       ZERO -> N ZERO
@@ -133,7 +133,7 @@ APPLY thrown5 current fill5: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (
 APPLY thrown5 current fill5: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
 APPLY thrown5 current observe: input D arg0.[any] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (FLOW)
 APPLY thrown5 current observe: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3aab2023, method=test.samples.bidi.KnownDefectsSample#thrown5(int), context=test.samples.bidi.KnownDefectsSample#thrown5(int) [{}], statement=test.samples.bidi.KnownDefec
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@56c85558, method=test.samples.bidi.KnownDefectsSample#thrown5(int), context=test.samples.bidi.KnownDefectsSample#thrown5(int) [{}], statement=test.samples.bidi.KnownDefec
 
 == run 2 BACKWARD limit=1
 BLOCK_CONTROL thrown5 in=-2 (PortId(ordinal=13), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
@@ -288,7 +288,7 @@ NO_EXIT_DEMAND thrown5 ZERO -> D v7.f.[any] (T)
 NO_EXIT_DEMAND thrown5 v4.f.$ (T) -> D v4.$ (T)
 NO_EXIT_DEMAND thrown5 v4.f.$ (T) -> D v7.$ (T)
 NO_EXIT_DEMAND thrown5 v4.f.* (T) -> D v7.* (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3aab2023, method=test.samples.bidi.KnownDefectsSample#thrown5(int), context=test.samples.bidi.KnownDefectsSample#thrown5(int) [{}], statement=test.samples.bidi.KnownDefec
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@56c85558, method=test.samples.bidi.KnownDefectsSample#thrown5(int), context=test.samples.bidi.KnownDefectsSample#thrown5(int) [{}], statement=test.samples.bidi.KnownDefec
 
 == run 4 BACKWARD limit=3
 BLOCK_CONTROL thrown5 in=-2 (PortId(ordinal=13), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
@@ -406,7 +406,7 @@ NO_EXIT_DEMAND thrown5 ZERO -> D v7.f.f.f.[any] (T)
 NO_EXIT_DEMAND thrown5 ZERO -> N ZERO
 NO_EXIT_DEMAND thrown5 v4.f.$ (T) -> D v4.$ (T)
 NO_EXIT_DEMAND thrown5 v4.f.$ (T) -> D v7.$ (T)
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3aab2023, method=test.samples.bidi.KnownDefectsSample#thrown5(int), context=test.samples.bidi.KnownDefectsSample#thrown5(int) [{}], statement=test.samples.bidi.KnownDefec
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@56c85558, method=test.samples.bidi.KnownDefectsSample#thrown5(int), context=test.samples.bidi.KnownDefectsSample#thrown5(int) [{}], statement=test.samples.bidi.KnownDefec
 
 == run 6 BACKWARD limit=5
 BLOCK_CONTROL thrown5 in=-2 (PortId(ordinal=13), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))

@@ -14,10 +14,12 @@ an exact cleaner, C2 does not start facts below a concrete STAR entry.
 Grouping removes the extra rows that sometimes hide the defect. The
 [proposal for review](../../spec/known-defect-fixes.md#4-mark-kinds) repairs the FLOW row:
 an exact reset excludes the mark at the root location only. C2 does not
-change. The proposal has an open problem: with it, [more analyses do not
-end by themselves](../../spec/known-defect-fixes.md#48-the-open-problem-more-programs-do-not-end).
+change. Alone it makes [more analyses endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end).
+So it belongs together with [own answers](../../spec/known-defect-fixes.md#1-own-answers), a rule
+that ends most of these analyses.
 With its prototype, grouping lost no result in the 13 compiled Java
-programs, this counterexample included, and in 1,527 generated programs. An
+programs, this counterexample included, and in 1,527 generated programs.
+With all rules of the proposal it lost none in the same 13 and in 2,044 new generated programs. An
 earlier proposal, RT1, changed C2. It was in the branch for one
 day, without approval, and is withdrawn. RT1 is also incomplete.
 The [remaining steps](#next-steps) are open.
@@ -228,7 +230,8 @@ shape of that test. I found no program with JVM rule forms that needs it.
 
 1. **Decide on the [proposal for the FLOW row](../../spec/known-defect-fixes.md#4-mark-kinds).**
    Until this defect is fixed, grouping can lose a confirmed result. I recommend
-   to solve its [convergence problem](../../spec/known-defect-fixes.md#48-the-open-problem-more-programs-do-not-end) first.
+   to land it together with [own answers](../../spec/known-defect-fixes.md#1-own-answers), because alone it makes
+   [more analyses endless](../../spec/known-defect-fixes.md#48-why-programs-did-not-end).
 2. If it is fixed, repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
    on the corrected engine: demand payloads, report identities and
    multiplicity, wall time and peak memory. Whole-project time and memory with
@@ -238,8 +241,8 @@ shape of that test. I found no program with JVM rule forms that needs it.
 4. Decide if a result that moves from confirmed to provisional at F11 is
    acceptable. Grouping can still delay a result.
 5. Decide on the [other known defects](../design/known-defects-trace-20261224.md). A
-   [proposal](../../spec/known-defect-fixes.md) has rules for five of the seven. Three rules can
-   come first, and one waits for step 1.
+   [proposal](../../spec/known-defect-fixes.md) has rules for six of the eight. Two rules can
+   come first, and the others land together.
    All occur without grouping.
 
 An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)

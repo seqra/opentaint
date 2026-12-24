@@ -1,0 +1,719 @@
+RESULT recursion5 end=NO_DEMAND_EDGE run=7 status=COMPLETE report=[observe:confirmed]
+
+== run 1 FORWARD limit=1
+ADDED fill5 N/N ZERO   from step5:384 ZERO
+ADDED fill5 N/N arg0.* (FLOW)   from step5:384 arg0.* (FLOW)
+ADDED fill5 D/D arg0.* (T)   from step5:384 arg0.* (T)
+ADDED observe D/D arg0.[any] (T)   from step5:386 ZERO
+ADDED observe N/N ZERO   from step5:386 ZERO
+ADDED observe D/D arg0.[any] (FLOW)   from step5:386 arg0.* (FLOW)
+ADDED observe D/D arg0.[any] (T)   from step5:386 arg0.* (T)
+ADDED step5 N/N ZERO   from recursion5:399 ZERO
+ADDED step5 D/D arg0.[any] (T)   from step5:387 ZERO
+ADDED step5 N/N ZERO   from step5:387 ZERO
+ADDED step5 D/D arg0.[any] (FLOW)   from step5:387 arg0.* (FLOW)
+ADDED step5 D/D arg0.[any] (T)   from step5:387 arg0.* (T)
+ADDED <init> N/N ZERO   from recursion5:399 ZERO
+START <init> ZERO
+START fill5 ZERO
+START fill5 arg0.* (FLOW)
+START observe ZERO
+START observe arg0.* (FLOW)
+START recursion5 ZERO
+START step5 ZERO
+START step5 arg0.* (FLOW)
+START step5 arg0.* (T)
+-- facts in step5
+  [0 L384] test.samples.bidi.KnownDefectsSample.fill5(x)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [1 L385] %0 = x.f
+      ZERO -> D arg0.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [2 L386] test.samples.bidi.KnownDefectsSample.observe(%0)
+      ZERO -> D v0.[any] (T)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D v0.[any] (FLOW)
+      arg0.* (T) -> D v0.[any] (T)
+  [3 L387] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> D v0.[any] (T)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D v0.[any] (FLOW)
+      arg0.* (T) -> D v0.[any] (T)
+  [4 L388] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [6 L-1] method exit
+      ZERO -> D arg0.f.[any] (T)
+      ZERO -> D v0.[any] (T)
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D v0.[any] (FLOW)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+      arg0.* (T) -> D v0.[any] (T)
+-- facts in fill5
+  [0 L65] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in recursion5
+  [0 L399] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L399] %0.<init>()
+      ZERO -> N ZERO
+  [2 L399] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [3 L400] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observe
+  [0 L213] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW <init> ZERO -> N ZERO
+ROW fill5 ZERO -> N ZERO
+ROW fill5 arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW observe ZERO -> N ZERO
+ROW observe arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW recursion5 ZERO -> N ZERO
+ROW step5 ZERO -> D arg0.f.[any] (T)
+ROW step5 ZERO -> N ZERO
+ROW step5 arg0.* (FLOW) -> N arg0.* (FLOW)
+TARGET recursion5 ZERO -> observer (DEMAND)
+TARGET step5 ZERO -> observer (DEMAND)
+TARGET step5 arg0.* (T) -> observer (DEMAND)
+HANDOFF step5 ZERO -> D arg0.f.[any] (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY step5 current fill5: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY step5 current fill5: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
+APPLY step5 current observe: input D arg0.[any] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (FLOW)
+APPLY step5 current observe: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
+APPLY step5 current step5: input D arg0.[any] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (FLOW)
+APPLY step5 current step5: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+COVERED step5 arg0.* (T) -> D arg0.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3773a5c5, method=test.samples.bidi.KnownDefectsSample#step5(test.samples.bidi.KnownDefectsSample$Obj), context=test.samples.bidi.KnownDefectsSample#step5(test.samples.bid
+
+== run 2 BACKWARD limit=1
+ADDED step5 N/N ZERO   from recursion5:399 ZERO
+ADDED step5 N/N ZERO   from step5:387 ZERO
+START recursion5 ZERO
+START step5 ZERO
+-- facts in step5
+  [0 L384] test.samples.bidi.KnownDefectsSample.fill5(x)
+      ZERO -> D ZERO
+      ZERO -> D arg0.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.$ (T)
+  [1 L385] %0 = x.f
+      ZERO -> D ZERO
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.$ (T)
+      ZERO -> N v0.f.$ (T)
+  [2 L386] test.samples.bidi.KnownDefectsSample.observe(%0)
+      ZERO -> D ZERO
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+  [3 L387] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [4 L388] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> D arg0.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.$ (T)
+  [6 L-1] method exit
+      ZERO -> N ZERO
+  [7 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in recursion5
+  [0 L399] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D ZERO
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+  [1 L399] %0.<init>()
+      ZERO -> D ZERO
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+  [2 L399] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [3 L400] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+  [6 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW recursion5 ZERO -> D ZERO
+ROW recursion5 ZERO -> N ZERO
+ROW step5 ZERO -> D ZERO
+ROW step5 ZERO -> D arg0.f.[any] (T)
+ROW step5 ZERO -> N ZERO
+ROW step5 ZERO -> N arg0.f.$ (T)
+TARGET recursion5 ZERO -> observer (DEMAND)
+TARGET step5 ZERO -> observer (DEMAND)
+HANDOFF recursion5 ZERO -> D ZERO
+HANDOFF recursion5 ZERO -> N ZERO
+HANDOFF step5 ZERO -> D ZERO
+HANDOFF step5 ZERO -> D arg0.f.[any] (T)
+HANDOFF step5 ZERO -> N ZERO
+HANDOFF step5 ZERO -> N arg0.f.$ (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> N arg0.f.$ (T) => N arg0.f.$ (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> N arg0.f.$ (T) => N arg0.f.$ (T)
+APPLY step5 opposite fill5: input D arg0.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.[any] (T)
+APPLY step5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 opposite observe: input D arg0.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.[any] (T)
+APPLY step5 opposite observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+SOURCE_HIT step5:384 ZERO -> arg0.f.f.f.f.f.$ (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#step5(test.samples.bidi.KnownDefectsSample$Obj) [{}], statement=test.samples.bidi.KnownDefectsSample.fill5(x), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=arg(
+
+== run 3 FORWARD limit=2
+ADDED step5 N/N ZERO   from recursion5:399 ZERO
+ADDED step5 D/D arg0.f.[any] (T)   from step5:387 ZERO
+ADDED step5 N/N ZERO   from step5:387 ZERO
+ADDED step5 D/D arg0.* (T)   from step5:387 arg0.f.* (T)
+START recursion5 ZERO
+START step5 ZERO
+START step5 arg0.f.$ (T)
+START step5 arg0.f.* (T)
+-- facts in step5
+  [0 L384] test.samples.bidi.KnownDefectsSample.fill5(x)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+  [1 L385] %0 = x.f
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+  [2 L386] test.samples.bidi.KnownDefectsSample.observe(%0)
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D v0.$ (T)
+      arg0.f.* (T) -> D v0.* (T)
+  [3 L387] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D v0.$ (T)
+      arg0.f.* (T) -> D v0.* (T)
+  [4 L388] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+  [6 L-1] method exit
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> D v0.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.$ (T) -> D v0.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v0.* (T)
+-- facts in recursion5
+  [0 L399] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L399] %0.<init>()
+      ZERO -> N ZERO
+  [2 L399] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [3 L400] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+ROW recursion5 ZERO -> N ZERO
+ROW step5 ZERO -> N ZERO
+TARGET recursion5 ZERO -> observer (DEMAND)
+TARGET step5 ZERO -> observer (DEMAND)
+TARGET step5 arg0.f.$ (T) -> observer (DEMAND)
+TARGET step5 arg0.f.* (T) -> observer (DEMAND)
+APPLY step5 same fill5: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY step5 same fill5: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+APPLY step5 same observe: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY step5 same observe: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY step5 same observe: input D arg0.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.[any] (T)
+APPLY step5 same step5: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY step5 same step5: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY step5 same step5: input D arg0.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.[any] (T)
+NO_EXIT_DEMAND step5 ZERO -> D arg0.f.f.[any] (T)
+NO_EXIT_DEMAND step5 arg0.f.$ (T) -> D arg0.f.$ (T)
+NO_EXIT_DEMAND step5 arg0.f.* (T) -> D arg0.f.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3773a5c5, method=test.samples.bidi.KnownDefectsSample#step5(test.samples.bidi.KnownDefectsSample$Obj), context=test.samples.bidi.KnownDefectsSample#step5(test.samples.bid
+
+== run 4 BACKWARD limit=3
+ADDED step5 N/N ZERO   from recursion5:399 ZERO
+ADDED step5 N/N ZERO   from step5:387 ZERO
+START recursion5 ZERO
+START step5 ZERO
+-- facts in step5
+  [0 L384] test.samples.bidi.KnownDefectsSample.fill5(x)
+      ZERO -> D ZERO
+      ZERO -> D arg0.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.$ (T)
+      ZERO -> N arg0.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.$ (T)
+  [1 L385] %0 = x.f
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.$ (T)
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+  [2 L386] test.samples.bidi.KnownDefectsSample.observe(%0)
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+  [3 L387] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [4 L388] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> D arg0.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.$ (T)
+      ZERO -> N arg0.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.$ (T)
+  [6 L-1] method exit
+      ZERO -> N ZERO
+  [7 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in recursion5
+  [0 L399] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+  [1 L399] %0.<init>()
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+  [2 L399] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [3 L400] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+  [6 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW recursion5 ZERO -> D ZERO
+ROW recursion5 ZERO -> N ZERO
+ROW step5 ZERO -> D ZERO
+ROW step5 ZERO -> D arg0.f.f.[any] (T)
+ROW step5 ZERO -> N ZERO
+ROW step5 ZERO -> N arg0.f.$ (T)
+ROW step5 ZERO -> N arg0.f.f.$ (T)
+TARGET recursion5 ZERO -> observer (DEMAND)
+TARGET step5 ZERO -> observer (DEMAND)
+HANDOFF recursion5 ZERO -> D ZERO
+HANDOFF recursion5 ZERO -> N ZERO
+HANDOFF step5 ZERO -> D ZERO
+HANDOFF step5 ZERO -> D arg0.f.f.[any] (T)
+HANDOFF step5 ZERO -> N ZERO
+HANDOFF step5 ZERO -> N arg0.f.$ (T)
+HANDOFF step5 ZERO -> N arg0.f.f.$ (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> D arg0.f.f.[any] (T) => D arg0.f.f.[any] (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> N arg0.f.$ (T) => N arg0.f.$ (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> N arg0.f.f.$ (T) => N arg0.f.f.$ (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> D arg0.f.f.[any] (T) => D arg0.f.f.[any] (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> N arg0.f.$ (T) => N arg0.f.$ (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> N arg0.f.f.$ (T) => N arg0.f.f.$ (T)
+APPLY step5 opposite fill5: input D arg0.f.f.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.f.[any] (T)
+APPLY step5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 opposite fill5: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY step5 opposite fill5: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY step5 opposite observe: input D arg0.f.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.[any] (T)
+APPLY step5 opposite observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 opposite observe: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+COVERED step5 ZERO -> D arg0.f.f.[any] (T)
+SOURCE_HIT step5:384 ZERO -> arg0.f.f.f.f.f.$ (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#step5(test.samples.bidi.KnownDefectsSample$Obj) [{}], statement=test.samples.bidi.KnownDefectsSample.fill5(x), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=arg(
+
+== run 5 FORWARD limit=4
+ADDED step5 N/N ZERO   from recursion5:399 ZERO
+ADDED step5 D/D arg0.f.f.f.[any] (T)   from step5:387 ZERO
+ADDED step5 N/N ZERO   from step5:387 ZERO
+ADDED step5 D/D arg0.f.f.* (T)   from step5:387 arg0.f.f.f.* (T)
+ADDED step5 D/D arg0.f.$ (T)   from step5:387 arg0.f.f.$ (T)
+ADDED step5 D/D arg0.f.* (T)   from step5:387 arg0.f.f.* (T)
+START recursion5 ZERO
+START step5 ZERO
+START step5 arg0.f.$ (T)
+START step5 arg0.f.f.$ (T)
+START step5 arg0.f.f.* (T)
+START step5 arg0.f.f.f.* (T)
+-- facts in step5
+  [0 L384] test.samples.bidi.KnownDefectsSample.fill5(x)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.f.$ (T) -> D arg0.f.f.$ (T)
+      arg0.f.f.* (T) -> D arg0.f.f.* (T)
+      arg0.f.f.f.* (T) -> D arg0.f.f.f.* (T)
+  [1 L385] %0 = x.f
+      ZERO -> D arg0.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.f.$ (T) -> D arg0.f.f.$ (T)
+      arg0.f.f.* (T) -> D arg0.f.f.* (T)
+      arg0.f.f.f.* (T) -> D arg0.f.f.f.* (T)
+  [2 L386] test.samples.bidi.KnownDefectsSample.observe(%0)
+      ZERO -> D v0.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D v0.$ (T)
+      arg0.f.f.$ (T) -> D v0.f.$ (T)
+      arg0.f.f.* (T) -> D v0.f.* (T)
+      arg0.f.f.f.* (T) -> D v0.f.f.* (T)
+  [3 L387] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> D v0.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D v0.$ (T)
+      arg0.f.f.$ (T) -> D v0.f.$ (T)
+      arg0.f.f.* (T) -> D v0.f.* (T)
+      arg0.f.f.f.* (T) -> D v0.f.f.* (T)
+  [4 L388] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.f.$ (T) -> D arg0.f.f.$ (T)
+      arg0.f.f.* (T) -> D arg0.f.f.* (T)
+      arg0.f.f.f.* (T) -> D arg0.f.f.f.* (T)
+  [6 L-1] method exit
+      ZERO -> D arg0.f.f.f.f.[any] (T)
+      ZERO -> D v0.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> D arg0.f.$ (T)
+      arg0.f.$ (T) -> D v0.$ (T)
+      arg0.f.f.$ (T) -> D arg0.f.f.$ (T)
+      arg0.f.f.$ (T) -> D v0.f.$ (T)
+      arg0.f.f.* (T) -> D arg0.f.f.* (T)
+      arg0.f.f.* (T) -> D v0.f.* (T)
+      arg0.f.f.f.* (T) -> D arg0.f.f.f.* (T)
+      arg0.f.f.f.* (T) -> D v0.f.f.* (T)
+-- facts in recursion5
+  [0 L399] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L399] %0.<init>()
+      ZERO -> N ZERO
+  [2 L399] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [3 L400] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+ROW recursion5 ZERO -> N ZERO
+ROW step5 ZERO -> N ZERO
+TARGET recursion5 ZERO -> observer (DEMAND)
+TARGET step5 ZERO -> observer (DEMAND)
+TARGET step5 arg0.f.$ (T) -> observer (DEMAND)
+TARGET step5 arg0.f.f.$ (T) -> observer (DEMAND)
+TARGET step5 arg0.f.f.* (T) -> observer (DEMAND)
+TARGET step5 arg0.f.f.f.* (T) -> observer (DEMAND)
+APPLY step5 same fill5: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY step5 same fill5: input D arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.$ (T)
+APPLY step5 same fill5: input D arg0.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.* (T)
+APPLY step5 same fill5: input D arg0.f.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.* (T)
+APPLY step5 same observe: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY step5 same observe: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY step5 same observe: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+APPLY step5 same observe: input D arg0.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.* (T)
+APPLY step5 same observe: input D arg0.f.f.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.[any] (T)
+APPLY step5 same step5: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY step5 same step5: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY step5 same step5: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+APPLY step5 same step5: input D arg0.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.* (T)
+APPLY step5 same step5: input D arg0.f.f.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.[any] (T)
+NO_EXIT_DEMAND step5 ZERO -> D arg0.f.f.f.f.[any] (T)
+NO_EXIT_DEMAND step5 arg0.f.$ (T) -> D arg0.f.$ (T)
+NO_EXIT_DEMAND step5 arg0.f.f.$ (T) -> D arg0.f.f.$ (T)
+NO_EXIT_DEMAND step5 arg0.f.f.* (T) -> D arg0.f.f.* (T)
+NO_EXIT_DEMAND step5 arg0.f.f.f.* (T) -> D arg0.f.f.f.* (T)
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@3773a5c5, method=test.samples.bidi.KnownDefectsSample#step5(test.samples.bidi.KnownDefectsSample$Obj), context=test.samples.bidi.KnownDefectsSample#step5(test.samples.bid
+
+== run 6 BACKWARD limit=5
+ADDED step5 N/N ZERO   from recursion5:399 ZERO
+ADDED step5 N/N ZERO   from step5:387 ZERO
+START recursion5 ZERO
+START step5 ZERO
+-- facts in step5
+  [0 L384] test.samples.bidi.KnownDefectsSample.fill5(x)
+      ZERO -> D ZERO
+      ZERO -> D arg0.f.f.f.f.[any] (T)
+      ZERO -> D arg0.f.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.$ (T)
+      ZERO -> N arg0.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.f.f.$ (T)
+  [1 L385] %0 = x.f
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.f.[any] (T)
+      ZERO -> D v0.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.$ (T)
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+      ZERO -> N v0.f.f.f.$ (T)
+      ZERO -> N v0.f.f.f.f.$ (T)
+  [2 L386] test.samples.bidi.KnownDefectsSample.observe(%0)
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.f.[any] (T)
+      ZERO -> D v0.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+      ZERO -> N v0.f.f.f.$ (T)
+      ZERO -> N v0.f.f.f.f.$ (T)
+  [3 L387] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [4 L388] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> D arg0.f.f.f.f.[any] (T)
+      ZERO -> D arg0.f.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.$ (T)
+      ZERO -> N arg0.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.f.$ (T)
+      ZERO -> N arg0.f.f.f.f.f.$ (T)
+  [6 L-1] method exit
+      ZERO -> N ZERO
+  [7 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in recursion5
+  [0 L399] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.f.[any] (T)
+      ZERO -> D v0.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+      ZERO -> N v0.f.f.f.$ (T)
+      ZERO -> N v0.f.f.f.f.$ (T)
+  [1 L399] %0.<init>()
+      ZERO -> D ZERO
+      ZERO -> D v0.f.f.f.[any] (T)
+      ZERO -> D v0.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.$ (T)
+      ZERO -> N v0.f.f.$ (T)
+      ZERO -> N v0.f.f.f.$ (T)
+      ZERO -> N v0.f.f.f.f.$ (T)
+  [2 L399] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [3 L400] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+  [6 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW recursion5 ZERO -> D ZERO
+ROW recursion5 ZERO -> N ZERO
+ROW step5 ZERO -> D ZERO
+ROW step5 ZERO -> D arg0.f.f.f.[any] (T)
+ROW step5 ZERO -> D arg0.f.f.f.f.[any] (T)
+ROW step5 ZERO -> N ZERO
+ROW step5 ZERO -> N arg0.f.$ (T)
+ROW step5 ZERO -> N arg0.f.f.$ (T)
+ROW step5 ZERO -> N arg0.f.f.f.$ (T)
+ROW step5 ZERO -> N arg0.f.f.f.f.$ (T)
+TARGET recursion5 ZERO -> observer (DEMAND)
+TARGET step5 ZERO -> observer (DEMAND)
+HANDOFF recursion5 ZERO -> D ZERO
+HANDOFF recursion5 ZERO -> N ZERO
+HANDOFF step5 ZERO -> D ZERO
+HANDOFF step5 ZERO -> D arg0.f.f.f.[any] (T)
+HANDOFF step5 ZERO -> D arg0.f.f.f.f.[any] (T)
+HANDOFF step5 ZERO -> N ZERO
+HANDOFF step5 ZERO -> N arg0.f.$ (T)
+HANDOFF step5 ZERO -> N arg0.f.f.$ (T)
+HANDOFF step5 ZERO -> N arg0.f.f.f.$ (T)
+HANDOFF step5 ZERO -> N arg0.f.f.f.f.$ (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> D arg0.f.f.f.[any] (T) => D arg0.f.f.f.[any] (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> D arg0.f.f.f.f.[any] (T) => D arg0.f.f.f.f.[any] (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> N arg0.f.$ (T) => N arg0.f.$ (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> N arg0.f.f.$ (T) => N arg0.f.f.$ (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> N arg0.f.f.f.$ (T) => N arg0.f.f.f.$ (T)
+APPLY recursion5 current step5: input N ZERO, row ZERO -> N arg0.f.f.f.f.$ (T) => N arg0.f.f.f.f.$ (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> D arg0.f.f.f.[any] (T) => D arg0.f.f.f.[any] (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> D arg0.f.f.f.f.[any] (T) => D arg0.f.f.f.f.[any] (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> N arg0.f.$ (T) => N arg0.f.$ (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> N arg0.f.f.$ (T) => N arg0.f.f.$ (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> N arg0.f.f.f.$ (T) => N arg0.f.f.f.$ (T)
+APPLY step5 current step5: input N ZERO, row ZERO -> N arg0.f.f.f.f.$ (T) => N arg0.f.f.f.f.$ (T)
+APPLY step5 opposite fill5: input D arg0.f.f.f.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.f.f.[any] (T)
+APPLY step5 opposite fill5: input D arg0.f.f.f.f.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.f.f.f.[any] (T)
+APPLY step5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 opposite fill5: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY step5 opposite fill5: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY step5 opposite fill5: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
+APPLY step5 opposite fill5: input N arg0.f.f.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.f.f.$ (T)
+APPLY step5 opposite observe: input D arg0.f.f.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.f.[any] (T)
+APPLY step5 opposite observe: input D arg0.f.f.f.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.f.f.[any] (T)
+APPLY step5 opposite observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 opposite observe: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY step5 opposite observe: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY step5 opposite observe: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
+COVERED step5 ZERO -> D arg0.f.f.f.[any] (T)
+COVERED step5 ZERO -> D arg0.f.f.f.f.[any] (T)
+SOURCE_HIT step5:384 ZERO -> arg0.f.f.f.f.f.$ (T)
+NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#step5(test.samples.bidi.KnownDefectsSample$Obj) [{}], statement=test.samples.bidi.KnownDefectsSample.fill5(x), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=arg(
+
+== run 7 FORWARD limit=6
+ADDED step5 N/N ZERO   from recursion5:399 ZERO
+ADDED step5 N/N ZERO   from step5:387 ZERO
+ADDED step5 N/N arg0.f.f.f.f.$ (T)   from step5:387 ZERO
+ADDED step5 N/N arg0.f.f.f.$ (T)   from step5:387 arg0.f.f.f.f.$ (T)
+ADDED step5 N/N arg0.f.f.$ (T)   from step5:387 arg0.f.f.f.$ (T)
+ADDED step5 N/N arg0.f.$ (T)   from step5:387 arg0.f.f.$ (T)
+START recursion5 ZERO
+START step5 ZERO
+START step5 arg0.f.$ (T)
+START step5 arg0.f.f.$ (T)
+START step5 arg0.f.f.f.$ (T)
+START step5 arg0.f.f.f.f.$ (T)
+-- facts in step5
+  [0 L384] test.samples.bidi.KnownDefectsSample.fill5(x)
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+      arg0.f.f.f.$ (T) -> N arg0.f.f.f.$ (T)
+      arg0.f.f.f.f.$ (T) -> N arg0.f.f.f.f.$ (T)
+  [1 L385] %0 = x.f
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.f.f.f.f.$ (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+      arg0.f.f.f.$ (T) -> N arg0.f.f.f.$ (T)
+      arg0.f.f.f.f.$ (T) -> N arg0.f.f.f.f.$ (T)
+  [2 L386] test.samples.bidi.KnownDefectsSample.observe(%0)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.f.f.f.$ (T)
+      arg0.f.$ (T) -> N v0.$ (T)
+      arg0.f.f.$ (T) -> N v0.f.$ (T)
+      arg0.f.f.f.$ (T) -> N v0.f.f.$ (T)
+      arg0.f.f.f.f.$ (T) -> N v0.f.f.f.$ (T)
+  [3 L387] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+      ZERO -> N v0.f.f.f.f.$ (T)
+      arg0.f.$ (T) -> N v0.$ (T)
+      arg0.f.f.$ (T) -> N v0.f.$ (T)
+      arg0.f.f.f.$ (T) -> N v0.f.f.$ (T)
+      arg0.f.f.f.f.$ (T) -> N v0.f.f.f.$ (T)
+  [4 L388] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+      arg0.f.f.f.$ (T) -> N arg0.f.f.f.$ (T)
+      arg0.f.f.f.f.$ (T) -> N arg0.f.f.f.f.$ (T)
+  [6 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N arg0.f.f.f.f.f.$ (T)
+      ZERO -> N v0.f.f.f.f.$ (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v0.$ (T)
+      arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+      arg0.f.f.$ (T) -> N v0.f.$ (T)
+      arg0.f.f.f.$ (T) -> N arg0.f.f.f.$ (T)
+      arg0.f.f.f.$ (T) -> N v0.f.f.$ (T)
+      arg0.f.f.f.f.$ (T) -> N arg0.f.f.f.f.$ (T)
+      arg0.f.f.f.f.$ (T) -> N v0.f.f.f.$ (T)
+-- facts in recursion5
+  [0 L399] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L399] %0.<init>()
+      ZERO -> N ZERO
+  [2 L399] test.samples.bidi.KnownDefectsSample.step5(%0)
+      ZERO -> N ZERO
+  [3 L400] return
+      ZERO -> N ZERO
+  [4 L-1] method enter
+      ZERO -> N ZERO
+  [5 L-1] method exit
+      ZERO -> N ZERO
+ROW recursion5 ZERO -> N ZERO
+ROW step5 ZERO -> N ZERO
+TARGET recursion5 ZERO -> observe
+TARGET step5 ZERO -> observe
+TARGET step5 arg0.f.$ (T) -> observe
+TARGET step5 arg0.f.f.$ (T) -> observe
+TARGET step5 arg0.f.f.f.$ (T) -> observe
+TARGET step5 arg0.f.f.f.f.$ (T) -> observe
+APPLY step5 same fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 same fill5: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY step5 same fill5: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY step5 same fill5: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
+APPLY step5 same observe: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY step5 same observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 same observe: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY step5 same observe: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY step5 same observe: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
+APPLY step5 same step5: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY step5 same step5: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY step5 same step5: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY step5 same step5: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY step5 same step5: input N arg0.f.f.f.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.f.f.f.$ (T)
+NO_EXIT_DEMAND step5 ZERO -> N arg0.f.f.f.f.f.$ (T)
+NO_EXIT_DEMAND step5 arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND step5 arg0.f.f.$ (T) -> N arg0.f.f.$ (T)
+NO_EXIT_DEMAND step5 arg0.f.f.f.$ (T) -> N arg0.f.f.f.$ (T)
+NO_EXIT_DEMAND step5 arg0.f.f.f.f.$ (T) -> N arg0.f.f.f.f.$ (T)

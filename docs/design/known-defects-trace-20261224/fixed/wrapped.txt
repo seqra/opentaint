@@ -1,4 +1,4 @@
-RESULT wrapped end=NO_DEMAND_EDGE run=5 status=COMPLETE report=[observeBelow:confirmed]
+RESULT wrapped end=NO_DEMAND_EDGE run=3 status=COMPLETE report=[observeBelow:confirmed]
 
 == run 1 FORWARD limit=1
 ADDED mid N/N ZERO   from wrapped:206 ZERO
@@ -134,17 +134,6 @@ START wrapped ZERO
       ZERO -> N v3.$ (T)
       ZERO -> N v3.[any-taint] (T)
       ZERO -> N v3.c.$ (T)
--- facts in sourceAny
-  [0 L170] %0 = new test.samples.bidi.KnownDefectsSample.Obj
-      ZERO -> N ZERO
-  [1 L170] %0.<init>()
-      ZERO -> N ZERO
-  [2 L170] return %0
-      ZERO -> N ZERO
-  [3 L-1] method enter
-      ZERO -> N ZERO
-  [4 L-1] method exit
-      ZERO -> N ZERO
 -- facts in observeBelow
   [0 L215] return
       ZERO -> N ZERO
@@ -162,6 +151,17 @@ START wrapped ZERO
   [2 L-1] method enter
       ZERO -> N ZERO
   [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in sourceAny
+  [0 L170] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L170] %0.<init>()
+      ZERO -> N ZERO
+  [2 L170] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
       ZERO -> N ZERO
 ROW <init> ZERO -> N ZERO
 ROW mid ZERO -> N ZERO
@@ -246,7 +246,7 @@ NEXT_PAIR mid (entry ret.[any] (T); exit arg0.* (T))
 NEXT_PAIR mid (entry ret.c.$ (T); exit arg0.* (T))
 NEXT_PAIR wrap (entry ret.$ (T); exit arg0.* (T))
 NEXT_PAIR wrap (entry ret.[any] (T); exit arg0.* (T))
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@72e0cd20, method=test.samples.bidi.KnownDefectsSample#wrapped(), context=test.samples.bidi.KnownDefectsSample#wrapped() [{}], statement=test.samples.bidi.KnownDefectsSamp
+NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@35995b17, method=test.samples.bidi.KnownDefectsSample#wrapped(), context=test.samples.bidi.KnownDefectsSample#wrapped() [{}], statement=test.samples.bidi.KnownDefectsSamp
 
 == run 2 BACKWARD limit=1
 ADDED mid D/D ret.[any] (T)   from wrapped:206 ZERO
@@ -262,6 +262,31 @@ START wrap ret.$ (T)
 START wrap ret.* (T)
 START wrap ret.c.$ (T)
 START wrapped ZERO
+-- facts in mid
+  [0 L201] %0 = test.samples.bidi.KnownDefectsSample.wrap(x)
+      ret.$ (T) -> D v0.$ (T)
+      ret.$ (T) -> N v0.$ (T)
+      ret.* (T) -> D v0.* (T)
+      ret.c.$ (T) -> D v0.c.$ (T)
+  [1 L201] return %0
+      ret.$ (T) -> D ret.$ (T)
+      ret.$ (T) -> N ret.$ (T)
+      ret.* (T) -> D ret.* (T)
+      ret.c.$ (T) -> D ret.c.$ (T)
+  [2 L-1] method enter
+      ret.$ (T) -> D arg0.$ (T)
+      ret.$ (T) -> D arg0.[any] (T)
+      ret.$ (T) -> N arg0.$ (T)
+      ret.* (T) -> D arg0.$ (T)
+      ret.* (T) -> D arg0.[any] (T)
+      ret.c.$ (T) -> D arg0.$ (T)
+      ret.c.$ (T) -> D arg0.[any] (T)
+      ret.c.$ (T) -> D arg0.c.$ (T)
+  [3 L-1] method exit
+      ret.$ (T) -> D ret.$ (T)
+      ret.$ (T) -> N ret.$ (T)
+      ret.* (T) -> D ret.* (T)
+      ret.c.$ (T) -> D ret.c.$ (T)
 -- facts in wrap
   [0 L197] %0 = test.samples.bidi.KnownDefectsSample.hold(x)
       ret.$ (T) -> D v0.$ (T)
@@ -306,31 +331,6 @@ START wrapped ZERO
       ZERO -> N ZERO
   [6 L-1] method exit (exceptional)
       ZERO -> N ZERO
--- facts in mid
-  [0 L201] %0 = test.samples.bidi.KnownDefectsSample.wrap(x)
-      ret.$ (T) -> D v0.$ (T)
-      ret.$ (T) -> N v0.$ (T)
-      ret.* (T) -> D v0.* (T)
-      ret.c.$ (T) -> D v0.c.$ (T)
-  [1 L201] return %0
-      ret.$ (T) -> D ret.$ (T)
-      ret.$ (T) -> N ret.$ (T)
-      ret.* (T) -> D ret.* (T)
-      ret.c.$ (T) -> D ret.c.$ (T)
-  [2 L-1] method enter
-      ret.$ (T) -> D arg0.$ (T)
-      ret.$ (T) -> D arg0.[any] (T)
-      ret.$ (T) -> N arg0.$ (T)
-      ret.* (T) -> D arg0.$ (T)
-      ret.* (T) -> D arg0.[any] (T)
-      ret.c.$ (T) -> D arg0.$ (T)
-      ret.c.$ (T) -> D arg0.[any] (T)
-      ret.c.$ (T) -> D arg0.c.$ (T)
-  [3 L-1] method exit
-      ret.$ (T) -> D ret.$ (T)
-      ret.$ (T) -> N ret.$ (T)
-      ret.* (T) -> D ret.* (T)
-      ret.c.$ (T) -> D ret.c.$ (T)
 ROW mid ret.$ (T) -> D arg0.[any] (T)
 ROW mid ret.$ (T) -> N arg0.$ (T)
 ROW mid ret.* (T) -> D arg0.$ (T)
@@ -427,30 +427,23 @@ ADDED mid N/N arg0.[any-taint] (T)   from wrapped:206 ZERO
 ADDED mid N/N arg0.$ (T)   from wrapped:206 ZERO
 ADDED wrap N/N arg0.[any-taint] (T)   from mid:201 arg0.[any-taint] (T)
 ADDED wrap N/N arg0.$ (T)   from mid:201 arg0.$ (T)
-ADDED wrap N/N arg0.c.$ (T)   from mid:201 arg0.c.$ (T)
 START mid arg0.$ (T)
 START mid arg0.[any-taint] (T)
-START mid arg0.c.$ (T)
 START wrap arg0.$ (T)
 START wrap arg0.[any-taint] (T)
-START wrap arg0.c.$ (T)
 START wrapped ZERO
 -- facts in wrap
   [0 L197] %0 = test.samples.bidi.KnownDefectsSample.hold(x)
       arg0.$ (T) -> N arg0.$ (T)
       arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
   [1 L197] return %0
       arg0.$ (T) -> N v0.$ (T)
       arg0.$ (T) -> N v0.c.$ (T)
       arg0.[any-taint] (T) -> N v0.$ (T)
       arg0.[any-taint] (T) -> N v0.[any-taint] (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
   [2 L-1] method enter
       arg0.$ (T) -> N arg0.$ (T)
       arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
   [3 L-1] method exit
       arg0.$ (T) -> N arg0.$ (T)
       arg0.$ (T) -> N ret.$ (T)
@@ -462,39 +455,26 @@ START wrapped ZERO
       arg0.[any-taint] (T) -> N ret.[any-taint] (T)
       arg0.[any-taint] (T) -> N v0.$ (T)
       arg0.[any-taint] (T) -> N v0.[any-taint] (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
 -- facts in mid
   [0 L201] %0 = test.samples.bidi.KnownDefectsSample.wrap(x)
       arg0.$ (T) -> N arg0.$ (T)
       arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
   [1 L201] return %0
       arg0.$ (T) -> N v0.$ (T)
       arg0.$ (T) -> N v0.c.$ (T)
-      arg0.[any-taint] (T) -> D v0.c.[any] (T)
       arg0.[any-taint] (T) -> N v0.$ (T)
       arg0.[any-taint] (T) -> N v0.[any-taint] (T)
       arg0.[any-taint] (T) -> N v0.c.$ (T)
       arg0.[any-taint] (T) -> N v0.c.[any-taint] (T)
-      arg0.c.$ (T) -> D v0.c.[any] (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
   [2 L-1] method enter
       arg0.$ (T) -> N arg0.$ (T)
       arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
   [3 L-1] method exit
       arg0.$ (T) -> N arg0.$ (T)
       arg0.$ (T) -> N ret.$ (T)
       arg0.$ (T) -> N ret.c.$ (T)
       arg0.$ (T) -> N v0.$ (T)
       arg0.$ (T) -> N v0.c.$ (T)
-      arg0.[any-taint] (T) -> D ret.c.[any] (T)
-      arg0.[any-taint] (T) -> D v0.c.[any] (T)
       arg0.[any-taint] (T) -> N arg0.$ (T)
       arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
       arg0.[any-taint] (T) -> N ret.$ (T)
@@ -503,13 +483,6 @@ START wrapped ZERO
       arg0.[any-taint] (T) -> N v0.$ (T)
       arg0.[any-taint] (T) -> N v0.[any-taint] (T)
       arg0.[any-taint] (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> D ret.c.[any] (T)
-      arg0.c.$ (T) -> D v0.c.[any] (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
 -- facts in wrapped
   [0 L205] s = test.samples.bidi.KnownDefectsSample.sourceAny()
       ZERO -> N ZERO
@@ -518,7 +491,6 @@ START wrapped ZERO
       ZERO -> N v1.$ (T)
       ZERO -> N v1.[any-taint] (T)
   [2 L207] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> D v3.c.[any] (T)
       ZERO -> N ZERO
       ZERO -> N v3.$ (T)
       ZERO -> N v3.[any-taint] (T)
@@ -528,7 +500,6 @@ START wrapped ZERO
   [4 L-1] method enter
       ZERO -> N ZERO
   [5 L-1] method exit
-      ZERO -> D v3.c.[any] (T)
       ZERO -> N ZERO
       ZERO -> N v1.$ (T)
       ZERO -> N v1.[any-taint] (T)
@@ -537,32 +508,20 @@ START wrapped ZERO
       ZERO -> N v3.c.$ (T)
 ROW mid arg0.$ (T) -> N ret.$ (T)
 ROW mid arg0.$ (T) -> N ret.c.$ (T)
-ROW mid arg0.[any-taint] (T) -> D ret.c.[any] (T)
 ROW mid arg0.[any-taint] (T) -> N ret.$ (T)
 ROW mid arg0.[any-taint] (T) -> N ret.[any-taint] (T)
 ROW mid arg0.[any-taint] (T) -> N ret.c.$ (T)
-ROW mid arg0.c.$ (T) -> D ret.c.[any] (T)
-ROW mid arg0.c.$ (T) -> N ret.c.$ (T)
 ROW wrap arg0.$ (T) -> N ret.$ (T)
 ROW wrap arg0.$ (T) -> N ret.c.$ (T)
 ROW wrap arg0.[any-taint] (T) -> N ret.$ (T)
 ROW wrap arg0.[any-taint] (T) -> N ret.[any-taint] (T)
-ROW wrap arg0.c.$ (T) -> D ret.c.[any] (T)
-ROW wrap arg0.c.$ (T) -> N ret.c.$ (T)
+ROW wrap arg0.[any-taint] (T) -> N ret.c.$ (T)
 ROW wrapped ZERO -> N ZERO
-TARGET wrapped ZERO -> observer (DEMAND)
-HANDOFF mid arg0.c.$ (T) -> D ret.c.[any] (T)
-HANDOFF wrap arg0.c.$ (T) -> D ret.c.[any] (T)
 APPLY mid current wrap: input N arg0.$ (T), row arg0.$ (T) -> N ret.$ (T) => N protected ret.$ (T)
 APPLY mid current wrap: input N arg0.$ (T), row arg0.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY mid current wrap: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.$ (T) => N protected ret.$ (T)
-APPLY mid current wrap: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
 APPLY mid current wrap: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T) => N protected ret.$ (T)
 APPLY mid current wrap: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.[any-taint] (T) => N protected ret.[any-taint] (T)
-APPLY mid current wrap: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> D ret.c.[any] (T) => D protected ret.c.[any] (T)
-APPLY mid current wrap: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY mid current wrap: input N arg0.c.$ (T), row arg0.c.$ (T) -> D ret.c.[any] (T) => D protected ret.c.[any] (T)
-APPLY mid current wrap: input N arg0.c.$ (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
+APPLY mid current wrap: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
 APPLY mid opposite wrap: input N arg0.$ (T), row arg0.$ (T) -> ret.$ (T) => N protected ret.$ (T)
 APPLY mid opposite wrap: input N arg0.[any-taint] (T), row arg0.$ (T) -> ret.$ (T) => N protected ret.$ (T)
 APPLY mid same wrap: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
@@ -576,22 +535,15 @@ APPLY mid same wrap: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.$ (T)
 APPLY mid same wrap: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
 APPLY mid same wrap: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
 APPLY mid same wrap: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.c.* (FLOW) => N ret.c.[any-taint] (T)
-APPLY mid same wrap: input N arg0.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.c.$ (T)
-APPLY mid same wrap: input N arg0.c.$ (T), row arg0.* (FLOW) -> N ret.* (FLOW) => N ret.c.$ (T)
-APPLY mid same wrap: input N arg0.c.$ (T), row arg0.* (FLOW) -> N ret.c.* (FLOW) => N ret.c.c.$ (T)
-APPLY wrapped current mid: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.$ (T)
-APPLY wrapped current mid: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> D ret.c.[any] (T) => D protected ret.c.[any] (T)
+APPLY wrapped current mid: input N arg0.$ (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.$ (T)
+APPLY wrapped current mid: input N arg0.$ (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.c.$ (T)
+APPLY wrapped current mid: input N arg0.$ (T), row arg0.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
 APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T) => N ret.$ (T)
 APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.$ (T)
 APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.c.$ (T)
 APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.[any-taint] (T) => N protected ret.[any-taint] (T)
 APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.[any-taint] (T) => N ret.[any-taint] (T)
 APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> D ret.c.[any] (T) => D protected ret.c.[any] (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
 APPLY wrapped opposite mid: input N arg0.$ (T), row arg0.$ (T) -> ret.$ (T) => N protected ret.$ (T)
 APPLY wrapped opposite mid: input N arg0.[any-taint] (T), row arg0.$ (T) -> ret.$ (T) => N protected ret.$ (T)
 APPLY wrapped same mid: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
@@ -607,7 +559,6 @@ APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.c.
 APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
 APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
 APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.c.* (FLOW) => N ret.c.[any-taint] (T)
-APPLY wrapped same observeBelow: input D protected arg0.c.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D protected arg0.c.[any] (T)
 APPLY wrapped same observeBelow: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
 APPLY wrapped same observeBelow: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
 APPLY wrapped same observeBelow: input N arg0.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.c.$ (T)
@@ -616,265 +567,11 @@ APPLY wrapped same observeBelow: input N protected arg0.$ (T), N protected arg0.
 APPLY wrapped same observeBelow: input N protected arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N protected arg0.[any-taint] (T)
 COVERED mid arg0.$ (T) -> N protected ret.$ (T)
 COVERED mid arg0.$ (T) -> N protected ret.c.$ (T)
-COVERED mid arg0.[any-taint] (T) -> D protected ret.c.$ (T)
 COVERED mid arg0.[any-taint] (T) -> N protected ret.$ (T)
 COVERED mid arg0.[any-taint] (T) -> N protected ret.c.$ (T)
-COVERED mid arg0.c.$ (T) -> D protected ret.c.$ (T)
+COVERED wrap arg0.[any-taint] (T) -> N protected ret.$ (T)
 NO_EXIT_DEMAND mid arg0.$ (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND mid arg0.[any-taint] (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND mid arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-NO_EXIT_DEMAND mid arg0.c.$ (T) -> N arg0.c.$ (T)
 NO_EXIT_DEMAND wrap arg0.$ (T) -> N arg0.$ (T)
 NO_EXIT_DEMAND wrap arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
-NO_EXIT_DEMAND wrap arg0.c.$ (T) -> N arg0.c.$ (T)
-NEXT_PAIR mid (entry ret.c.[any] (T); exit arg0.c.$ (T))
-NEXT_PAIR wrap (entry ret.c.[any] (T); exit arg0.c.$ (T))
-NEXT_SEED PredicateSink PredicateSink(occurrence=RuleOccurrenceId(form=FormKey(owner=org.opentaint.dataflow.bidi.interp.FormOwner@72e0cd20, method=test.samples.bidi.KnownDefectsSample#wrapped(), context=test.samples.bidi.KnownDefectsSample#wrapped() [{}], statement=test.samples.bidi.KnownDefectsSamp
-
-== run 4 BACKWARD limit=3
-ADDED mid D/D ret.[any] (T)   from wrapped:206 ZERO
-ADDED wrap D/D ret.c.* (T)   from mid:201 ret.c.* (T)
-START mid ret.c.* (T)
-START wrap ret.c.* (T)
-START wrapped ZERO
--- facts in wrapped
-  [0 L205] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> D v1.$ (T)
-      ZERO -> D v1.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-  [1 L206] r = test.samples.bidi.KnownDefectsSample.mid(s)
-      ZERO -> D v3.[any] (T)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-  [2 L207] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-  [3 L208] return
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> D ZERO
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-  [6 L-1] method exit (exceptional)
-      ZERO -> N ZERO
--- facts in mid
-  [0 L201] %0 = test.samples.bidi.KnownDefectsSample.wrap(x)
-      ret.c.* (T) -> D v0.c.* (T)
-  [1 L201] return %0
-      ret.c.* (T) -> D ret.c.* (T)
-  [2 L-1] method enter
-      ret.c.* (T) -> D arg0.$ (T)
-      ret.c.* (T) -> D arg0.* (T)
-      ret.c.* (T) -> D arg0.[any] (T)
-      ret.c.* (T) -> D arg0.c.$ (T)
-      ret.c.* (T) -> D arg0.c.* (T)
-  [3 L-1] method exit
-      ret.c.* (T) -> D ret.c.* (T)
--- facts in wrap
-  [0 L197] %0 = test.samples.bidi.KnownDefectsSample.hold(x)
-      ret.c.* (T) -> D v0.c.* (T)
-  [1 L197] return %0
-      ret.c.* (T) -> D ret.c.* (T)
-  [2 L-1] method enter
-      ret.c.* (T) -> D arg0.* (T)
-      ret.c.* (T) -> D arg0.c.* (T)
-  [3 L-1] method exit
-      ret.c.* (T) -> D ret.c.* (T)
-ROW mid ret.c.* (T) -> D arg0.* (T)
-ROW mid ret.c.* (T) -> D arg0.c.$ (T)
-ROW mid ret.c.* (T) -> D arg0.c.* (T)
-ROW wrap ret.c.* (T) -> D arg0.* (T)
-ROW wrap ret.c.* (T) -> D arg0.c.* (T)
-ROW wrapped ZERO -> D ZERO
-ROW wrapped ZERO -> N ZERO
-TARGET wrapped ZERO -> observer (DEMAND)
-HANDOFF mid ret.c.* (T) -> D arg0.* (T)
-HANDOFF mid ret.c.* (T) -> D arg0.c.$ (T)
-HANDOFF mid ret.c.* (T) -> D arg0.c.* (T)
-HANDOFF wrap ret.c.* (T) -> D arg0.* (T)
-HANDOFF wrap ret.c.* (T) -> D arg0.c.* (T)
-HANDOFF wrapped ZERO -> D ZERO
-HANDOFF wrapped ZERO -> N ZERO
-APPLY mid current wrap: input D ret.c.* (T), row ret.c.* (T) -> D arg0.* (T) => D protected arg0.* (T)
-APPLY mid current wrap: input D ret.c.* (T), row ret.c.* (T) -> D arg0.c.* (T) => D protected arg0.c.* (T)
-APPLY mid opposite wrap: input D ret.c.* (T), row ret.* (FLOW) -> arg0.* (FLOW) => D arg0.c.* (T)
-APPLY mid opposite wrap: input D ret.c.* (T), row ret.* (T) -> arg0.[any] (T) => D protected arg0.[any] (T)
-APPLY mid opposite wrap: input D ret.c.* (T), row ret.c.$ (T) -> arg0.$ (T) => D protected arg0.$ (T)
-APPLY mid opposite wrap: input D ret.c.* (T), row ret.c.$ (T) -> arg0.c.$ (T) => D protected arg0.c.$ (T)
-APPLY mid opposite wrap: input D ret.c.* (T), row ret.c.* (FLOW) -> arg0.* (FLOW) => D arg0.* (T)
-APPLY wrapped current mid: input D ret.[any] (T), row ret.c.* (T) -> D arg0.* (T) => D arg0.[any] (T)
-APPLY wrapped current mid: input D ret.[any] (T), row ret.c.* (T) -> D arg0.* (T) => D protected arg0.[any] (T)
-APPLY wrapped current mid: input D ret.[any] (T), row ret.c.* (T) -> D arg0.c.$ (T) => D protected arg0.c.$ (T)
-APPLY wrapped current mid: input D ret.[any] (T), row ret.c.* (T) -> D arg0.c.* (T) => D arg0.c.[any] (T)
-APPLY wrapped current mid: input D ret.[any] (T), row ret.c.* (T) -> D arg0.c.* (T) => D protected arg0.c.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.$ (T) -> arg0.$ (T) => D protected arg0.$ (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.$ (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.$ (T) -> arg0.[any] (T) => D protected arg0.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.* (T) -> arg0.[any] (T) => D protected arg0.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.c.$ (T) -> arg0.$ (T) => D arg0.$ (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.c.$ (T) -> arg0.$ (T) => D protected arg0.$ (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.c.$ (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.c.$ (T) -> arg0.[any] (T) => D protected arg0.[any] (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.c.$ (T) -> arg0.c.$ (T) => D arg0.c.$ (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.c.$ (T) -> arg0.c.$ (T) => D protected arg0.c.$ (T)
-APPLY wrapped opposite mid: input D ret.[any] (T), row ret.c.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
-APPLY wrapped opposite mid: input N ret.$ (T), row ret.$ (T) -> arg0.$ (T) => N protected arg0.$ (T)
-APPLY wrapped opposite mid: input N ret.$ (T), row ret.$ (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY wrapped opposite mid: input N ret.$ (T), row ret.$ (T) -> arg0.[any] (T) => D protected arg0.[any] (T)
-APPLY wrapped opposite mid: input N ret.$ (T), row ret.* (T) -> arg0.[any] (T) => D arg0.[any] (T)
-APPLY wrapped opposite mid: input N ret.$ (T), row ret.* (T) -> arg0.[any] (T) => D protected arg0.[any] (T)
-APPLY wrapped same mid: input D ret.[any] (T), row ret.$ (T) -> N arg0.$ (T) => D protected arg0.$ (T)
-APPLY wrapped same mid: input N ret.$ (T), row ret.$ (T) -> N arg0.$ (T) => N protected arg0.$ (T)
-COVERED mid ret.c.* (T) -> D protected arg0.c.$ (T)
-NO_EXIT_DEMAND mid ret.c.* (T) -> D protected arg0.$ (T)
-SOURCE_HIT wrapped:205 ZERO -> ret.$ (T)
-SOURCE_HIT wrapped:205 ZERO -> ret.[any-taint] (T)
-NEXT_PAIR mid (entry arg0.* (T); exit ret.c.* (T))
-NEXT_PAIR mid (entry arg0.c.* (T); exit ret.c.* (T))
-NEXT_PAIR wrap (entry arg0.* (T); exit ret.c.* (T))
-NEXT_PAIR wrap (entry arg0.c.* (T); exit ret.c.* (T))
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#wrapped() [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=EXACT, mark=Conc
-NEXT_SEED Source Source(method=test.samples.bidi.KnownDefectsSample#wrapped() [{}], statement=s = test.samples.bidi.KnownDefectsSample.sourceAny(), edge=PathEdge(from=PathFact(base=<zero>, path=[], tail=EXACT, mark=Concrete(mark=TaintMark(id=0))), to=PathFact(base=ret, path=[], tail=ANY_TAINT, mark=
-
-== run 5 FORWARD limit=4
-ADDED mid N/N arg0.[any-taint] (T)   from wrapped:206 ZERO
-ADDED mid N/N arg0.$ (T)   from wrapped:206 ZERO
-ADDED wrap N/N arg0.$ (T)   from mid:201 arg0.$ (T)
-ADDED wrap N/N arg0.c.$ (T)   from mid:201 arg0.c.$ (T)
-START mid arg0.$ (T)
-START mid arg0.c.$ (T)
-START wrap arg0.$ (T)
-START wrap arg0.c.$ (T)
-START wrapped ZERO
--- facts in mid
-  [0 L201] %0 = test.samples.bidi.KnownDefectsSample.wrap(x)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-  [1 L201] return %0
-      arg0.$ (T) -> N v0.$ (T)
-      arg0.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
-  [2 L-1] method enter
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-  [3 L-1] method exit
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.$ (T) -> N ret.$ (T)
-      arg0.$ (T) -> N ret.c.$ (T)
-      arg0.$ (T) -> N v0.$ (T)
-      arg0.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
--- facts in wrapped
-  [0 L205] s = test.samples.bidi.KnownDefectsSample.sourceAny()
-      ZERO -> N ZERO
-  [1 L206] r = test.samples.bidi.KnownDefectsSample.mid(s)
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-  [2 L207] test.samples.bidi.KnownDefectsSample.observeBelow(r)
-      ZERO -> N ZERO
-      ZERO -> N v3.$ (T)
-      ZERO -> N v3.[any-taint] (T)
-      ZERO -> N v3.c.$ (T)
-      ZERO -> N v3.c.c.$ (T)
-  [3 L208] return
-      ZERO -> N ZERO
-  [4 L-1] method enter
-      ZERO -> N ZERO
-  [5 L-1] method exit
-      ZERO -> N ZERO
-      ZERO -> N v1.$ (T)
-      ZERO -> N v1.[any-taint] (T)
-      ZERO -> N v3.$ (T)
-      ZERO -> N v3.[any-taint] (T)
-      ZERO -> N v3.c.$ (T)
-      ZERO -> N v3.c.c.$ (T)
--- facts in wrap
-  [0 L197] %0 = test.samples.bidi.KnownDefectsSample.hold(x)
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-  [1 L197] return %0
-      arg0.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
-  [2 L-1] method enter
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-  [3 L-1] method exit
-      arg0.$ (T) -> N arg0.$ (T)
-      arg0.$ (T) -> N ret.c.$ (T)
-      arg0.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N arg0.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.$ (T)
-      arg0.c.$ (T) -> N ret.c.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.$ (T)
-      arg0.c.$ (T) -> N v0.c.c.$ (T)
-ROW mid arg0.$ (T) -> N ret.c.$ (T)
-ROW mid arg0.c.$ (T) -> N ret.c.$ (T)
-ROW mid arg0.c.$ (T) -> N ret.c.c.$ (T)
-ROW wrap arg0.$ (T) -> N ret.c.$ (T)
-ROW wrap arg0.c.$ (T) -> N ret.c.$ (T)
-ROW wrap arg0.c.$ (T) -> N ret.c.c.$ (T)
-ROW wrapped ZERO -> N ZERO
-APPLY mid current wrap: input N arg0.$ (T), row arg0.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY mid current wrap: input N arg0.c.$ (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY mid current wrap: input N arg0.c.$ (T), row arg0.c.$ (T) -> N ret.c.c.$ (T) => N protected ret.c.c.$ (T)
-APPLY mid opposite wrap: input N arg0.$ (T), row arg0.$ (T) -> ret.$ (T) => N protected ret.$ (T)
-APPLY mid same wrap: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY mid same wrap: input N arg0.$ (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.$ (T)
-APPLY mid same wrap: input N arg0.$ (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY mid same wrap: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY mid same wrap: input N arg0.$ (T), row arg0.* (FLOW) -> N ret.c.* (FLOW) => N ret.c.$ (T)
-APPLY mid same wrap: input N arg0.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.c.$ (T)
-APPLY mid same wrap: input N arg0.c.$ (T), row arg0.* (FLOW) -> N ret.* (FLOW) => N ret.c.$ (T)
-APPLY mid same wrap: input N arg0.c.$ (T), row arg0.* (FLOW) -> N ret.c.* (FLOW) => N ret.c.c.$ (T)
-APPLY mid same wrap: input N arg0.c.$ (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.c.$ (T) => N protected ret.c.c.$ (T)
-APPLY wrapped current mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.c.$ (T) => N ret.c.c.$ (T)
-APPLY wrapped opposite mid: input N arg0.$ (T), row arg0.$ (T) -> ret.$ (T) => N protected ret.$ (T)
-APPLY wrapped opposite mid: input N arg0.[any-taint] (T), row arg0.$ (T) -> ret.$ (T) => N protected ret.$ (T)
-APPLY wrapped same mid: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY wrapped same mid: input N arg0.$ (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.$ (T)
-APPLY wrapped same mid: input N arg0.$ (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.$ (T), row arg0.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY wrapped same mid: input N arg0.$ (T), row arg0.* (FLOW) -> N ret.c.* (FLOW) => N ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.$ (T), N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.* (FLOW) => N ret.[any-taint] (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N ret.c.* (FLOW) => N ret.c.[any-taint] (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.[any-taint] (T), N ret.c.$ (T) => N protected ret.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.[any-taint] (T), N ret.c.$ (T) => N protected ret.[any-taint] (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.[any-taint] (T), N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.[any-taint] (T), N ret.c.$ (T) => N ret.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.[any-taint] (T), N ret.c.$ (T) => N ret.[any-taint] (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.[any-taint] (T) -> N ret.$ (T), N ret.[any-taint] (T), N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N protected ret.c.$ (T)
-APPLY wrapped same mid: input N arg0.[any-taint] (T), row arg0.c.$ (T) -> N ret.c.$ (T) => N ret.c.$ (T)
-APPLY wrapped same observeBelow: input N arg0.$ (T), N arg0.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
-APPLY wrapped same observeBelow: input N arg0.$ (T), N arg0.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.c.$ (T)
-APPLY wrapped same observeBelow: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
-APPLY wrapped same observeBelow: input N arg0.c.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.c.c.$ (T)
-APPLY wrapped same observeBelow: input N protected arg0.$ (T), N protected arg0.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N protected arg0.$ (T)
-APPLY wrapped same observeBelow: input N protected arg0.$ (T), N protected arg0.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N protected arg0.c.$ (T)
-APPLY wrapped same observeBelow: input N protected arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N protected arg0.[any-taint] (T)
-APPLY wrapped same observeBelow: input N protected arg0.c.c.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N protected arg0.c.c.$ (T)
-NO_EXIT_DEMAND mid arg0.$ (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND mid arg0.c.$ (T) -> N arg0.c.$ (T)
-NO_EXIT_DEMAND wrap arg0.$ (T) -> N arg0.$ (T)
-NO_EXIT_DEMAND wrap arg0.c.$ (T) -> N arg0.c.$ (T)
