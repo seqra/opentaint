@@ -1,0 +1,241 @@
+RESULT rendered end=NO_DEMAND_EDGE run=3 status=COMPLETE report=[observeBelow:confirmed]
+
+== run 1 FORWARD limit=1
+ADDED observeBelow D/D arg0.[any] (T)   from rendered:27 ZERO
+ADDED observeBelow N/N ZERO   from rendered:27 ZERO
+ADDED pass N/N ZERO   from render:20 ZERO
+ADDED pass N/N arg0.* (FLOW)   from render:20 arg0.* (FLOW)
+ADDED pass D/D arg0.* (T)   from render:20 arg0.* (T)
+ADDED render D/D arg0.f.[any] (T)   from rendered:25 ZERO
+ADDED render N/N ZERO   from rendered:25 ZERO
+ADDED sourceFG N/N ZERO   from rendered:24 ZERO
+ADDED <init> N/N ZERO   from sourceFG:15 ZERO
+START <init> ZERO
+START observeBelow ZERO
+START observeBelow arg0.* (FLOW)
+START pass ZERO
+START pass arg0.* (FLOW)
+START render ZERO
+START render arg0.* (FLOW)
+START render arg0.* (T)
+START rendered ZERO
+START sourceFG ZERO
+-- facts in pass
+  [0 L17] return x
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (FLOW) -> N ret.* (FLOW)
+-- facts in render
+  [0 L20] %0 = test.samples.bidi.KnownDefectsSample.pass(x)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [1 L20] return %0
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N v0.* (FLOW\T)
+      arg0.* (T) -> D v0.$ (T)
+      arg0.* (T) -> D v0.[any] (T)
+  [2 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [3 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (FLOW) -> N ret.* (FLOW\T)
+      arg0.* (FLOW) -> N v0.* (FLOW\T)
+      arg0.* (T) -> D arg0.* (T)
+      arg0.* (T) -> D ret.$ (T)
+      arg0.* (T) -> D ret.[any] (T)
+      arg0.* (T) -> D v0.$ (T)
+      arg0.* (T) -> D v0.[any] (T)
+-- facts in rendered
+  [0 L24] s = test.samples.bidi.KnownDefectsSample.sourceFG()
+      ZERO -> N ZERO
+  [1 L25] r = test.samples.bidi.KnownDefectsSample.render(s)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [2 L26] part = r.f
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L27] test.samples.bidi.KnownDefectsSample.observeBelow(part)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+  [4 L28] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observeBelow
+  [0 L183] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in sourceFG
+  [0 L15] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L15] %0.<init>()
+      ZERO -> N ZERO
+  [2 L15] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
+      ZERO -> N ZERO
+ROW <init> ZERO -> N ZERO
+ROW observeBelow ZERO -> N ZERO
+ROW observeBelow arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW pass ZERO -> N ZERO
+ROW pass arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW pass arg0.* (FLOW) -> N ret.* (FLOW)
+ROW render ZERO -> N ZERO
+ROW render arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW render arg0.* (FLOW) -> N ret.* (FLOW\T)
+ROW render arg0.* (T) -> D ret.$ (T)
+ROW render arg0.* (T) -> D ret.[any] (T)
+ROW rendered ZERO -> N ZERO
+ROW sourceFG ZERO -> N ZERO
+TARGET rendered ZERO -> observer (DEMAND)
+HANDOFF render arg0.* (T) -> D ret.$ (T)
+HANDOFF render arg0.* (T) -> D ret.[any] (T)
+APPLY render current pass: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY render current pass: input D arg0.* (T), row arg0.* (FLOW) -> N ret.* (FLOW) => D ret.* (T)
+APPLY render current pass: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
+APPLY render current pass: input N arg0.* (FLOW), row arg0.* (FLOW) -> N ret.* (FLOW) => N ret.* (FLOW)
+APPLY rendered current observeBelow: input D protected arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D protected arg0.[any] (T)
+APPLY rendered current render: input D arg0.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.[any] (T)
+APPLY rendered current render: input D arg0.f.[any] (T), row arg0.* (T) -> D ret.$ (T) => D protected ret.$ (T)
+APPLY rendered current render: input D arg0.f.[any] (T), row arg0.* (T) -> D ret.[any] (T) => D protected ret.[any] (T)
+COVERED render arg0.* (T) -> D arg0.* (T)
+NEXT_PAIR render (entry ret.$ (T); exit arg0.* (T))
+NEXT_PAIR render (entry ret.[any] (T); exit arg0.* (T))
+
+== run 2 BACKWARD limit=1
+ADDED render D/D ret.f.[any] (T)   from rendered:25 ZERO
+ADDED render N/N ret.f.$ (T)   from rendered:25 ZERO
+START render ret.f.$ (T)
+START render ret.f.* (T)
+START rendered ZERO
+-- facts in rendered
+  [0 L24] s = test.samples.bidi.KnownDefectsSample.sourceFG()
+      ZERO -> D v1.f.$ (T)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v1.f.$ (T)
+  [1 L25] r = test.samples.bidi.KnownDefectsSample.render(s)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+  [2 L26] part = r.f
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v5.$ (T)
+  [3 L27] test.samples.bidi.KnownDefectsSample.observeBelow(part)
+      ZERO -> N ZERO
+  [4 L28] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> N ZERO
+  [7 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in render
+  [0 L20] %0 = test.samples.bidi.KnownDefectsSample.pass(x)
+      ret.f.$ (T) -> N v0.f.$ (T)
+      ret.f.* (T) -> D v0.f.* (T)
+  [1 L20] return %0
+      ret.f.$ (T) -> N ret.f.$ (T)
+      ret.f.* (T) -> D ret.f.* (T)
+  [2 L-1] method enter
+      ret.f.$ (T) -> N arg0.f.$ (T)
+      ret.f.* (T) -> D arg0.f.* (T)
+  [3 L-1] method exit
+      ret.f.$ (T) -> N ret.f.$ (T)
+      ret.f.* (T) -> D ret.f.* (T)
+ROW render ret.f.$ (T) -> N arg0.f.$ (T)
+ROW render ret.f.* (T) -> D arg0.f.* (T)
+ROW rendered ZERO -> D ZERO
+ROW rendered ZERO -> N ZERO
+TARGET rendered ZERO -> observer (DEMAND)
+HANDOFF render ret.f.* (T) -> D arg0.f.* (T)
+HANDOFF rendered ZERO -> D ZERO
+HANDOFF rendered ZERO -> N ZERO
+APPLY render opposite pass: input D protected ret.f.* (T), row ret.* (FLOW) -> arg0.* (FLOW) => D protected arg0.f.* (T)
+APPLY render opposite pass: input N protected ret.f.$ (T), row ret.* (FLOW) -> arg0.* (FLOW) => N protected arg0.f.$ (T)
+APPLY rendered current render: input D ret.f.[any] (T), row ret.f.$ (T) -> N arg0.f.$ (T) => D protected arg0.f.$ (T)
+APPLY rendered current render: input D ret.f.[any] (T), row ret.f.* (T) -> D arg0.f.* (T) => D protected arg0.f.[any] (T)
+APPLY rendered current render: input N ret.f.$ (T), row ret.f.$ (T) -> N arg0.f.$ (T) => N protected arg0.f.$ (T)
+APPLY rendered current render: input N ret.f.$ (T), row ret.f.* (T) -> D arg0.f.* (T) => D protected arg0.f.$ (T)
+SOURCE_HIT rendered:24 ZERO -> ret.f.g.$ (T)
+NEXT_PAIR render (entry arg0.f.* (T); exit ret.f.* (T))
+
+== run 3 FORWARD limit=2
+ADDED render N/N arg0.f.g.$ (T)   from rendered:25 ZERO
+START render arg0.f.g.$ (T)
+START rendered ZERO
+-- facts in rendered
+  [0 L24] s = test.samples.bidi.KnownDefectsSample.sourceFG()
+      ZERO -> N ZERO
+  [1 L25] r = test.samples.bidi.KnownDefectsSample.render(s)
+      ZERO -> N ZERO
+      ZERO -> N v1.f.g.$ (T)
+  [2 L26] part = r.f
+      ZERO -> N ZERO
+      ZERO -> N v3.f.g.$ (T)
+  [3 L27] test.samples.bidi.KnownDefectsSample.observeBelow(part)
+      ZERO -> N ZERO
+      ZERO -> N v5.g.$ (T)
+  [4 L28] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.f.g.$ (T)
+      ZERO -> N v3.f.g.$ (T)
+      ZERO -> N v5.g.$ (T)
+-- facts in render
+  [0 L20] %0 = test.samples.bidi.KnownDefectsSample.pass(x)
+      arg0.f.g.$ (T) -> N arg0.f.g.$ (T)
+  [1 L20] return %0
+      arg0.f.g.$ (T) -> N v0.f.g.$ (T)
+  [2 L-1] method enter
+      arg0.f.g.$ (T) -> N arg0.f.g.$ (T)
+  [3 L-1] method exit
+      arg0.f.g.$ (T) -> N arg0.f.g.$ (T)
+      arg0.f.g.$ (T) -> N ret.f.g.$ (T)
+      arg0.f.g.$ (T) -> N v0.f.g.$ (T)
+ROW render arg0.f.g.$ (T) -> N ret.f.g.$ (T)
+ROW rendered ZERO -> N ZERO
+TARGET rendered ZERO -> observeBelow
+APPLY render same pass: input N arg0.f.g.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.g.$ (T)
+APPLY render same pass: input N arg0.f.g.$ (T), row arg0.* (FLOW) -> N ret.* (FLOW) => N ret.f.g.$ (T)
+APPLY rendered current render: input N arg0.f.g.$ (T), row arg0.f.g.$ (T) -> N ret.f.g.$ (T) => N protected ret.f.g.$ (T)
+APPLY rendered same observeBelow: input N protected arg0.g.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N protected arg0.g.$ (T)
+APPLY rendered same render: input N arg0.f.g.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.g.$ (T)
+NO_EXIT_DEMAND render arg0.f.g.$ (T) -> N arg0.f.g.$ (T)

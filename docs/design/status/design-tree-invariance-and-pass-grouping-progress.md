@@ -15,11 +15,13 @@ results without G. The November cleaner repair does not close it.
 The FLOW publication fix changed no report in the JVM search. The
 prototype is on `proto/grouping-jvm-20261223`.
 
-[Rule RT1](../../reports/bidirectional-star-entry-region-20261223.md) fixes the
-entry (spec [any-kinds §4.7](../../../spec/any-kinds.md)). The hand-off cover
-HZ1 now compares protected rows, so OWASP Benchmark still ends in F7. The known losses are
-gone, with and without G. The project gates for G must run again on the
-corrected engine. G remains off.
+Rule RT1 for the entry and a change of the hand-off cover HZ1 were landed on
+23 December without a spec and without approval. They are withdrawn
+(`7678afb0f`). The defect is open. The rules are a
+[proposal for review](../../../spec/star-entry-region.md) with a formal model.
+The [trace document](../known-defects-trace-20261224.md) shows all known
+defects. The [prototype report](../../reports/bidirectional-star-entry-region-20261223.md)
+has the measurements. G remains off.
 
 ## 22 December 2026
 

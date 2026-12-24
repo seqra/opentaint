@@ -1,0 +1,276 @@
+RESULT copiedMarkOnly end=NO_DEMAND_EDGE run=5 status=COMPLETE report=[observeHG:confirmed]
+
+== run 1 FORWARD limit=1
+ADDED nestMarkOnly D/D arg0.h.[any] (T)   from copiedMarkOnly:108 ZERO
+ADDED nestMarkOnly N/N ZERO   from copiedMarkOnly:108 ZERO
+ADDED observeHG D/D arg0.[any] (T)   from copiedMarkOnly:110 ZERO
+ADDED observeHG N/N ZERO   from copiedMarkOnly:110 ZERO
+ADDED sourceHF N/N ZERO   from copiedMarkOnly:107 ZERO
+ADDED <init> N/N ZERO   from nestMarkOnly:101 ZERO
+ADDED <init> N/N ZERO   from sourceHF:78 ZERO
+START <init> ZERO
+START copiedMarkOnly ZERO
+START nestMarkOnly ZERO
+START nestMarkOnly arg0.* (FLOW)
+START nestMarkOnly arg0.* (T)
+START observeHG ZERO
+START observeHG arg0.* (FLOW)
+START sourceHF ZERO
+-- facts in observeHG
+  [0 L185] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in nestMarkOnly
+  [0 L100] v = test.samples.bidi.KnownDefectsSample.extMarkOnly(a)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [1 L101] r = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [2 L101] r.<init>()
+      ZERO -> N ZERO
+  [3 L102] r.g = v
+      ZERO -> N ZERO
+      arg0.* (T) -> D v1.h.[any] (T)
+  [4 L103] return r
+      ZERO -> N ZERO
+      arg0.* (T) -> D v3.g.[any] (T)
+  [5 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [6 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+      arg0.* (T) -> D ret.g.[any] (T)
+      arg0.* (T) -> D v1.h.[any] (T)
+      arg0.* (T) -> D v3.g.[any] (T)
+-- facts in copiedMarkOnly
+  [0 L107] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [1 L108] r = test.samples.bidi.KnownDefectsSample.nestMarkOnly(s)
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> N ZERO
+  [2 L109] part = r.g
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> N ZERO
+  [3 L110] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+  [4 L111] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in sourceHF
+  [0 L78] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L78] %0.<init>()
+      ZERO -> N ZERO
+  [2 L78] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
+      ZERO -> N ZERO
+ROW <init> ZERO -> N ZERO
+ROW copiedMarkOnly ZERO -> N ZERO
+ROW nestMarkOnly ZERO -> N ZERO
+ROW nestMarkOnly arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW nestMarkOnly arg0.* (T) -> D ret.g.[any] (T)
+ROW observeHG ZERO -> N ZERO
+ROW observeHG arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW sourceHF ZERO -> N ZERO
+TARGET copiedMarkOnly ZERO -> observer (DEMAND)
+HANDOFF nestMarkOnly arg0.* (T) -> D ret.g.[any] (T)
+APPLY copiedMarkOnly current nestMarkOnly: input D arg0.h.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.[any] (T)
+APPLY copiedMarkOnly current nestMarkOnly: input D arg0.h.[any] (T), row arg0.* (T) -> D ret.g.[any] (T) => D ret.g.[any] (T)
+APPLY copiedMarkOnly current observeHG: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
+COVERED nestMarkOnly arg0.* (T) -> D arg0.* (T)
+NEXT_PAIR nestMarkOnly (entry ret.g.[any] (T); exit arg0.* (T))
+
+== run 2 BACKWARD limit=1
+ADDED nestMarkOnly D/D ret.g.[any] (T)   from copiedMarkOnly:108 ZERO
+START copiedMarkOnly ZERO
+START nestMarkOnly ret.g.* (T)
+-- facts in nestMarkOnly
+  [0 L100] v = test.samples.bidi.KnownDefectsSample.extMarkOnly(a)
+      ret.g.* (T) -> D v1.* (T)
+  [3 L102] r.g = v
+      ret.g.* (T) -> D v3.g.* (T)
+  [4 L103] return r
+      ret.g.* (T) -> D ret.g.* (T)
+  [5 L-1] method enter
+      ret.g.* (T) -> D arg0.h.[any] (T)
+  [6 L-1] method exit
+      ret.g.* (T) -> D ret.g.* (T)
+-- facts in copiedMarkOnly
+  [0 L107] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> N ZERO
+  [1 L108] r = test.samples.bidi.KnownDefectsSample.nestMarkOnly(s)
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> N ZERO
+  [2 L109] part = r.g
+      ZERO -> D v5.h.[any] (T)
+      ZERO -> N ZERO
+  [3 L110] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> N ZERO
+  [4 L111] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> N ZERO
+  [7 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW copiedMarkOnly ZERO -> D ZERO
+ROW copiedMarkOnly ZERO -> N ZERO
+ROW nestMarkOnly ret.g.* (T) -> D arg0.h.[any] (T)
+TARGET copiedMarkOnly ZERO -> observer (DEMAND)
+HANDOFF copiedMarkOnly ZERO -> D ZERO
+HANDOFF copiedMarkOnly ZERO -> N ZERO
+HANDOFF nestMarkOnly ret.g.* (T) -> D arg0.h.[any] (T)
+APPLY copiedMarkOnly current nestMarkOnly: input D ret.g.[any] (T), row ret.g.* (T) -> D arg0.h.[any] (T) => D arg0.h.[any] (T)
+SOURCE_HIT copiedMarkOnly:107 ZERO -> ret.h.f.$ (T)
+NEXT_PAIR nestMarkOnly (entry arg0.h.[any] (T); exit ret.g.* (T))
+
+== run 3 FORWARD limit=2
+ADDED nestMarkOnly N/N arg0.h.f.$ (T)   from copiedMarkOnly:108 ZERO
+START copiedMarkOnly ZERO
+START nestMarkOnly arg0.h.f.$ (T)
+-- facts in copiedMarkOnly
+  [0 L107] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [1 L108] r = test.samples.bidi.KnownDefectsSample.nestMarkOnly(s)
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+  [2 L109] part = r.g
+      ZERO -> D v3.g.h.[any] (T)
+      ZERO -> N ZERO
+  [3 L110] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> D v5.h.[any] (T)
+      ZERO -> N ZERO
+  [4 L111] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> D v3.g.h.[any] (T)
+      ZERO -> D v5.h.[any] (T)
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+-- facts in nestMarkOnly
+  [0 L100] v = test.samples.bidi.KnownDefectsSample.extMarkOnly(a)
+      arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+  [3 L102] r.g = v
+      arg0.h.f.$ (T) -> N v1.h.g.$ (T)
+  [4 L103] return r
+      arg0.h.f.$ (T) -> D v3.g.h.[any] (T)
+  [5 L-1] method enter
+      arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+  [6 L-1] method exit
+      arg0.h.f.$ (T) -> D ret.g.h.[any] (T)
+      arg0.h.f.$ (T) -> D v3.g.h.[any] (T)
+      arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+      arg0.h.f.$ (T) -> N v1.h.g.$ (T)
+ROW copiedMarkOnly ZERO -> N ZERO
+ROW nestMarkOnly arg0.h.f.$ (T) -> D ret.g.h.[any] (T)
+TARGET copiedMarkOnly ZERO -> observer (DEMAND)
+HANDOFF nestMarkOnly arg0.h.f.$ (T) -> D ret.g.h.[any] (T)
+APPLY copiedMarkOnly current nestMarkOnly: input N arg0.h.f.$ (T), row arg0.h.f.$ (T) -> D ret.g.h.[any] (T) => D ret.g.h.[any] (T)
+APPLY copiedMarkOnly same nestMarkOnly: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY copiedMarkOnly same observeHG: input D arg0.h.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.[any] (T)
+NO_EXIT_DEMAND nestMarkOnly arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+NEXT_PAIR nestMarkOnly (entry ret.g.h.[any] (T); exit arg0.h.f.$ (T))
+
+== run 4 BACKWARD limit=3
+ADDED nestMarkOnly N/N ret.g.h.g.$ (T)   from copiedMarkOnly:108 ZERO
+START copiedMarkOnly ZERO
+START nestMarkOnly ret.g.h.g.$ (T)
+-- facts in nestMarkOnly
+  [0 L100] v = test.samples.bidi.KnownDefectsSample.extMarkOnly(a)
+      ret.g.h.g.$ (T) -> N v1.h.g.$ (T)
+  [3 L102] r.g = v
+      ret.g.h.g.$ (T) -> N v3.g.h.g.$ (T)
+  [4 L103] return r
+      ret.g.h.g.$ (T) -> N ret.g.h.g.$ (T)
+  [5 L-1] method enter
+      ret.g.h.g.$ (T) -> N arg0.h.f.$ (T)
+  [6 L-1] method exit
+      ret.g.h.g.$ (T) -> N ret.g.h.g.$ (T)
+-- facts in copiedMarkOnly
+  [0 L107] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+  [1 L108] r = test.samples.bidi.KnownDefectsSample.nestMarkOnly(s)
+      ZERO -> N ZERO
+      ZERO -> N v3.g.h.g.$ (T)
+  [2 L109] part = r.g
+      ZERO -> N ZERO
+      ZERO -> N v5.h.g.$ (T)
+  [3 L110] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> N ZERO
+  [4 L111] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> N ZERO
+  [7 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW copiedMarkOnly ZERO -> N ZERO
+ROW nestMarkOnly ret.g.h.g.$ (T) -> N arg0.h.f.$ (T)
+TARGET copiedMarkOnly ZERO -> observer (DEMAND)
+HANDOFF copiedMarkOnly ZERO -> N ZERO
+APPLY copiedMarkOnly current nestMarkOnly: input N ret.g.h.g.$ (T), row ret.g.h.g.$ (T) -> N arg0.h.f.$ (T) => N arg0.h.f.$ (T)
+SOURCE_HIT copiedMarkOnly:107 ZERO -> ret.h.f.$ (T)
+
+== run 5 FORWARD limit=4
+START copiedMarkOnly ZERO
+-- facts in copiedMarkOnly
+  [0 L107] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [1 L108] r = test.samples.bidi.KnownDefectsSample.nestMarkOnly(s)
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+  [2 L109] part = r.g
+      ZERO -> N ZERO
+      ZERO -> N v3.g.h.g.$ (T)
+  [3 L110] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> N ZERO
+      ZERO -> N v5.h.g.$ (T)
+  [4 L111] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+      ZERO -> N v3.g.h.g.$ (T)
+      ZERO -> N v5.h.g.$ (T)
+ROW copiedMarkOnly ZERO -> N ZERO
+TARGET copiedMarkOnly ZERO -> observeHG
+APPLY copiedMarkOnly opposite nestMarkOnly: input N arg0.h.f.$ (T), row arg0.h.f.$ (T) -> ret.g.h.g.$ (T) => N ret.g.h.g.$ (T)
+APPLY copiedMarkOnly same nestMarkOnly: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY copiedMarkOnly same observeHG: input N arg0.h.g.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.g.$ (T)

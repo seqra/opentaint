@@ -1,0 +1,454 @@
+RESULT loop5 end=NO_DEMAND_EDGE run=7 status=COMPLETE report=[]
+
+== run 1 FORWARD limit=1
+BLOCK_START loop5 in=-1 ZERO
+BLOCK_START loop5 in=15 ZERO
+BLOCK_START loop5 in=15 v4.* (FLOW)
+BLOCK_START loop5 in=15 v4.* (T)
+BLOCK_START loop5 in=15 v7.* (FLOW)
+BLOCK_START loop5 in=18 ZERO
+BLOCK_START loop5 in=6 ZERO
+ADDED fill5 N/N ZERO   from loop5:40 ZERO
+ADDED fill5 N/N arg0.* (FLOW)   from loop5:40 v4.* (FLOW)
+ADDED fill5 D/D arg0.* (T)   from loop5:40 v4.* (T)
+ADDED observe D/D arg0.[any] (T)   from loop5:42 ZERO
+ADDED observe N/N ZERO   from loop5:42 ZERO
+ADDED observe D/D arg0.[any] (FLOW)   from loop5:42 v4.* (FLOW)
+ADDED observe D/D arg0.[any] (T)   from loop5:42 v4.* (T)
+ADDED <init> N/N ZERO   from loop5:38 ZERO
+START <init> ZERO
+START fill5 ZERO
+START fill5 arg0.* (FLOW)
+START loop5 ZERO
+START observe ZERO
+START observe arg0.* (FLOW)
+-- facts in fill5
+  [0 L33] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in observe
+  [0 L181] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in loop5
+  [0 L38] x = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L38] x.<init>()
+      ZERO -> N ZERO
+  [2 L39] i = 0
+      ZERO -> N ZERO
+  [3 L39] %3 = n
+      ZERO -> N ZERO
+  [4 L39] x = x
+      ZERO -> N ZERO
+  [5 L39] i = i
+      ZERO -> N ZERO
+  [6 L39] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [7 L39] if (%5 >= %3)
+      ZERO -> N ZERO
+  [8 L40] test.samples.bidi.KnownDefectsSample.fill5(%4)
+      ZERO -> N ZERO
+      v4.* (FLOW) -> N v4.* (FLOW)
+      v4.* (T) -> D v4.* (T)
+  [9 L41] x = %4.f
+      ZERO -> D v4.f.[any] (T)
+      ZERO -> N ZERO
+      v4.* (FLOW) -> N v4.* (FLOW)
+      v4.* (T) -> D v4.* (T)
+      v7.* (FLOW) -> N v7.* (FLOW)
+  [10 L42] test.samples.bidi.KnownDefectsSample.observe(%7)
+      ZERO -> D v7.[any] (T)
+      ZERO -> N ZERO
+      v4.* (FLOW) -> D v7.[any] (FLOW)
+      v4.* (T) -> D v7.[any] (T)
+  [11 L39] i = %5 + 1
+      ZERO -> N ZERO
+  [12 L39] x = %7
+      ZERO -> D v4.f.[any] (T)
+      ZERO -> D v7.[any] (T)
+      ZERO -> N ZERO
+      v4.* (FLOW) -> D v7.[any] (FLOW)
+      v4.* (FLOW) -> N v4.* (FLOW)
+      v4.* (T) -> D v4.* (T)
+      v4.* (T) -> D v7.[any] (T)
+  [13 L39] i = %9
+      ZERO -> N ZERO
+  [14 L39] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [15 L44] return
+      ZERO -> N ZERO
+  [16 L-1] method enter
+      ZERO -> N ZERO
+  [17 L-1] method exit
+      ZERO -> N ZERO
+ROW <init> ZERO -> N ZERO
+ROW fill5 ZERO -> N ZERO
+ROW fill5 arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW loop5 ZERO -> N ZERO
+ROW observe ZERO -> N ZERO
+ROW observe arg0.* (FLOW) -> N arg0.* (FLOW)
+TARGET loop5 ZERO -> observer (DEMAND)
+BLOCK_HANDOFF loop5 in=15 port=-2 ZERO -> DemandTarget
+BLOCK_HANDOFF loop5 in=15 port=-2 v4.* (T) -> DemandTarget
+BLOCK_HANDOFF loop5 in=6 port=-2 ZERO -> DemandTarget
+BLOCK_ROW loop5 in=-1 out=6 ZERO -> N ZERO
+BLOCK_ROW loop5 in=15 out=15 ZERO -> D v4.[any] (T)
+BLOCK_ROW loop5 in=15 out=15 ZERO -> D v7.[any] (T)
+BLOCK_ROW loop5 in=15 out=15 ZERO -> N ZERO
+BLOCK_ROW loop5 in=15 out=15 v4.* (FLOW) -> D v4.[any] (FLOW)
+BLOCK_ROW loop5 in=15 out=15 v4.* (FLOW) -> D v7.[any] (FLOW)
+BLOCK_ROW loop5 in=15 out=15 v4.* (T) -> D v4.[any] (T)
+BLOCK_ROW loop5 in=15 out=15 v4.* (T) -> D v7.[any] (T)
+BLOCK_ROW loop5 in=15 out=18 ZERO -> N ZERO
+BLOCK_ROW loop5 in=18 out=-2 ZERO -> N ZERO
+BLOCK_ROW loop5 in=6 out=15 ZERO -> D v4.[any] (T)
+BLOCK_ROW loop5 in=6 out=15 ZERO -> D v7.[any] (T)
+BLOCK_ROW loop5 in=6 out=15 ZERO -> N ZERO
+BLOCK_ROW loop5 in=6 out=18 ZERO -> N ZERO
+BLOCK_TARGET loop5 in=15 ZERO -> DemandTarget
+BLOCK_TARGET loop5 in=15 v4.* (T) -> DemandTarget
+BLOCK_TARGET loop5 in=6 ZERO -> DemandTarget
+APPLY loop5 current fill5: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY loop5 current fill5: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
+APPLY loop5 current observe: input D arg0.[any] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (FLOW)
+APPLY loop5 current observe: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
+
+== run 2 BACKWARD limit=1
+BLOCK_CONTROL loop5 in=-2 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=-2 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL loop5 in=-2 (PortId(ordinal=6), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(7), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=6), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=6), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(7), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_PAIR loop5 in=15 out=15 (entry v4.[any] (FLOW); exit v4.* (FLOW))
+BLOCK_PAIR loop5 in=15 out=15 (entry v4.[any] (T); exit v4.* (T))
+BLOCK_PAIR loop5 in=15 out=15 (entry v7.[any] (FLOW); exit v4.* (FLOW))
+BLOCK_PAIR loop5 in=15 out=15 (entry v7.[any] (T); exit v4.* (T))
+BLOCK_START loop5 in=15 ZERO
+BLOCK_START loop5 in=15 v4.$ (FLOW)
+BLOCK_START loop5 in=15 v4.f.$ (T)
+BLOCK_START loop5 in=15 v4.f.* (T)
+BLOCK_START loop5 in=18 ZERO
+START loop5 ZERO
+-- facts in loop5
+  [7 L39] if (%5 >= %3)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D ZERO
+      v4.f.* (T) -> D ZERO
+  [8 L40] test.samples.bidi.KnownDefectsSample.fill5(%4)
+      ZERO -> N ZERO
+      ZERO -> N v4.f.$ (T)
+      v4.$ (FLOW) -> N v4.f.$ (FLOW)
+      v4.f.$ (T) -> D v4.f.[any] (T)
+      v4.f.* (T) -> D v4.f.[any] (T)
+  [9 L41] x = %4.f
+      ZERO -> N ZERO
+      ZERO -> N v7.$ (T)
+      v4.$ (FLOW) -> N v7.$ (FLOW)
+      v4.f.$ (T) -> N v7.f.$ (T)
+      v4.f.* (T) -> D v7.f.* (T)
+  [10 L42] test.samples.bidi.KnownDefectsSample.observe(%7)
+      ZERO -> N ZERO
+      v4.$ (FLOW) -> N v7.$ (FLOW)
+      v4.f.$ (T) -> N v7.f.$ (T)
+      v4.f.* (T) -> D v7.f.* (T)
+  [11 L39] i = %5 + 1
+      ZERO -> N ZERO
+  [12 L39] x = %7
+      ZERO -> N ZERO
+      v4.$ (FLOW) -> N v4.$ (FLOW)
+      v4.f.$ (T) -> N v4.f.$ (T)
+      v4.f.* (T) -> D v4.f.* (T)
+  [13 L39] i = %9
+      ZERO -> N ZERO
+  [14 L39] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW loop5 ZERO -> N ZERO
+TARGET loop5 ZERO -> observer (DEMAND)
+HANDOFF loop5 ZERO -> N ZERO
+BLOCK_HANDOFF loop5 in=15 port=-1 v4.f.$ (T) -> DemandTarget
+BLOCK_HANDOFF loop5 in=15 port=-1 v4.f.* (T) -> DemandTarget
+BLOCK_ROW loop5 in=15 out=15 ZERO -> N ZERO
+BLOCK_ROW loop5 in=15 out=15 ZERO -> N v4.f.$ (T)
+BLOCK_ROW loop5 in=15 out=15 v4.* (FLOW) -> N v4.f.* (FLOW)
+BLOCK_ROW loop5 in=15 out=15 v4.f.$ (T) -> D ZERO
+BLOCK_ROW loop5 in=15 out=15 v4.f.$ (T) -> D v4.f.[any] (T)
+BLOCK_ROW loop5 in=15 out=15 v4.f.* (T) -> D ZERO
+BLOCK_ROW loop5 in=15 out=15 v4.f.* (T) -> D v4.f.[any] (T)
+BLOCK_ROW loop5 in=15 out=6 ZERO -> N ZERO
+BLOCK_ROW loop5 in=15 out=6 v4.f.$ (T) -> D ZERO
+BLOCK_ROW loop5 in=15 out=6 v4.f.* (T) -> D ZERO
+BLOCK_ROW loop5 in=18 out=15 ZERO -> N ZERO
+BLOCK_ROW loop5 in=18 out=6 ZERO -> N ZERO
+BLOCK_TARGET loop5 in=15 v4.f.$ (T) -> DemandTarget
+BLOCK_TARGET loop5 in=15 v4.f.* (T) -> DemandTarget
+APPLY loop5 opposite fill5: input D arg0.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.[any] (T)
+APPLY loop5 opposite fill5: input N arg0.f.$ (FLOW), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (FLOW)
+APPLY loop5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY loop5 opposite observe: input D arg0.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.* (T)
+APPLY loop5 opposite observe: input N arg0.$ (FLOW), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.$ (FLOW)
+APPLY loop5 opposite observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+NO_EXIT_DEMAND loop5 ZERO -> N v4.f.$ (T)
+NO_EXIT_DEMAND loop5 v4.* (FLOW) -> N v4.f.* (FLOW)
+NO_EXIT_DEMAND loop5 v4.f.$ (T) -> D v4.f.[any] (T)
+NO_EXIT_DEMAND loop5 v4.f.* (T) -> D v4.f.[any] (T)
+SOURCE_HIT loop5:40 ZERO -> arg0.f.f.f.f.f.$ (T)
+
+== run 3 FORWARD limit=2
+BLOCK_CONTROL loop5 in=-1 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=-1 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=18), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL loop5 in=6 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=6 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=6 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL loop5 in=6 (PortId(ordinal=18), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_PAIR loop5 in=15 out=15 (entry v4.f.[any] (T); exit v4.f.$ (T))
+BLOCK_PAIR loop5 in=15 out=15 (entry v4.f.[any] (T); exit v4.f.* (T))
+BLOCK_START loop5 in=15 ZERO
+BLOCK_START loop5 in=15 v4.f.$ (T)
+BLOCK_START loop5 in=15 v4.f.* (T)
+BLOCK_START loop5 in=6 ZERO
+START loop5 ZERO
+-- facts in loop5
+  [7 L39] if (%5 >= %3)
+      ZERO -> N ZERO
+  [8 L40] test.samples.bidi.KnownDefectsSample.fill5(%4)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v4.f.$ (T)
+      v4.f.* (T) -> D v4.f.* (T)
+  [9 L41] x = %4.f
+      ZERO -> D v4.f.f.[any] (T)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v4.f.$ (T)
+      v4.f.* (T) -> D v4.f.* (T)
+  [10 L42] test.samples.bidi.KnownDefectsSample.observe(%7)
+      ZERO -> D v7.f.[any] (T)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v7.$ (T)
+      v4.f.* (T) -> D v7.* (T)
+  [11 L39] i = %5 + 1
+      ZERO -> N ZERO
+  [12 L39] x = %7
+      ZERO -> D v4.f.f.[any] (T)
+      ZERO -> D v7.f.[any] (T)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v4.f.$ (T)
+      v4.f.$ (T) -> D v7.$ (T)
+      v4.f.* (T) -> D v4.f.* (T)
+      v4.f.* (T) -> D v7.* (T)
+  [13 L39] i = %9
+      ZERO -> N ZERO
+  [14 L39] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+ROW loop5 ZERO -> N ZERO
+TARGET loop5 ZERO -> observer (DEMAND)
+BLOCK_HANDOFF loop5 in=15 port=-2 v4.f.$ (T) -> DemandTarget
+BLOCK_ROW loop5 in=15 out=15 ZERO -> D v4.f.$ (T)
+BLOCK_ROW loop5 in=15 out=15 ZERO -> D v4.f.[any] (T)
+BLOCK_ROW loop5 in=15 out=15 ZERO -> N ZERO
+BLOCK_ROW loop5 in=15 out=15 v4.f.* (T) -> D v4.* (T)
+BLOCK_ROW loop5 in=15 out=18 ZERO -> N ZERO
+BLOCK_ROW loop5 in=6 out=15 ZERO -> D v4.f.$ (T)
+BLOCK_ROW loop5 in=6 out=15 ZERO -> D v4.f.[any] (T)
+BLOCK_ROW loop5 in=6 out=15 ZERO -> N ZERO
+BLOCK_ROW loop5 in=6 out=18 ZERO -> N ZERO
+BLOCK_TARGET loop5 in=15 v4.f.$ (T) -> DemandTarget
+BLOCK_TARGET loop5 in=15 v4.f.* (T) -> DemandTarget
+APPLY loop5 same fill5: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY loop5 same fill5: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+APPLY loop5 same observe: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY loop5 same observe: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY loop5 same observe: input D arg0.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.[any] (T)
+NO_EXIT_DEMAND loop5 ZERO -> D v7.f.[any] (T)
+NO_EXIT_DEMAND loop5 v4.f.$ (T) -> D v4.$ (T)
+NO_EXIT_DEMAND loop5 v4.f.$ (T) -> D v7.$ (T)
+NO_EXIT_DEMAND loop5 v4.f.* (T) -> D v7.* (T)
+
+== run 4 BACKWARD limit=3
+BLOCK_CONTROL loop5 in=-2 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=6), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_PAIR loop5 in=15 out=15 (entry v4.* (T); exit v4.f.* (T))
+BLOCK_START loop5 in=15 ZERO
+BLOCK_START loop5 in=15 v4.f.$ (T)
+BLOCK_START loop5 in=15 v4.f.f.$ (T)
+BLOCK_START loop5 in=15 v4.f.f.* (T)
+BLOCK_START loop5 in=18 ZERO
+START loop5 ZERO
+-- facts in loop5
+  [7 L39] if (%5 >= %3)
+      ZERO -> N ZERO
+      v4.f.f.* (T) -> D ZERO
+  [8 L40] test.samples.bidi.KnownDefectsSample.fill5(%4)
+      ZERO -> N ZERO
+      ZERO -> N v4.f.$ (T)
+      v4.f.$ (T) -> N v4.f.f.$ (T)
+      v4.f.f.$ (T) -> N v4.f.f.f.$ (T)
+      v4.f.f.* (T) -> D v4.f.f.f.* (T)
+  [9 L41] x = %4.f
+      ZERO -> N ZERO
+      ZERO -> N v7.$ (T)
+      v4.f.$ (T) -> N v7.f.$ (T)
+      v4.f.f.$ (T) -> N v7.f.f.$ (T)
+      v4.f.f.* (T) -> D v7.f.f.* (T)
+  [10 L42] test.samples.bidi.KnownDefectsSample.observe(%7)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> N v7.f.$ (T)
+      v4.f.f.$ (T) -> N v7.f.f.$ (T)
+      v4.f.f.* (T) -> D v7.f.f.* (T)
+  [11 L39] i = %5 + 1
+      ZERO -> N ZERO
+  [12 L39] x = %7
+      ZERO -> N ZERO
+      v4.f.$ (T) -> N v4.f.$ (T)
+      v4.f.f.$ (T) -> N v4.f.f.$ (T)
+      v4.f.f.* (T) -> D v4.f.f.* (T)
+  [13 L39] i = %9
+      ZERO -> N ZERO
+  [14 L39] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW loop5 ZERO -> N ZERO
+TARGET loop5 ZERO -> observer (DEMAND)
+HANDOFF loop5 ZERO -> N ZERO
+BLOCK_HANDOFF loop5 in=15 port=-1 v4.f.f.* (T) -> DemandTarget
+BLOCK_ROW loop5 in=15 out=15 ZERO -> N v4.f.$ (T)
+BLOCK_ROW loop5 in=15 out=15 v4.f.f.* (T) -> D ZERO
+BLOCK_ROW loop5 in=15 out=6 v4.f.f.* (T) -> D ZERO
+BLOCK_TARGET loop5 in=15 v4.f.f.* (T) -> DemandTarget
+APPLY loop5 block-same in=15 out=15: input D v4.f.f.[any] (T), row v4.* (FLOW) => N v4.f.* (FLOW)
+APPLY loop5 block-same in=15 out=15: input N v4.f.$ (T), row v4.* (FLOW) => N v4.f.* (FLOW)
+APPLY loop5 block-same in=15 out=15: input N v4.f.f.$ (T), row v4.* (FLOW) => N v4.f.* (FLOW)
+APPLY loop5 opposite fill5: input D arg0.f.f.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.f.* (T)
+APPLY loop5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY loop5 opposite fill5: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY loop5 opposite fill5: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY loop5 opposite observe: input D arg0.f.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.* (T)
+APPLY loop5 opposite observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY loop5 opposite observe: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+NO_EXIT_DEMAND loop5 ZERO -> N ZERO
+NO_EXIT_DEMAND loop5 ZERO -> N v4.f.$ (T)
+NO_EXIT_DEMAND loop5 v4.f.$ (T) -> N v4.f.f.$ (T)
+NO_EXIT_DEMAND loop5 v4.f.f.$ (T) -> N v4.f.f.f.$ (T)
+NO_EXIT_DEMAND loop5 v4.f.f.* (T) -> D v4.f.f.f.* (T)
+SOURCE_HIT loop5:40 ZERO -> arg0.f.f.f.f.f.$ (T)
+
+== run 5 FORWARD limit=4
+BLOCK_CONTROL loop5 in=-1 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=6 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_START loop5 in=15 ZERO
+BLOCK_START loop5 in=15 v4.f.$ (T)
+BLOCK_START loop5 in=6 ZERO
+START loop5 ZERO
+-- facts in loop5
+  [7 L39] if (%5 >= %3)
+      ZERO -> N ZERO
+  [8 L40] test.samples.bidi.KnownDefectsSample.fill5(%4)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v4.f.$ (T)
+  [9 L41] x = %4.f
+      ZERO -> D v4.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v4.f.$ (T)
+  [10 L42] test.samples.bidi.KnownDefectsSample.observe(%7)
+      ZERO -> D v7.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v7.$ (T)
+  [11 L39] i = %5 + 1
+      ZERO -> N ZERO
+  [12 L39] x = %7
+      ZERO -> D v4.f.f.f.f.[any] (T)
+      ZERO -> D v7.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      v4.f.$ (T) -> D v4.f.$ (T)
+      v4.f.$ (T) -> D v7.$ (T)
+  [13 L39] i = %9
+      ZERO -> N ZERO
+  [14 L39] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+ROW loop5 ZERO -> N ZERO
+TARGET loop5 ZERO -> observer (DEMAND)
+BLOCK_HANDOFF loop5 in=15 port=-2 v4.f.$ (T) -> DemandTarget
+BLOCK_ROW loop5 in=15 out=15 ZERO -> D v4.f.f.f.[any] (T)
+BLOCK_ROW loop5 in=6 out=15 ZERO -> D v4.f.f.f.[any] (T)
+BLOCK_TARGET loop5 in=15 v4.f.$ (T) -> DemandTarget
+APPLY loop5 same fill5: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY loop5 same observe: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY loop5 same observe: input D arg0.f.f.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.[any] (T)
+NO_EXIT_DEMAND loop5 ZERO -> D v7.f.f.f.[any] (T)
+NO_EXIT_DEMAND loop5 ZERO -> N ZERO
+NO_EXIT_DEMAND loop5 v4.f.$ (T) -> D v4.$ (T)
+NO_EXIT_DEMAND loop5 v4.f.$ (T) -> D v7.$ (T)
+
+== run 6 BACKWARD limit=5
+BLOCK_CONTROL loop5 in=-2 (PortId(ordinal=15), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=6), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_START loop5 in=15 ZERO
+BLOCK_START loop5 in=18 ZERO
+START loop5 ZERO
+-- facts in loop5
+  [7 L39] if (%5 >= %3)
+      ZERO -> N ZERO
+  [8 L40] test.samples.bidi.KnownDefectsSample.fill5(%4)
+      ZERO -> N ZERO
+      ZERO -> N v4.f.$ (T)
+  [9 L41] x = %4.f
+      ZERO -> N ZERO
+      ZERO -> N v7.$ (T)
+  [10 L42] test.samples.bidi.KnownDefectsSample.observe(%7)
+      ZERO -> N ZERO
+  [11 L39] i = %5 + 1
+      ZERO -> N ZERO
+  [12 L39] x = %7
+      ZERO -> N ZERO
+  [13 L39] i = %9
+      ZERO -> N ZERO
+  [14 L39] goto JIRInstRef(index=7)
+      ZERO -> N ZERO
+  [18 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW loop5 ZERO -> N ZERO
+HANDOFF loop5 ZERO -> N ZERO
+BLOCK_ROW loop5 in=15 out=15 ZERO -> N v4.f.$ (T)
+APPLY loop5 block-same in=15 out=15: input N v4.f.$ (T), row v4.* (FLOW) => N v4.f.* (FLOW)
+APPLY loop5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+LOOP_DROP N v4.f.f.$ (T)
+NO_EXIT_DEMAND loop5 ZERO -> N ZERO
+NO_EXIT_DEMAND loop5 ZERO -> N v4.f.$ (T)
+
+== run 7 FORWARD limit=6
+BLOCK_CONTROL loop5 in=15 (PortId(ordinal=15), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+START loop5 ZERO
+ROW loop5 ZERO -> N ZERO

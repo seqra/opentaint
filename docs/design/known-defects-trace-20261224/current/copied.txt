@@ -1,0 +1,215 @@
+RESULT copied end=NO_DEMAND_EDGE run=3 status=COMPLETE report=[]
+
+== run 1 FORWARD limit=1
+ADDED nest D/D arg0.h.[any] (T)   from copied:91 ZERO
+ADDED nest N/N ZERO   from copied:91 ZERO
+ADDED observeHG D/D arg0.[any] (T)   from copied:93 ZERO
+ADDED observeHG N/N ZERO   from copied:93 ZERO
+ADDED sourceHF N/N ZERO   from copied:90 ZERO
+ADDED <init> N/N ZERO   from nest:84 ZERO
+ADDED <init> N/N ZERO   from sourceHF:78 ZERO
+START <init> ZERO
+START copied ZERO
+START nest ZERO
+START nest arg0.* (FLOW)
+START nest arg0.* (T)
+START observeHG ZERO
+START observeHG arg0.* (FLOW)
+START sourceHF ZERO
+-- facts in nest
+  [0 L83] v = test.samples.bidi.KnownDefectsSample.ext(a)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [1 L84] r = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [2 L84] r.<init>()
+      ZERO -> N ZERO
+  [3 L85] r.g = v
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D v1.g.[any] (FLOW)
+      arg0.* (T) -> D v1.g.[any] (T)
+      arg0.* (T) -> D v1.h.[any] (T)
+  [4 L86] return r
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D v3.g.[any] (FLOW)
+      arg0.* (T) -> D v3.g.[any] (T)
+  [5 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [6 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> D ret.g.[any] (FLOW)
+      arg0.* (FLOW) -> D v1.g.[any] (FLOW)
+      arg0.* (FLOW) -> D v3.g.[any] (FLOW)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+      arg0.* (T) -> D ret.g.[any] (T)
+      arg0.* (T) -> D v1.g.[any] (T)
+      arg0.* (T) -> D v1.h.[any] (T)
+      arg0.* (T) -> D v3.g.[any] (T)
+-- facts in copied
+  [0 L90] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [1 L91] r = test.samples.bidi.KnownDefectsSample.nest(s)
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> N ZERO
+  [2 L92] part = r.g
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> N ZERO
+  [3 L93] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+  [4 L94] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> D v5.[any] (T)
+      ZERO -> N ZERO
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in observeHG
+  [0 L185] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in sourceHF
+  [0 L78] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L78] %0.<init>()
+      ZERO -> N ZERO
+  [2 L78] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
+      ZERO -> N ZERO
+ROW <init> ZERO -> N ZERO
+ROW copied ZERO -> N ZERO
+ROW nest ZERO -> N ZERO
+ROW nest arg0.* (FLOW) -> D ret.g.[any] (FLOW)
+ROW nest arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW observeHG ZERO -> N ZERO
+ROW observeHG arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW sourceHF ZERO -> N ZERO
+TARGET copied ZERO -> observer (DEMAND)
+HANDOFF nest arg0.* (FLOW) -> D ret.g.[any] (FLOW)
+APPLY copied current nest: input D arg0.h.[any] (T), row arg0.* (FLOW) -> D ret.g.[any] (FLOW) => D ret.g.[any] (T)
+APPLY copied current nest: input D arg0.h.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.[any] (T)
+APPLY copied current observeHG: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
+COVERED nest arg0.* (T) -> D arg0.* (T)
+COVERED nest arg0.* (T) -> D ret.g.[any] (T)
+NEXT_PAIR nest (entry ret.g.[any] (FLOW); exit arg0.* (FLOW))
+
+== run 2 BACKWARD limit=1
+ADDED nest D/D ret.g.[any] (T)   from copied:91 ZERO
+START copied ZERO
+START nest ret.g.* (FLOW)
+-- facts in nest
+  [0 L83] v = test.samples.bidi.KnownDefectsSample.ext(a)
+      ret.g.* (FLOW) -> N v1.* (FLOW)
+  [3 L85] r.g = v
+      ret.g.* (FLOW) -> N v3.g.* (FLOW)
+  [4 L86] return r
+      ret.g.* (FLOW) -> N ret.g.* (FLOW)
+  [5 L-1] method enter
+      ret.g.* (FLOW) -> D arg0.h.[any] (FLOW)
+  [6 L-1] method exit
+      ret.g.* (FLOW) -> N ret.g.* (FLOW)
+-- facts in copied
+  [0 L90] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> N ZERO
+  [1 L91] r = test.samples.bidi.KnownDefectsSample.nest(s)
+      ZERO -> D v3.g.[any] (T)
+      ZERO -> N ZERO
+  [2 L92] part = r.g
+      ZERO -> D v5.h.[any] (T)
+      ZERO -> N ZERO
+  [3 L93] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> N ZERO
+  [4 L94] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> N ZERO
+  [7 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW copied ZERO -> D ZERO
+ROW copied ZERO -> N ZERO
+ROW nest ret.g.* (FLOW) -> D arg0.h.[any] (FLOW)
+TARGET copied ZERO -> observer (DEMAND)
+HANDOFF copied ZERO -> D ZERO
+HANDOFF copied ZERO -> N ZERO
+HANDOFF nest ret.g.* (FLOW) -> D arg0.h.[any] (FLOW)
+APPLY copied current nest: input D ret.g.[any] (T), row ret.g.* (FLOW) -> D arg0.h.[any] (FLOW) => D arg0.h.[any] (T)
+SOURCE_HIT copied:90 ZERO -> ret.h.f.$ (T)
+NEXT_PAIR nest (entry arg0.h.[any] (FLOW); exit ret.g.* (FLOW))
+
+== run 3 FORWARD limit=2
+ADDED nest N/N arg0.h.f.$ (T)   from copied:91 ZERO
+START copied ZERO
+START nest arg0.h.$ (FLOW)
+START nest arg0.h.f.* (FLOW)
+-- facts in nest
+  [0 L83] v = test.samples.bidi.KnownDefectsSample.ext(a)
+      arg0.h.$ (FLOW) -> N arg0.h.$ (FLOW)
+      arg0.h.f.* (FLOW) -> N arg0.h.f.* (FLOW)
+  [3 L85] r.g = v
+      arg0.h.f.* (FLOW) -> N v1.g.* (FLOW)
+  [4 L86] return r
+      arg0.h.f.* (FLOW) -> N v3.g.g.* (FLOW)
+  [5 L-1] method enter
+      arg0.h.$ (FLOW) -> N arg0.h.$ (FLOW)
+      arg0.h.f.* (FLOW) -> N arg0.h.f.* (FLOW)
+  [6 L-1] method exit
+      arg0.h.$ (FLOW) -> N arg0.h.$ (FLOW)
+      arg0.h.f.* (FLOW) -> N arg0.h.f.* (FLOW)
+      arg0.h.f.* (FLOW) -> N ret.g.g.* (FLOW)
+      arg0.h.f.* (FLOW) -> N v1.g.* (FLOW)
+      arg0.h.f.* (FLOW) -> N v3.g.g.* (FLOW)
+-- facts in copied
+  [0 L90] s = test.samples.bidi.KnownDefectsSample.sourceHF()
+      ZERO -> N ZERO
+  [1 L91] r = test.samples.bidi.KnownDefectsSample.nest(s)
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+  [2 L92] part = r.g
+      ZERO -> N ZERO
+      ZERO -> N v3.g.g.$ (T)
+  [3 L93] test.samples.bidi.KnownDefectsSample.observeHG(part)
+      ZERO -> N ZERO
+      ZERO -> N v5.g.$ (T)
+  [4 L94] return
+      ZERO -> N ZERO
+  [5 L-1] method enter
+      ZERO -> N ZERO
+  [6 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.h.f.$ (T)
+      ZERO -> N v3.g.g.$ (T)
+      ZERO -> N v5.g.$ (T)
+ROW copied ZERO -> N ZERO
+ROW nest arg0.h.f.* (FLOW) -> N ret.g.g.* (FLOW)
+APPLY copied current nest: input N arg0.h.f.$ (T), row arg0.h.f.* (FLOW) -> N ret.g.g.* (FLOW) => N ret.g.g.$ (T)
+APPLY copied same nest: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY copied same observeHG: input N arg0.g.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.g.$ (T)
+NO_EXIT_DEMAND nest arg0.h.* (FLOW) -> N arg0.h.* (FLOW)
+NO_EXIT_DEMAND nest arg0.h.f.* (FLOW) -> N arg0.h.f.* (FLOW)

@@ -1,0 +1,428 @@
+RESULT forever5 end=NO_DEMAND_EDGE run=7 status=COMPLETE report=[]
+
+== run 1 FORWARD limit=1
+BLOCK_START forever5 in=-1 ZERO
+BLOCK_START forever5 in=3 ZERO
+BLOCK_START forever5 in=8 ZERO
+BLOCK_START forever5 in=8 v2.* (FLOW)
+BLOCK_START forever5 in=8 v2.* (T)
+BLOCK_START forever5 in=8 v4.* (FLOW)
+ADDED fill5 N/N ZERO   from forever5:60 ZERO
+ADDED fill5 N/N arg0.* (FLOW)   from forever5:60 v2.* (FLOW)
+ADDED fill5 D/D arg0.* (T)   from forever5:60 v2.* (T)
+ADDED observe D/D arg0.[any] (T)   from forever5:62 ZERO
+ADDED observe N/N ZERO   from forever5:62 ZERO
+ADDED observe D/D arg0.[any] (FLOW)   from forever5:62 v2.* (FLOW)
+ADDED observe D/D arg0.[any] (T)   from forever5:62 v2.* (T)
+ADDED <init> N/N ZERO   from forever5:58 ZERO
+START <init> ZERO
+START fill5 ZERO
+START fill5 arg0.* (FLOW)
+START forever5 ZERO
+START observe ZERO
+START observe arg0.* (FLOW)
+-- facts in forever5
+  [0 L58] x = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L58] x.<init>()
+      ZERO -> N ZERO
+  [2 L58] x = x
+      ZERO -> N ZERO
+  [3 L58] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+  [4 L60] test.samples.bidi.KnownDefectsSample.fill5(%2)
+      ZERO -> N ZERO
+      v2.* (FLOW) -> N v2.* (FLOW)
+      v2.* (T) -> D v2.* (T)
+  [5 L61] x = %2.f
+      ZERO -> D v2.f.[any] (T)
+      ZERO -> N ZERO
+      v2.* (FLOW) -> N v2.* (FLOW)
+      v2.* (T) -> D v2.* (T)
+      v4.* (FLOW) -> N v4.* (FLOW)
+  [6 L62] test.samples.bidi.KnownDefectsSample.observe(%4)
+      ZERO -> D v4.[any] (T)
+      ZERO -> N ZERO
+      v2.* (FLOW) -> D v4.[any] (FLOW)
+      v2.* (T) -> D v4.[any] (T)
+  [7 L62] x = %4
+      ZERO -> D v2.f.[any] (T)
+      ZERO -> D v4.[any] (T)
+      ZERO -> N ZERO
+      v2.* (FLOW) -> D v4.[any] (FLOW)
+      v2.* (FLOW) -> N v2.* (FLOW)
+      v2.* (T) -> D v2.* (T)
+      v2.* (T) -> D v4.[any] (T)
+  [8 L62] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> N ZERO
+-- facts in fill5
+  [0 L33] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in observe
+  [0 L181] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+ROW <init> ZERO -> N ZERO
+ROW fill5 ZERO -> N ZERO
+ROW fill5 arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW observe ZERO -> N ZERO
+ROW observe arg0.* (FLOW) -> N arg0.* (FLOW)
+TARGET forever5 ZERO -> observer (DEMAND)
+BLOCK_HANDOFF forever5 in=3 port=-2 ZERO -> DemandTarget
+BLOCK_HANDOFF forever5 in=8 port=-2 ZERO -> DemandTarget
+BLOCK_HANDOFF forever5 in=8 port=-2 v2.* (T) -> DemandTarget
+BLOCK_ROW forever5 in=-1 out=3 ZERO -> N ZERO
+BLOCK_ROW forever5 in=3 out=8 ZERO -> D v2.[any] (T)
+BLOCK_ROW forever5 in=3 out=8 ZERO -> D v4.[any] (T)
+BLOCK_ROW forever5 in=3 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=8 out=8 ZERO -> D v2.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 ZERO -> D v4.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=8 out=8 v2.* (FLOW) -> D v2.[any] (FLOW)
+BLOCK_ROW forever5 in=8 out=8 v2.* (FLOW) -> D v4.[any] (FLOW)
+BLOCK_ROW forever5 in=8 out=8 v2.* (T) -> D v2.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 v2.* (T) -> D v4.[any] (T)
+BLOCK_TARGET forever5 in=3 ZERO -> DemandTarget
+BLOCK_TARGET forever5 in=8 ZERO -> DemandTarget
+BLOCK_TARGET forever5 in=8 v2.* (T) -> DemandTarget
+APPLY forever5 current fill5: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY forever5 current fill5: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
+APPLY forever5 current observe: input D arg0.[any] (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (FLOW)
+APPLY forever5 current observe: input D arg0.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.[any] (T)
+
+== run 2 BACKWARD limit=1
+BLOCK_CONTROL forever5 in=-2 (PortId(ordinal=3), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL forever5 in=-2 (PortId(ordinal=8), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=-2 (PortId(ordinal=8), PairedDemand(entry=Target, exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=3), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=3), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(4), path=[], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_PAIR forever5 in=8 out=8 (entry v2.[any] (FLOW); exit v2.* (FLOW))
+BLOCK_PAIR forever5 in=8 out=8 (entry v2.[any] (T); exit v2.* (T))
+BLOCK_PAIR forever5 in=8 out=8 (entry v4.[any] (FLOW); exit v2.* (FLOW))
+BLOCK_PAIR forever5 in=8 out=8 (entry v4.[any] (T); exit v2.* (T))
+BLOCK_START forever5 in=14 ZERO
+BLOCK_START forever5 in=15 ZERO
+BLOCK_START forever5 in=16 ZERO
+BLOCK_START forever5 in=17 ZERO
+BLOCK_START forever5 in=18 ZERO
+BLOCK_START forever5 in=8 ZERO
+BLOCK_START forever5 in=8 v2.$ (FLOW)
+BLOCK_START forever5 in=8 v2.f.$ (T)
+BLOCK_START forever5 in=8 v2.f.* (T)
+START forever5 ZERO
+-- facts in forever5
+  [4 L60] test.samples.bidi.KnownDefectsSample.fill5(%2)
+      ZERO -> N ZERO
+      ZERO -> N v2.f.$ (T)
+      v2.$ (FLOW) -> N v2.f.$ (FLOW)
+      v2.f.$ (T) -> D v2.f.[any] (T)
+      v2.f.* (T) -> D v2.f.[any] (T)
+  [5 L61] x = %2.f
+      ZERO -> N ZERO
+      ZERO -> N v4.$ (T)
+      v2.$ (FLOW) -> N v4.$ (FLOW)
+      v2.f.$ (T) -> N v4.f.$ (T)
+      v2.f.* (T) -> D v4.f.* (T)
+  [6 L62] test.samples.bidi.KnownDefectsSample.observe(%4)
+      ZERO -> N ZERO
+      v2.$ (FLOW) -> N v4.$ (FLOW)
+      v2.f.$ (T) -> N v4.f.$ (T)
+      v2.f.* (T) -> D v4.f.* (T)
+  [7 L62] x = %4
+      ZERO -> N ZERO
+      v2.$ (FLOW) -> N v2.$ (FLOW)
+      v2.f.$ (T) -> N v2.f.$ (T)
+      v2.f.* (T) -> D v2.f.* (T)
+  [8 L62] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW forever5 ZERO -> N ZERO
+TARGET forever5 ZERO -> observer (DEMAND)
+HANDOFF forever5 ZERO -> N ZERO
+BLOCK_HANDOFF forever5 in=8 port=-1 v2.f.$ (T) -> DemandTarget
+BLOCK_HANDOFF forever5 in=8 port=-1 v2.f.* (T) -> DemandTarget
+BLOCK_ROW forever5 in=14 out=3 ZERO -> N ZERO
+BLOCK_ROW forever5 in=14 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=15 out=3 ZERO -> N ZERO
+BLOCK_ROW forever5 in=15 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=16 out=3 ZERO -> N ZERO
+BLOCK_ROW forever5 in=16 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=16 out=8 ZERO -> N v2.f.$ (T)
+BLOCK_ROW forever5 in=17 out=3 ZERO -> N ZERO
+BLOCK_ROW forever5 in=17 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=17 out=8 ZERO -> N v2.f.$ (T)
+BLOCK_ROW forever5 in=18 out=3 ZERO -> N ZERO
+BLOCK_ROW forever5 in=18 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=18 out=8 ZERO -> N v2.f.$ (T)
+BLOCK_ROW forever5 in=8 out=3 ZERO -> N ZERO
+BLOCK_ROW forever5 in=8 out=3 v2.f.$ (T) -> D ZERO
+BLOCK_ROW forever5 in=8 out=3 v2.f.* (T) -> D ZERO
+BLOCK_ROW forever5 in=8 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=8 out=8 ZERO -> N v2.f.$ (T)
+BLOCK_ROW forever5 in=8 out=8 v2.* (FLOW) -> N v2.f.* (FLOW)
+BLOCK_ROW forever5 in=8 out=8 v2.f.$ (T) -> D ZERO
+BLOCK_ROW forever5 in=8 out=8 v2.f.$ (T) -> D v2.f.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 v2.f.* (T) -> D ZERO
+BLOCK_ROW forever5 in=8 out=8 v2.f.* (T) -> D v2.f.[any] (T)
+BLOCK_TARGET forever5 in=8 v2.f.$ (T) -> DemandTarget
+BLOCK_TARGET forever5 in=8 v2.f.* (T) -> DemandTarget
+APPLY forever5 opposite fill5: input D arg0.f.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.[any] (T)
+APPLY forever5 opposite fill5: input N arg0.f.$ (FLOW), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (FLOW)
+APPLY forever5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY forever5 opposite observe: input D arg0.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.* (T)
+APPLY forever5 opposite observe: input N arg0.$ (FLOW), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.$ (FLOW)
+APPLY forever5 opposite observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+NO_EXIT_DEMAND forever5 ZERO -> N v2.f.$ (T)
+NO_EXIT_DEMAND forever5 v2.* (FLOW) -> N v2.f.* (FLOW)
+NO_EXIT_DEMAND forever5 v2.f.$ (T) -> D v2.f.[any] (T)
+NO_EXIT_DEMAND forever5 v2.f.* (T) -> D v2.f.[any] (T)
+SOURCE_HIT forever5:60 ZERO -> arg0.f.f.f.f.f.$ (T)
+
+== run 3 FORWARD limit=2
+BLOCK_CONTROL forever5 in=-1 (PortId(ordinal=8), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=-1 (PortId(ordinal=8), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=14), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=16), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=17), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=18), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=14), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=15), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=16), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=16), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=17), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=17), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=18), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=18), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Zero))
+BLOCK_PAIR forever5 in=8 out=8 (entry v2.f.[any] (T); exit v2.f.$ (T))
+BLOCK_PAIR forever5 in=8 out=8 (entry v2.f.[any] (T); exit v2.f.* (T))
+BLOCK_START forever5 in=3 ZERO
+BLOCK_START forever5 in=8 ZERO
+BLOCK_START forever5 in=8 v2.f.$ (T)
+BLOCK_START forever5 in=8 v2.f.* (T)
+START forever5 ZERO
+-- facts in forever5
+  [4 L60] test.samples.bidi.KnownDefectsSample.fill5(%2)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v2.f.$ (T)
+      v2.f.* (T) -> D v2.f.* (T)
+  [5 L61] x = %2.f
+      ZERO -> D v2.f.f.[any] (T)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v2.f.$ (T)
+      v2.f.* (T) -> D v2.f.* (T)
+  [6 L62] test.samples.bidi.KnownDefectsSample.observe(%4)
+      ZERO -> D v4.f.[any] (T)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v4.$ (T)
+      v2.f.* (T) -> D v4.* (T)
+  [7 L62] x = %4
+      ZERO -> D v2.f.f.[any] (T)
+      ZERO -> D v4.f.[any] (T)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v2.f.$ (T)
+      v2.f.$ (T) -> D v4.$ (T)
+      v2.f.* (T) -> D v2.f.* (T)
+      v2.f.* (T) -> D v4.* (T)
+  [8 L62] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+TARGET forever5 ZERO -> observer (DEMAND)
+BLOCK_HANDOFF forever5 in=8 port=-2 v2.f.$ (T) -> DemandTarget
+BLOCK_ROW forever5 in=3 out=8 ZERO -> D v2.f.$ (T)
+BLOCK_ROW forever5 in=3 out=8 ZERO -> D v2.f.[any] (T)
+BLOCK_ROW forever5 in=3 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=8 out=8 ZERO -> D v2.f.$ (T)
+BLOCK_ROW forever5 in=8 out=8 ZERO -> D v2.f.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 ZERO -> N ZERO
+BLOCK_ROW forever5 in=8 out=8 v2.f.* (T) -> D v2.* (T)
+BLOCK_TARGET forever5 in=8 v2.f.$ (T) -> DemandTarget
+BLOCK_TARGET forever5 in=8 v2.f.* (T) -> DemandTarget
+APPLY forever5 same fill5: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY forever5 same fill5: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+APPLY forever5 same observe: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY forever5 same observe: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY forever5 same observe: input D arg0.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.[any] (T)
+NO_EXIT_DEMAND forever5 ZERO -> D v4.f.[any] (T)
+NO_EXIT_DEMAND forever5 v2.f.$ (T) -> D v2.$ (T)
+NO_EXIT_DEMAND forever5 v2.f.$ (T) -> D v4.$ (T)
+NO_EXIT_DEMAND forever5 v2.f.* (T) -> D v4.* (T)
+
+== run 4 BACKWARD limit=3
+BLOCK_CONTROL forever5 in=-2 (PortId(ordinal=8), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=3), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_PAIR forever5 in=8 out=8 (entry v2.* (T); exit v2.f.* (T))
+BLOCK_START forever5 in=14 ZERO
+BLOCK_START forever5 in=15 ZERO
+BLOCK_START forever5 in=16 ZERO
+BLOCK_START forever5 in=17 ZERO
+BLOCK_START forever5 in=18 ZERO
+BLOCK_START forever5 in=8 v2.f.$ (T)
+BLOCK_START forever5 in=8 v2.f.* (T)
+BLOCK_START forever5 in=8 v2.f.f.$ (T)
+BLOCK_START forever5 in=8 v2.f.f.* (T)
+START forever5 ZERO
+-- facts in forever5
+  [4 L60] test.samples.bidi.KnownDefectsSample.fill5(%2)
+      ZERO -> N ZERO
+      ZERO -> N v2.f.$ (T)
+      v2.f.$ (T) -> N v2.f.f.$ (T)
+      v2.f.* (T) -> D v2.f.f.* (T)
+      v2.f.f.$ (T) -> N v2.f.f.f.$ (T)
+      v2.f.f.* (T) -> D v2.f.f.f.* (T)
+  [5 L61] x = %2.f
+      ZERO -> N ZERO
+      ZERO -> N v4.$ (T)
+      v2.f.$ (T) -> N v4.f.$ (T)
+      v2.f.* (T) -> D v4.f.* (T)
+      v2.f.f.$ (T) -> N v4.f.f.$ (T)
+      v2.f.f.* (T) -> D v4.f.f.* (T)
+  [6 L62] test.samples.bidi.KnownDefectsSample.observe(%4)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> N v4.f.$ (T)
+      v2.f.* (T) -> D v4.f.* (T)
+      v2.f.f.$ (T) -> N v4.f.f.$ (T)
+      v2.f.f.* (T) -> D v4.f.f.* (T)
+  [7 L62] x = %4
+      ZERO -> N ZERO
+      v2.f.$ (T) -> N v2.f.$ (T)
+      v2.f.* (T) -> D v2.f.* (T)
+      v2.f.f.$ (T) -> N v2.f.f.$ (T)
+      v2.f.f.* (T) -> D v2.f.f.* (T)
+  [8 L62] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+TARGET forever5 ZERO -> observer (DEMAND)
+BLOCK_HANDOFF forever5 in=8 port=-1 v2.f.* (T) -> DemandTarget
+BLOCK_HANDOFF forever5 in=8 port=-1 v2.f.f.* (T) -> DemandTarget
+BLOCK_ROW forever5 in=16 out=8 ZERO -> N v2.f.$ (T)
+BLOCK_ROW forever5 in=17 out=8 ZERO -> N v2.f.$ (T)
+BLOCK_ROW forever5 in=18 out=8 ZERO -> N v2.f.$ (T)
+BLOCK_ROW forever5 in=8 out=3 v2.f.* (T) -> D ZERO
+BLOCK_ROW forever5 in=8 out=3 v2.f.f.* (T) -> D ZERO
+BLOCK_ROW forever5 in=8 out=8 v2.f.$ (T) -> N v2.f.f.$ (T)
+BLOCK_ROW forever5 in=8 out=8 v2.f.* (T) -> D ZERO
+BLOCK_ROW forever5 in=8 out=8 v2.f.* (T) -> D v2.f.f.* (T)
+BLOCK_ROW forever5 in=8 out=8 v2.f.f.* (T) -> D ZERO
+BLOCK_TARGET forever5 in=8 v2.f.* (T) -> DemandTarget
+BLOCK_TARGET forever5 in=8 v2.f.f.* (T) -> DemandTarget
+APPLY forever5 block-same in=8 out=8: input D v2.f.f.[any] (T), row v2.* (FLOW) => N v2.f.* (FLOW)
+APPLY forever5 block-same in=8 out=8: input N v2.f.$ (T), row v2.* (FLOW) => N v2.f.* (FLOW)
+APPLY forever5 block-same in=8 out=8: input N v2.f.f.$ (T), row v2.* (FLOW) => N v2.f.* (FLOW)
+APPLY forever5 opposite fill5: input D arg0.f.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.* (T)
+APPLY forever5 opposite fill5: input D arg0.f.f.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.f.* (T)
+APPLY forever5 opposite fill5: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY forever5 opposite fill5: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+APPLY forever5 opposite fill5: input N arg0.f.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.f.$ (T)
+APPLY forever5 opposite observe: input D arg0.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.* (T)
+APPLY forever5 opposite observe: input D arg0.f.f.* (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.f.f.* (T)
+APPLY forever5 opposite observe: input N arg0.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY forever5 opposite observe: input N arg0.f.f.$ (T), row arg0.* (FLOW) -> arg0.* (FLOW) => N arg0.f.f.$ (T)
+NO_EXIT_DEMAND forever5 ZERO -> N ZERO
+NO_EXIT_DEMAND forever5 ZERO -> N v2.f.$ (T)
+NO_EXIT_DEMAND forever5 v2.f.$ (T) -> N v2.f.f.$ (T)
+NO_EXIT_DEMAND forever5 v2.f.* (T) -> D v2.f.f.* (T)
+NO_EXIT_DEMAND forever5 v2.f.f.$ (T) -> N v2.f.f.f.$ (T)
+NO_EXIT_DEMAND forever5 v2.f.f.* (T) -> D v2.f.f.f.* (T)
+SOURCE_HIT forever5:60 ZERO -> arg0.f.f.f.f.f.$ (T)
+
+== run 5 FORWARD limit=4
+BLOCK_CONTROL forever5 in=-1 (PortId(ordinal=8), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=-1 (PortId(ordinal=8), PairedDemand(entry=Target, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=3 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=16), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=17), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=18), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=EXACT, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0, 0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Zero, exit=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0], tail=STAR, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty))))
+BLOCK_PAIR forever5 in=8 out=8 (entry v2.f.f.* (T); exit v2.f.* (T))
+BLOCK_START forever5 in=3 ZERO
+BLOCK_START forever5 in=8 ZERO
+BLOCK_START forever5 in=8 v2.f.$ (T)
+BLOCK_START forever5 in=8 v2.f.f.* (T)
+START forever5 ZERO
+-- facts in forever5
+  [4 L60] test.samples.bidi.KnownDefectsSample.fill5(%2)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v2.f.$ (T)
+      v2.f.f.* (T) -> D v2.f.f.* (T)
+  [5 L61] x = %2.f
+      ZERO -> D v2.f.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v2.f.$ (T)
+      v2.f.f.* (T) -> D v2.f.f.* (T)
+  [6 L62] test.samples.bidi.KnownDefectsSample.observe(%4)
+      ZERO -> D v4.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v4.$ (T)
+      v2.f.f.* (T) -> D v4.f.* (T)
+  [7 L62] x = %4
+      ZERO -> D v2.f.f.f.f.[any] (T)
+      ZERO -> D v4.f.f.f.[any] (T)
+      ZERO -> N ZERO
+      v2.f.$ (T) -> D v2.f.$ (T)
+      v2.f.$ (T) -> D v4.$ (T)
+      v2.f.f.* (T) -> D v2.f.f.* (T)
+      v2.f.f.* (T) -> D v4.f.* (T)
+  [8 L62] goto JIRInstRef(index=4)
+      ZERO -> N ZERO
+BLOCK_ROW forever5 in=3 out=8 ZERO -> D v2.f.f.[any] (T)
+BLOCK_ROW forever5 in=3 out=8 ZERO -> D v2.f.f.f.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 ZERO -> D v2.f.f.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 ZERO -> D v2.f.f.f.[any] (T)
+BLOCK_ROW forever5 in=8 out=8 v2.f.f.* (T) -> D v2.f.* (T)
+BLOCK_TARGET forever5 in=8 v2.f.$ (T) -> DemandTarget
+APPLY forever5 same fill5: input D arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.$ (T)
+APPLY forever5 same fill5: input D arg0.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.* (T)
+APPLY forever5 same observe: input D arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.$ (T)
+APPLY forever5 same observe: input D arg0.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.* (T)
+APPLY forever5 same observe: input D arg0.f.f.f.[any] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.f.f.f.[any] (T)
+NO_EXIT_DEMAND forever5 ZERO -> D v4.f.f.f.[any] (T)
+NO_EXIT_DEMAND forever5 ZERO -> N ZERO
+NO_EXIT_DEMAND forever5 v2.f.$ (T) -> D v2.$ (T)
+NO_EXIT_DEMAND forever5 v2.f.$ (T) -> D v4.$ (T)
+NO_EXIT_DEMAND forever5 v2.f.f.* (T) -> D v4.f.* (T)
+
+== run 6 BACKWARD limit=5
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=3), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=3), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0, 0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_CONTROL forever5 in=8 (PortId(ordinal=8), PairedDemand(entry=Data(pattern=Pattern(fact=PathFact(base=var(2), path=[0, 0], tail=ANY, mark=Concrete(mark=TaintMark(id=1))), exclusion=Empty)), exit=Zero))
+BLOCK_PAIR forever5 in=8 out=8 (entry v2.f.* (T); exit v2.f.f.* (T))
+
+== run 7 FORWARD limit=6

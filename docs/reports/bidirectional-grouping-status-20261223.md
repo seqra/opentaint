@@ -1,6 +1,6 @@
 # Can we group dataflow facts safely?
 
-23 December 2026 · Updated after the fix of the STAR entry
+23 December 2026 · Updated on 24 December
 
 **Keep grouping off.** In a Stirling-PDF replay, grouping cut the
 sixth run from 107.50 to 29.20 seconds. It also loses confirmed
@@ -8,12 +8,14 @@ results. The [counterexample](bidirectional-grouping-jvm-20261223/README.md)
 is now a compiled Java program with legal rules, analyzed through the
 real JVM interpreter.
 
-**The cause of the known losses is fixed.** Behind this counterexample was
-a defect of the engine that did not need grouping. After an exact cleaner,
-C2 did not start facts below a concrete STAR entry. Grouping removed the
-extra rows that sometimes hid the defect. [Rule RT1 and a change of the
-hand-off cover](bidirectional-star-entry-region-20261223.md#3-the-fix) fix it. With them, grouping
-loses no result in the known programs and in 1,037 new generated programs.
+**The cause of the known losses is known, and it is not fixed.** Behind this
+counterexample is a defect of the engine that does not need grouping. After
+an exact cleaner, C2 does not start facts below a concrete STAR entry.
+Grouping removes the extra rows that sometimes hide the defect. Two rules
+are [proposed for review](../../spec/star-entry-region.md). They were in the
+branch for one day, without approval, and are withdrawn. With the
+[prototype](bidirectional-star-entry-region-20261223.md#3-the-prototype-rules), grouping
+lost no result in the known programs and in 1,037 new generated programs.
 The [remaining steps](#next-steps) are open.
 
 **Stirling-PDF has the same trigger.** The engine generates an exact cleaner
@@ -108,9 +110,8 @@ launch used a different F5 state, so the counts apply to that launch.
 
 ### A parent can cover the copy and still fail to start the next run
 
-> **Fixed by [RT1](bidirectional-star-entry-region-20261223.md#3-the-fix).** The
-> parent entry `arg.*` now starts `arg.value.$`. The text below describes the
-> engine before the fix.
+> **Open.** The proposed rule [RT1](../../spec/star-entry-region.md) starts
+> `arg.value.$` at the parent entry `arg.*`. The engine does not have it.
 
 The [local subsumption proof](bidirectional-subsumption-across-runs-20261223.md#1-which-invariant-fails)
 holds for the tested parent and child. The parent copies every suffix
@@ -187,13 +188,14 @@ That is an exact cleaner. A replay of runs 6 to 11 shows that each removed
 row is [inside a row that stays](bidirectional-star-entry-region-20261223.md#4-why-stirling-pdf-lost-no-finding).
 All chains end with the same 33 confirmed findings.
 
-**The fix.** RT1 gives a concrete STAR entry the starts of an `[any]` entry.
+**The proposal.** RT1 gives a concrete STAR entry the starts of an `[any]` entry.
 The earlier experiments below did not cover all cases, or did not converge.
 RT1 covers all cases of the search. Alone it does not converge on OWASP
 Benchmark. The [second rule](bidirectional-star-entry-region-20261223.md#rule-2-the-hand-off-cover-for-protected-rows)
-removes the repeated demand: a NORMAL row now covers a DEMAND row at the
+removes the repeated demand: a NORMAL row covers a DEMAND row at the
 hand-off also when a mark reset protects both. Each acyclic test that
-converged before still converges.
+converges today converged with both rules. [This is measured, not
+proved](../../spec/star-entry-region.md#6-convergence-not-proved).
 
 **The earlier experiments.** Allowing exact descendants
 at C2 and C5 required [separate handoff keys for STAR and EXACT](bidirectional-star-grouping-20261223.md#can-the-parent-alone-serve-the-original-example).
@@ -219,17 +221,17 @@ shape of that test. I found no program with JVM rule forms that needs it.
 
 ### Next steps
 
-1. **Repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
-   on the corrected engine**: demand payloads, report identities and
-   multiplicity, wall time and peak memory. The counterexamples of this report
-   no longer apply, but whole-project time and memory with grouping are not
-   measured.
-2. **Land the FLOW publication fix with grouping.** It is independent of RT1.
-3. **Do not land the November cleaner repair.** RT1 closes its case and the
-   cases that it does not close.
+1. **Decide on the [proposal for the STAR entry](../../spec/star-entry-region.md).**
+   Until this defect is fixed, grouping can lose a confirmed result.
+2. If it is fixed, repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
+   on the corrected engine: demand payloads, report identities and
+   multiplicity, wall time and peak memory. Whole-project time and memory with
+   grouping are not measured.
+3. The FLOW publication fix is independent of RT1. It belongs to a proposal for
+   grouping. The November cleaner repair does not close all cases of the defect.
 4. Decide if a result that moves from confirmed to provisional at F11 is
    acceptable. Grouping can still delay a result.
-5. Fix the [four other defects](bidirectional-star-entry-region-20261223.md#6-four-other-defects).
+5. Decide on the [five other defects](../design/known-defects-trace-20261224.md).
    All occur without grouping.
 
 An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)

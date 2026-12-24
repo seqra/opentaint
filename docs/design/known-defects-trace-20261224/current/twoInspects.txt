@@ -1,0 +1,1765 @@
+RESULT twoInspects end=POLICY run=15 status=COMPLETE report=[observeH:confirmed, observeHFF:confirmed]
+
+== run 1 FORWARD limit=1
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED deep N/N arg0.h.$ (T)   from inspect:143 arg0.$ (T)
+ADDED deep N/N arg0.h.* (FLOW)   from inspect:143 arg0.* (FLOW)
+ADDED deep D/D arg0.h.* (T)   from inspect:143 arg0.* (T)
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+ADDED observeH N/N ZERO   from inspect:144 ZERO
+ADDED observeH N/N arg0.h.$ (T)   from inspect:144 arg0.$ (T)
+ADDED observeH N/N arg0.h.* (FLOW)   from inspect:144 arg0.* (FLOW)
+ADDED observeH D/D arg0.h.* (T)   from inspect:144 arg0.* (T)
+ADDED observeHFF N/N ZERO   from deep:148 ZERO
+ADDED observeHFF N/N arg0.* (FLOW)   from deep:148 arg0.* (FLOW)
+ADDED observeHFF D/D arg0.* (T)   from deep:148 arg0.* (T)
+ADDED sourceAny N/N ZERO   from twoInspects:152 ZERO
+ADDED <init> N/N ZERO   from inspect:141 ZERO
+ADDED <init> N/N ZERO   from sourceAny:138 ZERO
+ADDED <init> N/N ZERO   from twoInspects:154 ZERO
+START <init> ZERO
+START deep ZERO
+START deep arg0.* (FLOW)
+START deep arg0.* (T)
+START inspect ZERO
+START inspect arg0.$ (T)
+START inspect arg0.* (FLOW)
+START inspect arg0.* (T)
+START observeH ZERO
+START observeH arg0.* (FLOW)
+START observeHFF ZERO
+START observeHFF arg0.* (FLOW)
+START sourceAny ZERO
+START twoInspects ZERO
+-- facts in sourceAny
+  [0 L138] %0 = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L138] %0.<init>()
+      ZERO -> N ZERO
+  [2 L138] return %0
+      ZERO -> N ZERO
+  [3 L-1] method enter
+      ZERO -> N ZERO
+  [4 L-1] method exit
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [3 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> N ZERO
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.* (FLOW) -> N v1.h.* (FLOW)
+      arg0.* (T) -> D v1.h.* (T)
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.* (FLOW) -> N v1.h.* (FLOW)
+      arg0.* (T) -> D v1.h.* (T)
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> N ZERO
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+  [10 L-1] method exit
+      ZERO -> N ZERO
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+      arg0.* (FLOW) -> N v1.h.* (FLOW)
+      arg0.* (T) -> D arg0.* (T)
+      arg0.* (T) -> D v1.h.* (T)
+-- facts in <init>
+  [0 L5] this.<init>()
+      ZERO -> N ZERO
+  [1 L5] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in observeH
+  [0 L189] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+-- facts in observeHFF
+  [0 L191] return
+      ZERO -> N ZERO
+  [1 L-1] method enter
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+  [2 L-1] method exit
+      ZERO -> N ZERO
+      arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW <init> ZERO -> N ZERO
+ROW deep ZERO -> N ZERO
+ROW deep arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW inspect ZERO -> N ZERO
+ROW inspect arg0.$ (T) -> N arg0.$ (T)
+ROW inspect arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW observeH ZERO -> N ZERO
+ROW observeH arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW observeHFF ZERO -> N ZERO
+ROW observeHFF arg0.* (FLOW) -> N arg0.* (FLOW)
+ROW sourceAny ZERO -> N ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.* (T) -> observer (DEMAND)
+TARGET inspect arg0.$ (T) -> observeH
+TARGET inspect arg0.$ (T) -> observer (DEMAND)
+TARGET inspect arg0.* (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observeH
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep current observeHFF: input D arg0.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.* (T)
+APPLY deep current observeHFF: input N arg0.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.* (FLOW)
+APPLY inspect current deep: input D arg0.h.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.* (T)
+APPLY inspect current deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect current deep: input N arg0.h.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.* (FLOW)
+APPLY inspect current observeH: input D arg0.h.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.* (T)
+APPLY inspect current observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect current observeH: input N arg0.h.* (FLOW), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.* (FLOW)
+APPLY twoInspects current inspect: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects current inspect: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects current inspect: input N arg0.$ (T), N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects current inspect: input N arg0.f.$ (T), N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects current inspect: input N arg0.f.$ (T), N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+COVERED deep arg0.* (T) -> D arg0.* (T)
+COVERED inspect arg0.* (T) -> D arg0.* (T)
+
+== run 2 BACKWARD limit=1
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+START deep ZERO
+START inspect ZERO
+START twoInspects ZERO
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> N ZERO
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> N ZERO
+  [10 L-1] method exit
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+  [9 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> D arg0.h.[any] (T)
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+  [4 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW deep ZERO -> D arg0.h.[any] (T)
+ROW inspect ZERO -> D arg0.[any] (T)
+ROW twoInspects ZERO -> D ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET twoInspects ZERO -> observer (DEMAND)
+HANDOFF deep ZERO -> D arg0.h.[any] (T)
+HANDOFF inspect ZERO -> D arg0.[any] (T)
+HANDOFF twoInspects ZERO -> D ZERO
+HANDOFF twoInspects ZERO -> N ZERO
+APPLY inspect current deep: input N ZERO, row ZERO -> D arg0.h.[any] (T) => D arg0.h.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.$ (T) -> arg0.$ (T) => D arg0.$ (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
+COVERED inspect ZERO -> D arg0.$ (T)
+NO_EXIT_DEMAND deep ZERO -> N ZERO
+NO_EXIT_DEMAND inspect ZERO -> N ZERO
+SOURCE_HIT twoInspects:152 ZERO -> ret.$ (T)
+SOURCE_HIT twoInspects:152 ZERO -> ret.[any-taint] (T)
+
+== run 3 FORWARD limit=2
+ADDED deep N/N arg0.h.[any-taint] (T)   from inspect:143 arg0.[any-taint] (T)
+ADDED deep N/N arg0.h.$ (T)   from inspect:143 arg0.$ (T)
+ADDED deep N/N arg0.h.f.$ (T)   from inspect:143 arg0.f.$ (T)
+ADDED deep D/D arg0.h.f.* (T)   from inspect:143 arg0.f.* (T)
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+START deep arg0.h.$ (T)
+START deep arg0.h.[any-taint] (T)
+START deep arg0.h.f.$ (T)
+START deep arg0.h.f.* (T)
+START inspect arg0.$ (T)
+START inspect arg0.[any-taint] (T)
+START inspect arg0.f.$ (T)
+START inspect arg0.f.* (T)
+START twoInspects ZERO
+-- facts in inspect
+  [2 L142] w.h = a
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+  [9 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+  [10 L-1] method exit
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      arg0.h.$ (T) -> N arg0.h.$ (T)
+      arg0.h.[any-taint] (T) -> N arg0.h.[any-taint] (T)
+      arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+      arg0.h.f.* (T) -> D arg0.h.f.* (T)
+  [2 L-1] method enter
+      arg0.h.$ (T) -> N arg0.h.$ (T)
+      arg0.h.[any-taint] (T) -> N arg0.h.[any-taint] (T)
+      arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+      arg0.h.f.* (T) -> D arg0.h.f.* (T)
+  [3 L-1] method exit
+      arg0.h.$ (T) -> N arg0.h.$ (T)
+      arg0.h.[any-taint] (T) -> N arg0.h.[any-taint] (T)
+      arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+      arg0.h.f.* (T) -> D arg0.h.f.* (T)
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.h.[any-taint] (T) -> observeHFF
+TARGET deep arg0.h.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.[any-taint] (T) -> observeH
+TARGET inspect arg0.[any-taint] (T) -> observeHFF
+TARGET inspect arg0.[any-taint] (T) -> observer (DEMAND)
+TARGET inspect arg0.f.$ (T) -> observeH
+TARGET inspect arg0.f.$ (T) -> observer (DEMAND)
+TARGET inspect arg0.f.* (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observeHFF
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep same observeHFF: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY deep same observeHFF: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY deep same observeHFF: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY deep same observeHFF: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same deep: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same deep: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same deep: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same observeH: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same observeH: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.$ (T) -> N arg0.h.$ (T)
+NO_EXIT_DEMAND deep arg0.h.[any-taint] (T) -> N arg0.h.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.f.$ (T) -> N arg0.h.f.$ (T)
+NO_EXIT_DEMAND deep arg0.h.f.* (T) -> D arg0.h.f.* (T)
+NO_EXIT_DEMAND inspect arg0.$ (T) -> N arg0.$ (T)
+NO_EXIT_DEMAND inspect arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND inspect arg0.f.* (T) -> D arg0.f.* (T)
+
+== run 4 BACKWARD limit=3
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+START deep ZERO
+START inspect ZERO
+START twoInspects ZERO
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v1.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> N ZERO
+  [10 L-1] method exit
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+  [9 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> D arg0.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+  [4 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW deep ZERO -> D arg0.h.f.f.[any] (T)
+ROW inspect ZERO -> D arg0.[any] (T)
+ROW inspect ZERO -> D arg0.f.[any] (T)
+ROW twoInspects ZERO -> D ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET twoInspects ZERO -> observer (DEMAND)
+HANDOFF deep ZERO -> D arg0.h.f.f.[any] (T)
+HANDOFF inspect ZERO -> D arg0.[any] (T)
+HANDOFF inspect ZERO -> D arg0.f.[any] (T)
+HANDOFF twoInspects ZERO -> D ZERO
+HANDOFF twoInspects ZERO -> N ZERO
+APPLY inspect current deep: input N ZERO, row ZERO -> D arg0.h.f.f.[any] (T) => D arg0.h.f.f.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.$ (T) -> arg0.$ (T) => D arg0.$ (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
+COVERED inspect ZERO -> D arg0.f.$ (T)
+COVERED inspect ZERO -> D arg0.f.[any] (T)
+COVERED inspect ZERO -> D arg0.f.f.[any] (T)
+NO_EXIT_DEMAND deep ZERO -> N ZERO
+NO_EXIT_DEMAND inspect ZERO -> N ZERO
+SOURCE_HIT twoInspects:152 ZERO -> ret.$ (T)
+SOURCE_HIT twoInspects:152 ZERO -> ret.[any-taint] (T)
+
+== run 5 FORWARD limit=4
+ADDED deep N/N arg0.h.[any-taint] (T)   from inspect:143 arg0.[any-taint] (T)
+ADDED deep N/N arg0.h.f.[any-taint] (T)   from inspect:143 arg0.f.[any-taint] (T)
+ADDED deep D/D arg0.h.f.* (T)   from inspect:143 arg0.f.* (T)
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+START deep arg0.h.f.f.* (T)
+START deep arg0.h.f.f.[any-taint] (T)
+START inspect arg0.$ (T)
+START inspect arg0.[any-taint] (T)
+START inspect arg0.f.$ (T)
+START inspect arg0.f.* (T)
+START inspect arg0.f.[any-taint] (T)
+START twoInspects ZERO
+-- facts in inspect
+  [2 L142] w.h = a
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [9 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [10 L-1] method exit
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [2 L-1] method enter
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [3 L-1] method exit
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.h.f.f.* (T) -> observer (DEMAND)
+TARGET deep arg0.h.f.f.[any-taint] (T) -> observeHFF
+TARGET inspect arg0.[any-taint] (T) -> observer (DEMAND)
+TARGET inspect arg0.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.f.[any-taint] (T) -> observeH
+TARGET inspect arg0.f.[any-taint] (T) -> observeHFF
+TARGET inspect arg0.f.[any-taint] (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep same observeHFF: input D arg0.h.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.f.* (T)
+APPLY deep same observeHFF: input N arg0.h.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.f.[any-taint] (T)
+APPLY inspect same deep: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same deep: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same deep: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same deep: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY inspect same observeH: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same observeH: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same observeH: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.$ (T) -> N arg0.$ (T)
+NO_EXIT_DEMAND inspect arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND inspect arg0.f.* (T) -> D arg0.f.* (T)
+NO_EXIT_DEMAND inspect arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+
+== run 6 BACKWARD limit=5
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+START deep ZERO
+START inspect ZERO
+START twoInspects ZERO
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v1.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> N ZERO
+  [10 L-1] method exit
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+  [9 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> D arg0.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+  [4 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW deep ZERO -> D arg0.h.f.f.[any] (T)
+ROW inspect ZERO -> D arg0.[any] (T)
+ROW inspect ZERO -> D arg0.f.[any] (T)
+ROW twoInspects ZERO -> D ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET twoInspects ZERO -> observer (DEMAND)
+HANDOFF deep ZERO -> D arg0.h.f.f.[any] (T)
+HANDOFF inspect ZERO -> D arg0.[any] (T)
+HANDOFF inspect ZERO -> D arg0.f.[any] (T)
+HANDOFF twoInspects ZERO -> D ZERO
+HANDOFF twoInspects ZERO -> N ZERO
+APPLY inspect current deep: input N ZERO, row ZERO -> D arg0.h.f.f.[any] (T) => D arg0.h.f.f.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.$ (T) -> arg0.$ (T) => D arg0.$ (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
+COVERED inspect ZERO -> D arg0.f.[any] (T)
+COVERED inspect ZERO -> D arg0.f.f.[any] (T)
+NO_EXIT_DEMAND deep ZERO -> N ZERO
+NO_EXIT_DEMAND inspect ZERO -> N ZERO
+SOURCE_HIT twoInspects:152 ZERO -> ret.$ (T)
+SOURCE_HIT twoInspects:152 ZERO -> ret.[any-taint] (T)
+
+== run 7 FORWARD limit=6
+ADDED deep N/N arg0.h.[any-taint] (T)   from inspect:143 arg0.[any-taint] (T)
+ADDED deep N/N arg0.h.f.[any-taint] (T)   from inspect:143 arg0.f.[any-taint] (T)
+ADDED deep D/D arg0.h.f.* (T)   from inspect:143 arg0.f.* (T)
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+START deep arg0.h.f.f.* (T)
+START deep arg0.h.f.f.[any-taint] (T)
+START inspect arg0.$ (T)
+START inspect arg0.[any-taint] (T)
+START inspect arg0.f.$ (T)
+START inspect arg0.f.* (T)
+START inspect arg0.f.[any-taint] (T)
+START twoInspects ZERO
+-- facts in inspect
+  [2 L142] w.h = a
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [9 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [10 L-1] method exit
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [2 L-1] method enter
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [3 L-1] method exit
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.h.f.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.[any-taint] (T) -> observer (DEMAND)
+TARGET inspect arg0.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.f.[any-taint] (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep same observeHFF: input D arg0.h.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.f.* (T)
+APPLY deep same observeHFF: input N arg0.h.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.f.[any-taint] (T)
+APPLY inspect same deep: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same deep: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same deep: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same deep: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY inspect same observeH: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same observeH: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same observeH: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.$ (T) -> N arg0.$ (T)
+NO_EXIT_DEMAND inspect arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND inspect arg0.f.* (T) -> D arg0.f.* (T)
+NO_EXIT_DEMAND inspect arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+
+== run 8 BACKWARD limit=7
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+START deep ZERO
+START inspect ZERO
+START twoInspects ZERO
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v1.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> N ZERO
+  [10 L-1] method exit
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+  [9 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> D arg0.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+  [4 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW deep ZERO -> D arg0.h.f.f.[any] (T)
+ROW inspect ZERO -> D arg0.[any] (T)
+ROW inspect ZERO -> D arg0.f.[any] (T)
+ROW twoInspects ZERO -> D ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET twoInspects ZERO -> observer (DEMAND)
+HANDOFF deep ZERO -> D arg0.h.f.f.[any] (T)
+HANDOFF inspect ZERO -> D arg0.[any] (T)
+HANDOFF inspect ZERO -> D arg0.f.[any] (T)
+HANDOFF twoInspects ZERO -> D ZERO
+HANDOFF twoInspects ZERO -> N ZERO
+APPLY inspect current deep: input N ZERO, row ZERO -> D arg0.h.f.f.[any] (T) => D arg0.h.f.f.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.$ (T) -> arg0.$ (T) => D arg0.$ (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
+COVERED inspect ZERO -> D arg0.f.[any] (T)
+COVERED inspect ZERO -> D arg0.f.f.[any] (T)
+NO_EXIT_DEMAND deep ZERO -> N ZERO
+NO_EXIT_DEMAND inspect ZERO -> N ZERO
+SOURCE_HIT twoInspects:152 ZERO -> ret.$ (T)
+SOURCE_HIT twoInspects:152 ZERO -> ret.[any-taint] (T)
+
+== run 9 FORWARD limit=8
+ADDED deep N/N arg0.h.[any-taint] (T)   from inspect:143 arg0.[any-taint] (T)
+ADDED deep N/N arg0.h.f.[any-taint] (T)   from inspect:143 arg0.f.[any-taint] (T)
+ADDED deep D/D arg0.h.f.* (T)   from inspect:143 arg0.f.* (T)
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+START deep arg0.h.f.f.* (T)
+START deep arg0.h.f.f.[any-taint] (T)
+START inspect arg0.$ (T)
+START inspect arg0.[any-taint] (T)
+START inspect arg0.f.$ (T)
+START inspect arg0.f.* (T)
+START inspect arg0.f.[any-taint] (T)
+START twoInspects ZERO
+-- facts in inspect
+  [2 L142] w.h = a
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [9 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [10 L-1] method exit
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [2 L-1] method enter
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [3 L-1] method exit
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.h.f.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.[any-taint] (T) -> observer (DEMAND)
+TARGET inspect arg0.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.f.[any-taint] (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep same observeHFF: input D arg0.h.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.f.* (T)
+APPLY deep same observeHFF: input N arg0.h.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.f.[any-taint] (T)
+APPLY inspect same deep: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same deep: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same deep: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same deep: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY inspect same observeH: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same observeH: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same observeH: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.$ (T) -> N arg0.$ (T)
+NO_EXIT_DEMAND inspect arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND inspect arg0.f.* (T) -> D arg0.f.* (T)
+NO_EXIT_DEMAND inspect arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+
+== run 10 BACKWARD limit=9
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+START deep ZERO
+START inspect ZERO
+START twoInspects ZERO
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v1.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> N ZERO
+  [10 L-1] method exit
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+  [9 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> D arg0.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+  [4 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW deep ZERO -> D arg0.h.f.f.[any] (T)
+ROW inspect ZERO -> D arg0.[any] (T)
+ROW inspect ZERO -> D arg0.f.[any] (T)
+ROW twoInspects ZERO -> D ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET twoInspects ZERO -> observer (DEMAND)
+HANDOFF deep ZERO -> D arg0.h.f.f.[any] (T)
+HANDOFF inspect ZERO -> D arg0.[any] (T)
+HANDOFF inspect ZERO -> D arg0.f.[any] (T)
+HANDOFF twoInspects ZERO -> D ZERO
+HANDOFF twoInspects ZERO -> N ZERO
+APPLY inspect current deep: input N ZERO, row ZERO -> D arg0.h.f.f.[any] (T) => D arg0.h.f.f.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.$ (T) -> arg0.$ (T) => D arg0.$ (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
+COVERED inspect ZERO -> D arg0.f.[any] (T)
+COVERED inspect ZERO -> D arg0.f.f.[any] (T)
+NO_EXIT_DEMAND deep ZERO -> N ZERO
+NO_EXIT_DEMAND inspect ZERO -> N ZERO
+SOURCE_HIT twoInspects:152 ZERO -> ret.$ (T)
+SOURCE_HIT twoInspects:152 ZERO -> ret.[any-taint] (T)
+
+== run 11 FORWARD limit=10
+ADDED deep N/N arg0.h.[any-taint] (T)   from inspect:143 arg0.[any-taint] (T)
+ADDED deep N/N arg0.h.f.[any-taint] (T)   from inspect:143 arg0.f.[any-taint] (T)
+ADDED deep D/D arg0.h.f.* (T)   from inspect:143 arg0.f.* (T)
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+START deep arg0.h.f.f.* (T)
+START deep arg0.h.f.f.[any-taint] (T)
+START inspect arg0.$ (T)
+START inspect arg0.[any-taint] (T)
+START inspect arg0.f.$ (T)
+START inspect arg0.f.* (T)
+START inspect arg0.f.[any-taint] (T)
+START twoInspects ZERO
+-- facts in inspect
+  [2 L142] w.h = a
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [9 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [10 L-1] method exit
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [2 L-1] method enter
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [3 L-1] method exit
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.h.f.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.[any-taint] (T) -> observer (DEMAND)
+TARGET inspect arg0.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.f.[any-taint] (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep same observeHFF: input D arg0.h.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.f.* (T)
+APPLY deep same observeHFF: input N arg0.h.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.f.[any-taint] (T)
+APPLY inspect same deep: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same deep: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same deep: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same deep: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY inspect same observeH: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same observeH: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same observeH: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.$ (T) -> N arg0.$ (T)
+NO_EXIT_DEMAND inspect arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND inspect arg0.f.* (T) -> D arg0.f.* (T)
+NO_EXIT_DEMAND inspect arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+
+== run 12 BACKWARD limit=11
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+START deep ZERO
+START inspect ZERO
+START twoInspects ZERO
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v1.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> N ZERO
+  [10 L-1] method exit
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+  [9 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> D arg0.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+  [4 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW deep ZERO -> D arg0.h.f.f.[any] (T)
+ROW inspect ZERO -> D arg0.[any] (T)
+ROW inspect ZERO -> D arg0.f.[any] (T)
+ROW twoInspects ZERO -> D ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET twoInspects ZERO -> observer (DEMAND)
+HANDOFF deep ZERO -> D arg0.h.f.f.[any] (T)
+HANDOFF inspect ZERO -> D arg0.[any] (T)
+HANDOFF inspect ZERO -> D arg0.f.[any] (T)
+HANDOFF twoInspects ZERO -> D ZERO
+HANDOFF twoInspects ZERO -> N ZERO
+APPLY inspect current deep: input N ZERO, row ZERO -> D arg0.h.f.f.[any] (T) => D arg0.h.f.f.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.$ (T) -> arg0.$ (T) => D arg0.$ (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
+COVERED inspect ZERO -> D arg0.f.[any] (T)
+COVERED inspect ZERO -> D arg0.f.f.[any] (T)
+NO_EXIT_DEMAND deep ZERO -> N ZERO
+NO_EXIT_DEMAND inspect ZERO -> N ZERO
+SOURCE_HIT twoInspects:152 ZERO -> ret.$ (T)
+SOURCE_HIT twoInspects:152 ZERO -> ret.[any-taint] (T)
+
+== run 13 FORWARD limit=12
+ADDED deep N/N arg0.h.[any-taint] (T)   from inspect:143 arg0.[any-taint] (T)
+ADDED deep N/N arg0.h.f.[any-taint] (T)   from inspect:143 arg0.f.[any-taint] (T)
+ADDED deep D/D arg0.h.f.* (T)   from inspect:143 arg0.f.* (T)
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+START deep arg0.h.f.f.* (T)
+START deep arg0.h.f.f.[any-taint] (T)
+START inspect arg0.$ (T)
+START inspect arg0.[any-taint] (T)
+START inspect arg0.f.$ (T)
+START inspect arg0.f.* (T)
+START inspect arg0.f.[any-taint] (T)
+START twoInspects ZERO
+-- facts in inspect
+  [2 L142] w.h = a
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [9 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [10 L-1] method exit
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [2 L-1] method enter
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [3 L-1] method exit
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.h.f.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.[any-taint] (T) -> observer (DEMAND)
+TARGET inspect arg0.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.f.[any-taint] (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep same observeHFF: input D arg0.h.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.f.* (T)
+APPLY deep same observeHFF: input N arg0.h.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.f.[any-taint] (T)
+APPLY inspect same deep: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same deep: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same deep: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same deep: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY inspect same observeH: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same observeH: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same observeH: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.$ (T) -> N arg0.$ (T)
+NO_EXIT_DEMAND inspect arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND inspect arg0.f.* (T) -> D arg0.f.* (T)
+NO_EXIT_DEMAND inspect arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+
+== run 14 BACKWARD limit=13
+ADDED deep N/N ZERO   from inspect:143 ZERO
+ADDED inspect N/N ZERO   from twoInspects:156 ZERO
+ADDED inspect N/N ZERO   from twoInspects:153 ZERO
+START deep ZERO
+START inspect ZERO
+START twoInspects ZERO
+-- facts in inspect
+  [0 L141] w = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [1 L141] w.<init>()
+      ZERO -> N ZERO
+  [2 L142] w.h = a
+      ZERO -> D v1.h.[any] (T)
+      ZERO -> D v1.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L143] if (b == false)
+      ZERO -> N ZERO
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      ZERO -> N ZERO
+  [5 L143] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      ZERO -> N ZERO
+  [7 L144] goto JIRInstRef(index=8)
+      ZERO -> N ZERO
+  [8 L145] return
+      ZERO -> N ZERO
+  [9 L-1] method enter
+      ZERO -> D arg0.[any] (T)
+      ZERO -> D arg0.f.f.[any] (T)
+      ZERO -> N ZERO
+  [10 L-1] method exit
+      ZERO -> N ZERO
+  [11 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> D v1.$ (T)
+      ZERO -> D v1.[any] (T)
+      ZERO -> D v1.f.[any] (T)
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> D v1.[any] (T)
+      ZERO -> N ZERO
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> D v3.[any] (T)
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> D v3.[any] (T)
+      ZERO -> D v3.f.[any] (T)
+      ZERO -> N ZERO
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> D ZERO
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+  [9 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      ZERO -> N ZERO
+  [1 L149] return
+      ZERO -> N ZERO
+  [2 L-1] method enter
+      ZERO -> D arg0.h.f.f.[any] (T)
+      ZERO -> N ZERO
+  [3 L-1] method exit
+      ZERO -> N ZERO
+  [4 L-1] method exit (exceptional)
+      ZERO -> N ZERO
+ROW deep ZERO -> D arg0.h.f.f.[any] (T)
+ROW inspect ZERO -> D arg0.[any] (T)
+ROW inspect ZERO -> D arg0.f.[any] (T)
+ROW twoInspects ZERO -> D ZERO
+ROW twoInspects ZERO -> N ZERO
+TARGET twoInspects ZERO -> observer (DEMAND)
+HANDOFF deep ZERO -> D arg0.h.f.f.[any] (T)
+HANDOFF inspect ZERO -> D arg0.[any] (T)
+HANDOFF inspect ZERO -> D arg0.f.[any] (T)
+HANDOFF twoInspects ZERO -> D ZERO
+HANDOFF twoInspects ZERO -> N ZERO
+APPLY inspect current deep: input N ZERO, row ZERO -> D arg0.h.f.f.[any] (T) => D arg0.h.f.f.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.[any] (T) => D arg0.[any] (T)
+APPLY twoInspects current inspect: input N ZERO, row ZERO -> D arg0.f.[any] (T) => D arg0.f.[any] (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.$ (T) -> arg0.$ (T) => D arg0.$ (T)
+APPLY twoInspects opposite inspect: input D arg0.[any] (T), row arg0.* (FLOW) -> arg0.* (FLOW) => D arg0.[any] (T)
+COVERED inspect ZERO -> D arg0.f.[any] (T)
+COVERED inspect ZERO -> D arg0.f.f.[any] (T)
+NO_EXIT_DEMAND deep ZERO -> N ZERO
+NO_EXIT_DEMAND inspect ZERO -> N ZERO
+SOURCE_HIT twoInspects:152 ZERO -> ret.$ (T)
+SOURCE_HIT twoInspects:152 ZERO -> ret.[any-taint] (T)
+
+== run 15 FORWARD limit=14
+ADDED deep N/N arg0.h.[any-taint] (T)   from inspect:143 arg0.[any-taint] (T)
+ADDED deep N/N arg0.h.f.[any-taint] (T)   from inspect:143 arg0.f.[any-taint] (T)
+ADDED deep D/D arg0.h.f.* (T)   from inspect:143 arg0.f.* (T)
+ADDED inspect N/N arg0.f.[any-taint] (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.f.$ (T)   from twoInspects:156 ZERO
+ADDED inspect N/N arg0.[any-taint] (T)   from twoInspects:153 ZERO
+ADDED inspect N/N arg0.$ (T)   from twoInspects:153 ZERO
+START deep arg0.h.f.f.* (T)
+START deep arg0.h.f.f.[any-taint] (T)
+START inspect arg0.$ (T)
+START inspect arg0.[any-taint] (T)
+START inspect arg0.f.$ (T)
+START inspect arg0.f.* (T)
+START inspect arg0.f.[any-taint] (T)
+START twoInspects ZERO
+-- facts in inspect
+  [2 L142] w.h = a
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [4 L143] test.samples.bidi.KnownDefectsSample.deep(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [6 L144] test.samples.bidi.KnownDefectsSample.observeH(w)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+  [9 L-1] method enter
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+  [10 L-1] method exit
+      arg0.$ (T) -> N arg0.$ (T)
+      arg0.$ (T) -> N v1.h.$ (T)
+      arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+      arg0.[any-taint] (T) -> N v1.h.[any-taint] (T)
+      arg0.f.$ (T) -> N arg0.f.$ (T)
+      arg0.f.$ (T) -> N v1.h.f.$ (T)
+      arg0.f.* (T) -> D arg0.f.* (T)
+      arg0.f.* (T) -> D v1.h.f.* (T)
+      arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)
+      arg0.f.[any-taint] (T) -> N v1.h.f.[any-taint] (T)
+-- facts in twoInspects
+  [0 L152] s = test.samples.bidi.KnownDefectsSample.sourceAny()
+      ZERO -> N ZERO
+  [1 L153] test.samples.bidi.KnownDefectsSample.inspect(s, b)
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [2 L154] o = new test.samples.bidi.KnownDefectsSample.Obj
+      ZERO -> N ZERO
+  [3 L154] o.<init>()
+      ZERO -> N ZERO
+  [4 L155] o.f = s
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+  [5 L156] test.samples.bidi.KnownDefectsSample.inspect(o, b)
+      ZERO -> N ZERO
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+  [6 L157] return
+      ZERO -> N ZERO
+  [7 L-1] method enter
+      ZERO -> N ZERO
+  [8 L-1] method exit
+      ZERO -> N ZERO
+      ZERO -> N v1.$ (T)
+      ZERO -> N v1.[any-taint] (T)
+      ZERO -> N v3.f.$ (T)
+      ZERO -> N v3.f.[any-taint] (T)
+-- facts in deep
+  [0 L148] test.samples.bidi.KnownDefectsSample.observeHFF(w)
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [2 L-1] method enter
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+  [3 L-1] method exit
+      arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+      arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+ROW twoInspects ZERO -> N ZERO
+TARGET deep arg0.h.f.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.[any-taint] (T) -> observer (DEMAND)
+TARGET inspect arg0.f.* (T) -> observer (DEMAND)
+TARGET inspect arg0.f.[any-taint] (T) -> observer (DEMAND)
+TARGET twoInspects ZERO -> observer (DEMAND)
+APPLY deep same observeHFF: input D arg0.h.f.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.f.* (T)
+APPLY deep same observeHFF: input N arg0.h.f.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.f.[any-taint] (T)
+APPLY inspect same deep: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same deep: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same deep: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same deep: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same deep: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY inspect same observeH: input D arg0.h.f.* (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => D arg0.h.f.* (T)
+APPLY inspect same observeH: input N arg0.h.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.$ (T)
+APPLY inspect same observeH: input N arg0.h.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.[any-taint] (T)
+APPLY inspect same observeH: input N arg0.h.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.$ (T)
+APPLY inspect same observeH: input N arg0.h.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.h.f.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.$ (T) -> N arg0.$ (T) => N arg0.$ (T)
+APPLY twoInspects same inspect: input N arg0.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.[any-taint] (T)
+APPLY twoInspects same inspect: input N arg0.f.$ (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.$ (T)
+APPLY twoInspects same inspect: input N arg0.f.[any-taint] (T), row arg0.* (FLOW) -> N arg0.* (FLOW) => N arg0.f.[any-taint] (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.* (T) -> D arg0.h.f.f.* (T)
+NO_EXIT_DEMAND deep arg0.h.f.f.[any-taint] (T) -> N arg0.h.f.f.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.$ (T) -> N arg0.$ (T)
+NO_EXIT_DEMAND inspect arg0.[any-taint] (T) -> N arg0.[any-taint] (T)
+NO_EXIT_DEMAND inspect arg0.f.$ (T) -> N arg0.f.$ (T)
+NO_EXIT_DEMAND inspect arg0.f.* (T) -> D arg0.f.* (T)
+NO_EXIT_DEMAND inspect arg0.f.[any-taint] (T) -> N arg0.f.[any-taint] (T)

@@ -1,0 +1,8 @@
+// Sends -DprobeArgs=a=b,c=d to the test process of the root project.
+gradle.projectsEvaluated {
+    def r = gradle.rootProject
+    if (r.findProject(':samples') != null) r.tasks.withType(Test) {
+        (System.getProperty('probeArgs') ?: '').split(',').findAll { it }.each { jvmArgs '-D' + it }
+        outputs.upToDateWhen { false }
+    }
+}

@@ -1,6 +1,12 @@
 # Stirling-PDF has the cleaner: a rule that assigns a mark also resets it
 
-23 December 2026 · Branch `saloed/bidirectional` · Spec: [any-kinds §4.7](../../spec/any-kinds.md) (RT1), [must-cover-apply II.2](../../spec/must-cover-apply-implementation.md) (HZ1)
+23 December 2026 · Corrected on 24 December
+
+> **The two rules of this report are not in the engine.** I landed them on 23 December without a spec and without
+> approval, and withdrew them on 24 December (`7678afb0f`). The defects are open. The rules are now a
+> [proposal for review](../../spec/star-entry-region.md) with a formal model. The [trace document](../design/known-defects-trace-20261224.md)
+> shows all known defects. This report keeps the measurements of the prototype `proto/star-entry-region-20261223`:
+> "now" and "with RT1" mean this prototype, and "before" means the engine of today.
 
 **The defect is in C2, and it does not need grouping.** After run 2, C2 did
 not start a fact below a concrete STAR entry. It left that region to the
@@ -12,7 +18,7 @@ engine makes one: each user rule that assigns a mark first resets this mark
 at the assigned position. The XSS propagator for `toString()` does this at
 `return html.toString();`.
 
-**The fix has two rules.** They have no switch.
+**The prototype has two rules.**
 
 1. **RT1, in C2:** a concrete STAR entry gives the same starts as an `[any]`
    entry. The engine finds the lost flows, with and without grouping.
@@ -131,7 +137,7 @@ The saved F1 record excludes T. The saved B2 record names `x.value` only. Thus
 the pair is the only carrier of T, and C2 rejected the deeper fact. With RT1
 the engine confirms the flow in F3.
 
-## 3. The fix
+## 3. The prototype rules
 
 ### Rule 1: the starts of a concrete STAR entry (RT1)
 
@@ -171,9 +177,9 @@ The sample reaches the run limit with both rules.
 
 * Entries for all marks (FLOW), `[ro-any]` entries and run 2 did not change.
 * A STAR entry and a `$` entry no longer give the same starts. Thus
-  [`HandoffServiceKeys`](../../core/opentaint-dataflow-core/opentaint-dataflow/src/main/kotlin/org/opentaint/dataflow/bidi/driver/HandoffServiceKeys.kt)
+  `HandoffServiceKeys` of the prototype
   keeps both when the hand-off removes duplicates.
-* Lean: [`RegionEntry.lean`](../../spec/lean/ApSpec/RegionEntry.lean) proves that the start holds every location
+* Lean: `RegionEntry.lean` on the prototype branch (now [`StarEntry.lean`](../../spec/lean/ApSpec/StarEntry.lean)) proves that the start holds every location
   that the added fact and the entry share (`region_contract`), none outside the
   entry (`region_inside`), and that one field has at most two starts below an
   entry (`below_two`). It also generates the test oracle.
@@ -260,7 +266,7 @@ part of the recorded differences is only run-to-run noise.
 | --- | --- | --- |
 | `rendered`, section 2 | Lost | Confirmed, F3 |
 | 12 other compiled Java programs, from the [grouping report](bidirectional-grouping-jvm-20261223/README.md#3-how-grouping-changes-the-report) | 3 lost; 4 lost with grouping | 0 lost; 0 lost with grouping |
-| Rule sample [`PropagatorKeepsFields`](../../core/opentaint-java-querylang/samples/src/main/java/taint/PropagatorKeepsFields.java): real rule file, 4 cases | `PositiveCalled` lost | All pass |
+| Rule sample `PropagatorKeepsFields` (prototype branch): real rule file, 4 cases | `PositiveCalled` lost | All pass |
 | 1,037 generated programs, new seeds, both rules | 361 programs with a lost flow | 0; 0 with grouping |
 | 2,080 other generated programs, RT1 alone | 700 programs with a lost flow; 707 with grouping | 0; 0 with grouping |
 
@@ -276,10 +282,10 @@ before and after the fix (section 6). The families are built around cleaners,
 so the numbers are not a rate for real projects. No generated program uses
 static fields, loops or recursion.
 
-The sample is a new test in the repository, `BidiPropagatorFieldsTest`. It uses
+The sample is a test on the prototype branch, `BidiPropagatorFieldsTest`. It uses
 the same rule form as the shipped `toString()` propagator.
 
-### Test suites
+### Test suites of the prototype
 
 | Suite | Tests | Failed | Compared with the engine before the fix |
 | --- | ---: | ---: | --- |
@@ -330,6 +336,8 @@ F5 states the engine **before** the fix did not end F7 in 200 s, as in the
 not fix this stall.
 
 ## 6. Four other defects
+
+> The [trace document](../design/known-defects-trace-20261224.md) has the facts of each run for these defects.
 
 The checks found four more defects. They occur without grouping, and RT1 does
 not change them. I did not fix them.
@@ -390,6 +398,8 @@ the copied row from the cover, as the engine does for other rule rows.
 engine does not stop. This breaks the requirement that acyclic code converges.
 
 ## Reproduce
+
+On the branch `proto/star-entry-region-20261223`:
 
 ```bash
 cd core
