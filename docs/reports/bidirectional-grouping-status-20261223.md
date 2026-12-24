@@ -14,7 +14,9 @@ an exact cleaner, C2 does not start facts below a concrete STAR entry.
 Grouping removes the extra rows that sometimes hide the defect. The
 [proposal for review](../../spec/star-entry-region.md) repairs the FLOW row:
 an exact reset excludes the mark at the root location only. C2 does not
-change. With its prototype, grouping lost no result in the 13 compiled Java
+change. The proposal has an open problem: with it, [more analyses do not
+end by themselves](../../spec/star-entry-region.md#7-convergence-and-cost).
+With its prototype, grouping lost no result in the 13 compiled Java
 programs, this counterexample included, and in 1,527 generated programs. An
 earlier proposal, RT1, changed C2. It was in the branch for one
 day, without approval, and is withdrawn. RT1 is also incomplete.
@@ -225,7 +227,8 @@ shape of that test. I found no program with JVM rule forms that needs it.
 ### Next steps
 
 1. **Decide on the [proposal for the FLOW row](../../spec/star-entry-region.md).**
-   Until this defect is fixed, grouping can lose a confirmed result.
+   Until this defect is fixed, grouping can lose a confirmed result. I recommend
+   to solve its [convergence problem](../../spec/star-entry-region.md#7-convergence-and-cost) first.
 2. If it is fixed, repeat the [grouping checks](../../spec/tree-invariance-and-pass-grouping.md#project-gates)
    on the corrected engine: demand payloads, report identities and
    multiplicity, wall time and peak memory. Whole-project time and memory with
@@ -234,7 +237,9 @@ shape of that test. I found no program with JVM rule forms that needs it.
    grouping. The November cleaner repair does not close all cases of the defect.
 4. Decide if a result that moves from confirmed to provisional at F11 is
    acceptable. Grouping can still delay a result.
-5. Decide on the [five other defects](../design/known-defects-trace-20261224.md).
+5. Decide on the [other known defects](../design/known-defects-trace-20261224.md). A
+   [proposal](../../spec/known-defect-fixes.md) has rules for five of the seven. Three rules can
+   come first, and one waits for step 1.
    All occur without grouping.
 
 An [alternative experiment](../design/bidirectional-next-iteration-tree-20261222.md#4-share-pure-pass-work-and-preserve-delivery-order)

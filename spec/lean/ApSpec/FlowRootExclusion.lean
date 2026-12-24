@@ -1,22 +1,25 @@
-/-! # PROPOSED: a FLOW leaf has a mark exclusion for its root and one for the locations below (FX)
+/-! # PROPOSED: a mark exclusion of a FLOW leaf has a kind: this only, below only, this and below (FX)
 
   The model of spec/star-entry-region.md. The engine does not have this rule.
 
   A STAR leaf `y.q.*(FLOW\X)` speaks for the location `y.q` (the ROOT) and for all locations below it. CURRENT has one set
   `X` for both. An exact reset cleans the root only, but CURRENT then excludes the mark in the whole region, and the row no
-  longer carries a mark that the code keeps. NEW has one set for each part. The other cleaners do not change.
+  longer carries a mark that the code keeps. NEW gives each excluded mark one of three kinds, one for each cleaner reach.
+  The same thing as data: two INDEPENDENT sets, `root` and `below`.
 
-  * §1 `Excl`: the join of two rows and the order are exact (`join_exact`, `sub_exact`); the form for an `[any]` leaf is the
-    best one (`widen_sound`, `widen_least`).
-  * §2 the cleaner: `clean_exact` (one exception: the root under a below-only cleaner, as CURRENT), `clean_sound`,
-    `clean_extends` (NEW keeps all that CURRENT keeps), `cleanCur_gap`.
-  * §3 a route: value moves and cleaners. `route_exact`: strictly below its premise the FLOW row says exactly what the code
-    does. `route_sound`: at the premise it says nothing false. `same_route`: a STAR row for one mark has the FLOW leaf of
-    the same route.
+  * §1 `Excl`: the three kinds are the two sets (`kind_keeps`, `ofKind_kind`); the join of two rows and the order are exact
+    (`join_exact`, `sub_exact`); the form for an `[any]` leaf is the best one (`widen_sound`, `widen_least`); a cover of a
+    DEEPER leaf needs its own test (`subDeeper_exact`), the plain order loses a mark (`sub_deeper_wrong`); a MUST leaf needs
+    the union (`widenMust_exact`).
+  * §2 the cleaner: `clean_exact` for each reach and each position, with no exception; `clean_kind`; `clean_extends` (NEW
+    keeps all that CURRENT keeps); `cleanCur_gap`; `point_needs_below`: a `$` leaf keeps the kind too.
+  * §3 a route: value moves and cleaners. `route_exact`: the FLOW row says exactly what the code does, at each location.
+    `same_route`: a STAR row for one mark has the FLOW leaf of the same route.
   * §4 a call: `call_exact`: a FLOW leaf through a FLOW row is exact again, so §3 holds for each call depth.
-  * §5 the design assumption of a STAR entry: `star_entry_needs_no_start`. The CURRENT witness: `rendered`.
-  * §6 a fact for one mark through the FLOW row: no kept location is lost (`tails_cover`); an N result that is not a MUST
-    leaf has no location that the reset removed (`tails_normal_true`).
+  * §5 the design assumption of a STAR entry: `star_entry_needs_no_start`, for the entry location too. The CURRENT
+    witnesses: `rendered`, `kept_here`.
+  * §6 a fact for one mark through the FLOW row: no kept location is lost (`tails_cover`); an N result has no location
+    that the cleaner removed, except the root of a MUST fact (`tails_normal_true`). The same above the premise.
 
   Not modeled: how a FLOW row gets into the record store (field limits, demand), more than one route in one tree, group
   marks, statics.
@@ -84,16 +87,6 @@ theorem sub_exact (x y : Excl) : x.sub y = true ↔ ∀ rest mark, y.keeps rest 
         simp only [Excl.keeps, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at this
         exact absurd hx this
 
-/-- INVARIANT: a mark that is out below is out at the root. -/
-def Excl.wf (x : Excl) : Prop := ∀ mark ∈ x.below, mark ∈ x.root
-
-theorem none_wf : Excl.none.wf := by intro mark h; cases h
-
-theorem join_wf (x y : Excl) (hx : x.wf) (hy : y.wf) : (x.join y).wf := by
-  intro mark h
-  simp only [Excl.join, List.mem_filter, List.contains_iff_mem] at h ⊢
-  exact ⟨hx mark h.1, hy mark h.2⟩
-
 /-- A STAR leaf over a leaf that is DEEPER: only the `below` set of the upper leaf is read. This test is exact. -/
 def Excl.subDeeper (x y : Excl) : Bool := x.below.all y.below.contains && x.below.all y.root.contains
 
@@ -125,34 +118,105 @@ theorem subDeeper_exact (x y : Excl) : x.subDeeper y = true ↔
         simp only [Excl.keeps, List.contains_iff_mem.mpr hm] at this
         cases this
 
-/-- The test of the prototype is the plain order. It is sound here too, but it can keep a redundant row. -/
-theorem sub_deeper (x y : Excl) (hx : x.wf) (h : x.sub y = true) : x.subDeeper y = true := by
-  simp only [Excl.sub, Excl.subDeeper, Bool.and_eq_true, List.all_eq_true] at h ⊢
-  exact ⟨h.1, fun mark hm => h.2 mark (hx mark hm)⟩
+/-- WITNESS: with independent sets the plain order is WRONG for a deeper leaf. Both rows exclude 7 below their roots. The
+    deeper row has 7 at its root, and the upper row does not have it there. -/
+theorem sub_deeper_wrong : (Excl.mk [7] []).sub ⟨[7], []⟩ = true ∧
+    (Excl.mk [7] []).keeps [] 7 = true ∧ (Excl.mk [7] []).keeps ([1] ++ []) 7 = false := by decide
 
-/-- WITNESS: the plain order keeps the leaf `y.f.*(FLOW)` beside `y.*(FLOW\root{7})`, which has all its locations. -/
+/-- WITNESS: the plain order can also keep a redundant row: `y.f.*(FLOW)` beside `y.*(FLOW\root{7})`. -/
 theorem sub_stricter : (Excl.mk [] [7]).sub .none = false ∧ (Excl.mk [] [7]).subDeeper .none = true := by decide
 
-/-- An `[any]` leaf has one set: the marks that are out at each location. -/
-def Excl.widen (x : Excl) : List Nat := x.below
+/-- The kind of an excluded mark, one for each cleaner reach. -/
+inductive Kind where
+  | thisOnly
+  | belowOnly
+  | thisAndBelow
+  deriving DecidableEq, Repr
 
-theorem widen_sound (x : Excl) (hx : x.wf) (rest : Path) (mark : Nat) (h : x.keeps rest mark = true) : mark ∉ x.widen := by
+def Kind.excludes : Kind → Path → Bool
+  | .thisOnly, rest => rest.isEmpty
+  | .belowOnly, rest => !rest.isEmpty
+  | .thisAndBelow, _ => true
+
+/-- The kind of the mark in the two sets. `none`: the mark is not excluded. -/
+def Excl.kind (x : Excl) (mark : Nat) : Option Kind :=
+  match x.root.contains mark, x.below.contains mark with
+  | true, true => some .thisAndBelow
+  | true, false => some .thisOnly
+  | false, true => some .belowOnly
+  | false, false => Option.none
+
+/-- The kinds say the same as the two sets. -/
+theorem kind_keeps (x : Excl) (rest : Path) (mark : Nat) :
+    x.keeps rest mark = !((x.kind mark).any fun kind => kind.excludes rest) := by
+  cases rest <;> simp only [Excl.keeps, Excl.kind] <;> cases x.root.contains mark <;> cases x.below.contains mark <;> rfl
+
+def ofKind (mark : Nat) : Kind → Excl
+  | .thisOnly => ⟨[], [mark]⟩
+  | .belowOnly => ⟨[mark], []⟩
+  | .thisAndBelow => ⟨[mark], [mark]⟩
+
+/-- Each kind is one state of the two sets, so the two forms are equal in power. -/
+theorem ofKind_kind (mark : Nat) (kind : Kind) : (ofKind mark kind).kind mark = some kind := by
+  cases kind <;> simp [ofKind, Excl.kind]
+
+/-- The join of two rows for one mark: the locations that BOTH rows exclude. `thisOnly` with `belowOnly` leaves nothing. -/
+def Kind.join : Option Kind → Option Kind → Option Kind
+  | some .thisAndBelow, y => y
+  | x, some .thisAndBelow => x
+  | some .thisOnly, some .thisOnly => some .thisOnly
+  | some .belowOnly, some .belowOnly => some .belowOnly
+  | _, _ => none
+
+theorem join_kind (x y : Excl) (mark : Nat) : (x.join y).kind mark = Kind.join (x.kind mark) (y.kind mark) := by
+  have h : ∀ a b : List Nat, (a.filter b.contains).contains mark = (a.contains mark && b.contains mark) := by
+    intro a b; rw [Bool.eq_iff_iff]; simp [List.mem_filter]
+  simp only [Excl.kind, Excl.join, h]
+  cases x.root.contains mark <;> cases x.below.contains mark <;> cases y.root.contains mark <;>
+    cases y.below.contains mark <;> rfl
+
+/-- An `[any]` leaf has no root: it has one set, the marks that are out at EACH location (kind `thisAndBelow`). -/
+def Excl.widen (x : Excl) : List Nat := x.below.filter x.root.contains
+
+theorem widen_sound (x : Excl) (rest : Path) (mark : Nat) (h : x.keeps rest mark = true) : mark ∉ x.widen := by
   intro hm
+  simp only [Excl.widen, List.mem_filter] at hm
   cases rest with
-  | nil =>
-    simp only [Excl.keeps, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at h
-    exact h (hx mark hm)
-  | cons f rest =>
-    simp only [Excl.keeps, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at h
-    exact h hm
+  | nil => simp only [Excl.keeps, hm.2] at h; cases h
+  | cons f rest => simp only [Excl.keeps, List.contains_iff_mem.mpr hm.1] at h; cases h
 
 /-- No larger set is sound. -/
 theorem widen_least (x : Excl) (one : List Nat)
     (h : ∀ rest mark, x.keeps rest mark = true → mark ∉ one) : ∀ mark ∈ one, mark ∈ x.widen := by
   intro mark hm
-  cases hc : x.below.contains mark with
-  | true => simpa [Excl.widen] using hc
-  | false => exact absurd hm (h [0] mark (by simp only [Excl.keeps, hc]; rfl))
+  simp only [Excl.widen, List.mem_filter]
+  constructor
+  · cases hc : x.below.contains mark with
+    | true => simpa using hc
+    | false => exact absurd hm (h [0] mark (by simp only [Excl.keeps, hc]; rfl))
+  · cases hc : x.root.contains mark with
+    | true => rfl
+    | false => exact absurd hm (h [] mark (by simp only [Excl.keeps, hc]; rfl))
+
+/-- A MUST leaf says "at EACH location", so it excludes a mark that is out at ONE location or more. -/
+def Excl.widenMust (x : Excl) : List Nat := x.below ++ x.root
+
+theorem widenMust_exact (x : Excl) (mark : Nat) :
+    mark ∉ x.widenMust ↔ ∀ rest, x.keeps rest mark = true := by
+  simp only [Excl.widenMust, List.mem_append, not_or]
+  constructor
+  · intro h rest
+    cases rest <;> simp only [Excl.keeps, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not]
+    · exact h.2
+    · exact h.1
+  · intro h
+    have h0 := h []
+    have h1 := h [0]
+    simp only [Excl.keeps, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at h0 h1
+    exact ⟨h1, h0⟩
+
+/-- WITNESS: the set of an `[any]` leaf is wrong for a MUST leaf. T is out at the root, and the MUST leaf would say it. -/
+theorem widen_wrong_for_must : 7 ∉ (Excl.mk [] [7]).widen ∧ (Excl.mk [] [7]).keeps [] 7 = false := by decide
 
 /-! ## 2. The cleaner -/
 
@@ -171,35 +235,39 @@ def Reach.removes : Reach → Path → Bool
 /-- CURRENT (F75): one set, "before any path or reach test". `depth`: the leaf is at `depth` below the cleaned position. -/
 def cleanCur (_reach : Reach) (mark : Nat) (_depth : Path) (x : Excl) : Excl := ⟨mark :: x.below, mark :: x.root⟩
 
-/-- NEW: an exact reset reads the position of the leaf. The two other cleaners stay as CURRENT. -/
+/-- NEW: the cleaner excludes its mark with the kind of its reach at the leaf of the cleaned position. A leaf that is deeper
+    has all its locations below the cleaned position. -/
 def clean (reach : Reach) (mark : Nat) (depth : Path) (x : Excl) : Excl :=
   match reach, depth with
   | .exact, [] => ⟨x.below, mark :: x.root⟩
   | .exact, _ :: _ => x
-  | .below, _ => ⟨mark :: x.below, mark :: x.root⟩
+  | .below, [] => ⟨mark :: x.below, x.root⟩
+  | .below, _ :: _ => ⟨mark :: x.below, mark :: x.root⟩
   | .atAndBelow, _ => ⟨mark :: x.below, mark :: x.root⟩
 
-theorem clean_wf (reach : Reach) (t : Nat) (depth : Path) (x : Excl) (hx : x.wf) : (clean reach t depth x).wf := by
-  intro mark h
-  cases reach <;> cases depth <;> simp only [clean, List.mem_cons] at h ⊢
-  · exact Or.inr (hx mark h)
-  · exact hx mark h
-  all_goals exact h.imp id (hx mark)
+def Reach.kind : Reach → Kind
+  | .exact => .thisOnly
+  | .below => .belowOnly
+  | .atAndBelow => .thisAndBelow
 
-/-- The leaf loses exactly the locations that the cleaner removes. The one exception is the cleaned position itself under a
-    below-only cleaner. -/
-theorem clean_exact (reach : Reach) (t : Nat) (depth : Path) (x : Excl) (rest : Path) (mark : Nat)
-    (hex : rest ≠ [] ∨ depth ≠ [] ∨ reach ≠ .below) :
+/-- At the cleaned position the reach IS the kind. -/
+theorem clean_kind (reach : Reach) (mark : Nat) : (clean reach mark [] .none).kind mark = some reach.kind := by
+  cases reach <;> simp [clean, Excl.none, Excl.kind, Reach.kind]
+
+/-- The leaf loses exactly the locations that the cleaner removes: each reach, each position. -/
+theorem clean_exact (reach : Reach) (t : Nat) (depth : Path) (x : Excl) (rest : Path) (mark : Nat) :
     (clean reach t depth x).keeps rest mark = (x.keeps rest mark && !(reach.removes (depth ++ rest) && mark == t)) := by
   have hc : ∀ list : List Nat, (!(t :: list).contains mark) = (!list.contains mark && !(mark == t)) := by
     intro list; rw [List.contains_cons, Bool.not_or, Bool.and_comm]
   cases depth <;> cases reach <;> cases rest <;> simp only [clean, Excl.keeps, Reach.removes, hc] <;> simp_all
 
-/-- NEW is sound: it keeps nothing that the cleaner removes. -/
-theorem clean_sound (reach : Reach) (t : Nat) (depth : Path) (x : Excl) (rest : Path) (mark : Nat)
-    (h : (clean reach t depth x).keeps rest mark = true) :
-    x.keeps rest mark = true ∧ (reach.removes (depth ++ rest) && mark == t) = false := by
-  cases reach <;> cases depth <;> cases rest <;> simp_all [clean, Excl.keeps, Reach.removes]
+/-- WITNESS: a FLOW leaf `y.$` must keep the kind `belowOnly` too, although it has no location below. The store publishes the
+    row `x.$ → y.$` as `x.* → y.*`: the value takes its fields with it. Without the mark the wide row says that T passes
+    below, and the cleaner removes it there (`clean .below` against no change). -/
+theorem point_needs_below :
+    (Excl.none).keeps [] 7 = (clean .below 7 [] .none).keeps [] 7 ∧
+    (Excl.none).keeps [1] 7 = true ∧ (clean .below 7 [] .none).keeps [1] 7 = false ∧
+    Reach.below.removes ([] ++ [1]) = true := by decide
 
 /-- NEW keeps all that CURRENT keeps. -/
 theorem clean_extends (reach : Reach) (t : Nat) (depth : Path) (x : Excl) (rest : Path) (mark : Nat)
@@ -312,9 +380,8 @@ theorem leaf_src {cl : Reach → Nat → Path → Excl → Excl} {l l' : Leaf} {
     · cases h; rfl
     · cases h
 
-/-- NEW: one step keeps the leaf exact, except at the root under a below-only cleaner. -/
-theorem step_exact (l l' : Leaf) (s : Step) (h : s.leaf clean l = some l') (rest : Path) (mark : Nat)
-    (hex : rest ≠ [] ∨ ∀ at_ t, s ≠ .reset at_ .below t) :
+/-- NEW: one step keeps the leaf exact, at each location. -/
+theorem step_exact (l l' : Leaf) (s : Step) (h : s.leaf clean l = some l') (rest : Path) (mark : Nat) :
     l'.carry (l.src ++ rest) mark = (l.carry (l.src ++ rest) mark).bind fun out => s.run out mark := by
   cases s with
   | move src dst fields =>
@@ -344,38 +411,12 @@ theorem step_exact (l l' : Leaf) (s : Step) (h : s.leaf clean l = some l') (rest
     split at h
     · rename_i depth hr
       cases h
-      have hex' : rest ≠ [] ∨ depth ≠ [] ∨ reach ≠ .below := by
-        rcases hex with h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inr fun hb => h at_ t (by rw [hb]))
       refine carry_next l ⟨l.src, l.dst, l.fields, clean reach t depth l.marks⟩ mark
         (fun rest => !(reach.removes (depth ++ rest) && mark == t)) _ rest rfl ?_ ?_
-      · simp only [clean_exact reach t depth l.marks rest mark hex']
+      · simp only [clean_exact reach t depth l.marks rest mark]
         exact (Bool.and_assoc _ _ _).symm
       · simp only [Step.run, restOf_shift hr rest]
         cases reach.removes (depth ++ rest) && mark == t <;> rfl
-    · cases h
-
-/-- NEW: one step says nothing that the code does not do, at each location. -/
-theorem step_sound (l l' : Leaf) (s : Step) (h : s.leaf clean l = some l') (rest : Path) (mark : Nat) (out : Path)
-    (hc : l'.carry (l.src ++ rest) mark = some out) :
-    ((l.carry (l.src ++ rest) mark).bind fun out => s.run out mark) = some out := by
-  cases s with
-  | move src dst fields => rw [← step_exact l l' _ h rest mark (Or.inr fun _ _ h => by cases h)]; exact hc
-  | reset at_ reach t =>
-    simp only [Step.leaf] at h
-    split at h
-    · rename_i depth hr
-      cases h
-      simp only [Leaf.carry, restOf_append] at hc ⊢
-      split at hc
-      · rename_i hk
-        simp only [Bool.and_eq_true] at hk
-        have hs := clean_sound reach t depth l.marks rest mark hk.2
-        rw [if_pos (by simp only [Bool.and_eq_true]; exact ⟨hk.1, hs.1⟩)]
-        simp only [Option.bind_some, Step.run, restOf_shift hr rest, hs.2]
-        exact hc
-      · cases hc
     · cases h
 
 def runCode : List Step → Path → Nat → Option Path
@@ -390,68 +431,31 @@ def runLeaf (cl : Reach → Nat → Path → Excl → Excl) : List Step → Leaf
 def start (path : Path) : Leaf := ⟨path, path, [], .none⟩
 
 theorem runLeaf_exact : ∀ (steps : List Step) (l l' : Leaf), runLeaf clean steps l = some l' →
-    ∀ rest mark, rest ≠ [] →
-      l'.carry (l.src ++ rest) mark = (l.carry (l.src ++ rest) mark).bind fun out => runCode steps out mark
-  | [], l, l', h, rest, mark, _ => by
+    ∀ rest mark, l'.carry (l.src ++ rest) mark = (l.carry (l.src ++ rest) mark).bind fun out => runCode steps out mark
+  | [], l, l', h, rest, mark => by
     simp only [runLeaf, Option.some.injEq] at h
     subst h
     cases l.carry (l.src ++ rest) mark <;> rfl
-  | s :: steps, l, l', h, rest, mark, hrest => by
+  | s :: steps, l, l', h, rest, mark => by
     simp only [runLeaf] at h
     cases hs : s.leaf clean l with
     | none => simp [hs] at h
     | some mid =>
       simp only [hs, Option.bind_some] at h
-      have hstep := step_exact l mid s hs rest mark (Or.inl hrest)
-      have hmore := runLeaf_exact steps mid l' h rest mark hrest
+      have hstep := step_exact l mid s hs rest mark
+      have hmore := runLeaf_exact steps mid l' h rest mark
       rw [leaf_src hs] at hmore
       rw [hmore, hstep]
       cases l.carry (l.src ++ rest) mark <;> rfl
-
-theorem runLeaf_sound : ∀ (steps : List Step) (l l' : Leaf), runLeaf clean steps l = some l' → ∀ rest mark out,
-    l'.carry (l.src ++ rest) mark = some out →
-      ((l.carry (l.src ++ rest) mark).bind fun out => runCode steps out mark) = some out
-  | [], l, l', h, rest, mark, out, hc => by
-    simp only [runLeaf, Option.some.injEq] at h
-    subst h
-    rw [hc]; rfl
-  | s :: steps, l, l', h, rest, mark, out, hc => by
-    simp only [runLeaf] at h
-    cases hs : s.leaf clean l with
-    | none => simp [hs] at h
-    | some mid =>
-      simp only [hs, Option.bind_some] at h
-      have hmore := runLeaf_sound steps mid l' h rest mark out (by rw [leaf_src hs]; exact hc)
-      rw [leaf_src hs] at hmore
-      cases hm : mid.carry (l.src ++ rest) mark with
-      | none => rw [hm] at hmore; cases hmore
-      | some to =>
-        rw [hm] at hmore
-        have hstep := step_sound l mid s hs rest mark to hm
-        cases hl : l.carry (l.src ++ rest) mark with
-        | none => rw [hl] at hstep; cases hstep
-        | some from_ =>
-          rw [hl] at hstep
-          simp only [Option.bind_some] at hstep hmore ⊢
-          simp only [runCode, hstep, Option.bind_some]
-          exact hmore
 
 theorem start_carry (path rest : Path) (mark : Nat) : (start path).carry (path ++ rest) mark = some (path ++ rest) := by
   have h : (admits [] rest && Excl.none.keeps rest mark) = true := by cases rest <;> rfl
   simp only [Leaf.carry, start, restOf_append, h, if_true]
 
-/-- NEW: strictly below its premise the FLOW row says what the code does, for each mark. Not more and not less. -/
+/-- NEW: the FLOW row says what the code does, for each mark and each location, its premise too. Not more and not less. -/
 theorem route_exact (steps : List Step) (path : Path) (row : Leaf) (h : runLeaf clean steps (start path) = some row)
-    (rest : Path) (hrest : rest ≠ []) (mark : Nat) : row.carry (path ++ rest) mark = runCode steps (path ++ rest) mark := by
-  have := runLeaf_exact steps (start path) row h rest mark hrest
-  rw [show (start path).src = path from rfl, start_carry] at this
-  exact this
-
-/-- NEW: also at its premise the FLOW row says nothing that the code does not do. -/
-theorem route_sound (steps : List Step) (path : Path) (row : Leaf) (h : runLeaf clean steps (start path) = some row)
-    (rest : Path) (mark : Nat) (out : Path) (hc : row.carry (path ++ rest) mark = some out) :
-    runCode steps (path ++ rest) mark = some out := by
-  have := runLeaf_sound steps (start path) row h rest mark out hc
+    (rest : Path) (mark : Nat) : row.carry (path ++ rest) mark = runCode steps (path ++ rest) mark := by
+  have := runLeaf_exact steps (start path) row h rest mark
   rw [show (start path).src = path from rfl, start_carry] at this
   exact this
 
@@ -507,14 +511,21 @@ def call (row caller : Leaf) : Option Leaf :=
       else some ⟨caller.src, row.dst ++ f :: rest, caller.fields, after row.marks caller.marks (f :: rest)⟩
   | none => none
 
-theorem after_wf (row caller : Excl) (hr : row.wf) (hc : caller.wf) (depth : Path) : (after row caller depth).wf := by
-  intro mark h
-  cases depth <;> simp only [after, List.mem_append] at h ⊢
-  · exact h.imp (hc mark) (hr mark)
-  · exact h.imp (hc mark) id
+/-- The exclusions of a caller leaf that is ABOVE the premise of the row, at `f :: more`. The row reads locations below the
+    caller leaf only. The result has an any tail, so it takes `widen` or `widenMust` of this. -/
+def afterAbove (row caller : Excl) : Excl := ⟨caller.below ++ row.below, caller.below ++ row.root⟩
+
+theorem afterAbove_exact (row caller : Excl) (f : Nat) (more rest : Path) (mark : Nat) :
+    (afterAbove row caller).keeps rest mark = (caller.keeps (f :: more ++ rest) mark && row.keeps rest mark) := by
+  cases rest <;> simp [afterAbove, Excl.keeps, Bool.not_or]
+
+/-- WITNESS: the plain union of both sets is wrong below the premise. The callee cleans 7 below `x`. The caller has 7 at the
+    root of its leaf `x.f.*`, which is below `x`. -/
+theorem union_wrong : (after ⟨[7], []⟩ .none [1]).keeps [] 7 = false ∧ (Excl.mk [7] []).keeps ([1] ++ []) 7 = false ∧
+    (Excl.mk ([] ++ [7]) ([] ++ [])).keeps [] 7 = true := by decide
 
 /-- The leaf after the call says what the caller leaf and then the row say, at each location. With `route_exact` for the
-    row, the leaf is exact again: a location strictly below the caller premise is strictly below the premise of the row. -/
+    row, the leaf is exact again. -/
 theorem call_exact (row caller res : Leaf) (h : call row caller = some res) (rest : Path) (mark : Nat) :
     res.carry (caller.src ++ rest) mark = (caller.carry (caller.src ++ rest) mark).bind fun out => row.carry out mark := by
   have hswap : ∀ a b c d : Bool, (a && b && (c && d)) = (a && c && (b && d)) := by decide
@@ -546,14 +557,13 @@ theorem call_exact (row caller res : Leaf) (h : call row caller = some res) (res
 
 /-! ## 5. The design assumption of a STAR entry -/
 
-/-- THE ASSUMPTION, now a theorem: the entry `x.path.*(T)` needs no start below it. A FLOW row of the route, with its premise
-    at the entry or above it, carries `T` from each location strictly below the entry, exactly as the code does. The entry
-    location itself has the `$` start, as CURRENT. -/
+/-- THE ASSUMPTION, now a theorem: the entry `x.path.*(T)` needs no other start. A FLOW row of the route, with its premise at
+    the entry or above it, carries `T` from each location of the entry, exactly as the code does. -/
 theorem star_entry_needs_no_start (steps : List Step) (above more : Path) (row : Leaf)
-    (h : runLeaf clean steps (start above) = some row) (f : Nat) (rest : Path) (mark : Nat) :
-    row.carry ((above ++ more) ++ f :: rest) mark = runCode steps ((above ++ more) ++ f :: rest) mark := by
+    (h : runLeaf clean steps (start above) = some row) (rest : Path) (mark : Nat) :
+    row.carry ((above ++ more) ++ rest) mark = runCode steps ((above ++ more) ++ rest) mark := by
   rw [List.append_assoc]
-  exact route_exact steps above row h (more ++ f :: rest) (by cases more <;> simp) mark
+  exact route_exact steps above row h (more ++ rest) mark
 
 /-- `render`: `ret = x; RemoveMark(T, ret)`. Variables `x = 0`, `ret = 1`; fields `f = 10`, `g = 11`; `T = 7`. -/
 def render : List Step := [.move [0] [1] [], .reset [1] .exact 7]
@@ -565,6 +575,13 @@ theorem rendered :
     (runLeaf cleanCur render (start [0])).map (·.carry [0, 10, 11] 7) = some none ∧
     (runLeaf clean render (start [0])).map (·.carry [0, 10, 11] 7) = some (some [1, 10, 11]) ∧
     runCode render [0] 7 = none ∧ (runLeaf clean render (start [0])).map (·.carry [0] 7) = some none := by decide
+
+/-- WITNESS, CURRENT: a below-only cleaner keeps T at `x`, and the row does not say it. NEW says it, and nothing below. -/
+theorem kept_here :
+    runCode [.move [0] [1] [], .reset [1] .below 7] [0] 7 = some [1] ∧
+    (runLeaf cleanCur [.move [0] [1] [], .reset [1] .below 7] (start [0])).map (·.carry [0] 7) = some none ∧
+    (runLeaf clean [.move [0] [1] [], .reset [1] .below 7] (start [0])).map (·.carry [0] 7) = some (some [1]) ∧
+    (runLeaf clean [.move [0] [1] [], .reset [1] .below 7] (start [0])).map (·.carry [0, 10] 7) = some none := by decide
 
 /-- Without a cleaner the two rules are equal. This is why the assumption looked correct. -/
 theorem no_reset_equal : ∀ (steps : List Step) (l : Leaf), (∀ s ∈ steps, ∀ p r t, s ≠ .reset p r t) →
@@ -594,59 +611,101 @@ def Tail.locs : Tail → Path → Bool
   | _, _ => true
 
 /-- The result tails of a caller fact AT the premise and their layer (`true`: the layer of the caller fact, `false`: D).
-    `root`, `below`: the row keeps the mark at its root, and below it. The middle case is new. It is the table of the
-    exact cleaner for a fact of one mark (ap.md §4.7); a MUST fact is not changed there (rule R2). -/
+    `root`, `below`: the row keeps the mark at its root, and below it. The two middle cases are new. They are the table of the
+    exact and of the below-only cleaner for a fact of one mark (ap.md §4.7); an exact cleaner does not change a MUST fact
+    (rule R2). -/
 def tailsAt (root below : Bool) (tail : Tail) : List (Tail × Bool) :=
-  match below, root with
+  match root, below with
   | true, true => [(tail, match tail with | .any => false | _ => true)]
-  | true, false => match tail with
+  | false, true => match tail with
     | .exact => []
     | .star => [(.any, false)]
     | .any => [(.any, false)]
     | .must => [(.must, true)]
-  | false, _ => []
+  | true, false => [(.exact, match tail with | .any => false | _ => true)]
+  | false, false => []
 
 /-- No kept location is lost. -/
-theorem tails_cover (x : Excl) (hx : x.wf) (mark : Nat) (tail : Tail) (rest : Path) (hloc : tail.locs rest = true)
+theorem tails_cover (x : Excl) (mark : Nat) (tail : Tail) (rest : Path) (hloc : tail.locs rest = true)
     (hkeep : x.keeps rest mark = true) :
     ∃ r ∈ tailsAt (x.keeps [] mark) (x.keeps [0] mark) tail, r.1.locs rest = true := by
-  have hb : x.keeps [0] mark = true := by
-    cases rest with
-    | cons f more => exact hkeep
-    | nil =>
-      simp only [Excl.keeps, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at hkeep ⊢
-      exact fun h => hkeep (hx mark h)
-  rw [hb]
   cases rest with
-  | nil => rw [hkeep]; exact ⟨_, List.mem_cons_self, hloc⟩
-  | cons f more => cases x.keeps [] mark <;> cases tail <;> simp_all [tailsAt, Tail.locs]
+  | nil =>
+    rw [hkeep]
+    cases x.keeps [0] mark
+    · exact ⟨_, List.mem_cons_self, rfl⟩
+    · exact ⟨_, List.mem_cons_self, hloc⟩
+  | cons f more =>
+    have hb : x.keeps [0] mark = true := hkeep
+    rw [hb]
+    cases x.keeps [] mark <;> cases tail <;> simp_all [tailsAt, Tail.locs]
 
-/-- An N result has only locations that the row keeps, except the root of a MUST fact (R2, as CURRENT). -/
-theorem tails_normal_true (x : Excl) (mark : Nat) (tail : Tail) (rest : Path) (r : Tail × Bool)
-    (hr : r ∈ tailsAt (x.keeps [] mark) (x.keeps [0] mark) tail) (hn : r.2 = true) (hmust : r.1 ≠ .must) :
-    x.keeps rest mark = true := by
+/-- The result tails of a caller fact ABOVE the premise. The fact has an any tail. A MUST fact has each location of the
+    premise, so its result has the layer of the fact, as at the premise. Each other fact gives D. -/
+def tailsAbove (root below : Bool) (tail : Tail) : List (Tail × Bool) :=
+  match root, below, tail with
+  | _, true, .must => [(.must, true)]
+  | _, true, _ => [(.any, false)]
+  | true, false, .must => [(.exact, true)]
+  | true, false, _ => [(.exact, false)]
+  | false, false, _ => []
+
+theorem tailsAbove_cover (x : Excl) (mark : Nat) (tail : Tail) (rest : Path) (hkeep : x.keeps rest mark = true) :
+    ∃ r ∈ tailsAbove (x.keeps [] mark) (x.keeps [0] mark) tail, r.1.locs rest = true := by
+  cases rest with
+  | nil => rw [hkeep]; cases x.keeps [0] mark <;> cases tail <;> simp [tailsAbove, Tail.locs]
+  | cons f more =>
+    have hb : x.keeps [0] mark = true := hkeep
+    rw [hb]; cases x.keeps [] mark <;> cases tail <;> simp [tailsAbove, Tail.locs]
+
+/-- Only a MUST fact gives an N result, and its locations are kept by the row, except the root under an exact reset (R2). -/
+theorem tailsAbove_normal_true (x : Excl) (mark : Nat) (tail : Tail) (rest : Path) (r : Tail × Bool)
+    (hr : r ∈ tailsAbove (x.keeps [] mark) (x.keeps [0] mark) tail) (hn : r.2 = true) (hloc : r.1.locs rest = true) :
+    tail = .must ∧ (rest ≠ [] → x.keeps rest mark = true) := by
   have hb : ∀ f more, x.keeps (f :: more) mark = x.keeps [0] mark := fun _ _ => rfl
-  cases h1 : x.keeps [0] mark <;> cases h0 : x.keeps [] mark <;> rw [h0, h1] at hr <;> cases tail <;>
-    simp_all [tailsAt] <;> (cases rest <;> simp_all)
+  cases h1 : x.keeps [0] mark <;> cases h0 : x.keeps [] mark <;> rw [h0, h1] at hr <;> cases tail <;> cases rest <;>
+    simp_all [tailsAbove, Tail.locs]
+
+/-- An N result has only locations that the row keeps, except the root of a MUST fact under an exact reset (R2, CURRENT). -/
+theorem tails_normal_true (x : Excl) (mark : Nat) (tail : Tail) (rest : Path) (r : Tail × Bool)
+    (hr : r ∈ tailsAt (x.keeps [] mark) (x.keeps [0] mark) tail) (hn : r.2 = true) (hloc : r.1.locs rest = true)
+    (hmust : tail ≠ .must ∨ rest ≠ []) : x.keeps rest mark = true := by
+  have hb : ∀ f more, x.keeps (f :: more) mark = x.keeps [0] mark := fun _ _ => rfl
+  cases h1 : x.keeps [0] mark <;> cases h0 : x.keeps [] mark <;> rw [h0, h1] at hr <;> cases tail <;> cases rest <;>
+    simp_all [tailsAt, Tail.locs]
 
 end ApSpec.FlowRootExclusion
 
 #print axioms ApSpec.FlowRootExclusion.join_exact
 #print axioms ApSpec.FlowRootExclusion.sub_exact
-#print axioms ApSpec.FlowRootExclusion.widen_sound
 #print axioms ApSpec.FlowRootExclusion.subDeeper_exact
-#print axioms ApSpec.FlowRootExclusion.sub_deeper
+#print axioms ApSpec.FlowRootExclusion.sub_deeper_wrong
+#print axioms ApSpec.FlowRootExclusion.sub_stricter
+#print axioms ApSpec.FlowRootExclusion.kind_keeps
+#print axioms ApSpec.FlowRootExclusion.ofKind_kind
+#print axioms ApSpec.FlowRootExclusion.join_kind
+#print axioms ApSpec.FlowRootExclusion.widen_sound
 #print axioms ApSpec.FlowRootExclusion.widen_least
+#print axioms ApSpec.FlowRootExclusion.widenMust_exact
+#print axioms ApSpec.FlowRootExclusion.widen_wrong_for_must
+#print axioms ApSpec.FlowRootExclusion.clean_kind
 #print axioms ApSpec.FlowRootExclusion.clean_exact
-#print axioms ApSpec.FlowRootExclusion.clean_sound
+#print axioms ApSpec.FlowRootExclusion.point_needs_below
 #print axioms ApSpec.FlowRootExclusion.clean_extends
-#print axioms ApSpec.FlowRootExclusion.clean_wf
-#print axioms ApSpec.FlowRootExclusion.route_sound
+#print axioms ApSpec.FlowRootExclusion.cleanCur_gap
+#print axioms ApSpec.FlowRootExclusion.step_exact
+#print axioms ApSpec.FlowRootExclusion.runLeaf_exact
 #print axioms ApSpec.FlowRootExclusion.route_exact
 #print axioms ApSpec.FlowRootExclusion.same_route
+#print axioms ApSpec.FlowRootExclusion.after_exact
+#print axioms ApSpec.FlowRootExclusion.afterAbove_exact
+#print axioms ApSpec.FlowRootExclusion.union_wrong
 #print axioms ApSpec.FlowRootExclusion.call_exact
 #print axioms ApSpec.FlowRootExclusion.star_entry_needs_no_start
 #print axioms ApSpec.FlowRootExclusion.rendered
+#print axioms ApSpec.FlowRootExclusion.kept_here
 #print axioms ApSpec.FlowRootExclusion.no_reset_equal
 #print axioms ApSpec.FlowRootExclusion.tails_cover
+#print axioms ApSpec.FlowRootExclusion.tailsAbove_cover
+#print axioms ApSpec.FlowRootExclusion.tailsAbove_normal_true
 #print axioms ApSpec.FlowRootExclusion.tails_normal_true

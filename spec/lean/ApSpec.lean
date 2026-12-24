@@ -238,3 +238,4 @@ import ApSpec.FlowPublicationExamples
 import ApSpec.SubsumptionAcrossRuns
 import ApSpec.StarEntry
 import ApSpec.FlowRootExclusion
+import ApSpec.KnownDefectFixes

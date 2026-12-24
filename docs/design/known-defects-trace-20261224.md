@@ -1,10 +1,10 @@
-# Six known defects of the bidirectional engine: facts inside the code
+# Eight known defects of the bidirectional engine: facts inside the code
 
 Date: 24 December 2026. Engine: `saloed/bidirectional` at `7678afb0f` (the two rules of 23 December are withdrawn).
 All programs are compiled Java, analyzed by the real JVM interpreter. No program uses pass grouping.
 Field limits: `1, 1, 2, 3, …, 14` for F1, B2, F3, B4, …, F15.
 
-**Result.** Four defects lose a real flow. Two defects repeat a demand forever in code without loops.
+**Result.** Five defects lose a real flow. Three defects repeat a demand forever in code without loops.
 
 | # | Program | The engine now | Correct | What fails |
 | --- | --- | --- | --- | --- |
@@ -14,16 +14,33 @@ Field limits: `1, 1, 2, 3, …, 14` for F1, B2, F3, B4, …, F15.
 | [4](#4-a-copy-of-one-mark) | `copied` | ends in F3, empty report | confirmed | a FLOW row covers a row for T that has one more copy |
 | [5](#5-an-acyclic-program-that-repeats-a-demand) | `twoSteps` | run limit, confirmed | confirmed, no demand left | a DEMAND copy of a NORMAL fact at a call |
 | [6](#6-the-same-end-with-two-entries) | `twoInspects` | run limit, confirmed | confirmed, no demand left | a DEMAND start beside a NORMAL start |
+| [7](#8-a-record-that-is-applied-to-a-smaller-fact) | `boxedTwice` | run limit, confirmed | confirmed, no demand left | a DEMAND result of a saved row beside a NORMAL result |
+| [8](#9-a-loop-before-an-exception) | `loop4Throw` | ends in F3, empty report | confirmed | the backward run does not enter the loop |
 
 [Section 7](#7-what-rule-1-adds) traces `wrapped`. This program converges now. It repeats a demand only with rule 1,
 the first idea for defect 1.
 
-A fix is proposed for defect 1 only: [`spec/star-entry-region.md`](../../spec/star-entry-region.md). It is not
-approved and not in the engine. The proposal changed on 24 December: it now repairs the FLOW row and has no rule 1.
-With it `rendered` is confirmed in F3 and `wrapped` ends in F5, as now. The other five defects have no proposal.
+Defects 7 and 8 were found while the fixes for the others were tested.
 
-Defects 5, 6 and section 7 have one common form: **a DEMAND copy of a fact that a NORMAL fact covers stays alive and
-asks for the same flow again.** The copy is made at three different places: a call result, a start, a summary row.
+**Proposed fixes.** None of them is approved or in the engine. The rules P, T, M and X are proposed. They repair the defects 4, 5, 6 and 8 as traced here.
+Rule L for defect 2 finds the flow, but its cost explodes in some loops, so it is not proposed. `forever5` needs T and L. Defect 7 has no rule yet.
+The proposed order is M, X and T first. The rule of defect 1 waits, because [more programs do not end with it](../../spec/star-entry-region.md#7-convergence-and-cost).
+Rule P waits for the rule of defect 1: without it, P [loses other flows](../../spec/known-defect-fixes.md#65-without-the-rule-of-defect-1).
+The traces with the proposed rules are in the [raw files](known-defects-trace-20261224/README.md), folder `fixed`.
+
+| Defect | Proposal | Root cause in one sentence |
+| --- | --- | --- |
+| 1 | [`star-entry-region.md`](../../spec/star-entry-region.md): a kind for each excluded mark | a FLOW row excludes T in all locations, where the code removes T from one |
+| 2 | [`known-defect-fixes.md`, rule L](../../spec/known-defect-fixes.md#3-defect-2-a-deep-source-in-a-loop) | the loop does not see its own saved rows as readers of a fact. **Not ready** |
+| 3 | [rule T](../../spec/known-defect-fixes.md#2-defect-3-a-loop-without-an-exit) | the demand of an observer is asked at the normal exits, but the observer is inside the block |
+| 4 | [rule P](../../spec/known-defect-fixes.md#1-defect-4-a-copy-of-one-mark) | a rule that copies one mark makes a route that the FLOW row does not have |
+| 5, 6 | [rule M](../../spec/known-defect-fixes.md#4-defects-5-and-6-a-start-that-is-wider-than-the-fact) | the start of a MUST fact is wider than the fact, so it is DEMAND, in each run again |
+| [7](#8-a-record-that-is-applied-to-a-smaller-fact) | **none** | a saved row with a wider premise gives a DEMAND copy of a precise answer, and no later run can refine it |
+| [8](#9-a-loop-before-an-exception) | [rule X](../../spec/known-defect-fixes.md#5-defect-8-a-loop-before-an-exception) | the saved row of the block after the loop is stored at one port of the exceptional exit and searched at another |
+
+Defects 5, 6 and 7 have one common form: **a DEMAND copy of a fact that a NORMAL fact covers stays alive and asks for the
+same flow again.** In 5 and 6 a start makes the copy, and in 7 a saved row. The program `wrapped` of
+[section 7](#7-what-rule-1-adds) has this form too, but only with rule 1.
 
 ## Notation
 
@@ -591,11 +608,114 @@ N row cover a protected D row. In F3 the N row `x.[any-taint] (T) → ret.[any-t
 
 Rule 2 compares summary rows. It does not act on defects 5 and 6, where the copy is a call result or a start.
 
+## 8. A record that is applied to a smaller fact
+
+```java
+/** emitter: T at result and at each field below it */
+static Obj sourceAny();
+
+static Obj box(Obj a) { Obj v = new Obj(); v.f = a; return v; }
+
+static Obj boxSome(Obj a, boolean b) {
+    Obj v = new Obj();
+    v.f = a;
+    Obj r = null;
+    if (b) r = box(v);
+    else observeBelow(v);          // observer: T at v or below
+    return r;
+}
+static Obj boxTwice(Obj a, boolean b) {
+    Obj v = boxSome(a, b);
+    Obj r = boxSome(v, b);
+    observeBelow(r);               // observer: T at r or below
+    return r;
+}
+static void boxedTwice(boolean b) { Obj s = sourceAny(); boxTwice(s, b); }
+```
+
+Both flows are confirmed. The engine repeats a demand until the run limit, with and without the proposed rules.
+
+### F9 · forward · field limit 8. F11 and F13 are equal
+
+```java
+// Demand in    x.[any] (T) → source                                  for boxTwice
+// Saved rows of boxSome    x.* (FLOW)           → ret.f.f.* (FLOW)
+//                          x.[any-taint] (T)    → ret.f.f.[any-taint] (T)
+// Added        N a.[any-taint] (T)
+// Emitted      N a.[any-taint] (T)
+static Obj boxTwice(Obj a, boolean b) {
+    Obj v = boxSome(a, b);         // N v.f.f.[any-taint] (T)
+    Obj r = boxSome(v, b);         // N r.f.f.f.f.[any-taint] (T)       the FLOW row: precise
+                                   // D r.f.f.[any-taint] (T)           the T row   <-- the copy
+    observeBelow(r);               // target N, and target D
+    return r;
+}
+// Demand out   target a.[any-taint] (T), D
+```
+
+The T row says: *if T is at each location of `x`*. The fact `v.f.f.[any-taint]` says this for `v.f.f` and below only. So the engine gives
+the result as DEMAND: a later run must show that the premise holds. No later run can. A saved row makes no demand pair for `boxSome`, so
+this call gets no start that is closer to the fact.
+
+### B10 · backward · field limit 9. B8 and B12 are equal
+
+```java
+// Demand out   x.[any] (T) → source                                  the same pair for F11
+static Obj boxTwice(Obj a, boolean b) {
+    Obj v = boxSome(a, b);         // D a.[any] (T)
+    Obj r = boxSome(v, b);         // D v.f.f.[any] (T),  D v.[any] (T)
+    observeBelow(r);               // D r.[any] (T)
+    return r;
+}
+```
+
+The DEMAND copy is not needed: `r.f.f.f.f.[any-taint]` is the full answer. But the engine has no rule that says so.
+
+## 9. A loop before an exception
+
+```java
+static void loop4Throw(int n) {
+    Obj x = new Obj();
+    for (int i = 0; i < n; i++) {
+        fill4(x);                  // emitter: T at x.f^4
+        x = x.f;
+        observe(x);                // observer: T at x
+    }
+    throw new IllegalStateException();
+}
+```
+
+The same loop with `return` in place of `throw` (`loop4`, `loop4Tail`) is confirmed in F5. A method without a loop that throws after the observer
+(`thrownNear`, `thrownFar`, `thrownBranch`) is confirmed too.
+
+### F1 · forward · field limit 1
+
+```java
+{ loop }                           // target ZERO, target x.* (T): D
+throw new IllegalStateException(); // the block after the loop, entered at port 8
+// Record       block after the loop:   ZERO → ZERO   from port 8 to port -4, the exceptional exit
+// Demand out   target ZERO,  target x.* (T)          of the loop block
+```
+
+### B2 · backward · field limit 1
+
+```java
+// ZERO starts at the exceptional exit. It must pass the block after the loop, then it is at the loop.
+throw new IllegalStateException(); // entered at port 18 (the edge from the exit to "throw"), and at port -2 (the normal exit)
+                                   //   saved rows at port 18, -2:   none. The record is at port -4    <-- lost
+                                   //   demand at port 18, -2:       none. This block has no target
+{ loop }                           // not reached: no start
+// Record       none.  F3 has no demand for the loop. The report is empty.
+```
+
+For a normal exit the record is at port -2 and the backward run enters at port -2. So ZERO passes the block.
+
 ## Validation
 
 | Item | Value |
 | --- | --- |
 | Programs and rules | [`KnownDefectsSample.java`, `KnownDefectsTraceTest.kt`](known-defects-trace-20261224/README.md) on the branch `proto/known-defects-20261224` (`17db55f49`) |
+| Defects 7 and 8, and the folder `fixed` | the branch `proto/defect-fixes-bounded-20261224` (`d93c749c1`), flags `-Dprobe.rootx=true -Dprobe.fix=PTSX` for `fixed`, none for `current` |
 | Rule 1 alone | the branch `proto/star-entry-region-trace-20261224` (`ff4d6174e`) with the old hand-off cover |
 | Command | see the [README](known-defects-trace-20261224/README.md) of the raw files |
 | Printed by the engine | each fact, start, row, pair, source hit, dropped row (`COVERED`), restriction drop (`LOOP_DROP`), application (`APPLY`) |
@@ -603,6 +723,7 @@ Rule 2 compares summary rows. It does not act on defects 5 and 6, where the copy
 | Not in the listings | FLOW facts that do not change the result, exits of pairs that are not used, and the facts of the loop value `y` at the head |
 | By hand | the Java names, the word "copy", the selection of the shown facts |
 | Repeated | a second run of the command gives the same lines in another order. One `NO_EXIT_DEMAND` line of `wrapped` differs |
+| Equal runs of `boxedTwice` | the sorted `ADDED`, `START`, `ROW`, `HANDOFF`, `NEXT_PAIR`, `TARGET` lines of F9, F11 and F13 have equal checksums |
 | Not checked here | defects 2 and 3 with grouping; the frequency of each defect in projects |
 
 The branch has diagnostic hooks and is not for landing.
